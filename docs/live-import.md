@@ -139,8 +139,9 @@ version (commit). A built-in feedback feature replaces it later.
 
 The owner supplies real Live logs (one so far, `flead-nszoro`, more coming), committed with
 usernames replaced (`Player` / `Opponent`) under `solver/tests/fixtures/live/`, each with
-the decklist it was played with (`<name>.deck.txt`; for `flead-nszoro` a stand-in for now:
-an internal Limitless test list adjusted to fit the log). Each is imported natively in
+the decklist it was played with (`<name>.deck.txt`). With its real list `flead-nszoro`
+imports with no questions; the tests swap one Applin for TWM-126 (different text) to get
+print questions. Each is imported natively in
 `cargo test` (`solver/tests/import.rs`) with its answers, and must fold with no
 consistency errors. The `flead-nszoro` log holds the owner's motivating example: two N's
 Zorua on the Bench, one holding Binding Mochi, and "evolved N's Zorua to N's Zoroark ex"
@@ -170,8 +171,8 @@ settled by the log, no question.
 - `table.rs` is the per-card table; `cards.rs` reads the needed cards from `cards.json`
   (the site passes only the cards named in the log or the decklist).
 - Copies of your cards that only ever sat in your hand still get a print question when
-  your list has two different cards of that name. **[owner]** to decide whether to skip
-  those (they don't change any public table, but they do change your hand).
+  your list has two different cards of that name (owner, 2026-11-26: they change your
+  hand, which analysis reads).
 
 ## Later
 

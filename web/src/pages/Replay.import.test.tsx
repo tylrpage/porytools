@@ -31,7 +31,16 @@ const renderReplay = () =>
   )
 
 describe('Live log import', () => {
-  it('imports the sample: asks each question, then opens the record', async () => {
+  it('imports the sample as played: the log proves everything, so no questions', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    fireEvent.click(within(live).getByRole('button', { name: 'Sample' }))
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    expect(await screen.findByRole('button', { name: 'Copy record' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
+  })
+
+  it('asks each question, then opens the record', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     fireEvent.click(within(live).getByRole('button', { name: 'Sample' }))
@@ -39,6 +48,12 @@ describe('Live log import', () => {
       (within(live).getByLabelText(label) as HTMLTextAreaElement).value
     expect(value('PTCG Live log')).toMatch(/^Setup/)
     expect(value('Your decklist')).toMatch(/Grookey TWM 14/)
+    // One Applin with different text, so the log can't tell which Applin was which.
+    fireEvent.change(within(live).getByLabelText('Your decklist'), {
+      target: {
+        value: value('Your decklist').replace('4 Applin PRE 9', '3 Applin PRE 9\n1 Applin TWM 126'),
+      },
+    })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
 
     // A print question: the banner, and the options in a dialog.
@@ -46,8 +61,8 @@ describe('Live log import', () => {
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
     expect(banner()).toHaveTextContent('Which Applin was it?')
-    expect(banner()).toHaveTextContent('1 of 2')
-    const next = () => within(banner()).getByRole('button', { name: 'Next' })
+    expect(banner()).toHaveTextContent(/1 of \d/)
+    const next = () => within(banner()).getByRole('button', { name: /^(Next|Finish)$/ })
     expect(next()).toBeDisabled()
     const options = screen.getByRole('dialog', { name: 'Which Applin was it?' })
     fireEvent.click(within(options).getAllByRole('button', { name: /^Applin/ })[0])
@@ -56,17 +71,22 @@ describe('Live log import', () => {
     expect(next()).toBeEnabled()
     fireEvent.click(next())
 
-    // The second one; Back keeps the first answer.
-    expect(banner()).toHaveTextContent('2 of 2')
+    // Back keeps the first answer.
+    expect(banner()).toHaveTextContent(/2 of \d/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
-    expect(banner()).toHaveTextContent('1 of 2')
-    expect(within(banner()).getByRole('button', { name: 'Next' })).toBeEnabled()
-    fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
-    fireEvent.click(within(banner()).getByRole('button', { name: 'Show options' }))
-    const second = screen.getByRole('dialog', { name: 'Which Applin was it?' })
-    fireEvent.click(within(second).getAllByRole('button', { name: /^Applin/ })[1])
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
+    expect(banner()).toHaveTextContent(/1 of \d/)
+    expect(next()).toBeEnabled()
+    fireEvent.click(next())
+
+    // The rest: Show options brings the dialog back after it was hidden.
+    while (screen.queryByRole('region', { name: 'Import question' })) {
+      if (!screen.queryByRole('dialog'))
+        fireEvent.click(within(banner()).getByRole('button', { name: 'Show options' }))
+      const dialog = screen.getByRole('dialog', { name: 'Which Applin was it?' })
+      fireEvent.click(within(dialog).getAllByRole('button', { name: /^Applin/ })[0])
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+      fireEvent.click(next())
+    }
 
     // Finished: the normal viewer, with Copy record.
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()

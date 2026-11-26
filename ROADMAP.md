@@ -149,7 +149,8 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   answer, decklist check, stop at the first unreadable line or contradiction. Imports
   `flead-nszoro` end to end; the Zorua evolve is settled by the log
   - ☐ The prize question's options (decklist minus every card seen elsewhere), for the UI
-  - ☐ **[owner]** the decklist played in `flead-nszoro` (the tests use a stand-in)
+  - ☑ The decklist played in `flead-nszoro` (with it the log proves everything: no
+    questions). Print questions stay for copies that only sat in your hand (owner)
 - ◐ Per-card importer table (`solver/src/import/table.rs`): the cards in `flead-nszoro`;
   whole-deck searches from card text; Festival Lead's second attack. Still to come with more
   logs: unlogged changes (Recon Directive), Live text bugs (Phantom Dive), "played

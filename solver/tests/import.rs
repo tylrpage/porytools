@@ -26,9 +26,7 @@ fn decklist(text: &str) -> Vec<(String, u32)> {
 }
 
 const LOG: &str = "tests/fixtures/live/flead-nszoro.txt";
-/// A stand-in for the decklist the owner played in that game (an internal Limitless test
-/// list, adjusted so every card the log shows fits). It has two different Applin cards, so
-/// the import has print questions to ask.
+/// The decklist the owner played in that game.
 const DECK: &str = "tests/fixtures/live/flead-nszoro.deck.txt";
 
 fn input() -> ImportInput {
@@ -36,6 +34,19 @@ fn input() -> ImportInput {
         decklist: decklist(&read(DECK)),
         ..Default::default()
     }
+}
+
+/// The same list with one of the four Applin swapped for TWM-126 (different text), so the
+/// log can't tell which Applin was which: print questions to ask.
+fn two_applin_input() -> ImportInput {
+    let mut input = input();
+    for (p, n) in &mut input.decklist {
+        if p == "PRE-9" {
+            *n = 3;
+        }
+    }
+    input.decklist.push(("TWM-126".into(), 1));
+    input
 }
 
 fn answer_all(result: &ImportResult) -> Vec<Answer> {
@@ -64,26 +75,13 @@ fn line_of(log: &str, text: &str, n: usize) -> usize {
 fn imports_the_whole_game() {
     let log = read(LOG);
     let cards = cards();
-    let mut input = input();
-    let r = import::import(&log, &cards, &input);
+    let r = import::import(&log, &cards, &input());
     assert_eq!(r.stop, None);
     assert!(r.unknown_cards.is_empty(), "{:?}", r.unknown_cards);
     assert!(game::check(&r.record).is_empty(), "{:?}", game::check(&r.record));
-    // Only the Applin prints are guesses: the list has two Applin cards with different text.
-    assert!(!r.questions.is_empty());
-    for q in &r.questions {
-        assert_eq!(q.prompt, "Which Applin was it?", "{q:?}");
-        assert_eq!(
-            q.options,
-            vec![Pick::Print("TWM-17".into()), Pick::Print("TWM-126".into())]
-        );
-    }
-    assert_eq!(r.questions[1].text, "Player drew Applin.");
-
-    // Settle them all: no questions left, same game.
-    input.answers = answer_all(&r);
-    let done = import::import(&log, &cards, &input);
-    assert!(done.questions.is_empty());
+    // With the list as played, the log proves everything: no questions.
+    assert!(r.questions.is_empty(), "{:?}", r.questions);
+    let done = r;
     let end = game::fold(&done.record, done.record.main_line_end()).unwrap();
     let result = end.result.expect("the game ended");
     assert_eq!((result.winner, result.reason), (Some(0), EndReason::Concede));
@@ -134,11 +132,33 @@ fn a_later_line_settles_which_zorua_evolved() {
 }
 
 #[test]
-fn an_answer_can_settle_later_questions() {
-    // If your opening Applin was the one TWM-126 in the list, every later Applin was TWM-17.
+fn two_prints_of_a_name_are_asked() {
+    // Even copies that only ever sat in your hand are asked about (owner, 2026-11-26).
     let log = read(LOG);
     let cards = cards();
-    let mut input = input();
+    let mut input = two_applin_input();
+    let r = import::import(&log, &cards, &input);
+    assert_eq!(r.stop, None);
+    assert!(!r.questions.is_empty());
+    for q in &r.questions {
+        assert_eq!(q.prompt, "Which Applin was it?", "{q:?}");
+        assert_eq!(
+            q.options,
+            vec![Pick::Print("PRE-9".into()), Pick::Print("TWM-126".into())]
+        );
+    }
+    input.answers = answer_all(&r);
+    let done = import::import(&log, &cards, &input);
+    assert!(done.questions.is_empty());
+    assert!(game::check(&done.record).is_empty());
+}
+
+#[test]
+fn an_answer_can_settle_later_questions() {
+    // If your opening Applin was the one TWM-126 in the list, every later Applin was PRE-9.
+    let log = read(LOG);
+    let cards = cards();
+    let mut input = two_applin_input();
     let first = import::import(&log, &cards, &input).questions[0].clone();
     input.answers = vec![Answer {
         key: first.key,
@@ -156,7 +176,7 @@ fn known_prizes_make_your_deck_known() {
     let log = read(LOG);
     let cards = cards();
     let mut input = input();
-    input.prizes = ["TWM-15", "MEG-119", "TWM-15", "TWM-18", "DRI-168", "MEG-130"]
+    input.prizes = ["TWM-15", "MEG-119", "TWM-15", "PRE-10", "DRI-168", "MEG-130"]
         .iter()
         .map(|p| Some(p.to_string()))
         .collect();
@@ -206,7 +226,7 @@ fn the_log_must_fit_your_decklist() {
 
     let mut input = self::input();
     for (p, n) in &mut input.decklist {
-        if p == "MEE-9" {
+        if p == "MEE-1" {
             *n = 2; // three Basic Grass Energy are out at once on your last turn
         }
     }
@@ -224,3 +244,4 @@ fn recognizes_live_logs() {
         "{\"format\": \"porytools-game\"}"
     ));
 }
+

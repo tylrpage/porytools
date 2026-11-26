@@ -61,16 +61,24 @@ describe('Live log import (WASM)', () => {
     )
     expect(solver.isLiveLog(liveLog)).toBe(true)
     expect(solver.isLiveLog(liveGame)).toBe(false)
-    const first = solver.importLive(liveLog, db, { decklist, prizes: [], answers: [] })
-    expect(first.stop).toBeUndefined()
-    expect(first.questions.map((q) => q.prompt)).toEqual([
-      'Which Applin was it?',
-      'Which Applin was it?',
-    ])
-    const answers = first.questions.map((q) => ({ key: q.key, pick: q.current }))
-    const done = solver.importLive(liveLog, db, { decklist, prizes: [], answers })
+    // With the list as played, the log proves everything.
+    const done = solver.importLive(liveLog, db, { decklist, prizes: [], answers: [] })
+    expect(done.stop).toBeUndefined()
     expect(done.questions).toEqual([])
     expect(solver.check(done.record)).toEqual([])
     expect(solver.fold(done.record).result).toEqual({ winner: 0, reason: 'concede' })
+
+    // Two Applin cards with different text: the log can't tell them apart.
+    const twoApplin = parseDecklist(
+      liveDeck.replace('4 Applin PRE 9', '3 Applin PRE 9\n1 Applin TWM 126'),
+      db,
+    ).lines.map((l) => [l.printId, l.count] as [string, number])
+    const asked = solver.importLive(liveLog, db, { decklist: twoApplin, prizes: [], answers: [] })
+    expect(asked.questions.length).toBeGreaterThan(0)
+    expect(new Set(asked.questions.map((q) => q.prompt))).toEqual(new Set(['Which Applin was it?']))
+    const answers = asked.questions.map((q) => ({ key: q.key, pick: q.current }))
+    const settled = solver.importLive(liveLog, db, { decklist: twoApplin, prizes: [], answers })
+    expect(settled.questions).toEqual([])
+    expect(solver.check(settled.record)).toEqual([])
   })
 })
