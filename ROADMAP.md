@@ -12,7 +12,8 @@ Repo, toolchain, and a live (empty) site.
 - ☑ Vite + React + TypeScript app; Vitest; oxlint (the Vite template's default, used in
   place of ESLint) + Prettier
 - ☑ Monorepo layout: `web/` (site), `solver/` (Rust crate, added in M4), `data/` (card
-  pipeline), `effects/` (card effect YAML)
+  pipeline), `effects/` (card effect YAML; removed 2026-11-26 for Rust
+  card files, `solver/src/cards/`)
 - ☑ GitHub Actions CI: typecheck, lint, format check, test, build on every PR and push to
   `main`
 - ☑ **[owner]** Cloudflare: add `porytools.com` as a zone, then switch the Porkbun
@@ -170,58 +171,109 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   - ☐ Board picks tried on a real log (the sample's questions are both prints)
 - ☐ **[owner]** Review the import flow
 
-## M4 — Rust solver core (goldfish simulator) ☐
-- ☐ Solver runs in a Web Worker (the crate itself is set up in M3)
+## Engine & solver plan
+Designed with the owner (grill, 2026-11-25/26): `docs/engine.md` (engine, card files,
+support/review, cheats, passive opponent), `docs/solver.md` (goals, odds range, expectimax,
+search), card effects as Rust: `docs/adr/0002-card-effects-as-rust.md`, Live vs official
+rules: `docs/live-differences.md`. Replaces the old M4 (goldfish simulator), M5 (meta deck
+coverage) and M6 (proper solver).
+
+## M4 — Engine core ☐
+- ☐ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
+  against how PTCG Live plays and the owner's Pichu Claude sessions; notes in our own
+  words into `docs/engine.md`
+- ☐ Engine session: commands, generate-then-check with reasons, step queue as data,
+  choices, chance steps (random or called), check ladder, seeded randomness; writes record
+  actions that the fold applies
 - ☐ Queries (`queries.rs`, the spec's registry) over state + history, with card data
-- ☐ Rules engine: setup (Basics, mulligans, opponent's extra draws ignored for solo),
-  prizes, turn structure, going first restrictions, supporter/energy/retreat
-  once-per-turn, evolution timing
-- ☐ Effect DSL v0 + core cards: Basic Energy, Nest Ball, Ultra Ball, Buddy-Buddy Poffin,
-  a draw Supporter, Rare Candy, plus a couple of Basics/evolutions
-- ☐ Once the DSL settles: a project Claude Code skill (`.claude/skills/`) for card-effect
-  authoring (YAML shape, per-card test, status rules, review checklist), used through M5
-- ☐ Goal language v0: "Pokémon X in play", counts, Active/Bench, and/or, by turn N
-- ☐ Fixed heuristic policy Monte Carlo (**lower bound**) and clairvoyant search (**upper
-  bound**)
-- ☐ Validation: on decks with no search cards, Monte Carlo matches M2's exact numbers
-- ☐ Output: probabilities + sample lines as M3 event logs, viewable in the replay viewer
+- ☐ Rules layer 1: setup (coin flip, Basics, mulligans, extra draws, prizes)
+- ☐ Rules layer 2: your turn (draw, play Basics, Items, Supporter and Stadium once per
+  turn, going-first restrictions, attach once per turn, evolution timing, retreat once per
+  turn, Abilities), attack costs and the attack command
+- ☐ Passive opponent and the placeholder Pokémon
+- ☐ Card DSL (`solver/src/cards/<set>/`, `card!`): one-shot, activated and triggered effects
+  first; vanilla and template generator from `cards.json`
+- ☐ Unsupported behaviour per card kind; support and review status in the card data the
+  site gets
+- ☐ First cards: Basic Energy, Nest Ball, Ultra Ball, Buddy-Buddy Poffin, a draw
+  Supporter, Rare Candy, a few Basics and evolution lines, then the top of the meta ranking
+- ☐ Once the DSL settles: a project Claude Code skill (`.claude/skills/`) for card authoring
+  (DSL shape, per-card test, review rules, checklist)
+- ☐ Format: `called` mark, `cheat` action, the placeholder's print (Rust + TS types)
 
-## M5 — Meta deck coverage ☐
-- ☐ Owner picks 2–3 current meta decks
-- ☐ Model every card in them: regex templates → agent drafts → owner review →
-  `verified`. Per-card tests.
-- ☐ Goal v1: "Pokémon X Active with attack Y payable"
-- ☐ UI shows each card's status and "treated as blank" warnings
-- ☐ Ship "setup odds" for those decks
+## M5 — Explore ☐
+Play on from any point of a record with only legal commands.
+- ☐ **[owner + me]** UX session (`/grill-me`): Explore in the unified replay view
+- ☐ "Explore from here": tap a card → its legal commands in the close-up, why a command is
+  missing, choices in the board question banner and board picks, End turn
+- ☐ Chance: random or called (draws, prizes, flips, reveals), with the called outcome's
+  chance shown
+- ☐ Cheats toolbox (damage counters, cards to and from hands and zones, name an unknown
+  card); asterisk downstream
+- ☐ Test board for card review: card text, effect and its tests on a board; draft cards'
+  "Not yet reviewed"
+- ☐ **[owner]** Review Explore; start reviewing draft cards in batches
 
-## M6 — Proper solver (no clairvoyance) ☐
-- ☐ Expectimax: draws/shuffles as chance nodes, choices as decisions, prizes hidden
-- ☐ Multiset hands, transposition tables, dominance pruning, early exit
-- ☐ Report optimal-play probability with a best line and alternative lines; keep the
-  lower/upper bounds for comparison
+## M6 — Full rules ☐
+- ☐ Rules layer 3: damage pipeline (base → attacker's effects → Weakness → Resistance →
+  defender's effects), Knock Outs, prizes (ex, Mega ex), promote
+- ☐ Rules layer 4: Pokémon Checkup, Special Conditions, win and lose (prizes, no Pokémon,
+  deck-out, Sudden Death)
+- ☐ Continuous and replacement effects in the DSL (Tools, Stadiums, prevention)
+- ☐ Explore both sides of a real record
+
+## M7 — Solver ☐
+- ☐ **[owner + me]** UX session: "Odds from here" in the unified view (setup odds = a new
+  record from the decklist)
+- ☐ Solver in Web Workers (one per core)
+- ☐ Goal language v0: in play (at least N of a name or group; in play / Active / Bench, top
+  card only), can attack (ignoring only the turn 1 rule), and/or, by your turn N, going
+  first or second; all parts at one moment
+- ☐ Hint policy (lower bound) and clairvoyant search (upper bound) over the same sampled
+  games, shown as "X–Y%" with margins
+- ☐ Validation: on decks with no search cards, sampled odds match the odds page's exact
+  numbers
+- ☐ Lines as records, opened in the replay viewer; unsupported and draft cards listed;
+  asterisk after cheats
+- ☐ Expectimax (no clairvoyance): decisions max, chance average over what the player knows;
+  must land inside the range. Then the headline is the optimal-play number with a best line
+  and alternatives
+- ☐ Copies collapsed, order pruning, hints order the search, multiset hands, transposition
+  tables, dominance pruning, early exit (caches in the solver, not the engine)
 - ☐ Performance budget: typical deck T2 query in seconds in the browser across workers
+- ☐ Goals v1: in hand, Energy attached, in discard
 
-## M7 — Real-deck regression suite (internal) ☐
+## Card coverage (continuous, from M4) ☐
+- ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships
+  only the order (no counts or shares); runs once a day (scheduled, with a fresh fetch of
+  the test decklists). Also orders card options in the UI (guess options, card pickers)
+- ☐ Cards in ranking order: vanilla and templates generated, the rest written as drafts with
+  tests; owner reviews in batches
+- ☐ Every card supported (2,176 in `cards.json` today; the 50 test lists use 176 names)
+- ☐ Live differences recorded in `docs/live-differences.md` as they turn up
+- ☐ The M3.5 importer's per-card table moves into the card files
+
+## M8 — Real-deck regression suite (internal) ☐
 The site never shows meta data or decklists: users import their own lists. Real tournament
 lists are only a test set.
 - ☑ Fetch decklists from Limitless for tests (done in M1)
 - ☐ CI runs the native solver over the test decklists: no crashes, results stable across
   changes, a performance budget per deck
-- ☐ Report which cards in the test decklists are unmodeled, to steer M5 effect coverage
-- ☐ Refresh the test set on new sets
+- ☐ Report which cards in the test decklists are unsupported, to steer card coverage
+- ☐ Refresh the test set on new sets (the daily fetch above)
 
-## M8 — Mid-game analysis ☐
+## M9 — Mid-game analysis ☐
 Analysis always runs on a state inside a full game record (from the start of the game), so
 every query has its history. No standalone "current board + extra facts" states.
 - ☐ Tools that help build a record reaching a wanted position (e.g. set up a board, then
   fill in a plausible history), scoped when we get here
-- ☐ Solver runs from any state in a record toward a goal this turn / by next turn
-- ☐ Goals v2: cards in hand/discard, damage thresholds (begin damage math)
+- ☐ Goals v2: prizes taken, KOs, damage dealt; goals spanning several turns
+- ☐ Opponent tools beyond cheats, scoped when we get here
 
-## M9 — Game recorder & replays ☐
-- ☐ Tool to record a real game into the M3 format (manual entry UI first)
-- PTCG Live log import moved up to M3.5
-- ☐ "Analyze from here" in the replay viewer (built in M3) opens M8 on any moment
+## M10 — Game recorder & replays ☐
+- ☐ Tool to record a real game into the M3 format (manual entry UI first; Explore may cover
+  much of it)
+- PTCG Live log import moved up to M3.5; "Odds from here" is in M7
 - ☐ Shareable replay links
 
 ---
@@ -231,4 +283,3 @@ every query has its history. No standalone "current board + extra facts" states.
   `Psychic Energy MEE`.
 - Does pokemon-tcg-data add the next set (likely January)? If not, switch new sets to
   TCGdex.
-- Which meta decks to target first (M5).

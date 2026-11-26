@@ -124,12 +124,28 @@ One format serves the solver, the opening analysis, and the future replay record
   the UI always shows the player's own count ("Your turn 2"), as the odds page does.
 - Attacks are stored by position on the card and shown by name.
 
+## Engine
+Spec: `docs/engine.md` (designed with the owner, 2026-11-25/26).
+- A full two-player rules engine, built in layers (setup → your turn → attacks, damage, KOs
+  → Checkup and win/lose). Explore (playing on from any record node with only legal
+  commands) and the solver share it; there is no second rules implementation.
+- Official rules and rulings win; PTCG Live differences go in `docs/live-differences.md`.
+- The engine never mutates state: commands become record actions with changes, applied by
+  the fold. Commands come from generate-then-check, each rejection with a reason. Effects
+  are a step queue of plain data that pauses at **choices** and **chance** (random or
+  **called**). A check ladder (KO → prizes → win/lose → promote) runs when the queue empties.
+- No special goldfish mode. From a decklist alone the opponent is a **passive opponent**
+  with a **placeholder Pokémon**; **cheats** change the table outside the rules.
+- Solver-specific caches live in the solver, never in the engine.
+
 ## Goals (solver targets)
-A small, composable goal language rather than hardcoded checks. Start with:
-- "Pokémon X (or any of a set) is in play", with counts and Active/Bench location.
-- "Pokémon X is Active with attack Y payable" (attached energy satisfies the cost).
-- `and` / `or` combinators, plus a turn bound and going first/second.
-Leave room for later goals (cards in hand, cards in discard, damage dealt).
+Spec: `docs/solver.md`. A small, composable goal language rather than hardcoded checks.
+All parts hold at the same moment, at any point up to the end of your turn N:
+- "At least N of a card name or group in play / Active / Bench" (top card only).
+- "Pokémon X can attack with Y": Active, cost payable, nothing stops it, ignoring only the
+  going-first turn 1 rule.
+- `and` / `or` combinators, going first/second. Next: in hand, Energy attached, in discard;
+  later prizes, KOs, damage, multi-turn goals (never call those "sequences").
 
 ## Card data
 - Source: PokemonTCG/pokemon-tcg-data JSON (backs pokemontcg.io), with TCGdex as an
@@ -140,22 +156,26 @@ Leave room for later goals (cards in hand, cards in discard, damage dealt).
 - The decklist parser accepts PTCG Live export and Limitless formats.
 
 ## Card effects (the hard part)
-- Never parse card text with an LLM at runtime. Translate offline into a small effect DSL of
-  ~30–50 primitives (draw, search(zone, filter, count, dest), discard, attach_energy,
-  evolve, switch, bench, shuffle, plus conditions like going-second / once-per-turn).
-- Each card's effect is data (e.g. YAML) with per-card tests. Pipeline: regex templates for
-  boilerplate text → coding-agent drafts for the rest → owner review.
-- Each card has a status: `verified` / `draft` / `unsupported`. The UI must surface
-  unmodeled cards ("treated as blank").
-- Coverage is driven by 2–3 chosen meta decks first, so the first card set is solid.
-- Attacks initially need only energy cost and usability conditions. Damage math comes later.
+- Never parse card text with an LLM at runtime. Each card is one Rust file under
+  `solver/src/cards/<set>/`: a declarative DSL (`card!`) that compiles to engine steps, any
+  one-off hook, and its tests ([ADR 0002](docs/adr/0002-card-effects-as-rust.md)).
+- Vanilla cards and text matching an approved template are generated from `cards.json`;
+  the rest are written as drafts with tests. Errata and owner rulings become tests.
+- Two statuses: **support** (supported / unsupported = treated as blank, per card kind in
+  `docs/engine.md`) and **review** (verified / draft; drafts ship, marked "Not yet
+  reviewed"). The owner reviews drafts in batches on the test board.
+- Order of work: the meta ranking (card names ranked by play in the test decklists; only the
+  order ships, never counts). The goal is every card supported.
 
 ## Solver correctness rules
 - **No clairvoyance.** Sampling a shuffle and asking "does any line exist?" lets the search
   see deck order and prizes, which the player cannot, so it overestimates. Model draws as
   chance nodes and searches as decisions (expectimax). Prizes are unknown to the player.
   Deck order is unknown again after any shuffle.
-- Practical reporting: lower bound (reasonable fixed policy) + upper bound (clairvoyant).
+- Practical reporting: lower bound (hint policy) + upper bound (clairvoyant) over the same
+  sampled games, until expectimax gives the single optimal-play number.
+- Search the engine's full commands (copies collapsed, order pruning); hints only order
+  the search. No macro-move layer: it would silently miss lines.
 - Performance: hands as multisets, transposition tables, dominance pruning, early exit.
 - Rules to get right from day one: both players draw on their first turn; going first
   can't play a Supporter or attack on T1;

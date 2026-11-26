@@ -9,7 +9,7 @@ the owner in the M3 design session (2026-11-24); this file is the spec. The Rust
 
 | Topic | Decision |
 |---|---|
-| Truth | A record **spells out every change** (what moved where, what was revealed). Applying it needs card *data* (names, kinds, stages) but never card *effects*, so unmodeled cards, manual recordings and Live imports all load. Legality is checked separately by the engine (M4+), never by the fold. |
+| Truth | A record **spells out every change** (what moved where, what was revealed). Applying it needs card *data* (names, kinds, stages) but never card *effects*, so unmodeled cards, manual recordings and Live imports all load. Legality is checked separately by the engine (`docs/engine.md`, M4+), never by the fold. |
 | Viewpoint | Each record has a `viewpoint`: player `0`, player `1`, or `"all"`. Events hold only what that viewer learned. An `"all"` record (solver, sims) can be **projected** to one player's view. |
 | Branching | A record is a **tree** of nodes. The state at a node is the fold of the path from the start to it. Linear records need no extra syntax. |
 | Card identity | Cards are **instances** only while they can be tracked. The unordered part of a deck is a pool of counts, and a shuffle ends instances (no one can know it's "the same Pidgey" afterwards). |
@@ -264,7 +264,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Pending zone | `PlayerState.pending` | Cards being played or looked at (Recon Directive's 2) |
 | Mulligan count | `PlayerState.mulligans` | Opponent's extra draws |
 | Evolution stack, attachments | `Pokemon` | Evolution, KO discards, Energy costs, Tools (incl. attacks granted by Tools) |
-| Damage counters | `Pokemon.counters` | KOs, damage goals (M8) |
+| Damage counters | `Pokemon.counters` | KOs, damage goals (M9) |
 | Special Conditions | `Pokemon.conditions` | Checkup; Asleep/Confused/Paralyzed replace each other, Poisoned/Burned stack |
 | Face-down during setup | `Pokemon.faceDown` | Setup |
 | Who goes first, global turn | `State` | Whose turn; going first: no Supporter, no attack on turn 1 |

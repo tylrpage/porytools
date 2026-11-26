@@ -12,8 +12,7 @@ See [ROADMAP.md](ROADMAP.md) for milestones and status.
 | ---------- | ---------------------------------------------- |
 | `web/`     | The site (Vite + React + TypeScript)           |
 | `data/`    | Build-time card data pipeline                  |
-| `effects/` | Card effect definitions (effect DSL)           |
-| `solver/`  | Rust solver core (game records now, the solver in M4), built to WASM |
+| `solver/`  | Rust core: game records, Live import, the engine and card files (`src/cards/`) from M4, the solver, built to WASM |
 
 ## Development
 

@@ -11,7 +11,7 @@ Settle, Session).
 
 | Topic | Decision |
 |---|---|
-| Milestone | M3.5, before the M4 solver: importer, import flow in the viewer, real Live logs as fixtures. The recorder, "Analyze from here" and share links stay in M9. |
+| Milestone | M3.5, before the M4 solver: importer, import flow in the viewer, real Live logs as fixtures. The recorder and share links stay in M10; "Odds from here" is M7. |
 | Where it runs | Rust (`solver/`, via WASM), so it shares constraint checks with fold/check and the M4 engine, and `cargo test` runs it over many logs. |
 | Input | A Live log **and the player's decklist (required)**. The decklist cuts the number of guesses and lets analysis know what's left in the deck. The opponent's list is never asked for. |
 | Who's who | "You" is the player whose draws are named in the log (the opponent's are "drew a card"). Certain, so never asked. Usernames are never stored: the record and UI say You / Opponent. |
@@ -195,5 +195,5 @@ settled by the log, no question.
 ## Later
 
 - Several saved sessions to switch between.
-- A fuller record capture (the M9 recorder), which fills in what a Live log can't (prizes).
-- Share links (M9); a site feedback feature in place of copying a bug report.
+- A fuller record capture (the M10 recorder), which fills in what a Live log can't (prizes).
+- Share links (M10); a site feedback feature in place of copying a bug report.

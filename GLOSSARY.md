@@ -86,6 +86,41 @@ To pick one of a guess's options. An import isn't finished until every guess is 
 What the replay page has open: an import in progress or a finished record. Saved in the
 browser and reopened automatically; "Start over" begins a new one.
 
+## Engine and Explore
+
+**Engine**:
+The rules of the game as code: which commands are legal in a position, and what they do.
+_Avoid_: simulator, rules checker
+
+**Command**:
+What a player asks the engine to do: play a card, attach an Energy, evolve, retreat, use an
+Ability, attack, end the turn. One command becomes one or more actions in the record.
+_Avoid_: move, option
+
+**Choice**:
+What the engine asks a player for partway through a command: which cards, which Pokémon, how
+many, in what order, or whether to use a "may".
+_Avoid_: prompt, decision
+
+**Chance**:
+A step whose outcome is random: a draw, a coin flip, a prize taken, a look at the top of the
+deck.
+
+**Called**:
+A chance outcome the player named instead of leaving it to luck ("I draw Rare Candy"), to
+explore a line. Its chance is shown beside it.
+_Avoid_: forced, rigged
+
+**Explore**:
+Playing on with the engine from any point of a record, as a new branch, with only legal
+commands.
+_Avoid_: sandbox, what-if, simulate
+
+**Cheat**:
+A change to the table outside the rules, from Explore's toolbox: add damage counters, put a
+card in a hand, name an unknown card. Odds after a cheat carry an asterisk.
+_Avoid_: edit, adjustment
+
 ## Solver
 
 **Goal**:
@@ -98,9 +133,26 @@ One sequence of play that reaches (or tries to reach) a goal, shown as a game re
 _Avoid_: path, combo, sequence
 
 **Goldfish**:
-Playing a deck with no opponent interaction, to see how it sets up. The opponent is an empty
-placeholder.
+Playing a deck with no opponent interaction, to see how it sets up. From a decklist alone the
+opponent is a passive opponent.
 _Avoid_: solo play, sandbox
+
+**Passive opponent**:
+The opponent when a game starts from a decklist alone: unknown cards in deck, hand and prizes,
+a placeholder Pokémon in the Active Spot, and every turn just a draw and the end of the turn.
+
+**Placeholder Pokémon**:
+A made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's Pokémon": the
+passive opponent's Active. The only card not from the card data.
+
+**Hint policy**:
+Fixed, goal-aware rules for playing a game the way a player could, seeing only what they
+see. Its success rate is the lower bound on the odds; its hints also order the search.
+_Avoid_: bot, AI
+
+**Sequencing**:
+Players' word for the order cards are played in within a turn. Not a name for goals that span
+several turns.
 
 **Clairvoyant**:
 Allowed to see hidden information (deck order, prizes). The upper bound on odds; a real player
@@ -113,6 +165,12 @@ One printing of a card, named by set code and number as PTCG Live lists it (`TEF
 Reprints with identical game text collapse to one card.
 _Avoid_: card ID (in UI text), version
 
-**Card status**:
-How far porytools models a card's effect: `verified` (owner reviewed), `draft`, or
-`unsupported` (treated as blank).
+**Support**:
+Whether porytools models a card's effect: supported, or unsupported (treated as blank: it can
+be played but does nothing). Shown to users.
+_Avoid_: card status (it has two parts), unmodeled (in UI text)
+
+**Review**:
+Whether a supported card's effect has been checked: verified (no text, an approved template,
+or reviewed by the owner) or draft (live, not yet reviewed). Users see "Not yet reviewed" on
+draft cards.
