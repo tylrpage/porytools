@@ -14,6 +14,17 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
           <CardFace db={db} print={shown.print} alt={name} />
         </div>
         {shown.print === null && <p className="muted">Unknown card</p>}
+        {shown.confirm && (
+          <div className="closeup-confirm">
+            {shown.confirm.confirmed ? (
+              <p className="picked-note">Your pick</p>
+            ) : (
+              <button type="button" className="primary" onClick={shown.confirm.onConfirm}>
+                Confirm
+              </button>
+            )}
+          </div>
+        )}
         <Sections sections={shown.sections ?? []} />
       </Dialog>
     )

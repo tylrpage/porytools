@@ -86,7 +86,8 @@ export function useDeckText(db: CardDb): DeckText {
 // pages simply start empty then.
 const STORAGE_KEY = 'porytools.decklist'
 
-function loadSaved(): string {
+/** The decklist last typed on the deck or odds page, or ''. */
+export function loadSaved(): string {
   try {
     return localStorage.getItem(STORAGE_KEY) ?? ''
   } catch {

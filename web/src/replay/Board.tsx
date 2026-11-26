@@ -7,10 +7,12 @@ import type { Pokemon } from '../game/types/Pokemon'
 import CardFace from './CardFace.tsx'
 import {
   conditionLabels,
+  confirmFor,
   energyKind,
   group,
   isTool,
   itemsText,
+  optionIn,
   plural,
   pokemonLabel,
   touched,
@@ -92,13 +94,24 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
   const sections: ListSection[] = []
   if (under.length) sections.push({ label: 'Evolved from', items: group(state, under) })
   if (mon.attached.length) sections.push({ label: 'Attached', items: group(state, mon.attached) })
+  const option = optionIn(v, mon.stack)
   return (
     <button
       type="button"
-      className={cls('mon', touched(v, [...mon.stack, ...mon.attached]) && 'hit')}
+      className={cls(
+        'mon',
+        (option !== undefined || touched(v, [...mon.stack, ...mon.attached])) && 'hit',
+      )}
       data-rot={mon.conditions.rotation ?? undefined}
-      aria-label={pokemonLabel(v, mon, where)}
-      onClick={() => v.show({ kind: 'closeUp', print: mon.faceDown ? null : print, sections })}
+      aria-label={`${pokemonLabel(v, mon, where)}${optionLabel(v, option)}`}
+      onClick={() =>
+        v.show({
+          kind: 'closeUp',
+          print: mon.faceDown ? null : print,
+          sections,
+          confirm: option === undefined ? undefined : confirmFor(v, option),
+        })
+      }
     >
       <span className="mon-card">
         {under.map((id, i) => (
@@ -119,6 +132,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
           </span>
         )}
       </span>
+      {option !== undefined && <PickTag picked={v.pick?.picked === option} />}
       {conditions.length > 0 && (
         <span className="mon-conds">
           {conditions.map((c) => (
@@ -130,6 +144,20 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
       )}
     </button>
   )
+}
+
+/** Marks a question's option on the board; the outline alone would be colour only. */
+function PickTag({ picked }: { picked: boolean }) {
+  return (
+    <span className={cls('pick-tag', picked && 'picked')} aria-hidden="true">
+      {picked ? 'Picked' : 'Pick'}
+    </span>
+  )
+}
+
+function optionLabel(v: ReturnType<typeof useViewer>, option: number | undefined): string {
+  if (option === undefined) return ''
+  return v.pick?.picked === option ? ', your pick' : ', an option to pick'
 }
 
 function Prizes({ player }: { player: number }) {
@@ -301,15 +329,23 @@ function Hand({ player }: { player: number }) {
         {hand.map((id) => {
           const print = state.cards[id]?.card ?? null
           const hit = touched(v, [id])
+          const option = optionIn(v, [id])
           return (
             <li key={id}>
               <button
                 type="button"
-                className={cls('hand-card', hit && 'hit')}
-                aria-label={`${cardName(db, print)}${hit ? ', changed by this action' : ''}`}
-                onClick={() => v.show({ kind: 'closeUp', print })}
+                className={cls('hand-card', (hit || option !== undefined) && 'hit')}
+                aria-label={`${cardName(db, print)}${hit ? ', changed by this action' : ''}${optionLabel(v, option)}`}
+                onClick={() =>
+                  v.show({
+                    kind: 'closeUp',
+                    print,
+                    confirm: option === undefined ? undefined : confirmFor(v, option),
+                  })
+                }
               >
                 <CardFace db={db} print={print} />
+                {option !== undefined && <PickTag picked={v.pick?.picked === option} />}
               </button>
             </li>
           )

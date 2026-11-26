@@ -154,10 +154,13 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   whole-deck searches from card text; Festival Lead's second attack. Still to come with more
   logs: unlogged changes (Recon Directive), Live text bugs (Phantom Dive), "played
   Dudunsparce" (read, untested), what can change a clue
-- ☐ `/replay`: one box (record or Live log), full-screen empty state, decklist step,
-  question banner, board picks with Confirm in the close-up, options dialog, prize question,
-  sessions saved in the browser with Start over, Copy record, Copy bug report, "doesn't know
-  these cards yet" note
+- ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, one Sample
+  filling both) and a Game record zone (its samples), file open, detection; question banner
+  (Back, count, Show options, Next/Finish, Start over); options dialog and board picks, both
+  with Confirm in the close-up; stop note with Copy bug report; Copy record; "doesn't know
+  these cards yet" note; session saved in the browser, Start over with confirmation
+  - ☐ The prize question (waits on the importer's options)
+  - ☐ Board picks tried on a real log (the sample's questions are both prints)
 - ☐ **[owner]** Review the import flow
 
 ## M4 — Rust solver core (goldfish simulator) ☐

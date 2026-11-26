@@ -26,11 +26,15 @@ Settle, Session).
 
 ## The flow (all on `/replay`)
 
-1. **Empty state.** With nothing open (first visit, or after Start over), the import box and
-   the samples fill the screen. One box takes a paste or a file.
-2. **Detection.** JSON with `"format": "porytools-game"` opens as a record. Text with Live's
-   setup lines ("Setup", then "… drew 7 cards for the opening hand.") starts an import.
-   Anything else: "This doesn't look like a game record or a PTCG Live log."
+1. **Empty state.** With nothing open (first visit, or after Start over), two zones fill
+   the screen side by side (stacked on phones): **PTCG Live log** (the log box, a "Your
+   decklist" box, Import) and **Game record** (a record box, Open). Each zone has its own
+   samples, which fill its boxes: the Live log side's one **Sample** fills both the log and
+   the decklist it was played with; the record side has the hand-written sample records.
+   Each zone also opens a file.
+2. **Detection.** Each zone checks what was pasted: a record in the log box ("This is a game
+   record: paste it under Game record."), a log in the record box (the same, the other way),
+   and anything else ("This doesn't look like a PTCG Live log." / "Not a game record").
 3. **Decklist.** A "Your decklist" box, prefilled from the Deck page's saved list
    (`web/src/deck/useDeckText.ts`). The log is checked against it first: every card you were
    seen with must fit the list's counts, else the import stops with e.g. "Your log shows 3
@@ -53,8 +57,8 @@ for now. Later: several saved sessions to switch between.
 - A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), "Show options" (dialog
-  questions only), Next, and Start over at the end. Sample and Open return when the import
-  is finished or started over. The caption row above the board keeps captioning actions.
+  questions only), Next, and Start over at the end. The samples return when the import is
+  started over. The caption row above the board keeps captioning actions.
 - The board shows the game just before the action in question. You can scrub back, never
   past the question (later picks may still change). The Log column / Log sheet works as
   usual, up to the question.

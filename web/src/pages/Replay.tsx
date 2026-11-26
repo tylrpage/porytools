@@ -12,28 +12,36 @@ import {
 import type { CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { lineThrough, playerName } from '../game/replay.ts'
-import { SAMPLES } from '../game/samples.ts'
+import { parseDecklist } from '../deck/parse.ts'
 import {
   loadSolver,
   type GameRecord,
+  type ImportResult,
   type RecordError,
   type Solver,
   type State,
 } from '../game/solver.ts'
+import type { Answer } from '../game/types/Answer'
+import type { ChoiceKey } from '../game/types/ChoiceKey'
+import type { Pick } from '../game/types/Pick'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Board from '../replay/Board.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
   useViewer,
   ViewerContext,
+  type BoardPick,
   type Shown,
   type Side,
   type Viewer as ViewerValue,
 } from '../replay/context.ts'
 import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
+import ImportStart from '../replay/ImportStart.tsx'
 import Log from '../replay/Log.tsx'
+import { OptionsDialog, QuestionBanner, type Asking } from '../replay/Question.tsx'
 import ScrubButton from '../replay/ScrubButton.tsx'
+import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.ts'
 import { FlagTag, Player, Text } from '../replay/Text.tsx'
@@ -88,99 +96,244 @@ function parseRecord(text: string, solver: Solver): Parsed {
   }
 }
 
+/** The session (docs/live-import.md): nothing open, a record, or an import. */
 function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
-  const [text, setText] = useState(SAMPLES[0].json)
-  // Bumped on every load, so the viewer starts over at the beginning.
-  const [loads, setLoads] = useState(0)
-  const [pasting, setPasting] = useState(false)
-  const parsed = useMemo(() => parseRecord(text, solver), [text, solver])
+  const [session, setSessionState] = useState<Session | null>(loadSession)
+  const [confirming, setConfirming] = useState(false)
+  const setSession = useCallback((s: Session | null) => {
+    setSessionState(s)
+    saveSession(s)
+  }, [])
+  const startOver = () => setConfirming(true)
 
-  const load = (json: string) => {
-    setText(json)
-    setLoads((n) => n + 1)
-  }
-
-  const tools = (
-    <>
-      {SAMPLES.map((s) => (
-        <button key={s.name} type="button" onClick={() => load(s.json)}>
-          {s.name}
+  let body: ReactNode
+  if (!session) body = <ImportStart db={db} solver={solver} onOpen={setSession} />
+  else if (session.kind === 'record')
+    body = (
+      <RecordSession key={session.json} db={db} solver={solver} json={session.json}>
+        <button type="button" onClick={startOver}>
+          Start over
         </button>
-      ))}
-      <button type="button" onClick={() => setPasting(true)}>
-        Paste a record
-      </button>
-      {'errors' in parsed && parsed.errors.length > 0 && <Problems errors={parsed.errors} />}
-    </>
-  )
+      </RecordSession>
+    )
+  else
+    body = (
+      <ImportSession
+        key={`${session.log}\n${session.deck}`}
+        db={db}
+        solver={solver}
+        session={session}
+        onChange={setSession}
+        onStartOver={startOver}
+      />
+    )
 
   return (
     <>
-      {'error' in parsed ? (
-        <>
-          <div className="replay-toolbar">{tools}</div>
-          <p className="problem error">Not a game record: {parsed.error}</p>
-        </>
-      ) : (
-        <Viewer key={loads} db={db} solver={solver} record={parsed.record} tools={tools} />
-      )}
-      {pasting && (
-        <PasteDialog
-          text={text}
-          solver={solver}
-          onLoad={(json) => {
-            load(json)
-            setPasting(false)
-          }}
-          onClose={() => setPasting(false)}
-        />
+      {body}
+      {confirming && (
+        <Dialog label="Start over" className="confirm" onClose={() => setConfirming(false)}>
+          <h2>Start over?</h2>
+          <p>This closes the game you have open. Only one is kept for now.</p>
+          <div className="paste-actions">
+            <button type="button" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                setConfirming(false)
+                setSession(null)
+              }}
+            >
+              Start over
+            </button>
+          </div>
+        </Dialog>
       )}
     </>
   )
 }
 
-function PasteDialog({
-  text,
+function RecordSession({
+  db,
   solver,
-  onLoad,
-  onClose,
+  json,
+  children,
 }: {
-  text: string
+  db: CardDb
   solver: Solver
-  onLoad: (json: string) => void
-  onClose: () => void
+  json: string
+  /** The session's own buttons (Start over). */
+  children: ReactNode
 }) {
-  const [draft, setDraft] = useState(text)
-  const [error, setError] = useState<string | null>(null)
-  return (
-    <Dialog label="Paste a record" className="paste" onClose={onClose}>
-      <h2>Paste a record</h2>
-      <p className="muted small">A game record as JSON (docs/game-format.md).</p>
-      <textarea
-        className="decklist-input"
-        aria-label="Game record"
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value)
-          setError(null)
-        }}
-        rows={12}
-        spellCheck={false}
+  const parsed = useMemo(() => parseRecord(json, solver), [json, solver])
+  if ('error' in parsed)
+    return (
+      <>
+        <div className="replay-toolbar">{children}</div>
+        <p className="problem error">Not a game record: {parsed.error}</p>
+      </>
+    )
+  const tools = (
+    <>
+      {children}
+      {parsed.errors.length > 0 && <Problems errors={parsed.errors} />}
+    </>
+  )
+  return <Viewer db={db} solver={solver} record={parsed.record} tools={tools} />
+}
+
+type ImportState = Extract<Session, { kind: 'import' }>
+
+const sameKey = (a: ChoiceKey, b: ChoiceKey) => a.line === b.line && a.slot === b.slot
+
+/** A Live log import: its questions one at a time, then the finished record. */
+function ImportSession({
+  db,
+  solver,
+  session,
+  onChange,
+  onStartOver,
+}: {
+  db: CardDb
+  solver: Solver
+  session: ImportState
+  onChange(session: ImportState): void
+  onStartOver(): void
+}) {
+  const { log, deck, answers, at, done } = session
+  const decklist = useMemo(
+    () => parseDecklist(deck, db).lines.map((l) => [l.printId, l.count] as [string, number]),
+    [deck, db],
+  )
+  // Answers before the question shown are fixed; the importer asks the rest.
+  const fixed = useMemo(() => (done ? answers : answers.slice(0, at)), [answers, at, done])
+  const result = useMemo(
+    () => solver.importLive(log, db, { decklist, prizes: [], answers: fixed }),
+    [solver, log, db, decklist, fixed],
+  )
+  const bugReport = () => bugReportText(session, result)
+  const stopNote = result.stop && (
+    <div className="import-note problem error">
+      <p>
+        The import stopped at line {result.stop.line} (&ldquo;{result.stop.text}&rdquo;):{' '}
+        {result.stop.message} The replay shows the game up to there.
+      </p>
+      <CopyButton label="Copy bug report" text={bugReport} />
+    </div>
+  )
+
+  const question = done ? undefined : result.questions[0]
+  if (question) {
+    const saved = answers[at] as Answer | undefined
+    const picked =
+      saved && sameKey(saved.key, question.key) && question.options.includes(saved.pick)
+        ? saved.pick
+        : null
+    const count = at + result.questions.length
+    const asking: Asking = {
+      question,
+      index: at,
+      count,
+      picked,
+      confirm: (pick) =>
+        onChange({
+          ...session,
+          answers: [...answers.slice(0, at), { key: question.key, pick }, ...answers.slice(at + 1)],
+        }),
+      back: () => onChange({ ...session, at: at - 1 }),
+      // Answers past the last question no longer apply.
+      next: () =>
+        onChange(
+          at === count - 1
+            ? { ...session, answers: answers.slice(0, at + 1), done: true }
+            : { ...session, at: at + 1 },
+        ),
+      startOver: onStartOver,
+    }
+    return (
+      <Viewer
+        key={`q${at}`}
+        db={db}
+        solver={solver}
+        record={result.record}
+        tools={null}
+        asking={asking}
+        notes={stopNote}
       />
-      {error && <p className="problem error">Not a game record: {error}</p>}
-      <div className="paste-actions">
+    )
+  }
+
+  const tools = (
+    <>
+      <CopyButton label="Copy record" text={() => JSON.stringify(result.record, null, 2)} />
+      {answers.length > 0 && (
         <button
           type="button"
-          onClick={() => {
-            const p = parseRecord(draft, solver)
-            if ('error' in p) setError(p.error)
-            else onLoad(draft)
-          }}
+          onClick={() => onChange({ ...session, done: false, at: answers.length - 1 })}
         >
-          Load
+          Change answers
         </button>
-      </div>
-    </Dialog>
+      )}
+      <button type="button" onClick={onStartOver}>
+        Start over
+      </button>
+    </>
+  )
+  const notes = (
+    <>
+      {stopNote}
+      {result.unknownCards.length > 0 && (
+        <p className="import-note muted small">
+          The import doesn&apos;t know these cards yet: {result.unknownCards.join(', ')}.
+        </p>
+      )}
+    </>
+  )
+  return (
+    <Viewer key="done" db={db} solver={solver} record={result.record} tools={tools} notes={notes} />
+  )
+}
+
+/** Markdown for a GitHub issue (docs/live-import.md, Copy bug report). */
+function bugReportText(session: ImportState, result: ImportResult): string {
+  const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.trim()}\n\`\`\``
+  const stop = result.stop
+  return [
+    '## Live log import stopped',
+    stop ? `Line ${stop.line}: \`${stop.text}\`\n\n${stop.message}` : 'It did not stop.',
+    `Site version: ${__COMMIT__}`,
+    '### Decklist',
+    fence('', session.deck),
+    '### Answers so far',
+    fence('json', JSON.stringify(session.answers)),
+    '### Live log (usernames replaced)',
+    fence('', anonymizeLog(session.log)),
+  ].join('\n\n')
+}
+
+/** Copies text to the clipboard and says so for a moment. */
+function CopyButton({ label, text }: { label: string; text: () => string }) {
+  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(null), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        navigator.clipboard.writeText(text()).then(
+          () => setCopied('yes'),
+          () => setCopied('failed'),
+        )
+      }
+    >
+      {copied === 'yes' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : label}
+    </button>
   )
 }
 
@@ -208,11 +361,17 @@ function Viewer({
   solver,
   record,
   tools,
+  asking,
+  notes,
 }: {
   db: CardDb
   solver: Solver
   record: GameRecord
   tools: ReactNode
+  /** An import question: the banner replaces the toolbar, and the game stops before it. */
+  asking?: Asking
+  /** Shown above the board. */
+  notes?: ReactNode
 }) {
   const wide = useWide()
   // All-seeing records can be shown as either player saw them.
@@ -220,15 +379,23 @@ function Viewer({
   // The line shown runs through `tip` (undefined: the main line); `pos` is how many of its
   // actions have happened.
   const [tip, setTip] = useState<number | undefined>(undefined)
-  const [pos, setPos] = useState(0)
+  // A question opens on the board just before its action (`at` is clamped to that).
+  const [pos, setPos] = useState(asking ? Number.MAX_SAFE_INTEGER : 0)
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
+  const [optionsOpen, setOptionsOpen] = useState(true)
 
   const shown = useMemo(
     () => (view === record.viewpoint || view === 'all' ? record : solver.project(record, view)),
     [record, view, solver],
   )
-  const line = useMemo(() => lineThrough(shown, tip), [shown, tip])
+  // While asking, the line ends just before the action in question: later picks may change.
+  const askNode = asking?.question.node
+  const line = useMemo(() => {
+    const full = lineThrough(shown, tip)
+    const end = askNode === undefined ? -1 : full.indexOf(askNode)
+    return end < 0 ? full : full.slice(0, end)
+  }, [shown, tip, askNode])
 
   // The state before any action, then after each one; stops at the first action that fails.
   const { states, foldError } = useMemo(() => {
@@ -289,8 +456,36 @@ function Viewer({
   const side = useCallback((p: number): Side => (p === bottom ? 'a' : 'b'), [bottom])
   const name = useCallback((p: number) => playerName(shown.viewpoint, p), [shown.viewpoint])
   const show = useCallback((s: Shown) => setShownStack((st) => [...st, s]), [])
+
+  const confirm = (pick: Pick) => {
+    asking?.confirm(pick)
+    setShownStack([])
+    setOptionsOpen(false)
+  }
+  // Card instances that are all on the board are picked there; anything else in a dialog.
+  const onBoard =
+    asking !== undefined &&
+    state !== undefined &&
+    asking.question.options.every((o) => typeof o === 'number' && isOnBoard(state, bottom, o))
+  const boardPick: BoardPick | null =
+    onBoard && at === last
+      ? {
+          options: new Set(asking.question.options as number[]),
+          picked: typeof asking.picked === 'number' ? asking.picked : null,
+          confirm,
+        }
+      : null
   const ctx: ViewerValue | null = state
-    ? { db, state, focus: current?.focus ?? null, side, name, show }
+    ? {
+        db,
+        state,
+        // The options' outlines are the only highlight while picking.
+        focus: boardPick ? null : (current?.focus ?? null),
+        pick: boardPick,
+        side,
+        name,
+        show,
+      }
     : null
 
   const viewMenu = record.viewpoint === 'all' && (
@@ -309,10 +504,23 @@ function Viewer({
     </label>
   )
 
+  const topBar = asking ? (
+    <QuestionBanner
+      asking={asking}
+      onShowOptions={onBoard ? undefined : () => setOptionsOpen(true)}
+    />
+  ) : (
+    <div className="replay-toolbar">
+      {tools}
+      {viewMenu}
+    </div>
+  )
+
   if (!state || !ctx)
     return (
       <>
-        <div className="replay-toolbar">{tools}</div>
+        {topBar}
+        {notes}
         <p className="problem error">{foldError}</p>
       </>
     )
@@ -327,10 +535,8 @@ function Viewer({
 
   return (
     <ViewerContext.Provider value={ctx}>
-      <div className="replay-toolbar">
-        {tools}
-        {viewMenu}
-      </div>
+      {topBar}
+      {notes}
       {foldError && (
         <p className="problem error">
           Stops at action {line[states.length - 1] + 1}: {foldError}
@@ -421,6 +627,13 @@ function Viewer({
           />
         </Dialog>
       )}
+      {asking && !onBoard && optionsOpen && (
+        <OptionsDialog
+          asking={{ ...asking, confirm }}
+          printOf={(pick) => (typeof pick === 'string' ? pick : (state.cards[pick]?.card ?? null))}
+          onHide={() => setOptionsOpen(false)}
+        />
+      )}
       {shownStack.map((s, i) => (
         <ShownDialog key={i} shown={s} onClose={() => setShownStack((st) => st.slice(0, i))} />
       ))}
@@ -463,5 +676,15 @@ function Caption({ step }: { step: LogStep | null }) {
         </ul>
       )}
     </>
+  )
+}
+
+/** Whether a card is where the board can show it as an option: in a Pokémon in play, or in
+ *  the bottom player's hand. */
+function isOnBoard(state: State, bottom: number, id: number): boolean {
+  return state.players.some(
+    (p, i) =>
+      [p.active, ...p.bench].some((mon) => mon?.stack.includes(id)) ||
+      (i === bottom && p.hand.includes(id)),
   )
 }

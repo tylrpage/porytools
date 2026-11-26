@@ -20,17 +20,32 @@ export interface ListSection {
   note?: string
 }
 
+/** A close-up of an option in a question: Confirm picks it. */
+export interface Confirm {
+  confirmed: boolean
+  onConfirm(): void
+}
+
 export type Shown =
-  | { kind: 'closeUp'; print: string | null; sections?: ListSection[] }
+  | { kind: 'closeUp'; print: string | null; sections?: ListSection[]; confirm?: Confirm }
   | { kind: 'list'; title: string; sections: ListSection[] }
 
 /** "a": the bottom player's colour, "b": the top player's. */
 export type Side = 'a' | 'b'
 
+/** A question whose options are cards on the board (docs/live-import.md). */
+export interface BoardPick {
+  options: Set<number>
+  picked: number | null
+  confirm(id: number): void
+}
+
 export interface Viewer {
   db: CardDb
   state: State
   focus: Focus | null
+  /** Set while the board shows a question's options. */
+  pick: BoardPick | null
   side(player: number): Side
   name(player: number): string
   show(shown: Shown): void
@@ -119,4 +134,14 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
 
 export function touched(v: Viewer, ids: number[]): boolean {
   return v.focus !== null && ids.some((id) => v.focus!.touched.has(id))
+}
+
+/** The option among `ids` (a Pokémon's cards, a hand card) while the board asks a question. */
+export function optionIn(v: Viewer, ids: number[]): number | undefined {
+  return v.pick ? ids.find((id) => v.pick!.options.has(id)) : undefined
+}
+
+/** The close-up's Confirm for an option. */
+export function confirmFor(v: Viewer, id: number): Confirm {
+  return { confirmed: v.pick?.picked === id, onConfirm: () => v.pick?.confirm(id) }
 }

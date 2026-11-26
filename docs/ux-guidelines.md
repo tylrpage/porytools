@@ -5,6 +5,7 @@ UI work. Add a rule when feedback points at a pattern, not a one-off. Keep each 
 with the reason.
 
 ## Tables
+
 - **One row-separation cue: faint zebra stripes, no row borders.** Separation is drawn on
   every row all the time; stripes and borders both do that job, and using both reads as
   busy. Stripes help follow long rows of numbers, on touch screens too. Stripe data rows
@@ -40,6 +41,7 @@ with the reason.
   visible, not in a tooltip.
 
 ## Card lists
+
 - **One card order everywhere** (`sortEntries` in `web/src/deck/order.ts`, applied in
   `useDeckText`): tables, dropdowns, group checkboxes and the deck view all list cards the
   same way, so a card is always where you expect it. Pokémon, then Trainers, then Energy.
@@ -65,12 +67,13 @@ with the reason.
   look busy.
 
 ## Board views (replay, later the recorder)
+
 - **Our own look, never a copy of PTCG Live.** Borrow layout ideas (the official playmat
   layout, a log beside the board), not their art, mat, badge shapes or colours, and never
   the official card back or Energy symbols: draw our own. It keeps the fan site clearly
   separate from the product.
 - **No hover previews where cards are already pictures.** Tap or click opens a close-up;
-  hover previews stay on card *names* (log, tables).
+  hover previews stay on card _names_ (log, tables).
 - **No state shown by colour or rotation alone.** Rotated cards (Asleep, Paralyzed,
   Confused), player colours and highlights always come with a text label or aria label.
 - **One automatic layout per window shape, no toggle.** Wide landscape gets the log as a
@@ -109,9 +112,13 @@ with the reason.
   transparency: Chrome can draw low-alpha backgrounds as faint uneven tiles.
 
 ## General
+
 - **Buttons are the same height as dropdowns and text boxes** (same vertical padding and
   border, and `line-height: normal`, which Firefox forces on dropdowns and text boxes), so a
   row of controls lines up instead of looking ragged.
+- **One filled accent button per task, for the action it's waiting on** (`button.primary`:
+  Import, Open, Confirm, Next once it can be pressed). Everything else stays a plain button,
+  so the next step stands out.
 - Every new colour must work in both light and dark mode: use or derive from the `:root`
   tokens, never hardcode a one-theme colour.
 - Accessibility basics are enforced by the `jsx-a11y` lint rules (labels, alt text,

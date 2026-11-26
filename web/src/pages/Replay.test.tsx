@@ -15,6 +15,7 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
+  localStorage.clear()
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response(JSON.stringify(fixtureData))),
@@ -30,9 +31,17 @@ const renderReplay = () =>
 
 const caption = () => document.querySelector('.caption')!.textContent
 
+/** From the empty state: fills the Game record box with a sample and opens it. */
+async function openSample(name: RegExp) {
+  const zone = await screen.findByRole('region', { name: 'Game record' })
+  fireEvent.click(within(zone).getByRole('button', { name }))
+  fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+}
+
 describe('replay page', () => {
   it('steps through the sample game', async () => {
     renderReplay()
+    await openSample(/PTCG Live game/)
     const slider = await screen.findByRole('slider', { name: 'Action' })
     expect(caption()).toMatch(/Start of the game/)
     const last = Number(slider.getAttribute('max'))
@@ -54,6 +63,7 @@ describe('replay page', () => {
 
   it('draws the board: Pokémon with damage and Energy, piles, a revealed card', async () => {
     renderReplay()
+    await openSample(/PTCG Live game/)
     const slider = await screen.findByRole('slider', { name: 'Action' })
     // Just after the opponent's first attack (action 20 of the Live sample).
     fireEvent.change(slider, { target: { value: '20' } })
@@ -94,7 +104,7 @@ describe('replay page', () => {
 
   it('switches to a branch and shows an all-seeing record as one player', async () => {
     renderReplay()
-    fireEvent.click(await screen.findByRole('button', { name: /solver turn 1/ }))
+    await openSample(/solver turn 1/)
     fireEvent.click(screen.getByRole('button', { name: 'Log' }))
     const log = screen.getByRole('dialog', { name: 'Log' })
     fireEvent.click(within(log).getByRole('button', { name: /Lillie/ }))
@@ -105,11 +115,33 @@ describe('replay page', () => {
     expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
   })
 
-  it('reports a pasted record that is not JSON', async () => {
+  it('reports a pasted record that is not JSON, and a log in the wrong box', async () => {
     renderReplay()
-    fireEvent.click(await screen.findByRole('button', { name: 'Paste a record' }))
-    fireEvent.change(screen.getByLabelText('Game record'), { target: { value: '{' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }))
-    expect(screen.getByText(/Not a game record/)).toBeInTheDocument()
+    const zone = await screen.findByRole('region', { name: 'Game record' })
+    fireEvent.change(within(zone).getByLabelText('Game record'), { target: { value: '{' } })
+    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    expect(within(zone).getByText(/Not a game record/)).toBeInTheDocument()
+
+    const live = screen.getByRole('region', { name: 'PTCG Live log' })
+    fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
+      target: { value: '{"format": "porytools-game"}' },
+    })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    expect(within(live).getByText(/paste it under Game record/)).toBeInTheDocument()
+  })
+
+  it('keeps the session across visits until Start over', async () => {
+    const { unmount } = renderReplay()
+    await openSample(/PTCG Live game/)
+    await screen.findByRole('slider', { name: 'Action' })
+    unmount()
+
+    renderReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    const dialog = screen.getByRole('dialog', { name: 'Start over' })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start over' }))
+    expect(screen.getByRole('region', { name: 'Game record' })).toBeInTheDocument()
+    expect(localStorage.getItem('porytools.replay.session')).toBeNull()
   })
 })
