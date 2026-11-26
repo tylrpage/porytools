@@ -56,3 +56,14 @@ pub fn import_live(log: &str, cards: &str, input: &str) -> Result<String, JsErro
         log, &cards, &input,
     ))?)
 }
+
+/// The prize question for a Live log import: same arguments as `import_live`. Returns a
+/// `PrizeQuestion` as JSON.
+#[wasm_bindgen]
+pub fn prize_question(log: &str, cards: &str, input: &str) -> Result<String, JsError> {
+    let cards = crate::import::cards::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let input: crate::import::ImportInput = serde_json::from_str(input)?;
+    Ok(serde_json::to_string(&crate::import::prize_question(
+        log, &cards, &input,
+    ))?)
+}

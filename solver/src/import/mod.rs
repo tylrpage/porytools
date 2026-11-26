@@ -43,9 +43,10 @@ pub struct Answer {
 #[ts(export)]
 pub struct ImportInput {
     pub decklist: Contents,
-    /// Your six prizes as far as you filled them in (`null`: unknown).
+    /// The prizes you filled in, besides the ones the log shows you taking (the importer
+    /// adds those itself). In any order: prizes have no positions.
     #[serde(default)]
-    pub prizes: Vec<Option<Print>>,
+    pub prizes: Vec<Print>,
     #[serde(default)]
     pub answers: Vec<Answer>,
 }
@@ -102,7 +103,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 log: &empty,
                 cards,
                 decklist: &input.decklist,
-                prizes: &input.prizes,
+                prizes: &[],
                 answers: &answers,
             };
             let stop = Stop {
@@ -119,11 +120,32 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         .iter()
         .map(|a| (a.key.clone(), a.pick.clone()))
         .collect();
+    let taken = taken_prizes(&read, cards, input, &answers);
+    let Some(prizes) = all_prizes(&taken, &input.prizes) else {
+        let inp = Input {
+            log: &read,
+            cards,
+            decklist: &input.decklist,
+            prizes: &[],
+            answers: &answers,
+        };
+        let stop = Stop {
+            line: 0,
+            text: String::new(),
+            message: format!(
+                "You took {} prizes and filled in {} more: that's more than six",
+                taken.len(),
+                input.prizes.len()
+            ),
+            hard: true,
+        };
+        return result(&build::run(&inp, &[]), input, Vec::new(), Some(stop));
+    };
     let inp = Input {
         log: &read,
         cards,
         decklist: &input.decklist,
-        prizes: &input.prizes,
+        prizes: &prizes,
         answers: &answers,
     };
     let unreadable = read.unreadable.clone().map(|u| Stop {
@@ -176,6 +198,108 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         }
     }
     result(&run, input, questions, unreadable)
+}
+
+/// The prizes the log shows you taking, from a pass with none filled in (which prizes you
+/// took doesn't depend on the others).
+fn taken_prizes(
+    read: &log::Log,
+    cards: &Cards,
+    input: &ImportInput,
+    answers: &BTreeMap<ChoiceKey, Pick>,
+) -> Vec<Print> {
+    let inp = Input {
+        log: read,
+        cards,
+        decklist: &input.decklist,
+        prizes: &[],
+        answers,
+    };
+    match first_fit(&inp, &[], &mut 0) {
+        Ok(run) => run.taken,
+        Err(furthest) => furthest.taken,
+    }
+}
+
+/// Your six prizes for the build pass: the ones you took, the ones you filled in, then
+/// unknown. `None` if that's more than six.
+fn all_prizes(taken: &[Print], filled: &[Print]) -> Option<Vec<Option<Print>>> {
+    if taken.len() + filled.len() > 6 {
+        return None;
+    }
+    let mut prizes: Vec<Option<Print>> = taken.iter().chain(filled).cloned().map(Some).collect();
+    prizes.resize(6, None);
+    Some(prizes)
+}
+
+/// Your prizes, asked first (`docs/live-import.md`, The prize question).
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PrizeQuestion {
+    /// The prizes the log shows you taking, in order.
+    pub taken: Vec<Print>,
+    /// What a prize not yet known could be, given the ones filled in: each card with how
+    /// many more copies of it the whole game allows among the unknown prizes. Empty when all
+    /// six are known.
+    pub options: Vec<(Print, u32)>,
+}
+
+/// The prize question for `input` (its answers are kept; its prizes are the ones filled in).
+/// A card is an option only if the whole game still fits with it among your prizes.
+pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> PrizeQuestion {
+    let Ok(read) = log::read(log_text) else {
+        return PrizeQuestion {
+            taken: Vec::new(),
+            options: Vec::new(),
+        };
+    };
+    let answers: BTreeMap<ChoiceKey, Pick> = input
+        .answers
+        .iter()
+        .map(|a| (a.key.clone(), a.pick.clone()))
+        .collect();
+    let taken = taken_prizes(&read, cards, input, &answers);
+    let mut passes = 0;
+    // Where the game stops with no extra prize filled in (a stop that has nothing to do with
+    // prizes, like an unreadable line, doesn't rule a card out).
+    let stop_line = |filled: &[Print], passes: &mut usize| -> Option<Option<usize>> {
+        let prizes = all_prizes(&taken, filled)?;
+        let inp = Input {
+            log: &read,
+            cards,
+            decklist: &input.decklist,
+            prizes: &prizes,
+            answers: &answers,
+        };
+        Some(match first_fit(&inp, &[], passes) {
+            Ok(_) => None,
+            Err(run) => run.failed.map(|f| f.line),
+        })
+    };
+    let Some(baseline) = stop_line(&input.prizes, &mut passes) else {
+        return PrizeQuestion {
+            taken,
+            options: Vec::new(),
+        };
+    };
+    let unknown = 6usize.saturating_sub(taken.len() + input.prizes.len());
+    let mut options = Vec::new();
+    for (print, _) in &input.decklist {
+        let mut filled = input.prizes.clone();
+        let mut copies = 0;
+        while (copies as usize) < unknown {
+            filled.push(print.clone());
+            if stop_line(&filled, &mut passes) != Some(baseline) {
+                break;
+            }
+            copies += 1;
+        }
+        if copies > 0 {
+            options.push((print.clone(), copies));
+        }
+    }
+    PrizeQuestion { taken, options }
 }
 
 /// The first line of picks (extending `prefix`, in order) that fits the whole log, or the

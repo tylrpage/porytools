@@ -53,7 +53,17 @@ function LiveZone({
     if (parsed.lines.length === 0)
       found.push(error('Add your decklist: the import needs it to tell your cards apart.'))
     setProblems(found)
-    if (found.length === 0) onOpen({ kind: 'import', log, deck, answers: [], at: 0, done: false })
+    if (found.length === 0)
+      onOpen({
+        kind: 'import',
+        log,
+        deck,
+        prizes: [],
+        onPrizes: true,
+        answers: [],
+        at: 0,
+        done: false,
+      })
   }
 
   return (

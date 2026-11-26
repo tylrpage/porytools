@@ -4,11 +4,12 @@ import type { CardDb } from '../cards/db.ts'
 import init, * as wasm from './wasm/porytools_solver.js'
 import type { ImportInput } from './types/ImportInput'
 import type { ImportResult } from './types/ImportResult'
+import type { PrizeQuestion } from './types/PrizeQuestion'
 import type { Record as GameRecord } from './types/Record'
 import type { RecordError } from './types/RecordError'
 import type { State } from './types/State'
 
-export type { GameRecord, ImportInput, ImportResult, RecordError, State }
+export type { GameRecord, ImportInput, ImportResult, PrizeQuestion, RecordError, State }
 
 export interface Solver {
   /** The state at `node` (default: the end of the main line). Throws on a bad record. */
@@ -21,6 +22,8 @@ export interface Solver {
   isLiveLog(text: string): boolean
   /** Imports a PTCG Live log with your decklist and answers (docs/live-import.md). */
   importLive(log: string, db: CardDb, input: ImportInput): ImportResult
+  /** Your prizes for an import: the ones taken, and what each unknown one could be. */
+  prizeQuestion(log: string, db: CardDb, input: ImportInput): PrizeQuestion
 }
 
 /** The card data the importer needs: every card named in the log or the decklist. */
@@ -39,6 +42,10 @@ const solver: Solver = {
     JSON.parse(
       wasm.import_live(log, JSON.stringify(importCards(log, db, input)), JSON.stringify(input)),
     ) as ImportResult,
+  prizeQuestion: (log, db, input) =>
+    JSON.parse(
+      wasm.prize_question(log, JSON.stringify(importCards(log, db, input)), JSON.stringify(input)),
+    ) as PrizeQuestion,
 }
 
 let loading: Promise<Solver> | undefined

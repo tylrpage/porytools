@@ -92,6 +92,8 @@ pub struct Run {
     pub failed: Option<Stop>,
     /// Trainers played and Pokémon whose Abilities were used, by name.
     pub used: BTreeSet<String>,
+    /// The prizes you took, in order (the log names them).
+    pub taken: Vec<Print>,
 }
 
 pub fn run(input: &Input, decisions: &[usize]) -> Run {
@@ -130,6 +132,7 @@ pub fn run(input: &Input, decisions: &[usize]) -> Run {
         consumed: BTreeSet::new(),
         effect: None,
         used: BTreeSet::new(),
+        taken: Vec::new(),
     };
     let entries = &input.log.entries;
     let mut failed = None;
@@ -165,6 +168,7 @@ pub fn run(input: &Input, decisions: &[usize]) -> Run {
         points: b.points,
         failed,
         used: b.used,
+        taken: b.taken,
     }
 }
 
@@ -189,6 +193,7 @@ struct Builder<'a> {
     /// The card (and Ability or attack) whose effect the current sub-entries belong to.
     effect: Option<(Card, Option<String>)>,
     used: BTreeSet<String>,
+    taken: Vec<Print>,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -1309,6 +1314,11 @@ impl<'a> Builder<'a> {
                     cards: BTreeMap::from([(id, print)]),
                     to: Viewer::Player(who),
                 })?;
+            }
+            if who == YOU
+                && let Some(print) = self.state.print_of(id)
+            {
+                self.taken.push(print.to_string());
             }
             self.change(ChangeKind::Move {
                 cards: vec![id],

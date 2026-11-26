@@ -6,6 +6,7 @@ import type { Answer } from "./Answer";
  */
 export type ImportInput = { decklist: Array<[string, number]>, 
 /**
- * Your six prizes as far as you filled them in (`null`: unknown).
+ * The prizes you filled in, besides the ones the log shows you taking (the importer
+ * adds those itself). In any order: prizes have no positions.
  */
-prizes: Array<string | null>, answers: Array<Answer>, };
+prizes: Array<string>, answers: Array<Answer>, };

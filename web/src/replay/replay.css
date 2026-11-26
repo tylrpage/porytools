@@ -1375,3 +1375,26 @@
 .dialog.confirm .paste-actions {
   gap: 0.4rem;
 }
+
+/* A link that does a button's job (Open a GitHub issue), drawn like a button. */
+.button-link {
+  line-height: normal;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.button-link:hover {
+  border-color: var(--accent);
+}
+
+.paste-actions {
+  gap: 0.4rem;
+}
+
+.option-cards .option:disabled {
+  cursor: default;
+}

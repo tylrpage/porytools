@@ -148,7 +148,9 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   inference (forwards and backwards), the remaining guesses as questions, re-inference per
   answer, decklist check, stop at the first unreadable line or contradiction. Imports
   `flead-nszoro` end to end; the Zorua evolve is settled by the log
-  - ☐ The prize question's options (decklist minus every card seen elsewhere), for the UI
+  - ☑ The prize question (`prize_question`): the prizes you took, and what each unknown one
+    could be, with counts, checked against the whole game. `ImportInput.prizes` holds only
+    the filled-in ones
   - ☑ The decklist played in `flead-nszoro` (with it the log proves everything: no
     questions). Print questions stay for copies that only sat in your hand (owner)
 - ◐ Per-card importer table (`solver/src/import/table.rs`): the cards in `flead-nszoro`;
@@ -158,9 +160,13 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
 - ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, one Sample
   filling both) and a Game record zone (its samples), file open, detection; question banner
   (Back, count, Show options, Next/Finish, Start over); options dialog and board picks, both
-  with Confirm in the close-up; stop note with Copy bug report; Copy record; "doesn't know
-  these cards yet" note; session saved in the browser, Start over with confirmation
-  - ☐ The prize question (waits on the importer's options)
+  with Confirm in the close-up; Copy record; "doesn't know these cards yet" note; session
+  saved in the browser, Start over with confirmation
+  - ☑ The prize question first: six cards (taken face up), fill in from the options, Make
+    unknown, skippable
+  - ☑ Report a problem everywhere in an import (banner, finished toolbar, stop note, "None
+    of these" in option lists): note + Copy bug report + Open a GitHub issue
+  - ☐ "From the log" prizes proven without being taken
   - ☐ Board picks tried on a real log (the sample's questions are both prints)
 - ☐ **[owner]** Review the import flow
 

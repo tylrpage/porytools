@@ -7,56 +7,63 @@ import { useViewer } from './context.ts'
 import Dialog from './Dialog.tsx'
 import { cardName } from './steps.ts'
 
-/** The question on screen and what the banner's buttons do. */
-export interface Asking {
-  question: Question
+/** One step of an import (the prize question or a card question), as the banner shows it. */
+export interface BannerStep {
+  prompt: string
+  /** The Live log line it comes from. */
+  line?: string
   /** 0-based. */
   index: number
   count: number
+  /** Something is confirmed (or nothing needs to be): Next is enabled and highlighted. */
+  ready: boolean
+  back(): void
+  next(): void
+  /** "Show options" / "Show prizes", for steps answered in a dialog. */
+  showOptions?: { label: string; open(): void }
+  startOver(): void
+  report(): void
+}
+
+/** A card question: what it asks and the pick so far. */
+export interface Asking {
+  question: Question
   /** The confirmed pick, if any. */
   picked: Pick | null
   confirm(pick: Pick): void
-  back(): void
-  next(): void
-  startOver(): void
 }
 
-export function QuestionBanner({
-  asking,
-  onShowOptions,
-}: {
-  asking: Asking
-  /** Set for dialog questions. */
-  onShowOptions?: () => void
-}) {
-  const { question: q, index, count, picked } = asking
-  const last = index === count - 1
+export function QuestionBanner({ step }: { step: BannerStep }) {
+  const last = step.index === step.count - 1
   return (
     <section className="question-banner" aria-label="Import question">
-      <button type="button" onClick={asking.back} disabled={index === 0}>
+      <button type="button" onClick={step.back} disabled={step.index === 0}>
         Back
       </button>
       <div className="question-text">
-        <strong>{q.prompt}</strong>
-        <span className="question-line">{q.text}</span>
+        <strong>{step.prompt}</strong>
+        {step.line && <span className="question-line">{step.line}</span>}
       </div>
       <span className="question-count">
-        {index + 1} of {count}
+        {step.index + 1} of {step.count}
       </span>
-      {onShowOptions && (
-        <button type="button" onClick={onShowOptions}>
-          Show options
+      {step.showOptions && (
+        <button type="button" onClick={step.showOptions.open}>
+          {step.showOptions.label}
         </button>
       )}
       <button
         type="button"
-        className={picked === null ? undefined : 'primary'}
-        disabled={picked === null}
-        onClick={asking.next}
+        className={step.ready ? 'primary' : undefined}
+        disabled={!step.ready}
+        onClick={step.next}
       >
         {last ? 'Finish' : 'Next'}
       </button>
-      <button type="button" onClick={asking.startOver}>
+      <button type="button" onClick={step.report}>
+        Report a problem
+      </button>
+      <button type="button" onClick={step.startOver}>
         Start over
       </button>
     </section>
@@ -68,11 +75,14 @@ export function OptionsDialog({
   asking,
   printOf,
   onHide,
+  onReport,
 }: {
   asking: Asking
   /** The card an option shows. */
   printOf(pick: Pick): string | null
   onHide(): void
+  /** None of the options is right: report it. */
+  onReport(): void
 }) {
   const v = useViewer()
   const { question: q, picked } = asking
@@ -111,6 +121,9 @@ export function OptionsDialog({
         })}
       </ul>
       <div className="paste-actions">
+        <button type="button" onClick={onReport}>
+          None of these: report a problem
+        </button>
         <button type="button" onClick={onHide}>
           Hide
         </button>

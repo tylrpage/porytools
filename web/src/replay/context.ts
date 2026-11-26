@@ -24,6 +24,8 @@ export interface ListSection {
 export interface Confirm {
   confirmed: boolean
   onConfirm(): void
+  /** The button's text (default "Confirm"). */
+  label?: string
 }
 
 export type Shown =
@@ -49,6 +51,8 @@ export interface Viewer {
   side(player: number): Side
   name(player: number): string
   show(shown: Shown): void
+  /** Closes every close-up and list opened with `show`. */
+  closeShown(): void
 }
 
 export const ViewerContext = createContext<Viewer | null>(null)

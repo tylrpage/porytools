@@ -39,7 +39,8 @@ import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
 import Log from '../replay/Log.tsx'
-import { OptionsDialog, QuestionBanner, type Asking } from '../replay/Question.tsx'
+import PrizeDialog from '../replay/PrizeDialog.tsx'
+import { OptionsDialog, QuestionBanner, type Asking, type BannerStep } from '../replay/Question.tsx'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
@@ -189,7 +190,8 @@ type ImportState = Extract<Session, { kind: 'import' }>
 
 const sameKey = (a: ChoiceKey, b: ChoiceKey) => a.line === b.line && a.slot === b.slot
 
-/** A Live log import: its questions one at a time, then the finished record. */
+/** A Live log import: the prize question, the other questions one at a time, then the
+ *  finished record. */
 function ImportSession({
   db,
   solver,
@@ -203,29 +205,104 @@ function ImportSession({
   onChange(session: ImportState): void
   onStartOver(): void
 }) {
-  const { log, deck, answers, at, done } = session
+  const { log, deck, prizes, onPrizes, answers, at, done } = session
+  const [reporting, setReporting] = useState(false)
+  const [prizesOpen, setPrizesOpen] = useState(true)
   const decklist = useMemo(
     () => parseDecklist(deck, db).lines.map((l) => [l.printId, l.count] as [string, number]),
     [deck, db],
   )
-  // Answers before the question shown are fixed; the importer asks the rest.
-  const fixed = useMemo(() => (done ? answers : answers.slice(0, at)), [answers, at, done])
-  const result = useMemo(
-    () => solver.importLive(log, db, { decklist, prizes: [], answers: fixed }),
-    [solver, log, db, decklist, fixed],
+  // Asked first, with no answers yet; the prizes you took don't depend on the answers.
+  const prizeQuestion = useMemo(
+    () => solver.prizeQuestion(log, db, { decklist, prizes, answers: [] }),
+    [solver, log, db, decklist, prizes],
   )
-  const bugReport = () => bugReportText(session, result)
+  const asksPrizes = prizeQuestion.taken.length < 6
+  const showPrizes = asksPrizes && onPrizes && !done
+  // Answers before the question shown are fixed; the importer asks the rest.
+  const fixed = useMemo(
+    () => (done ? answers : answers.slice(0, showPrizes ? 0 : at)),
+    [answers, at, done, showPrizes],
+  )
+  const result = useMemo(
+    () => solver.importLive(log, db, { decklist, prizes, answers: fixed }),
+    [solver, log, db, decklist, prizes, fixed],
+  )
+
+  const question = done || showPrizes ? undefined : result.questions[0]
+  const first = asksPrizes ? 1 : 0
+  const where = showPrizes
+    ? 'At the prize question'
+    : question
+      ? `At question ${first + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
+      : 'After the import finished'
+  const report = reporting && (
+    <ReportDialog
+      text={(note) => bugReportText(session, result, where, note)}
+      onClose={() => setReporting(false)}
+    />
+  )
   const stopNote = result.stop && (
     <div className="import-note problem error">
       <p>
         The import stopped at line {result.stop.line} (&ldquo;{result.stop.text}&rdquo;):{' '}
         {result.stop.message} The replay shows the game up to there.
       </p>
-      <CopyButton label="Copy bug report" text={bugReport} />
+      <button type="button" onClick={() => setReporting(true)}>
+        Report a problem
+      </button>
     </div>
   )
+  const banner = {
+    startOver: onStartOver,
+    report: () => setReporting(true),
+  }
 
-  const question = done ? undefined : result.questions[0]
+  if (showPrizes) {
+    // The board stops just after the prizes are set.
+    const setPrizes = result.record.nodes.findLastIndex((n) => n.action.type === 'setPrizes')
+    const step: BannerStep = {
+      ...banner,
+      prompt: 'What were your prize cards?',
+      index: 0,
+      count: 1 + result.questions.length,
+      ready: true,
+      back: () => {},
+      next: () =>
+        onChange(
+          result.questions.length === 0
+            ? { ...session, onPrizes: false, answers: [], done: true }
+            : { ...session, onPrizes: false, at: 0 },
+        ),
+      showOptions: { label: 'Show prizes', open: () => setPrizesOpen(true) },
+    }
+    return (
+      <>
+        <Viewer
+          key="prizes"
+          db={db}
+          solver={solver}
+          record={result.record}
+          tools={null}
+          step={step}
+          stopAt={setPrizes < 0 ? undefined : setPrizes + 1}
+          notes={stopNote}
+        >
+          {prizesOpen && (
+            <PrizeDialog
+              question={prizeQuestion}
+              filled={prizes}
+              onChange={(p) => onChange({ ...session, prizes: p })}
+              onHide={() => setPrizesOpen(false)}
+              onReport={() => setReporting(true)}
+            />
+          )}
+        </Viewer>
+        {report}
+      </>
+    )
+  }
+
   if (question) {
     const saved = answers[at] as Answer | undefined
     const picked =
@@ -235,15 +312,21 @@ function ImportSession({
     const count = at + result.questions.length
     const asking: Asking = {
       question,
-      index: at,
-      count,
       picked,
       confirm: (pick) =>
         onChange({
           ...session,
           answers: [...answers.slice(0, at), { key: question.key, pick }, ...answers.slice(at + 1)],
         }),
-      back: () => onChange({ ...session, at: at - 1 }),
+    }
+    const step: BannerStep = {
+      ...banner,
+      prompt: question.prompt,
+      line: question.text,
+      index: first + at,
+      count: first + count,
+      ready: picked !== null,
+      back: () => onChange(at === 0 ? { ...session, onPrizes: true } : { ...session, at: at - 1 }),
       // Answers past the last question no longer apply.
       next: () =>
         onChange(
@@ -251,32 +334,45 @@ function ImportSession({
             ? { ...session, answers: answers.slice(0, at + 1), done: true }
             : { ...session, at: at + 1 },
         ),
-      startOver: onStartOver,
     }
     return (
-      <Viewer
-        key={`q${at}`}
-        db={db}
-        solver={solver}
-        record={result.record}
-        tools={null}
-        asking={asking}
-        notes={stopNote}
-      />
+      <>
+        <Viewer
+          key={`q${at}`}
+          db={db}
+          solver={solver}
+          record={result.record}
+          tools={null}
+          step={step}
+          asking={asking}
+          stopAt={question.node}
+          notes={stopNote}
+        />
+        {report}
+      </>
     )
   }
 
   const tools = (
     <>
       <CopyButton label="Copy record" text={() => JSON.stringify(result.record, null, 2)} />
-      {answers.length > 0 && (
+      {(answers.length > 0 || asksPrizes) && (
         <button
           type="button"
-          onClick={() => onChange({ ...session, done: false, at: answers.length - 1 })}
+          onClick={() =>
+            onChange(
+              answers.length > 0
+                ? { ...session, done: false, at: answers.length - 1 }
+                : { ...session, done: false, onPrizes: true },
+            )
+          }
         >
           Change answers
         </button>
       )}
+      <button type="button" onClick={() => setReporting(true)}>
+        Report a problem
+      </button>
       <button type="button" onClick={onStartOver}>
         Start over
       </button>
@@ -293,20 +389,72 @@ function ImportSession({
     </>
   )
   return (
-    <Viewer key="done" db={db} solver={solver} record={result.record} tools={tools} notes={notes} />
+    <>
+      <Viewer
+        key="done"
+        db={db}
+        solver={solver}
+        record={result.record}
+        tools={tools}
+        notes={notes}
+      />
+      {report}
+    </>
   )
 }
 
-/** Markdown for a GitHub issue (docs/live-import.md, Copy bug report). */
-function bugReportText(session: ImportState, result: ImportResult): string {
+const ISSUES_URL = 'https://github.com/tylrpage/porytools/issues/new'
+
+/** Report a problem: what went wrong in your words, then a bug report to copy into a
+ *  GitHub issue. Reachable from every import step (docs/live-import.md). */
+function ReportDialog({ text, onClose }: { text(note: string): string; onClose(): void }) {
+  const [note, setNote] = useState('')
+  return (
+    <Dialog label="Report a problem" className="paste" onClose={onClose}>
+      <h2>Report a problem</h2>
+      <p className="muted small">
+        Say what went wrong (e.g. &ldquo;my prize was Switch, but it isn&apos;t offered&rdquo;). The
+        report adds your log with both usernames replaced, your decklist, your answers so far and
+        the site version. Copy it, then paste it into a new GitHub issue.
+      </p>
+      <textarea
+        className="decklist-input"
+        aria-label="What went wrong?"
+        placeholder="What went wrong?"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        rows={5}
+      />
+      <div className="paste-actions">
+        <CopyButton label="Copy bug report" text={() => text(note)} />
+        <a className="button-link" href={ISSUES_URL} target="_blank" rel="noreferrer">
+          Open a GitHub issue
+        </a>
+      </div>
+    </Dialog>
+  )
+}
+
+/** Markdown for a GitHub issue. */
+function bugReportText(
+  session: ImportState,
+  result: ImportResult,
+  where: string,
+  note: string,
+): string {
   const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.trim()}\n\`\`\``
   const stop = result.stop
   return [
-    '## Live log import stopped',
-    stop ? `Line ${stop.line}: \`${stop.text}\`\n\n${stop.message}` : 'It did not stop.',
-    `Site version: ${__COMMIT__}`,
+    '## Live log import problem',
+    note.trim() || '(no description)',
+    `${where}. Site version: ${__COMMIT__}.`,
+    stop
+      ? `The import stopped at line ${stop.line}: \`${stop.text}\`\n\n${stop.message}`
+      : 'The import did not stop.',
     '### Decklist',
     fence('', session.deck),
+    '### Prizes filled in',
+    fence('json', JSON.stringify(session.prizes)),
     '### Answers so far',
     fence('json', JSON.stringify(session.answers)),
     '### Live log (usernames replaced)',
@@ -361,17 +509,26 @@ function Viewer({
   solver,
   record,
   tools,
+  step,
   asking,
+  stopAt,
   notes,
+  children,
 }: {
   db: CardDb
   solver: Solver
   record: GameRecord
   tools: ReactNode
-  /** An import question: the banner replaces the toolbar, and the game stops before it. */
+  /** An import step: its banner replaces the toolbar. */
+  step?: BannerStep
+  /** A card question, answered on the board or in the options dialog. */
   asking?: Asking
+  /** The game stops just before this node (later picks may still change) and opens there. */
+  stopAt?: number
   /** Shown above the board. */
   notes?: ReactNode
+  /** Dialogs that use the viewer (the prize question). */
+  children?: ReactNode
 }) {
   const wide = useWide()
   // All-seeing records can be shown as either player saw them.
@@ -380,7 +537,7 @@ function Viewer({
   // actions have happened.
   const [tip, setTip] = useState<number | undefined>(undefined)
   // A question opens on the board just before its action (`at` is clamped to that).
-  const [pos, setPos] = useState(asking ? Number.MAX_SAFE_INTEGER : 0)
+  const [pos, setPos] = useState(stopAt === undefined ? 0 : Number.MAX_SAFE_INTEGER)
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(true)
@@ -389,13 +546,11 @@ function Viewer({
     () => (view === record.viewpoint || view === 'all' ? record : solver.project(record, view)),
     [record, view, solver],
   )
-  // While asking, the line ends just before the action in question: later picks may change.
-  const askNode = asking?.question.node
   const line = useMemo(() => {
     const full = lineThrough(shown, tip)
-    const end = askNode === undefined ? -1 : full.indexOf(askNode)
+    const end = stopAt === undefined ? -1 : full.indexOf(stopAt)
     return end < 0 ? full : full.slice(0, end)
-  }, [shown, tip, askNode])
+  }, [shown, tip, stopAt])
 
   // The state before any action, then after each one; stops at the first action that fails.
   const { states, foldError } = useMemo(() => {
@@ -456,6 +611,7 @@ function Viewer({
   const side = useCallback((p: number): Side => (p === bottom ? 'a' : 'b'), [bottom])
   const name = useCallback((p: number) => playerName(shown.viewpoint, p), [shown.viewpoint])
   const show = useCallback((s: Shown) => setShownStack((st) => [...st, s]), [])
+  const closeShown = useCallback(() => setShownStack([]), [])
 
   const confirm = (pick: Pick) => {
     asking?.confirm(pick)
@@ -485,6 +641,7 @@ function Viewer({
         side,
         name,
         show,
+        closeShown,
       }
     : null
 
@@ -504,10 +661,13 @@ function Viewer({
     </label>
   )
 
-  const topBar = asking ? (
+  const topBar = step ? (
     <QuestionBanner
-      asking={asking}
-      onShowOptions={onBoard ? undefined : () => setOptionsOpen(true)}
+      step={
+        asking && !onBoard
+          ? { ...step, showOptions: { label: 'Show options', open: () => setOptionsOpen(true) } }
+          : step
+      }
     />
   ) : (
     <div className="replay-toolbar">
@@ -630,10 +790,12 @@ function Viewer({
       {asking && !onBoard && optionsOpen && (
         <OptionsDialog
           asking={{ ...asking, confirm }}
+          onReport={step?.report ?? (() => {})}
           printOf={(pick) => (typeof pick === 'string' ? pick : (state.cards[pick]?.card ?? null))}
           onHide={() => setOptionsOpen(false)}
         />
       )}
+      {children}
       {shownStack.map((s, i) => (
         <ShownDialog key={i} shown={s} onClose={() => setShownStack((st) => st.slice(0, i))} />
       ))}

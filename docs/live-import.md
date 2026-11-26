@@ -21,7 +21,7 @@ Settle, Session).
 | Prints | Opponent: asked only when the possible prints differ in game text (`cards.json` already merges identical reprints). Yours: from your decklist; asked only when your list has two prints of one name with different text and the log doesn't say which copy went where. Options only include what the list's counts still allow. |
 | No guesses | A finished import has none: every guess is settled by the player. `guessed` and `alternatives` leave the format (see `docs/game-format.md`). `inferred` stays. |
 | Your prizes | Hidden information, not a guess. Optional, skippable first question (below). Prizes left unknown stay unknown in the record. |
-| Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Copy bug report**. |
+| Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Report a problem**. |
 | Card knowledge | A small per-card table inside the importer, each rule tested against a real log, until the M4 effect DSL replaces it (below). |
 
 ## The flow (all on `/replay`)
@@ -80,9 +80,22 @@ for now. Later: several saved sessions to switch between.
 First, unless all six are known (you took them all). A dialog of six cards: the ones you
 took are face up; the rest face down. Tapping a face-down card lists what it could be, with
 counts: your decklist minus every card seen elsewhere in the game, minus your other picks.
-Anything the log proves is filled in already ("From the log"). Leave any number unknown;
-Next works at any time. A prize you fill in narrows later questions' options (fewer copies
-left for that card); an unknown one narrows nothing.
+Leave any number unknown; Next works at any time. A prize you fill in narrows later
+questions' options (fewer copies left for that card); an unknown one narrows nothing. A
+filled-in prize's close-up has **Make unknown**. The board stops just after the prizes are
+set.
+
+- **Prizes have no positions.** The log never says which prize was taken, so the six are a
+  set: the dialog shows six cards, but which face-down one you fill makes no difference.
+- **Only what fits is offered** (owner, 2026-11-26): a card is an option, with "up to N",
+  only if the whole game still fits with it (and N copies) among your prizes, so the counts
+  come out exact. No override for "I'm sure it was X": a card you remember that isn't
+  offered means an importer bug, and the list has **My card isn't here: report a problem**.
+- Not yet: prizes the log proves without you taking them ("From the log"); rare, since the
+  log doesn't show what your searches saw.
+- Implementation: `import::prize_question` (WASM `prize_question`) returns the prizes you
+  took and the options given the ones filled in. `ImportInput.prizes` holds only the
+  filled-in ones; the importer adds the taken ones itself, from a pass with none filled in.
 
 ## Prizes in the record, and what analysis assumes
 
@@ -129,11 +142,16 @@ note, as CLAUDE.md requires for unmodeled cards.
 - What the log reveals: your named draws, the opponent's mulligan hands, cards you shuffle
   away (Judge), and the prizes you take ("Thwackey was added to Player's hand").
 
-## Copy bug report
+## Report a problem
 
-Markdown ready to paste into a GitHub issue: the Live log with both usernames replaced,
-your decklist, your answers so far, the line where the import stopped and why, and the site
-version (commit). A built-in feedback feature replaces it later.
+Reporting a bug is always one tap away during an import (owner, 2026-11-26): **Report a
+problem** sits in the question banner on every step, in the finished import's toolbar and
+in the stop note, and the choice lists have "None of these" / "My card isn't here". It
+opens a dialog: a "What went wrong?" box, **Copy bug report** and **Open a GitHub issue**.
+The report is Markdown ready to paste into an issue: your note, where you were (the prize
+question, question N with its line, or finished), the site version (commit), the line where
+the import stopped and why, your decklist, prizes filled in, answers so far, and the Live
+log with both usernames replaced. A built-in feedback feature replaces it later.
 
 ## Tests
 
@@ -178,4 +196,4 @@ settled by the log, no question.
 
 - Several saved sessions to switch between.
 - A fuller record capture (the M9 recorder), which fills in what a Live log can't (prizes).
-- Share links (M9); a site feedback feature in place of Copy bug report.
+- Share links (M9); a site feedback feature in place of copying a bug report.

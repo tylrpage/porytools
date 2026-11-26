@@ -31,11 +31,36 @@ const renderReplay = () =>
   )
 
 describe('Live log import', () => {
-  it('imports the sample as played: the log proves everything, so no questions', async () => {
+  it('imports the sample as played: only the prize question, then the record', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
     fireEvent.click(within(live).getByRole('button', { name: 'Sample' }))
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+
+    // The prize question: five taken face up, one unknown to fill in.
+    const banner = await screen.findByRole('region', { name: 'Import question' })
+    expect(banner).toHaveTextContent('What were your prize cards?')
+    expect(banner).toHaveTextContent('1 of 1')
+    const prizes = screen.getByRole('dialog', { name: 'Your prize cards' })
+    expect(within(prizes).getAllByRole('button', { name: /you took it$/ })).toHaveLength(5)
+    fireEvent.click(within(prizes).getByRole('button', { name: 'Unknown prize. Fill it in' }))
+    const choose = screen.getByRole('dialog', { name: 'What was this prize?' })
+    expect(within(choose).queryByRole('button', { name: /^Rabsca/ })).not.toBeInTheDocument()
+    fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    const filled = screen.getByRole('dialog', { name: 'Your prize cards' })
+    expect(within(filled).getByRole('button', { name: /^Switch.*filled in$/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Unknown prize. Fill it in' })).toBeNull()
+
+    // Report a problem is always there.
+    fireEvent.click(within(filled).getByRole('button', { name: 'Hide' }))
+    fireEvent.click(within(banner).getByRole('button', { name: 'Report a problem' }))
+    const report = screen.getByRole('dialog', { name: 'Report a problem' })
+    expect(within(report).getByRole('button', { name: 'Copy bug report' })).toBeInTheDocument()
+    expect(within(report).getByRole('link', { name: 'Open a GitHub issue' })).toBeInTheDocument()
+    fireEvent.click(within(report).getByRole('button', { name: 'Close' }))
+
+    fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
     expect(await screen.findByRole('button', { name: 'Copy record' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
@@ -56,12 +81,17 @@ describe('Live log import', () => {
     })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
 
+    // The prize question first; skip it.
+    const prizeBanner = await screen.findByRole('region', { name: 'Import question' })
+    expect(prizeBanner).toHaveTextContent('What were your prize cards?')
+    fireEvent.click(within(prizeBanner).getByRole('button', { name: 'Next' }))
+
     // A print question: the banner, and the options in a dialog.
     // Each question remounts the viewer, so the banner is found again each time.
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
     expect(banner()).toHaveTextContent('Which Applin was it?')
-    expect(banner()).toHaveTextContent(/1 of \d/)
+    expect(banner()).toHaveTextContent(/2 of \d/)
     const next = () => within(banner()).getByRole('button', { name: /^(Next|Finish)$/ })
     expect(next()).toBeDisabled()
     const options = screen.getByRole('dialog', { name: 'Which Applin was it?' })
@@ -72,9 +102,9 @@ describe('Live log import', () => {
     fireEvent.click(next())
 
     // Back keeps the first answer.
-    expect(banner()).toHaveTextContent(/2 of \d/)
+    expect(banner()).toHaveTextContent(/3 of \d/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
-    expect(banner()).toHaveTextContent(/1 of \d/)
+    expect(banner()).toHaveTextContent(/2 of \d/)
     expect(next()).toBeEnabled()
     fireEvent.click(next())
 

@@ -108,6 +108,10 @@ with the reason.
   tap opens the close-up as everywhere, and the close-up has **Confirm** for options. The
   banner's **Next** stays disabled until a pick is confirmed, then is strongly highlighted,
   so it's obvious when you can move on (`docs/live-import.md`).
+- **Reporting a problem is always one tap away while the site asks you something.** Every
+  import step has **Report a problem** in the banner, and option lists have "None of these:
+  report a problem", since a missing option is the moment you notice a bug. The site
+  never lets you override its options instead; a wrong option list is a bug to report.
 - **Large tinted areas use opaque colours** (the tint mixed with the colour beneath), not
   transparency: Chrome can draw low-alpha backgrounds as faint uneven tiles.
 

@@ -20,7 +20,7 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
               <p className="picked-note">Your pick</p>
             ) : (
               <button type="button" className="primary" onClick={shown.confirm.onConfirm}>
-                Confirm
+                {shown.confirm.label ?? 'Confirm'}
               </button>
             )}
           </div>

@@ -171,15 +171,12 @@ fn an_answer_can_settle_later_questions() {
 
 #[test]
 fn known_prizes_make_your_deck_known() {
-    // The five prizes the log shows you taking, and a sixth that was never seen. With all
-    // six known, your searches record what you saw, and the fold checks every draw.
+    // The log shows you taking five prizes; fill in the sixth (never seen). With all six
+    // known, your searches record what you saw, and the fold checks every draw.
     let log = read(LOG);
     let cards = cards();
     let mut input = input();
-    input.prizes = ["TWM-15", "MEG-119", "TWM-15", "PRE-10", "DRI-168", "MEG-130"]
-        .iter()
-        .map(|p| Some(p.to_string()))
-        .collect();
+    input.prizes = vec!["MEG-130".into()];
     let r = import::import(&log, &cards, &input);
     input.answers = answer_all(&r);
     let r = import::import(&log, &cards, &input);
@@ -198,7 +195,7 @@ fn known_prizes_make_your_deck_known() {
     assert!(!looks.is_empty() && looks.iter().all(|&known| known));
 
     // A prize that can't be right: a card the log shows you holding all copies of.
-    input.prizes[5] = Some("TEF-24".into()); // the list's only Rabsca, which you evolved into
+    input.prizes = vec!["TEF-24".into()]; // the list's only Rabsca, which you evolved into
     let r = import::import(&log, &cards, &input);
     let stop = r.stop.expect("contradiction");
     assert!(stop.message.contains("Rabsca"), "{stop:?}");
@@ -245,3 +242,26 @@ fn recognizes_live_logs() {
     ));
 }
 
+#[test]
+fn the_prize_question_offers_what_the_game_allows() {
+    let log = read(LOG);
+    let cards = cards();
+    let mut input = input();
+    let q = import::prize_question(&log, &cards, &input);
+    assert_eq!(q.taken.len(), 5, "{:?}", q.taken);
+    let count =
+        |q: &import::PrizeQuestion, p: &str| q.options.iter().find(|(o, _)| o == p).map_or(0, |(_, n)| *n);
+    // One unknown prize; the list's only Rabsca was in play, so it can't be it.
+    assert_eq!(count(&q, "TEF-24"), 0);
+    assert_eq!(count(&q, "MEG-130"), 1);
+    assert!(q.options.iter().all(|(_, n)| *n == 1));
+    // Every option imports with no stop.
+    for (p, _) in &q.options {
+        input.prizes = vec![p.clone()];
+        let r = import::import(&log, &cards, &input);
+        assert_eq!(r.stop, None, "{p}");
+    }
+    // All six known: nothing left to ask.
+    input.prizes = vec!["MEG-130".into()];
+    assert!(import::prize_question(&log, &cards, &input).options.is_empty());
+}

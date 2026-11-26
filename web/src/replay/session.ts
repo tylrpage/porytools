@@ -10,6 +10,10 @@ export type Session =
       log: string
       /** Your decklist as typed. */
       deck: string
+      /** Your prizes as filled in, besides the ones the log shows you taking. */
+      prizes: string[]
+      /** The prize question is shown (it comes before the others). */
+      onPrizes: boolean
       /** One per question, in the order asked. */
       answers: Answer[]
       /** The question shown: answers before it are fixed for the importer. */
@@ -24,7 +28,14 @@ const STORAGE_KEY = 'porytools.replay.session'
 export function loadSession(): Session | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? (JSON.parse(saved) as Session) : null
+    if (!saved) return null
+    const session = JSON.parse(saved) as Session
+    // Saved before the prize question existed.
+    if (session.kind === 'import') {
+      session.prizes ??= []
+      session.onPrizes ??= false
+    }
+    return session
   } catch {
     return null
   }
