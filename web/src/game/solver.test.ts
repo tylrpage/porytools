@@ -6,6 +6,12 @@ import { loadSolver, type GameRecord } from './solver'
 import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import solverOpening from '../../../solver/tests/fixtures/solver-opening.json?raw'
+import liveLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
+import liveDeck from '../../../solver/tests/fixtures/live/flead-nszoro.deck.txt?raw'
+import cardsJson from '../../public/data/cards.json?raw'
+import { CardDb } from '../cards/db.ts'
+import type { CardData } from '../cards/types.ts'
+import { parseDecklist } from '../deck/parse.ts'
 
 const fixtures = { 'ptcgl-game.json': liveGame, 'solver-opening.json': solverOpening }
 const fixture = (name: keyof typeof fixtures) => JSON.parse(fixtures[name]) as GameRecord
@@ -43,5 +49,28 @@ describe('solver (WASM)', () => {
       node: 2,
       message: expect.stringMatching(/not a live instance/),
     })
+  })
+})
+
+describe('Live log import (WASM)', () => {
+  it('imports the fixture log with only the cards it names', async () => {
+    const solver = await loadSolver(wasmBytes())
+    const db = new CardDb(JSON.parse(cardsJson) as CardData)
+    const decklist = parseDecklist(liveDeck, db).lines.map(
+      (l) => [l.printId, l.count] as [string, number],
+    )
+    expect(solver.isLiveLog(liveLog)).toBe(true)
+    expect(solver.isLiveLog(liveGame)).toBe(false)
+    const first = solver.importLive(liveLog, db, { decklist, prizes: [], answers: [] })
+    expect(first.stop).toBeUndefined()
+    expect(first.questions.map((q) => q.prompt)).toEqual([
+      'Which Applin was it?',
+      'Which Applin was it?',
+    ])
+    const answers = first.questions.map((q) => ({ key: q.key, pick: q.current }))
+    const done = solver.importLive(liveLog, db, { decklist, prizes: [], answers })
+    expect(done.questions).toEqual([])
+    expect(solver.check(done.record)).toEqual([])
+    expect(solver.fold(done.record).result).toEqual({ winner: 0, reason: 'concede' })
   })
 })

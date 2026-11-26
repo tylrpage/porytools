@@ -134,13 +134,40 @@ version (commit). A built-in feedback feature replaces it later.
 ## Tests
 
 The owner supplies real Live logs (one so far, `flead-nszoro`, more coming), committed with
-usernames replaced (`Player` / `Opponent`) under `solver/tests/fixtures/live/`, logs only.
-Each is imported natively in `cargo test` with its answers, and must fold with no
+usernames replaced (`Player` / `Opponent`) under `solver/tests/fixtures/live/`, each with
+the decklist it was played with (`<name>.deck.txt`; for `flead-nszoro` a stand-in for now:
+an internal Limitless test list adjusted to fit the log). Each is imported natively in
+`cargo test` (`solver/tests/import.rs`) with its answers, and must fold with no
 consistency errors. The `flead-nszoro` log holds the owner's motivating example: two N's
 Zorua on the Bench, one holding Binding Mochi, and "evolved N's Zorua to N's Zoroark ex"
 doesn't say which. Later the Active Zorua's Scratch breakdown lists Binding Mochi and its
 KO discards "Basic Darkness Energy, Binding Mochi", so the one that evolved had no Mochi:
 settled by the log, no question.
+
+## Implementation
+
+`solver/src/import/` (WASM: `import_live(log, cards, input)`, `is_live_log(text)`):
+- `log.rs` reads sentences into entries (main line, "- " sub-entries, "•" lists). The two
+  usernames come from the opening-hand lines; You are the one whose hand is listed. A line
+  it can't read ends the entries there.
+- `build.rs` makes one pass: entries → actions, each change applied to a live state as it's
+  built (the fold's own `apply_change`), so every pick sees the table as it is. Where the
+  log allows more than one table it makes a **choice point** (which copy, which print).
+  Options that lead to the same table (same card; for a Pokémon the same stack,
+  attachments, damage and conditions) are merged first, so they're never choices. A pick
+  proven wrong later (a fold error, or a clue: a damage breakdown naming a Tool the
+  attacker lacks, a Knock Out list that doesn't match, a Weakness, too little damage for a
+  KO, more copies out than the list has) ends the pass as a contradiction.
+- `mod.rs` searches: the first line of picks that fits the whole log (depth-first,
+  backtracking from each contradiction), then, for each choice in game order, whether any
+  other pick also fits the whole log. If not, it's settled; if so, it's a question, with
+  every option that fits. Answers are keyed by log line and slot, fixed for the next run,
+  and dropped if they no longer fit.
+- `table.rs` is the per-card table; `cards.rs` reads the needed cards from `cards.json`
+  (the site passes only the cards named in the log or the decklist).
+- Copies of your cards that only ever sat in your hand still get a print question when
+  your list has two different cards of that name. **[owner]** to decide whether to skip
+  those (they don't change any public table, but they do change your hand).
 
 ## Later
 

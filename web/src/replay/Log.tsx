@@ -109,8 +109,7 @@ export default function Log({
                 <ul className="log-changes">
                   {s.changes.map((c, j) => (
                     <li key={j}>
-                      <Text parts={c.text} />{' '}
-                      <FlagTag flag={c.flag} />
+                      <Text parts={c.text} /> <FlagTag flag={c.flag} />
                     </li>
                   ))}
                 </ul>

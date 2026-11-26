@@ -38,3 +38,21 @@ pub fn project(record: &str, player: u8) -> Result<String, JsError> {
     let projected = game::project(&record, player).map_err(|e| JsError::new(&e.to_string()))?;
     Ok(projected.to_json())
 }
+
+/// Whether pasted text looks like a PTCG Live log (rather than a record or anything else).
+#[wasm_bindgen]
+pub fn is_live_log(text: &str) -> bool {
+    crate::import::log::looks_like_live_log(text)
+}
+
+/// Imports a PTCG Live log (`docs/live-import.md`). `cards`: the card data for every name
+/// in the log and the decklist (`cards.json` entries, or the whole file); `input`: an
+/// `ImportInput` (decklist, prizes, answers). Returns an `ImportResult` as JSON.
+#[wasm_bindgen]
+pub fn import_live(log: &str, cards: &str, input: &str) -> Result<String, JsError> {
+    let cards = crate::import::cards::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let input: crate::import::ImportInput = serde_json::from_str(input)?;
+    Ok(serde_json::to_string(&crate::import::import(
+        log, &cards, &input,
+    ))?)
+}

@@ -1,0 +1,226 @@
+//! Live log import over the real logs in `tests/fixtures/live/`.
+
+use porytools_solver::game::{self, ActionKind, ChangeKind, action::EndReason};
+use porytools_solver::import::{self, Answer, ImportInput, ImportResult, Pick, cards::Cards};
+
+fn read(path: &str) -> String {
+    let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+fn cards() -> Cards {
+    Cards::from_json(&read("../web/public/data/cards.json")).unwrap()
+}
+
+/// A decklist in Limitless text ("3 Grookey TWM 14") as `[print, count]` pairs.
+fn decklist(text: &str) -> Vec<(String, u32)> {
+    text.lines()
+        .filter_map(|l| {
+            let mut words: Vec<&str> = l.split_whitespace().collect();
+            let count: u32 = words.first()?.parse().ok()?;
+            let number = words.pop()?;
+            let set = words.pop()?;
+            Some((format!("{set}-{number}"), count))
+        })
+        .collect()
+}
+
+const LOG: &str = "tests/fixtures/live/flead-nszoro.txt";
+/// A stand-in for the decklist the owner played in that game (an internal Limitless test
+/// list, adjusted so every card the log shows fits). It has two different Applin cards, so
+/// the import has print questions to ask.
+const DECK: &str = "tests/fixtures/live/flead-nszoro.deck.txt";
+
+fn input() -> ImportInput {
+    ImportInput {
+        decklist: decklist(&read(DECK)),
+        ..Default::default()
+    }
+}
+
+fn answer_all(result: &ImportResult) -> Vec<Answer> {
+    result
+        .questions
+        .iter()
+        .map(|q| Answer {
+            key: q.key.clone(),
+            pick: q.current.clone(),
+        })
+        .collect()
+}
+
+/// The 1-based line of the n-th (0-based) occurrence of `text` in the log.
+fn line_of(log: &str, text: &str, n: usize) -> usize {
+    log.lines()
+        .enumerate()
+        .filter(|(_, l)| l.trim() == text)
+        .nth(n)
+        .unwrap_or_else(|| panic!("{text:?} #{n} not in the log"))
+        .0
+        + 1
+}
+
+#[test]
+fn imports_the_whole_game() {
+    let log = read(LOG);
+    let cards = cards();
+    let mut input = input();
+    let r = import::import(&log, &cards, &input);
+    assert_eq!(r.stop, None);
+    assert!(r.unknown_cards.is_empty(), "{:?}", r.unknown_cards);
+    assert!(game::check(&r.record).is_empty(), "{:?}", game::check(&r.record));
+    // Only the Applin prints are guesses: the list has two Applin cards with different text.
+    assert!(!r.questions.is_empty());
+    for q in &r.questions {
+        assert_eq!(q.prompt, "Which Applin was it?", "{q:?}");
+        assert_eq!(
+            q.options,
+            vec![Pick::Print("TWM-17".into()), Pick::Print("TWM-126".into())]
+        );
+    }
+    assert_eq!(r.questions[1].text, "Player drew Applin.");
+
+    // Settle them all: no questions left, same game.
+    input.answers = answer_all(&r);
+    let done = import::import(&log, &cards, &input);
+    assert!(done.questions.is_empty());
+    let end = game::fold(&done.record, done.record.main_line_end()).unwrap();
+    let result = end.result.expect("the game ended");
+    assert_eq!((result.winner, result.reason), (Some(0), EndReason::Concede));
+    assert_eq!(end.players[0].prizes.len(), 1, "you took 5 prizes");
+    assert_eq!(end.players[1].prizes.len(), 5, "the opponent took 1");
+}
+
+#[test]
+fn a_later_line_settles_which_zorua_evolved() {
+    // Two N's Zorua on the Bench, one holding Binding Mochi; "evolved N's Zorua to N's
+    // Zoroark ex" doesn't say which. Later the Active Zorua's Scratch lists Binding Mochi and
+    // its Knock Out discards it, so the one that evolved had no Mochi: no question.
+    let log = read(LOG);
+    let r = import::import(&log, &cards(), &input());
+    let evolve_line = line_of(
+        &log,
+        "Opponent evolved N's Zorua to N's Zoroark ex on the Bench.",
+        1,
+    );
+    assert!(r.questions.iter().all(|q| q.key.line != evolve_line));
+
+    let s = |node| game::fold(&r.record, Some(node)).unwrap();
+    let evolve = r
+        .record
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| matches!(n.action.kind, ActionKind::Evolve { player: 1, .. }))
+        .nth(1)
+        .unwrap()
+        .0;
+    let ActionKind::Evolve { onto, .. } = r.record.nodes[evolve].action.kind else {
+        unreachable!()
+    };
+    let before = s(evolve - 1);
+    let zorua = before.players[1]
+        .bench
+        .iter()
+        .find(|p| p.stack[0] == onto)
+        .unwrap();
+    assert!(zorua.attached.is_empty(), "the Zorua that evolved held nothing");
+    assert!(
+        before.players[1]
+            .bench
+            .iter()
+            .any(|p| p.stack.len() == 1 && p.attached.len() == 1)
+    );
+}
+
+#[test]
+fn an_answer_can_settle_later_questions() {
+    // If your opening Applin was the one TWM-126 in the list, every later Applin was TWM-17.
+    let log = read(LOG);
+    let cards = cards();
+    let mut input = input();
+    let first = import::import(&log, &cards, &input).questions[0].clone();
+    input.answers = vec![Answer {
+        key: first.key,
+        pick: Pick::Print("TWM-126".into()),
+    }];
+    let r = import::import(&log, &cards, &input);
+    assert!(r.questions.is_empty(), "{:?}", r.questions);
+    assert!(game::check(&r.record).is_empty());
+}
+
+#[test]
+fn known_prizes_make_your_deck_known() {
+    // The five prizes the log shows you taking, and a sixth that was never seen. With all
+    // six known, your searches record what you saw, and the fold checks every draw.
+    let log = read(LOG);
+    let cards = cards();
+    let mut input = input();
+    input.prizes = ["TWM-15", "MEG-119", "TWM-15", "TWM-18", "DRI-168", "MEG-130"]
+        .iter()
+        .map(|p| Some(p.to_string()))
+        .collect();
+    let r = import::import(&log, &cards, &input);
+    input.answers = answer_all(&r);
+    let r = import::import(&log, &cards, &input);
+    assert_eq!(r.stop, None);
+    assert!(game::check(&r.record).is_empty(), "{:?}", game::check(&r.record));
+    let looks: Vec<_> = r
+        .record
+        .nodes
+        .iter()
+        .flat_map(|n| &n.action.changes)
+        .filter_map(|c| match &c.kind {
+            ChangeKind::LookAtDeck { contents, .. } => Some(contents.is_some()),
+            _ => None,
+        })
+        .collect();
+    assert!(!looks.is_empty() && looks.iter().all(|&known| known));
+
+    // A prize that can't be right: a card the log shows you holding all copies of.
+    input.prizes[5] = Some("TEF-24".into()); // the list's only Rabsca, which you evolved into
+    let r = import::import(&log, &cards, &input);
+    let stop = r.stop.expect("contradiction");
+    assert!(stop.message.contains("Rabsca"), "{stop:?}");
+}
+
+#[test]
+fn unreadable_lines_stop_the_import_there() {
+    let log = read(LOG).replace("Player played Rellor to the Bench.", "Player did something new.");
+    let r = import::import(&log, &cards(), &input());
+    let stop = r.stop.expect("stopped");
+    assert_eq!(stop.line, line_of(&log, "Player did something new.", 0));
+    assert!(stop.hard);
+    assert!(!r.record.nodes.is_empty(), "the game up to there");
+    assert!(game::check(&r.record).is_empty());
+}
+
+#[test]
+fn the_log_must_fit_your_decklist() {
+    let log = read(LOG);
+    let cards = cards();
+    let mut input = input();
+    input.decklist.retain(|(p, _)| p != "TEF-24");
+    let stop = import::import(&log, &cards, &input).stop.expect("stopped");
+    assert_eq!(stop.message, "Your log shows Rabsca, but your decklist has none");
+
+    let mut input = self::input();
+    for (p, n) in &mut input.decklist {
+        if p == "MEE-9" {
+            *n = 2; // three Basic Grass Energy are out at once on your last turn
+        }
+    }
+    let stop = import::import(&log, &cards, &input).stop.expect("stopped");
+    assert_eq!(
+        stop.message,
+        "Your log shows 3 Basic Grass Energy at once, but your decklist has 2"
+    );
+}
+
+#[test]
+fn recognizes_live_logs() {
+    assert!(import::log::looks_like_live_log(&read(LOG)));
+    assert!(!import::log::looks_like_live_log(
+        "{\"format\": \"porytools-game\"}"
+    ));
+}

@@ -143,11 +143,17 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   `ptcgl-game.json` settles Dunsparce as PRE-79 (**[owner]** confirm, or say JTG-120)
 - ◐ Fixtures: the owner's Live logs under `solver/tests/fixtures/live/`, usernames replaced
   (`flead-nszoro.txt` committed; **[owner]** sends more)
-- ☐ Rust importer (WASM export): sentences → actions, rule-implied events, whole-log
+- ☑ Rust importer (`solver/src/import/`, WASM `import_live` / `is_live_log`, wrapped in
+  `web/src/game/solver.ts`): sentences → actions, rule-implied events, whole-log
   inference (forwards and backwards), the remaining guesses as questions, re-inference per
-  answer, decklist check, stop at the first unreadable line or contradiction
-- ☐ Per-card importer table: whole-deck searches, unlogged changes, log quirks, Live text
-  bugs, what can change a clue
+  answer, decklist check, stop at the first unreadable line or contradiction. Imports
+  `flead-nszoro` end to end; the Zorua evolve is settled by the log
+  - ☐ The prize question's options (decklist minus every card seen elsewhere), for the UI
+  - ☐ **[owner]** the decklist played in `flead-nszoro` (the tests use a stand-in)
+- ◐ Per-card importer table (`solver/src/import/table.rs`): the cards in `flead-nszoro`;
+  whole-deck searches from card text; Festival Lead's second attack. Still to come with more
+  logs: unlogged changes (Recon Directive), Live text bugs (Phantom Dive), "played
+  Dudunsparce" (read, untested), what can change a clue
 - ☐ `/replay`: one box (record or Live log), full-screen empty state, decklist step,
   question banner, board picks with Confirm in the close-up, options dialog, prize question,
   sessions saved in the browser with Start over, Copy record, Copy bug report, "doesn't know
