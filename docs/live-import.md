@@ -1,0 +1,149 @@
+# PTCG Live log import (M3.5)
+
+Anyone can paste the log PTCG Live gives them after a game, add their decklist, and watch
+the game in the replay viewer. The importer works out everything the log proves, asks the
+player about whatever it can't, and produces a normal game record (`docs/game-format.md`)
+with **no guesses** in it ([ADR 0001](adr/0001-no-guesses-in-records.md)). Designed with the
+owner in a grill session (2026-11-25). Terms are in `GLOSSARY.md` (Live log, Import, Guess,
+Settle, Session).
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Milestone | M3.5, before the M4 solver: importer, import flow in the viewer, real Live logs as fixtures. The recorder, "Analyze from here" and share links stay in M9. |
+| Where it runs | Rust (`solver/`, via WASM), so it shares constraint checks with fold/check and the M4 engine, and `cargo test` runs it over many logs. |
+| Input | A Live log **and the player's decklist (required)**. The decklist cuts the number of guesses and lets analysis know what's left in the deck. The opponent's list is never asked for. |
+| Who's who | "You" is the player whose draws are named in the log (the opponent's are "drew a card"). Certain, so never asked. Usernames are never stored: the record and UI say You / Opponent. |
+| Inference | Over the **whole log first**, forwards and backwards (a later KO discard list can settle an earlier evolve). Then only the remaining guesses are asked, in game order, and inference re-runs after every answer. The player is never asked what the log proves. |
+| What's a guess | Only options that lead to different tables now or later. Two copies are the same only with the same attachments, damage, stack and conditions. Skipping a question is only fine if the pick can be marked certain. |
+| Clues | Anything that rules options out for certain: costs payable, legal targets, HP vs damage taken before a KO, Weakness, Resistance, damage type, Retreat cost, attack and Ability names. A clue only counts when nothing in the game could have changed it (a Float Stone or Air Balloon in play means Retreat cost proves nothing). Wrongly ruling out the right option makes a wrong record, so an extra question is the safer error. |
+| Prints | Opponent: asked only when the possible prints differ in game text (`cards.json` already merges identical reprints). Yours: from your decklist; asked only when your list has two prints of one name with different text and the log doesn't say which copy went where. Options only include what the list's counts still allow. |
+| No guesses | A finished import has none: every guess is settled by the player. `guessed` and `alternatives` leave the format (see `docs/game-format.md`). `inferred` stays. |
+| Your prizes | Hidden information, not a guess. Optional, skippable first question (below). Prizes left unknown stay unknown in the record. |
+| Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Copy bug report**. |
+| Card knowledge | A small per-card table inside the importer, each rule tested against a real log, until the M4 effect DSL replaces it (below). |
+
+## The flow (all on `/replay`)
+
+1. **Empty state.** With nothing open (first visit, or after Start over), the import box and
+   the samples fill the screen. One box takes a paste or a file.
+2. **Detection.** JSON with `"format": "porytools-game"` opens as a record. Text with Live's
+   setup lines ("Setup", then "… drew 7 cards for the opening hand.") starts an import.
+   Anything else: "This doesn't look like a game record or a PTCG Live log."
+3. **Decklist.** A "Your decklist" box, prefilled from the Deck page's saved list
+   (`web/src/deck/useDeckText.ts`). The log is checked against it first: every card you were
+   seen with must fit the list's counts, else the import stops with e.g. "Your log shows 3
+   Rabsca but your list has 2".
+4. **Questions** (below), starting with your prizes. Skipped if there are none.
+5. **Done.** The record opens in the normal viewer, with **Copy record**. If any card the log
+   used isn't in the importer's table, a note lists them: "The import doesn't know these
+   cards yet: …".
+
+### Sessions
+
+What `/replay` has open (an import in progress or a finished record, pasted or imported) is
+the **session**. It's saved in the browser after every answer and reopened automatically on
+the next visit, with no "continue?" prompt. **Start over** (also "New session") is always
+in the top bar; it asks for confirmation inside the page, since only one session is kept
+for now. Later: several saved sessions to switch between.
+
+### Question screen
+
+- A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
+  in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
+  with its Live log line in smaller text, the count ("2 of 5"), "Show options" (dialog
+  questions only), Next, and Start over at the end. Sample and Open return when the import
+  is finished or started over. The caption row above the board keeps captioning actions.
+- The board shows the game just before the action in question. You can scrub back, never
+  past the question (later picks may still change). The Log column / Log sheet works as
+  usual, up to the question.
+- **Which card on the board:** the options get the usual highlight outline plus a "Pick"
+  label. Tapping one opens its close-up, which has **Confirm** (only for options; the
+  close-up will gain more later). Other cards open their close-up as usual.
+- **Anything else** (a print, a prize): a large dialog (nearly full-screen on phones) with
+  the options as card images. "Hide" closes it to look at the board; the banner's "Show
+  options" brings it back with the selection kept. Tapping an option opens its close-up with
+  Confirm, as on the board.
+- Confirming a different option replaces the pick. **Next** is disabled until something is
+  confirmed, then drawn strongly highlighted. On the last question it's "Finish".
+- **Back** returns to earlier questions. Changing an answer re-runs inference; later
+  answers are kept if they still fit, else asked again.
+- Every option shown fits the whole game.
+
+### The prize question
+
+First, unless all six are known (you took them all). A dialog of six cards: the ones you
+took are face up; the rest face down. Tapping a face-down card lists what it could be, with
+counts: your decklist minus every card seen elsewhere in the game, minus your other picks.
+Anything the log proves is filled in already ("From the log"). Leave any number unknown;
+Next works at any time. A prize you fill in narrows later questions' options (fewer copies
+left for that card); an unknown one narrows nothing.
+
+## Prizes in the record, and what analysis assumes
+
+- `setPrizes` holds the identities you filled in. Projection keeps all six face down to you
+  until your **first whole-deck search**: before it you knew none of your prizes, including
+  ones filled in now.
+- At each of your whole-deck searches (Ultra Ball, Poké Pad, Boom Boom Groove; not Bug
+  Catching Set, which looks at the top 7) the importer adds a `lookAtDeck`: with `contents`
+  if all six prizes are known, without them if any is unknown (you saw your deck, the record
+  doesn't know all of it). The log can't tell a search from a top-of-deck look (both read
+  "drew …, shuffled their deck"), so this comes from card knowledge.
+- Analysis (later milestones):
+  - before your first search, every prize, known or not, could be any unseen card, and odds
+    account for the chance a card is prized;
+  - after it, with all prizes known, the deck is known exactly;
+  - after it, with some unknown, analysis assumes the unknown prizes aren't any card you're
+    looking for, with an asterisk: "Assumes your 2 unknown prizes aren't the cards you
+    need."
+- The opponent's prizes stay unknown except as they're taken; nothing is asked about them.
+
+## Card knowledge (until the M4 effect DSL)
+
+A per-card table in the importer, each entry tested against a real log:
+- **Searches your whole deck** (adds `lookAtDeck`).
+- **Unlogged changes**: Recon Directive's bottom card, cards missing from KO discard lists
+  (the KO'd Pokémon itself).
+- **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
+  used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
+  ("played Dudunsparce" = Run Away Draw).
+- **Live text bugs**: Phantom Dive names the wrong owner on its counters; trust what the
+  card can do.
+- **What can change a clue** (Retreat cost, Weakness, damage), so clues are only used when
+  nothing in play could have changed them.
+
+Once the effect DSL exists, these come from each card's effect instead (a search effect
+searches the deck) and the table goes. Cards in neither are listed in the finished record's
+note, as CLAUDE.md requires for unmodeled cards.
+
+## Parsing notes
+
+- English sentences → actions; sub-entries → changes. A second pass adds rule-implied events
+  (prizes, end of turn after an attack, KO discard list gaps), flagged `inferred`.
+- Names → prints; attack names → positions on the card.
+- What the log reveals: your named draws, the opponent's mulligan hands, cards you shuffle
+  away (Judge), and the prizes you take ("Thwackey was added to Player's hand").
+
+## Copy bug report
+
+Markdown ready to paste into a GitHub issue: the Live log with both usernames replaced,
+your decklist, your answers so far, the line where the import stopped and why, and the site
+version (commit). A built-in feedback feature replaces it later.
+
+## Tests
+
+The owner supplies real Live logs (one so far, `flead-nszoro`, more coming), committed with
+usernames replaced (`Player` / `Opponent`) under `solver/tests/fixtures/live/`, logs only.
+Each is imported natively in `cargo test` with its answers, and must fold with no
+consistency errors. The `flead-nszoro` log holds the owner's motivating example: two N's
+Zorua on the Bench, one holding Binding Mochi, and "evolved N's Zorua to N's Zoroark ex"
+doesn't say which. Later the Active Zorua's Scratch breakdown lists Binding Mochi and its
+KO discards "Basic Darkness Energy, Binding Mochi", so the one that evolved had no Mochi:
+settled by the log, no question.
+
+## Later
+
+- Several saved sessions to switch between.
+- A fuller record capture (the M9 recorder), which fills in what a Live log can't (prizes).
+- Share links (M9); a site feedback feature in place of Copy bug report.

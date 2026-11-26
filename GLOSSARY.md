@@ -48,10 +48,6 @@ A record reduced to one player's viewpoint: whatever that player didn't see beco
 A single card that can still be told apart from its copies, because it's known where it went.
 A shuffle into the deck ends it.
 
-**Guessed**:
-A flag on a change whose source didn't say which copy or print it was, so one was picked and
-the others listed.
-
 **Inferred**:
 A flag on an action or change the source never stated, but the rules or a known card effect
 imply.
@@ -68,6 +64,27 @@ first, and 0 is setup. Never shown to users.
 **Your turn N**:
 How the UI counts turns: the player's own count, as players say it.
 _Avoid_: showing the turn number
+
+## Live import
+
+**Live log**:
+The text log of a game that PTCG Live gives a player, from setup to the end of the game.
+_Avoid_: battle log, game log (in our own text: say "PTCG Live log" in the UI)
+
+**Import**:
+Turning a Live log and the player's decklist into a game record.
+_Avoid_: conversion, parse (in UI text)
+
+**Guess**:
+A point in an import where the Live log allows more than one table (which copy, which print),
+and nothing in the rest of the log rules all but one out.
+
+**Settle**:
+To pick one of a guess's options. An import isn't finished until every guess is settled.
+
+**Session**:
+What the replay page has open: an import in progress or a finished record. Saved in the
+browser and reopened automatically; "Start over" begins a new one.
 
 ## Solver
 

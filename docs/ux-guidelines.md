@@ -98,6 +98,13 @@ with the reason.
   (below the bottom hand, above the top strip): the player's name in that corner, the count
   ("Hand 7") centred on the hand. The count is what you tap for the list. Same style for
   both players, on a row the area already reserves.
+- **Questions about the board are answered on the board.** One banner style at the very
+  top (where the toolbar sits) for every question; when the answer is a card instance, its
+  options are highlighted on the board, and anything else (a print, a prize) goes in a large
+  dialog that hides and comes back from the banner. Picking never happens on a bare tap:
+  tap opens the close-up as everywhere, and the close-up has **Confirm** for options. The
+  banner's **Next** stays disabled until a pick is confirmed, then is strongly highlighted,
+  so it's obvious when you can move on (`docs/live-import.md`).
 - **Large tinted areas use opaque colours** (the tint mixed with the colour beneath), not
   transparency: Chrome can draw low-alpha backgrounds as faint uneven tiles.
 

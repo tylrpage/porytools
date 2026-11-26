@@ -1,0 +1,230 @@
+Setup
+Player chose heads for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Basic Grass Energy, Applin, Tool Scrapper, Seaking, Dipplin, Lillie's Determination, Ultra Ball
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Opponent took a mulligan.
+- Cards revealed from Mulligan 1
+   • Lillie's Determination, Buddy-Buddy Poffin, Buddy-Buddy Poffin, Buddy-Buddy Poffin, Basic Darkness Energy, Cyrano, Poké Pad
+Player drew 1 more card because Opponent took at least 1 mulligan.
+- Player drew Psyduck.
+Player played Applin to the Active Spot.
+Opponent played N's Zekrom to the Active Spot.
+
+Player's Turn
+Player drew Grookey.
+Player played Grookey to the Bench.
+Player played Ultra Ball.
+- Player discarded 2 cards.
+   • Psyduck, Tool Scrapper
+- Player drew Thwackey.
+- Player shuffled their deck.
+Player attached Basic Grass Energy to Applin in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Budew to the Bench.
+Opponent played Lillie's Determination.
+- Opponent shuffled 5 cards into their deck.
+- Opponent drew 8 cards.
+Opponent played Poké Pad.
+- Opponent drew N's Zorua.
+- Opponent shuffled their deck.
+Opponent played N's Zorua to the Bench.
+Opponent played N's Castle to the Stadium spot.
+Opponent retreated N's Zekrom to the Bench.
+Opponent's Budew is now in the Active Spot.
+Opponent's Budew used Itchy Pollen on Player’s Applin for 10 damage.
+
+Player's Turn
+Player drew Applin.
+Player played Applin to the Bench.
+Player evolved Applin to Dipplin in the Active Spot.
+Player evolved Grookey to Thwackey on the Bench.
+Player played Lillie's Determination.
+- Player shuffled Seaking into their deck.
+- Player drew 8 cards.
+   • Basic Grass Energy, Buddy-Buddy Poffin, Lillie's Determination, Kieran, Buddy-Buddy Poffin, Gladion's Final Battle, Rellor, Lillie's Determination
+Player played Rellor to the Bench.
+Player's Thwackey used Boom Boom Groove.
+- Player drew Grookey.
+- Player shuffled their deck.
+Player played Grookey to the Bench.
+Player attached Basic Grass Energy to Applin on the Bench.
+Player's Dipplin used Do the Wave on Opponent’s Budew for 80 damage.
+- Damage breakdown:
+   • 4 Benched Pokémon: 80 damage
+
+Opponent's Budew was Knocked Out!
+Player took a Prize card.
+Thwackey was added to Player's hand.
+Opponent's N's Zekrom is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved N's Zorua to N's Zoroark ex on the Bench.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Budew to their hand.
+Opponent played Budew to the Bench.
+Opponent played Secret Box.
+- Opponent discarded 3 cards.
+   • Black Belt's Training, Ultra Ball, N's PP Up
+- Opponent drew 4 cards.
+   • Buddy-Buddy Poffin, Binding Mochi, Judge, Team Rocket's Watchtower
+- Opponent shuffled their deck.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • N's Zorua, N's Zorua
+- Opponent shuffled their deck.
+Opponent attached Binding Mochi to N's Zorua on the Bench.
+Opponent played Judge.
+- Opponent shuffled 2 cards into their deck.
+- Player shuffled 7 cards into their deck.
+   • Buddy-Buddy Poffin, Lillie's Determination, Kieran, Buddy-Buddy Poffin, Gladion's Final Battle, Lillie's Determination, Thwackey
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Boss's Orders, Poké Pad, Goldeen, Boss's Orders
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Munkidori.
+- Opponent drew 2 cards.
+Opponent retreated N's Zekrom to the Bench.
+Opponent's Budew is now in the Active Spot.
+Opponent's Budew used Itchy Pollen on Player’s Dipplin for 10 damage.
+
+Player's Turn
+Player drew Applin.
+Player played Goldeen to the Bench.
+Player's Thwackey used Boom Boom Groove.
+- Player drew Thwackey.
+- Player shuffled their deck.
+Player evolved Grookey to Thwackey on the Bench.
+Player's Thwackey used Boom Boom Groove.
+- Player drew Festival Grounds.
+- Player shuffled their deck.
+Player played Festival Grounds to the Stadium spot.
+- Opponent discarded N's Castle.
+Player played Boss's Orders.
+- Opponent's N's Zoroark ex was switched with Opponent's Budew to become the Active Pokémon.
+Opponent's N's Zoroark ex is now in the Active Spot.
+Player's Dipplin used Do the Wave on Opponent’s N's Zoroark ex for 200 damage. Opponent's N's Zoroark ex took 100 more damage because of Grass Weakness.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+   • Weakness to Grass: 100 damage
+
+Player's Dipplin used Festival Lead.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+   • Weakness to Grass: 100 damage
+
+- Player's Dipplin used Do the Wave on Opponent’s N's Zoroark ex for 200 damage. Opponent's N's Zoroark ex took 100 more damage because of Grass Weakness.
+- Player chose Do the Wave
+Opponent's N's Zoroark ex was Knocked Out!
+N's Zorua was discarded from Opponent's N's Zoroark ex.
+Player took 2 Prize cards.
+Lillie's Determination was added to Player's hand.
+Thwackey was added to Player's hand.
+Opponent's Budew is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved N's Zorua to N's Zoroark ex on the Bench.
+Opponent attached Basic Darkness Energy to N's Zorua on the Bench.
+Opponent played Team Rocket's Watchtower to the Stadium spot.
+- Player discarded Festival Grounds.
+Opponent played Judge.
+- Opponent shuffled 2 cards into their deck.
+- Player shuffled 5 cards into their deck.
+   • Boss's Orders, Poké Pad, Applin, Lillie's Determination, Thwackey
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Bug Catching Set, Brave Bangle, Poké Pad, Poké Pad
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Ultra Ball.
+- Opponent drew 2 cards.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Basic Darkness Energy, Lillie's Determination
+- Opponent drew Pecharunt ex.
+- Opponent shuffled their deck.
+Opponent played Pecharunt ex to the Bench.
+Opponent's Pecharunt ex used Subjugating Chains.
+- Opponent's N's Zorua was switched with Opponent's Budew to become the Active Pokémon.
+- Opponent's N's Zorua is now Poisoned.
+Opponent's N's Zorua is now in the Active Spot.
+Opponent's N's Zorua used Scratch on Player’s Dipplin for 60 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • (Pokémon Tool) Binding Mochi: 40 damage
+   • Total damage: 60 damage
+
+Player's Dipplin was Knocked Out!
+- 2 cards were discarded from Player's Dipplin.
+   • Basic Grass Energy, Applin
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Applin is now in the Active Spot.
+
+Pokémon Checkup
+1 damage counter was placed on Opponent's N's Zorua for the Special Condition Poisoned.
+
+Player's Turn
+Player drew Festival Grounds.
+Player played Festival Grounds to the Stadium spot.
+- Opponent discarded Team Rocket's Watchtower.
+Festival Grounds was activated.
+- Opponent's N's Zorua has recovered from all Special Conditions.
+Player attached Brave Bangle to Applin in the Active Spot.
+Player played Bug Catching Set.
+- Player drew 2 cards.
+   • Applin, Basic Grass Energy
+- Player shuffled their deck.
+Player played Applin to the Bench.
+Player attached Basic Grass Energy to Applin on the Bench.
+Player played Poké Pad.
+- Player drew Dipplin.
+- Player shuffled their deck.
+Player evolved Applin to Dipplin in the Active Spot.
+Player played Poké Pad.
+- Player drew Rabsca.
+- Player shuffled their deck.
+Player evolved Rellor to Rabsca on the Bench.
+Player's Thwackey used Boom Boom Groove.
+- Player drew Gladion's Final Battle.
+- Player shuffled their deck.
+Player's Thwackey used Boom Boom Groove.
+- Player drew Air Balloon.
+- Player shuffled their deck.
+Player attached Air Balloon to Goldeen on the Bench.
+Player played Gladion's Final Battle.
+Player's Dipplin used Do the Wave on Opponent’s N's Zorua for 360 damage. Opponent's N's Zorua took 180 more damage because of Grass Weakness.
+- Damage breakdown:
+   • (Supporter) Gladion's Final Battle: 80 damage
+   • 5 Benched Pokémon: 100 damage
+   • Weakness to Grass: 180 damage
+
+Opponent's N's Zorua was Knocked Out!
+- 2 cards were discarded from Opponent's N's Zorua.
+   • Basic Darkness Energy, Binding Mochi
+Player took a Prize card.
+Dipplin was added to Player's hand.
+Opponent's N's Zekrom is now in the Active Spot.
+Player's Dipplin used Festival Lead.
+- Damage breakdown:
+   • (Supporter) Gladion's Final Battle: 80 damage
+   • 5 Benched Pokémon: 100 damage
+
+- Player's Dipplin used Do the Wave on Opponent’s N's Zekrom for 180 damage.
+- Player chose Do the Wave
+Opponent's N's Zekrom was Knocked Out!
+Player took a Prize card.
+Sacred Ash was added to Player's hand.
+Opponent's Budew is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent conceded. Player wins.

@@ -13,7 +13,7 @@ the owner in the M3 design session (2026-11-24); this file is the spec. The Rust
 | Viewpoint | Each record has a `viewpoint`: player `0`, player `1`, or `"all"`. Events hold only what that viewer learned. An `"all"` record (solver, sims) can be **projected** to one player's view. |
 | Branching | A record is a **tree** of nodes. The state at a node is the fold of the path from the start to it. Linear records need no extra syntax. |
 | Card identity | Cards are **instances** only while they can be tracked. The unordered part of a deck is a pool of counts, and a shuffle ends instances (no one can know it's "the same Pidgey" afterwards). |
-| Copies | When a source doesn't say which copy (or which print), pick one and flag it `guessed`, listing the alternatives. Copies that can't be told apart (same card, same state) are not guesses. Events the source never states, but the rules or a known card effect imply, are flagged `inferred`. |
+| Copies | A record holds **no guesses** ([ADR 0001](adr/0001-no-guesses-in-records.md)): when a source doesn't say which copy (or which print), the source's tool settles it (an import asks the player). Copies that can't be told apart (same card, same state) need no settling. Hidden information (unknown prizes, the opponent's hand) is unknown, not a guess. Events the source never states, but the rules or a known card effect imply, are flagged `inferred`. (`guessed` + `alternatives` existed in M3; removed in M3.5.) |
 | Players | Always two. A goldfish opponent is an empty placeholder. No usernames: the UI says "You" / "Opponent" from the viewpoint (or "Player 1/2" for `"all"`). |
 | Derived facts | **State is the table plus the history; everything else is a query.** The state stores only what's physically on the table (zones, stacks, damage counters, Special Conditions). "Supporter played this turn", "came into play this turn", "KO during your opponent's last turn", "under Itchy Pollen" are Rust query functions over the state and its history, like Pichu's `CardQueries`. New card conditions are new code, not new stored fields. |
 | Turns | Stored as **one global number**: turn 1 is the first player's first turn, turn 2 the second player's first, and so on (0 = setup). The UI always shows the player's own count, "Your turn 2", as players say it and as the odds page uses it. |
@@ -71,8 +71,6 @@ battle log (main entry + sub-entries) and its engine (`PlayerOperation` → `Act
 
 Every action and change may also have:
 - `"flag": "inferred"`: not in the source, implied by the rules or by a known card effect.
-- `"flag": "guessed"` with `"alternatives": [...]`: the source was ambiguous; the other
-  candidates (instance IDs or prints) are listed so the UI can offer a fix.
 
 ### Action types
 
@@ -115,7 +113,7 @@ when its identity is unknown to the viewer.
 | `toDeck` | `cards: id[]`, `pos` (`pool`/`top`/`bottom`) | Into the pool ends the instances. |
 | `shuffle` | `player` | Known top and bottom cards rejoin the pool; their instances end. |
 | `reveal` | `cards: { id: print }`, `to` (`0`/`1`/`all`) | Makes identities known. |
-| `lookAtDeck` | `player`, `contents: [print, count][]` | The viewer sees the whole deck (e.g. a search). |
+| `lookAtDeck` | `player`, `contents`?: `[print, count][]` | The player sees their whole deck (e.g. a search). Without `contents`: they saw it, but the record doesn't know all of it (a Live import with unknown prizes); the consistency check skips it. |
 | `switch` | `player`, `bench: id` | Swaps the Active with that Benched Pokémon. |
 | `damage` | `pokemon`, `amount` | Damage, after Weakness and Resistance. Stored as counters. |
 | `counters` | `pokemon`, `count` | Damage counters placed directly. |
@@ -287,6 +285,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) |
 | Paralysis ends | When Paralyzed was added | Checkup: recovers after its owner's next turn |
 | Prizes remaining | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left) |
+| Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
 
 ## Worked examples
 
@@ -381,7 +380,8 @@ is seven unknown instances; their face-down Active is one of them, revealed as B
 
 **Opponent's turn 1.** Hidden draws stay unknown. Playing a card reveals one of the
 unknown hand cards (they can't be told apart, so this isn't a guess). Dunsparce has two
-cards in Standard and never attacked, so its print is `guessed`. Itchy Pollen's Item lock
+cards in Standard with different text and never attacked, so the import asks which print it
+was (the fixture still says `guessed` until M3.5 removes the flag). Itchy Pollen's Item lock
 isn't in the log at all, and it doesn't need to be: `items_locked` finds Budew's attack in
 the history.
 
@@ -399,7 +399,7 @@ the history.
       { "type": "reveal", "cards": { "103": "30C-126" }, "to": "all" },
       { "type": "move", "cards": [103], "to": { "zone": "pending" } },
       { "type": "fromDeck", "player": 1, "to": { "zone": "hand" },
-        "cards": [{ "id": 117, "card": "PRE-79" }], "flag": "guessed", "alternatives": ["JTG-120"] },
+        "cards": [{ "id": 117, "card": "PRE-79" }] },   // print settled by the player
       { "type": "shuffle", "player": 1 },
       { "type": "move", "cards": [103], "to": { "zone": "discard" } } ] } },
     { "action": { "type": "playBasic", "player": 1, "card": 117, "changes": [
@@ -413,14 +413,13 @@ the history.
 ```
 
 **Ambiguity, their turn 2.** "Evolved Dreepy to Drakloak on the Bench" with two Dreepy that
-can evolve, one holding Fire Energy. The log doesn't say which, so the importer guesses, and
-a later constraint can settle it: on their turn 3 the Drakloak promoted after the retreat
+can evolve, one holding Fire Energy. The log doesn't say which, but a later constraint
+settles it, so the importer needn't ask: on their turn 3 the Drakloak promoted after the retreat
 must hold Fire + Psychic to pay for Phantom Dive, so it was the Fire one. (Your Boss's
 Orders on your turn 3 then pulls up one of two identical Dreepy: not a guess.)
 
 ```jsonc
-    { "action": { "type": "evolve", "player": 1, "card": 124, "onto": 115,
-      "flag": "guessed", "alternatives": [116], "changes": [
+    { "action": { "type": "evolve", "player": 1, "card": 124, "onto": 115, "changes": [
       { "type": "move", "cards": [124], "to": { "zone": "stack", "on": 115 } } ] } }
 ```
 
@@ -444,20 +443,9 @@ hand the viewer can't see, so the prize cards stay unknown.
     { "action": { "type": "endGame", "winner": 1, "reason": "noPokemon", "changes": [] } }
 ```
 
-### What a Live import needs (M9 notes)
+### What a Live import needs
 
-- English sentences → actions; sub-entries → changes. Ability uses are sometimes worded as
-  playing the card ("played Dudunsparce" = Run Away Draw).
-- Second pass for rule-implied events: prizes, end of turn after an attack, cards missing
-  from KO discard lists.
-- Names → prints: your side from your decklist (one Applin print in the list = certain);
-  the opponent's side from attack and Ability names, HP from damage taken, else `guessed`.
-- Copies: pick by constraints (costs payable, targets legal), else `guessed`.
-- Known card effects add changes the log leaves out, such as Recon Directive's bottom card
-  (2 from deck to `pending`, one to hand, one to `deckBottom`). Effects with no change on
-  the table (Itchy Pollen's Item lock) need nothing: queries find them in the history.
-- Attack names → positions on the card.
-- Live has text bugs (wrong owner on Phantom Dive counters): trust what the card can do.
+Moved to `docs/live-import.md` (M3.5).
 
 ## Implementation
 

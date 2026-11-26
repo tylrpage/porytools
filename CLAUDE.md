@@ -113,7 +113,8 @@ One format serves the solver, the opening analysis, and the future replay record
   opponent hand = count only. The solver may only branch on what the player knows.
 - Rust is the source of truth for the types (serde). TS types are generated from it, not
   hand-written twice. The format gets a version field from day one.
-- The spec is `docs/game-format.md` (designed with the owner in M3). Records spell out every
+- The spec is `docs/game-format.md` (designed with the owner in M3). Live log import is
+  `docs/live-import.md` (M3.5); records never hold guesses (`docs/adr/`). Records spell out every
   change, so folding needs card data but never card effects; legality is the engine's job.
 - State is the table plus the history; everything else (once-per-turn, "KO last turn",
   Item lock…) is a Rust **query** over them, like Pichu's `CardQueries`. The spec's

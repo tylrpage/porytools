@@ -86,7 +86,8 @@ The foundation for the solver output, replays, and mid-game analysis.
   to fold); per-record viewpoint (player or all-seeing, projectable); tree of nodes for
   branches; state = table + history, everything else is a query; one global turn number
   (UI shows "Your turn N"); attacks by position; instances only while trackable (deck =
-  pool, shuffle ends instances); `guessed` / `inferred` flags; no usernames
+  pool, shuffle ends instances); `guessed` / `inferred` flags (`guessed` dropped in M3.5);
+  no usernames
 - ☑ Spec (`docs/game-format.md`) with worked examples: opening setup, a T1 with a branch,
   and a real PTCG Live game hand-converted (tests the format against Live's partial info).
   Includes the **state and query registry** (every stored fact and query, and which cards
@@ -131,6 +132,27 @@ The foundation for the solver output, replays, and mid-game analysis.
   - ☑ Round 2 feedback (9 items): same file
   - ☑ Round 3 feedback (4 items): same file
   - ☑ Round 4 feedback (8 items, iOS Safari): same file
+
+## M3.5 — PTCG Live log import ☐
+Paste a Live log and your decklist, settle what the log doesn't prove, watch the game.
+Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in-records.md`.
+- ☑ Design session with the owner (grill, 2026-11-25): spec, ADR, glossary (Live log,
+  Import, Guess, Settle, Session), UX rule for board questions
+- ☐ Format: remove `guessed` / `alternatives` (Rust types, TS types, Log tag); optional
+  `lookAtDeck` contents; `hasSeenDeck` query. **[owner]** picks the Dunsparce print to
+  settle `ptcgl-game.json` (the evolve is settled by Phantom Dive's cost)
+- ◐ Fixtures: the owner's Live logs under `solver/tests/fixtures/live/`, usernames replaced
+  (`flead-nszoro.txt` committed; **[owner]** sends more)
+- ☐ Rust importer (WASM export): sentences → actions, rule-implied events, whole-log
+  inference (forwards and backwards), the remaining guesses as questions, re-inference per
+  answer, decklist check, stop at the first unreadable line or contradiction
+- ☐ Per-card importer table: whole-deck searches, unlogged changes, log quirks, Live text
+  bugs, what can change a clue
+- ☐ `/replay`: one box (record or Live log), full-screen empty state, decklist step,
+  question banner, board picks with Confirm in the close-up, options dialog, prize question,
+  sessions saved in the browser with Start over, Copy record, Copy bug report, "doesn't know
+  these cards yet" note
+- ☐ **[owner]** Review the import flow
 
 ## M4 — Rust solver core (goldfish simulator) ☐
 - ☐ Solver runs in a Web Worker (the crate itself is set up in M3)
@@ -182,10 +204,7 @@ every query has its history. No standalone "current board + extra facts" states.
 
 ## M9 — Game recorder & replays ☐
 - ☐ Tool to record a real game into the M3 format (manual entry UI first)
-- ☐ PTCG Live battle-log import (feasible: see "What a Live import needs" in
-  `docs/game-format.md`): sentences → actions, rule-implied events, names → prints by
-  decklist / attacks / HP, copies by constraints else `guessed`, known effects added as
-  `inferred`
+- PTCG Live log import moved up to M3.5
 - ☐ "Analyze from here" in the replay viewer (built in M3) opens M8 on any moment
 - ☐ Shareable replay links
 
