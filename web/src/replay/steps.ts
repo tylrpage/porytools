@@ -18,8 +18,6 @@ import type { Flag } from '../game/types/Flag'
 export interface Flagged {
   text: Part[]
   flag?: Flag
-  /** With `guessed`: the other candidates. */
-  alternatives: CardRef[]
 }
 
 export interface LogStep extends Flagged {
@@ -92,11 +90,9 @@ export function buildSteps(
       actor: 'player' in action && action.type !== 'chooseFirst' ? action.player : null,
       text: d.action(action),
       flag: action.flag,
-      alternatives: d.alternatives(action.alternatives),
       changes: action.changes.map((c) => ({
         text: d.change(c),
         flag: c.flag,
-        alternatives: d.alternatives(c.alternatives),
       })),
       main: d.mainCard(action),
       turn: after.turn,

@@ -4,6 +4,7 @@
 pub mod action;
 pub mod fold;
 pub mod project;
+pub mod queries;
 pub mod record;
 pub mod state;
 

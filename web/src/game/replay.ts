@@ -2,7 +2,6 @@
 // describing actions and changes as text. Card names stay as references (`CardRef`) so the
 // page can render them with `CardName`.
 import type { Action } from './types/Action'
-import type { Alternative } from './types/Alternative'
 import type { Change } from './types/Change'
 import type { Loc } from './types/Loc'
 import type { NewCard } from './types/NewCard'
@@ -257,11 +256,6 @@ export class Describer {
     }
   }
 
-  /** "Guessed" alternatives as card references (instance IDs or prints). */
-  alternatives(alts: Alternative[] | undefined): CardRef[] {
-    return (alts ?? []).map((a) => (typeof a === 'number' ? this.card(a) : { id: null, print: a }))
-  }
-
   /** A change as a sentence, without its `flag` (shown as a tag). */
   change(c: Change): Part[] {
     const P = this.player
@@ -403,7 +397,7 @@ export function focusOf(a: Action, before: State, after: State): Focus {
         for (const [id, print] of Object.entries(c.cards)) looked.set(Number(id), print)
         break
       case 'lookAtDeck':
-        for (const [print, count] of c.contents) seen.push({ id: null, print, count })
+        for (const [print, count] of c.contents ?? []) seen.push({ id: null, print, count })
         break
       case 'switch': {
         add(c.bench)

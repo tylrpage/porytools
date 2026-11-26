@@ -381,7 +381,7 @@ is seven unknown instances; their face-down Active is one of them, revealed as B
 **Opponent's turn 1.** Hidden draws stay unknown. Playing a card reveals one of the
 unknown hand cards (they can't be told apart, so this isn't a guess). Dunsparce has two
 cards in Standard with different text and never attacked, so the import asks which print it
-was (the fixture still says `guessed` until M3.5 removes the flag). Itchy Pollen's Item lock
+was (settled as PRE-79 in the fixture). Itchy Pollen's Item lock
 isn't in the log at all, and it doesn't need to be: `items_locked` finds Budew's attack in
 the history.
 
@@ -458,4 +458,5 @@ Moved to `docs/live-import.md` (M3.5).
 - Fixtures (`solver/tests/fixtures/`): examples 1–2 as one record (`solver-opening.json`)
   and the owner's full Live game (`ptcgl-game.json`). Tests check they round-trip to the
   same JSON, fold with no consistency errors, project, and end in the logged position.
-- Queries (`queries.rs`) come with the rules engine (M4), which is their first user.
+- Queries live in `queries.rs`. The first is `has_seen_deck` (M3.5); the rest come with the
+  rules engine (M4), which is their first user.

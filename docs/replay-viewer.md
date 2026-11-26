@@ -92,8 +92,8 @@ with none of Live's art, mat, badge shapes or colours.
   sentence with player and card names in each player's colour (theme-derived, both
   modes). The action's changes are behind a chevron, opened automatically on the current
   action. Card names keep their hover preview; thumbnails open the close-up.
-- `guessed` / `inferred` actions and changes get a small tag; "guessed" lists the
-  alternatives in a tooltip. Nothing on the board for them.
+- `inferred` actions and changes get a small tag, explained in a tooltip. Nothing on the
+  board for them. (`guessed` existed until M3.5; records no longer hold guesses.)
 - Branch switches ("↳ branch label", "Back to the main line") stay in the log.
 - UI text says "action", never "event".
 

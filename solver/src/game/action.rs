@@ -28,17 +28,14 @@ pub struct Action {
     pub note: Note,
 }
 
-/// `flag` and `alternatives`, which any action or change may carry.
+/// `flag`, which any action or change may carry. Records hold no guesses
+/// (`docs/adr/0001-no-guesses-in-records.md`), so the only flag is `inferred`.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub flag: Option<Flag>,
-    /// With `guessed`: the other candidates (instance IDs or prints).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub alternatives: Option<Vec<Alternative>>,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,16 +43,6 @@ pub struct Note {
 pub enum Flag {
     /// Not in the source; implied by the rules or a known card effect.
     Inferred,
-    /// The source was ambiguous; see `alternatives`.
-    Guessed,
-}
-
-/// An instance ID or a print. `untagged`: JSON is just the number or the string.
-#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
-#[serde(untagged)]
-pub enum Alternative {
-    Instance(Id),
-    Print(Print),
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
@@ -271,10 +258,14 @@ pub enum ChangeKind {
         cards: BTreeMap<Id, Print>,
         to: Viewer,
     },
-    /// The viewer sees the whole deck pool (e.g. during a search).
+    /// The player sees their whole deck pool (e.g. during a search). Without `contents`:
+    /// they saw it, but the record doesn't know all of it (a Live import with unknown
+    /// prizes), so the pool's contents stay as they were.
     LookAtDeck {
         player: Player,
-        contents: Contents,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        contents: Option<Contents>,
     },
     /// Swaps the Active with that Benched Pokémon.
     Switch {

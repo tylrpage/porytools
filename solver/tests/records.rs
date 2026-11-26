@@ -363,3 +363,26 @@ fn bad_records_are_rejected() {
     v["format"] = json!("something-else");
     assert!(Record::from_json(&v.to_string()).is_err());
 }
+
+#[test]
+fn look_at_deck_without_contents_and_has_seen_deck() {
+    // Prizes taken unseen make the pool's contents unknown; a lookAtDeck without contents
+    // keeps them unknown but counts as having seen the deck.
+    let actions = with(
+        opening(),
+        json!([
+            { "type": "setPrizes", "player": 0, "changes": [{ "type": "fromDeck", "player": 0,
+                "to": { "zone": "prizes" }, "cards": [{ "id": 5 }] }] },
+            { "type": "playCard", "player": 0, "card": 3, "changes": [
+                { "type": "lookAtDeck", "player": 0 }] }
+        ]),
+    );
+    let record = small(actions);
+    let s = end_state(&record);
+    assert!(s.players[0].deck.contents.is_none());
+    assert!(game::queries::has_seen_deck(&s, 0, 1));
+    assert!(!game::queries::has_seen_deck(&s, 1, 1));
+    let before = game::fold(&record, Some(4)).unwrap();
+    assert!(!game::queries::has_seen_deck(&before, 0, 1));
+    assert!(game::check(&record).is_empty());
+}

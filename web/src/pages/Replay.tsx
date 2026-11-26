@@ -440,7 +440,7 @@ function Caption({ step }: { step: LogStep | null }) {
             <Player player={step.actor} />:{' '}
           </>
         )}
-        <Text parts={step.text} /> <FlagTag flag={step.flag} alternatives={step.alternatives} />
+        <Text parts={step.text} /> <FlagTag flag={step.flag} />
       </p>
       {step.focus.seen.length > 0 && (
         <ul className="seen-strip" aria-label="Looked at or revealed">

@@ -138,9 +138,9 @@ Paste a Live log and your decklist, settle what the log doesn't prove, watch the
 Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in-records.md`.
 - ☑ Design session with the owner (grill, 2026-11-25): spec, ADR, glossary (Live log,
   Import, Guess, Settle, Session), UX rule for board questions
-- ☐ Format: remove `guessed` / `alternatives` (Rust types, TS types, Log tag); optional
-  `lookAtDeck` contents; `hasSeenDeck` query. **[owner]** picks the Dunsparce print to
-  settle `ptcgl-game.json` (the evolve is settled by Phantom Dive's cost)
+- ☑ Format: remove `guessed` / `alternatives` (Rust types, TS types, Log tag); optional
+  `lookAtDeck` contents; `has_seen_deck` query (`solver/src/game/queries.rs`).
+  `ptcgl-game.json` settles Dunsparce as PRE-79 (**[owner]** confirm, or say JTG-120)
 - ◐ Fixtures: the owner's Live logs under `solver/tests/fixtures/live/`, usernames replaced
   (`flead-nszoro.txt` committed; **[owner]** sends more)
 - ☐ Rust importer (WASM export): sentences → actions, rule-implied events, whole-log

@@ -2,7 +2,6 @@ import CardName from '../components/CardName.tsx'
 import type { CardRef, Part } from '../game/replay.ts'
 import type { Flag } from '../game/types/Flag'
 import { useViewer } from './context.ts'
-import { cardName } from './steps.ts'
 
 /** A description, with card names in their owner's colour and the card on hover. */
 export function Text({ parts }: { parts: Part[] }) {
@@ -23,18 +22,10 @@ export function Player({ player }: { player: number }) {
   return <span className={`player player-${side(player)}`}>{name(player)}</span>
 }
 
-/** The `guessed` / `inferred` tag; a guessed one lists the alternatives on hover or tap. */
-export function FlagTag({ flag, alternatives }: { flag?: Flag; alternatives: CardRef[] }) {
-  const { db } = useViewer()
+/** The `inferred` tag, explained on hover or tap. */
+export function FlagTag({ flag }: { flag?: Flag }) {
   if (!flag) return null
-  const help =
-    flag === 'inferred'
-      ? 'Not in the source: worked out from the rules or the card.'
-      : `A guess between look-alike cards.${
-          alternatives.length
-            ? ` It could also be: ${alternatives.map((a) => cardName(db, a.print)).join(', ')}.`
-            : ''
-        }`
+  const help = 'Not in the source: worked out from the rules or the card.'
   return (
     <span className="col-help flag-tag">
       <button

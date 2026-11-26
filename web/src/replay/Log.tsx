@@ -92,7 +92,7 @@ export default function Log({
                     <Player player={s.actor} />:{' '}
                   </>
                 )}
-                <Text parts={s.text} /> <FlagTag flag={s.flag} alternatives={s.alternatives} />
+                <Text parts={s.text} /> <FlagTag flag={s.flag} />
               </span>
               {s.changes.length > 0 && (
                 <button
@@ -110,7 +110,7 @@ export default function Log({
                   {s.changes.map((c, j) => (
                     <li key={j}>
                       <Text parts={c.text} />{' '}
-                      <FlagTag flag={c.flag} alternatives={c.alternatives} />
+                      <FlagTag flag={c.flag} />
                     </li>
                   ))}
                 </ul>

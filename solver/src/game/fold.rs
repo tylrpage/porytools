@@ -340,7 +340,9 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
         }
         ChangeKind::LookAtDeck { player, contents } => {
             check_player(*player)?;
-            state.players[*player as usize].deck.contents = Some(contents.clone());
+            if let Some(contents) = contents {
+                state.players[*player as usize].deck.contents = Some(contents.clone());
+            }
         }
         ChangeKind::Switch { player, bench } => {
             check_player(*player)?;
