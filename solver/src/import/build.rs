@@ -418,14 +418,27 @@ impl<'a> Builder<'a> {
     /// The print of a card named in the log. Yours come from your decklist, limited by the
     /// copies not already accounted for; the opponent's from the card data.
     fn print_for(&mut self, p: Player, name: &str) -> R<Print> {
+        self.print_in_batch(p, name, &[])
+    }
+
+    /// The same, for one of several cards that arrive together (a draw of 8): `batch` holds
+    /// the prints already picked for the others. They count against your list, and copies of
+    /// one name take their prints in a fixed order, since the order within a batch changes
+    /// nothing (two Riolu of different prints drawn together is one table, not two).
+    fn print_in_batch(&mut self, p: Player, name: &str, batch: &[Print]) -> R<Print> {
         if p == OPPONENT {
             let cards = self.input.cards.named(name);
             if cards.is_empty() {
                 return Err(Failure::Hard(format!("no card called {name} in the card data")));
             }
-            let options: Vec<Pick> = cards.iter().map(|c| Pick::Print(c.id.clone())).collect();
+            let from = batch
+                .iter()
+                .filter_map(|b| cards.iter().position(|c| c.id == *b))
+                .max()
+                .unwrap_or(0);
+            let options: Vec<Pick> = cards[from..].iter().map(|c| Pick::Print(c.id.clone())).collect();
             let i = self.choose(format!("Which {name} was it?"), options);
-            return Ok(cards[i].id.clone());
+            return Ok(cards[from + i].id.clone());
         }
         // Your list's prints of this name, grouped by game text.
         let mut groups: Vec<(String, Vec<(Print, u32)>)> = Vec::new();
@@ -447,13 +460,21 @@ impl<'a> Builder<'a> {
             )));
         }
         let known = |print: &str| {
-            self.state
+            let in_batch = batch.iter().filter(|b| *b == print).count();
+            (self
+                .state
                 .cards
                 .values()
                 .filter(|c| c.owner == YOU && c.card.as_deref() == Some(print))
-                .count() as u32
+                .count()
+                + in_batch) as u32
         };
-        let options: Vec<Print> = groups
+        let from = batch
+            .iter()
+            .filter_map(|b| groups.iter().position(|(_, g)| g.iter().any(|(pr, _)| pr == b)))
+            .max()
+            .unwrap_or(0);
+        let options: Vec<Print> = groups[from..]
             .iter()
             .filter_map(|(_, g)| {
                 g.iter()
@@ -581,8 +602,11 @@ impl<'a> Builder<'a> {
                 .collect());
         }
         let mut cards = Vec::new();
+        let mut batch: BTreeMap<&str, Vec<Print>> = BTreeMap::new();
         for name in names {
-            let print = self.print_for(p, name)?;
+            let same = batch.entry(name).or_default();
+            let print = self.print_in_batch(p, name, &same.clone())?;
+            batch.get_mut(name.as_str()).expect("entered").push(print.clone());
             cards.push(NewCard {
                 id: self.new_id(p),
                 card: Some(print),
@@ -889,11 +913,16 @@ impl<'a> Builder<'a> {
                 ));
             }
             let mut revealed = BTreeMap::new();
+            let mut batch: BTreeMap<&str, Vec<Print>> = BTreeMap::new();
             for (&id, name) in hand.iter().zip(names) {
                 let print = match self.state.print_of(id) {
                     Some(p) => p.to_string(),
-                    None => self.print_for(who, name)?,
+                    None => {
+                        let same = batch.get(name.as_str()).cloned().unwrap_or_default();
+                        self.print_in_batch(who, name, &same)?
+                    }
                 };
+                batch.entry(name).or_default().push(print.clone());
                 revealed.insert(id, print);
             }
             self.change(ChangeKind::Reveal {

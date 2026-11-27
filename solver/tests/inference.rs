@@ -492,16 +492,22 @@ fn a_later_knock_out_settles_an_earlier_choice() {
 
 #[test]
 fn your_list_limits_the_prints() {
-    // Two Riolu in the opening hand, one of each print in the list: one question, and the
-    // other copy follows. With two of each, the second is asked too.
+    // Two Riolu in the opening hand, one of each print in the list: the hand is the same
+    // whichever copy is called which, so nothing is asked there. What matters is which one
+    // you put in the Active Spot.
     let log = hit_log("Walking Wake", None).replacen(
         "Riolu, Basic Fighting Energy, Basic Fighting Energy",
         "Riolu, Riolu, Basic Fighting Energy",
         1,
     );
-    let line = "Player drew 7 cards for the opening hand.";
+    let opening = "Player drew 7 cards for the opening hand.";
+    let start = "Player played Riolu to the Active Spot.";
     let r = run(&log, &deck(&[("PRE-50", 1), ("MEG-76", 1)]));
-    assert_eq!(asked_at(&r, &log, line).len(), 1, "{:?}", r.questions);
+    assert!(asked_at(&r, &log, opening).is_empty(), "{:?}", r.questions);
+    assert_eq!(asked_at(&r, &log, start).len(), 1, "{:?}", r.questions);
+    // Two of each: the hand could be two PRE-50, one of each, or two MEG-76.
     let r = run(&log, &deck(&[("PRE-50", 2), ("MEG-76", 2)]));
-    assert_eq!(asked_at(&r, &log, line).len(), 2, "{:?}", r.questions);
+    let opening_qs = asked_at(&r, &log, opening);
+    assert_eq!(opening_qs.len(), 2, "{:?}", r.questions);
+    assert_eq!(opening_qs[0].options.len(), 2);
 }
