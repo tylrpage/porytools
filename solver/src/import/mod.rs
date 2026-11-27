@@ -14,7 +14,7 @@ pub mod cards;
 pub mod log;
 pub mod table;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -43,12 +43,41 @@ pub struct Answer {
 #[ts(export)]
 pub struct ImportInput {
     pub decklist: Contents,
-    /// The prizes you filled in, besides the ones the log shows you taking (the importer
-    /// adds those itself). In any order: prizes have no positions.
+    /// The prizes you filled in: ones you didn't take (the importer adds the ones the log
+    /// shows you taking itself). In any order: prizes have no positions.
     #[serde(default)]
     pub prizes: Vec<Print>,
     #[serde(default)]
     pub answers: Vec<Answer>,
+    /// Answers to the opponent's prints questions, asked before the others.
+    #[serde(default)]
+    pub played: Vec<PlayedPrints>,
+}
+
+/// The prints of one name the opponent played, as you said: every copy of that name they
+/// had was one of these.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PlayedPrints {
+    pub name: String,
+    pub prints: Vec<Print>,
+}
+
+/// Asked once, before the other questions, for an opponent's card name that would get a print
+/// question for two or more copies: which prints of it they played (one or more). One print
+/// settles every copy; with several, a copy is asked about only where the log can't tell, and
+/// only among the picked prints.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PrintsQuestion {
+    pub name: String,
+    pub prompt: String,
+    /// Every print that fits the whole log for at least one copy, in card data order.
+    pub options: Vec<Print>,
+    /// The per-copy questions it settles or narrows.
+    pub covers: Vec<ChoiceKey>,
 }
 
 /// A guess: a choice that more than one pick fits.
@@ -76,6 +105,9 @@ pub struct ImportResult {
     pub record: Record,
     /// The guesses still open, in game order.
     pub questions: Vec<Question>,
+    /// The opponent's prints questions, asked before `questions` (in game order of their
+    /// first copy). None for a name already in `ImportInput.played`.
+    pub prints: Vec<PrintsQuestion>,
     /// Where and why the import stopped early (an unreadable line, a contradiction).
     #[ts(optional)]
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -84,12 +116,25 @@ pub struct ImportResult {
     pub unknown_cards: Vec<String>,
 }
 
-pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResult {
-    let answers: BTreeMap<ChoiceKey, Pick> = input
+fn answers_of(input: &ImportInput) -> BTreeMap<ChoiceKey, Pick> {
+    input
         .answers
         .iter()
         .map(|a| (a.key.clone(), a.pick.clone()))
-        .collect();
+        .collect()
+}
+
+fn played_of(input: &ImportInput) -> BTreeMap<String, Vec<Print>> {
+    input
+        .played
+        .iter()
+        .map(|p| (p.name.clone(), p.prints.clone()))
+        .collect()
+}
+
+pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResult {
+    let answers = answers_of(input);
+    let played = played_of(input);
     let read = match log::read(log_text) {
         Ok(l) => l,
         Err(u) => {
@@ -106,6 +151,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 prizes: &[],
                 filled_from: 0,
                 answers: &answers,
+                played: &played,
             };
             let stop = Stop {
                 line: u.line,
@@ -113,15 +159,10 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 message: u.message,
                 hard: true,
             };
-            return result(&build::run(&inp, &[]), input, Vec::new(), Some(stop));
+            return result(&build::run(&inp, &[]), input, Vec::new(), Vec::new(), Some(stop));
         }
     };
-    let answers: BTreeMap<ChoiceKey, Pick> = input
-        .answers
-        .iter()
-        .map(|a| (a.key.clone(), a.pick.clone()))
-        .collect();
-    let taken = taken_prizes(&read, cards, input, &answers);
+    let taken = taken_prizes(&read, cards, input, &answers, &played);
     let Some((prizes, filled_from)) = all_prizes(cards, &input.decklist, &taken, &input.prizes) else {
         let inp = Input {
             log: &read,
@@ -130,6 +171,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             prizes: &[],
             filled_from: 0,
             answers: &answers,
+            played: &played,
         };
         let stop = Stop {
             line: 0,
@@ -141,7 +183,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             ),
             hard: true,
         };
-        return result(&build::run(&inp, &[]), input, Vec::new(), Some(stop));
+        return result(&build::run(&inp, &[]), input, Vec::new(), Vec::new(), Some(stop));
     };
     let inp = Input {
         log: &read,
@@ -150,6 +192,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         prizes: &prizes,
         filled_from,
         answers: &answers,
+        played: &played,
     };
     let unreadable = read.unreadable.clone().map(|u| Stop {
         line: u.line,
@@ -161,25 +204,60 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
     let run = match first_fit(&inp, &[], &mut passes) {
         Ok(run) => run,
         Err(furthest) => {
-            let stop = furthest.failed.clone();
-            return result(&furthest, input, Vec::new(), stop);
+            let mut stop = furthest.failed.clone();
+            // Nothing fits only because of the opponent's prints you picked: say so.
+            let unrestricted = Input {
+                played: &BTreeMap::new(),
+                ..inp
+            };
+            if let Some(s) = &mut stop
+                && !played.is_empty()
+                && first_fit(&unrestricted, &[], &mut passes).is_ok()
+            {
+                let names: Vec<&str> = played.keys().map(String::as_str).collect();
+                s.message = format!(
+                    "The game doesn't fit with only the opponent's {} prints you picked: go Back and pick more of them.",
+                    names.join(" and ")
+                );
+            }
+            return result(&furthest, input, Vec::new(), Vec::new(), stop);
         }
     };
     let picks: Vec<usize> = run.points.iter().map(|p| p.picked).collect();
     let mut questions = Vec::new();
+    // Per opponent's name with print choices: its questions' keys, and every print that fits
+    // some copy.
+    let mut by_name: Vec<(String, Vec<ChoiceKey>, BTreeSet<Print>)> = Vec::new();
     for (i, point) in run.points.iter().enumerate() {
-        if point.forced {
-            continue;
-        }
+        let print_of = |j: usize| match &point.options[j] {
+            Pick::Print(p) => Some(p.clone()),
+            Pick::Instance(_) => None,
+        };
+        let name = point.opponent_print.as_ref().filter(|n| !played.contains_key(*n));
         let mut fits = vec![point.picked];
-        for j in 0..point.options.len() {
-            if j == point.picked {
-                continue;
+        if !point.forced {
+            for j in 0..point.options.len() {
+                if j == point.picked {
+                    continue;
+                }
+                let mut prefix = picks[..i].to_vec();
+                prefix.push(j);
+                if first_fit(&inp, &prefix, &mut passes).is_ok() {
+                    fits.push(j);
+                }
             }
-            let mut prefix = picks[..i].to_vec();
-            prefix.push(j);
-            if first_fit(&inp, &prefix, &mut passes).is_ok() {
-                fits.push(j);
+        }
+        if let Some(name) = name {
+            let at = match by_name.iter().position(|(n, _, _)| n == name) {
+                Some(at) => at,
+                None => {
+                    by_name.push((name.clone(), Vec::new(), BTreeSet::new()));
+                    by_name.len() - 1
+                }
+            };
+            by_name[at].2.extend(fits.iter().filter_map(|&j| print_of(j)));
+            if fits.len() > 1 {
+                by_name[at].1.push(point.key.clone());
             }
         }
         if fits.len() > 1 {
@@ -200,7 +278,67 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             });
         }
     }
-    result(&run, input, questions, unreadable)
+    let prints = by_name
+        .into_iter()
+        .filter(|(_, covers, _)| covers.len() >= 2)
+        .map(|(name, covers, fit)| prints_question(&inp, &run, &answers, name, covers, fit, &mut passes))
+        .collect();
+    result(&run, input, questions, prints, unreadable)
+}
+
+/// The prints question for `name`, given the prints already known to fit (`fit`). A print
+/// can fit a copy only with an earlier copy picked differently than the first fit did, so
+/// each print left is tried at each copy, with nothing else fixed.
+fn prints_question(
+    inp: &Input,
+    run: &Run,
+    answers: &BTreeMap<ChoiceKey, Pick>,
+    name: String,
+    covers: Vec<ChoiceKey>,
+    mut fit: BTreeSet<Print>,
+    passes: &mut usize,
+) -> PrintsQuestion {
+    let keys: Vec<&ChoiceKey> = run
+        .points
+        .iter()
+        .filter(|p| p.opponent_print.as_deref() == Some(name.as_str()))
+        .map(|p| &p.key)
+        .collect();
+    for card in inp.cards.named(&name) {
+        if fit.contains(&card.id) {
+            continue;
+        }
+        let pick = Pick::Print(card.id.clone());
+        let mut fits_at = |key: &ChoiceKey| {
+            let mut forced = answers.clone();
+            forced.insert(key.clone(), pick.clone());
+            let with = Input {
+                answers: &forced,
+                ..*inp
+            };
+            first_fit(&with, &[], passes).is_ok_and(|run| {
+                run.points
+                    .iter()
+                    .any(|p| &p.key == key && p.forced && p.options[p.picked] == pick)
+            })
+        };
+        if keys.iter().any(|key| fits_at(key)) {
+            fit.insert(card.id.clone());
+        }
+    }
+    let options = inp
+        .cards
+        .named(&name)
+        .into_iter()
+        .filter(|c| fit.contains(&c.id))
+        .map(|c| c.id.clone())
+        .collect();
+    PrintsQuestion {
+        prompt: format!("Which {name} prints did the opponent play?"),
+        name,
+        options,
+        covers,
+    }
 }
 
 /// The prizes the log shows you taking, from a pass with none filled in (which prizes you
@@ -210,6 +348,7 @@ fn taken_prizes(
     cards: &Cards,
     input: &ImportInput,
     answers: &BTreeMap<ChoiceKey, Pick>,
+    played: &BTreeMap<String, Vec<Print>>,
 ) -> Vec<Print> {
     let inp = Input {
         log: read,
@@ -218,6 +357,7 @@ fn taken_prizes(
         prizes: &[],
         filled_from: 0,
         answers,
+        played,
     };
     match first_fit(&inp, &[], &mut 0) {
         Ok(run) => run.taken,
@@ -240,7 +380,9 @@ fn all_prizes(
         return None;
     }
     let certain = |print: &Print| {
-        let Some(card) = cards.of_print(print) else { return true };
+        let Some(card) = cards.of_print(print) else {
+            return true;
+        };
         decklist
             .iter()
             .filter_map(|(p, _)| cards.of_print(p))
@@ -254,7 +396,7 @@ fn all_prizes(
     Some((prizes, filled_from))
 }
 
-/// Your prizes, asked first (`docs/live-import.md`, The prize question).
+/// Your prizes, asked last (`docs/live-import.md`, The prize question).
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -276,12 +418,9 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
             options: Vec::new(),
         };
     };
-    let answers: BTreeMap<ChoiceKey, Pick> = input
-        .answers
-        .iter()
-        .map(|a| (a.key.clone(), a.pick.clone()))
-        .collect();
-    let taken = taken_prizes(&read, cards, input, &answers);
+    let answers = answers_of(input);
+    let played = played_of(input);
+    let taken = taken_prizes(&read, cards, input, &answers, &played);
     let mut passes = 0;
     // Where the game stops with no extra prize filled in (a stop that has nothing to do with
     // prizes, like an unreadable line, doesn't rule a card out).
@@ -294,6 +433,7 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
             prizes: &prizes,
             filled_from,
             answers: &answers,
+            played: &played,
         };
         Some(match first_fit(&inp, &[], passes) {
             Ok(_) => None,
@@ -359,7 +499,13 @@ fn first_fit(inp: &Input, prefix: &[usize], passes: &mut usize) -> Result<Run, B
     }
 }
 
-fn result(run: &Run, input: &ImportInput, questions: Vec<Question>, stop: Option<Stop>) -> ImportResult {
+fn result(
+    run: &Run,
+    input: &ImportInput,
+    questions: Vec<Question>,
+    prints: Vec<PrintsQuestion>,
+    stop: Option<Stop>,
+) -> ImportResult {
     let record = Record {
         format: FORMAT.to_string(),
         version: VERSION,
@@ -391,6 +537,7 @@ fn result(run: &Run, input: &ImportInput, questions: Vec<Question>, stop: Option
     ImportResult {
         record,
         questions,
+        prints,
         stop,
         unknown_cards,
     }

@@ -1,7 +1,7 @@
 //! Live log import over the real logs in `tests/fixtures/live/`.
 
 use porytools_solver::game::{self, ActionKind, ChangeKind, action::EndReason};
-use porytools_solver::import::{self, Answer, ImportInput, Pick};
+use porytools_solver::import::{self, Answer, ImportInput, Pick, PlayedPrints};
 
 mod common;
 use common::{answer_all, cards, decklist, line_of, read};
@@ -257,7 +257,11 @@ fn imports_the_lucario_game() {
     assert_eq!(
         board,
         vec![
-            line_of(&log, "Player attached Basic Fighting Energy to Mega Lucario ex on the Bench.", 1),
+            line_of(
+                &log,
+                "Player attached Basic Fighting Energy to Mega Lucario ex on the Bench.",
+                1
+            ),
             line_of(&log, "Player's Mega Lucario ex is now in the Active Spot.", 1),
         ]
     );
@@ -269,4 +273,58 @@ fn imports_the_lucario_game() {
     assert_eq!((result.winner, result.reason), (Some(0), EndReason::Concede));
     assert_eq!(end.players[0].prizes.len(), 2, "you took 4 prizes");
     assert_eq!(end.players[1].prizes.len(), 3, "the opponent took 3");
+}
+
+#[test]
+fn the_opponents_prints_are_asked_once_up_front() {
+    // Four Charcadet copies, each with all five prints open: one prints question first.
+    // Drilbur has a print question for one copy only, so it isn't asked up front.
+    let log = read(LUCARIO_LOG);
+    let cards = cards();
+    let mut input = lucario_input();
+    let r = import::import(&log, &cards, &input);
+    let charcadet: Vec<_> = r
+        .questions
+        .iter()
+        .filter(|q| q.prompt == "Which Charcadet was it?")
+        .map(|q| q.key.clone())
+        .collect();
+    assert_eq!(charcadet.len(), 4);
+    assert_eq!(r.prints.len(), 1, "{:?}", r.prints);
+    let q = &r.prints[0];
+    assert_eq!(q.prompt, "Which Charcadet prints did the opponent play?");
+    assert_eq!(q.options, ["SCR-29", "SSP-32", "SSP-33", "PFL-19", "PBL-11"]);
+    assert_eq!(q.covers, charcadet);
+
+    // One print settles every copy.
+    input.played = vec![PlayedPrints {
+        name: "Charcadet".into(),
+        prints: vec!["SSP-32".into()],
+    }];
+    let one = import::import(&log, &cards, &input);
+    assert_eq!(one.stop, None);
+    assert!(one.prints.is_empty());
+    assert!(one.questions.iter().all(|q| !q.prompt.contains("Charcadet")));
+    assert_eq!(one.questions.len(), r.questions.len() - 4);
+
+    // Two: each copy is still asked, but only between them.
+    input.played[0].prints = vec!["SCR-29".into(), "PFL-19".into()];
+    let two = import::import(&log, &cards, &input);
+    assert!(two.prints.is_empty());
+    let asked: Vec<_> = two
+        .questions
+        .iter()
+        .filter(|q| q.prompt == "Which Charcadet was it?")
+        .collect();
+    assert_eq!(asked.len(), 4);
+    assert!(
+        asked
+            .iter()
+            .all(|q| q.options == [Pick::Print("SCR-29".into()), Pick::Print("PFL-19".into())])
+    );
+    assert_eq!(
+        asked.iter().map(|q| q.key.clone()).collect::<Vec<_>>(),
+        charcadet,
+        "the keys don't move"
+    );
 }

@@ -49,6 +49,8 @@ pub struct Point {
     pub picked: usize,
     /// Settled by an answer: the search doesn't try the others.
     pub forced: bool,
+    /// For an opponent's print (which card a name was): the name.
+    pub opponent_print: Option<String>,
 }
 
 /// Why a pass ended early.
@@ -85,6 +87,9 @@ pub struct Input<'a> {
     /// taking).
     pub filled_from: usize,
     pub answers: &'a BTreeMap<ChoiceKey, Pick>,
+    /// The prints you said the opponent played, by name: their copies of that name are
+    /// only ever these.
+    pub played: &'a BTreeMap<String, Vec<Print>>,
 }
 
 pub struct Run {
@@ -378,6 +383,10 @@ impl<'a> Builder<'a> {
     // ---- choices ------------------------------------------------------------------------
 
     fn choose(&mut self, prompt: String, options: Vec<Pick>) -> usize {
+        self.choose_as(prompt, options, None)
+    }
+
+    fn choose_as(&mut self, prompt: String, options: Vec<Pick>, opponent_print: Option<&str>) -> usize {
         if options.len() <= 1 {
             return 0;
         }
@@ -407,6 +416,7 @@ impl<'a> Builder<'a> {
             options,
             picked,
             forced: answered.is_some(),
+            opponent_print: opponent_print.map(str::to_string),
         });
         picked
     }
@@ -433,7 +443,7 @@ impl<'a> Builder<'a> {
     /// nothing (two Riolu of different prints drawn together is one table, not two).
     fn print_in_batch(&mut self, p: Player, name: &str, batch: &[Print]) -> R<Print> {
         if p == OPPONENT {
-            let cards = self.input.cards.named(name);
+            let mut cards = self.input.cards.named(name);
             if cards.is_empty() {
                 return Err(Failure::Hard(format!("no card called {name} in the card data")));
             }
@@ -442,9 +452,22 @@ impl<'a> Builder<'a> {
                 .filter_map(|b| cards.iter().position(|c| c.id == *b))
                 .max()
                 .unwrap_or(0);
-            let options: Vec<Pick> = cards[from..].iter().map(|c| Pick::Print(c.id.clone())).collect();
-            let i = self.choose(format!("Which {name} was it?"), options);
-            return Ok(cards[from + i].id.clone());
+            cards.drain(..from);
+            if let Some(played) = self.input.played.get(name) {
+                let all = cards.len();
+                cards.retain(|c| played.contains(&c.id));
+                if cards.is_empty() {
+                    return contra(format!("none of the {name} prints you picked fits here"));
+                }
+                // Keep the slot a choice would have taken, so the keys of later choices on
+                // this line don't depend on the prints picked.
+                if cards.len() == 1 && all > 1 {
+                    self.slot += 1;
+                }
+            }
+            let options: Vec<Pick> = cards.iter().map(|c| Pick::Print(c.id.clone())).collect();
+            let i = self.choose_as(format!("Which {name} was it?"), options, Some(name));
+            return Ok(cards[i].id.clone());
         }
         // Your list's prints of this name, grouped by game text.
         let mut groups: Vec<(String, Vec<(Print, u32)>)> = Vec::new();
@@ -1182,9 +1205,10 @@ impl<'a> Builder<'a> {
             .pokemon_of(from)
             .and_then(|pk| pk.stack.last().copied())
             .and_then(|t| self.card(t));
-        let all_basic = discards
-            .iter()
-            .all(|n| self.card_named(n).is_ok_and(|c| c.kind == Kind::Energy && c.basic));
+        let all_basic = discards.iter().all(|n| {
+            self.card_named(n)
+                .is_ok_and(|c| c.kind == Kind::Energy && c.basic)
+        });
         if let Some(cost) = retreating.and_then(|c| c.retreat)
             && all_basic
             && discards.len() as u32 != cost
@@ -1333,7 +1357,10 @@ impl<'a> Builder<'a> {
     /// could change costs or a non-Basic Energy (which may provide more) is attached.
     fn check_cost(&self, id: Id, data: &Card, index: u8) -> R<()> {
         let cost = &data.attacks[index as usize].cost;
-        let attached = self.pokemon_of(id).map(|pk| pk.attached.clone()).unwrap_or_default();
+        let attached = self
+            .pokemon_of(id)
+            .map(|pk| pk.attached.clone())
+            .unwrap_or_default();
         let mut have: Vec<&str> = Vec::new();
         for &a in &attached {
             let Some(c) = self.card(a) else { return Ok(()) };
@@ -1355,11 +1382,17 @@ impl<'a> Builder<'a> {
             } else if let Some(i) = have.iter().position(|h| h == t) {
                 have.remove(i);
             } else {
-                return contra(format!("{} couldn't pay for {}", data.name, data.attacks[index as usize].name));
+                return contra(format!(
+                    "{} couldn't pay for {}",
+                    data.name, data.attacks[index as usize].name
+                ));
             }
         }
         if have.len() < colorless {
-            return contra(format!("{} couldn't pay for {}", data.name, data.attacks[index as usize].name));
+            return contra(format!(
+                "{} couldn't pay for {}",
+                data.name, data.attacks[index as usize].name
+            ));
         }
         Ok(())
     }
@@ -1369,7 +1402,11 @@ impl<'a> Builder<'a> {
     /// Only for the Active (the Bench has no Weakness or Resistance), and only when nothing
     /// in play could change them.
     fn check_weakness(&self, attacker: &Card, target: Id, name: &str, u: &Used, amount: u32) -> R<()> {
-        let active = self.state.players.iter().any(|ps| ps.active.as_ref().map(|a| a.stack[0]) == Some(target));
+        let active = self
+            .state
+            .players
+            .iter()
+            .any(|ps| ps.active.as_ref().map(|a| a.stack[0]) == Some(target));
         let top = self
             .pokemon_of(target)
             .and_then(|pk| pk.stack.last().copied())
@@ -1500,28 +1537,17 @@ impl<'a> Builder<'a> {
             let prizes = self.state.players[who as usize].prizes.clone();
             let (id, print) = match card {
                 Some(name) => {
-                    // A known prize of that name, or (if any is left) an unknown one.
-                    let mut options: Vec<Id> = prizes
+                    // A prize known from being taken, else an unknown one. Never one you
+                    // filled in: those are the prizes you didn't take.
+                    let known = prizes
                         .iter()
                         .copied()
-                        .filter(|&p| self.name_of(p) == Some(name.as_str()))
-                        .collect();
-                    // An unknown one only beside prizes you filled in: a prize known from
-                    // being taken is the one taken.
-                    let unknown = prizes
-                        .iter()
-                        .copied()
-                        .find(|&p| self.state.print_of(p).is_none())
-                        .filter(|_| options.iter().all(|o| self.filled.contains(o)));
-                    options.extend(unknown);
-                    if options.is_empty() {
-                        return contra(format!("none of the prizes left could be {name}"));
-                    }
-                    let id = self.choose_instance(options, format!("Which {name} prize was it?"));
-                    if Some(id) == unknown {
-                        (id, Some(self.print_for(who, name)?))
-                    } else {
-                        (id, None)
+                        .find(|&p| !self.filled.contains(&p) && self.name_of(p) == Some(name.as_str()));
+                    let unknown = || prizes.iter().copied().find(|&p| self.state.print_of(p).is_none());
+                    match (known, unknown()) {
+                        (Some(id), _) => (id, None),
+                        (None, Some(id)) => (id, Some(self.print_for(who, name)?)),
+                        (None, None) => return contra(format!("none of the prizes left could be {name}")),
                     }
                 }
                 None => match prizes.first() {

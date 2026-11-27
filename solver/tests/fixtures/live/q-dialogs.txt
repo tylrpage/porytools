@@ -11,6 +11,7 @@ Player played Solrock to the Active Spot.
 Player played Lunatone to the Bench.
 Opponent played Charcadet to the Active Spot.
 Opponent played Gouging Fire to the Bench.
+Opponent played Charcadet to the Bench.
 
 Player's Turn
 Player drew Riolu.
