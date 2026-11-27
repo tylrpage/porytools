@@ -101,8 +101,8 @@ export default function PrizeDialog({
     >
       <h2>Your prize cards</h2>
       <p className="muted small">
-        Optional. Fill in any you know: it narrows later questions and makes analysis more
-        accurate. Leave the rest face down.
+        Optional. Fill in any you know: it narrows later questions and makes analysis more accurate.
+        Leave the rest face down.
       </p>
       <ul ref={prizes.ref} className="list-cards option-cards prize-cards">
         {question.taken.map((print, i) => (
