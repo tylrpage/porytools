@@ -553,9 +553,59 @@ fn put(state: &mut State, id: Id, to: &Loc, face_down: bool) -> Result<(), Strin
     Ok(())
 }
 
+/// The instances `check_consistency` has seen. Ids are small numbers, so a bitmap beats a set
+/// (this runs after every action, and the Live import builds thousands of actions); a set
+/// only for records with very large ids.
+enum Seen {
+    Bits(Vec<bool>, usize),
+    Set(std::collections::BTreeSet<Id>),
+}
+
+impl Seen {
+    fn new(state: &State) -> Seen {
+        match state.cards.keys().next_back() {
+            Some(&max) if max > 1 << 16 => Seen::Set(Default::default()),
+            max => Seen::Bits(vec![false; max.map_or(0, |&m| m as usize) + 1], 0),
+        }
+    }
+
+    /// False if it was already seen.
+    fn insert(&mut self, id: Id) -> bool {
+        match self {
+            Seen::Set(set) => set.insert(id),
+            Seen::Bits(bits, n) => {
+                // An id past the largest live one isn't live: the caller rejects it next.
+                let Some(bit) = bits.get_mut(id as usize) else {
+                    return true;
+                };
+                if *bit {
+                    return false;
+                }
+                *bit = true;
+                *n += 1;
+                true
+            }
+        }
+    }
+
+    fn contains(&self, id: Id) -> bool {
+        match self {
+            Seen::Set(set) => set.contains(&id),
+            Seen::Bits(bits, _) => bits.get(id as usize).copied().unwrap_or(false),
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Seen::Set(set) => set.len(),
+            Seen::Bits(_, n) => *n,
+        }
+    }
+}
+
 /// Every instance in exactly one place, public cards known, counts sane.
 fn check_consistency(state: &State) -> Result<(), String> {
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = Seen::new(state);
     let mut visit = |id: Id, public: bool| -> Result<(), String> {
         if !seen.insert(id) {
             return Err(format!("card {id} is in two places"));
@@ -611,7 +661,7 @@ fn check_consistency(state: &State) -> Result<(), String> {
         let lost: Vec<Id> = state
             .cards
             .keys()
-            .filter(|id| !seen.contains(id))
+            .filter(|&&id| !seen.contains(id))
             .copied()
             .collect();
         return Err(format!("cards {lost:?} are nowhere"));

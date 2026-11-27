@@ -20,6 +20,8 @@ export default defineConfig({
   define: { __COMMIT__: JSON.stringify(commit()) },
   // The solver's .wasm (src/game/wasm) is a plain asset; tests import it with `?inline`.
   assetsInclude: ['**/*.wasm'],
+  // The import worker (game/importWorker.ts) loads the solver's ES module glue.
+  worker: { format: 'es' },
   // Listen on the LAN too, so phones on the same Wi-Fi can open the dev/preview server.
   server: {
     host: true,

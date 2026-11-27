@@ -2,7 +2,8 @@
 //! The site passes only the cards whose names occur in the log or the decklist; tests read
 //! the whole file.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
@@ -44,6 +45,9 @@ pub struct Card {
     pub basic: bool,
     #[serde(default)]
     pub provides: Option<String>,
+    /// `all_text`, worked out once by `Cards::new` (the import asks it on every pass).
+    #[serde(skip)]
+    text: String,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,7 +97,11 @@ impl Card {
 
     /// Every text on the card (rules, Abilities, attacks), lowercased, for checking what an
     /// effect could change.
-    pub fn all_text(&self) -> String {
+    pub fn all_text(&self) -> &str {
+        &self.text
+    }
+
+    fn text_of(&self) -> String {
         let mut t = self.rules.join(" ");
         for a in &self.abilities {
             t.push(' ');
@@ -122,12 +130,19 @@ impl Card {
     }
 }
 
+/// For `Cards::mentions`: a card (by its address in `cards`, which never moves), the text
+/// asked about, and the phrases that don't count.
+type MentionKey = (usize, &'static str, &'static [&'static str]);
+
 /// The cards by name and by print.
 #[derive(Default, Debug)]
 pub struct Cards {
     cards: Vec<Card>,
     by_name: BTreeMap<String, Vec<usize>>,
-    by_print: BTreeMap<Print, usize>,
+    /// A hash map: the import looks prints up all the time.
+    by_print: HashMap<Print, usize>,
+    /// `mentions`, remembered.
+    mentioned: RefCell<HashMap<MentionKey, bool>>,
 }
 
 #[derive(Deserialize)]
@@ -145,7 +160,10 @@ impl Cards {
         Ok(Cards::new(cards))
     }
 
-    pub fn new(cards: Vec<Card>) -> Cards {
+    pub fn new(mut cards: Vec<Card>) -> Cards {
+        for card in &mut cards {
+            card.text = card.text_of();
+        }
         let mut db = Cards::default();
         for (i, card) in cards.iter().enumerate() {
             db.by_name.entry(card.name.clone()).or_default().push(i);
@@ -168,6 +186,27 @@ impl Cards {
 
     pub fn of_print(&self, print: &str) -> Option<&Card> {
         self.by_print.get(print).map(|&i| &self.cards[i])
+    }
+
+    /// Whether the card's text is about `what` (lowercase), not counting the phrases in
+    /// `ignore` that mention it without changing it. Remembered, since the import asks the
+    /// same few questions about the cards in play after every action.
+    pub fn mentions(&self, card: &Card, what: &'static str, ignore: &'static [&'static str]) -> bool {
+        let key = (std::ptr::from_ref(card) as usize, what, ignore);
+        if let Some(&known) = self.mentioned.borrow().get(&key) {
+            return known;
+        }
+        let answer = if ignore.is_empty() {
+            card.all_text().contains(what)
+        } else {
+            let mut text = card.all_text().to_string();
+            for phrase in ignore {
+                text = text.replace(phrase, "");
+            }
+            text.contains(what)
+        };
+        self.mentioned.borrow_mut().insert(key, answer);
+        answer
     }
 
     pub fn has_name(&self, name: &str) -> bool {

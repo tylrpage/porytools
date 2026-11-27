@@ -105,87 +105,195 @@ pub struct Run {
 }
 
 pub fn run(input: &Input, decisions: &[usize]) -> Run {
-    let total: u32 = input.decklist.iter().map(|(_, n)| n).sum();
-    let start = [
-        StartPlayer {
-            deck: StartDeck {
-                count: total,
-                contents: Some(input.decklist.clone()),
+    let mut search = Search::new(input);
+    search.pass(decisions);
+    search.run()
+}
+
+/// Passes over one input that share work: a pass picks up from the last pass's builder as it
+/// was just before the first entry where this pass's picks differ (the search changes late
+/// picks far more often than early ones), instead of reading the log from the start again.
+/// A pass ends exactly as `run` from scratch would.
+pub struct Search<'a> {
+    start: [StartPlayer; 2],
+    /// The last pass's builder, as it ended.
+    last: Builder<'a>,
+    failed: Option<Stop>,
+    /// Builders saved just before an entry on the last pass's path, earliest first; the first
+    /// is the start of the log.
+    saved: Vec<Saved<'a>>,
+    /// Entries where some pass made a choice: the ones worth saving before.
+    choosy: Vec<bool>,
+}
+
+/// A builder saved before entry `entry`, without its append-only lists (actions, points, the
+/// state's history): just their lengths, since the last pass's lists start the same way.
+struct Saved<'a> {
+    entry: usize,
+    builder: Builder<'a>,
+    actions: usize,
+    points: usize,
+    history: usize,
+}
+
+impl<'a> Search<'a> {
+    pub fn new(input: &'a Input<'a>) -> Search<'a> {
+        let total: u32 = input.decklist.iter().map(|(_, n)| n).sum();
+        let start = [
+            StartPlayer {
+                deck: StartDeck {
+                    count: total,
+                    contents: Some(input.decklist.clone()),
+                },
             },
-        },
-        StartPlayer {
-            deck: StartDeck {
-                count: 60,
-                contents: None,
+            StartPlayer {
+                deck: StartDeck {
+                    count: 60,
+                    contents: None,
+                },
             },
-        },
-    ];
-    let state = State::new_game(&crate::game::record::Start {
-        players: start.clone(),
-    });
-    let mut b = Builder {
-        input,
-        decisions,
-        state,
-        actions: Vec::new(),
-        points: Vec::new(),
-        next_id: [1, 1001],
-        cur: None,
-        line: 0,
-        slot: 0,
-        coin_call: None,
-        setup_reveals: BTreeMap::new(),
-        turn_open: None,
-        prizes_set: false,
-        consumed: BTreeSet::new(),
-        effect: None,
-        healed: None,
-        used: BTreeSet::new(),
-        taken: Vec::new(),
-        fresh: BTreeSet::new(),
-        filled: BTreeSet::new(),
-    };
-    let entries = &input.log.entries;
-    let mut failed = None;
-    let mut i = 0;
-    while i < entries.len() {
-        if !b.consumed.contains(&i) {
-            b.line = entries[i].line;
-            b.slot = 0;
-            if let Err(f) = b.entry(&mut i) {
-                let (message, hard) = match f {
-                    Failure::Contradiction(m) => (m, false),
-                    Failure::Hard(m) => (m, true),
-                };
-                let text = entries
-                    .iter()
-                    .find(|e| e.line == b.line)
-                    .map(|e| e.text.clone())
-                    .unwrap_or_default();
-                failed = Some(Stop {
-                    line: b.line,
-                    text,
-                    message,
-                    hard,
-                });
+        ];
+        let state = State::new_game(&crate::game::record::Start {
+            players: start.clone(),
+        });
+        let b = Builder {
+            input,
+            decisions: Vec::new(),
+            state,
+            actions: Vec::new(),
+            points: Vec::new(),
+            next_id: [1, 1001],
+            cur: None,
+            line: 0,
+            slot: 0,
+            coin_call: None,
+            setup_reveals: BTreeMap::new(),
+            turn_open: None,
+            prizes_set: false,
+            consumed: BTreeSet::new(),
+            effect: None,
+            healed: None,
+            used: BTreeSet::new(),
+            taken: Vec::new(),
+            fresh: BTreeSet::new(),
+            filled: BTreeSet::new(),
+        };
+        Search {
+            start,
+            saved: vec![Saved {
+                entry: 0,
+                builder: b.clone(),
+                actions: 0,
+                points: 0,
+                history: 0,
+            }],
+            last: b,
+            failed: None,
+            choosy: vec![false; input.log.entries.len()],
+        }
+    }
+
+    /// One pass with these decisions (see `Builder::choose`).
+    pub fn pass(&mut self, decisions: &[usize]) {
+        // The latest saved builder whose earlier choices all come out the same this time.
+        let same = |m: usize, p: &Point| {
+            p.forced || decisions.get(m).copied().unwrap_or(0).min(p.options.len() - 1) == p.picked
+        };
+        let mut from = 0;
+        let mut m = 0;
+        for (k, s) in self.saved.iter().enumerate().skip(1) {
+            while m < s.points && same(m, &self.last.points[m]) {
+                m += 1;
+            }
+            if m < s.points {
                 break;
             }
+            from = k;
         }
-        i += 1;
+        self.saved.truncate(from + 1);
+        let s = &self.saved[from];
+        let mut b = s.builder.clone();
+        b.actions = std::mem::take(&mut self.last.actions);
+        b.actions.truncate(s.actions);
+        b.points = std::mem::take(&mut self.last.points);
+        b.points.truncate(s.points);
+        b.state.history = std::mem::take(&mut self.last.state.history);
+        b.state.history.truncate(s.history);
+        b.decisions = decisions.to_vec();
+        let mut i = s.entry;
+
+        let entries = &b.input.log.entries;
+        let mut failed = None;
+        while i < entries.len() {
+            if !b.consumed.contains(&i) {
+                let first = i;
+                if self.choosy[first] && self.saved.last().is_none_or(|s| s.entry != first) {
+                    self.saved.push(b.save(first));
+                }
+                let before = b.points.len();
+                b.line = entries[i].line;
+                b.slot = 0;
+                let done = b.entry(&mut i);
+                if b.points.len() > before {
+                    self.choosy[first] = true;
+                }
+                if let Err(f) = done {
+                    let (message, hard) = match f {
+                        Failure::Contradiction(m) => (m, false),
+                        Failure::Hard(m) => (m, true),
+                    };
+                    let text = entries
+                        .iter()
+                        .find(|e| e.line == b.line)
+                        .map(|e| e.text.clone())
+                        .unwrap_or_default();
+                    failed = Some(Stop {
+                        line: b.line,
+                        text,
+                        message,
+                        hard,
+                    });
+                    break;
+                }
+            }
+            i += 1;
+        }
+        self.last = b;
+        self.failed = failed;
     }
-    Run {
-        start,
-        actions: b.actions,
-        points: b.points,
-        failed,
-        used: b.used,
-        taken: b.taken,
+
+    /// The last pass's choice points.
+    pub fn points(&self) -> &[Point] {
+        &self.last.points
+    }
+
+    /// Why the last pass ended early, if it did.
+    pub fn failed(&self) -> Option<&Stop> {
+        self.failed.as_ref()
+    }
+
+    /// How many actions the last pass built.
+    pub fn actions(&self) -> usize {
+        self.last.actions.len()
+    }
+
+    /// The last pass as a `Run`.
+    pub fn run(&self) -> Run {
+        Run {
+            start: self.start.clone(),
+            actions: self.last.actions.clone(),
+            points: self.last.points.clone(),
+            failed: self.failed.clone(),
+            used: self.last.used.clone(),
+            taken: self.last.taken.clone(),
+        }
     }
 }
 
+#[derive(Clone)]
 struct Builder<'a> {
     input: &'a Input<'a>,
-    decisions: &'a [usize],
+    decisions: Vec<usize>,
     state: State,
     actions: Vec<Action>,
     points: Vec<Point>,
@@ -246,6 +354,24 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
 }
 
 impl<'a> Builder<'a> {
+    /// A copy for `Search`, saved before entry `entry`, without the append-only lists.
+    fn save(&mut self, entry: usize) -> Saved<'a> {
+        let actions = std::mem::take(&mut self.actions);
+        let points = std::mem::take(&mut self.points);
+        let history = std::mem::take(&mut self.state.history);
+        let saved = Saved {
+            entry,
+            builder: self.clone(),
+            actions: actions.len(),
+            points: points.len(),
+            history: history.len(),
+        };
+        self.actions = actions;
+        self.points = points;
+        self.state.history = history;
+        saved
+    }
+
     // ---- the action being built -------------------------------------------------------
 
     fn begin(&mut self, kind: ActionKind, inferred: bool) -> R<()> {
@@ -360,18 +486,14 @@ impl<'a> Builder<'a> {
     /// text about `what`, so it could have changed a clue about it: then the clue proves
     /// nothing. `what` is lowercase; `ignore` lists phrases that mention it without changing
     /// it.
-    fn could_change(&self, what: &str, ignore: &[&str]) -> bool {
+    fn could_change(&self, what: &'static str, ignore: &'static [&'static str]) -> bool {
         let in_play = (0..2)
             .flat_map(|p| self.pokemon(p))
             .flat_map(|(_, pk)| pk.stack.last().into_iter().chain(&pk.attached))
             .chain(&self.state.stadium);
-        in_play.filter_map(|&id| self.card(id)).any(|c| {
-            let mut text = c.all_text();
-            for phrase in ignore {
-                text = text.replace(phrase, "");
-            }
-            text.contains(what)
-        })
+        in_play
+            .filter_map(|&id| self.card(id))
+            .any(|c| self.input.cards.mentions(c, what, ignore))
     }
 
     /// Weakness and Resistance texts that only say when an effect applies.
@@ -488,15 +610,23 @@ impl<'a> Builder<'a> {
                 "Your log shows {name}, but your decklist has none"
             )));
         }
+        // Copies of each of these prints already known, in one look over the table.
+        let mut in_state: Vec<(&str, usize)> = groups
+            .iter()
+            .flat_map(|(_, g)| g.iter().map(|(p, _)| (p.as_str(), 0)))
+            .collect();
+        for c in self.state.cards.values() {
+            if c.owner == YOU
+                && let Some(print) = c.card.as_deref()
+                && let Some(n) = in_state.iter_mut().find(|(p, _)| *p == print)
+            {
+                n.1 += 1;
+            }
+        }
         let known = |print: &str| {
             let in_batch = batch.iter().filter(|b| *b == print).count();
-            (self
-                .state
-                .cards
-                .values()
-                .filter(|c| c.owner == YOU && c.card.as_deref() == Some(print))
-                .count()
-                + in_batch) as u32
+            let seen = in_state.iter().find(|(p, _)| *p == print).map_or(0, |(_, n)| *n);
+            (seen + in_batch) as u32
         };
         let from = batch
             .iter()

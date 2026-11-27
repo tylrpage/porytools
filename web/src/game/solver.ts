@@ -1,6 +1,7 @@
 // The Rust solver core (../solver), compiled to WASM by `npm run wasm`. Records and
 // states cross as JSON; their types are generated from the Rust ones (./types, by ts-rs).
 import type { CardDb } from '../cards/db.ts'
+import type { ImportJob, ImportReply } from './importWorker.ts'
 import init, * as wasm from './wasm/porytools_solver.js'
 import type { ImportInput } from './types/ImportInput'
 import type { ImportResult } from './types/ImportResult'
@@ -26,10 +27,17 @@ export interface Solver {
   prizeQuestion(log: string, db: CardDb, input: ImportInput): PrizeQuestion
 }
 
-/** The card data the importer needs: every card named in the log or the decklist. */
-function importCards(log: string, db: CardDb, input: ImportInput) {
+/** The card data the importer needs, as JSON: every card named in the log or the decklist.
+ *  Remembered for the last log and list, since every step of an import asks again. */
+let lastCards: { db: CardDb; log: string; deck: string; json: string } | undefined
+function importCards(log: string, db: CardDb, input: ImportInput): string {
+  const deck = JSON.stringify(input.decklist)
+  if (lastCards?.db === db && lastCards.log === log && lastCards.deck === deck)
+    return lastCards.json
   const listed = new Set(input.decklist.map(([print]) => db.cardOfPrint(print)?.id))
-  return db.cards.filter((c) => listed.has(c.id) || log.includes(c.name))
+  const json = JSON.stringify(db.cards.filter((c) => listed.has(c.id) || log.includes(c.name)))
+  lastCards = { db, log, deck, json }
+  return json
 }
 
 const solver: Solver = {
@@ -40,12 +48,72 @@ const solver: Solver = {
   isLiveLog: (text) => wasm.is_live_log(text),
   importLive: (log, db, input) =>
     JSON.parse(
-      wasm.import_live(log, JSON.stringify(importCards(log, db, input)), JSON.stringify(input)),
+      wasm.import_live(log, importCards(log, db, input), JSON.stringify(input)),
     ) as ImportResult,
   prizeQuestion: (log, db, input) =>
     JSON.parse(
-      wasm.prize_question(log, JSON.stringify(importCards(log, db, input)), JSON.stringify(input)),
+      wasm.prize_question(log, importCards(log, db, input), JSON.stringify(input)),
     ) as PrizeQuestion,
+}
+
+/**
+ * Runs the Live log import (`importLive`, `prizeQuestion`) off the main thread, in a Web
+ * Worker with its own copy of the WASM solver, so a long import never freezes the page.
+ * Where there's no Worker (tests under jsdom) it has `sync` instead: the same calls on the
+ * main thread, which the page then makes while rendering.
+ */
+export interface ImportRunner {
+  importLive(log: string, db: CardDb, input: ImportInput): Promise<ImportResult>
+  prizeQuestion(log: string, db: CardDb, input: ImportInput): Promise<PrizeQuestion>
+  sync?: Pick<Solver, 'importLive' | 'prizeQuestion'>
+}
+
+let runner: ImportRunner | undefined
+
+/** The import runner (one worker for the whole site, started on first use). */
+export function importRunner(solver: Solver): ImportRunner {
+  if (runner) return runner
+  if (typeof Worker === 'undefined') {
+    runner = {
+      importLive: async (log, db, input) => solver.importLive(log, db, input),
+      prizeQuestion: async (log, db, input) => solver.prizeQuestion(log, db, input),
+      sync: solver,
+    }
+    return runner
+  }
+  const worker = new Worker(new URL('./importWorker.ts', import.meta.url), { type: 'module' })
+  const waiting = new Map<number, { resolve(json: string): void; reject(e: Error): void }>()
+  let next = 0
+  worker.onmessage = ({ data }: MessageEvent<ImportReply>) => {
+    const job = waiting.get(data.id)
+    waiting.delete(data.id)
+    if ('json' in data) job?.resolve(data.json)
+    else job?.reject(new Error(data.error))
+  }
+  worker.onerror = (e) => {
+    for (const job of waiting.values()) job.reject(new Error(e.message || 'The import failed'))
+    waiting.clear()
+  }
+  const call = (fn: ImportJob['fn'], log: string, db: CardDb, input: ImportInput) =>
+    new Promise<string>((resolve, reject) => {
+      const id = next++
+      waiting.set(id, { resolve, reject })
+      const job: ImportJob = {
+        id,
+        fn,
+        log,
+        cards: importCards(log, db, input),
+        input: JSON.stringify(input),
+      }
+      worker.postMessage(job)
+    })
+  runner = {
+    importLive: async (log, db, input) =>
+      JSON.parse(await call('importLive', log, db, input)) as ImportResult,
+    prizeQuestion: async (log, db, input) =>
+      JSON.parse(await call('prizeQuestion', log, db, input)) as PrizeQuestion,
+  }
+  return runner
 }
 
 let loading: Promise<Solver> | undefined

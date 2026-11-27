@@ -240,6 +240,21 @@ real logs happen to hit them:
   other pick also fits the whole log. If not, it's settled; if so, it's a question, with
   every option that fits. Answers are keyed by log line and slot, fixed for the next run,
   and dropped if they no longer fit.
+- Speed (round 5, #17): the search makes thousands of passes on a long log, and most change
+  only a late pick, so `build::Search` keeps the last pass and the builder as it was before
+  each entry where a pass made a choice; a pass picks up from the latest saved builder whose
+  earlier picks come out the same, rather than reading the log from the start again. It ends
+  exactly as a pass from scratch, and counts as one towards `MAX_PASSES`, so results don't
+  change. Also: the fold's consistency check uses a bitmap of ids, card lookups by print a
+  hash map, and `Cards::mentions` (behind `could_change`) remembers its answers per card.
+  `examples/import_timing.rs` times the import flow on the fixture logs (`dump` prints every
+  result as JSON, to check a speedup changes nothing).
+- The site runs `import_live` and `prize_question` in a Web Worker (`web/src/game/
+  importWorker.ts`, through `importRunner` in `solver.ts`) with its own copy of the WASM, so
+  the page stays usable; while an import runs, the step before stays on screen, inert, and
+  "Importing the game…" shows in a status region (at once on the first import, after 300 ms
+  on later steps). The import runs again only when the input's contents change. Without a
+  Worker (tests under jsdom) the same calls run synchronously while rendering.
 - `table.rs` is the per-card table; `cards.rs` reads the needed cards from `cards.json`
   (the site passes only the cards named in the log or the decklist).
 - Copies of your cards that only ever sat in your hand still get a print question when

@@ -22,7 +22,7 @@ use ts_rs::TS;
 use crate::game::record::{Contents, FORMAT, Node, PlayerInfo, Source, Start, VERSION};
 use crate::game::{Print, Record, Viewer};
 pub use build::{ChoiceKey, Pick, Stop};
-use build::{Input, Run};
+use build::{Input, Run, Search};
 use cards::Cards;
 
 /// The search gives up after this many passes over the log (each pass is fast; this only
@@ -201,7 +201,8 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         hard: true,
     });
     let mut passes = 0;
-    let run = match first_fit(&inp, &[], &mut passes) {
+    let mut search = Search::new(&inp);
+    let run = match first_fit(&mut search, &[], &mut passes) {
         Ok(run) => run,
         Err(furthest) => {
             let mut stop = furthest.failed.clone();
@@ -212,7 +213,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             };
             if let Some(s) = &mut stop
                 && !played.is_empty()
-                && first_fit(&unrestricted, &[], &mut passes).is_ok()
+                && first_fit(&mut Search::new(&unrestricted), &[], &mut passes).is_ok()
             {
                 let names: Vec<&str> = played.keys().map(String::as_str).collect();
                 s.message = format!(
@@ -242,7 +243,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 }
                 let mut prefix = picks[..i].to_vec();
                 prefix.push(j);
-                if first_fit(&inp, &prefix, &mut passes).is_ok() {
+                if first_fit(&mut search, &prefix, &mut passes).is_ok() {
                     fits.push(j);
                 }
             }
@@ -316,7 +317,7 @@ fn prints_question(
                 answers: &forced,
                 ..*inp
             };
-            first_fit(&with, &[], passes).is_ok_and(|run| {
+            first_fit(&mut Search::new(&with), &[], passes).is_ok_and(|run| {
                 run.points
                     .iter()
                     .any(|p| &p.key == key && p.forced && p.options[p.picked] == pick)
@@ -359,7 +360,7 @@ fn taken_prizes(
         answers,
         played,
     };
-    match first_fit(&inp, &[], &mut 0) {
+    match first_fit(&mut Search::new(&inp), &[], &mut 0) {
         Ok(run) => run.taken,
         Err(furthest) => furthest.taken,
     }
@@ -435,7 +436,7 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
             answers: &answers,
             played: &played,
         };
-        Some(match first_fit(&inp, &[], passes) {
+        Some(match first_fit(&mut Search::new(&inp), &[], passes) {
             Ok(_) => None,
             Err(run) => run.failed.map(|f| f.line),
         })
@@ -466,21 +467,23 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
 }
 
 /// The first line of picks (extending `prefix`, in order) that fits the whole log, or the
-/// pass that got furthest.
-fn first_fit(inp: &Input, prefix: &[usize], passes: &mut usize) -> Result<Run, Box<Run>> {
+/// pass that got furthest. `search` holds the passes so far over the same input, so a pass
+/// only reads the log from where its picks differ from the last one.
+fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Result<Run, Box<Run>> {
     let mut decisions = prefix.to_vec();
     let mut furthest: Option<Run> = None;
     loop {
-        let run = build::run(inp, &decisions);
+        search.pass(&decisions);
         *passes += 1;
-        let Some(stop) = &run.failed else {
-            return Ok(run);
+        let Some(stop) = search.failed() else {
+            return Ok(search.run());
         };
+        let points = search.points();
         // Backtrack: the last choice past the prefix with an untried option.
-        let next = (prefix.len()..run.points.len()).rev().find_map(|j| {
-            let p = &run.points[j];
+        let next = (prefix.len()..points.len()).rev().find_map(|j| {
+            let p = &points[j];
             (!p.forced && p.picked + 1 < p.options.len()).then(|| {
-                let mut d: Vec<usize> = run.points[..j].iter().map(|p| p.picked).collect();
+                let mut d: Vec<usize> = points[..j].iter().map(|p| p.picked).collect();
                 d.push(p.picked + 1);
                 d
             })
@@ -488,9 +491,9 @@ fn first_fit(inp: &Input, prefix: &[usize], passes: &mut usize) -> Result<Run, B
         let hard = stop.hard;
         if furthest
             .as_ref()
-            .is_none_or(|f| run.actions.len() > f.actions.len())
+            .is_none_or(|f| search.actions() > f.actions.len())
         {
-            furthest = Some(run);
+            furthest = Some(search.run());
         }
         match next {
             Some(d) if !hard && *passes < MAX_PASSES => decisions = d,

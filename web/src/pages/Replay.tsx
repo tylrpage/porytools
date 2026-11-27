@@ -14,6 +14,7 @@ import { useCardDb } from '../cards/useCardDb.ts'
 import { lineThrough, playerName } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import {
+  importRunner,
   loadSolver,
   type GameRecord,
   type ImportResult,
@@ -56,6 +57,7 @@ import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.t
 import { Player, Text } from '../replay/Text.tsx'
 import Timeline from '../replay/Timeline.tsx'
 import { useLatest, useWide } from '../replay/hooks.ts'
+import { useImport, type Imported } from '../replay/useImport.ts'
 import '../replay/replay.css'
 
 type Loaded =
@@ -213,9 +215,7 @@ function ImportSession({
   onChange(session: ImportState): void
   onStartOver(): void
 }) {
-  const { log, deck, prizes, played, answers, stage, at } = session
-  const [reporting, setReporting] = useState(false)
-  const [dialogOpen, setDialogOpen] = useState(true)
+  const { log, deck, prizes, played, answers, stage } = session
   const decklist = useMemo(
     () => parseDecklist(deck, db).lines.map((l) => [l.printId, l.count] as [string, number]),
     [deck, db],
@@ -225,17 +225,83 @@ function ImportSession({
     () => ({
       decklist,
       prizes,
-      played: stage === 'prints' ? played.slice(0, at) : played,
-      answers: stage === 'prints' ? [] : stage === 'questions' ? answers.slice(0, at) : answers,
+      played: stage === 'prints' ? played.slice(0, session.at) : played,
+      answers:
+        stage === 'prints' ? [] : stage === 'questions' ? answers.slice(0, session.at) : answers,
     }),
-    [decklist, prizes, played, answers, stage, at],
+    [decklist, prizes, played, answers, stage, session.at],
   )
-  const result = useMemo(() => solver.importLive(log, db, input), [solver, log, db, input])
-  // Asked last, so every other answer narrows it.
-  const prizeQuestion = useMemo(
-    () => (stage === 'prizes' ? solver.prizeQuestion(log, db, input) : null),
-    [solver, log, db, input, stage],
+  const runner = useMemo(() => importRunner(solver), [solver])
+  // The prize question is asked last, so every other answer narrows it.
+  const job = useImport(runner, log, db, input, stage === 'prizes')
+  // While an import runs, the step before it stays on screen (inert), with the session it
+  // was for, so a screen always matches its import.
+  const fresh = !job.busy && job.done ? { session, done: job.done } : null
+  const [last, setLast] = useState(fresh)
+  if (fresh && (last?.session !== fresh.session || last.done !== fresh.done)) setLast(fresh)
+  const shown = fresh ?? last
+  const slow = useDelayed(job.busy, shown ? 300 : 0)
+  return (
+    <>
+      <output className="import-status">{slow ? 'Importing the game…' : ''}</output>
+      {job.error && <p className="problem error">The import failed: {job.error}</p>}
+      {shown && (
+        <div className="import-steps" inert={job.busy}>
+          <ImportSteps
+            db={db}
+            solver={solver}
+            session={shown.session}
+            imported={shown.done}
+            decklist={decklist}
+            busy={job.busy}
+            onChange={onChange}
+            onStartOver={onStartOver}
+          />
+        </div>
+      )}
+    </>
   )
+}
+
+/** `value`, but turning true only once it has been true for `ms`. */
+function useDelayed(value: boolean, ms: number): boolean {
+  const [late, setLate] = useState(false)
+  useEffect(() => {
+    if (!value) return
+    const timer = setTimeout(() => setLate(true), ms)
+    return () => {
+      clearTimeout(timer)
+      setLate(false)
+    }
+  }, [value, ms])
+  return value && late
+}
+
+/** One step of the import flow, for a finished import of `session`. */
+function ImportSteps({
+  db,
+  solver,
+  session,
+  imported,
+  decklist,
+  busy,
+  onChange,
+  onStartOver,
+}: {
+  db: CardDb
+  solver: Solver
+  session: ImportState
+  imported: Imported
+  decklist: [string, number][]
+  /** A newer import is running: this step is on screen only until it's done. */
+  busy: boolean
+  onChange(session: ImportState): void
+  onStartOver(): void
+}) {
+  const { prizes, played, answers, stage, at } = session
+  const { result, prizeQuestion } = imported
+  const [reporting, setReporting] = useState(false)
+  const [dialogOpen, setDialogOpen] = useState(true)
   const prizeOptions = useMemo(() => {
     if (!prizeQuestion) return []
     let end: State | null = null
@@ -266,7 +332,7 @@ function ImportSession({
           ? { ...session, stage: 'done' }
           : null
   useEffect(() => {
-    if (moveOn) onChange(moveOn)
+    if (moveOn && !busy) onChange(moveOn)
   })
 
   // The steps, as the banner counts them. Card questions a pending prints question covers

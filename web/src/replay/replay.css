@@ -1439,3 +1439,30 @@
 .option-cards .list-name {
   text-align: center;
 }
+
+/* The import running (pages/Replay.tsx, ImportSession): a pill over the page, so the step on
+   screen (inert meanwhile) keeps its place. Empty, it stays in the page for screen readers. */
+.import-steps {
+  display: contents;
+}
+.import-status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.import-status:not(:empty) {
+  position: fixed;
+  z-index: 20;
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 15%, transparent);
+}

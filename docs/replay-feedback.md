@@ -218,9 +218,18 @@ fine for now (owner, 2026-11-25).
     height now: the areas are one gap apart, as at the board's edges, and the caption pill
     (already opaque) sits over the join. The 2rem goes to the cards. Guideline added.
 16. ☑ **Don't prefill the Deck page's saved list into "Your decklist".**
-17. ☐ **The Lucario sample import freezes the page.** Run it off the main thread, show it's
+17. ☑ **The Lucario sample import freezes the page.** Run it off the main thread, show it's
     loading, profile and speed it up. Found: natively `import` takes 0.4s but
-    `prize_question` 16.6s on that log.
+    `prize_question` 16.6s on that log. Cause: the search re-read the whole log for each of
+    its thousands of passes (about 20,000 for that prize question with nothing answered,
+    mostly trying the opponent's Charcadet prints against a prize that can't fit), and each
+    pass was slow (a set built after every action to check consistency, card text lowercased
+    on every clue check). Now a pass picks up from where its picks change, with the same
+    results (`docs/live-import.md`, Implementation). Times on the Lucario log, native / WASM
+    in Node: first import 0.39s / 0.42s → 0.05s / 0.07s; later steps 9–17ms → 3–5ms; the
+    prize question as now asked (all answered) 39ms / 47ms → 19ms / 26ms; with nothing
+    answered 16.2s / 19.1s → 1.1s / 1.5s. The import runs in a Web Worker, shows "Importing
+    the game…", and runs again only when its input changes.
 18. ☑ **Repeated "Which Charcadet was it?"** (4 questions × 5 prints on the Lucario log):
     ask once up front which prints the opponent played, which settles most of them. Decided
     (owner, 2026-11-27): once per name with several prints, "Which Charcadet prints did the
