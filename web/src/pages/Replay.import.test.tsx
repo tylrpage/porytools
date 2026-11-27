@@ -101,17 +101,12 @@ describe('Live log import', () => {
     })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
 
-    // The prize question first; skip it.
-    const prizeBanner = await screen.findByRole('region', { name: 'Import question' })
-    expect(prizeBanner).toHaveTextContent('What were your prize cards?')
-    fireEvent.click(within(prizeBanner).getByRole('button', { name: 'Next' }))
-
     // A print question: the banner, and the options in a dialog.
     // Each question remounts the viewer, so the banner is found again each time.
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
     expect(banner()).toHaveTextContent('Which Applin was it?')
-    expect(banner()).toHaveTextContent(/2 of \d/)
+    expect(banner()).toHaveTextContent(/1 of \d/)
     const next = () => within(banner()).getByRole('button', { name: /^(Next|Finish)$/ })
     expect(next()).toBeDisabled()
     const options = screen.getByRole('dialog', { name: 'Which Applin was it?' })
@@ -122,14 +117,14 @@ describe('Live log import', () => {
     fireEvent.click(next())
 
     // Back keeps the first answer.
-    expect(banner()).toHaveTextContent(/3 of \d/)
-    fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
     expect(banner()).toHaveTextContent(/2 of \d/)
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
+    expect(banner()).toHaveTextContent(/1 of \d/)
     expect(next()).toBeEnabled()
     fireEvent.click(next())
 
     // The rest: Show options brings the dialog back after it was hidden.
-    while (screen.queryByRole('region', { name: 'Import question' })) {
+    while (!banner().textContent!.includes('What were your prize cards?')) {
       if (!screen.queryByRole('dialog'))
         fireEvent.click(within(banner()).getByRole('button', { name: 'Show options' }))
       const dialog = screen.getByRole('dialog', { name: 'Which Applin was it?' })
@@ -138,10 +133,50 @@ describe('Live log import', () => {
       fireEvent.click(next())
     }
 
+    // The prize question last, on the whole game; skip it.
+    expect(within(banner()).getByRole('button', { name: 'Finish' })).toBeEnabled()
+    expect(screen.getByRole('dialog', { name: 'Your prize cards' })).toBeInTheDocument()
+    expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
+
     // Finished: the normal viewer, with Copy record.
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy record' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'End' })
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
+  })
+
+  it("asks the opponent's prints first, picking one or more", async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    pickSample(live, /Mega Lucario/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+
+    const prompt = 'Which Charcadet prints did the opponent play?'
+    await screen.findByRole('region', { name: 'Import question' })
+    const banner = () => screen.getByRole('region', { name: 'Import question' })
+    expect(banner()).toHaveTextContent(prompt)
+    expect(banner()).toHaveTextContent(/1 of \d/)
+    const next = () => within(banner()).getByRole('button', { name: 'Next' })
+    expect(next()).toBeDisabled()
+
+    // A tap opens the close-up; its button adds the print, and again removes it.
+    const dialog = () => screen.getByRole('dialog', { name: prompt })
+    const options = within(dialog()).getAllByRole('button', { name: /^Charcadet/ })
+    expect(options).toHaveLength(5)
+    fireEvent.click(options[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(within(dialog()).getAllByRole('button', { name: /, picked$/ })).toHaveLength(1)
+    expect(next()).toBeEnabled()
+    fireEvent.click(within(dialog()).getAllByRole('button', { name: /^Charcadet/ })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(within(dialog()).getAllByRole('button', { name: /^Charcadet/ })[1])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(within(dialog()).getAllByRole('button', { name: /, picked$/ })).toHaveLength(1)
+
+    // One print settles every Charcadet: the next question is about something else.
+    fireEvent.click(next())
+    expect(banner()).toHaveTextContent(/2 of \d/)
+    expect(banner()).not.toHaveTextContent('Charcadet')
   })
 })

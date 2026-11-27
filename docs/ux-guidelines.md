@@ -108,6 +108,10 @@ with the reason.
   tap opens the close-up as everywhere, and the close-up has **Confirm** for options. The
   banner's **Next** stays disabled until a pick is confirmed, then is strongly highlighted,
   so it's obvious when you can move on (`docs/live-import.md`).
+- **Multi-select questions toggle in the close-up, too.** "Pick one or more" (the
+  opponent's prints) still never picks on a bare tap: the close-up's button reads **Add**
+  or **Remove**, picked options show "Picked" in the grid, and Next enables once at least
+  one is picked. Say how the picks are used ("One settles all their Charcadet questions").
 - **Reporting a problem is always one tap away while the site asks you something.** Every
   import step has **Report a problem** in the banner, and option lists have "None of these:
   report a problem", since a missing option is the moment you notice a bug. The site

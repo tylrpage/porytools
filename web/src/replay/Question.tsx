@@ -2,6 +2,7 @@
 // toolbar, and the dialog for options that aren't cards on the board (a print).
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
+import type { PrintsQuestion } from '../game/types/PrintsQuestion'
 import type { Question } from '../game/types/Question'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
@@ -121,6 +122,80 @@ export function OptionsDialog({
                     kind: 'closeUp',
                     print,
                     confirm: { confirmed: isPicked, onConfirm: () => asking.confirm(pick) },
+                  })
+                }
+              >
+                <CardFace db={v.db} print={print} />
+                <span className="list-name">{name}</span>
+                {isPicked && <span className="pick-tag picked">Picked</span>}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </Dialog>
+  )
+}
+
+/** The opponent's prints question: pick one or more. Tapping an option opens its close-up,
+ *  whose button adds it to the picks or removes it. */
+export function PrintsDialog({
+  question: q,
+  picked,
+  onChange,
+  onHide,
+  onReport,
+}: {
+  question: PrintsQuestion
+  picked: string[]
+  onChange(picked: string[]): void
+  onHide(): void
+  /** None of the options is right: report it. */
+  onReport(): void
+}) {
+  const v = useViewer()
+  const grid = useBalancedGrid<HTMLUListElement>(q.options.length)
+  return (
+    <Dialog
+      label={q.prompt}
+      className="options"
+      onClose={onHide}
+      closeText="Hide"
+      actions={
+        <button type="button" onClick={onReport}>
+          My card isn&apos;t here: report a problem
+        </button>
+      }
+    >
+      <h2>{q.prompt}</h2>
+      <p className="muted small">
+        Pick every one you saw. One settles all their {q.name} questions.
+      </p>
+      <ul ref={grid.ref} className="list-cards option-cards">
+        {q.options.map((print) => {
+          const isPicked = picked.includes(print)
+          const name = `${cardName(v.db, print)} (${v.db.printLabel(print)})`
+          return (
+            <li key={print} style={grid.itemStyle}>
+              <button
+                type="button"
+                className={isPicked ? 'option picked' : 'option'}
+                aria-label={`${name}${isPicked ? ', picked' : ''}`}
+                onClick={() =>
+                  v.show({
+                    kind: 'closeUp',
+                    print,
+                    confirm: {
+                      confirmed: false,
+                      label: isPicked ? 'Remove' : 'Add',
+                      onConfirm: () => {
+                        // In the card data's order, so the same picks are the same answer.
+                        onChange(
+                          q.options.filter((o) => (o === print ? !isPicked : picked.includes(o))),
+                        )
+                        v.closeShown()
+                      },
+                    },
                   })
                 }
               >

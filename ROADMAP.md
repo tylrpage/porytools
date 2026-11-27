@@ -165,8 +165,11 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   (Back, count, Show options, Next/Finish, Start over); options dialog and board picks, both
   with Confirm in the close-up; Copy record; "doesn't know these cards yet" note; session
   saved in the browser, Start over with confirmation
-  - ☑ The prize question first: six cards (taken face up), fill in from the options, Make
-    unknown, skippable
+  - ☑ The prize question (last since round 5: the whole game shown, filled-in prizes are
+    ones you didn't take, options sorted by unseen copies then the odds order): six cards
+    (taken face up), fill in from the options, Make unknown, skippable
+  - ☑ The opponent's prints question up front (round 5, #18): "Which Charcadet prints did
+    the opponent play?", multi-select; one pick settles every copy
   - ☑ Report a problem everywhere in an import (banner, finished toolbar, stop note, "None
     of these" in option lists): note + Copy bug report, sent to the owner (no GitHub issue link)
   - ☐ "From the log" prizes proven without being taken

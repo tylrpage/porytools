@@ -24,6 +24,7 @@ import {
 import type { Answer } from '../game/types/Answer'
 import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
+import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import Board from '../replay/Board.tsx'
 import CardFace from '../replay/CardFace.tsx'
@@ -40,7 +41,14 @@ import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
 import Log from '../replay/Log.tsx'
 import PrizeDialog from '../replay/PrizeDialog.tsx'
-import { OptionsDialog, QuestionBanner, type Asking, type BannerStep } from '../replay/Question.tsx'
+import {
+  OptionsDialog,
+  PrintsDialog,
+  QuestionBanner,
+  type Asking,
+  type BannerStep,
+} from '../replay/Question.tsx'
+import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
@@ -190,8 +198,8 @@ type ImportState = Extract<Session, { kind: 'import' }>
 
 const sameKey = (a: ChoiceKey, b: ChoiceKey) => a.line === b.line && a.slot === b.slot
 
-/** A Live log import: the prize question, the other questions one at a time, then the
- *  finished record. */
+/** A Live log import (docs/live-import.md, The flow): the opponent's prints questions, the
+ *  card questions one at a time, the prize question last, then the finished record. */
 function ImportSession({
   db,
   solver,
@@ -205,37 +213,95 @@ function ImportSession({
   onChange(session: ImportState): void
   onStartOver(): void
 }) {
-  const { log, deck, prizes, onPrizes, answers, at, done } = session
+  const { log, deck, prizes, played, answers, stage, at } = session
   const [reporting, setReporting] = useState(false)
-  const [prizesOpen, setPrizesOpen] = useState(true)
+  const [dialogOpen, setDialogOpen] = useState(true)
   const decklist = useMemo(
     () => parseDecklist(deck, db).lines.map((l) => [l.printId, l.count] as [string, number]),
     [deck, db],
   )
-  // Asked first, with no answers yet; the prizes you took don't depend on the answers.
-  const prizeQuestion = useMemo(
-    () => solver.prizeQuestion(log, db, { decklist, prizes, answers: [] }),
-    [solver, log, db, decklist, prizes],
-  )
-  const asksPrizes = prizeQuestion.taken.length < 6
-  const showPrizes = asksPrizes && onPrizes && !done
   // Answers before the question shown are fixed; the importer asks the rest.
-  const fixed = useMemo(
-    () => (done ? answers : answers.slice(0, showPrizes ? 0 : at)),
-    [answers, at, done, showPrizes],
+  const input = useMemo(
+    () => ({
+      decklist,
+      prizes,
+      played: stage === 'prints' ? played.slice(0, at) : played,
+      answers: stage === 'prints' ? [] : stage === 'questions' ? answers.slice(0, at) : answers,
+    }),
+    [decklist, prizes, played, answers, stage, at],
   )
-  const result = useMemo(
-    () => solver.importLive(log, db, { decklist, prizes, answers: fixed }),
-    [solver, log, db, decklist, prizes, fixed],
+  const result = useMemo(() => solver.importLive(log, db, input), [solver, log, db, input])
+  // Asked last, so every other answer narrows it.
+  const prizeQuestion = useMemo(
+    () => (stage === 'prizes' ? solver.prizeQuestion(log, db, input) : null),
+    [solver, log, db, input, stage],
   )
+  const prizeOptions = useMemo(() => {
+    if (!prizeQuestion) return []
+    let end: State | null = null
+    try {
+      end = solver.fold(result.record)
+    } catch {
+      // Sorted by the odds order alone.
+    }
+    return sortPrizeOptions(prizeQuestion.options, decklist, end, db)
+  }, [prizeQuestion, solver, result.record, decklist, db])
 
-  const question = done || showPrizes ? undefined : result.questions[0]
-  const first = asksPrizes ? 1 : 0
-  const where = showPrizes
-    ? 'At the prize question'
-    : question
-      ? `At question ${first + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
-      : 'After the import finished'
+  const printsQuestion = stage === 'prints' ? result.prints[0] : undefined
+  const question = stage === 'questions' ? result.questions[0] : undefined
+  // The prize question is asked unless the log shows you taking all six.
+  const taken = result.record.nodes.reduce(
+    (n, { action: a }) => (a.type === 'takePrizes' && a.player === 0 ? n + a.count : n),
+    0,
+  )
+  const asksPrizes = taken < 6
+
+  // A stage with nothing (left) to ask moves on; answers past it no longer apply.
+  const moveOn: ImportState | null =
+    stage === 'prints' && !printsQuestion
+      ? { ...session, played: played.slice(0, at), stage: 'questions', at: 0 }
+      : stage === 'questions' && !question
+        ? { ...session, answers: answers.slice(0, at), stage: asksPrizes ? 'prizes' : 'done' }
+        : stage === 'prizes' && !asksPrizes
+          ? { ...session, stage: 'done' }
+          : null
+  useEffect(() => {
+    if (moveOn) onChange(moveOn)
+  })
+
+  // The steps, as the banner counts them. Card questions a pending prints question covers
+  // aren't counted: one print settles them.
+  const covered = (key: ChoiceKey) =>
+    result.prints.some((p) => p.covers.some((k) => sameKey(k, key)))
+  const printSteps = stage === 'prints' ? at + result.prints.length : played.length
+  const cardSteps =
+    stage === 'prints'
+      ? result.questions.filter((q) => !covered(q.key)).length
+      : stage === 'questions'
+        ? at + result.questions.length
+        : answers.length
+  const count = printSteps + cardSteps + (asksPrizes ? 1 : 0)
+  // Back from the first card question, or from the prize question.
+  const lastBefore = (from: 'questions' | 'prizes'): ImportState | null =>
+    from === 'prizes' && answers.length > 0
+      ? { ...session, stage: 'questions', at: answers.length - 1 }
+      : played.length > 0
+        ? { ...session, stage: 'prints', at: played.length - 1 }
+        : null
+  const go = (next: ImportState | null) => {
+    if (!next) return
+    setDialogOpen(true)
+    onChange(next)
+  }
+
+  const where =
+    stage === 'prizes'
+      ? 'At the prize question'
+      : printsQuestion
+        ? `At question ${at + 1}: ${printsQuestion.prompt}`
+        : question
+          ? `At question ${printSteps + at + 1}: ${question.prompt} (line ${question.key.line}: "${question.text}")`
+          : 'After the import finished'
   const report = reporting && (
     <ReportDialog
       text={(note) => bugReportText(session, result, where, note)}
@@ -258,42 +324,53 @@ function ImportSession({
     report: () => setReporting(true),
   }
 
-  if (showPrizes) {
-    // The board stops just after the prizes are set.
-    const setPrizes = result.record.nodes.findLastIndex((n) => n.action.type === 'setPrizes')
+  if (moveOn) return null
+
+  if (printsQuestion) {
+    const saved = played[at] as PlayedPrints | undefined
+    const picked =
+      saved?.name === printsQuestion.name
+        ? saved.prints.filter((p) => printsQuestion.options.includes(p))
+        : []
     const step: BannerStep = {
       ...banner,
-      prompt: 'What were your prize cards?',
-      index: 0,
-      count: 1 + result.questions.length,
-      ready: true,
-      back: () => {},
-      next: () =>
-        onChange(
-          result.questions.length === 0
-            ? { ...session, onPrizes: false, answers: [], done: true }
-            : { ...session, onPrizes: false, at: 0 },
-        ),
-      showOptions: { label: 'Show prizes', open: () => setPrizesOpen(true) },
+      prompt: printsQuestion.prompt,
+      index: at,
+      count,
+      ready: picked.length > 0,
+      back: () => go({ ...session, at: at - 1 }),
+      next: () => go({ ...session, at: at + 1 }),
+      showOptions: { label: 'Show options', open: () => setDialogOpen(true) },
     }
+    // The board stops just before the first copy in question.
+    const nodes = result.questions.filter((q) => covered(q.key)).map((q) => q.node)
     return (
       <>
         <Viewer
-          key="prizes"
+          key={`p${at}`}
           db={db}
           solver={solver}
           record={result.record}
           tools={null}
           step={step}
-          stopAt={setPrizes < 0 ? undefined : setPrizes + 1}
+          stopAt={nodes.length > 0 ? Math.min(...nodes) : undefined}
           notes={stopNote}
         >
-          {prizesOpen && (
-            <PrizeDialog
-              question={prizeQuestion}
-              filled={prizes}
-              onChange={(p) => onChange({ ...session, prizes: p })}
-              onHide={() => setPrizesOpen(false)}
+          {dialogOpen && (
+            <PrintsDialog
+              question={printsQuestion}
+              picked={picked}
+              onChange={(prints) =>
+                onChange({
+                  ...session,
+                  played: [
+                    ...played.slice(0, at),
+                    { name: printsQuestion.name, prints },
+                    ...played.slice(at + 1),
+                  ],
+                })
+              }
+              onHide={() => setDialogOpen(false)}
               onReport={() => setReporting(true)}
             />
           )}
@@ -309,7 +386,6 @@ function ImportSession({
       saved && sameKey(saved.key, question.key) && question.options.includes(saved.pick)
         ? saved.pick
         : null
-    const count = at + result.questions.length
     const asking: Asking = {
       question,
       picked,
@@ -323,17 +399,12 @@ function ImportSession({
       ...banner,
       prompt: question.prompt,
       line: question.text,
-      index: first + at,
-      count: first + count,
+      index: printSteps + at,
+      count,
       ready: picked !== null,
-      back: () => onChange(at === 0 ? { ...session, onPrizes: true } : { ...session, at: at - 1 }),
-      // Answers past the last question no longer apply.
-      next: () =>
-        onChange(
-          at === count - 1
-            ? { ...session, answers: answers.slice(0, at + 1), done: true }
-            : { ...session, at: at + 1 },
-        ),
+      back: () => go(at === 0 ? lastBefore('questions') : { ...session, at: at - 1 }),
+      // After the last one, the prize question (moveOn).
+      next: () => go({ ...session, at: at + 1 }),
     }
     return (
       <>
@@ -353,20 +424,56 @@ function ImportSession({
     )
   }
 
+  if (stage === 'prizes' && prizeQuestion) {
+    const step: BannerStep = {
+      ...banner,
+      prompt: 'What were your prize cards?',
+      index: count - 1,
+      count,
+      ready: true,
+      back: () => go(lastBefore('prizes')),
+      next: () => go({ ...session, stage: 'done' }),
+      showOptions: { label: 'Show prizes', open: () => setDialogOpen(true) },
+    }
+    // The whole game: you fill in prizes knowing what happened.
+    return (
+      <>
+        <Viewer
+          key="prizes"
+          db={db}
+          solver={solver}
+          record={result.record}
+          tools={null}
+          step={step}
+          openAtEnd
+          notes={stopNote}
+        >
+          {dialogOpen && (
+            <PrizeDialog
+              question={{ ...prizeQuestion, options: prizeOptions }}
+              filled={prizes}
+              onChange={(p) => onChange({ ...session, prizes: p })}
+              onHide={() => setDialogOpen(false)}
+              onReport={() => setReporting(true)}
+            />
+          )}
+        </Viewer>
+        {report}
+      </>
+    )
+  }
+
+  // Change answers starts from the last step: the prize question, or the last question.
+  const change: ImportState | null = asksPrizes
+    ? { ...session, stage: 'prizes' }
+    : answers.length > 0
+      ? { ...session, stage: 'questions', at: answers.length - 1 }
+      : lastBefore('questions')
   const tools = (
     <>
       <CopyButton label="Copy record" text={() => JSON.stringify(result.record, null, 2)} />
-      {(answers.length > 0 || asksPrizes) && (
-        <button
-          type="button"
-          onClick={() =>
-            onChange(
-              answers.length > 0
-                ? { ...session, done: false, at: answers.length - 1 }
-                : { ...session, done: false, onPrizes: true },
-            )
-          }
-        >
+      {change && (
+        <button type="button" onClick={() => go(change)}>
           Change answers
         </button>
       )}
@@ -448,6 +555,8 @@ function bugReportText(
       : 'The import did not stop.',
     '### Decklist',
     fence('', session.deck),
+    "### The opponent's prints",
+    fence('json', JSON.stringify(session.played)),
     '### Prizes filled in',
     fence('json', JSON.stringify(session.prizes)),
     '### Answers so far',
@@ -507,6 +616,7 @@ function Viewer({
   step,
   asking,
   stopAt,
+  openAtEnd,
   notes,
   children,
 }: {
@@ -520,9 +630,11 @@ function Viewer({
   asking?: Asking
   /** The game stops just before this node (later picks may still change) and opens there. */
   stopAt?: number
+  /** Opens at the end of the main line (the prize question shows the whole game). */
+  openAtEnd?: boolean
   /** Shown above the board. */
   notes?: ReactNode
-  /** Dialogs that use the viewer (the prize question). */
+  /** Dialogs that use the viewer (the prints and prize questions). */
   children?: ReactNode
 }) {
   const wide = useWide()
@@ -532,7 +644,7 @@ function Viewer({
   // actions have happened.
   const [tip, setTip] = useState<number | undefined>(undefined)
   // A question opens on the board just before its action (`at` is clamped to that).
-  const [pos, setPos] = useState(stopAt === undefined ? 0 : Number.MAX_SAFE_INTEGER)
+  const [pos, setPos] = useState(stopAt === undefined && !openAtEnd ? 0 : Number.MAX_SAFE_INTEGER)
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
   const [optionsOpen, setOptionsOpen] = useState(true)

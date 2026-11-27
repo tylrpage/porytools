@@ -58,10 +58,10 @@ function LiveZone({
         log,
         deck,
         prizes: [],
-        onPrizes: true,
+        played: [],
         answers: [],
+        stage: 'prints',
         at: 0,
-        done: false,
       })
   }
 
@@ -97,7 +97,9 @@ function LiveZone({
       <textarea
         id={`${id}-deck`}
         className="decklist-input"
-        placeholder={'The decklist you played, as PTCG Live exports it\nPokémon: 12\n4 Dreepy TWM 128\n…'}
+        placeholder={
+          'The decklist you played, as PTCG Live exports it\nPokémon: 12\n4 Dreepy TWM 128\n…'
+        }
         value={deck}
         onChange={(e) => setDeck(e.target.value)}
         rows={8}

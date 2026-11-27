@@ -20,7 +20,7 @@ Settle, Session).
 | Clues | Anything that rules options out for certain: costs payable, legal targets, HP vs damage taken before a KO, Weakness, Resistance, damage type, Retreat cost, attack and Ability names. A clue only counts when nothing in the game could have changed it (a Float Stone or Air Balloon in play means Retreat cost proves nothing). Wrongly ruling out the right option makes a wrong record, so an extra question is the safer error. |
 | Prints | Opponent: asked only when the possible prints differ in game text (`cards.json` already merges identical reprints). Yours: from your decklist; asked only when your list has two prints of one name with different text and the log doesn't say which copy went where. Options only include what the list's counts still allow. |
 | No guesses | A finished import has none: every guess is settled by the player. `guessed` and `alternatives` leave the format (see `docs/game-format.md`). `inferred` stays. |
-| Your prizes | Hidden information, not a guess. Optional, skippable first question (below). Prizes left unknown stay unknown in the record. |
+| Your prizes | Hidden information, not a guess. Optional, skippable last question (below). Prizes left unknown stay unknown in the record. |
 | Unreadable lines, contradictions | A line the importer can't read, or a point where no option fits the rest of the game (an unknown Live text bug, an unlogged effect, an importer bug): import up to there, show the replay up to there, say what failed, offer **Report a problem**. |
 | Card knowledge | A small per-card table inside the importer, each rule tested against a real log, until the M4 effect DSL replaces it (below). |
 
@@ -38,7 +38,8 @@ Settle, Session).
    not be the list you played; owner, 2026-11-27). The log is checked against it first: every card you were
    seen with must fit the list's counts, else the import stops with e.g. "Your log shows 3
    Rabsca but your list has 2".
-4. **Questions** (below), starting with your prizes. Skipped if there are none.
+4. **Questions** (below): first the opponent's prints questions, then the card questions in
+   game order, then your prizes last (owner, 2026-11-27). Skipped if there are none.
 5. **Done.** The record opens in the normal viewer, with **Copy record**. If any card the log
    used isn't in the importer's table, a note lists them: "The import doesn't know these
    cards yet: …".
@@ -76,15 +77,38 @@ for now. Later: several saved sessions to switch between.
   answers are kept if they still fit, else asked again.
 - Every option shown fits the whole game.
 
+### The opponent's prints question
+
+Asked first, once per opponent's card name that would get a print question for two or more
+copies (owner, 2026-11-27; on the Lucario log four "Which Charcadet was it?" with five prints
+each): "Which Charcadet prints did the opponent play?", with "Pick every one you saw. One
+settles all their Charcadet questions." The options are every print that fits the whole game
+for at least one copy. It's **multi-select**: tapping an option opens its close-up, whose
+button (**Add** / **Remove**) puts it in or out of the picks; Next works once one is picked.
+One print settles every copy; with several, a copy is asked about only where the log can't
+tell, offering just the picked prints. A name with a print question for one copy only gets
+the normal question. Picks the game can't fit (a 70 HP Charcadet print only, when one took
+more than 70) stop the import with "The game doesn't fit with only the opponent's Charcadet
+prints you picked: go Back and pick more of them." Your own prints come from your decklist,
+so they're never asked this way.
+
 ### The prize question
 
-First, unless all six are known (you took them all). A dialog of six cards: the ones you
-took are face up; the rest face down. Tapping a face-down card lists what it could be, with
-counts: your decklist minus every card seen elsewhere in the game, minus your other picks.
-Leave any number unknown; Next works at any time. A prize you fill in narrows later
-questions' options (fewer copies left for that card); an unknown one narrows nothing. A
-filled-in prize's close-up has **Make unknown**. The board stops just after the prizes are
-set.
+Last (owner, 2026-11-27), unless all six are known (you took them all), so every other answer
+and the whole log narrow its options. A dialog of six cards: the ones you took are face up;
+the rest face down. Tapping a face-down card lists what it could be, with counts: your
+decklist minus every card seen elsewhere in the game, minus your other picks. You fill
+prizes in knowing what you took, so a filled-in prize is one of the prizes you **didn't**
+take. Leave any number unknown; the button works at any time and reads "Finish" (it's the
+last step). A filled-in prize's close-up has **Make unknown**. The board shows the whole game
+(it opens at the end of the main line).
+
+- **Options are sorted by how likely each is to be prized**: most unseen copies first (your
+  list's count minus the copies the game's end knows: in play, in hand, discarded, taken or
+  filled in; with nothing else known a prize is a card in proportion to that). A copy
+  shuffled back into the deck counts as unseen again, so this can overrate a card a little.
+  Ties go by the odds page's card order: the same `sortEntries`
+  (`web/src/replay/prizeOrder.ts`), so a change there carries over.
 
 - **Prizes have no positions.** The log never says which prize was taken, so the six are a
   set: the dialog shows six cards, but which face-down one you fill makes no difference.
@@ -95,8 +119,9 @@ set.
 - Not yet: prizes the log proves without you taking them ("From the log"); rare, since the
   log doesn't show what your searches saw.
 - Implementation: `import::prize_question` (WASM `prize_question`) returns the prizes you
-  took and the options given the ones filled in. `ImportInput.prizes` holds only the
-  filled-in ones; the importer adds the taken ones itself, from a pass with none filled in.
+  took and the options given the ones filled in, with every other answer fixed. The site
+  calls it only on that step. `ImportInput.prizes` holds only the filled-in ones; the
+  importer adds the taken ones itself, from a pass with none filled in.
 
 ## Prizes in the record, and what analysis assumes
 
@@ -176,7 +201,8 @@ real logs happen to hit them:
   and don't settle each other (owner): `q-board-you` (your board picks, and a pair where
   an earlier answer changes a later question), `q-board-opponent` (the opponent's board
   picks), `q-dialogs` (prints for both players, one with three or more options, copies in
-  your hand, a prize's print, which prize copy). Every log also has the prize question.
+  your hand, a prize's print, two opponent's Charcadet for the up-front prints question).
+  Every log also has the prize question.
   They're in the Live log Sample dropdown only under `npm run dev`. Each test checks the
   log asks exactly those questions, so an inference change can't quietly empty it; one goes
   Back and changes an answer (later answers kept if they still fit, else asked again).
@@ -224,9 +250,20 @@ real logs happen to hit them:
   Riolu of different prints drawn together aren't asked about: whichever is called which,
   the hand is the same.
 - A prize you take is known from the log only by name: if your list has prints of that name
-  with different text, the build pass asks which it was. Taking a card you filled in a copy
-  of asks which prize it was (that one, or an unknown one). Unknown prizes are set aside
-  last, since an unknown card leaving the deck makes the rest of the deck unknown.
+  with different text, the build pass asks which it was. A prize you filled in is never the
+  one taken (you fill prizes in knowing what you took), so there's no "which prize was it?"
+  question: a taken card is a prize known from being taken, else an unknown one. Unknown
+  prizes are set aside last, since an unknown card leaving the deck makes the rest of the
+  deck unknown.
+- The opponent's prints question: `mod.rs` groups the per-copy print questions by name
+  (`Point.opponent_print`); a name with two or more becomes a `PrintsQuestion` in
+  `ImportResult.prints`, its options the prints that fit any copy (each print not already
+  seen fitting is tried at each copy, with nothing else fixed). The answer is
+  `ImportInput.played`; `build.rs` then offers only those prints for every copy of that
+  name, keeping the choice's slot even when one print is left, so later keys on the line
+  don't move.
+- The site's session (`web/src/replay/session.ts`) keeps `played`, `answers`, `prizes` and
+  a `stage` (prints → questions → prizes → done); older saves are migrated on load.
 
 ## Later
 

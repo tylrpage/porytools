@@ -188,11 +188,15 @@ fine for now (owner, 2026-11-25).
    dialog (`useBalancedGrid`): picks the row count giving the biggest cards that fit the
    window, then spreads the options evenly over those rows.
 6. ☑ **Prize wording:** "…it narrows later questions and makes analysis more accurate."
-7. ☐ **Prize options sorted by how likely each is to be prized**, ties broken by the odds
-   page's card order (the same function, so changes there carry over).
-8. ☐ **Prize question last** (owner, 2026-11-27): after the other questions, so their answers
+7. ☑ **Prize options sorted by how likely each is to be prized**, ties broken by the odds
+   page's card order (the same function, so changes there carry over). Done: most unseen
+   copies first (list count minus copies the game's end knows), ties by `sortEntries`
+   (`web/src/replay/prizeOrder.ts`).
+8. ☑ **Prize question last** (owner, 2026-11-27): after the other questions, so their answers
    and the whole log narrow and order its options, and the "which prize was it?" question
    goes away (you fill prizes knowing what you took). The board shows the whole game.
+   Done: a filled-in prize is never the one taken; the session has a `stage` (old saves
+   migrate); the prize question is computed only on its step, with every answer fixed.
 9. ☑ **Choice dialogs: Report a problem / Back at the top**, not under a long list. A bar
    that stays at the top while the list scrolls. Guideline added.
 10. ☑ **Close-up with Confirm: options to the right of the card** (as Live does with a
@@ -217,8 +221,11 @@ fine for now (owner, 2026-11-25).
 17. ☐ **The Lucario sample import freezes the page.** Run it off the main thread, show it's
     loading, profile and speed it up. Found: natively `import` takes 0.4s but
     `prize_question` 16.6s on that log.
-18. ☐ **Repeated "Which Charcadet was it?"** (4 questions × 5 prints on the Lucario log):
+18. ☑ **Repeated "Which Charcadet was it?"** (4 questions × 5 prints on the Lucario log):
     ask once up front which prints the opponent played, which settles most of them. Decided
     (owner, 2026-11-27): once per name with several prints, "Which Charcadet prints did the
     opponent play?" (one or more). One pick settles every copy; with several, per-copy
     questions remain only where the log can't tell, offering just the picked prints.
+    Done: `ImportResult.prints` / `ImportInput.played`, a multi-select dialog (the close-up's
+    Add / Remove); on the Lucario log 4 Charcadet questions become 1 (picking one print).
+    Guideline added.
