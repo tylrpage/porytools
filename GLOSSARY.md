@@ -79,6 +79,15 @@ _Avoid_: conversion, parse (in UI text)
 A point in an import where the Live log allows more than one table (which copy, which print),
 and nothing in the rest of the log rules all but one out.
 
+**Question**:
+A guess as the import asks it: one prompt, its options, and the Live log line it comes from.
+_Avoid_: settling question, prompt (for the whole thing)
+
+**Clue**:
+Something in a Live log that rules out options of a guess for certain, such as a damage
+breakdown naming a Tool, or too little damage for a Knock Out.
+_Avoid_: hint (that's the solver's hint policy)
+
 **Settle**:
 To pick one of a guess's options. An import isn't finished until every guess is settled.
 

@@ -1,29 +1,10 @@
 //! Live log import over the real logs in `tests/fixtures/live/`.
 
 use porytools_solver::game::{self, ActionKind, ChangeKind, action::EndReason};
-use porytools_solver::import::{self, Answer, ImportInput, ImportResult, Pick, cards::Cards};
+use porytools_solver::import::{self, Answer, ImportInput, Pick};
 
-fn read(path: &str) -> String {
-    let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
-}
-
-fn cards() -> Cards {
-    Cards::from_json(&read("../web/public/data/cards.json")).unwrap()
-}
-
-/// A decklist in Limitless text ("3 Grookey TWM 14") as `[print, count]` pairs.
-fn decklist(text: &str) -> Vec<(String, u32)> {
-    text.lines()
-        .filter_map(|l| {
-            let mut words: Vec<&str> = l.split_whitespace().collect();
-            let count: u32 = words.first()?.parse().ok()?;
-            let number = words.pop()?;
-            let set = words.pop()?;
-            Some((format!("{set}-{number}"), count))
-        })
-        .collect()
-}
+mod common;
+use common::{answer_all, cards, decklist, line_of, read};
 
 const LOG: &str = "tests/fixtures/live/flead-nszoro.txt";
 /// The decklist the owner played in that game.
@@ -47,28 +28,6 @@ fn two_applin_input() -> ImportInput {
     }
     input.decklist.push(("TWM-126".into(), 1));
     input
-}
-
-fn answer_all(result: &ImportResult) -> Vec<Answer> {
-    result
-        .questions
-        .iter()
-        .map(|q| Answer {
-            key: q.key.clone(),
-            pick: q.current.clone(),
-        })
-        .collect()
-}
-
-/// The 1-based line of the n-th (0-based) occurrence of `text` in the log.
-fn line_of(log: &str, text: &str, n: usize) -> usize {
-    log.lines()
-        .enumerate()
-        .filter(|(_, l)| l.trim() == text)
-        .nth(n)
-        .unwrap_or_else(|| panic!("{text:?} #{n} not in the log"))
-        .0
-        + 1
 }
 
 #[test]

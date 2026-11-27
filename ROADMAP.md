@@ -172,6 +172,11 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   - ☐ "From the log" prizes proven without being taken
   - ◐ Board picks on a real log: `mlucario-ceruledge` asks which of two Mega Lucario ex got
     an Energy and which was promoted (Rust test); **[owner]** try them in the UI
+- ◐ Question and clue test set (grill, 2026-11-26; `docs/live-import.md`, Tests): a
+  hand-written tour log asking every kind of question (dev-only sample, regression test,
+  Back test), inference pairs for every clue, and the spec's missing clues (attack cost,
+  Resistance, damage type, Retreat Cost, legal evolve and Tool targets, clues blocked by
+  what could change them). **[owner]** check the tour and the Back flow in the UI
 - ☐ **[owner]** Review the import flow
 
 ## Engine & solver plan

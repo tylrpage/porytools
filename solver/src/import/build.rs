@@ -134,6 +134,7 @@ pub fn run(input: &Input, decisions: &[usize]) -> Run {
         healed: None,
         used: BTreeSet::new(),
         taken: Vec::new(),
+        fresh: BTreeSet::new(),
     };
     let entries = &input.log.entries;
     let mut failed = None;
@@ -198,6 +199,8 @@ struct Builder<'a> {
     healed: Option<Id>,
     used: BTreeSet<String>,
     taken: Vec<Print>,
+    /// Pokémon (by bottom card) put into play or evolved this turn: they can't evolve.
+    fresh: BTreeSet<Id>,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -341,6 +344,30 @@ impl<'a> Builder<'a> {
             None => format!("{:?}", self.text_id(id)),
         }
     }
+
+    /// Whether a card in play (either side's Pokémon, their attachments, the Stadium) has
+    /// text about `what`, so it could have changed a clue about it: then the clue proves
+    /// nothing. `what` is lowercase; `ignore` lists phrases that mention it without changing
+    /// it.
+    fn could_change(&self, what: &str, ignore: &[&str]) -> bool {
+        let in_play = (0..2)
+            .flat_map(|p| self.pokemon(p))
+            .flat_map(|(_, pk)| pk.stack.last().into_iter().chain(&pk.attached))
+            .chain(&self.state.stadium);
+        in_play.filter_map(|&id| self.card(id)).any(|c| {
+            let mut text = c.all_text();
+            for phrase in ignore {
+                text = text.replace(phrase, "");
+            }
+            text.contains(what)
+        })
+    }
+
+    /// Weakness and Resistance texts that only say when an effect applies.
+    const WR_TIMING: &'static [&'static str] = &[
+        "before applying weakness and resistance",
+        "after applying weakness and resistance",
+    ];
 
     // ---- choices ------------------------------------------------------------------------
 
@@ -491,18 +518,40 @@ impl<'a> Builder<'a> {
 
     /// A Pokémon in play by name (its bottom card), in `spot` or anywhere.
     fn pick_pokemon(&mut self, p: Player, name: &str, spot: Option<Spot>, prompt: String) -> R<Id> {
-        let ids: Vec<Id> = self
+        self.pick_pokemon_where(p, name, spot, prompt, |_, _| true, "")
+    }
+
+    /// The same, among those that pass `legal` (a clue); `why` says why the others can't be
+    /// it, for the contradiction when none passes.
+    fn pick_pokemon_where(
+        &mut self,
+        p: Player,
+        name: &str,
+        spot: Option<Spot>,
+        prompt: String,
+        legal: impl Fn(&Self, &Pokemon) -> bool,
+        why: &str,
+    ) -> R<Id> {
+        let named: Vec<&Pokemon> = self
             .pokemon(p)
             .filter(|(s, pk)| spot.is_none_or(|w| w == *s) && self.top_name(pk) == Some(name))
-            .map(|(_, pk)| pk.stack[0])
+            .map(|(_, pk)| pk)
             .collect();
-        if ids.is_empty() {
+        if named.is_empty() {
             let place = match spot {
                 Some(Spot::Active) => " in the Active Spot",
                 Some(Spot::Bench) => " on the Bench",
                 None => " in play",
             };
             return contra(format!("{} had no {name}{place}", player_name(p)));
+        }
+        let ids: Vec<Id> = named
+            .into_iter()
+            .filter(|pk| legal(self, pk))
+            .map(|pk| pk.stack[0])
+            .collect();
+        if ids.is_empty() {
+            return contra(format!("{}'s {name} {why}", player_name(p)));
         }
         Ok(self.choose_instance(ids, prompt))
     }
@@ -637,6 +686,7 @@ impl<'a> Builder<'a> {
                     cards: vec![id],
                     to: to(Zone::Bench),
                 })?;
+                self.fresh.insert(id);
                 self.end()
             }
             Event::PlayTo {
@@ -656,10 +706,18 @@ impl<'a> Builder<'a> {
                 onto,
                 spot,
             } => {
-                let target =
-                    self.pick_pokemon(*who, onto, Some(*spot), format!("Which {onto} got the {card}?"))?;
-                let (id, print) = self.hand_pick(*who, card, format!("Which {card} was attached?"))?;
                 let data = self.card_named(card)?;
+                // A Pokémon holds one Tool, unless something in play allows more.
+                let one_tool = data.is_tool() && !self.could_change("pokémon tools", &[]);
+                let target = self.pick_pokemon_where(
+                    *who,
+                    onto,
+                    Some(*spot),
+                    format!("Which {onto} got the {card}?"),
+                    |b, pk| !one_tool || !pk.attached.iter().any(|&a| b.card(a).is_some_and(Card::is_tool)),
+                    "already had a Pokémon Tool",
+                )?;
+                let (id, print) = self.hand_pick(*who, card, format!("Which {card} was attached?"))?;
                 let kind = if data.kind == Kind::Energy {
                     ActionKind::AttachEnergy {
                         player: *who,
@@ -687,11 +745,16 @@ impl<'a> Builder<'a> {
                 to: into,
                 spot,
             } => {
-                let target = self.pick_pokemon(
+                // A Pokémon put into play or evolved this turn can't evolve, unless something
+                // in play lets it.
+                let rule = !self.could_change("evolve", &[]);
+                let target = self.pick_pokemon_where(
                     *who,
                     from,
                     Some(*spot),
                     format!("Which {from} evolved into {into}?"),
+                    |b, pk| !rule || !b.fresh.contains(&pk.stack[0]),
+                    "had all been put into play this turn",
                 )?;
                 let (id, print) = self.hand_pick(*who, into, format!("Which {into} was it?"))?;
                 self.begin(
@@ -707,6 +770,7 @@ impl<'a> Builder<'a> {
                     cards: vec![id],
                     to: to(Zone::Stack { on: target }),
                 })?;
+                self.fresh.insert(target);
                 self.end()
             }
             Event::Retreat { who, card } => self.retreat(*i, e, *who, card),
@@ -913,6 +977,7 @@ impl<'a> Builder<'a> {
             }
             self.end()?;
         }
+        self.fresh.clear();
         self.begin(ActionKind::StartTurn { player: who }, false)?;
         if let Some(d) = self.next_if(i, |ev| matches!(ev, Event::Drew { who: w, .. } if *w == who)) {
             let Event::Drew { card, .. } = &d.event else {
@@ -1059,6 +1124,33 @@ impl<'a> Builder<'a> {
             },
             false,
         )?;
+        // The Retreat Cost: as many Energy as the card says, unless something in play could
+        // change it, or a discarded Energy could provide more than one.
+        let discards: Vec<&String> = e
+            .subs
+            .iter()
+            .filter_map(|s| match &s.event {
+                SubEvent::Discarded { card: Some(name), .. } => Some(name),
+                _ => None,
+            })
+            .collect();
+        let retreating = self
+            .pokemon_of(from)
+            .and_then(|pk| pk.stack.last().copied())
+            .and_then(|t| self.card(t));
+        let all_basic = discards
+            .iter()
+            .all(|n| self.card_named(n).is_ok_and(|c| c.kind == Kind::Energy && c.basic));
+        if let Some(cost) = retreating.and_then(|c| c.retreat)
+            && all_basic
+            && discards.len() as u32 != cost
+            && !self.could_change("retreat", &[])
+        {
+            return contra(format!(
+                "{card}'s Retreat Cost is {cost}, but {} Energy were discarded",
+                discards.len()
+            ));
+        }
         for sub in &e.subs {
             match &sub.event {
                 // The Retreat Cost: Energy discarded from the retreating Pokémon.
@@ -1143,6 +1235,7 @@ impl<'a> Builder<'a> {
         {
             return contra(format!("{} attacked from the Bench", data.name));
         }
+        self.check_cost(id, data, index)?;
         self.begin(
             ActionKind::Attack {
                 player: u.who,
@@ -1156,15 +1249,7 @@ impl<'a> Builder<'a> {
         if let Some((owner, name, amount)) = &u.target {
             let target =
                 self.pick_pokemon_active_first(*owner, name, format!("Which {name} took the damage?"))?;
-            if let Some(t) = &u.weakness {
-                let top = self
-                    .pokemon_of(target)
-                    .and_then(|pk| pk.stack.last().copied())
-                    .expect("in play");
-                if self.card(top).and_then(|c| c.weakness.as_deref()) != Some(t.as_str()) {
-                    return contra(format!("{name} isn't weak to {t}"));
-                }
-            }
+            self.check_weakness(data, target, name, u, *amount)?;
             if *amount > 0 {
                 self.change(ChangeKind::Damage {
                     pokemon: target,
@@ -1200,9 +1285,88 @@ impl<'a> Builder<'a> {
         self.end()
     }
 
+    /// The attack's cost must be payable with the Energy attached, unless something in play
+    /// could change costs or a non-Basic Energy (which may provide more) is attached.
+    fn check_cost(&self, id: Id, data: &Card, index: u8) -> R<()> {
+        let cost = &data.attacks[index as usize].cost;
+        let attached = self.pokemon_of(id).map(|pk| pk.attached.clone()).unwrap_or_default();
+        let mut have: Vec<&str> = Vec::new();
+        for &a in &attached {
+            let Some(c) = self.card(a) else { return Ok(()) };
+            if c.kind != Kind::Energy {
+                continue;
+            }
+            match (&c.provides, c.basic) {
+                (Some(t), true) => have.push(t),
+                _ => return Ok(()),
+            }
+        }
+        if self.could_change("cost", &["retreat cost"]) {
+            return Ok(());
+        }
+        let mut colorless = 0;
+        for t in cost {
+            if t == "Colorless" {
+                colorless += 1;
+            } else if let Some(i) = have.iter().position(|h| h == t) {
+                have.remove(i);
+            } else {
+                return contra(format!("{} couldn't pay for {}", data.name, data.attacks[index as usize].name));
+            }
+        }
+        if have.len() < colorless {
+            return contra(format!("{} couldn't pay for {}", data.name, data.attacks[index as usize].name));
+        }
+        Ok(())
+    }
+
+    /// Weakness and Resistance: the log says when they applied, so the target's card and the
+    /// attacker's type must agree with it, both when a line says so and when none does.
+    /// Only for the Active (the Bench has no Weakness or Resistance), and only when nothing
+    /// in play could change them.
+    fn check_weakness(&self, attacker: &Card, target: Id, name: &str, u: &Used, amount: u32) -> R<()> {
+        let active = self.state.players.iter().any(|ps| ps.active.as_ref().map(|a| a.stack[0]) == Some(target));
+        let top = self
+            .pokemon_of(target)
+            .and_then(|pk| pk.stack.last().copied())
+            .and_then(|t| self.card(t));
+        let Some(card) = top else { return Ok(()) };
+        let blocked = |what| self.could_change(what, Self::WR_TIMING) || self.could_change("type", &[]);
+        let checks = [
+            (&u.weakness, &card.weakness, "weakness", "weak"),
+            (&u.resistance, &card.resistance, "resistance", "resistant"),
+        ];
+        for (logged, has, what, adj) in checks {
+            if blocked(what) {
+                continue;
+            }
+            match logged {
+                Some(t) => {
+                    if has.as_deref() != Some(t.as_str()) {
+                        return contra(format!("{name} isn't {adj} to {t}"));
+                    }
+                    if !attacker.types.contains(t) {
+                        return contra(format!("{} isn't {t} type", attacker.name));
+                    }
+                }
+                None => {
+                    if active
+                        && amount > 0
+                        && let Some(t) = has
+                        && attacker.types.contains(t)
+                    {
+                        return contra(format!("{name} is {adj} to {t}, but the log doesn't apply it"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn knock_out(&mut self, i: usize, e: &Entry, who: Player, card: &str) -> R<()> {
-        // Only a Pokémon with enough damage can be Knocked Out (unless a Tool could have
-        // changed its HP).
+        // Only a Pokémon with enough damage can be Knocked Out (unless a Tool or something
+        // else in play could have changed its HP).
+        let hp_changed = self.could_change(" hp", &[]);
         let ids: Vec<Id> = self
             .pokemon(who)
             .filter(|(_, pk)| self.top_name(pk) == Some(card))
@@ -1212,7 +1376,7 @@ impl<'a> Builder<'a> {
                     .attached
                     .iter()
                     .any(|&a| self.card(a).is_some_and(Card::is_tool));
-                tool || hp.is_none_or(|hp| pk.counters * 10 >= hp)
+                tool || hp_changed || hp.is_none_or(|hp| pk.counters * 10 >= hp)
             })
             .map(|(_, pk)| pk.stack[0])
             .collect();
@@ -1368,6 +1532,7 @@ impl<'a> Builder<'a> {
                 }
                 self.look_at_deck(*who)?;
                 let cards = self.new_cards(*who, &names, *count)?;
+                self.fresh.extend(cards.iter().map(|c| c.id));
                 self.change(ChangeKind::FromDeck {
                     player: *who,
                     cards,

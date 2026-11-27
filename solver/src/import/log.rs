@@ -128,6 +128,9 @@ pub struct Used {
     pub target: Option<(Player, String, u32)>,
     /// "took 100 more damage because of Grass Weakness."
     pub weakness: Option<String>,
+    /// "took 30 less damage because of Fighting Resistance." (wording assumed, not yet seen
+    /// in a real log).
+    pub resistance: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -539,6 +542,7 @@ impl Reader<'_> {
             what: String::new(),
             target: None,
             weakness: None,
+            resistance: None,
         };
         // Find " on <name>'s " to split the attack from its target.
         let target_at = self
@@ -557,8 +561,12 @@ impl Reader<'_> {
                 let more = more.trim();
                 if !more.is_empty() {
                     let (_, w) = self.who(more, true)?;
-                    let (_, w) = w.split_once(" more damage because of ")?;
-                    used.weakness = Some(w.strip_suffix(" Weakness.")?.into());
+                    if let Some((_, w)) = w.split_once(" more damage because of ") {
+                        used.weakness = Some(w.strip_suffix(" Weakness.")?.into());
+                    } else {
+                        let (_, r) = w.split_once(" less damage because of ")?;
+                        used.resistance = Some(r.strip_suffix(" Resistance.")?.into());
+                    }
                 }
             }
         }

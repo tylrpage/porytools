@@ -168,6 +168,22 @@ doesn't say which. Later the Active Zorua's Scratch breakdown lists Binding Moch
 KO discards "Basic Darkness Energy, Binding Mochi", so the one that evolved had no Mochi:
 settled by the log, no question.
 
+Hand-written logs (owner, 2026-11-26), so every kind of question and clue is covered before
+real logs happen to hit them:
+- **Tour log** (`tour.txt` + `tour.deck.txt`): one legal, plausible game written to ask
+  every way a question is shown (the prize question, a board pick, a dialog of copies, a
+  dialog of prints), for both players where it can happen, in the common situations
+  (evolve, attach, Knock Out, damage taken, attack, Bench / promote, prize, print), at
+  least one with three or more options, and one pair where an earlier answer changes a
+  later question. It's in the Live log Sample dropdown only under `npm run dev`. Its test
+  checks it asks exactly those questions, so an inference change can't quietly empty it;
+  another goes Back and changes an answer (later answers kept if they still fit, else asked
+  again).
+- **Inference pairs** (`solver/tests/inference.rs`): for every clue a tiny log in two
+  versions, one where the clue settles the choice (no question) and a twin where it's
+  missing or blocked (the question is still asked). Backward inference is covered the same
+  way, with the settling line later in the log.
+
 ## Implementation
 
 `solver/src/import/` (WASM: `import_live(log, cards, input)`, `is_live_log(text)`):
@@ -181,7 +197,15 @@ settled by the log, no question.
   attachments, damage and conditions) are merged first, so they're never choices. A pick
   proven wrong later (a fold error, or a clue: a damage breakdown naming a Tool the
   attacker lacks, a Knock Out list that doesn't match, a Weakness, too little damage for a
-  KO, more copies out than the list has) ends the pass as a contradiction.
+  KO, more copies out than the list has) ends the pass as a contradiction. Clues in
+  `build.rs`: attack cost payable with the Basic Energy attached; Retreat Cost equals the
+  Basic Energy discarded; Weakness and Resistance lines (and their absence, on the Active)
+  agree with the target's card and the attacker's type; enough damage for a Knock Out; the
+  Knock Out discards; a Pokémon put into play or evolved this turn can't evolve; one Tool
+  per Pokémon. Each is skipped when a card in play has text about it (`could_change`: "cost",
+  "retreat", "weakness" / "resistance" / "type", " hp", "evolve", "pokémon tools"), so it
+  errs towards an extra question. The Resistance wording ("took 30 less damage because of
+  Fighting Resistance.") is assumed until a real log shows it.
 - `mod.rs` searches: the first line of picks that fits the whole log (depth-first,
   backtracking from each contradiction), then, for each choice in game order, whether any
   other pick also fits the whole log. If not, it's settled; if so, it's a question, with

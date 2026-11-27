@@ -32,7 +32,18 @@ pub struct Card {
     #[serde(default)]
     pub weakness: Option<String>,
     #[serde(default)]
+    pub resistance: Option<String>,
+    #[serde(default)]
+    pub types: Vec<String>,
+    #[serde(default)]
+    pub retreat: Option<u32>,
+    #[serde(default)]
     pub rules: Vec<String>,
+    /// Energy: a Basic Energy, and the type it provides.
+    #[serde(default)]
+    pub basic: bool,
+    #[serde(default)]
+    pub provides: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +57,8 @@ pub enum Kind {
 #[derive(Deserialize, Clone, Debug)]
 pub struct Attack {
     pub name: String,
+    #[serde(default)]
+    pub cost: Vec<String>,
     #[serde(default)]
     pub text: String,
 }
@@ -76,6 +89,21 @@ impl Card {
 
     pub fn has_ability(&self, name: &str) -> bool {
         self.abilities.iter().any(|a| a.name == name)
+    }
+
+    /// Every text on the card (rules, Abilities, attacks), lowercased, for checking what an
+    /// effect could change.
+    pub fn all_text(&self) -> String {
+        let mut t = self.rules.join(" ");
+        for a in &self.abilities {
+            t.push(' ');
+            t.push_str(&a.text);
+        }
+        for a in &self.attacks {
+            t.push(' ');
+            t.push_str(&a.text);
+        }
+        t.to_lowercase()
     }
 
     /// The text of the card's effect: a Trainer's rules, or the named Ability or attack.
