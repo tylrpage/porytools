@@ -6,6 +6,12 @@ import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
 import fleadDeck from '../../../solver/tests/fixtures/live/flead-nszoro.deck.txt?raw'
 import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
+import boardYouLog from '../../../solver/tests/fixtures/live/q-board-you.txt?raw'
+import boardYouDeck from '../../../solver/tests/fixtures/live/q-board-you.deck.txt?raw'
+import boardOppLog from '../../../solver/tests/fixtures/live/q-board-opponent.txt?raw'
+import boardOppDeck from '../../../solver/tests/fixtures/live/q-board-opponent.deck.txt?raw'
+import dialogsLog from '../../../solver/tests/fixtures/live/q-dialogs.txt?raw'
+import dialogsDeck from '../../../solver/tests/fixtures/live/q-dialogs.deck.txt?raw'
 
 export const SAMPLES: { name: string; json: string }[] = [
   { name: 'A PTCG Live game', json: liveGame },
@@ -15,4 +21,12 @@ export const SAMPLES: { name: string; json: string }[] = [
 export const LIVE_SAMPLES: { name: string; log: string; deck: string }[] = [
   { name: 'Festival Lead vs N’s Zoroark', log: fleadLog, deck: fleadDeck },
   { name: 'Mega Lucario vs Ceruledge (with board questions)', log: lucarioLog, deck: lucarioDeck },
+  // Hand-written question logs (docs/live-import.md, Tests), only under `npm run dev`.
+  ...(import.meta.env.DEV
+    ? [
+        { name: 'Test: your board picks', log: boardYouLog, deck: boardYouDeck },
+        { name: 'Test: opponent board picks', log: boardOppLog, deck: boardOppDeck },
+        { name: 'Test: dialogs (prints, hand, prizes)', log: dialogsLog, deck: dialogsDeck },
+      ]
+    : []),
 ]

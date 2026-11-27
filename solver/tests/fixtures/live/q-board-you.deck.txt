@@ -1,0 +1,13 @@
+Pokémon: 4
+4 Riolu MEG 76
+3 Mega Lucario ex MEG 77
+2 Lunatone MEG 74
+2 Solrock MEG 75
+
+Trainer: 1
+2 Air Balloon ASC 181
+
+Energy: 1
+47 Basic {F} Energy MEE 14
+
+Total Cards: 60

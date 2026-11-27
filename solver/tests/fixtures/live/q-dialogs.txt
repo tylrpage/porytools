@@ -1,0 +1,36 @@
+Setup
+Player chose heads for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Solrock, Lunatone, Riolu, Basic Fighting Energy, Basic Fighting Energy, Basic Fighting Energy, Basic Fighting Energy
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Solrock to the Active Spot.
+Player played Lunatone to the Bench.
+Opponent played Charcadet to the Active Spot.
+Opponent played Gouging Fire to the Bench.
+
+Player's Turn
+Player drew Riolu.
+Player played Riolu to the Bench.
+Player attached Basic Fighting Energy to Solrock in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Basic Fighting Energy.
+Player's Solrock used Cosmic Beam on Opponent’s Charcadet for 70 damage.
+
+Opponent's Charcadet was Knocked Out!
+Player took a Prize card.
+Grookey was added to Player's hand.
+Opponent's Gouging Fire is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent conceded. Player wins.

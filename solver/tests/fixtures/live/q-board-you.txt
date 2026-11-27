@@ -1,0 +1,47 @@
+Setup
+Player chose heads for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Solrock, Riolu, Riolu, Lunatone, Lunatone, Air Balloon, Basic Fighting Energy
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Solrock to the Active Spot.
+Player played Riolu to the Bench.
+Player played Riolu to the Bench.
+Player played Lunatone to the Bench.
+Player played Lunatone to the Bench.
+Opponent played Walking Wake to the Active Spot.
+
+Player's Turn
+Player drew Basic Fighting Energy.
+Player attached Basic Fighting Energy to Riolu on the Bench.
+Player attached Air Balloon to Lunatone on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Mega Lucario ex.
+Player attached Basic Fighting Energy to Riolu on the Bench.
+Player evolved Riolu to Mega Lucario ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Basic Fighting Energy.
+Player's Lunatone used Lunar Cycle.
+- Player discarded Basic Fighting Energy.
+- Player drew 3 cards.
+   • Basic Fighting Energy, Basic Fighting Energy, Basic Fighting Energy
+Player attached Basic Fighting Energy to Solrock in the Active Spot.
+Player retreated Solrock to the Bench.
+- Basic Fighting Energy was discarded from Player's Solrock.
+Player's Lunatone is now in the Active Spot.
+Player ended their turn.

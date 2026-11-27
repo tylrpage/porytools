@@ -81,6 +81,9 @@ pub struct Input<'a> {
     pub decklist: &'a Contents,
     /// Your prizes as far as you filled them in.
     pub prizes: &'a [Option<Print>],
+    /// Where the prizes you filled in start in `prizes` (before: the ones the log shows you
+    /// taking).
+    pub filled_from: usize,
     pub answers: &'a BTreeMap<ChoiceKey, Pick>,
 }
 
@@ -135,6 +138,7 @@ pub fn run(input: &Input, decisions: &[usize]) -> Run {
         used: BTreeSet::new(),
         taken: Vec::new(),
         fresh: BTreeSet::new(),
+        filled: BTreeSet::new(),
     };
     let entries = &input.log.entries;
     let mut failed = None;
@@ -201,6 +205,8 @@ struct Builder<'a> {
     taken: Vec<Print>,
     /// Pokémon (by bottom card) put into play or evolved this turn: they can't evolve.
     fresh: BTreeSet<Id>,
+    /// Your prizes as you filled them in (not the ones known from being taken).
+    filled: BTreeSet<Id>,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -978,7 +984,7 @@ impl<'a> Builder<'a> {
             self.prizes_set = true;
             for p in [YOU, OPPONENT] {
                 self.begin(ActionKind::SetPrizes { player: p }, true)?;
-                let cards = (0..6)
+                let cards: Vec<NewCard> = (0..6)
                     .map(|k| NewCard {
                         id: self.new_id(p),
                         card: if p == YOU {
@@ -988,6 +994,15 @@ impl<'a> Builder<'a> {
                         },
                     })
                     .collect();
+                if p == YOU {
+                    self.filled.extend(
+                        cards
+                            .iter()
+                            .enumerate()
+                            .filter(|(k, c)| *k >= self.input.filled_from && c.card.is_some())
+                            .map(|(_, c)| c.id),
+                    );
+                }
                 self.change(ChangeKind::FromDeck {
                     player: p,
                     cards,
@@ -1485,21 +1500,28 @@ impl<'a> Builder<'a> {
             let prizes = self.state.players[who as usize].prizes.clone();
             let (id, print) = match card {
                 Some(name) => {
-                    let known: Vec<Id> = prizes
+                    // A known prize of that name, or (if any is left) an unknown one.
+                    let mut options: Vec<Id> = prizes
                         .iter()
                         .copied()
                         .filter(|&p| self.name_of(p) == Some(name.as_str()))
                         .collect();
-                    if !known.is_empty() {
-                        (
-                            self.choose_instance(known, format!("Which {name} prize was it?")),
-                            None,
-                        )
+                    // An unknown one only beside prizes you filled in: a prize known from
+                    // being taken is the one taken.
+                    let unknown = prizes
+                        .iter()
+                        .copied()
+                        .find(|&p| self.state.print_of(p).is_none())
+                        .filter(|_| options.iter().all(|o| self.filled.contains(o)));
+                    options.extend(unknown);
+                    if options.is_empty() {
+                        return contra(format!("none of the prizes left could be {name}"));
+                    }
+                    let id = self.choose_instance(options, format!("Which {name} prize was it?"));
+                    if Some(id) == unknown {
+                        (id, Some(self.print_for(who, name)?))
                     } else {
-                        let Some(&p) = prizes.iter().find(|&&p| self.state.print_of(p).is_none()) else {
-                            return contra(format!("none of the prizes left could be {name}"));
-                        };
-                        (p, Some(self.print_for(who, name)?))
+                        (id, None)
                     }
                 }
                 None => match prizes.first() {

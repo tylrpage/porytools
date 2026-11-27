@@ -170,15 +170,17 @@ settled by the log, no question.
 
 Hand-written logs (owner, 2026-11-26), so every kind of question and clue is covered before
 real logs happen to hit them:
-- **Tour log** (`tour.txt` + `tour.deck.txt`): one legal, plausible game written to ask
-  every way a question is shown (the prize question, a board pick, a dialog of copies, a
-  dialog of prints), for both players where it can happen, in the common situations
-  (evolve, attach, Knock Out, damage taken, attack, Bench / promote, prize, print), at
-  least one with three or more options, and one pair where an earlier answer changes a
-  later question. It's in the Live log Sample dropdown only under `npm run dev`. Its test
-  checks it asks exactly those questions, so an inference change can't quietly empty it;
-  another goes Back and changes an answer (later answers kept if they still fit, else asked
-  again).
+- **Question logs** (`q-*.txt` + `q-*.deck.txt`): short legal, plausible games written to
+  ask every way a question is shown, split by kind so they're easy to test one at a time
+  and don't settle each other (owner): `q-board-you` (your board picks, and a pair where
+  an earlier answer changes a later question), `q-board-opponent` (the opponent's board
+  picks), `q-dialogs` (prints for both players, one with three or more options, copies in
+  your hand, a prize's print, which prize copy). Every log also has the prize question.
+  They're in the Live log Sample dropdown only under `npm run dev`. Each test checks the
+  log asks exactly those questions, so an inference change can't quietly empty it; one goes
+  Back and changes an answer (later answers kept if they still fit, else asked again).
+  Not covered yet, since no real log shows the wording: damage to a Benched Pokémon ("Which
+  X took the damage?") and so a Knock Out between two damaged copies.
 - **Inference pairs** (`solver/tests/inference.rs`): for every clue a tiny log in two
   versions, one where the clue settles the choice (no question) and a twin where it's
   missing or blocked (the question is still asked). Backward inference is covered the same
@@ -216,6 +218,14 @@ real logs happen to hit them:
 - Copies of your cards that only ever sat in your hand still get a print question when
   your list has two different cards of that name (owner, 2026-11-26: they change your
   hand, which analysis reads).
+- Copies of one name that arrive together (an opening hand, a draw of 8, a mulligan
+  reveal) take their prints in a fixed order and count against your list as a group, so two
+  Riolu of different prints drawn together aren't asked about: whichever is called which,
+  the hand is the same.
+- A prize you take is known from the log only by name: if your list has prints of that name
+  with different text, the build pass asks which it was. Taking a card you filled in a copy
+  of asks which prize it was (that one, or an unknown one). Unknown prizes are set aside
+  last, since an unknown card leaving the deck makes the rest of the deck unknown.
 
 ## Later
 

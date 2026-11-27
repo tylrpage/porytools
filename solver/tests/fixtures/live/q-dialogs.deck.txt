@@ -1,0 +1,22 @@
+Pokémon: 11
+1 Riolu PRE 50
+1 Riolu MEG 76
+3 Mega Lucario ex MEG 77
+2 Solrock MEG 75
+2 Lunatone MEG 74
+1 Grookey TWM 14
+1 Grookey MEP 52
+
+Trainer: 21
+4 Ultra Ball MEG 131
+4 Poké Pad POR 81
+4 Lillie's Determination MEG 119
+4 Fighting Gong MEG 116
+2 Boss's Orders MEG 114
+1 Switch MEG 130
+2 Air Balloon ASC 181
+
+Energy: 1
+28 Basic {F} Energy MEE 14
+
+Total Cards: 60

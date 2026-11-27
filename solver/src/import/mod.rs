@@ -104,6 +104,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 cards,
                 decklist: &input.decklist,
                 prizes: &[],
+                filled_from: 0,
                 answers: &answers,
             };
             let stop = Stop {
@@ -121,12 +122,13 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         .map(|a| (a.key.clone(), a.pick.clone()))
         .collect();
     let taken = taken_prizes(&read, cards, input, &answers);
-    let Some(prizes) = all_prizes(&taken, &input.prizes) else {
+    let Some((prizes, filled_from)) = all_prizes(cards, &input.decklist, &taken, &input.prizes) else {
         let inp = Input {
             log: &read,
             cards,
             decklist: &input.decklist,
             prizes: &[],
+            filled_from: 0,
             answers: &answers,
         };
         let stop = Stop {
@@ -146,6 +148,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         cards,
         decklist: &input.decklist,
         prizes: &prizes,
+        filled_from,
         answers: &answers,
     };
     let unreadable = read.unreadable.clone().map(|u| Stop {
@@ -213,6 +216,7 @@ fn taken_prizes(
         cards,
         decklist: &input.decklist,
         prizes: &[],
+        filled_from: 0,
         answers,
     };
     match first_fit(&inp, &[], &mut 0) {
@@ -221,15 +225,33 @@ fn taken_prizes(
     }
 }
 
-/// Your six prizes for the build pass: the ones you took, the ones you filled in, then
-/// unknown. `None` if that's more than six.
-fn all_prizes(taken: &[Print], filled: &[Print]) -> Option<Vec<Option<Print>>> {
+/// Your six prizes for the build pass, and where the filled-in ones start: the ones you took,
+/// the ones you filled in, then unknown (last, since an unknown card leaving the deck makes
+/// the rest of the deck unknown). `None` if that's more than six. A taken prize whose name
+/// has prints with different text in your list stays unknown: the log names the card, not
+/// the print, so the build pass asks which it was.
+fn all_prizes(
+    cards: &Cards,
+    decklist: &Contents,
+    taken: &[Print],
+    filled: &[Print],
+) -> Option<(Vec<Option<Print>>, usize)> {
     if taken.len() + filled.len() > 6 {
         return None;
     }
-    let mut prizes: Vec<Option<Print>> = taken.iter().chain(filled).cloned().map(Some).collect();
+    let certain = |print: &Print| {
+        let Some(card) = cards.of_print(print) else { return true };
+        decklist
+            .iter()
+            .filter_map(|(p, _)| cards.of_print(p))
+            .filter(|c| c.name == card.name)
+            .all(|c| c.id == card.id)
+    };
+    let mut prizes: Vec<Option<Print>> = taken.iter().filter(|p| certain(p)).cloned().map(Some).collect();
+    let filled_from = prizes.len();
+    prizes.extend(filled.iter().cloned().map(Some));
     prizes.resize(6, None);
-    Some(prizes)
+    Some((prizes, filled_from))
 }
 
 /// Your prizes, asked first (`docs/live-import.md`, The prize question).
@@ -264,12 +286,13 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
     // Where the game stops with no extra prize filled in (a stop that has nothing to do with
     // prizes, like an unreadable line, doesn't rule a card out).
     let stop_line = |filled: &[Print], passes: &mut usize| -> Option<Option<usize>> {
-        let prizes = all_prizes(&taken, filled)?;
+        let (prizes, filled_from) = all_prizes(cards, &input.decklist, &taken, filled)?;
         let inp = Input {
             log: &read,
             cards,
             decklist: &input.decklist,
             prizes: &prizes,
+            filled_from,
             answers: &answers,
         };
         Some(match first_fit(&inp, &[], passes) {

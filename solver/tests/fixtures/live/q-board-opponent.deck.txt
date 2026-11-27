@@ -1,0 +1,11 @@
+Pokémon: 2
+4 Riolu MEG 76
+3 Mega Lucario ex MEG 77
+
+Trainer: 1
+4 Ultra Ball MEG 131
+
+Energy: 1
+49 Basic {F} Energy MEE 14
+
+Total Cards: 60
