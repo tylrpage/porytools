@@ -1,5 +1,6 @@
 // An import question (docs/live-import.md, Question screen): the banner that replaces the
 // toolbar, and the dialog for options that aren't cards on the board (a print).
+import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
 import type { Question } from '../game/types/Question'
 import CardFace from './CardFace.tsx'
@@ -86,11 +87,22 @@ export function OptionsDialog({
 }) {
   const v = useViewer()
   const { question: q, picked } = asking
+  const grid = useBalancedGrid<HTMLUListElement>(q.options.length)
   return (
-    <Dialog label={q.prompt} className="options" onClose={onHide}>
+    <Dialog
+      label={q.prompt}
+      className="options"
+      onClose={onHide}
+      closeText="Hide"
+      actions={
+        <button type="button" onClick={onReport}>
+          None of these: report a problem
+        </button>
+      }
+    >
       <h2>{q.prompt}</h2>
       <p className="muted small question-line">{q.text}</p>
-      <ul className="list-cards option-cards">
+      <ul ref={grid.ref} className="list-cards option-cards">
         {q.options.map((pick) => {
           const print = printOf(pick)
           const isPicked = picked === pick
@@ -99,7 +111,7 @@ export function OptionsDialog({
             ? `${cardName(v.db, print)} (${v.db.printLabel(print)})`
             : cardName(v.db, print)
           return (
-            <li key={String(pick)}>
+            <li key={String(pick)} style={grid.itemStyle}>
               <button
                 type="button"
                 className={isPicked ? 'option picked' : 'option'}
@@ -120,14 +132,6 @@ export function OptionsDialog({
           )
         })}
       </ul>
-      <div className="paste-actions">
-        <button type="button" onClick={onReport}>
-          None of these: report a problem
-        </button>
-        <button type="button" onClick={onHide}>
-          Hide
-        </button>
-      </div>
     </Dialog>
   )
 }

@@ -396,8 +396,9 @@ export function focusOf(a: Action, before: State, after: State): Focus {
       case 'reveal':
         for (const [id, print] of Object.entries(c.cards)) looked.set(Number(id), print)
         break
+      // A search's look at the whole deck isn't shown: the found cards are highlighted where
+      // they went (docs/ux-guidelines.md, Board views).
       case 'lookAtDeck':
-        for (const [print, count] of c.contents ?? []) seen.push({ id: null, print, count })
         break
       case 'switch': {
         add(c.bench)
@@ -420,5 +421,12 @@ export function focusOf(a: Action, before: State, after: State): Focus {
     .map(([id, print]) => ({ id, print, count: 1 }))
   // Those still on the table are highlighted there too.
   for (const s of stayed) if (zoneOf(after, s.id) !== 'deck') touched.add(s.id)
+  // Known cards put into a deck can't be highlighted there, so they're shown instead.
+  const isDeck = (zone: string) => zone.endsWith('deck')
+  for (const id of touched) {
+    const print = after.cards[id]?.card ?? before.cards[id]?.card
+    if (print && isDeck(zoneOf(after, id)) && !isDeck(zoneOf(before, id)))
+      seen.push({ id, print, count: 1 })
+  }
   return { touched, decks, seen: [...stayed, ...seen] }
 }

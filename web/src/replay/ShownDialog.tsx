@@ -9,22 +9,30 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
   if (shown.kind === 'closeUp') {
     const name = cardName(db, shown.print)
     return (
-      <Dialog label={shown.print ? name : 'Unknown card'} className="closeup" onClose={onClose}>
-        <div className="closeup-card">
-          <CardFace db={db} print={shown.print} alt={name} />
-        </div>
-        {shown.print === null && <p className="muted">Unknown card</p>}
-        {shown.confirm && (
-          <div className="closeup-confirm">
-            {shown.confirm.confirmed ? (
-              <p className="picked-note">Your pick</p>
-            ) : (
-              <button type="button" className="primary" onClick={shown.confirm.onConfirm}>
-                {shown.confirm.label ?? 'Confirm'}
-              </button>
-            )}
+      <Dialog
+        label={shown.print ? name : 'Unknown card'}
+        className={shown.confirm ? 'closeup with-options' : 'closeup'}
+        onClose={onClose}
+      >
+        {/* With options, they go beside the card (below it where there's no room), as Live
+            lays out a selected card. */}
+        <div className="closeup-body">
+          <div className="closeup-card">
+            <CardFace db={db} print={shown.print} alt={name} />
           </div>
-        )}
+          {shown.print === null && <p className="muted">Unknown card</p>}
+          {shown.confirm && (
+            <div className="closeup-confirm">
+              {shown.confirm.confirmed ? (
+                <p className="picked-note">Your pick</p>
+              ) : (
+                <button type="button" className="primary" onClick={shown.confirm.onConfirm}>
+                  {shown.confirm.label ?? 'Confirm'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <Sections sections={shown.sections ?? []} />
       </Dialog>
     )

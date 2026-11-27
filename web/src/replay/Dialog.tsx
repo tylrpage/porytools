@@ -3,16 +3,24 @@ import { useEffect, useRef, type ReactNode } from 'react'
 /**
  * A modal dialog (native `<dialog>`): closes with its ✕ button, Escape, or a tap on the
  * backdrop. Dialogs opened from a dialog stack on top of it.
+ *
+ * Question dialogs pass `closeText` ("Hide": ✕ reads as skipping the question) and their
+ * `actions` (Report a problem, Back), which sit in a bar at the top with it, so they're in
+ * reach without scrolling past a long list of options.
  */
 export default function Dialog({
   label,
   className,
   onClose,
+  closeText,
+  actions,
   children,
 }: {
   label: string
   className?: string
   onClose: () => void
+  closeText?: string
+  actions?: ReactNode
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -50,9 +58,18 @@ export default function Dialog({
 
   return (
     <dialog ref={ref} className={className ? `dialog ${className}` : 'dialog'} aria-label={label}>
-      <button type="button" className="dialog-close" aria-label="Close" onClick={onClose}>
-        ✕
-      </button>
+      {closeText || actions ? (
+        <div className="dialog-bar">
+          {actions}
+          <button type="button" className="dialog-bar-close" onClick={onClose}>
+            {closeText ?? 'Close'}
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="dialog-close" aria-label="Close" onClick={onClose}>
+          ✕
+        </button>
+      )}
       {children}
     </dialog>
   )

@@ -1,6 +1,7 @@
 // The prize question (docs/live-import.md): your six prizes, the ones you took face up, the
 // rest face down until you fill them in. Optional: Next works at any time.
 import { useState } from 'react'
+import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { PrizeQuestion } from '../game/solver.ts'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
@@ -26,18 +27,35 @@ export default function PrizeDialog({
   const [choosing, setChoosing] = useState(false)
   const label = (print: string) => `${cardName(v.db, print)} (${v.db.printLabel(print)})`
   const unknown = 6 - question.taken.length - filled.length
+  const prizes = useBalancedGrid<HTMLUListElement>(6)
+  const options = useBalancedGrid<HTMLUListElement>(question.options.length)
 
   if (choosing)
     return (
-      <Dialog label="What was this prize?" className="options" onClose={onHide}>
+      <Dialog
+        label="What was this prize?"
+        className="options"
+        onClose={onHide}
+        closeText="Hide"
+        actions={
+          <>
+            <button type="button" onClick={() => setChoosing(false)}>
+              Back to your prizes
+            </button>
+            <button type="button" onClick={onReport}>
+              My card isn&apos;t here: report a problem
+            </button>
+          </>
+        }
+      >
         <h2>What was this prize?</h2>
         <p className="muted small">
           Cards the game still allows, with how many more of each could be among your unknown
           prizes.
         </p>
-        <ul className="list-cards option-cards">
+        <ul ref={options.ref} className="list-cards option-cards">
           {question.options.map(([print, count]) => (
-            <li key={print}>
+            <li key={print} style={options.itemStyle}>
               <button
                 type="button"
                 className="option"
@@ -66,27 +84,29 @@ export default function PrizeDialog({
             </li>
           ))}
         </ul>
-        <div className="paste-actions">
-          <button type="button" onClick={onReport}>
-            My card isn&apos;t here: report a problem
-          </button>
-          <button type="button" onClick={() => setChoosing(false)}>
-            Back to your prizes
-          </button>
-        </div>
       </Dialog>
     )
 
   return (
-    <Dialog label="Your prize cards" className="options" onClose={onHide}>
+    <Dialog
+      label="Your prize cards"
+      className="options"
+      onClose={onHide}
+      closeText="Hide"
+      actions={
+        <button type="button" onClick={onReport}>
+          Report a problem
+        </button>
+      }
+    >
       <h2>Your prize cards</h2>
       <p className="muted small">
-        Optional. Fill in any you know: it narrows later questions, and with all six known analysis
-        knows your whole deck. Leave the rest face down.
+        Optional. Fill in any you know: it narrows later questions and makes analysis more
+        accurate. Leave the rest face down.
       </p>
-      <ul className="list-cards option-cards prize-cards">
+      <ul ref={prizes.ref} className="list-cards option-cards prize-cards">
         {question.taken.map((print, i) => (
-          <li key={`t${i}`}>
+          <li key={`t${i}`} style={prizes.itemStyle}>
             <button
               type="button"
               className="option"
@@ -96,13 +116,13 @@ export default function PrizeDialog({
               <CardFace db={v.db} print={print} />
               <span className="list-name">
                 {cardName(v.db, print)}
-                <span className="muted"> · taken</span>
+                <span className="option-status">Taken</span>
               </span>
             </button>
           </li>
         ))}
         {filled.map((print, i) => (
-          <li key={`f${i}`}>
+          <li key={`f${i}`} style={prizes.itemStyle}>
             <button
               type="button"
               className="option picked"
@@ -125,13 +145,13 @@ export default function PrizeDialog({
               <CardFace db={v.db} print={print} />
               <span className="list-name">
                 {cardName(v.db, print)}
-                <span className="muted"> · filled in</span>
+                <span className="option-status">Filled in</span>
               </span>
             </button>
           </li>
         ))}
         {Array.from({ length: Math.max(0, unknown) }, (_, i) => (
-          <li key={`u${i}`}>
+          <li key={`u${i}`} style={prizes.itemStyle}>
             <button
               type="button"
               className="option"
@@ -145,11 +165,6 @@ export default function PrizeDialog({
           </li>
         ))}
       </ul>
-      <div className="paste-actions">
-        <button type="button" onClick={onHide}>
-          Hide
-        </button>
-      </div>
     </Dialog>
   )
 }

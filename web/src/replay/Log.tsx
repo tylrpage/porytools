@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName, partsText, type LogStep } from './steps.ts'
-import { FlagTag, Player, Text } from './Text.tsx'
+import { Player, Text } from './Text.tsx'
 
 export default function Log({
   steps,
@@ -92,7 +92,7 @@ export default function Log({
                     <Player player={s.actor} />:{' '}
                   </>
                 )}
-                <Text parts={s.text} /> <FlagTag flag={s.flag} />
+                <Text parts={s.text} />
               </span>
               {s.changes.length > 0 && (
                 <button
@@ -109,7 +109,7 @@ export default function Log({
                 <ul className="log-changes">
                   {s.changes.map((c, j) => (
                     <li key={j}>
-                      <Text parts={c.text} /> <FlagTag flag={c.flag} />
+                      <Text parts={c.text} />
                     </li>
                   ))}
                 </ul>

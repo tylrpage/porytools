@@ -174,30 +174,46 @@ fine for now (owner, 2026-11-25).
 
 ## Round 5 (2026-11-27, Chrome, the import flow)
 
-1. ☐ **Half-width window: the footer disclaimer sits inside the Game record zone.**
-2. ☐ **Placeholder text** in the "Your decklist" and Game record boxes.
-3. ☐ **Dropdown arrows hug the right edge** (site-wide): give the arrow room.
-4. ☐ **Remove "Open a log file" / "Open a record file".**
-5. ☐ **Prize cards in a 3×2 or 2×3 grid**, whichever fits the screen. Guideline: option
-   grids keep rows as equal as possible, with a short last row centred.
-6. ☐ **Prize wording:** "…it narrows later questions and makes analysis more accurate."
+1. ☑ **Half-width window: the footer disclaimer sits inside the Game record zone.** Cause: the
+   replay page is fixed to the window's height, so stacked zones overflowed under the
+   footer (reproduced at 700×900). With nothing open the page now grows past the window.
+   Also the dev-only sample names made the Sample dropdown wider than its zone; capped.
+2. ☑ **Placeholder text** in the "Your decklist" and Game record boxes. Guideline added.
+3. ☑ **Dropdown arrows hug the right edge** (site-wide): give the arrow room (padding is
+   the word: space inside the box). Our own arrow now, 0.55rem in from the edge, in the
+   muted colour (both themes). Guideline added.
+4. ☑ **Remove "Open a log file" / "Open a record file".**
+5. ☑ **Prize cards in a 3×2 or 2×3 grid**, whichever fits the screen. Guideline: option
+   grids keep rows as equal as possible, with a short last row centred. Done for every option
+   dialog (`useBalancedGrid`): picks the row count giving the biggest cards that fit the
+   window, then spreads the options evenly over those rows.
+6. ☑ **Prize wording:** "…it narrows later questions and makes analysis more accurate."
 7. ☐ **Prize options sorted by how likely each is to be prized**, ties broken by the odds
    page's card order (the same function, so changes there carry over).
 8. ☐ **Prize question last** (owner, 2026-11-27): after the other questions, so their answers
    and the whole log narrow and order its options, and the "which prize was it?" question
    goes away (you fill prizes knowing what you took). The board shows the whole game.
-9. ☐ **Choice dialogs: Report a problem / Back at the top**, not under a long list.
-10. ☐ **Close-up with Confirm: options to the right of the card** (as Live does with a
-    selected card); below it where there's no room.
-11. ☐ **"Taken", "Filled in" capitalised.** Guideline: labels start with a capital.
-12. ☐ **Hide replaces ✕ on question dialogs** (✕ reads as skipping).
-13. ☐ **Deck searches show the whole deck in the centre.** Never; show a card in the centre
+9. ☑ **Choice dialogs: Report a problem / Back at the top**, not under a long list. A bar
+   that stays at the top while the list scrolls. Guideline added.
+10. ☑ **Close-up with Confirm: options to the right of the card** (as Live does with a
+    selected card); below it where there's no room (under 36rem wide). Guideline added.
+11. ☑ **"Taken", "Filled in" capitalised.** Guideline: labels start with a capital. They
+    sit on their own line under the name now.
+12. ☑ **Hide replaces ✕ on question dialogs** (✕ reads as skipping). They did the same
+    thing; now one Hide in the top bar. Close-ups keep ✕.
+13. ☑ **Deck searches show the whole deck in the centre.** Never; show a card in the centre
     only when it can't be highlighted on the board (it went to the deck): Ultra Ball (to
-    hand) and Buddy-Buddy Poffin (to Bench) show nothing there.
-14. ☐ **Drop the "inferred" text from the UI.**
-15. ☐ **Bigger cards: player areas closer together**, a thinner middle; the caption may
-    overlap the Active cards a little, on an opaque background.
-16. ☐ **Don't prefill the Deck page's saved list into "Your decklist".**
+    hand) and Buddy-Buddy Poffin (to Bench) show nothing there. Cause: the search's
+    `lookAtDeck` (with contents once all prizes are known) went into the strip. Now it
+    never does, and known cards put into a deck do. Note: Night Stretcher puts its card
+    into the hand, so it's highlighted there; Super Rod-style cards (into the deck) show in
+    the centre. A whole hand shuffled in (your Judge) would show all of it. Guideline added.
+14. ☑ **Drop the "inferred" text from the UI.**
+15. ☑ **Bigger cards: player areas closer together**, a thinner middle; the caption may
+    overlap the Active cards a little, on an opaque background. The middle line takes no
+    height now: the areas are one gap apart, as at the board's edges, and the caption pill
+    (already opaque) sits over the join. The 2rem goes to the cards. Guideline added.
+16. ☑ **Don't prefill the Deck page's saved list into "Your decklist".**
 17. ☐ **The Lucario sample import freezes the page.** Run it off the main thread, show it's
     loading, profile and speed it up. Found: natively `import` takes 0.4s but
     `prize_question` 16.6s on that log.

@@ -1,10 +1,9 @@
 // The replay page with nothing open: a PTCG Live log (with your decklist) to import, or a
 // game record to open, side by side, each with its own sample (docs/live-import.md, The flow).
-import { useId, useState, type ChangeEvent } from 'react'
+import { useId, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
-import { loadSaved } from '../deck/useDeckText.ts'
 import { LIVE_SAMPLES, SAMPLES } from '../game/samples.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
@@ -38,7 +37,7 @@ function LiveZone({
   onOpen(session: Session): void
 }) {
   const [log, setLog] = useState('')
-  const [deck, setDeck] = useState(loadSaved)
+  const [deck, setDeck] = useState('')
   const [problems, setProblems] = useState<Problem[]>([])
   const id = useId()
 
@@ -78,7 +77,6 @@ function LiveZone({
             setProblems([])
           }}
         />
-        <FileButton label="Open a log file" accept=".txt,text/plain" onText={setLog} />
       </div>
       <p className="muted small">
         After a game, copy the log from PTCG Live and paste it here with the decklist you played.
@@ -99,6 +97,7 @@ function LiveZone({
       <textarea
         id={`${id}-deck`}
         className="decklist-input"
+        placeholder={'The decklist you played, as PTCG Live exports it\nPokémon: 12\n4 Dreepy TWM 128\n…'}
         value={deck}
         onChange={(e) => setDeck(e.target.value)}
         rows={8}
@@ -144,12 +143,12 @@ function RecordZone({ solver, onOpen }: { solver: Solver; onOpen(session: Sessio
             setProblem(null)
           }}
         />
-        <FileButton label="Open a record file" accept=".json,application/json" onText={setJson} />
       </div>
       <p className="muted small">A porytools game record (JSON), e.g. one you copied earlier.</p>
       <textarea
         className="decklist-input"
         aria-label="Game record"
+        placeholder={'{\n  "format": "porytools-game",\n  …\n}'}
         value={json}
         onChange={(e) => {
           setJson(e.target.value)
@@ -194,29 +193,6 @@ function SampleSelect<S extends { name: string }>({
         </option>
       ))}
     </select>
-  )
-}
-
-/** A button that reads a chosen file's text. */
-function FileButton({
-  label,
-  accept,
-  onText,
-}: {
-  label: string
-  accept: string
-  onText(text: string): void
-}) {
-  const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (file) void file.text().then(onText)
-  }
-  return (
-    <label className="file-button">
-      {label}
-      <input type="file" accept={accept} className="visually-hidden" onChange={onChange} />
-    </label>
   )
 }
 

@@ -1,6 +1,5 @@
 import CardName from '../components/CardName.tsx'
 import type { CardRef, Part } from '../game/replay.ts'
-import type { Flag } from '../game/types/Flag'
 import { useViewer } from './context.ts'
 
 /** A description, with card names in their owner's colour and the card on hover. */
@@ -20,24 +19,4 @@ function Ref({ card }: { card: CardRef }) {
 export function Player({ player }: { player: number }) {
   const { side, name } = useViewer()
   return <span className={`player player-${side(player)}`}>{name(player)}</span>
-}
-
-/** The `inferred` tag, explained on hover or tap. */
-export function FlagTag({ flag }: { flag?: Flag }) {
-  if (!flag) return null
-  const help = 'Not in the source: worked out from the rules or the card.'
-  return (
-    <span className="col-help flag-tag">
-      <button
-        type="button"
-        aria-label={`${flag}: ${help}`}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') e.currentTarget.blur()
-        }}
-      >
-        {flag}
-      </button>
-      <span role="tooltip">{help}</span>
-    </span>
-  )
 }

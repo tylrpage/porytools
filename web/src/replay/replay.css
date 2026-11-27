@@ -135,7 +135,9 @@
    bottom, 8.4 across. */
 .board {
   --label-h: 1rem;
-  --mid-h: 2rem;
+  /* The middle line takes no height: the areas are one gap apart, and the caption sits
+     over the Active cards' edges on its own opaque pill (owner, round 5). */
+  --mid-h: 0px;
   --cw: min(calc(100cqw / 8.4), calc((100cqh - 30px - 2 * var(--label-h) - var(--mid-h)) / 8.7));
   --ch: calc(var(--cw) * 337 / 245);
   --pad: calc(var(--cw) * 0.08);
@@ -583,8 +585,11 @@
   /* The Stadium's width: one card, or two for a Legendary Stadium. */
   --stadium-span: var(--stadium-w);
   position: relative;
+  z-index: 3;
   flex: none;
   height: var(--mid-h);
+  /* The board's gap either side of it adds up to one gap, as round the edges. */
+  margin-block: calc(var(--pad) / -2);
   display: flex;
   align-items: center;
   gap: calc(var(--cw) * 0.3);
@@ -1079,20 +1084,6 @@
   font-size: 0.82rem;
 }
 
-.flag-tag button {
-  padding: 0 0.4em;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  font-size: 0.7rem;
-  text-decoration: none;
-  vertical-align: 0.1em;
-}
-
-.flag-tag [role='tooltip'] {
-  font-size: 0.8rem;
-}
-
 /* Dialogs */
 
 .dialog {
@@ -1233,6 +1224,10 @@
   font-size: 0.9rem;
 }
 
+.zone-head select {
+  max-width: 100%;
+}
+
 .zone-head h2 {
   margin: 0 auto 0 0;
   font-size: 1.1rem;
@@ -1246,25 +1241,6 @@
 .zone-actions {
   display: flex;
   justify-content: flex-end;
-}
-
-/* A file input dressed as a button; the input itself is visually hidden inside it. */
-.file-button {
-  line-height: normal;
-  padding: 0.2rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 0.375rem;
-  background: var(--surface);
-  cursor: pointer;
-}
-
-.file-button:hover {
-  border-color: var(--accent);
-}
-
-.file-button:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 .question-banner {
@@ -1382,4 +1358,84 @@
 
 .option-cards .option:disabled {
   cursor: default;
+}
+
+/* A question dialog's top bar: its actions (Back, Report a problem) and Hide, kept in reach
+   above a long list of options. */
+.dialog-bar {
+  position: sticky;
+  top: -1rem;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: -1rem -1rem 0.5rem;
+  padding: 0.75rem 1rem 0.5rem;
+  background: var(--surface);
+}
+
+.dialog-bar-close {
+  margin-left: auto;
+}
+
+.dialog-bar ~ h2 {
+  margin-right: 0;
+}
+
+/* Option grids: rows as equal as possible, the last row centred (useBalancedGrid sets the
+   item width; 8rem until it has measured). */
+.list-cards.option-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.option-cards > li {
+  flex: none;
+  width: 8rem;
+}
+
+.option-status {
+  display: block;
+  color: var(--muted);
+}
+
+/* A close-up with options: they sit beside the card, or below it on a narrow screen. */
+.closeup.with-options {
+  max-width: min(44rem, calc(100vw - 2rem));
+}
+
+.closeup.with-options .closeup-body {
+  clear: both;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.closeup.with-options .closeup-card {
+  width: min(22rem, calc(100vw - 17rem), calc((100dvh - 5rem) * 245 / 337));
+  margin: 0;
+}
+
+.closeup.with-options .closeup-confirm {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+@media (max-width: 36rem) {
+  .closeup.with-options .closeup-body {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .closeup.with-options .closeup-card {
+    width: min(22rem, calc(100vw - 5rem), calc((100dvh - 9rem) * 245 / 337));
+  }
+}
+
+.option-cards .list-name {
+  text-align: center;
 }

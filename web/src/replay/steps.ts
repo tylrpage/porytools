@@ -13,18 +13,16 @@ import {
   type Part,
 } from '../game/replay.ts'
 import type { GameRecord, State } from '../game/solver.ts'
-import type { Flag } from '../game/types/Flag'
 
-export interface Flagged {
+export interface Described {
   text: Part[]
-  flag?: Flag
 }
 
-export interface LogStep extends Flagged {
+export interface LogStep extends Described {
   node: number
   /** The player who acted, if the action has one. */
   actor: number | null
-  changes: Flagged[]
+  changes: Described[]
   /** The card for the thumbnail. */
   main: CardRef | null
   /** Global turn number after the action (0: setup). */
@@ -89,10 +87,8 @@ export function buildSteps(
       // These sentences name the player themselves.
       actor: 'player' in action && action.type !== 'chooseFirst' ? action.player : null,
       text: d.action(action),
-      flag: action.flag,
       changes: action.changes.map((c) => ({
         text: d.change(c),
-        flag: c.flag,
       })),
       main: d.mainCard(action),
       turn: after.turn,

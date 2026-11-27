@@ -45,8 +45,8 @@ with none of Live's art, mat, badge shapes or colours.
     markers. Every condition also has a text label (rotation alone isn't accessible).
 - **Bench:** one row that shrinks its cards to fit up to 8 (Area Zero Underdepths).
 - **Stadium:** a slot two cards wide, since a Legendary Stadium is 2 cards side by side.
-  Centred on the middle line, which is only one caption line high, so it reaches into both
-  areas. Horizontal view: a full card wide, half a card in from the left, with both prize
+  Centred on the middle line, which takes no height (the areas are one gap apart and the
+  caption's opaque pill sits over the Active cards' edges), so it reaches into both areas. Horizontal view: a full card wide, half a card in from the left, with both prize
   stacks starting clear of it. Vertical view: three quarters of a card, just right of the
   prize column.
 - **Prizes:** a stack straight down the left side with a count; face up where known
@@ -74,9 +74,11 @@ with none of Live's art, mat, badge shapes or colours.
   caption of the action sits over the Stadium line (like Live's banner). Results show where
   cards ended up: Poké Pad highlighted in the discard and the found card in the hand; a
   Stadium in its slot; a Tool on its Pokémon. Cards only looked at or revealed, that don't
-  move (Pokégear 3.0's look, a search that finds nothing, a card revealed from hand, an
-  opponent's hand revealed), appear as a small strip of cards in the caption, with any
-  that stay on the board highlighted. Not for revealing the starting Pokémon: they're
+  move (Pokégear 3.0's look, a card revealed from hand, an opponent's hand revealed), and
+  known cards put into a deck (where they can't be highlighted), appear as a small strip of
+  cards in the caption, with any that stay on the board highlighted. A search's look at the
+  whole deck is never shown: the found cards are highlighted where they went (Ultra Ball:
+  the hand; Buddy-Buddy Poffin: the Bench). Not for revealing the starting Pokémon: they're
   face up on the board already. No animation in this pass.
 - **Being played:** a played card enters and leaves the pending zone inside one action, so
   there's no display for it. Fallback: if a record ever leaves cards there between
@@ -92,8 +94,8 @@ with none of Live's art, mat, badge shapes or colours.
   sentence with player and card names in each player's colour (theme-derived, both
   modes). The action's changes are behind a chevron, opened automatically on the current
   action. Card names keep their hover preview; thumbnails open the close-up.
-- `inferred` actions and changes get a small tag, explained in a tooltip. Nothing on the
-  board for them. (`guessed` existed until M3.5; records no longer hold guesses.)
+- `inferred` stays in the record but isn't shown (owner, 2026-11-27). (`guessed` existed
+  until M3.5; records no longer hold guesses.)
 - Branch switches ("↳ branch label", "Back to the main line") stay in the log.
 - UI text says "action", never "event".
 

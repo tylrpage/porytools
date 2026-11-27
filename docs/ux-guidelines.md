@@ -112,6 +112,18 @@ with the reason.
   import step has **Report a problem** in the banner, and option lists have "None of these:
   report a problem", since a missing option is the moment you notice a bug. The site
   never lets you override its options instead; a wrong option list is a bug to report.
+- **The centre shows a card only when the board can't.** A card the action moved is
+  highlighted where it went (Ultra Ball's find in the hand, Poffin's on the Bench); only
+  cards that can't be highlighted (put into a deck, looked at and put back) go in the
+  caption's strip. Never the whole deck a search looked through.
+- **The caption sits on an opaque pill** over the meeting of the two areas, so it can
+  overlap the Active cards' edges and the areas stay one gap apart, giving cards the height.
+- **Choice dialogs keep their actions at the top** (Report a problem, Back, and **Hide**),
+  so they're in reach without scrolling past the options. Question dialogs close with a
+  "Hide" button, never ✕: ✕ reads as skipping the question, while it only hides it to look
+  at the board.
+- **A close-up with options puts them beside the card** (Confirm, Make unknown), as Live
+  lays out a selected card; below it only where there's no room (narrow phones).
 - **Large tinted areas use opaque colours** (the tint mixed with the colour beneath), not
   transparency: Chrome can draw low-alpha backgrounds as faint uneven tiles.
 
@@ -120,6 +132,16 @@ with the reason.
 - **Buttons are the same height as dropdowns and text boxes** (same vertical padding and
   border, and `line-height: normal`, which Firefox forces on dropdowns and text boxes), so a
   row of controls lines up instead of looking ragged.
+- **Grids of options keep rows as equal as possible, with a short last row centred**
+  (`useBalancedGrid`): 7 options go 4 + 3, never 5 + 2, and six prizes go 3×2 or 2×3,
+  whichever gives the bigger cards on that screen. A ragged last row hanging off the left
+  looks unfinished.
+- **Labels start with a capital letter**, including short status labels under a card
+  ("Taken", "Filled in", "Unknown"). Running text after a "·" is still a label.
+- **Dropdowns have room round their arrow:** our own arrow, inset from the right edge as far
+  as the text is from the left (Chrome's native one sits nearly on the edge).
+- **Text boxes show an example of what goes in them** as placeholder text (a decklist's
+  first lines, the start of a log or record), so an empty box says what it wants.
 - **One filled accent button per task, for the action it's waiting on** (`button.primary`:
   Import, Open, Confirm, Next once it can be pressed). Everything else stays a plain button,
   so the next step stands out.

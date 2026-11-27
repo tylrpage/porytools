@@ -45,7 +45,7 @@ import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.ts'
-import { FlagTag, Player, Text } from '../replay/Text.tsx'
+import { Player, Text } from '../replay/Text.tsx'
 import Timeline from '../replay/Timeline.tsx'
 import { useLatest, useWide } from '../replay/hooks.ts'
 import '../replay/replay.css'
@@ -810,7 +810,7 @@ function Caption({ step }: { step: LogStep | null }) {
             <Player player={step.actor} />:{' '}
           </>
         )}
-        <Text parts={step.text} /> <FlagTag flag={step.flag} />
+        <Text parts={step.text} />
       </p>
       {step.focus.seen.length > 0 && (
         <ul className="seen-strip" aria-label="Looked at or revealed">

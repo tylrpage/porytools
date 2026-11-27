@@ -31,12 +31,11 @@ Settle, Session).
    decklist" box, Import) and **Game record** (a record box, Open). Each zone has its own
    samples in a **Sample** dropdown, which fill its boxes: on the Live log side each sample
    fills both the log and its decklist; the record side has the hand-written sample records.
-   Each zone also opens a file.
 2. **Detection.** Each zone checks what was pasted: a record in the log box ("This is a game
    record: paste it under Game record."), a log in the record box (the same, the other way),
    and anything else ("This doesn't look like a PTCG Live log." / "Not a game record").
-3. **Decklist.** A "Your decklist" box, prefilled from the Deck page's saved list
-   (`web/src/deck/useDeckText.ts`). The log is checked against it first: every card you were
+3. **Decklist.** A "Your decklist" box, empty (not the Deck page's saved list, which may
+   not be the list you played; owner, 2026-11-27). The log is checked against it first: every card you were
    seen with must fit the list's counts, else the import stops with e.g. "Your log shows 3
    Rabsca but your list has 2".
 4. **Questions** (below), starting with your prizes. Skipped if there are none.
@@ -66,9 +65,11 @@ for now. Later: several saved sessions to switch between.
   label. Tapping one opens its close-up, which has **Confirm** (only for options; the
   close-up will gain more later). Other cards open their close-up as usual.
 - **Anything else** (a print, a prize): a large dialog (nearly full-screen on phones) with
-  the options as card images. "Hide" closes it to look at the board; the banner's "Show
-  options" brings it back with the selection kept. Tapping an option opens its close-up with
-  Confirm, as on the board.
+  the options as card images in a balanced grid. Its top bar holds its actions (Report a
+  problem, Back) and **Hide** (not ✕, which reads as skipping), which closes it to look at
+  the board; the banner's "Show options" brings it back with the selection kept. Tapping an
+  option opens its close-up with Confirm beside the card (below it on a narrow screen), as
+  on the board.
 - Confirming a different option replaces the pick. **Next** is disabled until something is
   confirmed, then drawn strongly highlighted. On the last question it's "Finish".
 - **Back** returns to earlier questions. Changing an answer re-runs inference; later
