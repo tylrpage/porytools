@@ -147,8 +147,9 @@ note, as CLAUDE.md requires for unmodeled cards.
 Reporting a bug is always one tap away during an import (owner, 2026-11-26): **Report a
 problem** sits in the question banner on every step, in the finished import's toolbar and
 in the stop note, and the choice lists have "None of these" / "My card isn't here". It
-opens a dialog: a "What went wrong?" box, **Copy bug report** and **Open a GitHub issue**.
-The report is Markdown ready to paste into an issue: your note, where you were (the prize
+opens a dialog: a "What went wrong?" box and **Copy bug report**. For now users send the
+copied report to the owner directly (no GitHub issue link, owner 2026-11-26). The report is
+Markdown: your note, where you were (the prize
 question, question N with its line, or finished), the site version (commit), the line where
 the import stopped and why, your decklist, prizes filled in, answers so far, and the Live
 log with both usernames replaced. A built-in feedback feature replaces it later.

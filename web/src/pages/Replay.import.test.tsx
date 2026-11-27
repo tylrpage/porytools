@@ -57,7 +57,7 @@ describe('Live log import', () => {
     fireEvent.click(within(banner).getByRole('button', { name: 'Report a problem' }))
     const report = screen.getByRole('dialog', { name: 'Report a problem' })
     expect(within(report).getByRole('button', { name: 'Copy bug report' })).toBeInTheDocument()
-    expect(within(report).getByRole('link', { name: 'Open a GitHub issue' })).toBeInTheDocument()
+    expect(within(report).queryByRole('link')).toBeNull()
     fireEvent.click(within(report).getByRole('button', { name: 'Close' }))
 
     fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))

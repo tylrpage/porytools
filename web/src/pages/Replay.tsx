@@ -403,10 +403,8 @@ function ImportSession({
   )
 }
 
-const ISSUES_URL = 'https://github.com/tylrpage/porytools/issues/new'
-
-/** Report a problem: what went wrong in your words, then a bug report to copy into a
- *  GitHub issue. Reachable from every import step (docs/live-import.md). */
+/** Report a problem: what went wrong in your words, then a bug report to copy and send to
+ *  the site owner. Reachable from every import step (docs/live-import.md). */
 function ReportDialog({ text, onClose }: { text(note: string): string; onClose(): void }) {
   const [note, setNote] = useState('')
   return (
@@ -415,7 +413,7 @@ function ReportDialog({ text, onClose }: { text(note: string): string; onClose()
       <p className="muted small">
         Say what went wrong (e.g. &ldquo;my prize was Switch, but it isn&apos;t offered&rdquo;). The
         report adds your log with both usernames replaced, your decklist, your answers so far and
-        the site version. Copy it, then paste it into a new GitHub issue.
+        the site version. Copy it and send it to the site owner.
       </p>
       <textarea
         className="decklist-input"
@@ -427,15 +425,12 @@ function ReportDialog({ text, onClose }: { text(note: string): string; onClose()
       />
       <div className="paste-actions">
         <CopyButton label="Copy bug report" text={() => text(note)} />
-        <a className="button-link" href={ISSUES_URL} target="_blank" rel="noreferrer">
-          Open a GitHub issue
-        </a>
       </div>
     </Dialog>
   )
 }
 
-/** Markdown for a GitHub issue. */
+/** The bug report, as Markdown. */
 function bugReportText(
   session: ImportState,
   result: ImportResult,

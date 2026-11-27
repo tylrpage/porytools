@@ -166,7 +166,7 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   - ☑ The prize question first: six cards (taken face up), fill in from the options, Make
     unknown, skippable
   - ☑ Report a problem everywhere in an import (banner, finished toolbar, stop note, "None
-    of these" in option lists): note + Copy bug report + Open a GitHub issue
+    of these" in option lists): note + Copy bug report, sent to the owner (no GitHub issue link)
   - ☐ "From the log" prizes proven without being taken
   - ☐ Board picks tried on a real log (the sample's questions are both prints)
 - ☐ **[owner]** Review the import flow
