@@ -171,3 +171,38 @@ fine for now (owner, 2026-11-25).
    a full stack's spacing (six), so the stack grows as prizes are set out and loses its far
    end ("top" card) as they're taken. Measured at 440×956: opponent on 4 prizes, stack
    282–391px (was 254–391 with 6), still starting by the middle line.
+
+## Round 5 (2026-11-27, Chrome, the import flow)
+
+1. ☐ **Half-width window: the footer disclaimer sits inside the Game record zone.**
+2. ☐ **Placeholder text** in the "Your decklist" and Game record boxes.
+3. ☐ **Dropdown arrows hug the right edge** (site-wide): give the arrow room.
+4. ☐ **Remove "Open a log file" / "Open a record file".**
+5. ☐ **Prize cards in a 3×2 or 2×3 grid**, whichever fits the screen. Guideline: option
+   grids keep rows as equal as possible, with a short last row centred.
+6. ☐ **Prize wording:** "…it narrows later questions and makes analysis more accurate."
+7. ☐ **Prize options sorted by how likely each is to be prized**, ties broken by the odds
+   page's card order (the same function, so changes there carry over).
+8. ☐ **Prize question last** (owner, 2026-11-27): after the other questions, so their answers
+   and the whole log narrow and order its options, and the "which prize was it?" question
+   goes away (you fill prizes knowing what you took). The board shows the whole game.
+9. ☐ **Choice dialogs: Report a problem / Back at the top**, not under a long list.
+10. ☐ **Close-up with Confirm: options to the right of the card** (as Live does with a
+    selected card); below it where there's no room.
+11. ☐ **"Taken", "Filled in" capitalised.** Guideline: labels start with a capital.
+12. ☐ **Hide replaces ✕ on question dialogs** (✕ reads as skipping).
+13. ☐ **Deck searches show the whole deck in the centre.** Never; show a card in the centre
+    only when it can't be highlighted on the board (it went to the deck): Ultra Ball (to
+    hand) and Buddy-Buddy Poffin (to Bench) show nothing there.
+14. ☐ **Drop the "inferred" text from the UI.**
+15. ☐ **Bigger cards: player areas closer together**, a thinner middle; the caption may
+    overlap the Active cards a little, on an opaque background.
+16. ☐ **Don't prefill the Deck page's saved list into "Your decklist".**
+17. ☐ **The Lucario sample import freezes the page.** Run it off the main thread, show it's
+    loading, profile and speed it up. Found: natively `import` takes 0.4s but
+    `prize_question` 16.6s on that log.
+18. ☐ **Repeated "Which Charcadet was it?"** (4 questions × 5 prints on the Lucario log):
+    ask once up front which prints the opponent played, which settles most of them. Decided
+    (owner, 2026-11-27): once per name with several prints, "Which Charcadet prints did the
+    opponent play?" (one or more). One pick settles every copy; with several, per-copy
+    questions remain only where the log can't tell, offering just the picked prints.
