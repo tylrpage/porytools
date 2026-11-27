@@ -131,6 +131,7 @@ pub fn run(input: &Input, decisions: &[usize]) -> Run {
         prizes_set: false,
         consumed: BTreeSet::new(),
         effect: None,
+        healed: None,
         used: BTreeSet::new(),
         taken: Vec::new(),
     };
@@ -192,6 +193,9 @@ struct Builder<'a> {
     consumed: BTreeSet<usize>,
     /// The card (and Ability or attack) whose effect the current sub-entries belong to.
     effect: Option<(Card, Option<String>)>,
+    /// The Pokémon the current effect healed: where its "moved … to their hand" cards come
+    /// from (Wally's Compassion).
+    healed: Option<Id>,
     used: BTreeSet<String>,
     taken: Vec<Print>,
 }
@@ -241,6 +245,7 @@ impl<'a> Builder<'a> {
         begin_action(&mut self.state, self.actions.len(), &action)
             .map_err(|e| Failure::Contradiction(e.message))?;
         self.cur = Some(action);
+        self.healed = None;
         Ok(())
     }
 
@@ -1375,6 +1380,20 @@ impl<'a> Builder<'a> {
                 if names.len() as u32 != *count {
                     return Err(Failure::Hard("discarded cards the log doesn't name".into()));
                 }
+                // A look at the top discards the cards it didn't take (Explorer's Guidance).
+                let fetch = self
+                    .effect
+                    .as_ref()
+                    .map(|(c, part)| table::fetch(c, part.as_deref()));
+                if fetch == Some(Fetch::Search { whole_deck: false }) {
+                    let cards = self.new_cards(*who, &names, *count)?;
+                    return self.change(ChangeKind::FromDeck {
+                        player: *who,
+                        cards,
+                        to: to(Zone::Discard),
+                        seen: None,
+                    });
+                }
                 for name in names {
                     let (id, print) = self.hand_pick(*who, &name, format!("Which {name} was discarded?"))?;
                     self.reveal(id, print)?;
@@ -1413,19 +1432,55 @@ impl<'a> Builder<'a> {
                 })?;
                 self.change(ChangeKind::Shuffle { player: *who })
             }
-            SubEvent::MovedToHand { who, owner, card } => {
-                let discard = self.state.players[*owner as usize].discard.clone();
-                let ids: Vec<Id> = discard
-                    .into_iter()
-                    .filter(|&id| self.name_of(id) == Some(card.as_str()))
-                    .collect();
-                if ids.is_empty() {
-                    return contra(format!("no {card} in the discard pile"));
+            SubEvent::MovedToHand {
+                who,
+                owner,
+                card,
+                count,
+            } => {
+                let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
+                if names.len() as u32 != *count {
+                    return Err(Failure::Hard("the list doesn't match the number of cards".into()));
                 }
-                let id = self.choose_instance(ids, format!("Which {card} went back to the hand?"));
-                self.change(ChangeKind::Move {
-                    cards: vec![id],
-                    to: hand(*who),
+                for name in names {
+                    let attached = self
+                        .healed
+                        .and_then(|h| self.pokemon_of(h))
+                        .map(|pk| pk.attached.clone())
+                        .unwrap_or_default();
+                    let from = if attached.is_empty() {
+                        self.state.players[*owner as usize].discard.clone()
+                    } else {
+                        attached
+                    };
+                    let ids: Vec<Id> = from
+                        .into_iter()
+                        .filter(|&id| self.name_of(id) == Some(name.as_str()))
+                        .collect();
+                    if ids.is_empty() {
+                        return contra(match self.healed {
+                            Some(_) => format!("no {name} attached to the healed Pokémon"),
+                            None => format!("no {name} in the discard pile"),
+                        });
+                    }
+                    let id = self.choose_instance(ids, format!("Which {name} went back to the hand?"));
+                    self.change(ChangeKind::Move {
+                        cards: vec![id],
+                        to: hand(*who),
+                    })?;
+                }
+                Ok(())
+            }
+            SubEvent::Healed {
+                owner,
+                pokemon,
+                amount,
+            } => {
+                let id = self.pick_pokemon(*owner, pokemon, None, format!("Which {pokemon} was healed?"))?;
+                self.healed = Some(id);
+                self.change(ChangeKind::Heal {
+                    pokemon: id,
+                    amount: *amount,
                 })
             }
             SubEvent::SwitchedWith {

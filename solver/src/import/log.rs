@@ -159,10 +159,13 @@ pub enum SubEvent {
         card: Option<String>,
         count: u32,
     },
+    /// "- Player moved Player's Basic Fire Energy to their hand." (`card`), or "moved
+    /// Player's 2 cards to their hand." (`count`, the list follows).
     MovedToHand {
         who: Player,
         owner: Player,
-        card: String,
+        card: Option<String>,
+        count: u32,
     },
     SwitchedWith {
         owner: Player,
@@ -177,6 +180,12 @@ pub enum SubEvent {
     Recovered {
         owner: Player,
         pokemon: String,
+    },
+    /// "- Player's Mega Lucario ex healed 110 damage."
+    Healed {
+        owner: Player,
+        pokemon: String,
+        amount: u32,
     },
     DamageBreakdown,
     CardsDiscardedFrom {
@@ -608,10 +617,19 @@ impl Reader<'_> {
             .or_else(|| t.split_once(" was discarded from "))
         {
             let (owner, pokemon) = self.owned(rest.strip_suffix('.')?)?;
-            return Some(SubEvent::CardsDiscardedFrom {
-                count: count_of(n, "card")?,
-                owner,
-                pokemon,
+            return Some(match count_of(n, "card") {
+                Some(count) => SubEvent::CardsDiscardedFrom {
+                    count,
+                    owner,
+                    pokemon,
+                },
+                // "- Basic Fighting Energy was discarded from Opponent's Moltres." (a
+                // Retreat Cost).
+                None => SubEvent::Discarded {
+                    who: owner,
+                    card: Some(n.into()),
+                    count: 1,
+                },
             });
         }
         if let Some((who, rest)) = self.who(t, false) {
@@ -631,6 +649,13 @@ impl Reader<'_> {
                 return Some(SubEvent::Recovered {
                     owner,
                     pokemon: pokemon.into(),
+                });
+            }
+            if let Some((pokemon, amount)) = rest.split_once(" healed ") {
+                return Some(SubEvent::Healed {
+                    owner,
+                    pokemon: pokemon.into(),
+                    amount: number(amount.strip_suffix(" damage.")?)?,
                 });
             }
             if let Some((pokemon, cond)) = rest.split_once(" is now ") {
@@ -709,7 +734,20 @@ impl Reader<'_> {
         if let Some(r) = rest.strip_prefix("moved ") {
             let r = r.strip_suffix(" to their hand.")?;
             let (owner, card) = self.owned(r)?;
-            return Some(SubEvent::MovedToHand { who, owner, card });
+            return Some(match count_of(&card, "card") {
+                Some(count) => SubEvent::MovedToHand {
+                    who,
+                    owner,
+                    card: None,
+                    count,
+                },
+                None => SubEvent::MovedToHand {
+                    who,
+                    owner,
+                    card: Some(card),
+                    count: 1,
+                },
+            });
         }
         None
     }

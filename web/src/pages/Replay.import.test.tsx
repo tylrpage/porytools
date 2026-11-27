@@ -30,11 +30,18 @@ const renderReplay = () =>
     </MemoryRouter>,
   )
 
+/** Loads a sample from a zone's Sample dropdown. */
+const pickSample = (zone: HTMLElement, name: RegExp) => {
+  const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
+  const option = within(select).getByRole('option', { name }) as HTMLOptionElement
+  fireEvent.change(select, { target: { value: option.value } })
+}
+
 describe('Live log import', () => {
   it('imports the sample as played: only the prize question, then the record', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
-    fireEvent.click(within(live).getByRole('button', { name: 'Sample' }))
+    pickSample(live, /Festival Lead/)
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
 
     // The prize question: five taken face up, one unknown to fill in.
@@ -65,10 +72,23 @@ describe('Live log import', () => {
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
 
+  it('loads each Live sample from the dropdown', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    const value = (label: string) =>
+      (within(live).getByLabelText(label) as HTMLTextAreaElement).value
+    pickSample(live, /Mega Lucario/)
+    expect(value('PTCG Live log')).toMatch(/Mega Lucario ex used Mega Brave/)
+    expect(value('Your decklist')).toMatch(/Mega Lucario ex MEG 77/)
+    expect(within(live).getByRole('combobox', { name: 'Sample' })).toHaveValue('')
+    pickSample(live, /Festival Lead/)
+    expect(value('Your decklist')).toMatch(/Grookey TWM 14/)
+  })
+
   it('asks each question, then opens the record', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })
-    fireEvent.click(within(live).getByRole('button', { name: 'Sample' }))
+    pickSample(live, /Festival Lead/)
     const value = (label: string) =>
       (within(live).getByLabelText(label) as HTMLTextAreaElement).value
     expect(value('PTCG Live log')).toMatch(/^Setup/)

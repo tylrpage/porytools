@@ -1,0 +1,316 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Air Balloon, Meowth ex, Lillie's Determination, Basic Fighting Energy, Fighting Gong, Solrock, Gravity Mountain
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Solrock to the Active Spot.
+Opponent played Moltres to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Poké Pad.
+- Opponent drew Solrock.
+- Opponent shuffled their deck.
+Opponent played Lunatone to the Bench.
+Opponent played Solrock to the Bench.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Lunatone, Mist Energy
+- Opponent drew Meowth ex.
+- Opponent shuffled their deck.
+Opponent played Meowth ex to the Bench.
+Opponent's Meowth ex used Last-Ditch Catch.
+- Opponent drew Carmine.
+- Opponent shuffled their deck.
+Opponent played Carmine.
+- Opponent discarded 2 cards.
+   • Boss's Orders, Basic Fire Energy
+- Opponent drew 5 cards.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Poké Pad.
+- Opponent drew Charcadet.
+- Opponent shuffled their deck.
+Opponent played Charcadet to the Bench.
+Opponent played Charcadet to the Bench.
+Opponent attached Basic Fighting Energy to Moltres in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Lunatone.
+Player played Lunatone to the Bench.
+Player attached Basic Fighting Energy to Solrock in the Active Spot.
+Player played Lillie's Determination.
+- Player shuffled 4 cards into their deck.
+   • Air Balloon, Meowth ex, Fighting Gong, Gravity Mountain
+- Player drew 8 cards.
+   • Ultra Ball, Mega Lucario ex, Ultra Ball, Meowth ex, Boss's Orders, Hariyama, Basic Fighting Energy, Premium Power Pro
+Player's Lunatone used Lunar Cycle.
+- Player discarded Basic Fighting Energy.
+- Player drew 3 cards.
+   • Basic Fighting Energy, Solrock, Boss's Orders
+Player played Ultra Ball.
+- Player discarded 2 cards.
+   • Solrock, Basic Fighting Energy
+- Player drew Riolu.
+- Player shuffled their deck.
+Player played Riolu to the Bench.
+Player's Solrock used Cosmic Beam on Opponent’s Moltres for 70 damage.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Charcadet to Ceruledge ex on the Bench.
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent retreated Moltres to the Bench.
+- Basic Fighting Energy was discarded from Opponent's Moltres.
+Opponent's Ceruledge ex is now in the Active Spot.
+Opponent attached Basic Fire Energy to Ceruledge ex in the Active Spot.
+Opponent played Boss's Orders.
+- Player's Riolu was switched with Player's Solrock to become the Active Pokémon.
+Player's Riolu is now in the Active Spot.
+Opponent's Ceruledge ex used Abyssal Flames on Player’s Riolu for 130 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 5 attached Energy: 100 damage
+   • Total damage: 130 damage
+
+Player's Riolu was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Solrock is now in the Active Spot.
+
+Player's Turn
+Player drew Lunatone.
+Player played Meowth ex to the Bench.
+Player's Meowth ex used Last-Ditch Catch.
+- Player drew Lillie's Determination.
+- Player shuffled their deck.
+Player played Ultra Ball.
+- Player discarded 2 cards.
+   • Premium Power Pro, Lunatone
+- Player drew Riolu.
+- Player shuffled their deck.
+Player played Riolu to the Bench.
+Player played Lillie's Determination.
+- Player shuffled 4 cards into their deck.
+   • Mega Lucario ex, Boss's Orders, Hariyama, Boss's Orders
+- Player drew 8 cards.
+   • Air Balloon, Lillie's Determination, Basic Fighting Energy, Gravity Mountain, Solrock, Basic Fighting Energy, Boss's Orders, Wally's Compassion
+Player's Lunatone used Lunar Cycle.
+- Player discarded Basic Fighting Energy.
+- Player drew 3 cards.
+   • Poké Pad, Mega Lucario ex, Judge
+Player played Poké Pad.
+- Player drew Makuhita.
+- Player shuffled their deck.
+Player played Makuhita to the Bench.
+Player attached Basic Fighting Energy to Riolu on the Bench.
+Player's Solrock used Cosmic Beam on Opponent’s Ceruledge ex for 70 damage.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Basic Fighting Energy, Basic Fire Energy
+- Opponent drew Ceruledge ex.
+- Opponent shuffled their deck.
+Opponent evolved Charcadet to Ceruledge ex on the Bench.
+Opponent's Ceruledge ex used Abyssal Flames on Player’s Solrock for 190 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 8 attached Energy: 160 damage
+   • Total damage: 190 damage
+
+Player's Solrock was Knocked Out!
+Basic Fighting Energy was discarded from Player's Solrock.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Riolu is now in the Active Spot.
+
+Player's Turn
+Player drew Makuhita.
+Player evolved Riolu to Mega Lucario ex in the Active Spot.
+Player played Solrock to the Bench.
+Player played Gravity Mountain to the Stadium spot.
+Player attached Air Balloon to Mega Lucario ex in the Active Spot.
+Player played Lillie's Determination.
+- Player shuffled 4 cards into their deck.
+   • Boss's Orders, Wally's Compassion, Judge, Makuhita
+- Player drew 8 cards.
+   • Premium Power Pro, Lillie's Determination, Gravity Mountain, Ultra Ball, Unfair Stamp, Basic Fighting Energy, Boss's Orders, Gravity Mountain
+Player attached Basic Fighting Energy to Mega Lucario ex in the Active Spot.
+Player played Unfair Stamp.
+- Player shuffled 6 cards into their deck.
+   • Premium Power Pro, Lillie's Determination, Gravity Mountain, Ultra Ball, Boss's Orders, Gravity Mountain
+- Opponent shuffled 6 cards into their deck.
+- Player drew 5 cards.
+   • Makuhita, Fighting Gong, Basic Fighting Energy, Hariyama, Fighting Gong
+- Opponent drew 2 cards.
+Player played Fighting Gong.
+- Player drew Basic Fighting Energy.
+- Player shuffled their deck.
+Player played Fighting Gong.
+- Player shuffled their deck.
+Player's Lunatone used Lunar Cycle.
+- Player discarded Basic Fighting Energy.
+- Player drew 3 cards.
+   • Air Balloon, Fighting Gong, Boss's Orders
+Player's Mega Lucario ex used Mega Brave on Opponent’s Ceruledge ex for 270 damage.
+Opponent's Ceruledge ex was Knocked Out!
+- 2 cards were discarded from Opponent's Ceruledge ex.
+   • Basic Fire Energy, Charcadet
+Player took 2 Prize cards.
+Hariyama was added to Player's hand.
+Riolu was added to Player's hand.
+Opponent's Moltres is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Poké Pad.
+- Opponent drew Drilbur.
+- Opponent shuffled their deck.
+Opponent played Explorer's Guidance.
+- Opponent drew 2 cards.
+- Opponent discarded 4 cards.
+   • Basic Fighting Energy, Solrock, Basic Fighting Energy, Ultra Ball
+Opponent played Fezandipiti ex to the Bench.
+Opponent's Fezandipiti ex used Flip the Script.
+- Opponent drew 3 cards.
+Opponent attached Basic Fire Energy to Moltres in the Active Spot.
+Opponent's Moltres used Fighting Wings on Player’s Mega Lucario ex for 110 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • Pokémon ex: 90 damage
+   • Total damage: 110 damage
+
+
+Player's Turn
+Player drew Judge.
+Player played Riolu to the Bench.
+Player evolved Makuhita to Hariyama on the Bench.
+Player's Hariyama used Heave-Ho Catcher.
+- Opponent's Ceruledge ex was switched with Opponent's Moltres to become the Active Pokémon.
+Opponent's Ceruledge ex is now in the Active Spot.
+Player's Lunatone used Lunar Cycle.
+- Player discarded Basic Fighting Energy.
+- Player drew 3 cards.
+   • Team Rocket's Petrel, Premium Power Pro, Switch
+Player attached Air Balloon to Riolu on the Bench.
+Player played Switch.
+- Player's Riolu was switched with Player's Mega Lucario ex to become the Active Pokémon.
+Player's Riolu is now in the Active Spot.
+Player retreated Riolu to the Bench.
+Player's Mega Lucario ex is now in the Active Spot.
+Player played Fighting Gong.
+- Player shuffled their deck.
+Player's Mega Lucario ex used Mega Brave on Opponent’s Ceruledge ex for 270 damage.
+Opponent's Ceruledge ex was Knocked Out!
+Charcadet was discarded from Opponent's Ceruledge ex.
+Player took 2 Prize cards.
+Ultra Ball was added to Player's hand.
+Basic Fighting Energy was added to Player's hand.
+Opponent's Moltres is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Fezandipiti ex used Flip the Script.
+- Opponent drew 3 cards.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Charcadet to the Bench.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Mist Energy, Basic Fighting Energy
+- Opponent drew Charcadet.
+- Opponent shuffled their deck.
+Opponent played Boss's Orders.
+- Player's Hariyama was switched with Player's Mega Lucario ex to become the Active Pokémon.
+Player's Hariyama is now in the Active Spot.
+Opponent's Moltres used Fighting Wings on Player’s Hariyama for 20 damage.
+
+Player's Turn
+Player drew Gravity Mountain.
+Player played Team Rocket's Petrel.
+- Player drew Wally's Compassion.
+- Player shuffled their deck.
+Player played Ultra Ball.
+- Player discarded 2 cards.
+   • Gravity Mountain, Judge
+- Player drew Mega Lucario ex.
+- Player shuffled their deck.
+Player evolved Riolu to Mega Lucario ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Charcadet to Ceruledge ex on the Bench.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Basic Fire Energy to their hand.
+Opponent attached Basic Fire Energy to Ceruledge ex on the Bench.
+Opponent's Moltres used Fighting Wings on Player’s Hariyama for 20 damage.
+
+Player's Turn
+Player drew Premium Power Pro.
+Player played Wally's Compassion.
+- Player's Mega Lucario ex healed 110 damage.
+- Player moved Player's 2 cards to their hand.
+   • Basic Fighting Energy, Basic Fighting Energy
+Player attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Poké Pad.
+- Opponent shuffled their deck.
+Opponent's Moltres used Fighting Wings on Player’s Hariyama for 20 damage.
+
+Player's Turn
+Player drew Judge.
+Player attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Moltres used Fighting Wings on Player’s Hariyama for 20 damage.
+
+Player's Turn
+Player drew Poké Pad.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent retreated Moltres to the Bench.
+- Basic Fire Energy was discarded from Opponent's Moltres.
+Opponent's Solrock is now in the Active Spot.
+Opponent attached Legacy Energy to Solrock in the Active Spot.
+Opponent's Solrock used Cosmic Beam on Player’s Hariyama for 70 damage.
+Player's Hariyama was Knocked Out!
+Makuhita was discarded from Player's Hariyama.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Mega Lucario ex is now in the Active Spot.
+
+Player's Turn
+Player drew Boss's Orders.
+Player attached Basic Fighting Energy to Mega Lucario ex in the Active Spot.
+Player played Boss's Orders.
+- Opponent's Meowth ex was switched with Opponent's Solrock to become the Active Pokémon.
+Opponent's Meowth ex is now in the Active Spot.
+Opponent conceded. Player wins.

@@ -29,8 +29,8 @@ Settle, Session).
 1. **Empty state.** With nothing open (first visit, or after Start over), two zones fill
    the screen side by side (stacked on phones): **PTCG Live log** (the log box, a "Your
    decklist" box, Import) and **Game record** (a record box, Open). Each zone has its own
-   samples, which fill its boxes: the Live log side's one **Sample** fills both the log and
-   the decklist it was played with; the record side has the hand-written sample records.
+   samples in a **Sample** dropdown, which fill its boxes: on the Live log side each sample
+   fills both the log and its decklist; the record side has the hand-written sample records.
    Each zone also opens a file.
 2. **Detection.** Each zone checks what was pasted: a record in the log box ("This is a game
    record: paste it under Game record."), a log in the record box (the same, the other way),

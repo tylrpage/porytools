@@ -34,7 +34,9 @@ const caption = () => document.querySelector('.caption')!.textContent
 /** From the empty state: fills the Game record box with a sample and opens it. */
 async function openSample(name: RegExp) {
   const zone = await screen.findByRole('region', { name: 'Game record' })
-  fireEvent.click(within(zone).getByRole('button', { name }))
+  const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
+  const option = within(select).getByRole('option', { name }) as HTMLOptionElement
+  fireEvent.change(select, { target: { value: option.value } })
   fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
 }
 
@@ -104,7 +106,7 @@ describe('replay page', () => {
 
   it('switches to a branch and shows an all-seeing record as one player', async () => {
     renderReplay()
-    await openSample(/solver turn 1/)
+    await openSample(/Solver turn 1/)
     fireEvent.click(screen.getByRole('button', { name: 'Log' }))
     const log = screen.getByRole('dialog', { name: 'Log' })
     fireEvent.click(within(log).getByRole('button', { name: /Lillie/ }))

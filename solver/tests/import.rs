@@ -265,3 +265,49 @@ fn the_prize_question_offers_what_the_game_allows() {
     input.prizes = vec!["MEG-130".into()];
     assert!(import::prize_question(&log, &cards, &input).options.is_empty());
 }
+
+const LUCARIO_LOG: &str = "tests/fixtures/live/mlucario-ceruledge.txt";
+/// The decklist the owner played in that game.
+const LUCARIO_DECK: &str = "tests/fixtures/live/mlucario-ceruledge.deck.txt";
+
+fn lucario_input() -> ImportInput {
+    ImportInput {
+        decklist: decklist(&read(LUCARIO_DECK)),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn imports_the_lucario_game() {
+    // Retreat Costs, Explorer's Guidance's discards from the top, Wally's Compassion's heal
+    // and Energy to the hand.
+    let log = read(LUCARIO_LOG);
+    let cards = cards();
+    let mut input = lucario_input();
+    let r = import::import(&log, &cards, &input);
+    assert_eq!(r.stop, None);
+    assert!(game::check(&r.record).is_empty(), "{:?}", game::check(&r.record));
+    // Two Mega Lucario ex on the Bench: which one got the Energy, and which was promoted,
+    // aren't in the log.
+    let board: Vec<_> = r
+        .questions
+        .iter()
+        .filter(|q| q.prompt.contains("Mega Lucario ex"))
+        .map(|q| q.key.line)
+        .collect();
+    assert_eq!(
+        board,
+        vec![
+            line_of(&log, "Player attached Basic Fighting Energy to Mega Lucario ex on the Bench.", 1),
+            line_of(&log, "Player's Mega Lucario ex is now in the Active Spot.", 1),
+        ]
+    );
+    input.answers = answer_all(&r);
+    let done = import::import(&log, &cards, &input);
+    assert!(done.questions.is_empty(), "{:?}", done.questions);
+    let end = game::fold(&done.record, done.record.main_line_end()).unwrap();
+    let result = end.result.expect("the game ended");
+    assert_eq!((result.winner, result.reason), (Some(0), EndReason::Concede));
+    assert_eq!(end.players[0].prizes.len(), 2, "you took 4 prizes");
+    assert_eq!(end.players[1].prizes.len(), 3, "the opponent took 3");
+}

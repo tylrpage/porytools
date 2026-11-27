@@ -143,7 +143,7 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   `lookAtDeck` contents; `has_seen_deck` query (`solver/src/game/queries.rs`).
   `ptcgl-game.json` settles Dunsparce as PRE-79 (**[owner]** confirm, or say JTG-120)
 - ◐ Fixtures: the owner's Live logs under `solver/tests/fixtures/live/`, usernames replaced
-  (`flead-nszoro.txt` committed; **[owner]** sends more)
+  (`flead-nszoro.txt`, `mlucario-ceruledge.txt` with the lists played; **[owner]** sends more)
 - ☑ Rust importer (`solver/src/import/`, WASM `import_live` / `is_live_log`, wrapped in
   `web/src/game/solver.ts`): sentences → actions, rule-implied events, whole-log
   inference (forwards and backwards), the remaining guesses as questions, re-inference per
@@ -155,11 +155,13 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   - ☑ The decklist played in `flead-nszoro` (with it the log proves everything: no
     questions). Print questions stay for copies that only sat in your hand (owner)
 - ◐ Per-card importer table (`solver/src/import/table.rs`): the cards in `flead-nszoro`;
-  whole-deck searches from card text; Festival Lead's second attack. Still to come with more
+  whole-deck searches from card text; Festival Lead's second attack; and from
+  `mlucario-ceruledge`: Retreat Costs logged under the retreat, a look at the top's discards
+  (Explorer's Guidance), heals and Energy to the hand (Wally's Compassion). Still to come with more
   logs: unlogged changes (Recon Directive), Live text bugs (Phantom Dive), "played
   Dudunsparce" (read, untested), what can change a clue
-- ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, one Sample
-  filling both) and a Game record zone (its samples), file open, detection; question banner
+- ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, a Sample
+  dropdown filling both) and a Game record zone (its samples), file open, detection; question banner
   (Back, count, Show options, Next/Finish, Start over); options dialog and board picks, both
   with Confirm in the close-up; Copy record; "doesn't know these cards yet" note; session
   saved in the browser, Start over with confirmation
@@ -168,7 +170,8 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   - ☑ Report a problem everywhere in an import (banner, finished toolbar, stop note, "None
     of these" in option lists): note + Copy bug report, sent to the owner (no GitHub issue link)
   - ☐ "From the log" prizes proven without being taken
-  - ☐ Board picks tried on a real log (the sample's questions are both prints)
+  - ◐ Board picks on a real log: `mlucario-ceruledge` asks which of two Mega Lucario ex got
+    an Energy and which was promoted (Rust test); **[owner]** try them in the UI
 - ☐ **[owner]** Review the import flow
 
 ## Engine & solver plan
@@ -182,6 +185,10 @@ coverage) and M6 (proper solver).
 - ☐ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
   against how PTCG Live plays and the owner's Pichu Claude sessions; notes in our own
   words into `docs/engine.md`
+- ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
+  where Live has a one-off), the log lines it writes, in our own words in
+  `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
+  each card from a real log; real logs stay as the tests that check it
 - ☐ Engine session: commands, generate-then-check with reasons, step queue as data,
   choices, chance steps (random or called), check ladder, seeded randomness; writes record
   actions that the fold applies

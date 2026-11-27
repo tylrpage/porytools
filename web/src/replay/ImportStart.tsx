@@ -5,7 +5,7 @@ import type { CardDb } from '../cards/db.ts'
 import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
 import { loadSaved } from '../deck/useDeckText.ts'
-import { LIVE_SAMPLE, SAMPLES } from '../game/samples.ts'
+import { LIVE_SAMPLES, SAMPLES } from '../game/samples.ts'
 import type { GameRecord, Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
 
@@ -70,16 +70,14 @@ function LiveZone({
     <section className="import-zone" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>PTCG Live log</h2>
-        <button
-          type="button"
-          onClick={() => {
-            setLog(LIVE_SAMPLE.log)
-            setDeck(LIVE_SAMPLE.deck)
+        <SampleSelect
+          samples={LIVE_SAMPLES}
+          onPick={(s) => {
+            setLog(s.log)
+            setDeck(s.deck)
             setProblems([])
           }}
-        >
-          Sample
-        </button>
+        />
         <FileButton label="Open a log file" accept=".txt,text/plain" onText={setLog} />
       </div>
       <p className="muted small">
@@ -139,18 +137,13 @@ function RecordZone({ solver, onOpen }: { solver: Solver; onOpen(session: Sessio
     <section className="import-zone" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
         <h2 id={`${id}-h`}>Game record</h2>
-        {SAMPLES.map((s) => (
-          <button
-            key={s.name}
-            type="button"
-            onClick={() => {
-              setJson(s.json)
-              setProblem(null)
-            }}
-          >
-            {s.name}
-          </button>
-        ))}
+        <SampleSelect
+          samples={SAMPLES}
+          onPick={(s) => {
+            setJson(s.json)
+            setProblem(null)
+          }}
+        />
         <FileButton label="Open a record file" accept=".json,application/json" onText={setJson} />
       </div>
       <p className="muted small">A porytools game record (JSON), e.g. one you copied earlier.</p>
@@ -172,6 +165,35 @@ function RecordZone({ solver, onOpen }: { solver: Solver; onOpen(session: Sessio
         </button>
       </div>
     </section>
+  )
+}
+
+/** A dropdown of samples: picking one loads it, and the dropdown goes back to "Sample…". */
+function SampleSelect<S extends { name: string }>({
+  samples,
+  onPick,
+}: {
+  samples: S[]
+  onPick(sample: S): void
+}) {
+  return (
+    <select
+      aria-label="Sample"
+      value=""
+      onChange={(e) => {
+        const sample = samples[Number(e.target.value)]
+        if (sample) onPick(sample)
+      }}
+    >
+      <option value="" disabled>
+        Sample…
+      </option>
+      {samples.map((s, i) => (
+        <option key={s.name} value={i}>
+          {s.name}
+        </option>
+      ))}
+    </select>
   )
 }
 
