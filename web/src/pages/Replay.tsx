@@ -314,6 +314,24 @@ function ImportSteps({
   }, [prizeQuestion, solver, result.record, decklist, db])
 
   const printsQuestion = stage === 'prints' ? result.prints[0] : undefined
+  // Your picks are checked as you make them: the import with them (which is the next step's)
+  // must still fit the whole game, or Next stays off and the dialog says so.
+  const current = played[at] as PlayedPrints | undefined
+  const checkInput = useMemo(
+    () =>
+      // Only when the game fits without them, so a stop for any other reason (a line the
+      // importer can't read) isn't blamed on the picks.
+      !result.stop &&
+      printsQuestion &&
+      current?.name === printsQuestion.name &&
+      current.prints.length > 0
+        ? { decklist, prizes, played: [...played.slice(0, at), current], answers: [] }
+        : null,
+    [result.stop, printsQuestion, current, decklist, prizes, played, at],
+  )
+  const runner = useMemo(() => importRunner(solver), [solver])
+  const check = useImport(runner, session.log, db, checkInput, false)
+  const picksFit = !check.busy && !check.error && !check.done?.result.stop
   const question = stage === 'questions' ? result.questions[0] : undefined
   // The prize question is asked unless the log shows you taking all six.
   const taken = result.record.nodes.reduce(
@@ -403,7 +421,7 @@ function ImportSteps({
       prompt: printsQuestion.prompt,
       index: at,
       count,
-      ready: picked.length > 0,
+      ready: picked.length > 0 && picksFit,
       back: () => go({ ...session, at: at - 1 }),
       next: () => go({ ...session, at: at + 1 }),
       showOptions: { label: 'Show options', open: () => setDialogOpen(true) },
@@ -426,6 +444,11 @@ function ImportSteps({
             <PrintsDialog
               question={printsQuestion}
               picked={picked}
+              problem={
+                picked.length > 0 && !check.busy && !picksFit
+                  ? `The game doesn't fit with only these: pick more of the ${printsQuestion.name} prints you saw.`
+                  : null
+              }
               onChange={(prints) =>
                 onChange({
                   ...session,

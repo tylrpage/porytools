@@ -1,4 +1,4 @@
-import { printId, printLabel } from './ids.ts'
+import { printId, printLabel, splitPrintId } from './ids.ts'
 import { isStandardLegal } from './legality.ts'
 import { CARD_DATA_VERSION, type Card, type CardData, type EnergyType } from './types.ts'
 
@@ -36,6 +36,8 @@ export class CardDb {
   /** Every print ID ("TWM-128") → its card. */
   private readonly byPrint = new Map<string, Card>()
   private readonly byName = new Map<string, Card[]>()
+  /** Set code → release date. */
+  private readonly released = new Map<string, string>()
 
   constructor(data: CardData) {
     if (data.version !== CARD_DATA_VERSION) {
@@ -48,6 +50,28 @@ export class CardDb {
       this.byName.set(key, [...(this.byName.get(key) ?? []), card])
       for (const print of card.prints) this.byPrint.set(print, card)
     }
+    for (const set of data.sets) this.released.set(set.code, set.released)
+  }
+
+  /**
+   * Prints newest first: by their set's release date, then by number within a set. The
+   * order every print choice is shown in (docs/ux-guidelines.md, Card lists).
+   */
+  newestFirst<T>(
+    items: readonly T[],
+    printOf: (item: T) => string | null = (i) => i as string,
+  ): T[] {
+    const key = (item: T) => {
+      const print = printOf(item)
+      if (print === null) return { date: '', number: 0 }
+      const { code, number } = splitPrintId(print)
+      return { date: this.released.get(code) ?? '', number: parseInt(number, 10) || 0 }
+    }
+    return [...items].sort((a, b) => {
+      const ka = key(a)
+      const kb = key(b)
+      return kb.date.localeCompare(ka.date) || ka.number - kb.number
+    })
   }
 
   get cards(): readonly Card[] {

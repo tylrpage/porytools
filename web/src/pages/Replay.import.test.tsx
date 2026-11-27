@@ -179,4 +179,34 @@ describe('Live log import', () => {
     expect(banner()).toHaveTextContent(/2 of \d/)
     expect(banner()).not.toHaveTextContent('Charcadet')
   })
+  it('checks the prints you pick against the whole game, and lists them newest first', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    pickSample(live, /dialogs/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+
+    const prompt = 'Which Charcadet prints did the opponent play?'
+    const banner = await screen.findByRole('region', { name: 'Import question' })
+    expect(banner).toHaveTextContent(prompt)
+    const next = () => within(banner).getByRole('button', { name: 'Next' })
+    const dialog = () => screen.getByRole('dialog', { name: prompt })
+    const option = (label: string) =>
+      within(dialog()).getByRole('button', { name: new RegExp(`^Charcadet \\(${label}\\)`) })
+    const labels = within(dialog())
+      .getAllByRole('button', { name: /^Charcadet/ })
+      .map((b) => /\(([^)]+)\)/.exec(b.getAttribute('aria-label')!)![1])
+    // Newest set first (Phantasmal Flames before Surging Sparks before Stellar Crown).
+    expect(labels.indexOf('PFL 19')).toBeLessThan(labels.indexOf('SSP 32'))
+    expect(labels.indexOf('SSP 32')).toBeLessThan(labels.indexOf('SCR 29'))
+
+    // Cosmic Beam's 70 damage Knocked Out a Charcadet, so an 80 HP print alone can't be it.
+    fireEvent.click(option('SSP 33'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(next()).toBeDisabled()
+    expect(dialog()).toHaveTextContent("The game doesn't fit with only these")
+    fireEvent.click(option('SSP 32'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(next()).toBeEnabled()
+    expect(dialog()).not.toHaveTextContent("The game doesn't fit")
+  })
 })

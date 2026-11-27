@@ -421,11 +421,15 @@ export function focusOf(a: Action, before: State, after: State): Focus {
     .map(([id, print]) => ({ id, print, count: 1 }))
   // Those still on the table are highlighted there too.
   for (const s of stayed) if (zoneOf(after, s.id) !== 'deck') touched.add(s.id)
-  // Known cards put into a deck can't be highlighted there, so they're shown instead.
+  // Known cards put into a deck can't be highlighted there, so they're shown instead, unless
+  // they were face up on the board just before (a hand shuffled in by Judge, a Pokémon from
+  // play): the previous action shows them. Cards from a pile (only its top shows) still are.
   const isDeck = (zone: string) => zone.endsWith('deck')
+  const wasShown = (zone: string) => zone.endsWith('hand') || /^\dplay/.test(zone)
   for (const id of touched) {
     const print = after.cards[id]?.card ?? before.cards[id]?.card
-    if (print && isDeck(zoneOf(after, id)) && !isDeck(zoneOf(before, id)))
+    const from = zoneOf(before, id)
+    if (print && isDeck(zoneOf(after, id)) && !isDeck(from) && !wasShown(from))
       seen.push({ id, print, count: 1 })
   }
   return { touched, decks, seen: [...stayed, ...seen] }

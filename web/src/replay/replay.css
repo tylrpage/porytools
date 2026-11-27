@@ -1466,3 +1466,8 @@
   color: var(--muted);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--text) 15%, transparent);
 }
+
+.dialog output.problem:not(:empty) {
+  display: block;
+  margin-top: 0.5rem;
+}

@@ -238,3 +238,17 @@ fine for now (owner, 2026-11-25).
     Done: `ImportResult.prints` / `ImportInput.played`, a multi-select dialog (the close-up's
     Add / Remove); on the Lucario log 4 Charcadet questions become 1 (picking one print).
     Guideline added.
+
+## Round 6 (2026-11-27, follow-ups to round 5)
+
+1. ☑ **No hand in the centre for Judge:** you saw those cards at the previous action. Cards
+   put into a deck show in the centre only if they weren't face up on the board just before
+   (hand, in play); cards from a pile (discard: only its top shows) still do.
+2. ☑ **Prints picks checked as you tap** (answer to round 5's question 1). The page imports
+   with the picks in the background (the next step's import); if the game doesn't fit, Next
+   stays off and the dialog says so.
+3. ☑ **"Pick every one you saw" means "only these"** (owner: yes). Documented.
+4. ☑ **No unseen count on prize options** (owner: no). Unchanged.
+5. ☑ **Print options newest first**, in the prints question and per-copy print questions.
+   Guideline added.
+

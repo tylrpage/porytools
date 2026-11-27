@@ -21,19 +21,19 @@ export interface ImportStatus {
 }
 
 /** Imports `log` with `input` (and asks the prize question if `withPrizes`), again only when
- *  the input's contents change, not on every new object. */
+ *  the input's contents change, not on every new object. With no `input`, does nothing. */
 export function useImport(
   runner: ImportRunner,
   log: string,
   db: CardDb,
-  input: ImportInput,
+  input: ImportInput | null,
   withPrizes: boolean,
 ): ImportStatus {
-  const key = JSON.stringify([input, withPrizes])
+  const key = input ? JSON.stringify([input, withPrizes]) : ''
   const { sync } = runner
   // Without a worker (tests): right away, while rendering.
   const now = useMemo((): Imported | null => {
-    if (!sync) return null
+    if (!sync || !key) return null
     const asked = JSON.parse(key) as [ImportInput, boolean]
     return {
       key,
@@ -45,7 +45,7 @@ export function useImport(
   const [later, setLater] = useState<Imported | null>(null)
   const [error, setError] = useState<{ key: string; message: string } | null>(null)
   useEffect(() => {
-    if (sync) return
+    if (sync || !key) return
     let live = true
     const asked = JSON.parse(key) as [ImportInput, boolean]
     Promise.all([
@@ -61,6 +61,7 @@ export function useImport(
   }, [runner, sync, log, db, key])
 
   if (now) return { done: now, busy: false, error: null }
+  if (!key) return { done: null, busy: false, error: null }
   const failed = error?.key === key ? error.message : null
   return { done: later, busy: later?.key !== key && !failed, error: failed }
 }

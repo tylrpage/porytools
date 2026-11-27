@@ -84,13 +84,18 @@ copies (owner, 2026-11-27; on the Lucario log four "Which Charcadet was it?" wit
 each): "Which Charcadet prints did the opponent play?", with "Pick every one you saw. One
 settles all their Charcadet questions." The options are every print that fits the whole game
 for at least one copy. It's **multi-select**: tapping an option opens its close-up, whose
-button (**Add** / **Remove**) puts it in or out of the picks; Next works once one is picked.
+button (**Add** / **Remove**) puts it in or out of the picks; Next works once one is picked
+and the picks fit. "Pick every one you saw" means the opponent played only those prints
+(owner, 2026-11-27).
 One print settles every copy; with several, a copy is asked about only where the log can't
 tell, offering just the picked prints. A name with a print question for one copy only gets
-the normal question. Picks the game can't fit (a 70 HP Charcadet print only, when one took
-more than 70) stop the import with "The game doesn't fit with only the opponent's Charcadet
-prints you picked: go Back and pick more of them." Your own prints come from your decklist,
-so they're never asked this way.
+the normal question. Picks are checked as you make them (owner, 2026-11-27): the page imports
+with them in the background (the next step's import, ~0.1s), and if the game doesn't fit
+(only an 80 HP Charcadet print, when 70 damage Knocked one Out) Next stays off and the dialog
+says "The game doesn't fit with only these: pick more of the Charcadet prints you saw." The
+import's own stop ("…go Back and pick more of them.") stays as a fallback. Options are listed
+newest print first. Your own prints come from your decklist, so they're never asked this
+way.
 
 ### The prize question
 

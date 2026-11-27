@@ -54,6 +54,8 @@ with the reason.
   left out) and labels same-name cards with their print. Never hand-roll a `<select>` of
   cards; extend `CardSelect` instead, so all pickers keep the same behaviour and look.
 
+- **Print choices list the newest print first** (`CardDb.newestFirst`: set release date,
+  then number), wherever you pick which print a card was. Recent prints are the likeliest.
 - **Card names show the card's image** (`CardName` in `web/src/components/CardName.tsx`):
   wrap every card name in a table or list with it, so look-alike cards (several Applin) can
   be told apart. It opens on mouse hover after a short delay (instant while moving between

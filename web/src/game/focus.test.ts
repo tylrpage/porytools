@@ -43,4 +43,13 @@ describe('focusOf', () => {
     const seen = focusOf(action, table([1], [2]), table([], [1], [2])).seen
     expect(seen).toEqual([{ id: 2, print: 'SVI-187', count: 1 }])
   })
+  it("doesn't show a hand shuffled into the deck (Judge): the previous action showed it", () => {
+    const action = {
+      type: 'playTrainer',
+      player: 0,
+      card: 1,
+      changes: [{ type: 'toDeck', cards: [2], pos: 'top' }],
+    } as unknown as Action
+    expect(focusOf(action, table([1, 2], []), table([], [1], [2])).seen).toEqual([])
+  })
 })

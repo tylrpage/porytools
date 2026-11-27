@@ -104,7 +104,11 @@ export function OptionsDialog({
       <h2>{q.prompt}</h2>
       <p className="muted small question-line">{q.text}</p>
       <ul ref={grid.ref} className="list-cards option-cards">
-        {q.options.map((pick) => {
+        {/* Prints newest first; copies (instances) keep the importer's order. */}
+        {(q.options.every((o) => typeof o === 'string')
+          ? v.db.newestFirst(q.options, printOf)
+          : q.options
+        ).map((pick) => {
           const print = printOf(pick)
           const isPicked = picked === pick
           // With the print: options are often same-name cards (two Applin).
@@ -142,12 +146,15 @@ export function OptionsDialog({
 export function PrintsDialog({
   question: q,
   picked,
+  problem,
   onChange,
   onHide,
   onReport,
 }: {
   question: PrintsQuestion
   picked: string[]
+  /** The picks don't fit the whole game (checked as you pick). */
+  problem: string | null
   onChange(picked: string[]): void
   onHide(): void
   /** None of the options is right: report it. */
@@ -171,8 +178,9 @@ export function PrintsDialog({
       <p className="muted small">
         Pick every one you saw. One settles all their {q.name} questions.
       </p>
+      <output className="problem error">{problem}</output>
       <ul ref={grid.ref} className="list-cards option-cards">
-        {q.options.map((print) => {
+        {v.db.newestFirst(q.options).map((print) => {
           const isPicked = picked.includes(print)
           const name = `${cardName(v.db, print)} (${v.db.printLabel(print)})`
           return (
