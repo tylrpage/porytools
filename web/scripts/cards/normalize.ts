@@ -242,7 +242,7 @@ function energyType(value: string, where: string): EnergyType {
 // (`T extends unknown ? … : never` applies Omit to each member of the union separately, so
 // the `kind` discriminant still narrows the result.)
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
-export type CardText = DistributiveOmit<Card, 'id' | 'prints' | 'mark' | 'image'>
+export type CardText = DistributiveOmit<Card, 'id' | 'prints' | 'mark' | 'image' | 'imageBackup'>
 
 export function isBasicEnergy(raw: RawCard): boolean {
   return (

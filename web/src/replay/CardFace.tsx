@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import useCardImage from '../components/useCardImage.ts'
 import type { CardDb } from '../cards/db.ts'
 import { printLabel } from '../cards/ids.ts'
 
@@ -13,7 +13,7 @@ export default function CardFace(props: {
   back?: boolean
   alt?: string
 }) {
-  // Keyed by print, so a failed image doesn't stick to the next card shown here.
+  // Keyed by print, so failed images don't stick to the next card shown here.
   return <Face key={props.print ?? ''} {...props} />
 }
 
@@ -28,18 +28,20 @@ function Face({
   back?: boolean
   alt?: string
 }) {
-  const [failed, setFailed] = useState(false)
+  const card = print === null ? undefined : db.cardOfPrint(print)
+  const image = useCardImage(card)
   if (back || print === null) return <span className="rc rc-back" />
-  const card = db.cardOfPrint(print)
-  if (card?.image && !failed) {
+  if (image.src) {
     return (
       <img
+        // Keyed by URL, so the backup gets a fresh img rather than the failed one's state.
+        key={image.src}
         className="rc"
-        src={card.image}
+        src={image.src}
         alt={alt}
         decoding="async"
         draggable={false}
-        onError={() => setFailed(true)}
+        onError={image.onError}
       />
     )
   }

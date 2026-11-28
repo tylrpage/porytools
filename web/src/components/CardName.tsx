@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { createPortal } from 'react-dom'
 import { printLabel } from '../cards/ids.ts'
 import type { Card } from '../cards/types.ts'
+import useCardImage from './useCardImage.ts'
 
 /** Preview size in CSS pixels; TCGdex scans are 245×337 (pokemontcg.io: 245×342). */
 const WIDTH = 160
@@ -108,9 +109,9 @@ export default function CardName({ card, label = card.name }: { card: Card; labe
 }
 
 function Preview({ card, anchor }: { card: Card; anchor: DOMRect }) {
-  const [failed, setFailed] = useState(false)
+  const image = useCardImage(card)
   const alt = `${card.name} (${printLabel(card.id)})`
-  const hasImage = card.image !== undefined && !failed
+  const hasImage = image.src !== undefined
 
   const style = place(anchor, hasImage ? HEIGHT : 64)
 
@@ -118,12 +119,13 @@ function Preview({ card, anchor }: { card: Card; anchor: DOMRect }) {
     <div className="card-preview" style={{ ...style, width: WIDTH }}>
       {hasImage ? (
         <img
-          src={card.image}
+          key={image.src}
+          src={image.src}
           alt={alt}
           width={WIDTH}
           height={HEIGHT}
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={image.onError}
         />
       ) : (
         <p className="card-preview-missing">

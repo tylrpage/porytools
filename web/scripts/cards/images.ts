@@ -1,7 +1,8 @@
-// Card images. The site never hosts them: each card links to one small scan on a CDN.
+// Card images. The site never hosts them: each card links to a small scan on a CDN.
 // TCGdex (assets.tcgdex.net, ~15 KB webp) comes first; the source's own image
 // (images.pokemontcg.io, ~150 KB png, set by normalize.ts) is the fallback when TCGdex has
-// no scan of any print of the card.
+// no scan of any print of the card. When a TCGdex scan wins, the source image stays as
+// `imageBackup`, which the site loads if TCGdex fails (it has had outages).
 
 import { normalizeNumber, splitPrintId } from '../../src/cards/ids.ts'
 import type { Card } from '../../src/cards/types.ts'
@@ -76,6 +77,10 @@ export async function pickTcgdexImages(
       const card = cards[next++]
       const found = await pick(card)
       if (found) {
+        // A TCGdex-only card's source image is on TCGdex too: no use as a backup.
+        if (card.image && !card.image.startsWith(`${TCGDEX_ASSETS}/`)) {
+          card.imageBackup = card.image
+        }
         card.image = found
         stats.tcgdex++
       } else if (card.image) stats.fallback++

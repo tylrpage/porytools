@@ -58,6 +58,11 @@ interface CardBase {
    * when no print has one, e.g. cards added by hand in data/overrides.json.
    */
   image?: string
+  /**
+   * A second image URL on another CDN (pokemontcg.io), shown when `image` (a TCGdex scan)
+   * fails to load. Missing when the source has no image of the card, or `image` already is it.
+   */
+  imageBackup?: string
 }
 
 export interface PokemonCard extends CardBase {

@@ -4,6 +4,7 @@
 //   npm run cards                    (from web/) latest pokemon-tcg-data commit
 //   npm run cards -- --commit SHA    pin a specific pokemon-tcg-data commit
 //   npm run cards -- --refresh       re-download TCGdex cards (not pinned to a version)
+//   npm run cards -- --known-scans   don't check TCGdex for new scans (e.g. while it's down)
 //
 // Downloads are cached in data/.cache/, so re-runs are offline and fast.
 
@@ -19,7 +20,7 @@ import {
   type RawSet,
   type Upstream,
 } from './normalize.ts'
-import { indexTcgdexSets, pickTcgdexImages, type TcgdexIndex } from './images.ts'
+import { indexTcgdexSets, pickTcgdexImages, TCGDEX_ASSETS, type TcgdexIndex } from './images.ts'
 import { convertCard, convertSet, type TcgdexCard, type TcgdexSet } from './tcgdex.ts'
 
 const REPO = 'PokemonTCG/pokemon-tcg-data'
@@ -115,28 +116,48 @@ async function fetchTcgdexIndex(aliases: Record<string, string>): Promise<Tcgdex
 }
 
 /**
- * Whether a TCGdex scan exists (HEAD request). Scans found are cached; misses are checked
- * again next build, since TCGdex adds scans for new sets over time.
+ * Whether a TCGdex scan exists (HEAD request). Scans found are cached, and so are the scans
+ * the current cards.json already links to; misses are checked again next build, since
+ * TCGdex adds scans for new sets over time. Only a 404 counts as a miss: any other failure
+ * (e.g. a 503 during an outage) stops the build rather than drop the card's scan. With
+ * `checkNew` false (`--known-scans`), nothing is fetched and only known scans count.
  */
-async function tcgdexScanChecker(): Promise<{
+async function tcgdexScanChecker(checkNew: boolean): Promise<{
   exists: (base: string) => Promise<boolean>
   save: () => Promise<void>
 }> {
   const file = join(CACHE_DIR, 'tcgdex', 'scans.json')
-  let known = new Set<string>()
+  const known = new Set<string>()
   try {
-    known = new Set(JSON.parse(await readFile(file, 'utf8')) as string[])
+    for (const base of JSON.parse(await readFile(file, 'utf8')) as string[]) known.add(base)
   } catch {
     // Not cached yet.
+  }
+  try {
+    const current = JSON.parse(await readFile(OUT_FILE, 'utf8')) as CardData
+    for (const { image } of current.cards) {
+      if (image?.startsWith(`${TCGDEX_ASSETS}/`) && image.endsWith('/low.webp')) {
+        known.add(image.slice(0, -'/low.webp'.length))
+      }
+    }
+  } catch {
+    // No cards.json yet.
   }
   return {
     exists: async (base) => {
       if (known.has(base)) return true
+      if (!checkNew) return false
       const res = await fetch(`${base}/low.webp`, { method: 'HEAD' })
       if (res.ok) known.add(base)
+      else if (res.status !== 404) {
+        throw new Error(`TCGdex scan check: ${res.status} ${res.statusText} for ${base}`)
+      }
       return res.ok
     },
-    save: () => writeFile(file, JSON.stringify([...known].sort())),
+    save: async () => {
+      await mkdir(dirname(file), { recursive: true })
+      await writeFile(file, JSON.stringify([...known].sort()))
+    },
   }
 }
 
@@ -205,7 +226,7 @@ async function main() {
     process.exit(1)
   }
 
-  const scans = await tcgdexScanChecker()
+  const scans = await tcgdexScanChecker(!args.includes('--known-scans'))
   const images = await pickTcgdexImages(
     data.cards,
     preferredPrints,

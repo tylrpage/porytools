@@ -7,6 +7,7 @@ Inputs for the card database. The build script lives with the site's toolchain i
 npm run cards                  # latest pokemon-tcg-data commit
 npm run cards -- --commit SHA  # a specific pokemon-tcg-data commit
 npm run cards -- --refresh     # also re-download the TCGdex sets
+npm run cards -- --known-scans # don't check TCGdex for new scans (e.g. while it's down)
 ```
 
 It fetches [PokemonTCG/pokemon-tcg-data](https://github.com/PokemonTCG/pokemon-tcg-data)

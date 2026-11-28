@@ -51,6 +51,11 @@ Repo, toolchain, and a live (empty) site.
   TCGdex scans (~15 KB webp) of the best print that has one (display print first), checked
   to exist at build time (`scripts/cards/images.ts`); pokemontcg.io as fallback; Scrydex
   links dropped (terms not cleared). 2156 TCGdex, 1 fallback, 19 MEP promos without a scan
+- ☑ Backup image URL (`imageBackup`, pokemontcg.io) for cards whose scan is on TCGdex, tried
+  when TCGdex fails to load (2026-11-28 outage: every scan 503). 1533 cards have one; the
+  newest sets (ASC, POR, CRI, PBL, DLR, 30C) and MEP don't, since the source only links
+  Scrydex for them. The build now stops on TCGdex errors other than 404, and
+  `--known-scans` rebuilds without checking TCGdex
 - ☑ Hover / tap a card name to see the card (`CardName`) in the odds and deck tables;
   faint dotted underline marks it
 - ☐ Refresh `cards.json` automatically (scheduled GitHub Action opening a PR) when sets

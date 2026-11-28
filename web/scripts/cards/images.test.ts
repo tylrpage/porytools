@@ -58,6 +58,7 @@ describe('TCGdex images', () => {
       'https://images.pokemontcg.io/x.png',
       undefined,
     ])
+    expect(cards.map((c) => c.imageBackup)).toEqual([undefined, undefined, undefined])
     expect(stats).toEqual({ tcgdex: 1, fallback: 1, none: 1 })
   })
 
@@ -79,5 +80,18 @@ describe('TCGdex images', () => {
       'https://images.pokemontcg.io/abc/1.png',
       'https://assets.tcgdex.net/en/sv/sv06/126/low.webp',
     ])
+  })
+
+  it('keeps the source image as the backup when a scan replaces it', async () => {
+    const cards = [card('TWM-126', 'https://images.pokemontcg.io/twm/126.png')]
+    await pickTcgdexImages(cards, { 'TWM-126': ['TWM-126'] }, {}, index, async () => true)
+    expect(cards[0].image).toBe('https://assets.tcgdex.net/en/sv/sv06/126/low.webp')
+    expect(cards[0].imageBackup).toBe('https://images.pokemontcg.io/twm/126.png')
+  })
+
+  it('has no backup when the source image is on TCGdex too', async () => {
+    const cards = [card('TWM-126', 'https://assets.tcgdex.net/en/sv/sv06/126/low.webp')]
+    await pickTcgdexImages(cards, { 'TWM-126': ['TWM-126'] }, {}, index, async () => true)
+    expect(cards[0]).not.toHaveProperty('imageBackup')
   })
 })

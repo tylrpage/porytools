@@ -61,7 +61,8 @@ with the reason.
   be told apart. It opens on mouse hover after a short delay (instant while moving between
   names), on keyboard focus, or on tap; Escape, a tap elsewhere, or scrolling closes it. The
   preview never catches the pointer, so it doesn't block the names under it. The image is
-  the card's display print (the same print everywhere). Same-name cards also get their print
+  the card's display print (the same print everywhere). When it fails to load, the backup
+  URL is tried (`useCardImage`), then the card is drawn without an image. Same-name cards also get their print
   in the label (`cardLabeler`), because tables must be readable without hover.
 - **Anything that opens on hover gets the dotted underline** (help headers, card names), so
   the one cue means "more here" everywhere. Where it repeats down a whole column (card

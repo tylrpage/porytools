@@ -51,6 +51,17 @@ describe('CardName', () => {
     expect(screen.queryByRole('img')).toBeNull()
   })
 
+  it('falls back to the backup image, then to text, when images fail to load', () => {
+    const backup = 'https://images.example/backup/126.png'
+    render(<CardName card={{ ...applin, imageBackup: backup }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Applin' }))
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.getByRole('img')).toHaveAttribute('src', backup)
+    fireEvent.error(screen.getByRole('img'))
+    expect(screen.queryByRole('img')).toBeNull()
+    expect(screen.getByText(/No card image available/)).toBeInTheDocument()
+  })
+
   it('says so when the card has no image', () => {
     render(<CardName card={{ ...applin, image: undefined }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Applin' }))
