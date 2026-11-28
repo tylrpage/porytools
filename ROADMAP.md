@@ -180,6 +180,9 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   Back test), inference pairs for every clue, and the spec's missing clues (attack cost,
   Resistance, damage type, Retreat Cost, legal evolve and Tool targets, clues blocked by
   what could change them). **[owner]** check the question logs and the Back flow in the UI
+  - ☐ **[owner]** Send real Live log lines for the wording still assumed or unread
+    (`docs/live-import.md`, Tests): Resistance, damage to a Benched Pokémon, a Knock Out
+    between two damaged copies that differ (e.g. in attachments)
 - ☐ **[owner]** Review the import flow
 
 ## Engine & solver plan

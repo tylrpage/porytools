@@ -211,8 +211,17 @@ real logs happen to hit them:
   They're in the Live log Sample dropdown only under `npm run dev`. Each test checks the
   log asks exactly those questions, so an inference change can't quietly empty it; one goes
   Back and changes an answer (later answers kept if they still fit, else asked again).
-  Not covered yet, since no real log shows the wording: damage to a Benched Pokémon ("Which
-  X took the damage?") and so a Knock Out between two damaged copies.
+  Not covered yet: see "Live wording still needed" below.
+- **Live wording still needed** (owner, 2026-11-27): lines no real log has shown yet, so
+  the importer either assumes the wording or can't read it. Each needs a real Live log line
+  (the owner sends one when it comes up), then a test over it:
+  - **Resistance**: assumed to be "took 30 less damage because of Fighting Resistance.",
+    mirroring the Weakness line.
+  - **Damage to a Benched Pokémon**: an attack or Ability that damages the Bench, for the
+    question "Which X took the damage?" when two copies there differ.
+  - **A Knock Out between two damaged copies** of one name that differ from each other (in
+    attachments, say), so the KO line has to settle or ask which one was Knocked Out.
+    Copies that don't differ are merged, so they never need it.
 - **Inference pairs** (`solver/tests/inference.rs`): for every clue a tiny log in two
   versions, one where the clue settles the choice (no question) and a twin where it's
   missing or blocked (the question is still asked). Backward inference is covered the same
@@ -238,8 +247,8 @@ real logs happen to hit them:
   Knock Out discards; a Pokémon put into play or evolved this turn can't evolve; one Tool
   per Pokémon. Each is skipped when a card in play has text about it (`could_change`: "cost",
   "retreat", "weakness" / "resistance" / "type", " hp", "evolve", "pokémon tools"), so it
-  errs towards an extra question. The Resistance wording ("took 30 less damage because of
-  Fighting Resistance.") is assumed until a real log shows it.
+  errs towards an extra question. The Resistance wording is assumed until a real log shows it
+  (Tests, "Live wording still needed").
 - `mod.rs` searches: the first line of picks that fits the whole log (depth-first,
   backtracking from each contradiction), then, for each choice in game order, whether any
   other pick also fits the whole log. If not, it's settled; if so, it's a question, with
@@ -264,7 +273,9 @@ real logs happen to hit them:
   (the site passes only the cards named in the log or the decklist).
 - Copies of your cards that only ever sat in your hand still get a print question when
   your list has two different cards of that name (owner, 2026-11-26: they change your
-  hand, which analysis reads).
+  hand, which analysis reads). Playing one of them asks which went where ("Which Riolu went
+  to the Bench?") only while the hand holds copies of more than one print; with one copy
+  left, it's the print already settled or answered for it (owner, 2026-11-27).
 - Copies of one name that arrive together (an opening hand, a draw of 8, a mulligan
   reveal) take their prints in a fixed order and count against your list as a group, so two
   Riolu of different prints drawn together aren't asked about: whichever is called which,
