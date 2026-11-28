@@ -167,10 +167,9 @@ point at another card's attack.
 ### Cross-check with PTCG Live
 
 The outline above comes from the rulebook. It was cross-checked on 2026-11-28 against how
-PTCG Live 1.44.0 plays (trigger timing, simultaneous triggers, order of continuous
-and replacement effects) and, where the rulebook is silent, follows Live. It still needs
-a pass against the owner's Pichu sessions. Notes are in our own words. Where Live differs from the rulebook, the row is in
-`docs/live-differences.md`.
+PTCG Live 1.44.0 plays (trigger timing, simultaneous triggers, order of continuous and
+replacement effects) and, where the rulebook is silent, follows Live. Notes are in our own
+words. Where Live differs from the rulebook, the row is in `docs/live-differences.md`.
 
 ### Playing a card whose effect would do nothing
 

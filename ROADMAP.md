@@ -208,17 +208,19 @@ rules: `docs/live-differences.md`. Replaces the old M4 (goldfish simulator), M5 
 coverage) and M6 (proper solver).
 
 ## M4 — Engine core ☐
-- ◐ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
-  against how PTCG Live plays and the owner's Pichu Claude sessions; notes in our own
-  words into `docs/engine.md`. Done against Live
-  1.44.0 and the rulebook (2026-11-28): check ladder, trigger points, modifiers, turn
-  limits, turn phases and effect durations, Pokémon identity, copied attacks. Owner rulings on promote order and cards whose
-  effect would do nothing are in. Left: the Pichu sessions
+- ☑ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
+  against how PTCG Live plays; notes in our own words into `docs/engine.md`. Done
+  against Live 1.44.0 and the rulebook (2026-11-28):
+  check ladder, trigger points, modifiers, turn limits, turn phases and effect durations,
+  Pokémon identity, copied attacks. Owner rulings on promote order and cards whose effect
+  would do nothing are in. The Pichu sessions pass was dropped (owner, 2026-11-28): the Live
+  cross-check already covers them
 - ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
   where Live has a one-off), the log lines it writes, in our own words in
   `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
-  each card from a real log; real logs stay as the tests that check it. Blocked: needs
-  Live's log text
+  each card from a real log; real logs stay as the tests that check it. Unblocked
+  (2026-11-28): Live writes its log from generic match actions, one line template per
+  kind, not per card
 - ☐ **[owner + me]** `/to-tickets` for M4 once the cross-check session is done (the
   log-text audit needn't block it): tracer-bullet tickets in `docs/tickets/m4/`, each with
   its test seams; they replace the items below (first slice: setup through a first attack
