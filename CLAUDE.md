@@ -39,6 +39,11 @@ Milestones and status live in `ROADMAP.md`. Keep it updated as work lands.
   `/grill-me` (interview in rounds) or `/grill-with-docs` (the same, plus updating the
   glossary and `docs/adr/` as terms and decisions settle). Both are in `.claude/skills/`,
   adapted from mattpocock/skills (MIT).
+- **Tickets and TDD:** the owner runs `/to-tickets` to cut a milestone into tracer-bullet
+  tickets (one file each under `docs/tickets/<milestone>/`, status only in `ROADMAP.md`),
+  each naming its test seams. Claude builds a ticket with the `tdd` skill: red → green at
+  the agreed seams, expected values from card text, rulings and real logs, never from the
+  code. Both adapted from mattpocock/skills (MIT).
 
 ## Parallel sessions
 The owner sometimes runs several Claude Code sessions at once. Sessions sharing one folder

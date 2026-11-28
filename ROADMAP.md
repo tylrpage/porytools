@@ -219,6 +219,10 @@ coverage) and M6 (proper solver).
   `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
   each card from a real log; real logs stay as the tests that check it. Blocked: needs
   Live's log text
+- ☐ **[owner + me]** `/to-tickets` for M4 once the cross-check session is done (the
+  log-text audit needn't block it): tracer-bullet tickets in `docs/tickets/m4/`, each with
+  its test seams; they replace the items below (first slice: setup through a first attack
+  with a vanilla Pokémon against the passive opponent, shown in the replay viewer)
 - ☐ Engine session: commands, generate-then-check with reasons, step queue as data,
   choices, chance steps (random or called), check ladder, seeded randomness; writes record
   actions that the fold applies
