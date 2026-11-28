@@ -93,6 +93,11 @@ enum Step {
         card: Id,
         onto: Id,
     },
+    Evolve {
+        player: Player,
+        card: Id,
+        onto: Id,
+    },
     Attack {
         player: Player,
         attack: u8,
@@ -196,6 +201,11 @@ pub enum Command {
         card: Id,
         onto: Id,
     },
+    /// A Stage 1 or Stage 2 from the hand onto the Pokémon it evolves from.
+    Evolve {
+        card: Id,
+        onto: Id,
+    },
     /// The Active's attack at this position on its top card.
     Attack {
         attack: u8,
@@ -224,6 +234,14 @@ pub enum Reason {
     /// The player going first can't attack on their first turn.
     FirstTurnGoingFirst,
     AttackCostNotMet,
+    /// The card isn't an Evolution card that evolves from that Pokémon (its top card's name).
+    DoesNotEvolveFrom,
+    /// No player can evolve on their own first turn (global turns 1 and 2).
+    FirstTurn,
+    /// A Pokémon can't evolve the turn it was put into play.
+    PutIntoPlayThisTurn,
+    /// A Pokémon can't evolve again the turn it evolved.
+    EvolvedThisTurn,
     /// The engine can't run this attack's text yet (only vanilla attacks so far).
     AttackUnsupported,
 }
@@ -542,6 +560,7 @@ impl<'c> Session<'c> {
             | Step::Main { .. }
             | Step::PlayBasic { .. }
             | Step::AttachEnergy { .. }
+            | Step::Evolve { .. }
             | Step::Attack { .. }
             | Step::EndTurn { .. } => turn::exec(self, step),
             step => setup::exec(self, step),

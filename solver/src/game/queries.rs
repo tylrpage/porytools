@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use super::action::{ActionKind, ChangeKind, Zone};
 use super::record::{Id, Player};
-use super::state::State;
+use super::state::{Pokemon, State};
 
 /// Whether `player` has looked at their whole deck by the end of global turn `turn` (any
 /// `lookAtDeck` of theirs so far). From then on they know which cards are prized.
@@ -99,4 +99,65 @@ pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {
 /// Zero Underdepths) come with their cards.
 pub fn bench_limit(_state: &State, _player: Player) -> usize {
     5
+}
+
+/// The Pokémon in play that `card` is part of (any card of its stack).
+fn pokemon_of(state: &State, card: Id) -> Option<&Pokemon> {
+    state
+        .players
+        .iter()
+        .flat_map(|p| p.active.iter().chain(&p.bench))
+        .find(|pk| pk.stack.contains(&card))
+}
+
+/// When the Pokémon that `card` is part of came into play, and last evolved since then:
+/// global turns, from the changes that moved its cards. Its bottom card coming into play from
+/// anywhere outside play starts it; moving within play (a switch, a retreat) doesn't.
+fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
+    let pk = pokemon_of(state, card)?;
+    let bottom = pk.stack[0];
+    let ours = |id: &Id| pk.stack.contains(id);
+    let mut in_play = false;
+    let mut entered = None;
+    let mut evolved = None;
+    for step in &state.history {
+        for change in &step.action.changes {
+            let (cards, zone) = match &change.kind {
+                ChangeKind::Move { cards, to } => (cards.clone(), Some(to.zone)),
+                ChangeKind::FromDeck { cards, to, .. } => {
+                    (cards.iter().map(|c| c.id).collect(), Some(to.zone))
+                }
+                ChangeKind::ToDeck { cards, .. } => (cards.clone(), None),
+                _ => continue,
+            };
+            match zone {
+                Some(Zone::Stack { on }) if ours(&on) && cards.iter().any(ours) => {
+                    evolved = Some(step.turn);
+                }
+                _ if !cards.contains(&bottom) => {}
+                Some(Zone::Active | Zone::Bench) => {
+                    if !in_play {
+                        in_play = true;
+                        entered = Some(step.turn);
+                        evolved = None;
+                    }
+                }
+                Some(Zone::Stack { .. } | Zone::Attached { .. }) => {}
+                _ => in_play = false,
+            }
+        }
+    }
+    Some((entered?, evolved))
+}
+
+/// The global turn the Pokémon that `card` is part of came into play (0: placed during the
+/// setup). Evolving and moving within play don't change it. `None` if it isn't in play.
+pub fn entered_play_turn(state: &State, card: Id) -> Option<u32> {
+    play_turns(state, card).map(|(entered, _)| entered)
+}
+
+/// The global turn the Pokémon that `card` is part of last evolved, since it came into play;
+/// `None` if it hasn't (or isn't in play).
+pub fn last_evolved_turn(state: &State, card: Id) -> Option<u32> {
+    play_turns(state, card)?.1
 }

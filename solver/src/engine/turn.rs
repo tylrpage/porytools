@@ -7,7 +7,7 @@
 
 use crate::card_data::{Attack, Card, Damage, Kind};
 use crate::game::action::{ActionKind, ChangeKind, EndReason, Zone};
-use crate::game::queries::{bench_limit, energy_attached_this_turn};
+use crate::game::queries::{bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn};
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards, queue};
@@ -72,6 +72,16 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.finish()?;
             Ok(None)
         }
+        Step::Evolve { player, card, onto } => {
+            let onto = bottom(s, player, onto);
+            s.begin(ActionKind::Evolve { player, card, onto })?;
+            s.change(ChangeKind::Move {
+                cards: vec![card],
+                to: at(Zone::Stack { on: onto }),
+            })?;
+            s.finish()?;
+            Ok(None)
+        }
         Step::Attack { player, attack } => {
             let me = &s.state.players[player as usize];
             let pokemon = me.active.as_ref().expect("checked").stack[0];
@@ -111,8 +121,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
     }
 }
 
-/// The commands to check during a turn: each hand card to the Bench, each Energy card in the
-/// hand onto each of your Pokémon, and ending the turn.
+/// The commands to check during a turn: each hand card to the Bench, each Energy card and
+/// each Evolution card in the hand onto each of your Pokémon, the Active's attacks, and
+/// ending the turn.
 pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
     let hand = &s.state.players[player as usize].hand;
     let mut commands: Vec<Command> = hand.iter().map(|&card| Command::PlayBasic { card }).collect();
@@ -120,6 +131,13 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
         if s.card(card).is_some_and(|c| c.kind == Kind::Energy) {
             for onto in in_play(s, player) {
                 commands.push(Command::AttachEnergy { card, onto });
+            }
+        }
+    }
+    for &card in hand {
+        if s.card(card).is_some_and(|c| c.evolves_from.is_some()) {
+            for onto in in_play(s, player) {
+                commands.push(Command::Evolve { card, onto });
             }
         }
     }
@@ -178,6 +196,28 @@ fn in_play(s: &Session, player: Player) -> Vec<Id> {
     me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect()
 }
 
+/// The card data of the top card of the player's Pokémon that `card` is part of.
+fn top_card<'a>(s: &'a Session, player: Player, card: Id) -> Option<&'a Card> {
+    let me = &s.state.players[player as usize];
+    let pk = me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack.contains(&card))?;
+    s.card(*pk.stack.last()?)
+}
+
+/// The bottom card of the player's Pokémon that `card` is part of: how records name a
+/// Pokémon.
+fn bottom(s: &Session, player: Player, card: Id) -> Id {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack.contains(&card))
+        .map_or(card, |pk| pk.stack[0])
+}
+
 /// Whether the card is in one of the player's Pokémon's stacks.
 fn is_in_play(s: &Session, player: Player, card: Id) -> bool {
     let me = &s.state.players[player as usize];
@@ -217,6 +257,30 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             }
             Ok(())
         }
+        Command::Evolve { card, onto } => {
+            if !me.hand.contains(&card) {
+                return Err(Reason::NotInHand);
+            }
+            if !is_in_play(s, player, onto) {
+                return Err(Reason::NotInPlay);
+            }
+            let from = s.card(card).and_then(|c| c.evolves_from.as_deref());
+            let top = top_card(s, player, onto).map(|c| c.name.as_str());
+            if from.is_none() || from != top {
+                return Err(Reason::DoesNotEvolveFrom);
+            }
+            // Global turns 1 and 2 are each player's first turn.
+            if s.state.turn <= 2 {
+                return Err(Reason::FirstTurn);
+            }
+            if entered_play_turn(&s.state, onto) == Some(s.state.turn) {
+                return Err(Reason::PutIntoPlayThisTurn);
+            }
+            if last_evolved_turn(&s.state, onto) == Some(s.state.turn) {
+                return Err(Reason::EvolvedThisTurn);
+            }
+            Ok(())
+        }
         Command::Attack { attack } => {
             if me.active.is_none() {
                 return Err(Reason::NoActive);
@@ -246,6 +310,7 @@ pub(super) fn step(player: Player, command: Command) -> Step {
     match command {
         Command::PlayBasic { card } => Step::PlayBasic { player, card },
         Command::AttachEnergy { card, onto } => Step::AttachEnergy { player, card, onto },
+        Command::Evolve { card, onto } => Step::Evolve { player, card, onto },
         Command::Attack { attack } => Step::Attack { player, attack },
         Command::EndTurn => Step::EndTurn { player },
         Command::PlaceStart { .. } => unreachable!("a setup command"),

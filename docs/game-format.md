@@ -238,7 +238,7 @@ function over the state and its history (`queries.rs`, after Pichu's `CardQuerie
 Examples:
 - `supporter_played(state)`: this turn's history has a `playCard` of a Supporter.
 - `entered_play_turn(state, pokemon)`: the turn of the change that put its bottom card into
-  play. Evolution legality uses it.
+  play. Evolution legality uses it (M4 04, with `last_evolved_turn`).
 - `items_locked(state, player)`: during that player's turn, the opponent's previous turn
   used Budew's Itchy Pollen. Nothing is stored; knowing Budew's attack is enough.
 - `knocked_out_last_turn(state, player)`: a `knockOut` of that player's Pokémon during the
@@ -290,7 +290,7 @@ on the table). The card-effect authoring skill (M4) points here.
 |---|---|---|
 | Supporter / Stadium played, Energy attached (`energy_attached_this_turn`), retreated this turn | This turn's actions | Once-per-turn rules; `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects |
 | Attack cost met (engine, `turn.rs`) | The Active's `attached` + card data (Basic Energy `provides`) | Attacking; Special Energy provides nothing until its card is supported |
-| Turn a Pokémon came into play / last evolved | Changes that moved its cards into play | No evolving on its first turn in play or twice in a turn; no evolving on either player's first turn |
+| Turn a Pokémon came into play / last evolved (`entered_play_turn`, `last_evolved_turn`) | Changes that moved its bottom card into play from outside it (moving within play doesn't count), then cards onto its stack | No evolving on its first turn in play or twice in a turn (M4 04); no evolving on either player's first turn is the global turn alone |
 | Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play | "Once during your turn" |
 | Abilities used this turn, per player (`ability_uses_this_turn`: the card that used each) | This turn's `useAbility`, the user's top card through `evolve` actions | "You can't use more than 1 Lunar Cycle Ability each turn" (Lunatone, Fezandipiti ex, Pecharunt ex…); Meowth ex: any "Last-Ditch" Ability |
 | Attacks used | `attack` actions | "If this Pokémon used X during your last turn" |

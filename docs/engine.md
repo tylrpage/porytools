@@ -112,7 +112,7 @@ placing is automatic: the placeholder Pokémon to the Active Spot, nothing on th
 
 ### Turns
 
-Rules layer 2 so far (M4 03, `solver/src/engine/turn.rs`), worked out from the history like
+Rules layer 2 so far (M4 03–04, `solver/src/engine/turn.rs`), worked out from the history like
 the setup:
 - **Start of turn**: `startTurn` with the draw for turn; both players draw on their first
   turn. A player with no card to draw loses: `startTurn` with no draw, then `endGame`
@@ -123,6 +123,13 @@ the setup:
   - `AttachEnergy(card, onto)`: the turn's one Energy attachment from the hand, onto one of
     the player's Pokémon in play (`NotInHand`, `NotEnergy`, `NotInPlay`,
     `EnergyAlreadyAttached` from the `energy_attached_this_turn` query).
+  - `Evolve(card, onto)`: an Evolution card from the hand onto one of the player's Pokémon
+    in play whose top card it evolves from, by name (Stage 1 onto the Basic, Stage 2 onto
+    the Stage 1): `NotInHand`, `NotInPlay`, `DoesNotEvolveFrom`, `FirstTurn` (global turns
+    1 and 2: either player's first turn), `PutIntoPlayThisTurn` (the `entered_play_turn`
+    query), `EvolvedThisTurn` (`last_evolved_turn`). One `move` onto the stack; the record
+    names the Pokémon by its bottom card. The fold keeps its Energy, Tools and damage and
+    clears its Special Conditions.
   - `Attack(position)`: the Active's attack by position on its top card (`NotAnOption`,
     `FirstTurnGoingFirst` on global turn 1, `AttackUnsupported` for any attack with text,
     `AttackCostNotMet`). The cost is paid from the Active's attached Energy: each typed
