@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::card_data::{Card, Cards};
+
 use super::action::{ActionKind, ChangeKind, Zone};
 use super::record::{Id, Player};
 use super::state::{Pokemon, State};
@@ -95,6 +97,22 @@ pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {
         .any(|step| matches!(step.action.kind, ActionKind::AttachEnergy { player: p, .. } if p == player))
 }
 
+/// Whether the player has played a Supporter this turn (a `playCard` of a Supporter card).
+pub fn supporter_played_this_turn(state: &State, cards: &Cards, player: Player) -> bool {
+    state
+        .history
+        .iter()
+        .rev()
+        .take_while(|step| step.turn == state.turn)
+        .any(|step| match step.action.kind {
+            ActionKind::PlayCard { player: p, card } if p == player => state
+                .print_of(card)
+                .and_then(|print| cards.of_print(print))
+                .is_some_and(Card::is_supporter),
+            _ => false,
+        })
+}
+
 /// Whether the player has retreated this turn (a `retreat` action; switching by an effect
 /// doesn't count).
 pub fn retreated_this_turn(state: &State, player: Player) -> bool {
@@ -110,6 +128,11 @@ pub fn retreated_this_turn(state: &State, player: Player) -> bool {
 /// Zero Underdepths) come with their cards.
 pub fn bench_limit(_state: &State, _player: Player) -> usize {
     5
+}
+
+/// How many Prize cards the player has left (Lillie's Determination: "exactly 6").
+pub fn prizes_remaining(state: &State, player: Player) -> u32 {
+    state.players[player as usize].prizes.len() as u32
 }
 
 /// The Pokémon in play that `card` is part of (any card of its stack).

@@ -3,9 +3,9 @@
 
 use crate::card_data::Cards;
 use crate::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
-use crate::game::action::{ChangeKind, Coin};
-use crate::game::record::Contents;
-use crate::game::{Id, Print};
+use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, Loc, Note, Zone};
+use crate::game::record::{Contents, Node};
+use crate::game::{Id, Player, Print};
 
 /// The whole card data, read once per test and kept for the test's run.
 pub fn cards() -> &'static Cards {
@@ -28,10 +28,32 @@ pub fn your_turn_1(
     prizes: &[&str],
     draw: &str,
 ) -> Session<'static> {
+    your_first_turn(0, deck, hand, bench, prizes, draw)
+}
+
+/// As `your_turn_1`, but the passive opponent goes first: your first turn is global turn 2.
+pub fn your_turn_1_going_second(
+    deck: Contents,
+    hand: &[&str],
+    bench: usize,
+    prizes: &[&str],
+    draw: &str,
+) -> Session<'static> {
+    your_first_turn(1, deck, hand, bench, prizes, draw)
+}
+
+fn your_first_turn(
+    first: Player,
+    deck: Contents,
+    hand: &[&str],
+    bench: usize,
+    prizes: &[&str],
+    draw: &str,
+) -> Session<'static> {
     let mut s = Session::new_game(cards(), deck, Opponent::Passive, 1);
     s.answer(&[Pick::Coin(Coin::Heads)]).unwrap();
     s.call(Outcome::Coin(Coin::Heads)).unwrap();
-    s.answer(&[Pick::Player(0)]).unwrap();
+    s.answer(&[Pick::Player(first)]).unwrap();
     s.call(Outcome::Cards(prints(hand))).unwrap();
     let dealt = s.state().players[0].hand.clone();
     s.submit(Command::PlaceStart {
@@ -41,6 +63,36 @@ pub fn your_turn_1(
     .unwrap();
     s.call(Outcome::Cards(prints(prizes))).unwrap();
     s.call(Outcome::Cards(prints(&[draw]))).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    s
+}
+
+/// The same board after you take your first Prize card into your hand (a `takePrizes`
+/// written by hand, since nothing is Knocked Out yet), back at your commands.
+pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
+    let prize = s.state().players[0].prizes[0];
+    let mut record = s.record().clone();
+    record.nodes.push(Node {
+        parent: None,
+        label: None,
+        called: false,
+        action: Action {
+            kind: ActionKind::TakePrizes { player: 0, count: 1 },
+            changes: vec![Change {
+                kind: ChangeKind::Move {
+                    cards: vec![prize],
+                    to: Loc {
+                        zone: Zone::Hand,
+                        player: None,
+                    },
+                },
+                note: Note::default(),
+            }],
+            note: Note::default(),
+        },
+    });
+    let last = record.nodes.len() - 1;
+    let s = Session::at(cards(), record, Some(last), Some(1), 1).unwrap();
     assert_eq!(s.pause(), &Pause::Commands(0));
     s
 }

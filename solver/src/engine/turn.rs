@@ -414,6 +414,6 @@ pub(super) fn step(player: Player, command: Command) -> Step {
         Command::Attack { attack } => Step::Attack { player, attack },
         Command::EndTurn => Step::EndTurn { player },
         Command::PlaceStart { .. } => unreachable!("a setup command"),
-        Command::PlayCard { .. } => unreachable!("an Item runs its card's steps"),
+        Command::PlayCard { .. } => unreachable!("a Trainer runs its card's steps"),
     }
 }

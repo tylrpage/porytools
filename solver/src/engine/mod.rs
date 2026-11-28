@@ -5,7 +5,7 @@
 //! the session's record. The session itself is never part of the record.
 //!
 //! So far the engine plays the setup (`setup.rs`) and turns with evolving, retreating and
-//! vanilla attacks (`turn.rs`), and Items from their card files (`effect.rs`), against the
+//! vanilla attacks (`turn.rs`), and Items and Supporters from their card files (`effect.rs`), against the
 //! passive opponent or a second decklist.
 
 mod effect;
@@ -25,7 +25,7 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
-pub use effect::{Count, Effect, Filter, Property};
+pub use effect::{Condition, Count, Effect, Filter, Property};
 pub use rng::Rng;
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
@@ -120,8 +120,8 @@ enum Step {
         player: Player,
     },
     // Card effects (`effect.rs`).
-    /// A checked Item: `playCard`, and the card to pending.
-    PlayItem {
+    /// A checked Item or Supporter: `playCard`, and the card to pending.
+    PlayTrainer {
         player: Player,
         card: Id,
     },
@@ -130,8 +130,8 @@ enum Step {
         player: Player,
         effect: Effect,
     },
-    /// The played Item to the discard pile, ending the action.
-    ItemDone {
+    /// The played card to the discard pile, ending the action.
+    TrainerDone {
         player: Player,
         card: Id,
     },
@@ -239,7 +239,7 @@ pub enum Command {
         card: Id,
         onto: Id,
     },
-    /// An Item from the hand: its effect runs, then it goes to the discard pile.
+    /// An Item or Supporter from the hand: its effect runs, then it goes to the discard pile.
     PlayCard {
         card: Id,
     },
@@ -284,8 +284,10 @@ pub enum Reason {
     AlreadyRetreated,
     /// Too little Energy attached to the Active for its Retreat Cost.
     RetreatCostNotMet,
-    /// The player going first can't attack on their first turn.
+    /// The player going first can't attack or play a Supporter on their first turn.
     FirstTurnGoingFirst,
+    /// A player can play one Supporter per turn.
+    SupporterAlreadyPlayed,
     AttackCostNotMet,
     /// The card isn't an Evolution card that evolves from that Pokémon (its top card's name).
     DoesNotEvolveFrom,
@@ -638,7 +640,9 @@ impl<'c> Session<'c> {
             | Step::PayRetreat { .. }
             | Step::Attack { .. }
             | Step::EndTurn { .. } => turn::exec(self, step),
-            Step::PlayItem { .. } | Step::Effect { .. } | Step::ItemDone { .. } => effect::exec(self, step),
+            Step::PlayTrainer { .. } | Step::Effect { .. } | Step::TrainerDone { .. } => {
+                effect::exec(self, step)
+            }
             step => setup::exec(self, step),
         }
     }

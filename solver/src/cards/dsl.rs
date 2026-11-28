@@ -5,7 +5,7 @@
 //! a condition of playing it ("You can use this card only if you discard 2 other cards"):
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
-pub use crate::engine::{Count, Effect, Filter, Property};
+pub use crate::engine::{Condition, Count, Effect, Filter, Property};
 pub use crate::game::action::Zone::{Deck, Hand};
 
 use crate::game::action::Zone;
@@ -90,6 +90,38 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
 
 pub fn shuffle_deck() -> Effect {
     Effect::ShuffleDeck
+}
+
+/// The player's hand (without the played card, which is pending) into their deck, then a
+/// shuffle.
+pub fn shuffle_hand_into_deck() -> Effect {
+    Effect::ShuffleHandIntoDeck
+}
+
+/// Draw `n` cards (as many as the deck has, if fewer).
+pub fn draw(n: u32) -> Effect {
+    Effect::Draw {
+        count: n,
+        instead: None,
+    }
+}
+
+/// "If you have exactly `n` Prize cards remaining".
+pub fn prizes_remaining(n: u32) -> Condition {
+    Condition::PrizesRemaining(n)
+}
+
+impl Effect {
+    /// "draw `n` cards instead" when `condition` holds as the draw happens.
+    pub fn instead(self, n: u32, condition: Condition) -> Effect {
+        match self {
+            Effect::Draw { count, .. } => Effect::Draw {
+                count,
+                instead: Some((condition, n)),
+            },
+            step => panic!("only a draw has an instead count, not {step:?}"),
+        }
+    }
 }
 
 /// Between 0 and `n`. A search for cards with a property ("a Pokémon") may find none even

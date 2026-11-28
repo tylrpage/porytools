@@ -148,12 +148,13 @@ worked out from the history like the setup:
     one `damage` change onto the opponent's Active, with no Weakness, Resistance or other
     modifiers yet (ticket 12) and no Knock Outs (M6; the placeholder is never Knocked Out).
     Attacking ends the turn: the engine writes the `endTurn`.
-  - `PlayCard(card)`: an Item from the hand with a card file (below). One `playCard` action:
-    the card moves to pending, its script's costs and then its steps run (pausing at
-    choices), and it moves to the discard pile. Offered for each Trainer in the hand
-    (`NotInHand`, `NotATrainer`, `CardUnsupported` without a card file until ticket 16,
-    `ConditionNotMet` when a cost can't be paid). Supporters, Tools and Stadiums come with
-    their tickets.
+  - `PlayCard(card)`: an Item or Supporter from the hand with a card file (below). One
+    `playCard` action: the card moves to pending, its script's costs and then its steps run
+    (pausing at choices and chance), and it moves to the discard pile. Offered for each
+    Trainer in the hand (`NotInHand`, `NotATrainer`, `CardUnsupported` without a card file
+    until ticket 16, `ConditionNotMet` when a cost can't be paid). A Supporter also gets
+    `FirstTurnGoingFirst` on global turn 1 and `SupporterAlreadyPlayed` from the
+    `supporter_played_this_turn` query (M4 07). Tools and Stadiums come with their tickets.
   - `EndTurn`.
 - **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
   pause.
@@ -302,7 +303,12 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   with `ConditionNotMet` when it can't be paid, and doing it is part of playing the card.
 - Steps so far: `discard(Hand, n)` (a `Discard` choice of exactly n other cards; no choice
   when the hand holds exactly n), `search(Deck, filter, up_to(n), Hand)` with `.reveal()`
-  ("reveal it": `fromDeck` with `seen: all`), and `shuffle_deck()`.
+  ("reveal it": `fromDeck` with `seen: all`), and `shuffle_deck()`. M4 07 adds
+  `shuffle_hand_into_deck()` (`toDeck` of the hand, without the pending card, then
+  `shuffle`) and `draw(n)` (a chance, rolled or called; as many as the deck has, if fewer),
+  with `.instead(m, condition)` for "draw m cards instead" when the condition holds as the
+  draw happens (`prizes_remaining(6)`: exactly 6 Prize cards left).
+- A Supporter's card file says `supporter: …` instead of `item: …`.
 - Filters: `pokemon()`, `.without_rule_box()` (no Pokémon ex). Every property must hold.
 - A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice
   among what it found, one option per copy, by print (`Pick::Print`: cards in the pool

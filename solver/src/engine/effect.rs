@@ -1,15 +1,17 @@
 //! Card effects as engine steps (`docs/engine.md`, "Effect kinds", one-shot): what the
 //! card files' DSL (`crate::cards::dsl`) builds, and how each step runs.
 //!
-//! Playing an Item: `playCard`, the card moves to pending, its script's costs and steps run
-//! (pausing at choices), then it moves to the discard pile and the action ends.
+//! Playing an Item or Supporter: `playCard`, the card moves to pending, its script's costs
+//! and steps run (pausing at choices and chance), then it moves to the discard pile and the
+//! action ends. A Supporter is one per turn, and not on the first player's turn 1.
 
 use crate::card_data::{Card, Kind};
 use crate::cards::{self, CardEffect, Script};
-use crate::game::action::{ActionKind, ChangeKind, NewCard, Seen, Zone};
+use crate::game::action::{ActionKind, ChangeKind, DeckPos, NewCard, Seen, Zone};
+use crate::game::queries::{prizes_remaining, supporter_played_this_turn};
 use crate::game::{Id, Player};
 
-use super::setup::at;
+use super::setup::{at, cards as cards_step};
 use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Reason, Session, Step};
 
 /// One step of a card's effect: plain data.
@@ -31,6 +33,29 @@ pub enum Effect {
         reveal: bool,
     },
     ShuffleDeck,
+    /// The player's hand into their deck, then a shuffle.
+    ShuffleHandIntoDeck,
+    /// The player draws `count` cards, or the instead count while its condition holds (as
+    /// many as the deck has, if fewer).
+    Draw {
+        count: u32,
+        instead: Option<(Condition, u32)>,
+    },
+}
+
+/// Something about the table a step's text depends on, checked as the step runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Condition {
+    /// The player has exactly this many Prize cards remaining.
+    PrizesRemaining(u32),
+}
+
+impl Condition {
+    fn holds(self, s: &Session, player: Player) -> bool {
+        match self {
+            Condition::PrizesRemaining(n) => prizes_remaining(&s.state, player) == n,
+        }
+    }
 }
 
 /// What a card must be: every property holds.
@@ -62,15 +87,17 @@ impl Filter {
     }
 }
 
-/// The script of a card from the hand, if it has a card file.
-fn script(s: &Session, card: Id) -> Option<&'static Script> {
+/// The effect of a card from the hand, if it has a card file.
+fn effect(s: &Session, card: Id) -> Option<&'static CardEffect> {
     let data = s.card(card)?;
-    match &cards::of(&data.id)?.effect {
-        CardEffect::Item(script) => Some(script),
-    }
+    Some(&cards::of(&data.id)?.effect)
 }
 
-/// Whether the player can play this Item now. Reads only what the player can see.
+fn script(s: &Session, card: Id) -> Option<&'static Script> {
+    effect(s, card).map(CardEffect::script)
+}
+
+/// Whether the player can play this Trainer now. Reads only what the player can see.
 pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Reason> {
     let me = &s.state.players[player as usize];
     if !me.hand.contains(&card) {
@@ -79,7 +106,17 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
     if !s.card(card).is_some_and(|c| c.kind == Kind::Trainer) {
         return Err(Reason::NotATrainer);
     }
-    let script = script(s, card).ok_or(Reason::CardUnsupported)?;
+    let effect = effect(s, card).ok_or(Reason::CardUnsupported)?;
+    if let CardEffect::Supporter(_) = effect {
+        // Global turn 1 is the first player's first turn.
+        if s.state.turn == 1 {
+            return Err(Reason::FirstTurnGoingFirst);
+        }
+        if supporter_played_this_turn(&s.state, s.cards, player) {
+            return Err(Reason::SupporterAlreadyPlayed);
+        }
+    }
+    let script = effect.script();
     for cost in &script.costs {
         if !can_pay(s, player, card, cost) {
             return Err(Reason::ConditionNotMet);
@@ -108,7 +145,7 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
 /// The steps of a checked `PlayCard`.
 pub(super) fn play_steps(s: &Session, player: Player, card: Id) -> Vec<Step> {
     let script = script(s, card).expect("checked");
-    let mut steps = vec![Step::PlayItem { player, card }];
+    let mut steps = vec![Step::PlayTrainer { player, card }];
     steps.extend(
         script
             .costs
@@ -119,13 +156,13 @@ pub(super) fn play_steps(s: &Session, player: Player, card: Id) -> Vec<Step> {
                 effect: effect.clone(),
             }),
     );
-    steps.push(Step::ItemDone { player, card });
+    steps.push(Step::TrainerDone { player, card });
     steps
 }
 
 pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineError> {
     match step {
-        Step::PlayItem { player, card } => {
+        Step::PlayTrainer { player, card } => {
             s.begin(ActionKind::PlayCard { player, card })?;
             s.change(ChangeKind::Move {
                 cards: vec![card],
@@ -133,7 +170,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             })?;
             Ok(None)
         }
-        Step::ItemDone { card, .. } => {
+        Step::TrainerDone { card, .. } => {
             s.change(ChangeKind::Move {
                 cards: vec![card],
                 to: at(Zone::Discard),
@@ -196,6 +233,28 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
+            Effect::ShuffleHandIntoDeck => {
+                let hand = s.state.players[player as usize].hand.clone();
+                if !hand.is_empty() {
+                    s.change(ChangeKind::ToDeck {
+                        cards: hand,
+                        pos: DeckPos::Pool,
+                    })?;
+                }
+                s.change(ChangeKind::Shuffle { player })?;
+                Ok(None)
+            }
+            Effect::Draw { count, instead } => {
+                let count = match instead {
+                    Some((condition, n)) if condition.holds(s, player) => n,
+                    _ => count,
+                };
+                let count = count.min(s.state.players[player as usize].deck.size());
+                if count > 0 {
+                    s.queue.push_front(cards_step(player, count, Zone::Hand));
+                }
+                Ok(None)
+            }
             effect => Err(EngineError::Unsupported(unsupported(&effect))),
         },
         step => unreachable!("{step:?} isn't an effect step"),
@@ -206,7 +265,9 @@ fn unsupported(effect: &Effect) -> &'static str {
     match effect {
         Effect::Discard { .. } => "a discard from anywhere but the hand",
         Effect::Search { .. } => "a search of anything but the deck",
-        Effect::ShuffleDeck => "shuffling the deck",
+        Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
+            unreachable!("always supported")
+        }
     }
 }
 
@@ -241,7 +302,9 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 seen: reveal.then_some(Seen::All),
             })
         }
-        Effect::ShuffleDeck => unreachable!("a shuffle has no choice"),
+        Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
+            unreachable!("{effect:?} has no choice")
+        }
     }
 }
 

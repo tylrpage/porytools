@@ -157,6 +157,10 @@ impl Card {
         self.kind == Kind::Pokemon && self.stage.as_deref() == Some("Basic")
     }
 
+    pub fn is_supporter(&self) -> bool {
+        self.kind == Kind::Trainer && self.trainer.as_deref() == Some("Supporter")
+    }
+
     pub fn rule_box(&self) -> Option<RuleBox> {
         if self.kind != Kind::Pokemon || !self.tags.iter().any(|t| t == "ex") {
             return None;

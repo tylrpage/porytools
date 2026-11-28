@@ -15,13 +15,10 @@
 ///         .then(shuffle_deck()),
 /// }
 /// ```
+///
+/// A Supporter's effect is `supporter: …` instead of `item: …`.
 macro_rules! card {
-    (
-        name: $name:literal,
-        print: $print:literal,
-        review: $review:ident,
-        item: $script:expr $(,)?
-    ) => {
+    (@def $name:literal, $print:literal, $review:ident, $kind:ident, $script:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
             #[allow(unused_imports)]
             use $crate::cards::dsl::*;
@@ -29,9 +26,25 @@ macro_rules! card {
                 name: $name,
                 print: $print,
                 review: $crate::cards::Review::$review,
-                effect: $crate::cards::CardEffect::Item(::core::convert::Into::into($script)),
+                effect: $crate::cards::CardEffect::$kind(::core::convert::Into::into($script)),
             }
         }
+    };
+    (
+        name: $name:literal,
+        print: $print:literal,
+        review: $review:ident,
+        item: $script:expr $(,)?
+    ) => {
+        card!(@def $name, $print, $review, Item, $script);
+    };
+    (
+        name: $name:literal,
+        print: $print:literal,
+        review: $review:ident,
+        supporter: $script:expr $(,)?
+    ) => {
+        card!(@def $name, $print, $review, Supporter, $script);
     };
 }
 
@@ -39,6 +52,7 @@ pub mod dsl;
 #[cfg(test)]
 pub(crate) mod testing;
 
+mod asc;
 #[path = "30c/mod.rs"]
 mod set_30c;
 
@@ -48,7 +62,11 @@ use std::sync::OnceLock;
 pub use dsl::Script;
 
 /// Every card file.
-const ALL: &[fn() -> CardDef] = &[set_30c::poke_pad::def, set_30c::ultra_ball::def];
+const ALL: &[fn() -> CardDef] = &[
+    set_30c::poke_pad::def,
+    set_30c::ultra_ball::def,
+    asc::lillies_determination::def,
+];
 
 /// A card file's effect, keyed by the card's display print.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +89,16 @@ pub enum Review {
 pub enum CardEffect {
     /// An Item: played from the hand, its script runs, then it goes to the discard pile.
     Item(Script),
+    /// A Supporter: as an Item, but one per turn and not on the first player's turn 1.
+    Supporter(Script),
+}
+
+impl CardEffect {
+    pub fn script(&self) -> &Script {
+        match self {
+            CardEffect::Item(script) | CardEffect::Supporter(script) => script,
+        }
+    }
 }
 
 /// The effect of the card with this display print, if it has a card file.
@@ -112,16 +140,16 @@ mod tests {
         use crate::engine::{Command, Reason};
         const MAKUHITA: &str = "MEG-72";
         const FIGHTING: &str = "MEE-14";
-        const LILLIES_DETERMINATION: &str = "MEG-119";
+        const GRAVITY_MOUNTAIN: &str = "SSP-177";
         let deck = vec![
             (MAKUHITA.into(), 4),
             (FIGHTING.into(), 52),
-            (LILLIES_DETERMINATION.into(), 4),
+            (GRAVITY_MOUNTAIN.into(), 4),
         ];
         let hand = [
             MAKUHITA,
             MAKUHITA,
-            LILLIES_DETERMINATION,
+            GRAVITY_MOUNTAIN,
             FIGHTING,
             FIGHTING,
             FIGHTING,
@@ -130,7 +158,7 @@ mod tests {
         let mut s = testing::your_turn_1(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
         let makuhita = testing::in_hand(&s, MAKUHITA)[0];
         let energy = testing::in_hand(&s, FIGHTING)[0];
-        let lillie = testing::in_hand(&s, LILLIES_DETERMINATION)[0];
+        let stadium = testing::in_hand(&s, GRAVITY_MOUNTAIN)[0];
         let offered = |s: &crate::engine::Session, card| {
             s.legal_commands()
                 .into_iter()
@@ -140,7 +168,7 @@ mod tests {
         // Only Trainers are offered; a Trainer without a card file isn't supported yet.
         assert_eq!(offered(&s, makuhita), None);
         assert_eq!(offered(&s, energy), None);
-        assert_eq!(offered(&s, lillie), Some(Err(Reason::CardUnsupported)));
+        assert_eq!(offered(&s, stadium), Some(Err(Reason::CardUnsupported)));
         assert_eq!(
             s.submit(Command::PlayCard { card: energy }),
             Err(Reason::NotATrainer)
@@ -150,7 +178,7 @@ mod tests {
             Err(Reason::NotATrainer)
         );
         assert_eq!(
-            s.submit(Command::PlayCard { card: lillie }),
+            s.submit(Command::PlayCard { card: stadium }),
             Err(Reason::CardUnsupported)
         );
     }
