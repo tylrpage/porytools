@@ -40,7 +40,11 @@ fn asks_the_opponents_board_picks() {
             (
                 "Which N's Darumaka evolved into N's Darmanitan?",
                 2,
-                line_of(&log, "Opponent evolved N's Darumaka to N's Darmanitan on the Bench.", 0)
+                line_of(
+                    &log,
+                    "Opponent evolved N's Darumaka to N's Darmanitan on the Bench.",
+                    0
+                )
             ),
             (
                 "Which N's Darumaka was switched in?",

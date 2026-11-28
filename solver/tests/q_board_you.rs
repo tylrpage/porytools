@@ -39,7 +39,11 @@ fn asks_the_board_picks() {
     let log = read(LOG);
     let mut input = input();
     let r = run(&log, &input);
-    let attach = line_of(&log, "Player attached Basic Fighting Energy to Riolu on the Bench.", 1);
+    let attach = line_of(
+        &log,
+        "Player attached Basic Fighting Energy to Riolu on the Bench.",
+        1,
+    );
     let evolve = line_of(&log, "Player evolved Riolu to Mega Lucario ex on the Bench.", 0);
     let promote = line_of(&log, "Player's Lunatone is now in the Active Spot.", 0);
     assert_eq!(
@@ -54,7 +58,9 @@ fn asks_the_board_picks() {
     for q in &r.questions {
         let state = game::fold(&r.record, Some(q.node - 1)).unwrap();
         for o in &q.options {
-            let import::Pick::Instance(id) = o else { panic!("{q:?}") };
+            let import::Pick::Instance(id) = o else {
+                panic!("{q:?}")
+            };
             let ps = &state.players[0];
             assert!(
                 ps.active.iter().chain(&ps.bench).any(|p| p.stack[0] == *id),
@@ -93,10 +99,7 @@ fn changing_an_earlier_answer_changes_the_later_questions() {
     input.answers.truncate(1);
     let r = run(&log, &input);
     let prompts: Vec<_> = r.questions.iter().map(|q| q.prompt.as_str()).collect();
-    assert_eq!(
-        prompts,
-        vec!["Which Lunatone became the Active Pokémon?"]
-    );
+    assert_eq!(prompts, vec!["Which Lunatone became the Active Pokémon?"]);
 }
 
 #[test]

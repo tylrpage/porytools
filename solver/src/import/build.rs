@@ -11,16 +11,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::card_data::{Card, Cards, Kind};
 use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Used, YOU};
 use super::table::{self, Fetch};
+use crate::card_data::{Card, Cards, Kind};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
 use crate::game::record::{Contents, StartDeck, StartPlayer};
 use crate::game::state::Pokemon;
 use crate::game::{
-    queries,
-    Action, ActionKind, Change, ChangeKind, Id, Loc, NewCard, Player, Print, State, Viewer, Zone,
+    Action, ActionKind, Change, ChangeKind, Id, Loc, NewCard, Player, Print, State, Viewer, Zone, queries,
 };
 
 /// Where a choice is made: the log line (of the main entry) and which choice on that line.
@@ -613,7 +612,11 @@ impl<'a> Builder<'a> {
                 .flat_map(|p| b.pokemon(p))
                 .find(|(_, pk)| pk.attached.contains(&a))
                 .map(|(_, pk)| pk.stack[0]);
-            format!("{:?}@{}", b.text_id(a), holder.map(|h| b.signature(h)).unwrap_or_default())
+            format!(
+                "{:?}@{}",
+                b.text_id(a),
+                holder.map(|h| b.signature(h)).unwrap_or_default()
+            )
         };
         let mut seen = BTreeSet::new();
         let distinct: Vec<Id> = ids
@@ -1212,7 +1215,9 @@ impl<'a> Builder<'a> {
             }
         }
         if shown.keys().copied().ne(1..=shown.len() as u32) {
-            return Err(Failure::Hard("the mulligans in the log don't count up from 1".into()));
+            return Err(Failure::Hard(
+                "the mulligans in the log don't count up from 1".into(),
+            ));
         }
         let shown: Vec<(usize, Vec<String>)> = shown.into_values().collect();
         self.begin(ActionKind::OpeningHand { player: who }, false)?;
@@ -1391,10 +1396,11 @@ impl<'a> Builder<'a> {
             a.changes.iter().rev().find_map(|c| match &c.kind {
                 ChangeKind::Move {
                     cards,
-                    to: Loc {
-                        zone: Zone::Attached { .. },
-                        ..
-                    },
+                    to:
+                        Loc {
+                            zone: Zone::Attached { .. },
+                            ..
+                        },
                 } => cards.iter().copied().find(|&id| self.name_of(id) == Some(card)),
                 _ => None,
             })
@@ -1404,7 +1410,12 @@ impl<'a> Builder<'a> {
             None => {
                 for p in [YOU, OPPONENT] {
                     for (_, pk) in self.pokemon(p) {
-                        ids.extend(pk.attached.iter().copied().filter(|&a| self.name_of(a) == Some(card)));
+                        ids.extend(
+                            pk.attached
+                                .iter()
+                                .copied()
+                                .filter(|&a| self.name_of(a) == Some(card)),
+                        );
                     }
                 }
             }
@@ -2273,10 +2284,18 @@ impl<'a> Builder<'a> {
                 self.just_played = Some(target);
                 Ok(())
             }
-            SubEvent::Devolved { owner, from, to: into } => {
+            SubEvent::Devolved {
+                owner,
+                from,
+                to: into,
+            } => {
                 let target = self.pick_pokemon(*owner, from, None, format!("Which {from} was devolved?"))?;
                 let pk = self.pokemon_of(target).expect("in play").clone();
-                let Some(keep) = pk.stack.iter().position(|&c| self.name_of(c) == Some(into.as_str())) else {
+                let Some(keep) = pk
+                    .stack
+                    .iter()
+                    .position(|&c| self.name_of(c) == Some(into.as_str()))
+                else {
                     return contra(format!("{from} has no {into} under it"));
                 };
                 let off: Vec<Id> = pk.stack[keep + 1..].to_vec();
@@ -2302,9 +2321,12 @@ impl<'a> Builder<'a> {
                     .as_ref()
                     .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
                     .unwrap_or_default();
-                let that = self
-                    .attached_to
-                    .filter(|&t| text.contains("on that pokémon") && self.pokemon_of(t).is_some_and(|pk| self.top_name(pk) == Some(pokemon)));
+                let that = self.attached_to.filter(|&t| {
+                    text.contains("on that pokémon")
+                        && self
+                            .pokemon_of(t)
+                            .is_some_and(|pk| self.top_name(pk) == Some(pokemon))
+                });
                 let target = match that {
                     Some(t) => t,
                     None => self.effect_target(*who, *owner, pokemon)?,
@@ -2314,7 +2336,12 @@ impl<'a> Builder<'a> {
                     count: *count,
                 })
             }
-            SubEvent::MovedCounters { who, count, from, to: onto } => {
+            SubEvent::MovedCounters {
+                who,
+                count,
+                from,
+                to: onto,
+            } => {
                 let source = self.effect_target(*who, *who, from)?;
                 let target = self.effect_target(*who, *who, onto)?;
                 if self.pokemon_of(source).is_none_or(|pk| pk.counters < *count) {
@@ -2329,7 +2356,11 @@ impl<'a> Builder<'a> {
                     count: *count,
                 })
             }
-            SubEvent::TookDamage { owner, pokemon, amount } => {
+            SubEvent::TookDamage {
+                owner,
+                pokemon,
+                amount,
+            } => {
                 let target = self.pick_pokemon_active_first(
                     *owner,
                     pokemon,
@@ -2486,7 +2517,10 @@ impl<'a> Builder<'a> {
             [owner, 1 - owner]
         };
         for side in sides {
-            if self.pokemon(side).any(|(_, pk)| self.top_name(pk) == Some(pokemon)) {
+            if self
+                .pokemon(side)
+                .any(|(_, pk)| self.top_name(pk) == Some(pokemon))
+            {
                 return self.pick_pokemon_active_first(
                     side,
                     pokemon,
@@ -2525,9 +2559,16 @@ impl<'a> Builder<'a> {
         // The source is in the sentence that attaches ("Look at the top 4 cards of your deck
         // and attach …"; other sentences may name the hand for when the Ability can be used),
         // else anywhere in the text (Crispin: "Search your deck … Attach the other …").
-        let moves = attach.is_none() && sentences.iter().any(|t| t.starts_with("move") || t.contains("you may move"));
+        let moves = attach.is_none()
+            && sentences
+                .iter()
+                .any(|t| t.starts_with("move") || t.contains("you may move"));
         let source = attach
-            .filter(|t| ["your deck", "discard pile", "your hand"].iter().any(|w| t.contains(w)))
+            .filter(|t| {
+                ["your deck", "discard pile", "your hand"]
+                    .iter()
+                    .any(|w| t.contains(w))
+            })
             .copied()
             .unwrap_or(&text);
         let text = if source.contains("your deck") {
@@ -2569,7 +2610,10 @@ impl<'a> Builder<'a> {
                 return contra(format!("no other Pokémon had {card} to move"));
             }
             let id = self.choose_attached(from, format!("Which {card} was moved?"));
-            return self.change(ChangeKind::Move { cards: vec![id], to: dest });
+            return self.change(ChangeKind::Move {
+                cards: vec![id],
+                to: dest,
+            });
         }
         if text.contains("from your discard pile") {
             let ids: Vec<Id> = self.state.players[who as usize]
@@ -2582,12 +2626,18 @@ impl<'a> Builder<'a> {
                 return contra(format!("no {card} in the discard pile"));
             }
             let id = self.choose_instance(ids, format!("Which {card} was attached?"));
-            return self.change(ChangeKind::Move { cards: vec![id], to: dest });
+            return self.change(ChangeKind::Move {
+                cards: vec![id],
+                to: dest,
+            });
         }
         if text.contains("from your hand") {
             let (id, print) = self.hand_pick(who, card, format!("Which {card} was attached?"))?;
             self.reveal(id, print)?;
-            return self.change(ChangeKind::Move { cards: vec![id], to: dest });
+            return self.change(ChangeKind::Move {
+                cards: vec![id],
+                to: dest,
+            });
         }
         if text == "your deck" {
             if who == YOU && sentences.iter().any(|t| t.contains("search your deck")) {
@@ -2601,7 +2651,9 @@ impl<'a> Builder<'a> {
                 seen: None,
             });
         }
-        Err(Failure::Hard(format!("the importer can't tell where the attached {card} came from")))
+        Err(Failure::Hard(format!(
+            "the importer can't tell where the attached {card} came from"
+        )))
     }
 
     /// The hand's unknown cards revealed as the names the log lists (when it lists them), the
@@ -2662,7 +2714,10 @@ impl<'a> Builder<'a> {
                 return contra("the Pokémon to shuffle in isn't in play");
             };
             let all: Vec<Id> = pk.stack.iter().chain(&pk.attached).copied().collect();
-            let mine: Vec<String> = all.iter().map(|&c| self.name_of(c).unwrap_or("?").to_string()).collect();
+            let mine: Vec<String> = all
+                .iter()
+                .map(|&c| self.name_of(c).unwrap_or("?").to_string())
+                .collect();
             if all.len() as u32 != count || (!names.is_empty() && sorted(mine) != sorted(names.to_vec())) {
                 return contra("the cards shuffled in aren't that Pokémon's");
             }
