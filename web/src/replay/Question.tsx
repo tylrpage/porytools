@@ -127,7 +127,7 @@ export function OptionsPanel({
       }
     >
       <p className="muted small question-line">{q.text}</p>
-      <ul ref={grid.ref} className="list-cards option-cards">
+      <ul ref={grid.ref} style={grid.listStyle} className="list-cards option-cards">
         {/* Prints newest first; copies (instances) keep the importer's order. */}
         {(q.options.every((o) => typeof o === 'string')
           ? v.db.newestFirst(q.options, printOf)
@@ -195,7 +195,7 @@ export function PrintsPanel({
     >
       <p className="muted small">Pick every one you saw your opponent play.</p>
       <output className="problem error">{problem}</output>
-      <ul ref={grid.ref} className="list-cards option-cards">
+      <ul ref={grid.ref} style={grid.listStyle} className="list-cards option-cards">
         {v.db.newestFirst(q.options).map((print) => {
           const isPicked = picked.includes(print)
           const name = `${cardName(v.db, print)} (${v.db.printLabel(print)})`

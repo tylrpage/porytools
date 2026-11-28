@@ -12,4 +12,13 @@ describe('balancedLayout', () => {
   it('keeps rows even: 7 across room for 5 is 4 + 3, not 5 + 2', () => {
     expect(balancedLayout(7, 560, 100, opts)).toMatchObject({ columns: 4, rows: 2 })
   })
+
+  it('keeps six prizes to 3×2 or 2×3 when told to, even on a wide, short space', () => {
+    expect(balancedLayout(6, 1400, 300, opts)).toMatchObject({ columns: 6, rows: 1 })
+    const prizes = { ...opts, rows: [2, 3] }
+    expect(balancedLayout(6, 1400, 300, prizes)).toMatchObject({ columns: 3, rows: 2 })
+    expect(balancedLayout(6, 1400, 100, prizes)).toMatchObject({ columns: 3, rows: 2 })
+    expect(balancedLayout(6, 300, 2000, prizes)).toMatchObject({ columns: 2, rows: 3 })
+    expect(balancedLayout(6, 330, 300, prizes)).toMatchObject({ columns: 2, rows: 3 })
+  })
 })

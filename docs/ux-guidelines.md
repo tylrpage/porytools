@@ -144,9 +144,10 @@ with the reason.
   border, and `line-height: normal`, which Firefox forces on dropdowns and text boxes), so a
   row of controls lines up instead of looking ragged.
 - **Grids of options keep rows as equal as possible, with a short last row centred**
-  (`useBalancedGrid`): 7 options go 4 + 3, never 5 + 2, and six prizes go 3×2 or 2×3,
-  whichever gives the bigger cards on that screen. A ragged last row hanging off the left
-  looks unfinished.
+  (`useBalancedGrid`): 7 options go 4 + 3, never 5 + 2, even when the cards shrink to fit
+  the height and more would fit across. The prize question is always 3×2 or 2×3 (never one
+  row of 6), whichever gives the bigger cards on that screen; other grids may use any even
+  shape. A ragged last row hanging off the left looks unfinished.
 - **Labels start with a capital letter**, including short status labels under a card
   ("Taken", "Filled in", "Unknown"). Running text after a "·" is still a label.
 - **Dropdowns have room round their arrow:** our own arrow, inset from the right edge as far

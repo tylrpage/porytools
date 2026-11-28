@@ -25,7 +25,7 @@ export default function PrizePanel({
   const [choosing, setChoosing] = useState(false)
   const label = (print: string) => `${cardName(v.db, print)} (${v.db.printLabel(print)})`
   const unknown = 6 - question.taken.length - filled.length
-  const prizes = useBalancedGrid<HTMLUListElement>(6)
+  const prizes = useBalancedGrid<HTMLUListElement>(6, { rows: [2, 3] })
   const options = useBalancedGrid<HTMLUListElement>(question.options.length)
 
   if (choosing)
@@ -48,7 +48,7 @@ export default function PrizePanel({
           Cards the game still allows, with how many more of each could be among your unknown
           prizes.
         </p>
-        <ul ref={options.ref} className="list-cards option-cards">
+        <ul ref={options.ref} style={options.listStyle} className="list-cards option-cards">
           {question.options.map(([print, count]) => (
             <li key={print} style={options.itemStyle}>
               <button
@@ -95,7 +95,7 @@ export default function PrizePanel({
         Optional. Fill in any you know: it narrows later questions and makes analysis more accurate.
         Leave the rest face down.
       </p>
-      <ul ref={prizes.ref} className="list-cards option-cards prize-cards">
+      <ul ref={prizes.ref} style={prizes.listStyle} className="list-cards option-cards prize-cards">
         {question.taken.map((print, i) => (
           <li key={`t${i}`} style={prizes.itemStyle}>
             <button
