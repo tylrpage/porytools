@@ -1,7 +1,8 @@
 // Samples for the replay page. They are the Rust tests' fixtures, so `cargo test` keeps them
-// valid: two hand-written records, the engine's setup against the passive opponent (written by
-// `cargo test`), and real PTCG Live logs with the decklists they import with.
-import engineSetup from '../../../solver/tests/fixtures/engine-setup.json?raw'
+// valid: two hand-written records, the engine against the passive opponent from the setup to a
+// first attack (written by `cargo test`), and real PTCG Live logs with the decklists they
+// import with.
+import engineSample from '../../../solver/tests/fixtures/engine-sample.json?raw'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import solverOpening from '../../../solver/tests/fixtures/solver-opening.json?raw'
 import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
@@ -20,7 +21,7 @@ import dialogsDeck from '../../../solver/tests/fixtures/live/q-dialogs.deck.txt?
 export const SAMPLES: { name: string; json: string }[] = [
   { name: 'A PTCG Live game', json: liveGame },
   { name: 'Solver turn 1, with a branch', json: solverOpening },
-  { name: 'Setup against the passive opponent', json: engineSetup },
+  { name: 'Passive opponent: setup to a first attack', json: engineSample },
 ]
 
 export const LIVE_SAMPLES: { name: string; log: string; deck: string }[] = [

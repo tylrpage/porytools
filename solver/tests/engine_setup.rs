@@ -11,7 +11,7 @@ use porytools_solver::engine::{
 };
 use porytools_solver::game::action::{ActionKind, Coin};
 use porytools_solver::game::record::{Contents, PLACEHOLDER};
-use porytools_solver::game::{self, Record};
+use porytools_solver::game::{self, Record, State};
 
 /// Mega Lucario ex (a real list): Basics are Meowth ex, Solrock, Makuhita, Lunatone, Riolu.
 const DECK: &str = "solver/tests/fixtures/live/mlucario-ceruledge.deck.txt";
@@ -50,10 +50,31 @@ fn through_coin_flip(s: &mut Session) {
     s.answer(&[Pick::Player(0)]).unwrap();
 }
 
-/// A simple driver: heads, the winner goes first, chance rolled, the first Basic Active and
-/// the next Basics on the Bench up to its limit, every extra draw taken.
+/// Whether the setup is done: the starting Pokémon are revealed. The engine goes straight on
+/// into turn 1.
+fn setup_done(s: &Session) -> bool {
+    s.record()
+        .nodes
+        .iter()
+        .any(|n| n.action.kind == ActionKind::RevealStart)
+}
+
+/// The state at the end of the setup (the `revealStart` node).
+fn setup_end(s: &Session) -> State {
+    let reveal = s
+        .record()
+        .nodes
+        .iter()
+        .position(|n| n.action.kind == ActionKind::RevealStart)
+        .unwrap();
+    game::fold(s.record(), Some(reveal)).unwrap()
+}
+
+/// A simple driver to the end of the setup: heads, the winner goes first, chance rolled, the
+/// first Basic Active and the next Basics on the Bench up to its limit, every extra draw
+/// taken.
 fn drive(s: &mut Session) {
-    loop {
+    while !setup_done(s) {
         match s.pause().clone() {
             Pause::Choice(c) => {
                 let pick = match c.kind {
@@ -71,6 +92,7 @@ fn drive(s: &mut Session) {
                     .filter(|(_, verdict)| verdict.is_ok())
                     .filter_map(|(cmd, _)| match cmd {
                         Command::PlaceStart { active, .. } => active,
+                        _ => None,
                     })
                     .collect();
                 let bench = basics[1..].iter().copied().take(5).collect();
@@ -80,8 +102,7 @@ fn drive(s: &mut Session) {
                 })
                 .unwrap();
             }
-            Pause::Stopped(e) => panic!("{e:?}"),
-            Pause::SetupDone => return,
+            p @ (Pause::Stopped(_) | Pause::Ended) => panic!("{p:?}"),
         }
     }
 }
@@ -98,7 +119,7 @@ fn a_fixed_seed_plays_the_whole_setup_and_repeats_it() {
     assert_eq!(s.record(), play(7).record());
     assert_checks(s.record());
 
-    let state = s.state();
+    let state = &setup_end(&s);
     let me = &state.players[0];
     assert!(me.active.is_some());
     assert_eq!(me.prizes.len(), 6);
@@ -202,7 +223,7 @@ fn a_hand_with_no_basic_is_a_mulligan_and_the_opponent_is_offered_the_extra_draw
     );
     assert_eq!((extra.min, extra.max), (1, 1));
     s.answer(&[Pick::Count(2)]).unwrap();
-    assert!(matches!(s.pause(), Pause::SetupDone));
+    assert!(setup_done(&s));
     let draws = s
         .record()
         .nodes
@@ -226,7 +247,7 @@ fn declining_the_extra_draws_draws_nothing() {
     s.call(Outcome::Cards(strs(&ONE_RIOLU))).unwrap();
     drive_to_choice(&mut s, ChoiceKind::MulliganDraws);
     s.answer(&[Pick::Count(0)]).unwrap();
-    assert!(matches!(s.pause(), Pause::SetupDone));
+    assert!(setup_done(&s));
     assert_eq!(s.state().players[1].hand.len(), 7);
 }
 
@@ -522,7 +543,7 @@ fn basics_from_the_extra_draws_stay_in_hand() {
     );
     s.answer(&[Pick::Count(1)]).unwrap();
     s.call(Outcome::Cards(strs(&["MEG-75"]))).unwrap(); // Solrock
-    assert!(matches!(s.pause(), Pause::SetupDone));
+    assert!(setup_done(&s));
     let me = &s.state().players[0];
     assert!(me.bench.is_empty());
     assert_eq!(me.hand.len(), 7, "6 left after placing Riolu, and Solrock");
@@ -552,26 +573,4 @@ fn a_deck_with_no_basic_stops_at_the_step_limit() {
     assert_eq!(s.pause(), &Pause::Stopped(EngineError::StepLimit));
     assert!(rolls > 100, "mulliganed {rolls} times");
     assert_eq!(s.roll(), Err(Reason::NotNow));
-}
-
-/// The setup Sample for the replay page: a fixed seed, written into the fixtures as
-/// `cargo test` regenerates the TS types. CI checks it's current.
-#[test]
-fn writes_the_setup_sample() {
-    let cards = common::cards();
-    let mut s = Session::new_game(&cards, deck(), Opponent::Passive, 2026);
-    drive(&mut s);
-    assert_checks(s.record());
-    for player in [0, 1] {
-        assert_checks(&game::project(s.record(), player).unwrap());
-    }
-    let json = serde_json::to_string_pretty(
-        &serde_json::from_str::<serde_json::Value>(&s.record().to_json()).unwrap(),
-    )
-    .unwrap()
-        + "\n";
-    let path = format!("{}/tests/fixtures/engine-setup.json", env!("CARGO_MANIFEST_DIR"));
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(json.as_str()) {
-        std::fs::write(&path, json).unwrap();
-    }
 }

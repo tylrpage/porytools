@@ -7,19 +7,19 @@
         "caller": 0,
         "changes": [
           {
-            "result": "tails",
+            "result": "heads",
             "type": "coinFlip"
           }
         ],
         "type": "openingCoinFlip",
-        "winner": 1
+        "winner": 0
       }
     },
     {
       "action": {
         "changes": [],
-        "first": 1,
-        "player": 1,
+        "first": 0,
+        "player": 0,
         "type": "chooseFirst"
       }
     },
@@ -37,7 +37,7 @@
                 "id": 2
               },
               {
-                "card": "POR-81",
+                "card": "ASC-181",
                 "id": 3
               },
               {
@@ -45,15 +45,15 @@
                 "id": 4
               },
               {
-                "card": "MEG-132",
+                "card": "MEG-114",
                 "id": 5
               },
               {
-                "card": "MEE-14",
+                "card": "POR-76",
                 "id": 6
               },
               {
-                "card": "TWM-165",
+                "card": "POR-81",
                 "id": 7
               }
             ],
@@ -107,11 +107,11 @@
             "cards": {
               "1": "SSP-177",
               "2": "MEG-131",
-              "3": "POR-81",
+              "3": "ASC-181",
               "4": "MEG-124",
-              "5": "MEG-132",
-              "6": "MEE-14",
-              "7": "TWM-165"
+              "5": "MEG-114",
+              "6": "POR-76",
+              "7": "POR-81"
             },
             "to": "all",
             "type": "reveal"
@@ -136,31 +136,31 @@
           {
             "cards": [
               {
-                "card": "MEG-119",
+                "card": "POR-76",
                 "id": 15
               },
               {
-                "card": "MEG-76",
+                "card": "MEE-14",
                 "id": 16
               },
               {
-                "card": "MEG-119",
+                "card": "MEG-131",
                 "id": 17
               },
               {
-                "card": "MEE-14",
+                "card": "MEG-76",
                 "id": 18
               },
               {
-                "card": "ASC-181",
+                "card": "TWM-165",
                 "id": 19
               },
               {
-                "card": "MEG-73",
+                "card": "MEG-124",
                 "id": 20
               },
               {
-                "card": "MEG-116",
+                "card": "MEG-72",
                 "id": 21
               }
             ],
@@ -177,7 +177,7 @@
         "changes": [
           {
             "cards": [
-              16
+              21
             ],
             "to": {
               "zone": "active"
@@ -216,27 +216,27 @@
           {
             "cards": [
               {
-                "card": "MEG-77",
+                "card": "MEG-131",
                 "id": 23
               },
               {
-                "card": "MEG-76",
+                "card": "MEG-75",
                 "id": 24
               },
               {
-                "card": "MEG-119",
+                "card": "MEE-14",
                 "id": 25
               },
               {
-                "card": "MEG-131",
+                "card": "MEG-124",
                 "id": 26
               },
               {
-                "card": "MEG-116",
+                "card": "MEG-77",
                 "id": 27
               },
               {
-                "card": "MEG-131",
+                "card": "MEG-132",
                 "id": 28
               }
             ],
@@ -309,7 +309,7 @@
         "changes": [
           {
             "cards": {
-              "16": "MEG-76",
+              "21": "MEG-72",
               "22": "placeholder"
             },
             "to": "all",
@@ -317,6 +317,157 @@
           }
         ],
         "type": "revealStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEG-119",
+                "id": 36
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "card": 18,
+        "changes": [
+          {
+            "cards": [
+              18
+            ],
+            "to": {
+              "zone": "bench"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 0,
+        "type": "playBasic"
+      }
+    },
+    {
+      "action": {
+        "card": 16,
+        "changes": [
+          {
+            "cards": [
+              16
+            ],
+            "to": {
+              "on": 21,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 21,
+        "player": 0,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "id": 37
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 1,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "POR-81",
+                "id": 38
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "attack": 0,
+        "changes": [
+          {
+            "amount": 10,
+            "pokemon": 22,
+            "type": "damage"
+          }
+        ],
+        "player": 0,
+        "pokemon": 21,
+        "type": "attack"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "id": 39
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 1,
+        "type": "endTurn"
       }
     }
   ],

@@ -4,24 +4,26 @@
 //! actions with changes, which the fold applies, and each finished action becomes a node of
 //! the session's record. The session itself is never part of the record.
 //!
-//! So far the engine plays the setup (`setup.rs`), against the passive opponent or a second
-//! decklist.
+//! So far the engine plays the setup (`setup.rs`) and turns with vanilla attacks (`turn.rs`),
+//! against the passive opponent or a second decklist.
 
 mod rng;
 mod setup;
+mod turn;
 
 use std::collections::VecDeque;
 
 use crate::card_data::{Card, Cards};
+use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
 };
+use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
 pub use rng::Rng;
-use setup::Step;
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
 /// of looping forever.
@@ -30,6 +32,75 @@ pub const STEP_LIMIT: u32 = 1000;
 /// The passive opponent's deck: 59 unknown cards plus the placeholder Pokémon, which their
 /// `placeStart` takes out as the Active (owner ruling: the deck is 60 cards, as any deck).
 pub const PASSIVE_DECK: u32 = 60;
+
+/// One step of the engine: plain data, so a session can be cloned or held mid-effect.
+#[derive(Clone, Debug, PartialEq)]
+enum Step {
+    // The setup (`setup.rs`).
+    CallCoin,
+    FlipCoin {
+        caller: Player,
+        call: Coin,
+    },
+    ChooseFirst {
+        winner: Player,
+    },
+    OpeningHand {
+        player: Player,
+    },
+    Mulligan {
+        player: Player,
+    },
+    PlaceStart {
+        player: Player,
+    },
+    /// A checked `PlaceStart` command.
+    Place {
+        player: Player,
+        active: Id,
+        bench: Vec<Id>,
+    },
+    SetPrizes {
+        player: Player,
+    },
+    MulliganDraws {
+        player: Player,
+        extra: u32,
+    },
+    RevealStart,
+    /// Cards from the top of the deck, to the hand (a draw) or the prizes.
+    Cards {
+        player: Player,
+        count: u32,
+        to: Zone,
+    },
+    Finish,
+    // Turns (`turn.rs`).
+    /// The start of the player's turn, with the draw for turn.
+    StartTurn {
+        player: Player,
+    },
+    /// The turn player's commands; the passive opponent ends the turn.
+    Main {
+        player: Player,
+    },
+    PlayBasic {
+        player: Player,
+        card: Id,
+    },
+    AttachEnergy {
+        player: Player,
+        card: Id,
+        onto: Id,
+    },
+    Attack {
+        player: Player,
+        attack: u8,
+    },
+    EndTurn {
+        player: Player,
+    },
+}
 
 /// Who the opponent (player 1) is in a game started from a decklist.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,8 +118,8 @@ pub enum Pause {
     Chance(Chance),
     /// A command from this player.
     Commands(Player),
-    /// The setup is done: the start of turn 1.
-    SetupDone,
+    /// The game is over (`State::result`).
+    Ended,
     /// The engine stopped with an error; nothing more can be played.
     Stopped(EngineError),
 }
@@ -112,7 +183,24 @@ pub enum Outcome {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
     /// Setup: the face-down Active and Bench, from the hand.
-    PlaceStart { active: Option<Id>, bench: Vec<Id> },
+    PlaceStart {
+        active: Option<Id>,
+        bench: Vec<Id>,
+    },
+    /// A Basic Pokémon from the hand onto the Bench.
+    PlayBasic {
+        card: Id,
+    },
+    /// The turn's Energy attachment from the hand, onto one of your Pokémon in play.
+    AttachEnergy {
+        card: Id,
+        onto: Id,
+    },
+    /// The Active's attack at this position on its top card.
+    Attack {
+        attack: u8,
+    },
+    EndTurn,
 }
 
 /// Why a command, answer or called outcome was rejected.
@@ -129,6 +217,15 @@ pub enum Reason {
     NotBasic,
     NoActive,
     BenchFull,
+    NotEnergy,
+    /// Not one of the player's Pokémon in play.
+    NotInPlay,
+    EnergyAlreadyAttached,
+    /// The player going first can't attack on their first turn.
+    FirstTurnGoingFirst,
+    AttackCostNotMet,
+    /// The engine can't run this attack's text yet (only vanilla attacks so far).
+    AttackUnsupported,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -233,7 +330,7 @@ impl<'c> Session<'c> {
             queue: VecDeque::new(),
             building: None,
             waiting: None,
-            pause: Pause::SetupDone,
+            pause: Pause::Ended,
             called: false,
             declined: [false; 2],
             next_id,
@@ -270,7 +367,12 @@ impl<'c> Session<'c> {
         let Pause::Commands(player) = self.pause else {
             return Vec::new();
         };
-        setup::place_start_candidates(self, player)
+        let candidates = if self.state.phase == Phase::Setup {
+            setup::place_start_candidates(self, player)
+        } else {
+            turn::candidates(self, player)
+        };
+        candidates
             .into_iter()
             .map(|c| {
                 let verdict = self.check(&c);
@@ -294,6 +396,7 @@ impl<'c> Session<'c> {
                     bench,
                 });
             }
+            command => self.queue.push_back(turn::step(player, command)),
         }
         self.run();
         Ok(())
@@ -303,8 +406,14 @@ impl<'c> Session<'c> {
         let Pause::Commands(player) = self.pause else {
             return Err(Reason::NotNow);
         };
-        match command {
-            Command::PlaceStart { active, bench } => setup::check_place_start(self, player, *active, bench),
+        match (self.state.phase, command) {
+            (Phase::Setup, Command::PlaceStart { active, bench }) => {
+                setup::check_place_start(self, player, *active, bench)
+            }
+            (Phase::Play, Command::PlaceStart { .. }) | (Phase::Setup, _) | (Phase::Ended, _) => {
+                Err(Reason::NotNow)
+            }
+            (Phase::Play, command) => turn::check(self, player, command),
         }
     }
 
@@ -390,10 +499,10 @@ impl<'c> Session<'c> {
             }
             let step = match self.queue.pop_front() {
                 Some(step) => step,
-                None => match setup::next(self) {
+                None => match setup::next(self).or_else(|| turn::next(self)) {
                     Some(step) => step,
                     None => {
-                        self.pause = Pause::SetupDone;
+                        self.pause = Pause::Ended;
                         return;
                     }
                 },
@@ -428,7 +537,15 @@ impl<'c> Session<'c> {
     }
 
     fn exec(&mut self, step: Step) -> Result<Option<Pause>, EngineError> {
-        setup::exec(self, step)
+        match step {
+            Step::StartTurn { .. }
+            | Step::Main { .. }
+            | Step::PlayBasic { .. }
+            | Step::AttachEnergy { .. }
+            | Step::Attack { .. }
+            | Step::EndTurn { .. } => turn::exec(self, step),
+            step => setup::exec(self, step),
+        }
     }
 
     /// Pauses `step` until the driver answers.

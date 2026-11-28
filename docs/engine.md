@@ -77,7 +77,7 @@ solver samples.
 
 ### The session in code
 
-`solver/src/engine/` (M4 02). `Session::new_game(cards, decklist, opponent, seed)` starts an
+`solver/src/engine/` (M4 02, turns in 03). `Session::new_game(cards, decklist, opponent, seed)` starts an
 all-seeing record from a decklist against the passive opponent (or a second decklist);
 `Session::at(cards, record, node, passive, seed)` opens any node (new actions extend the
 main line from its end, or start a branch anywhere else). The session runs steps until it
@@ -88,8 +88,9 @@ has to wait, and `pause()` says for what:
   are drawn as unknown instances without a pause.
 - `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
   check's verdict; `submit(command)` runs one.
-- `SetupDone` (the start of turn 1, for now), or `Stopped(error)`, e.g. the step limit.
+- `Ended` (the game is over: `State::result`), or `Stopped(error)`, e.g. the step limit.
 Every rejection (a command, an answer, a called outcome) is a `Reason` and writes nothing.
+The setup runs straight on into turn 1; there is no pause between them.
 
 ### Setup
 
@@ -108,6 +109,32 @@ The rulebook's order, from two decks to the start of turn 1:
 What comes next is worked out from the history, so a session opened at any setup node goes
 on from there. The passive opponent never mulligans (their hand is unknown) and their
 placing is automatic: the placeholder Pokémon to the Active Spot, nothing on the Bench.
+
+### Turns
+
+Rules layer 2 so far (M4 03, `solver/src/engine/turn.rs`), worked out from the history like
+the setup:
+- **Start of turn**: `startTurn` with the draw for turn; both players draw on their first
+  turn. A player with no card to draw loses: `startTurn` with no draw, then `endGame`
+  (`deckOut`).
+- **Commands** (`Commands(player)`):
+  - `PlayBasic(card)`: a Basic from the hand onto the Bench (`NotInHand`, `NotBasic`,
+    `BenchFull` at the `bench_limit` query).
+  - `AttachEnergy(card, onto)`: the turn's one Energy attachment from the hand, onto one of
+    the player's Pokémon in play (`NotInHand`, `NotEnergy`, `NotInPlay`,
+    `EnergyAlreadyAttached` from the `energy_attached_this_turn` query).
+  - `Attack(position)`: the Active's attack by position on its top card (`NotAnOption`,
+    `FirstTurnGoingFirst` on global turn 1, `AttackUnsupported` for any attack with text,
+    `AttackCostNotMet`). The cost is paid from the Active's attached Energy: each typed
+    symbol by an Energy of that type, {C} by any left over. A Basic Energy provides one of
+    its type; Special Energy provides nothing yet. The damage is the printed base damage,
+    one `damage` change onto the opponent's Active, with no Weakness, Resistance or other
+    modifiers yet (ticket 12) and no Knock Outs (M6; the placeholder is never Knocked Out).
+    Attacking ends the turn: the engine writes the `endTurn`.
+  - `EndTurn`.
+- **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
+  pause.
+- Not yet: Pokémon Checkup between turns (ticket 14), the check ladder after an attack.
 
 ## Effect kinds
 

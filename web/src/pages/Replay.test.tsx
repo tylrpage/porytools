@@ -117,22 +117,26 @@ describe('replay page', () => {
     expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
   })
 
-  it('opens the engine setup sample: the passive opponent starts with the placeholder', async () => {
+  it('opens the engine sample: setup against the placeholder, then a first attack', async () => {
     renderReplay()
-    await openSample(/Setup against the passive opponent/)
-    const slider = await screen.findByRole('slider', { name: 'Action' })
+    await openSample(/Passive opponent: setup to a first attack/)
+    await screen.findByRole('slider', { name: 'Action' })
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     expect(caption()).toMatch(/coin flip/)
     fireEvent.keyDown(window, { key: 'End' })
-    expect(caption()).toMatch(/Reveal starting Pokémon/)
-    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/Setup$/))
+    expect(caption()).toMatch(/End turn/)
+    // Makuhita's Corkscrew Punch: 10 damage on the placeholder, which is never Knocked Out.
     const opponent = screen.getByRole('region', { name: 'Player 2' })
     expect(
-      within(opponent).getByRole('button', { name: /^Active: Opponent's Pokémon/ }),
+      within(opponent).getByRole('button', { name: /^Active: Opponent's Pokémon, 10 damage/ }),
     ).toBeInTheDocument()
     expect(within(opponent).getByRole('button', { name: 'Prizes: 6 cards' })).toBeInTheDocument()
     const you = screen.getByRole('region', { name: 'Player 1' })
     expect(within(you).getByRole('button', { name: 'Prizes: 6 cards' })).toBeInTheDocument()
+    // Back past the opponent's turn and the end of yours: the attack.
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    // The test card data has no Makuhita (MEG 72), so the caption names the print.
+    expect(caption()).toMatch(/^Player 1: MEG 72 attacks/)
   })
 
   it('reports a pasted record that is not JSON, and a log in the wrong box', async () => {

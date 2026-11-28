@@ -84,6 +84,17 @@ pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
     uses
 }
 
+/// Whether the player has attached an Energy from their hand this turn (the once-per-turn
+/// attachment, an `attachEnergy` action). Energy attached by effects doesn't count.
+pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {
+    state
+        .history
+        .iter()
+        .rev()
+        .take_while(|step| step.turn == state.turn)
+        .any(|step| matches!(step.action.kind, ActionKind::AttachEnergy { player: p, .. } if p == player))
+}
+
 /// How many Pokémon fit on the player's Bench: 5 by the rules. Effects that change it (Area
 /// Zero Underdepths) come with their cards.
 pub fn bench_limit(_state: &State, _player: Player) -> usize {

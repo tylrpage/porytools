@@ -1,0 +1,253 @@
+//! Turns, after the setup: the draw for turn, the turn player's commands, the end of the turn.
+//! The passive opponent's turn is the draw, then the end of the turn. A player who can't draw
+//! for turn loses (deck-out).
+//!
+//! As in the setup, what comes next is worked out from the history (`next`), so a session
+//! opened at any node of a turn goes on from there.
+
+use crate::card_data::{Attack, Card, Damage, Kind};
+use crate::game::action::{ActionKind, ChangeKind, EndReason, Zone};
+use crate::game::queries::{bench_limit, energy_attached_this_turn};
+use crate::game::{Id, Player};
+
+use super::setup::{at, cards, queue};
+use super::{Command, EngineError, Pause, Reason, Session, Step};
+
+/// The next step once the setup is done; `None` once the game is over.
+pub(super) fn next(s: &Session) -> Option<Step> {
+    let state = &s.state;
+    if state.result.is_some() {
+        return None;
+    }
+    Some(match &state.history.last()?.action.kind {
+        ActionKind::RevealStart => Step::StartTurn {
+            player: state.first_player?,
+        },
+        ActionKind::EndTurn { player } => Step::StartTurn { player: 1 - player },
+        // Attacking ends the turn.
+        ActionKind::Attack { player, .. } => Step::EndTurn { player: *player },
+        _ => Step::Main {
+            player: state.turn_player()?,
+        },
+    })
+}
+
+pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineError> {
+    match step {
+        Step::StartTurn { player } => {
+            s.begin(ActionKind::StartTurn { player })?;
+            if s.state.players[player as usize].deck.size() > 0 {
+                queue(s, [cards(player, 1, Zone::Hand), Step::Finish]);
+                return Ok(None);
+            }
+            // No card to draw for turn: that player loses.
+            s.finish()?;
+            s.begin(ActionKind::EndGame {
+                winner: Some(1 - player),
+                reason: EndReason::DeckOut,
+            })?;
+            s.finish()?;
+            Ok(None)
+        }
+        Step::Main { player } if s.passive == Some(player) => {
+            s.queue.push_front(Step::EndTurn { player });
+            Ok(None)
+        }
+        Step::Main { player } => Ok(Some(Pause::Commands(player))),
+        Step::PlayBasic { player, card } => {
+            s.begin(ActionKind::PlayBasic { player, card })?;
+            s.change(ChangeKind::Move {
+                cards: vec![card],
+                to: at(Zone::Bench),
+            })?;
+            s.finish()?;
+            Ok(None)
+        }
+        Step::AttachEnergy { player, card, onto } => {
+            s.begin(ActionKind::AttachEnergy { player, card, onto })?;
+            s.change(ChangeKind::Move {
+                cards: vec![card],
+                to: at(Zone::Attached { on: onto }),
+            })?;
+            s.finish()?;
+            Ok(None)
+        }
+        Step::Attack { player, attack } => {
+            let me = &s.state.players[player as usize];
+            let pokemon = me.active.as_ref().expect("checked").stack[0];
+            let damage = active_attack(s, player, attack)
+                .and_then(|a| a.damage)
+                .map_or(0, |d| match d {
+                    Damage::Flat(n) => n,
+                    _ => unreachable!("checked: only vanilla attacks"),
+                });
+            let target = s.state.players[1 - player as usize]
+                .active
+                .as_ref()
+                .map(|pk| pk.stack[0]);
+            s.begin(ActionKind::Attack {
+                player,
+                pokemon,
+                attack,
+                from: None,
+            })?;
+            // Base damage onto the Defending Pokémon: no Weakness, Resistance or other
+            // modifiers yet.
+            if let (Some(target), true) = (target, damage > 0) {
+                s.change(ChangeKind::Damage {
+                    pokemon: target,
+                    amount: damage,
+                })?;
+            }
+            s.finish()?;
+            Ok(None)
+        }
+        Step::EndTurn { player } => {
+            s.begin(ActionKind::EndTurn { player })?;
+            s.finish()?;
+            Ok(None)
+        }
+        step => unreachable!("{step:?} isn't a turn step"),
+    }
+}
+
+/// The commands to check during a turn: each hand card to the Bench, each Energy card in the
+/// hand onto each of your Pokémon, and ending the turn.
+pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
+    let hand = &s.state.players[player as usize].hand;
+    let mut commands: Vec<Command> = hand.iter().map(|&card| Command::PlayBasic { card }).collect();
+    for &card in hand {
+        if s.card(card).is_some_and(|c| c.kind == Kind::Energy) {
+            for onto in in_play(s, player) {
+                commands.push(Command::AttachEnergy { card, onto });
+            }
+        }
+    }
+    if let Some(card) = active_card(s, player) {
+        commands.extend((0..card.attacks.len() as u8).map(|attack| Command::Attack { attack }));
+    }
+    commands.push(Command::EndTurn);
+    commands
+}
+
+/// The card data of the player's Active Pokémon (its top card).
+fn active_card<'a>(s: &'a Session, player: Player) -> Option<&'a Card> {
+    let pk = s.state.players[player as usize].active.as_ref()?;
+    s.card(*pk.stack.last()?)
+}
+
+fn active_attack<'a>(s: &'a Session, player: Player, attack: u8) -> Option<&'a Attack> {
+    active_card(s, player)?.attacks.get(attack as usize)
+}
+
+/// A vanilla attack: printed damage and no text. The only kind the engine runs so far.
+fn is_vanilla(attack: &Attack) -> bool {
+    attack.text.is_empty() && matches!(attack.damage, Some(Damage::Flat(_)))
+}
+
+/// Whether the Active's attached Energy pays the cost: each typed symbol needs an Energy of
+/// that type, and {C} is paid by any Energy left over. A Basic Energy provides one Energy of
+/// its type; other Energy cards provide nothing yet.
+fn cost_met(s: &Session, player: Player, cost: &[String]) -> bool {
+    let Some(pk) = &s.state.players[player as usize].active else {
+        return false;
+    };
+    let mut provided: Vec<&str> = pk
+        .attached
+        .iter()
+        .filter_map(|&id| s.card(id))
+        .filter(|c| c.kind == Kind::Energy && c.basic)
+        .filter_map(|c| c.provides.as_deref())
+        .collect();
+    let mut colorless = 0;
+    for symbol in cost {
+        if symbol == "Colorless" {
+            colorless += 1;
+        } else if let Some(i) = provided.iter().position(|t| t == symbol) {
+            provided.swap_remove(i);
+        } else {
+            return false;
+        }
+    }
+    provided.len() >= colorless
+}
+
+/// The player's Pokémon in play, by their bottom card: the Active first, then the Bench.
+fn in_play(s: &Session, player: Player) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect()
+}
+
+/// Whether the card is in one of the player's Pokémon's stacks.
+fn is_in_play(s: &Session, player: Player, card: Id) -> bool {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .any(|pk| pk.stack.contains(&card))
+}
+
+pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<(), Reason> {
+    let me = &s.state.players[player as usize];
+    match *command {
+        Command::PlayBasic { card } => {
+            if !me.hand.contains(&card) {
+                return Err(Reason::NotInHand);
+            }
+            if !s.card(card).is_some_and(|c| c.is_basic_pokemon()) {
+                return Err(Reason::NotBasic);
+            }
+            if me.bench.len() >= bench_limit(&s.state, player) {
+                return Err(Reason::BenchFull);
+            }
+            Ok(())
+        }
+        Command::AttachEnergy { card, onto } => {
+            if !me.hand.contains(&card) {
+                return Err(Reason::NotInHand);
+            }
+            if !s.card(card).is_some_and(|c| c.kind == Kind::Energy) {
+                return Err(Reason::NotEnergy);
+            }
+            if !is_in_play(s, player, onto) {
+                return Err(Reason::NotInPlay);
+            }
+            if energy_attached_this_turn(&s.state, player) {
+                return Err(Reason::EnergyAlreadyAttached);
+            }
+            Ok(())
+        }
+        Command::Attack { attack } => {
+            if me.active.is_none() {
+                return Err(Reason::NoActive);
+            }
+            let Some(a) = active_attack(s, player, attack) else {
+                return Err(Reason::NotAnOption);
+            };
+            // Global turn 1 is the first player's first turn.
+            if s.state.turn == 1 {
+                return Err(Reason::FirstTurnGoingFirst);
+            }
+            if !is_vanilla(a) {
+                return Err(Reason::AttackUnsupported);
+            }
+            if !cost_met(s, player, &a.cost) {
+                return Err(Reason::AttackCostNotMet);
+            }
+            Ok(())
+        }
+        Command::EndTurn => Ok(()),
+        Command::PlaceStart { .. } => Err(Reason::NotNow),
+    }
+}
+
+/// The step that runs a checked command.
+pub(super) fn step(player: Player, command: Command) -> Step {
+    match command {
+        Command::PlayBasic { card } => Step::PlayBasic { player, card },
+        Command::AttachEnergy { card, onto } => Step::AttachEnergy { player, card, onto },
+        Command::Attack { attack } => Step::Attack { player, attack },
+        Command::EndTurn => Step::EndTurn { player },
+        Command::PlaceStart { .. } => unreachable!("a setup command"),
+    }
+}

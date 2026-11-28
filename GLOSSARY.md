@@ -200,6 +200,12 @@ Whether porytools models a card's effect: supported, or unsupported (treated as 
 be played but does nothing). Shown to users.
 _Avoid_: card status (it has two parts), unmodeled (in UI text)
 
+**Vanilla**:
+An attack with printed damage and no text (Sprigatito ex's Scratch), or a card whose attacks
+are all like that and that has no Ability or rules text. The engine runs vanilla attacks
+without a card file; until card files exist, it rejects any other attack (`AttackUnsupported`).
+_Avoid_: plain, simple (for these)
+
 **Review**:
 Whether a supported card's effect has been checked: verified (no text, an approved template,
 or reviewed by the owner) or draft (live, not yet reviewed). Users see "Not yet reviewed" on

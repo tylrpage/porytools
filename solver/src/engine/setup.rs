@@ -19,56 +19,13 @@ use crate::game::{Id, Player, Viewer};
 
 use super::{
     Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Input, Outcome, Pause, Pick, Reason,
-    Session,
+    Session, Step,
 };
 
 /// Who calls the opening coin flip.
 const CALLER: Player = 0;
 const HAND: u32 = 7;
 const PRIZES: u32 = 6;
-
-/// One step of the setup: plain data, so a session can be cloned or held mid-setup.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) enum Step {
-    CallCoin,
-    FlipCoin {
-        caller: Player,
-        call: Coin,
-    },
-    ChooseFirst {
-        winner: Player,
-    },
-    OpeningHand {
-        player: Player,
-    },
-    Mulligan {
-        player: Player,
-    },
-    PlaceStart {
-        player: Player,
-    },
-    /// A checked `PlaceStart` command.
-    Place {
-        player: Player,
-        active: Id,
-        bench: Vec<Id>,
-    },
-    SetPrizes {
-        player: Player,
-    },
-    MulliganDraws {
-        player: Player,
-        extra: u32,
-    },
-    RevealStart,
-    /// Cards from the top of the deck, to the hand (a draw) or the prizes.
-    Cards {
-        player: Player,
-        count: u32,
-        to: Zone,
-    },
-    Finish,
-}
 
 /// The next setup step, from the history; `None` once the setup is done.
 pub(super) fn next(s: &Session) -> Option<Step> {
@@ -274,6 +231,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.finish()?;
             Ok(None)
         }
+        step => unreachable!("{step:?} isn't a setup step"),
     }
 }
 
@@ -339,17 +297,17 @@ fn put_cards(
 }
 
 /// Queues steps at the front, in order.
-fn queue<const N: usize>(s: &mut Session, steps: [Step; N]) {
+pub(super) fn queue<const N: usize>(s: &mut Session, steps: [Step; N]) {
     for step in steps.into_iter().rev() {
         s.queue.push_front(step);
     }
 }
 
-fn cards(player: Player, count: u32, to: Zone) -> Step {
+pub(super) fn cards(player: Player, count: u32, to: Zone) -> Step {
     Step::Cards { player, count, to }
 }
 
-fn at(zone: Zone) -> Loc {
+pub(super) fn at(zone: Zone) -> Loc {
     Loc { zone, player: None }
 }
 

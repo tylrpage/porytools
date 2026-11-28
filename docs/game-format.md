@@ -288,7 +288,8 @@ on the table). The card-effect authoring skill (M4) points here.
 
 | Query | Reads | Needed by |
 |---|---|---|
-| Supporter / Stadium played, Energy attached, retreated this turn | This turn's actions | Once-per-turn rules |
+| Supporter / Stadium played, Energy attached (`energy_attached_this_turn`), retreated this turn | This turn's actions | Once-per-turn rules; `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects |
+| Attack cost met (engine, `turn.rs`) | The Active's `attached` + card data (Basic Energy `provides`) | Attacking; Special Energy provides nothing until its card is supported |
 | Turn a Pokémon came into play / last evolved | Changes that moved its cards into play | No evolving on its first turn in play or twice in a turn; no evolving on either player's first turn |
 | Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play | "Once during your turn" |
 | Abilities used this turn, per player (`ability_uses_this_turn`: the card that used each) | This turn's `useAbility`, the user's top card through `evolve` actions | "You can't use more than 1 Lunar Cycle Ability each turn" (Lunatone, Fezandipiti ex, Pecharunt ex…); Meowth ex: any "Last-Ditch" Ability |
@@ -297,7 +298,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | KOs during a turn, and how | `knockOut` and the action before it | Fezandipiti ex Flip the Script (KO during opponent's last turn); "Knocked Out by damage from an attack" |
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) |
 | Paralysis ends | When Paralyzed was added | Checkup: recovers after its owner's next turn |
-| Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, benching Basics from the extra mulligan draws; later playing Basics, Area Zero Underdepths |
+| Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, playing Basics to the Bench (M4 03); later Area Zero Underdepths |
 | Prizes remaining | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
 
@@ -470,9 +471,9 @@ Moved to `docs/live-import.md` (M3.5).
 - WASM exports `fold(record, node?)` (default: the end of the main line), `check(record)`,
   `project(record, player)`, JSON in and out; `web/src/game/solver.ts` wraps them.
 - Fixtures (`solver/tests/fixtures/`): examples 1–2 as one record (`solver-opening.json`),
-  the owner's full Live game (`ptcgl-game.json`), and the engine's setup against the passive
-  opponent with a fixed seed (`engine-setup.json`, rewritten by `cargo test`; CI checks it's
-  current). Tests check they round-trip to the
+  the owner's full Live game (`ptcgl-game.json`), and the engine against the passive
+  opponent with a fixed seed, from the setup to a first attack (`engine-sample.json`,
+  rewritten by `cargo test`; CI checks it's current). Tests check they round-trip to the
   same JSON, fold with no consistency errors, project, and end in the logged position.
 - Queries live in `queries.rs`. The first is `has_seen_deck` (M3.5); the rest come with the
   rules engine (M4), which is their first user.

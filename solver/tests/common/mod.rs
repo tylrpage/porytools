@@ -1,5 +1,7 @@
-//! Helpers shared by the import tests.
+//! Helpers shared by the import and engine tests.
 #![allow(dead_code)]
+
+pub mod engine;
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::import::{Answer, ImportResult, Question};
