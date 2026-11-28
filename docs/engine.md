@@ -50,11 +50,27 @@ After Pichu's resolver (the owner's earlier C# engine, `tylrpage/ptcg-pichu`):
    are **plain data**, so an in-progress effect can be cloned (the solver branches at a
    choice) and held between clicks (Explore). Card effects compile to steps, not closures.
 3. **Pause** at a choice or chance step until the driver answers.
-4. **Check ladder** when the queue is empty: Knock Outs → prizes owed → win/lose →
-   promote a new Active, rerun until nothing fires (the rulebook's checks between actions).
+4. **Check ladder** when the queue is empty, rerun until nothing fires (the rulebook's
+   checks between actions):
+   1. "Before Knock Out" effects (they can still save a Pokémon).
+   2. Knock Outs: every Pokémon with damage at least its HP, on both sides.
+   3. Prizes owed: each player takes theirs. The order changes nothing, because the win
+      check comes after both.
+   4. Win/lose. A player wins by taking their last Prize card, or when the opponent has
+      no Pokémon to promote. If both win at once, the one who wins in both ways wins; if not, it's a
+      tie (`endGame` with no winner; the tiebreaker game is a new record).
+   5. Limits: a Bench above its size, or a Pokémon with more Tools than allowed (after the
+      Stadium or effect that raised the limit is gone), discards down to the limit; the
+      owner chooses which.
+   6. Promote a new Active wherever one is missing. When both players must, the player
+      whose turn would be next promotes first (owner ruling).
 5. The **engine session** (fold state + step queue + pending choice) is not part of the
    record. A record gets an action only once it is complete: a half-played Ultra Ball lives
-   only in the session.
+   only in the session. Cards in the middle of an effect (the top 4 that Metang's Metal
+   Maker looks at, a revealed hand) sit in a **pending** area of the session, visible to
+   the players who may see them, until the effect puts them somewhere.
+6. **Step limit**: an effect that queues more than a fixed number of steps (Live uses 1,000
+   per command) stops with an error instead of looping forever.
 
 Randomness is seeded and deterministic (as Pichu's `TinyRNG`), for reproducible tests and
 solver samples.
@@ -67,17 +83,108 @@ solver samples.
    query holds.
 3. **Triggered**: "when you play this Pokémon from your hand onto your Bench", "when this
    Pokémon is Knocked Out", between turns. Fire on matching changes; when one player
-   controls several at once, they choose the order (a choice).
+   controls several at once, they choose the order (a choice). Cards underneath an evolved
+   Pokémon never trigger; a trigger works from the hand, deck or discard only if its text
+   says so.
 4. **Continuous**: Tool +HP, Stadium rules, cost changes, "can't be affected by…". Never
-   stored; worked out as queries over the table each time they matter.
+   stored; worked out as queries over the table each time they matter (see **Modifiers**).
 5. **Replacement / prevention**: "prevent all damage…", "instead of…". Hooks at fixed steps of
-   the damage pipeline (base damage → attacker's effects → Weakness → Resistance →
-   defender's effects) and of a few other events (Knock Out, discard).
+   the damage pipeline (below) and of a few other events (Knock Out, discard, moving a
+   card: "put it into your hand instead of the discard pile").
 
-This outline comes from the rulebook. It is cross-checked at the start of M4 against how
-PTCG Live plays (trigger timing, simultaneous triggers, order of continuous and
-replacement effects) and the owner's Pichu sessions; notes go into this file in our own
-words.
+### Trigger points
+
+What a triggered or replacement effect can hook, as a checklist for the DSL:
+- **Around a command**: before, during and after playing a Trainer (with an "attempt" step
+  before, where it can be stopped), using an Ability, attacking, attaching Energy,
+  evolving, retreating, using a Special Energy, and taking a Prize card.
+- **Turn phases**: start of turn (before the draw, the draw, after the draw), end of turn,
+  Checkup.
+- **Changes on the table**: a Pokémon comes into play; moves within play (switch, retreat,
+  promote); leaves play (Knocked Out, back to the hand or deck, discarded). These three are
+  different events: moving within play never fires "leaves play". Also: cards discarded,
+  damage taken, a Pokémon evolves or devolves, a card is revealed.
+
+### Modifiers
+
+Continuous effects come in a closed list of kinds, each changing one value: damage done,
+damage taken, attack cost, Retreat Cost, HP, type, Weakness and Resistance, Prize cards
+given up, turn limits, and where a moved card goes. Each modifier either **changes** the value
+(+/−), **sets** it, or **ignores** something ("ignore Resistance"). When several apply:
+- A **set** beats changes ("no Retreat Cost" wins over "+1"). Values never go below 0.
+- **Damage**, in the rulebook's order (Live matches it):
+  1. Base damage, with the attack's own text ("+30 for each…").
+  2. Effects on the attacking Pokémon ("during your next turn, this Pokémon's attacks do 40
+     more damage"): sets, then reductions, then boosts; not below 0.
+  3. Weakness (×2), then 4. Resistance (−30). Attack effects can ignore either.
+  5. Effects on the Defending Pokémon ("takes 30 less damage"): boosts, then reductions,
+     then sets. "This attack's damage isn't affected by effects on your opponent's
+     Pokémon" skips this step, not Weakness.
+  6. Prevention ("prevent all damage done to this Pokémon by attacks") last, then 0 or less
+     means no damage counters.
+  Damage counters placed by an effect ("put 6 damage counters") skip all of this.
+
+### Turn limits
+
+"One Supporter per turn", one manual Energy attachment, one retreat, a Bench of 5 and one Tool
+per Pokémon are **limits**: a query that starts at the rule's number and that modifiers can
+change or set (Area Zero Underdepths raises the Bench to 8). The count so far comes from
+the history. "Take another turn" belongs to the same family.
+
+### The turn and when effects end
+
+A turn ends in this order:
+1. "At the end of your turn" effects.
+2. **Pokémon Checkup**: Special Conditions in the rulebook's order (Poisoned, Burned, Asleep,
+   Paralyzed) as one block, plus any Ability or Trainer effect that happens during Checkup
+   ("between turns"). The player whose turn is next decides the order of those effects
+   around the Special Conditions block (a choice), but the block is never split.
+3. Knock Outs from Checkup are checked after all of it (the check ladder).
+4. The next player's turn: before the draw, the draw, after the draw.
+
+An effect with a duration ("during your opponent's next turn", "until the end of your next
+turn") ends at a named boundary: the end of a given turn, **before** or **after** its
+Checkup. These are queries over the history (the spec's state and query registry), and each one
+names its boundary. Live distinguishes 9 such end points.
+
+### Pokémon in play
+
+A Pokémon in play has one identity that survives evolving and devolving. Its Energy, Tools,
+damage and effects stay with it. Each lasting effect on a Pokémon names what ends it (it
+leaves play; it evolves; it moves to the Bench). Rules that end things:
+- Evolving or moving to the Bench removes all Special Conditions (a card effect can say
+  otherwise).
+- Leaving play ends every effect on that Pokémon.
+- Moving within play ends only effects whose text says so ("as long as this Pokémon is
+  your Active Pokémon").
+
+### Copied attacks
+
+Metronome, Foul Play and Technical Machines run another card's attack steps with the
+using Pokémon as the attacker. Attack effects are plain step data, so a card file can
+point at another card's attack.
+
+### Cross-check with PTCG Live
+
+The outline above comes from the rulebook. It was cross-checked on 2026-11-28 against how
+PTCG Live 1.44.0 plays (trigger timing, simultaneous triggers, order of continuous
+and replacement effects) and, where the rulebook is silent, follows Live. It still needs
+a pass against the owner's Pichu sessions. Notes are in our own words. Where Live differs from the rulebook, the row is in
+`docs/live-differences.md`.
+
+### Playing a card whose effect would do nothing
+
+Owner ruling: a card can't be played when
+- the card's text sets a condition for playing it that isn't met (Ultra Ball needs 2
+  other cards to discard), or
+- what **both players can see** shows its effect would do nothing (Buddy-Buddy Poffin with
+  a full Bench).
+
+What only hidden cards could tell never stops a card: Poké Pad can be played with no
+Pokémon left in the deck, because no player can see that from the table. So the check
+reads only public information, never the deck's contents or the prizes; each rejection has
+its reason (`ConditionNotMet`, `WouldHaveNoEffect`). Live has an event for an action that
+"fizzled".
 
 ## Card files
 

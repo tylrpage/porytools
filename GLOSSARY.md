@@ -120,6 +120,20 @@ A chance outcome the player named instead of leaving it to luck ("I draw Rare Ca
 explore a line. Its chance is shown beside it.
 _Avoid_: forced, rigged
 
+**Modifier**:
+A continuous effect that changes, sets or ignores one value (damage, a cost, HP, a turn
+limit…). Worked out each time, never stored.
+_Avoid_: buff, status effect
+
+**Limit**:
+How many times something may happen in a turn, or how many fit (one Supporter, a Bench of
+5). A query that modifiers can change.
+
+**Pending**:
+Where cards in the middle of an effect sit in the engine session (looked at, revealed,
+about to be chosen) until the effect puts them somewhere.
+_Avoid_: limbo
+
 **Explore**:
 Playing on with the engine from any point of a record, as a new branch, with only legal
 commands.

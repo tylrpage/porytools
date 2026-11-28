@@ -208,13 +208,17 @@ rules: `docs/live-differences.md`. Replaces the old M4 (goldfish simulator), M5 
 coverage) and M6 (proper solver).
 
 ## M4 — Engine core ☐
-- ☐ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
+- ◐ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
   against how PTCG Live plays and the owner's Pichu Claude sessions; notes in our own
-  words into `docs/engine.md`
+  words into `docs/engine.md`. Done against Live
+  1.44.0 and the rulebook (2026-11-28): check ladder, trigger points, modifiers, turn
+  limits, turn phases and effect durations, Pokémon identity, copied attacks. Owner rulings on promote order and cards whose
+  effect would do nothing are in. Left: the Pichu sessions
 - ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
   where Live has a one-off), the log lines it writes, in our own words in
   `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
-  each card from a real log; real logs stay as the tests that check it
+  each card from a real log; real logs stay as the tests that check it. Blocked: needs
+  Live's log text
 - ☐ Engine session: commands, generate-then-check with reasons, step queue as data,
   choices, chance steps (random or called), check ladder, seeded randomness; writes record
   actions that the fold applies

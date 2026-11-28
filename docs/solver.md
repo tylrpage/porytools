@@ -79,6 +79,16 @@ numbers.
   policy is built from them too.
 - Multiset hands, transposition tables, dominance pruning, early exit; all caches live in
   the solver.
+- A transposition key covers everything that can change what follows (the whole deck,
+  not just its top). A test checks that equal keys give equal legal commands.
+- **Shuffles fixed in advance** (upper bound): the nth shuffle of a game applies a
+  permutation drawn from (game seed, n) to the pile in a canonical card order. Then a line
+  can't get a different shuffle by playing its cards in another order. Coin flip k is
+  likewise drawn from (game seed, k).
+- Early exit: a sampled game whose prizes (or remaining deck) already make the goal
+  impossible isn't searched.
+- Oracles share no code with the solver: brute-force enumeration on tiny decks (about 14
+  cards), the closed form, and seeded Monte Carlo.
 
 ## Reporting
 
