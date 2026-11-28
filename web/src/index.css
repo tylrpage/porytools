@@ -110,6 +110,14 @@ a {
   border-bottom: 1px solid var(--border);
 }
 
+/* The replay board wants every pixel of height: a thinner header there. */
+.shell.wide .site-header {
+  padding: 0.4rem 0;
+}
+.shell.wide .brand {
+  font-size: 1.1rem;
+}
+
 .brand {
   font-weight: 700;
   font-size: 1.25rem;
