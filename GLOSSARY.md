@@ -206,6 +206,22 @@ are all like that and that has no Ability or rules text. The engine runs vanilla
 without a card file; until card files exist, it rejects any other attack (`AttackUnsupported`).
 _Avoid_: plain, simple (for these)
 
+**Card file**:
+One Rust file per card under `solver/src/cards/<set>/`, keyed by the card's display print:
+its effect in the `card!` DSL, any one-off hook, and its tests.
+_Avoid_: card script (the script is one part of it), effect file
+
+**Script**:
+A card effect's steps in order, as the card file's DSL builds them (search, reveal, put
+into the hand, shuffle). Plain data, so a half-run effect can be held or cloned.
+_Avoid_: program, closure
+
+**Cost** (of a card):
+What a card's text makes a condition of playing it, done as part of playing it (Ultra
+Ball's "only if you discard 2 other cards"). When it can't be paid, the card can't be
+played (`ConditionNotMet`). Not an attack's Energy cost.
+_Avoid_: requirement, precondition
+
 **Review**:
 Whether a supported card's effect has been checked: verified (no text, an approved template,
 or reviewed by the owner) or draft (live, not yet reviewed). Users see "Not yet reviewed" on

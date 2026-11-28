@@ -1,0 +1,113 @@
+//! The words card files write their effects in. Each builds plain engine data
+//! (`engine::Effect`), so a half-run effect can be cloned and held.
+//!
+//! A script is a list of steps run in order. `only_if(…)` marks a cost the card's text makes
+//! a condition of playing it ("You can use this card only if you discard 2 other cards"):
+//! when it can't be paid, the card can't be played (`ConditionNotMet`).
+
+pub use crate::engine::{Count, Effect, Filter, Property};
+pub use crate::game::action::Zone::{Deck, Hand};
+
+use crate::game::action::Zone;
+
+/// A card's steps: the costs its text makes a condition of playing it, then the effect.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Script {
+    pub costs: Vec<Effect>,
+    pub steps: Vec<Effect>,
+}
+
+impl Script {
+    /// This script, then `next`'s steps.
+    pub fn then(mut self, next: impl Into<Script>) -> Script {
+        let next = next.into();
+        assert!(next.costs.is_empty(), "costs come first: only_if(…).then(…)");
+        self.steps.extend(next.steps);
+        self
+    }
+}
+
+impl From<Effect> for Script {
+    fn from(step: Effect) -> Script {
+        Script {
+            costs: Vec::new(),
+            steps: vec![step],
+        }
+    }
+}
+
+impl Effect {
+    pub fn then(self, next: impl Into<Script>) -> Script {
+        Script::from(self).then(next)
+    }
+
+    /// The found cards are revealed to both players ("reveal it").
+    pub fn reveal(self) -> Effect {
+        match self {
+            Effect::Search {
+                from,
+                filter,
+                count,
+                to,
+                ..
+            } => Effect::Search {
+                from,
+                filter,
+                count,
+                to,
+                reveal: true,
+            },
+            step => panic!("only a search reveals what it finds, not {step:?}"),
+        }
+    }
+}
+
+/// A cost: the card can be played only if this can be done, and doing it is part of
+/// playing the card.
+pub fn only_if(cost: Effect) -> Script {
+    Script {
+        costs: vec![cost],
+        steps: Vec::new(),
+    }
+}
+
+/// Discard `count` cards of the player's choice from `from` (the played card is already
+/// pending, so these are "other" cards).
+pub fn discard(from: Zone, count: u32) -> Effect {
+    Effect::Discard { from, count }
+}
+
+/// Search `from` for cards that pass `filter`, and put the ones chosen into `to`.
+pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
+    Effect::Search {
+        from,
+        filter,
+        count,
+        to,
+        reveal: false,
+    }
+}
+
+pub fn shuffle_deck() -> Effect {
+    Effect::ShuffleDeck
+}
+
+/// Between 0 and `n`. A search for cards with a property ("a Pokémon") may find none even
+/// when the deck has some (the rulebook: the deck is hidden, so no one could check).
+pub fn up_to(n: u32) -> Count {
+    Count { min: 0, max: n }
+}
+
+pub fn pokemon() -> Filter {
+    Filter {
+        all: vec![Property::Pokemon],
+    }
+}
+
+impl Filter {
+    /// "that doesn't have a Rule Box" (Pokémon ex, …).
+    pub fn without_rule_box(mut self) -> Filter {
+        self.all.push(Property::NoRuleBox);
+        self
+    }
+}

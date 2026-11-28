@@ -5,8 +5,10 @@
 //! the session's record. The session itself is never part of the record.
 //!
 //! So far the engine plays the setup (`setup.rs`) and turns with evolving, retreating and
-//! vanilla attacks (`turn.rs`), against the passive opponent or a second decklist.
+//! vanilla attacks (`turn.rs`), and Items from their card files (`effect.rs`), against the
+//! passive opponent or a second decklist.
 
+mod effect;
 mod rng;
 mod setup;
 mod turn;
@@ -23,6 +25,7 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
+pub use effect::{Count, Effect, Filter, Property};
 pub use rng::Rng;
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
@@ -116,6 +119,22 @@ enum Step {
     EndTurn {
         player: Player,
     },
+    // Card effects (`effect.rs`).
+    /// A checked Item: `playCard`, and the card to pending.
+    PlayItem {
+        player: Player,
+        card: Id,
+    },
+    /// One step of a card's script.
+    Effect {
+        player: Player,
+        effect: Effect,
+    },
+    /// The played Item to the discard pile, ending the action.
+    ItemDone {
+        player: Player,
+        card: Id,
+    },
 }
 
 /// Who the opponent (player 1) is in a game started from a decklist.
@@ -161,11 +180,17 @@ pub enum ChoiceKind {
     MulliganDraws,
     /// Which attached Energy to discard for the Active's Retreat Cost.
     RetreatCost,
+    /// Which cards to discard for an effect (Ultra Ball's 2 other cards).
+    Discard,
+    /// Which of the cards a search found to take: one option per copy, by print.
+    Search,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Pick {
     Card(Id),
+    /// A card in the deck's pool, which has no instance until it leaves the deck.
+    Print(Print),
     Coin(Coin),
     Player(Player),
     Count(u32),
@@ -213,6 +238,10 @@ pub enum Command {
     AttachEnergy {
         card: Id,
         onto: Id,
+    },
+    /// An Item from the hand: its effect runs, then it goes to the discard pile.
+    PlayCard {
+        card: Id,
     },
     /// A Stage 1 or Stage 2 from the hand onto the Pokémon it evolves from.
     Evolve {
@@ -268,11 +297,20 @@ pub enum Reason {
     EvolvedThisTurn,
     /// The engine can't run this attack's text yet (only vanilla attacks so far).
     AttackUnsupported,
+    /// Playing a card from the hand: it isn't a Trainer card.
+    NotATrainer,
+    /// The card has no card file yet.
+    CardUnsupported,
+    /// The card's text sets a condition for playing it that isn't met (Ultra Ball's 2 other
+    /// cards to discard).
+    ConditionNotMet,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EngineError {
     StepLimit,
+    /// A card effect asked for something the engine can't do yet.
+    Unsupported(&'static str),
     /// The fold rejected an action the engine wrote: a bug in the engine.
     Record(String),
 }
@@ -438,6 +476,10 @@ impl<'c> Session<'c> {
                     bench,
                 });
             }
+            Command::PlayCard { card } => {
+                let steps = effect::play_steps(self, player, card);
+                self.queue.extend(steps);
+            }
             command => self.queue.push_back(turn::step(player, command)),
         }
         self.run();
@@ -464,8 +506,10 @@ impl<'c> Session<'c> {
         let Pause::Choice(choice) = &self.pause else {
             return Err(Reason::NotNow);
         };
-        for (i, pick) in picks.iter().enumerate() {
-            if !choice.options.contains(pick) || picks[..i].contains(pick) {
+        // Each pick once, or as many times as the options list it (copies of a print).
+        for pick in picks {
+            let times = |list: &[Pick]| list.iter().filter(|p| *p == pick).count();
+            if times(picks) > times(&choice.options) {
                 return Err(Reason::NotAnOption);
             }
         }
@@ -573,6 +617,7 @@ impl<'c> Session<'c> {
     fn resume(&mut self, step: Step, input: Input) {
         let resumed = match step {
             Step::Retreat { .. } => turn::resume(self, step, input),
+            Step::Effect { .. } => effect::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
         if let Err(e) = resumed {
@@ -593,6 +638,7 @@ impl<'c> Session<'c> {
             | Step::PayRetreat { .. }
             | Step::Attack { .. }
             | Step::EndTurn { .. } => turn::exec(self, step),
+            Step::PlayItem { .. } | Step::Effect { .. } | Step::ItemDone { .. } => effect::exec(self, step),
             step => setup::exec(self, step),
         }
     }

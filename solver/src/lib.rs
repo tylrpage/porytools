@@ -2,6 +2,7 @@
 //! for the site, where `wasm.rs`'s functions are what JavaScript calls.
 
 pub mod card_data;
+pub mod cards;
 pub mod engine;
 pub mod game;
 pub mod import;

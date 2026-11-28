@@ -174,6 +174,11 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
         }
     }
     for &card in hand {
+        if s.card(card).is_some_and(|c| c.kind == Kind::Trainer) {
+            commands.push(Command::PlayCard { card });
+        }
+    }
+    for &card in hand {
         if s.card(card).is_some_and(|c| c.evolves_from.is_some()) {
             for onto in in_play(s, player) {
                 commands.push(Command::Evolve { card, onto });
@@ -357,6 +362,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             }
             Ok(())
         }
+        Command::PlayCard { card } => super::effect::check_play(s, player, card),
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
     }
@@ -408,5 +414,6 @@ pub(super) fn step(player: Player, command: Command) -> Step {
         Command::Attack { attack } => Step::Attack { player, attack },
         Command::EndTurn => Step::EndTurn { player },
         Command::PlaceStart { .. } => unreachable!("a setup command"),
+        Command::PlayCard { .. } => unreachable!("an Item runs its card's steps"),
     }
 }

@@ -112,8 +112,8 @@ placing is automatic: the placeholder Pokémon to the Active Spot, nothing on th
 
 ### Turns
 
-Rules layer 2 so far (M4 03–04, `solver/src/engine/turn.rs`), worked out from the history like
-the setup:
+Rules layer 2 so far (M4 03–05, `solver/src/engine/turn.rs`, card effects in `effect.rs`),
+worked out from the history like the setup:
 - **Start of turn**: `startTurn` with the draw for turn; both players draw on their first
   turn. A player with no card to draw loses: `startTurn` with no draw, then `endGame`
   (`deckOut`).
@@ -148,6 +148,12 @@ the setup:
     one `damage` change onto the opponent's Active, with no Weakness, Resistance or other
     modifiers yet (ticket 12) and no Knock Outs (M6; the placeholder is never Knocked Out).
     Attacking ends the turn: the engine writes the `endTurn`.
+  - `PlayCard(card)`: an Item from the hand with a card file (below). One `playCard` action:
+    the card moves to pending, its script's costs and then its steps run (pausing at
+    choices), and it moves to the discard pile. Offered for each Trainer in the hand
+    (`NotInHand`, `NotATrainer`, `CardUnsupported` without a card file until ticket 16,
+    `ConditionNotMet` when a cost can't be paid). Supporters, Tools and Stadiums come with
+    their tickets.
   - `EndTurn`.
 - **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
   pause.
@@ -260,7 +266,8 @@ Owner ruling: a card can't be played when
 What only hidden cards could tell never stops a card: Poké Pad can be played with no
 Pokémon left in the deck, because no player can see that from the table. So the check
 reads only public information, never the deck's contents or the prizes; each rejection has
-its reason (`ConditionNotMet`, `WouldHaveNoEffect`). Live has an event for an action that
+its reason (`ConditionNotMet`, from a card's `only_if` cost, M4 05; `WouldHaveNoEffect`,
+ticket 06). Live has an event for an action that
 "fizzled".
 
 ## Card files
@@ -269,13 +276,42 @@ One Rust file per card under `solver/src/cards/<set>/`, keyed by the card's disp
 with the effect in a declarative DSL, any one-off hook, and its tests:
 
 ```rust
-// Nest Ball (SVI-181)
+// Ultra Ball (30C-128): "You can use this card only if you discard 2 other cards from your
+// hand. Search your deck for a Pokémon, reveal it, and put it into your hand. Then, shuffle
+// your deck."
 card! {
-    review: Verified,
-    item: search(Deck, basic_pokemon(), up_to(1), Bench).then(shuffle_deck()),
+    name: "Ultra Ball",
+    print: "30C-128",
+    review: Draft,
+    item: only_if(discard(Hand, 2))
+        .then(search(Deck, pokemon(), up_to(1), Hand).reveal())
+        .then(shuffle_deck()),
 }
-#[test] fn benches_a_basic() { … }
+#[cfg(test)] mod tests { #[test] fn discards_the_2_chosen_cards_then_… () { … } }
 ```
+
+The DSL (M4 05, `solver/src/cards/dsl.rs`) is a handful of plain functions that build the
+engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
+- A **script** is steps run in order, joined with `.then(…)`. `only_if(step)` marks a
+  **cost**: the card's text makes it a condition of playing the card, so the check fails
+  with `ConditionNotMet` when it can't be paid, and doing it is part of playing the card.
+- Steps so far: `discard(Hand, n)` (a `Discard` choice of exactly n other cards; no choice
+  when the hand holds exactly n), `search(Deck, filter, up_to(n), Hand)` with `.reveal()`
+  ("reveal it": `fromDeck` with `seen: all`), and `shuffle_deck()`.
+- Filters: `pokemon()`, `.without_rule_box()` (no Pokémon ex). Every property must hold.
+- A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice
+  among what it found, one option per copy, by print (`Pick::Print`: cards in the pool
+  have no instance until they leave the deck). Finding nothing is always allowed: a search
+  for cards with a property can fail even when the deck has some, because the deck is
+  hidden. With nothing found there is no choice. In an all-seeing session the deck's pool
+  is known, so nothing is random here; a search of a deck the session doesn't know stops
+  with `EngineError::Unsupported` for now.
+- `card!` expands to a `def()` with the card's name, display print, review status and
+  effect; `solver/src/cards/mod.rs` lists every card file and looks them up by display
+  print. A test checks each print is a display print in `cards.json` with that name.
+- Card-file tests use `cards::testing`: a board against the passive opponent built from
+  called outcomes (hand, Bench, prizes, the draw for turn), then the card is played and
+  its choices and changes asserted.
 
 - **Vanilla** cards (no text beyond cost and damage; 1,009 of the 2,827 attacks in
   `cards.json`) and text that exactly matches an approved **template** get no hand-written

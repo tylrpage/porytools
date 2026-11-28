@@ -80,7 +80,7 @@ fn drive(s: &mut Session) {
                 let pick = match c.kind {
                     ChoiceKind::CallCoin => vec![Pick::Coin(Coin::Heads)],
                     ChoiceKind::GoFirst => vec![Pick::Player(c.player)],
-                    ChoiceKind::MulliganDraws => vec![*c.options.last().unwrap()],
+                    ChoiceKind::MulliganDraws => vec![c.options.last().unwrap().clone()],
                     kind => unreachable!("{kind:?} isn't a setup choice"),
                 };
                 s.answer(&pick).unwrap();
