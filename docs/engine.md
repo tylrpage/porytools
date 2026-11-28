@@ -270,6 +270,11 @@ its reason (`ConditionNotMet`, from a card's `only_if` cost, M4 05; `WouldHaveNo
 ticket 06). Live has an event for an action that
 "fizzled".
 
+An empty deck is public (both players see its count), so a card whose effect searches or
+looks at the deck can't be played when the deck is empty: Ultra Ball and Poké Pad give
+`WouldHaveNoEffect` with 0 cards in the deck (owner, 2026-11-28, provisional: may be
+revised).
+
 ## Card files
 
 One Rust file per card under `solver/src/cards/<set>/`, keyed by the card's display print,
