@@ -238,7 +238,7 @@ fn cost_met(s: &Session, player: Player, cost: &[String]) -> bool {
 }
 
 /// The player's Pokémon in play, by their bottom card: the Active first, then the Bench.
-fn in_play(s: &Session, player: Player) -> Vec<Id> {
+pub(super) fn in_play(s: &Session, player: Player) -> Vec<Id> {
     let me = &s.state.players[player as usize];
     me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect()
 }
@@ -316,17 +316,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if from.is_none() || from != top {
                 return Err(Reason::DoesNotEvolveFrom);
             }
-            // Global turns 1 and 2 are each player's first turn.
-            if s.state.turn <= 2 {
-                return Err(Reason::FirstTurn);
-            }
-            if entered_play_turn(&s.state, onto) == Some(s.state.turn) {
-                return Err(Reason::PutIntoPlayThisTurn);
-            }
-            if last_evolved_turn(&s.state, onto) == Some(s.state.turn) {
-                return Err(Reason::EvolvedThisTurn);
-            }
-            Ok(())
+            can_evolve_now(s, onto)
         }
         Command::Retreat { to } => {
             if me.active.is_none() {
@@ -366,6 +356,23 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
     }
+}
+
+/// The timing rules for evolving the Pokémon that `onto` is part of, by any means (Rare
+/// Candy too): not on either player's first turn, not the turn it was put into play, and not
+/// twice in a turn.
+pub(super) fn can_evolve_now(s: &Session, onto: Id) -> Result<(), Reason> {
+    // Global turns 1 and 2 are each player's first turn.
+    if s.state.turn <= 2 {
+        return Err(Reason::FirstTurn);
+    }
+    if entered_play_turn(&s.state, onto) == Some(s.state.turn) {
+        return Err(Reason::PutIntoPlayThisTurn);
+    }
+    if last_evolved_turn(&s.state, onto) == Some(s.state.turn) {
+        return Err(Reason::EvolvedThisTurn);
+    }
+    Ok(())
 }
 
 /// A paused turn step, given the driver's answer.

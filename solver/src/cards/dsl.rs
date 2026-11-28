@@ -101,6 +101,13 @@ pub fn switch_in_opponents_benched() -> Effect {
     }
 }
 
+/// "Choose 1 of your Basic Pokémon in play. If you have a Stage 2 card in your hand that
+/// evolves from that Pokémon, put that card onto the Basic Pokémon to evolve it, skipping
+/// the Stage 1" (Rare Candy), with the usual evolving limits.
+pub fn evolve_skipping_stage_1() -> Effect {
+    Effect::EvolveSkippingStage1
+}
+
 pub fn shuffle_deck() -> Effect {
     Effect::ShuffleDeck
 }

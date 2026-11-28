@@ -20,7 +20,9 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
                     ChoiceKind::RetreatCost
                     | ChoiceKind::Discard
                     | ChoiceKind::Benched
-                    | ChoiceKind::OpponentsBenched => c.options[..c.min as usize].to_vec(),
+                    | ChoiceKind::OpponentsBenched
+                    | ChoiceKind::InPlay
+                    | ChoiceKind::Evolution => c.options[..c.min as usize].to_vec(),
                     ChoiceKind::Search => c.options[..c.max as usize].to_vec(),
                 };
                 s.answer(&picks).unwrap();

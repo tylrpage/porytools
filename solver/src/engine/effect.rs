@@ -5,13 +5,14 @@
 //! and steps run (pausing at choices and chance), then it moves to the discard pile and the
 //! action ends. A Supporter is one per turn, and not on the first player's turn 1.
 
-use crate::card_data::{Card, Kind};
+use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::queries::{bench_limit, prizes_remaining, supporter_played_this_turn};
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards as cards_step};
+use super::turn::can_evolve_now;
 use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Reason, Session, Step};
 
 /// One step of a card's effect: plain data.
@@ -40,6 +41,9 @@ pub enum Effect {
     },
     /// The player's hand into their deck, then a shuffle.
     ShuffleHandIntoDeck,
+    /// The player chooses 1 of their Basic Pokémon in play and evolves it with a Stage 2
+    /// from their hand that evolves from it, skipping the Stage 1 (Rare Candy).
+    EvolveSkippingStage1,
     /// The player draws `count` cards, or the instead count while its condition holds (as
     /// many as the deck has, if fewer).
     Draw {
@@ -149,10 +153,59 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
             return Err(Reason::ConditionNotMet);
         }
     }
+    if !script.steps.iter().all(|e| condition_met(s, player, e)) {
+        return Err(Reason::ConditionNotMet);
+    }
     if !script.steps.is_empty() && script.steps.iter().all(|e| does_nothing(s, player, card, e)) {
         return Err(Reason::WouldHaveNoEffect);
     }
     Ok(())
+}
+
+/// Whether the conditions a step's text sets for playing the card hold (Rare Candy: a Basic
+/// that can evolve now, and a Stage 2 in hand for it).
+fn condition_met(s: &Session, player: Player, effect: &Effect) -> bool {
+    match effect {
+        Effect::EvolveSkippingStage1 => !stage_2_targets(s, player).is_empty(),
+        _ => true,
+    }
+}
+
+/// Rare Candy's targets: each of the player's Basic Pokémon in play (by its bottom card) that
+/// can evolve now, with the Stage 2 cards in the hand that evolve from it, one per print.
+fn stage_2_targets(s: &Session, player: Player) -> Vec<(Id, Vec<Id>)> {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .filter_map(|pk| {
+            let basic = s.card(*pk.stack.last()?)?;
+            if basic.stage.as_deref() != Some("Basic") || can_evolve_now(s, pk.stack[0]).is_err() {
+                return None;
+            }
+            let mut stage_2s: Vec<Id> = Vec::new();
+            for &id in &me.hand {
+                let print = s.state.print_of(id);
+                let new_print = stage_2s.iter().all(|&other| s.state.print_of(other) != print);
+                if new_print && s.card(id).is_some_and(|c| skips_stage_1(s.cards, c, &basic.name)) {
+                    stage_2s.push(id);
+                }
+            }
+            (!stage_2s.is_empty()).then_some((pk.stack[0], stage_2s))
+        })
+        .collect()
+}
+
+/// Whether `card` is a Stage 2 that evolves from a Stage 1 that evolves from `basic` (by
+/// name).
+fn skips_stage_1(cards: &Cards, card: &Card, basic: &str) -> bool {
+    card.stage.as_deref() == Some("Stage 2")
+        && card.evolves_from.as_deref().is_some_and(|stage_1| {
+            cards
+                .named(stage_1)
+                .iter()
+                .any(|c| c.stage.as_deref() == Some("Stage 1") && c.evolves_from.as_deref() == Some(basic))
+        })
 }
 
 /// Whether what both players can see shows the step would do nothing (owner ruling,
@@ -172,6 +225,8 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
         // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
         Effect::ShuffleHandIntoDeck => me.hand.iter().all(|&id| id == card),
         Effect::Draw { .. } => me.deck.size() == 0,
+        // Its condition already asks for a Basic to evolve and a Stage 2 to do it with.
+        Effect::EvolveSkippingStage1 => false,
     }
 }
 
@@ -333,8 +388,44 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            Effect::EvolveSkippingStage1 => {
+                let basics: Vec<Id> = stage_2_targets(s, player)
+                    .into_iter()
+                    .map(|(onto, _)| onto)
+                    .collect();
+                if let [onto] = basics[..] {
+                    s.queue.push_front(Step::Stage2Onto { player, onto });
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::InPlay,
+                    options: basics.into_iter().map(Pick::Card).collect(),
+                    min: 1,
+                    max: 1,
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
             effect => Err(EngineError::Unsupported(unsupported(&effect))),
         },
+        Step::Stage2Onto { player, onto } => {
+            let stage_2s = stage_2_targets(s, player)
+                .into_iter()
+                .find(|(basic, _)| *basic == onto)
+                .map(|(_, cards)| cards)
+                .expect("checked");
+            if let [only] = stage_2s[..] {
+                return evolve(s, only, onto).map(|()| None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Evolution,
+                options: stage_2s.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         step => unreachable!("{step:?} isn't an effect step"),
     }
 }
@@ -356,14 +447,24 @@ fn unsupported(effect: &Effect) -> &'static str {
         Effect::Search { .. } => "a search of anything but the deck",
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::SwitchActive { .. } => "a switch with an empty Bench",
-        Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => unreachable!("always supported"),
+        Effect::ShuffleHandIntoDeck | Effect::Draw { .. } | Effect::EvolveSkippingStage1 => {
+            unreachable!("always supported")
+        }
     }
 }
 
 /// A paused effect step, given the player's choice.
 pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), EngineError> {
-    let (Step::Effect { player, effect }, Input::Picks(picks)) = (step, input) else {
+    let (step, Input::Picks(picks)) = (step, input) else {
         unreachable!("an effect step waits for a choice");
+    };
+    let (player, effect) = match step {
+        Step::Effect { player, effect } => (player, effect),
+        Step::Stage2Onto { onto, .. } => {
+            let card = card_pick(picks.into_iter().next().expect("min 1"));
+            return evolve(s, card, onto);
+        }
+        step => unreachable!("{step:?} doesn't wait for a choice"),
     };
     match effect {
         Effect::Discard { .. } => {
@@ -398,6 +499,11 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 bench,
             })
         }
+        Effect::EvolveSkippingStage1 => {
+            let onto = card_pick(picks.into_iter().next().expect("min 1"));
+            s.queue.push_front(Step::Stage2Onto { player, onto });
+            Ok(())
+        }
         Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
             unreachable!("this step has no choice")
         }
@@ -409,6 +515,14 @@ fn card_pick(pick: Pick) -> Id {
         Pick::Card(id) => id,
         p => unreachable!("{p:?} isn't a card"),
     }
+}
+
+/// `card` from the hand onto the stack of the Pokémon whose bottom card is `onto`.
+fn evolve(s: &mut Session, card: Id, onto: Id) -> Result<(), EngineError> {
+    s.change(ChangeKind::Move {
+        cards: vec![card],
+        to: at(Zone::Stack { on: onto }),
+    })
 }
 
 fn discard(s: &mut Session, cards: Vec<Id>) -> Result<(), EngineError> {

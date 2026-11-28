@@ -319,6 +319,16 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   as the draw happens (`prizes_remaining(6)`: exactly 6 Prize cards left). Lillie's
   Determination would do nothing only with no other card in hand and an empty deck (owner,
   2026-11-28).
+  M4 09 adds `evolve_skipping_stage_1()` (Rare Candy): the player chooses 1 of their Basic
+  Pokémon in play (an `InPlay` choice, by bottom card; none with one option), then a Stage
+  2 from the hand that evolves from it through a Stage 1 of that name in `cards.json` (an
+  `Evolution` choice, one option per print; none with one), and one `move` onto its stack
+  inside the `playCard`. The options are only Basics with a Stage 2 in hand that pass the
+  evolving timing rules (`FirstTurn`, `PutIntoPlayThisTurn`, `EvolvedThisTurn`, shared with
+  `Evolve`); with none the card can't be played (`ConditionNotMet`: the text's conditions,
+  checked from the player's own view, hand included). The Pokémon then counts as evolved
+  this turn (`last_evolved_turn`), keeps its Energy, Tools and damage, and recovers from
+  Special Conditions.
 - A Supporter's card file says `supporter: …` instead of `item: …`.
 - Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
   `.hp_at_most(n)` (printed HP). Every property must hold.

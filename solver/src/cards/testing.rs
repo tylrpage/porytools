@@ -136,6 +136,13 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
     s
 }
 
+/// Ends your turn; the passive opponent takes theirs; you draw `draw` for your next turn.
+pub fn next_turn(s: &mut Session, draw: &str) {
+    s.submit(Command::EndTurn).unwrap();
+    s.call(Outcome::Cards(prints(&[draw]))).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+}
+
 /// Your hand's cards of a print, in hand order.
 pub fn in_hand(s: &Session, print: &str) -> Vec<Id> {
     let state = s.state();
@@ -153,18 +160,32 @@ pub fn last_changes(s: &Session) -> Vec<ChangeKind> {
     node.action.changes.iter().map(|c| c.kind.clone()).collect()
 }
 
+/// The session's record with `amount` damage on `pokemon` in its last node (a stand-in for
+/// an attack that does it), reopened there.
+pub fn with_damage(s: &Session, pokemon: Id, amount: u32) -> Session<'static> {
+    with_changes(s, vec![ChangeKind::Damage { pokemon, amount }])
+}
+
 /// The session's record with `pokemon` given these Special Conditions in its last node (a
 /// stand-in for an attack that does it, until ticket 13), reopened there.
 pub fn with_conditions(s: &Session, pokemon: Id, conditions: &[ConditionKind]) -> Session<'static> {
+    let changes = conditions
+        .iter()
+        .map(|&add| ChangeKind::Condition {
+            pokemon,
+            add: Some(add),
+            remove: None,
+        })
+        .collect();
+    with_changes(s, changes)
+}
+
+fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
-    for &add in conditions {
+    for kind in changes {
         record.nodes[last].action.changes.push(Change {
-            kind: ChangeKind::Condition {
-                pokemon,
-                add: Some(add),
-                remove: None,
-            },
+            kind,
             note: Note::default(),
         });
     }

@@ -130,6 +130,11 @@ enum Step {
         player: Player,
         effect: Effect,
     },
+    /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
+    Stage2Onto {
+        player: Player,
+        onto: Id,
+    },
     /// The played card to the discard pile, ending the action.
     TrainerDone {
         player: Player,
@@ -186,6 +191,11 @@ pub enum ChoiceKind {
     Search,
     /// Which of the player's Benched Pokémon (by its bottom card), e.g. to switch in.
     Benched,
+    /// Which of the player's Pokémon in play (by its bottom card), e.g. Rare Candy's Basic.
+    InPlay,
+    /// Which Evolution card from the hand to evolve with (Rare Candy's Stage 2): one option
+    /// per print.
+    Evolution,
     /// Which of the opponent's Benched Pokémon (by its bottom card), e.g. to switch in with
     /// Boss's Orders.
     OpponentsBenched,
@@ -309,7 +319,7 @@ pub enum Reason {
     /// The card has no card file yet.
     CardUnsupported,
     /// The card's text sets a condition for playing it that isn't met (Ultra Ball's 2 other
-    /// cards to discard).
+    /// cards to discard; Rare Candy's Basic that can evolve, with a Stage 2 in hand for it).
     ConditionNotMet,
     /// What both players can see shows the card's effect would do nothing (Buddy-Buddy
     /// Poffin with a full Bench, Switch with no Benched Pokémon, a search of an empty deck).
@@ -632,7 +642,7 @@ impl<'c> Session<'c> {
     fn resume(&mut self, step: Step, input: Input) {
         let resumed = match step {
             Step::Retreat { .. } => turn::resume(self, step, input),
-            Step::Effect { .. } => effect::resume(self, step, input),
+            Step::Effect { .. } | Step::Stage2Onto { .. } => effect::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
         if let Err(e) = resumed {
@@ -653,9 +663,10 @@ impl<'c> Session<'c> {
             | Step::PayRetreat { .. }
             | Step::Attack { .. }
             | Step::EndTurn { .. } => turn::exec(self, step),
-            Step::PlayTrainer { .. } | Step::Effect { .. } | Step::TrainerDone { .. } => {
-                effect::exec(self, step)
-            }
+            Step::PlayTrainer { .. }
+            | Step::Effect { .. }
+            | Step::Stage2Onto { .. }
+            | Step::TrainerDone { .. } => effect::exec(self, step),
             step => setup::exec(self, step),
         }
     }

@@ -53,6 +53,7 @@ pub mod dsl;
 pub(crate) mod testing;
 
 mod asc;
+mod meg;
 #[path = "30c/mod.rs"]
 mod set_30c;
 
@@ -69,6 +70,7 @@ const ALL: &[fn() -> CardDef] = &[
     set_30c::switch::def,
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
+    meg::rare_candy::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.
