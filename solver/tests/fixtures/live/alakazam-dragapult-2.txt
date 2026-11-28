@@ -1,0 +1,228 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Abra, Lillie's Clefairy ex, Dunsparce, Abra, Morty's Conviction, Dawn, Dudunsparce
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Dunsparce to the Active Spot.
+Player played Abra to the Bench.
+Player played Abra to the Bench.
+Opponent played Dreepy to the Active Spot.
+Opponent played Fezandipiti ex to the Bench.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Psychic Energy to Dreepy in the Active Spot.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Duskull, Dreepy
+- Opponent shuffled their deck.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Kadabra.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew Duskull and played it to the Bench.
+- Opponent shuffled their deck.
+Opponent played Hilda.
+- Opponent drew 2 cards.
+   • Drakloak, Basic Fire Energy
+- Opponent shuffled their deck.
+Opponent attached Basic Fire Energy to Dreepy in the Active Spot.
+Opponent evolved Dreepy to Drakloak in the Active Spot.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent evolved Duskull to Dusclops on the Bench.
+Opponent's Dusclops used Cursed Blast.
+- Opponent put 5 damage counters on Opponent's Abra.
+Player's Abra was Knocked Out!
+Opponent's Dusclops was Knocked Out!
+Duskull was discarded from Opponent's Dusclops.
+Player took a Prize card.
+Buddy-Buddy Poffin was added to Player's hand.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Opponent's Drakloak used Dragon Headbutt on Player’s Dunsparce for 70 damage.
+Player's Dunsparce was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Dawn.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Dunsparce
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dawn.
+- Player drew 3 cards.
+   • Flutter Mane, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player played Flutter Mane to the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Nighttime Mine, Wondrous Patch, Hilda
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Flutter Mane is now in the Active Spot.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Genesect, Poké Pad
+Player played Nighttime Mine to the Stadium spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Dreepy to the Bench.
+Opponent played Poké Pad.
+- Opponent drew Dusclops.
+- Opponent shuffled their deck.
+Opponent evolved Duskull to Dusclops on the Bench.
+Opponent's Dusclops used Cursed Blast.
+- Opponent put 5 damage counters on Opponent's Abra.
+Player's Abra was Knocked Out!
+Opponent's Dusclops was Knocked Out!
+Duskull was discarded from Opponent's Dusclops.
+Player took a Prize card.
+Boss's Orders was added to Player's hand.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Opponent played Dreepy to the Bench.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Duskull to their hand.
+Opponent played Duskull to the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent attached Neo Upper Energy to Drakloak on the Bench.
+Opponent played Dawn.
+- Opponent drew 2 cards.
+   • Drakloak, Dragapult ex
+- Opponent shuffled their deck.
+Opponent evolved Drakloak to Dragapult ex in the Active Spot.
+Opponent's Dragapult ex used Jet Headbutt on Player’s Flutter Mane for 70 damage.
+
+Player's Turn
+Player drew Mist Energy.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Night Stretcher, Telepathic Psychic Energy, Hilda
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Poké Pad, Rare Candy, Buddy-Buddy Poffin
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Night Stretcher.
+- Player moved Player's Abra to their hand.
+Player played Abra to the Bench.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Basic Psychic Energy
+- Player shuffled their deck.
+Player attached Basic Psychic Energy to Flutter Mane in the Active Spot.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Dunsparce
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player retreated Flutter Mane to the Bench.
+- Basic Psychic Energy was discarded from Player's Flutter Mane.
+Player's Dunsparce is now in the Active Spot.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Alakazam on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent played Jamming Tower to the Stadium spot.
+- Player discarded Nighttime Mine.
+Opponent played Lillie's Determination.
+- Opponent shuffled 2 cards into their deck.
+- Opponent drew 6 cards.
+Opponent attached Basic Psychic Energy to Drakloak on the Bench.
+Opponent evolved Drakloak to Dragapult ex on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent's Dragapult ex used Phantom Dive on Player’s Dunsparce for 200 damage.
+- Opponent put 5 damage counters on Opponent's Abra.
+- Opponent put a damage counter on Opponent's Flutter Mane.
+Player's Dunsparce was Knocked Out!
+Player's Abra was Knocked Out!
+Opponent took 2 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Battle Cage.
+Player played Battle Cage to the Stadium spot.
+- Opponent discarded Jamming Tower.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Lillie's Pearl, Basic Psychic Energy
+Player played Lillie's Clefairy ex to the Bench.
+Player attached Lillie's Pearl to Lillie's Clefairy ex on the Bench.
+Player attached Basic Psychic Energy to Lillie's Clefairy ex on the Bench.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Dawn, Strange Timepiece, Battle Cage
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Boss's Orders.
+- Opponent's Fezandipiti ex was switched with Opponent's Dragapult ex to become the Active Pokémon.
+Opponent's Fezandipiti ex is now in the Active Spot.
+Player played Genesect to the Bench.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 18 damage counters on Player's Fezandipiti ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Switch.
+- Opponent's Dragapult ex was switched with Opponent's Fezandipiti ex to become the Active Pokémon.
+Opponent's Dragapult ex is now in the Active Spot.
+Opponent played Judge.
+- Opponent shuffled 6 cards into their deck.
+- Player shuffled 9 cards into their deck.
+   • Morty's Conviction, Alakazam, Hilda, Mist Energy, Telepathic Psychic Energy, Rare Candy, Dawn, Strange Timepiece, Battle Cage
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Dudunsparce, Poké Pad, Hilda, Rare Candy
+Opponent attached Basic Fire Energy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+You conceded. Opponent wins.

@@ -1,0 +1,395 @@
+Setup
+Opponent chose heads for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Dudunsparce, Lillie's Pearl, Dawn, Basic Psychic Energy, Rare Candy, Dawn, Nighttime Mine
+Opponent took 2 mulligans.
+- Cards revealed from Mulligan 1
+   • Boss's Orders, Dudunsparce, Lillie's Determination, Crushing Hammer, Night Stretcher, Basic Fire Energy, Boss's Orders
+- Cards revealed from Mulligan 2
+   • Risky Ruins, Boss's Orders, Basic Fire Energy, Drakloak, Dragapult ex, Basic Fire Energy, Ultra Ball
+Player took a mulligan.
+- Cards revealed from Mulligan 1
+   • Dudunsparce, Lillie's Pearl, Dawn, Basic Psychic Energy, Rare Candy, Dawn, Nighttime Mine
+Player drew 1 more card because Opponent took at least 1 mulligan.
+- Player drew Battle Cage.
+Opponent played Budew to the Active Spot.
+Player played Dunsparce to the Active Spot.
+Player played Abra to the Bench.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dreepy, Dunsparce
+- Opponent shuffled their deck.
+Opponent attached Basic Psychic Energy to Dreepy on the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Alakazam.
+Player played Hilda.
+- Player drew 2 cards.
+   • Kadabra, Telepathic Psychic Energy
+- Player shuffled their deck.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent played Lillie's Determination.
+- Opponent shuffled 4 cards into their deck.
+- Opponent drew 8 cards.
+Opponent played Risky Ruins to the Stadium spot.
+Opponent played Poké Pad.
+- Opponent drew Munkidori.
+- Opponent shuffled their deck.
+Opponent played Munkidori to the Bench.
+Risky Ruins was activated.
+- Opponent put 2 damage counters on Opponent's Munkidori.
+Opponent attached Basic Darkness Energy to Munkidori on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 2 damage counters from Opponent's Munkidori to Opponent's Abra.
+Opponent's Budew used Itchy Pollen on Player’s Dunsparce for 10 damage.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Mist Energy, Telepathic Psychic Energy
+Player played Battle Cage to the Stadium spot.
+- Opponent discarded Risky Ruins.
+Player attached Mist Energy to Dunsparce in the Active Spot.
+Player retreated Dunsparce to the Bench.
+- Mist Energy was discarded from Player's Dunsparce.
+Player's Kadabra is now in the Active Spot.
+Player's Kadabra used Super Psy Bolt on Opponent’s Budew for 30 damage.
+Opponent's Budew was Knocked Out!
+Player took a Prize card.
+Battle Cage was added to Player's hand.
+Opponent's Drakloak is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Drakloak in the Active Spot.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent played Crushing Hammer.
+- Opponent flipped a coin and it landed on tails.
+Opponent played Unfair Stamp.
+- Opponent shuffled 5 cards into their deck.
+- Player shuffled 7 cards into their deck.
+   • Rare Candy, Rare Candy, Nighttime Mine, Alakazam, Wondrous Patch, Telepathic Psychic Energy, Battle Cage
+- Opponent drew 5 cards.
+- Player drew 2 cards.
+   • Dudunsparce, Rare Candy
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Night Stretcher, Basic Fire Energy
+- Opponent drew Dragapult ex.
+- Opponent shuffled their deck.
+Opponent evolved Drakloak to Dragapult ex in the Active Spot.
+Opponent's Dragapult ex used Phantom Dive on Player’s Kadabra for 200 damage.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Abra.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Sacred Ash, Poké Pad, Genesect
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Dunsparce is now in the Active Spot.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Dunsparce, Wondrous Patch, Poké Pad
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Abra is now in the Active Spot.
+Player played Poké Pad.
+- Player drew Alakazam.
+- Player shuffled their deck.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Lillie's Pearl, Night Stretcher, Hilda
+Player played Hilda.
+- Player drew 2 cards.
+   • Kadabra, Basic Psychic Energy
+- Player shuffled their deck.
+Player attached Basic Psychic Energy to Alakazam in the Active Spot.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Buddy-Buddy Poffin, Dunsparce
+Player played Dunsparce to the Bench.
+Player played Dunsparce to the Bench.
+Player played Abra to the Bench.
+Player played Night Stretcher.
+- Player moved Player's Kadabra to their hand.
+Player's Alakazam used Powerful Hand.
+- Player put 12 damage counters on Player's Dragapult ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dreepy, Budew
+- Opponent shuffled their deck.
+Opponent attached Basic Fire Energy to Dreepy on the Bench.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 3 damage counters from Opponent's Dragapult ex to Opponent's Alakazam.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Kadabra was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Opponent's Dragapult ex used Phantom Dive on Player’s Alakazam for 200 damage.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Kadabra was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Dawn.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Abra on the Bench.
+Player played Dawn.
+- Player drew 3 cards.
+   • Lillie's Clefairy ex, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Lillie's Clefairy ex to the Bench.
+Player attached Lillie's Pearl to Lillie's Clefairy ex on the Bench.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Nighttime Mine, Poké Pad
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Battle Cage, Boss's Orders, Alakazam
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Poké Pad.
+- Opponent drew Drakloak.
+- Opponent shuffled their deck.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent attached Basic Psychic Energy to Drakloak on the Bench.
+Opponent played Boss's Orders.
+- Player's Lillie's Clefairy ex was switched with Player's Alakazam to become the Active Pokémon.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+Opponent's Dragapult ex used Phantom Dive on Player’s Lillie's Clefairy ex for 200 damage.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Battle Cage was activated.
+- Damage to Kadabra was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+Player's Lillie's Clefairy ex was Knocked Out!
+Lillie's Pearl was discarded from Player's Lillie's Clefairy ex.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Buddy-Buddy Poffin.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Dawn, Telepathic Psychic Energy, Dawn
+Player played Sacred Ash.
+- Player shuffled 4 cards into their deck.
+   • Abra, Alakazam, Lillie's Clefairy ex, Abra
+Player attached Telepathic Psychic Energy to Alakazam on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew Abra and played it to the Bench.
+- Player shuffled their deck.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Basic Psychic Energy, Enriching Energy, Lillie's Clefairy ex
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Nighttime Mine, Night Stretcher, Wondrous Patch
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Dunsparce
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 28 damage counters on Player's Dragapult ex.
+Opponent's Dragapult ex was Knocked Out!
+- 4 cards were discarded from Opponent's Dragapult ex.
+   • Basic Psychic Energy, Basic Fire Energy, Drakloak, Dreepy
+Player took 2 Prize cards.
+Kadabra was added to Player's hand.
+Boss's Orders was added to Player's hand.
+Opponent's Drakloak is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent evolved Drakloak to Dragapult ex in the Active Spot.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent's Dudunsparce used Run Away Draw.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent played Munkidori to the Bench.
+Opponent attached Basic Darkness Energy to Munkidori on the Bench.
+Opponent played Judge.
+- Opponent shuffled 3 cards into their deck.
+- Player shuffled 16 cards into their deck.
+   • Genesect, Buddy-Buddy Poffin, Nighttime Mine, Battle Cage, Boss's Orders, Dawn, Basic Psychic Energy, Enriching Energy, Lillie's Clefairy ex, Nighttime Mine, Night Stretcher, Wondrous Patch, Dunsparce, Alakazam, Kadabra, Boss's Orders
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Telepathic Psychic Energy, Lillie's Clefairy ex, Enriching Energy, Basic Psychic Energy
+Opponent played Dreepy to the Bench.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Basic Fire Energy to their hand.
+Opponent's Dragapult ex used Phantom Dive on Player’s Alakazam for 200 damage.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Nighttime Mine.
+Player attached Enriching Energy to Dudunsparce on the Bench.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Alakazam, Special Red Card, Kadabra, Dawn
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Boss's Orders, Morty's Conviction
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Nighttime Mine, Buddy-Buddy Poffin, Genesect
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Rare Candy, Dudunsparce, Dunsparce
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Lillie's Pearl, Dunsparce, Night Stretcher
+Player's Alakazam used Powerful Hand.
+- Player put 32 damage counters on Player's Dragapult ex.
+Opponent's Dragapult ex was Knocked Out!
+- 4 cards were discarded from Opponent's Dragapult ex.
+   • Basic Fire Energy, Basic Psychic Energy, Drakloak, Dreepy
+Player took 2 Prize cards.
+Kadabra was added to Player's hand.
+Flutter Mane was added to Player's hand.
+Opponent's Munkidori is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Boss's Orders.
+Player's Alakazam used Powerful Hand.
+- Player put 38 damage counters on Player's Munkidori.
+Opponent's Munkidori was Knocked Out!
+Basic Darkness Energy was discarded from Opponent's Munkidori.
+Player took a Prize card.
+Gwynn was added to Player's hand.
+All Prize cards taken. Player wins.

@@ -1,0 +1,295 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go second.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Basic Psychic Energy, Kadabra, Poké Pad, Flutter Mane, Dawn, Battle Cage, Abra
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Abra to the Active Spot.
+Player played Flutter Mane to the Bench.
+Opponent played Igglybuff to the Active Spot.
+
+Player's Turn
+Player drew Telepathic Psychic Energy.
+Player attached Telepathic Psychic Energy to Abra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Area Zero Underdepths to the Stadium spot.
+Opponent played Poké Pad.
+- Opponent drew Igglybuff.
+- Opponent shuffled their deck.
+Opponent played Igglybuff to the Bench.
+Opponent played Budew to the Bench.
+Opponent's Igglybuff used Bouncy Circle on Player’s Abra for 60 damage.
+- Damage breakdown:
+   • 2 Benched Pokémon: 60 damage
+
+Player's Abra was Knocked Out!
+Telepathic Psychic Energy was discarded from Player's Abra.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Battle Cage.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Boss's Orders, Sacred Ash, Gwynn
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Abra is now in the Active Spot.
+Player attached Basic Psychic Energy to Abra in the Active Spot.
+Player evolved Abra to Kadabra in the Active Spot.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Strange Timepiece, Abra
+Player played Abra to the Bench.
+Player played Battle Cage to the Stadium spot.
+- Opponent discarded Area Zero Underdepths.
+Player's Kadabra used Super Psy Bolt on Opponent’s Igglybuff for 30 damage.
+Opponent's Igglybuff was Knocked Out!
+Player took a Prize card.
+Hilda was added to Player's hand.
+Opponent's Igglybuff is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Igglybuff to their hand.
+Opponent played Igglybuff to the Bench.
+Opponent played Poké Pad.
+- Opponent drew Igglybuff.
+- Opponent shuffled their deck.
+Opponent played Igglybuff to the Bench.
+Opponent's Igglybuff used Bouncy Circle on Player’s Kadabra for 90 damage.
+- Damage breakdown:
+   • 3 Benched Pokémon: 90 damage
+
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Basic Psychic Energy.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Enriching Energy
+- Player shuffled their deck.
+Player attached Enriching Energy to Dunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Wondrous Patch, Boss's Orders, Alakazam, Telepathic Psychic Energy
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Abra on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Dawn, Lillie's Pearl, Genesect
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Flutter Mane is now in the Active Spot.
+Player played Genesect to the Bench.
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Cutiefly to the Bench.
+Opponent played Boss's Orders.
+- Player's Genesect was switched with Player's Flutter Mane to become the Active Pokémon.
+Player's Genesect is now in the Active Spot.
+Opponent's Igglybuff used Bouncy Circle on Player’s Genesect for 120 damage.
+- Damage breakdown:
+   • 4 Benched Pokémon: 120 damage
+
+Player's Genesect was Knocked Out!
+Lillie's Pearl was discarded from Player's Genesect.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Abra is now in the Active Spot.
+
+Player's Turn
+Player drew Night Stretcher.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew Lillie's Clefairy ex and played it to the Bench.
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Kadabra
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player evolved Abra to Kadabra in the Active Spot.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Poké Pad, Buddy-Buddy Poffin
+Player played Poké Pad.
+- Player drew Kadabra.
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Kadabra
+Player's Kadabra used Super Psy Bolt on Opponent’s Igglybuff for 30 damage.
+Opponent's Igglybuff was Knocked Out!
+Player took a Prize card.
+Rare Candy was added to Player's hand.
+Opponent's Igglybuff is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Igglybuff to their hand.
+Opponent played Igglybuff to the Bench.
+Opponent's Igglybuff used Bouncy Circle on Player’s Kadabra for 120 damage.
+- Damage breakdown:
+   • 4 Benched Pokémon: 120 damage
+
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player played Night Stretcher.
+- Player moved Player's Abra to their hand.
+Player played Abra to the Bench.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Lillie's Pearl, Hilda, Poké Pad
+Player attached Lillie's Pearl to Lillie's Clefairy ex on the Bench.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Lillie's Clefairy ex on the Bench.
+Player attached Basic Psychic Energy to Lillie's Clefairy ex on the Bench.
+Player retreated Alakazam to the Bench.
+- Telepathic Psychic Energy was discarded from Player's Alakazam.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Enriching Energy
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Buddy-Buddy Poffin.
+- Player drew Dunsparce and played it to the Bench.
+- Player shuffled their deck.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Igglybuff for 200 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 9 Benched Pokémon: 180 damage
+   • Total damage: 200 damage
+
+Opponent's Igglybuff was Knocked Out!
+Player took a Prize card.
+Mist Energy was added to Player's hand.
+Opponent's Igglybuff is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Igglybuff to their hand.
+Opponent played Igglybuff to the Bench.
+Opponent played Judge.
+- Opponent shuffled 5 cards into their deck.
+- Player shuffled 13 cards into their deck.
+   • Battle Cage, Alakazam, Boss's Orders, Sacred Ash, Gwynn, Strange Timepiece, Boss's Orders, Dawn, Kadabra, Rare Candy, Poké Pad, Enriching Energy, Mist Energy
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Dudunsparce, Strange Timepiece, Battle Cage, Gwynn
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew Igglybuff and played it to the Bench.
+- Opponent shuffled their deck.
+Opponent attached Air Balloon to Cutiefly on the Bench.
+Opponent's Igglybuff used Bouncy Circle on Player’s Lillie's Clefairy ex for 150 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 150 damage
+
+
+Player's Turn
+Player drew Telepathic Psychic Energy.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player attached Telepathic Psychic Energy to Alakazam on the Bench.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Igglybuff for 220 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 10 Benched Pokémon: 200 damage
+   • Total damage: 220 damage
+
+Opponent's Igglybuff was Knocked Out!
+Player took a Prize card.
+Buddy-Buddy Poffin was added to Player's hand.
+Opponent's Igglybuff is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Cutiefly to the Bench.
+Opponent's Igglybuff used Bouncy Circle on Player’s Lillie's Clefairy ex for 150 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 150 damage
+
+Player's Lillie's Clefairy ex was Knocked Out!
+- 3 cards were discarded from Player's Lillie's Clefairy ex.
+   • Basic Psychic Energy, Basic Psychic Energy, Lillie's Pearl
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Dawn.
+Player played Dawn.
+- Player drew 2 cards.
+   • Kadabra, Alakazam
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Morty's Conviction, Poké Pad
+Player played Poké Pad.
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 12 damage counters on Player's Igglybuff.
+Opponent's Igglybuff was Knocked Out!
+Player took a Prize card.
+Alakazam was added to Player's hand.
+Opponent's Igglybuff is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Poké Pad.
+- Opponent drew Wishiwashi.
+- Opponent shuffled their deck.
+Opponent played Wishiwashi to the Bench.
+Opponent's Igglybuff used Bouncy Circle on Player’s Alakazam for 150 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 150 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

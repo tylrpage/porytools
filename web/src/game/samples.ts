@@ -6,6 +6,8 @@ import fleadLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
 import fleadDeck from '../../../solver/tests/fixtures/live/flead-nszoro.deck.txt?raw'
 import lucarioLog from '../../../solver/tests/fixtures/live/mlucario-ceruledge.txt?raw'
 import lucarioDeck from '../../../solver/tests/fixtures/live/mlucario-ceruledge.deck.txt?raw'
+import alakazamLog from '../../../solver/tests/fixtures/live/alakazam-dragapult.txt?raw'
+import alakazamDeck from '../../../solver/tests/fixtures/live/alakazam-dragapult.deck.txt?raw'
 import boardYouLog from '../../../solver/tests/fixtures/live/q-board-you.txt?raw'
 import boardYouDeck from '../../../solver/tests/fixtures/live/q-board-you.deck.txt?raw'
 import boardOppLog from '../../../solver/tests/fixtures/live/q-board-opponent.txt?raw'
@@ -21,6 +23,7 @@ export const SAMPLES: { name: string; json: string }[] = [
 export const LIVE_SAMPLES: { name: string; log: string; deck: string }[] = [
   { name: 'Festival Lead vs N’s Zoroark', log: fleadLog, deck: fleadDeck },
   { name: 'Mega Lucario vs Ceruledge (with board questions)', log: lucarioLog, deck: lucarioDeck },
+  { name: 'Alakazam vs Dragapult (mulligans, Rare Candy)', log: alakazamLog, deck: alakazamDeck },
   // Hand-written question logs (docs/live-import.md, Tests), only under `npm run dev`.
   ...(import.meta.env.DEV
     ? [

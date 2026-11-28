@@ -1,0 +1,355 @@
+Setup
+Player chose tails for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Alakazam, Night Stretcher, Rare Candy, Sacred Ash, Battle Cage, Telepathic Psychic Energy, Morty's Conviction
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player took a mulligan.
+- Cards revealed from Mulligan 1
+   • Alakazam, Night Stretcher, Rare Candy, Sacred Ash, Battle Cage, Telepathic Psychic Energy, Morty's Conviction
+Opponent drew 1 more card because Player took at least 1 mulligan.
+- Opponent drew a card.
+Player played Flutter Mane to the Active Spot.
+Opponent played Fezandipiti ex to the Active Spot.
+Opponent played Mega Kangaskhan ex to the Bench.
+
+Player's Turn
+Player drew Poké Pad.
+Player attached Telepathic Psychic Energy to Flutter Mane in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Kadabra.
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Cyrano.
+- Opponent drew 3 cards.
+   • Latias ex, Teal Mask Ogerpon ex, Raging Bolt ex
+- Opponent shuffled their deck.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Latias ex to the Bench.
+Opponent played Raging Bolt ex to the Bench.
+Opponent attached Basic Lightning Energy to Fezandipiti ex in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Lillie's Pearl.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Nighttime Mine, Kadabra
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Buddy-Buddy Poffin, Hilda
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player played Hilda.
+- Player drew 2 cards.
+   • Alakazam, Telepathic Psychic Energy
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player attached Telepathic Psychic Energy to Kadabra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew Lillie's Clefairy ex and played it to the Bench.
+- Player shuffled their deck.
+Player attached Lillie's Pearl to Lillie's Clefairy ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Crispin.
+- Opponent drew Basic Grass Energy.
+- Opponent attached Basic Psychic Energy to Fezandipiti ex in the Active Spot.
+- Opponent shuffled their deck.
+Opponent attached Basic Grass Energy to Fezandipiti ex in the Active Spot.
+Opponent's Fezandipiti ex used Cruel Arrow.
+- Player's Kadabra took 100 damage.
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+
+Player's Turn
+Player drew Special Red Card.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Alakazam, Abra, Rare Candy
+Player played Abra to the Bench.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Battle Cage, Poké Pad, Dudunsparce
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Battle Cage to the Stadium spot.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Poké Pad.
+- Player drew Kadabra.
+- Player shuffled their deck.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Hilda, Sacred Ash, Wondrous Patch
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Basic Psychic Energy
+- Player shuffled their deck.
+Player attached Basic Psychic Energy to Alakazam on the Bench.
+Player retreated Flutter Mane to the Bench.
+- Telepathic Psychic Energy was discarded from Player's Flutter Mane.
+Player's Alakazam is now in the Active Spot.
+Player's Alakazam used Powerful Hand.
+- Player put 24 damage counters on Player's Fezandipiti ex.
+Opponent's Fezandipiti ex was Knocked Out!
+- 3 cards were discarded from Opponent's Fezandipiti ex.
+   • Basic Lightning Energy, Basic Psychic Energy, Basic Grass Energy
+Player took 2 Prize cards.
+Dawn was added to Player's hand.
+Gwynn was added to Player's hand.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Energy Retrieval.
+- Opponent moved Opponent's 2 cards to their hand.
+   • Basic Grass Energy, Basic Psychic Energy
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Xerosic's Machinations.
+- Player discarded 11 cards.
+   • Kadabra, Alakazam, Dudunsparce, Dawn, Gwynn, Mist Energy, Nighttime Mine, Nighttime Mine, Lillie's Pearl, Special Red Card, Wondrous Patch
+Opponent attached Basic Psychic Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent played Area Zero Underdepths to the Stadium spot.
+- Player discarded Battle Cage.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Night Stretcher.
+Player played Sacred Ash.
+- Player shuffled 5 cards into their deck.
+   • Abra, Kadabra, Alakazam, Kadabra, Dudunsparce
+Player's Alakazam used Powerful Hand.
+- Player put 6 damage counters on Player's Mega Kangaskhan ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Crispin.
+- Opponent drew Basic Grass Energy.
+- Opponent attached Basic Psychic Energy to Mega Kangaskhan ex in the Active Spot.
+- Opponent shuffled their deck.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent attached Basic Fighting Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent's Mega Kangaskhan ex used Rapid-Fire Combo on Player’s Alakazam for 200 damage.
+- Damage breakdown:
+   • Base damage: 200 damage
+   • 0 heads: 0 damage
+   • Total damage: 200 damage
+
+- Opponent flipped a coin and it landed on tails.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+
+Player's Turn
+Player drew Poké Pad.
+Player played Poké Pad.
+- Player drew Alakazam.
+- Player shuffled their deck.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Telepathic Psychic Energy, Dudunsparce, Dawn
+Player played Dawn.
+- Player drew 3 cards.
+   • Abra, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Alakazam on the Bench.
+Player played Night Stretcher.
+- Player moved Player's Abra to their hand.
+Player played Abra to the Bench.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew Abra and played it to the Bench.
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Crispin.
+- Opponent drew Basic Lightning Energy.
+- Opponent attached Basic Fighting Energy to Raging Bolt ex on the Bench.
+- Opponent shuffled their deck.
+Opponent attached Basic Lightning Energy to Raging Bolt ex on the Bench.
+Opponent played Pokégear 3.0.
+- Opponent drew Judge.
+- Opponent shuffled their deck.
+Opponent played Prime Catcher.
+- Player's Alakazam was switched with Player's Lillie's Clefairy ex to become the Active Pokémon.
+- Opponent's Teal Mask Ogerpon ex was switched with Opponent's Mega Kangaskhan ex to become the Active Pokémon.
+Player's Alakazam is now in the Active Spot.
+Opponent's Teal Mask Ogerpon ex is now in the Active Spot.
+Opponent's Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s Alakazam for 150 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 4 attached Energy: 120 damage
+   • Total damage: 150 damage
+
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+
+Player's Turn
+Player drew Rare Candy.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Dunsparce, Buddy-Buddy Poffin, Buddy-Buddy Poffin
+Player played Dunsparce to the Bench.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Kadabra
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dunsparce, Boss's Orders
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Fezandipiti ex to their hand.
+Opponent played Fezandipiti ex to the Bench.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent played Team Rocket's Watchtower to the Stadium spot.
+- Opponent discarded Area Zero Underdepths.
+Opponent played Judge.
+- Opponent shuffled 9 cards into their deck.
+- Player shuffled 7 cards into their deck.
+   • Dudunsparce, Buddy-Buddy Poffin, Buddy-Buddy Poffin, Dunsparce, Boss's Orders, Dunsparce, Dudunsparce
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Buddy-Buddy Poffin, Dawn, Night Stretcher, Dudunsparce
+Opponent played Glass Trumpet.
+- Opponent attached Basic Lightning Energy to Mega Kangaskhan ex on the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent retreated Teal Mask Ogerpon ex to the Bench.
+Opponent's Raging Bolt ex is now in the Active Spot.
+Opponent's Raging Bolt ex used Bellowing Thunder on Player’s Lillie's Clefairy ex for 210 damage.
+- Damage breakdown:
+   • 3 selected Energy: 210 damage
+
+- 3 cards were discarded from Opponent's Mega Kangaskhan ex.
+   • Basic Lightning Energy, Basic Grass Energy, Basic Grass Energy
+Player's Lillie's Clefairy ex was Knocked Out!
+Lillie's Pearl was discarded from Player's Lillie's Clefairy ex.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Dunsparce.
+Player played Dunsparce to the Bench.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Player shuffled their deck.
+Player played Night Stretcher.
+- Player moved Player's Alakazam to their hand.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Buddy-Buddy Poffin, Kadabra, Morty's Conviction
+Player's Alakazam used Powerful Hand.
+- Player put 12 damage counters on Player's Raging Bolt ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Energy Retrieval.
+- Opponent moved Opponent's 2 cards to their hand.
+   • Basic Grass Energy, Basic Grass Energy
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent's Raging Bolt ex used Bellowing Thunder on Player’s Alakazam for 140 damage.
+- Damage breakdown:
+   • 2 selected Energy: 140 damage
+
+- 2 cards were discarded from Opponent's Teal Mask Ogerpon ex.
+   • Basic Grass Energy, Basic Grass Energy
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Genesect.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent retreated Raging Bolt ex to the Bench.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+Opponent's Mega Kangaskhan ex used Rapid-Fire Combo on Player’s Alakazam for 250 damage.
+- Damage breakdown:
+   • Base damage: 200 damage
+   • 1 heads: 50 damage
+   • Total damage: 250 damage
+
+- Opponent flipped 2 coins, and 1 landed on heads.
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

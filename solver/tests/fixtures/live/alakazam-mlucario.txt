@@ -1,0 +1,306 @@
+Setup
+Opponent chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Dudunsparce, Poké Pad, Genesect, Battle Cage, Poké Pad, Enriching Energy, Telepathic Psychic Energy
+Opponent played Riolu to the Active Spot.
+Opponent played Mega Zygarde ex to the Bench.
+Opponent played Lunatone to the Bench.
+Player played Genesect to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Fighting Gong.
+- Opponent drew Solrock.
+- Opponent shuffled their deck.
+Opponent played Solrock to the Bench.
+Opponent attached Basic Fighting Energy to Riolu in the Active Spot.
+Opponent attached Core Memory to Mega Zygarde ex on the Bench.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Poké Pad.
+- Opponent drew Riolu.
+- Opponent shuffled their deck.
+Opponent played Riolu to the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Battle Cage.
+Player played Poké Pad.
+- Player drew Abra.
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Riolu to Mega Lucario ex in the Active Spot.
+Opponent evolved Riolu to Mega Lucario ex on the Bench.
+Opponent attached Maximum Belt to Mega Lucario ex in the Active Spot.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Genesect for 130 damage.
+- Opponent attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+Player's Genesect was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Kadabra.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player attached Enriching Energy to Dudunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Kadabra, Flutter Mane, Lillie's Pearl, Morty's Conviction
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Rare Candy, Strange Timepiece, Night Stretcher
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Abra is now in the Active Spot.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Basic Psychic Energy, Nighttime Mine
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Alakazam, Dunsparce
+Player played Rare Candy.
+- Player evolved Abra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Rare Candy, Dunsparce, Dawn
+Player played Dunsparce to the Bench.
+Player played Dunsparce to the Bench.
+Player played Dawn.
+- Player drew 3 cards.
+   • Abra, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 24 damage counters on Player's Mega Lucario ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Poké Pad.
+- Opponent drew Riolu.
+- Opponent shuffled their deck.
+Opponent played Riolu to the Bench.
+Opponent played Harlequin.
+- Opponent shuffled a card into their deck.
+- Player shuffled 12 cards into their deck.
+   • Battle Cage, Battle Cage, Flutter Mane, Lillie's Pearl, Morty's Conviction, Strange Timepiece, Night Stretcher, Basic Psychic Energy, Nighttime Mine, Rare Candy, Kadabra, Alakazam
+- Opponent flipped a coin and it landed on heads.
+- Opponent drew 5 cards.
+- Player drew 3 cards.
+   • Poké Pad, Enriching Energy, Alakazam
+Opponent attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent played Switch.
+- Opponent's Mega Lucario ex was switched with Opponent's Mega Lucario ex to become the Active Pokémon.
+Opponent's Mega Lucario ex is now in the Active Spot.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent's Mega Lucario ex used Mega Brave on Player’s Alakazam for 240 damage. Player's Alakazam took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 270 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 240 damage
+
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Dawn.
+Player played Poké Pad.
+- Player drew Alakazam.
+- Player shuffled their deck.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Basic Psychic Energy, Telepathic Psychic Energy, Boss's Orders
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Buddy-Buddy Poffin, Hilda, Night Stretcher
+Player attached Basic Psychic Energy to Alakazam in the Active Spot.
+Player played Boss's Orders.
+- Opponent's Mega Lucario ex was switched with Opponent's Mega Lucario ex to become the Active Pokémon.
+Opponent's Mega Lucario ex is now in the Active Spot.
+Player's Alakazam used Powerful Hand.
+- Player put 12 damage counters on Player's Mega Lucario ex.
+Opponent's Mega Lucario ex was Knocked Out!
+- 3 cards were discarded from Opponent's Mega Lucario ex.
+   • Basic Fighting Energy, Riolu, Maximum Belt
+Player took 3 Prize cards.
+Buddy-Buddy Poffin was added to Player's hand.
+Buddy-Buddy Poffin was added to Player's hand.
+Wondrous Patch was added to Player's hand.
+Opponent's Mega Lucario ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Basic Fighting Energy to their hand.
+Opponent attached Basic Fighting Energy to Riolu on the Bench.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Solrock, Basic Fighting Energy
+- Opponent drew Mega Lucario ex.
+- Opponent shuffled their deck.
+Opponent evolved Riolu to Mega Lucario ex on the Bench.
+Opponent played Premium Power Pro.
+Opponent played Premium Power Pro.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Alakazam for 160 damage. Player's Alakazam took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 130 damage
+   • (Item) Premium Power Pro: 30 damage
+   • (Item) Premium Power Pro: 30 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 160 damage
+
+- Opponent attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+- Opponent attached Basic Fighting Energy to Mega Zygarde ex on the Bench.
+- Opponent attached Basic Fighting Energy to Mega Zygarde ex on the Bench.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Strange Timepiece.
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Abra on the Bench.
+Player attached Telepathic Psychic Energy to Alakazam in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player shuffled their deck.
+Player played Night Stretcher.
+- Player moved Player's Alakazam to their hand.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Dawn, Hilda, Wondrous Patch
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Dunsparce to the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 20 damage counters on Player's Mega Lucario ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent retreated Mega Lucario ex to the Bench.
+- 2 cards were discarded from Opponent's Mega Lucario ex.
+   • Basic Fighting Energy, Basic Fighting Energy
+Opponent's Mega Lucario ex is now in the Active Spot.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent attached Basic Fighting Energy to Mega Zygarde ex on the Bench.
+Opponent played Harlequin.
+- Opponent shuffled 5 cards into their deck.
+- Player shuffled 10 cards into their deck.
+   • Enriching Energy, Buddy-Buddy Poffin, Hilda, Buddy-Buddy Poffin, Buddy-Buddy Poffin, Strange Timepiece, Alakazam, Dawn, Hilda, Wondrous Patch
+- Opponent flipped a coin and it landed on tails.
+- Opponent drew 3 cards.
+- Player drew 5 cards.
+   • Basic Psychic Energy, Wondrous Patch, Lillie's Clefairy ex, Battle Cage, Night Stretcher
+Opponent played Poké Pad.
+- Opponent drew Riolu.
+- Opponent shuffled their deck.
+Opponent played Riolu to the Bench.
+Opponent's Mega Lucario ex used Mega Brave on Player’s Alakazam for 240 damage. Player's Alakazam took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 270 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 240 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Abra is now in the Active Spot.
+
+Player's Turn
+Player drew Strange Timepiece.
+Player played Night Stretcher.
+- Player moved Player's Kadabra to their hand.
+Player evolved Abra to Kadabra in the Active Spot.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Morty's Conviction
+Player played Morty's Conviction.
+- Player discarded Strange Timepiece.
+- Player drew 5 cards.
+   • Mist Energy, Lillie's Pearl, Basic Psychic Energy, Hilda, Battle Cage
+Player played Lillie's Clefairy ex to the Bench.
+Player attached Mist Energy to Lillie's Clefairy ex on the Bench.
+Player attached Lillie's Pearl to Lillie's Clefairy ex on the Bench.
+Player's Kadabra used Super Psy Bolt on Opponent’s Mega Lucario ex for 60 damage. Opponent's Mega Lucario ex took 30 more damage because of Psychic Weakness.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • Weakness to Psychic: 30 damage
+   • Total damage: 60 damage
+
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent retreated Mega Lucario ex to the Bench.
+- 2 cards were discarded from Opponent's Mega Lucario ex.
+   • Basic Fighting Energy, Basic Fighting Energy
+Opponent's Mega Zygarde ex is now in the Active Spot.
+Opponent attached Basic Fighting Energy to Mega Lucario ex on the Bench.
+Opponent's Lunatone used Lunar Cycle.
+- Opponent discarded Basic Fighting Energy.
+- Opponent drew 3 cards.
+Opponent played Boss's Orders.
+- Player's Lillie's Clefairy ex was switched with Player's Kadabra to become the Active Pokémon.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+Opponent played Premium Power Pro.
+Opponent played Tool Scrapper.
+- Lillie's Pearl was discarded from Player's Lillie's Clefairy ex.
+Opponent's Mega Zygarde ex used Gaia Wave on Player’s Lillie's Clefairy ex for 230 damage.
+- Damage breakdown:
+   • Base damage: 200 damage
+   • (Item) Premium Power Pro: 30 damage
+   • Total damage: 230 damage
+
+Player's Lillie's Clefairy ex was Knocked Out!
+Mist Energy was discarded from Player's Lillie's Clefairy ex.
+Opponent took 2 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

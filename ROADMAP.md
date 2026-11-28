@@ -143,7 +143,9 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   `lookAtDeck` contents; `has_seen_deck` query (`solver/src/game/queries.rs`).
   `ptcgl-game.json` settles Dunsparce as PRE-79 (**[owner]** confirm, or say JTG-120)
 - ◐ Fixtures: the owner's Live logs under `solver/tests/fixtures/live/`, usernames replaced
-  (`flead-nszoro.txt`, `mlucario-ceruledge.txt` with the lists played; **[owner]** sends more)
+  (`flead-nszoro.txt`, `mlucario-ceruledge.txt` with the lists played; **[owner]** sends more).
+  18 Alakazam games (`alakazam-*`, 2026-11-27) all import end to end with their lists
+  (`solver/tests/alakazam_logs.rs`); `alakazam-dragapult` is a Sample
 - ☑ Rust importer (`solver/src/import/`, WASM `import_live` / `is_live_log`, wrapped in
   `web/src/game/solver.ts`): sentences → actions, rule-implied events, whole-log
   inference (forwards and backwards), the remaining guesses as questions, re-inference per
@@ -157,9 +159,16 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
 - ◐ Per-card importer table (`solver/src/import/table.rs`): the cards in `flead-nszoro`;
   whole-deck searches from card text; Festival Lead's second attack; and from
   `mlucario-ceruledge`: Retreat Costs logged under the retreat, a look at the top's discards
-  (Explorer's Guidance), heals and Energy to the hand (Wally's Compassion). Still to come with more
-  logs: unlogged changes (Recon Directive), Live text bugs (Phantom Dive), "played
-  Dudunsparce" (read, untested), what can change a clue
+  (Explorer's Guidance), heals and Energy to the hand (Wally's Compassion). From the
+  `alakazam-*` logs: your unknown kept hand after a mulligan, "took 2 mulligans", Energy
+  and Tools that trigger ("was activated": Telepathic, Enriching, Lucky Helmet, Ignition,
+  Risky Ruins), Run Away Draw and "played Dudunsparce", Psychic Draw on the Pokémon just
+  evolved, Rare Candy, Strange Timepiece, Sacred Ash, Special Red Card, effect attaches from
+  hand / discard / deck / another Pokémon, counters put and moved (Live's wrong-owner text),
+  coin flips, Tool-granted attacks, a self-KO (Cursed Blast), a Tool's "+100 HP" in the KO
+  check, prize wins. Still to come: unlogged changes (Recon Directive's bottom card), a
+  known deck bottom (Special Red Card's cards go back to the pool for now: the fold can't
+  draw known bottom cards once the pool is empty), what can change a clue
 - ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, a Sample
   dropdown filling both) and a Game record zone (its samples), file open, detection; question banner
   (Back, count, Show board / Show question, Next/Finish, Start over); options panel in the

@@ -1,0 +1,35 @@
+Pokémon: 8
+4 Kadabra MEG 55
+4 Abra MEG 54
+3 Dunsparce JTG 120
+3 Alakazam MEG 56
+2 Dudunsparce TEF 129
+1 Flutter Mane TEF 78
+1 Genesect SFA 40
+1 Lillie's Clefairy ex JTG 56
+
+Trainer: 16
+2 Night Stretcher ASC 196
+2 Nighttime Mine ASC 197
+3 Buddy-Buddy Poffin TEF 144
+4 Poké Pad POR 81
+2 Battle Cage PFL 85
+2 Boss's Orders MEG 114
+1 Special Red Card CRI 82
+2 Lillie's Pearl JTG 151
+1 Morty's Conviction TEF 155
+4 Dawn PFL 87
+1 Strange Timepiece MEG 128
+2 Wondrous Patch PFL 94
+1 Gwynn PBL 78
+1 Sacred Ash DRI 168
+3 Hilda WHT 84
+2 Rare Candy MEG 125
+
+Energy: 4
+1 Mist Energy TEF 161
+1 Enriching Energy SSP 191
+3 Telepathic {P} Energy POR 88
+3 Basic {P} Energy MEE 13
+
+Total Cards: 60

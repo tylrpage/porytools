@@ -1,0 +1,217 @@
+Setup
+Opponent chose tails for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Nighttime Mine, Dudunsparce, Alakazam, Hilda, Telepathic Psychic Energy, Lillie's Pearl, Abra
+Opponent played Teal Mask Ogerpon ex to the Active Spot.
+Player played Abra to the Active Spot.
+
+Player's Turn
+Player drew Dunsparce.
+Player played Dunsparce to the Bench.
+Player attached Telepathic Psychic Energy to Abra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Flutter Mane
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent attached Growing Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+Opponent played Bug Catching Set.
+- Opponent drew Teal Mask Ogerpon ex.
+- Opponent shuffled their deck.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent played Colress's Tenacity.
+- Opponent drew 2 cards.
+   • Forest of Vitality, Basic Grass Energy
+- Opponent shuffled their deck.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Hilda.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Hilda.
+- Player drew 2 cards.
+   • Kadabra, Enriching Energy
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Battle Cage
+Player attached Enriching Energy to Dudunsparce on the Bench.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Abra, Special Red Card, Battle Cage, Kadabra
+Player played Abra to the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Telepathic Psychic Energy, Wondrous Patch, Mist Energy
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Abra used Teleportation Attack on Opponent’s Teal Mask Ogerpon ex for 10 damage.
+- Player's Flutter Mane was switched with Player's Abra to become the Active Pokémon.
+Player's Flutter Mane is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Forest of Vitality to the Stadium spot.
+Opponent played Lillie's Determination.
+- Opponent shuffled 4 cards into their deck.
+- Opponent drew 8 cards.
+Opponent played Bug Catching Set.
+- Opponent drew 2 cards.
+   • Chikorita, Mega Venusaur ex
+- Opponent shuffled their deck.
+Opponent played Chikorita to the Bench.
+Opponent evolved Chikorita to Bayleef on the Bench.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Budew, Wally's Compassion
+- Opponent drew Meganium.
+- Opponent shuffled their deck.
+Opponent evolved Bayleef to Meganium on the Bench.
+Opponent's Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s Flutter Mane for 120 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 3 attached Energy: 90 damage
+   • Total damage: 120 damage
+
+Player's Flutter Mane was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Dawn.
+Player played Nighttime Mine to the Stadium spot.
+- Opponent discarded Forest of Vitality.
+Player attached Telepathic Psychic Energy to Kadabra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew Abra and played it to the Bench.
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Basic Psychic Energy, Dunsparce
+Player played Dunsparce to the Bench.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Buddy-Buddy Poffin, Sacred Ash, Dawn
+Player played Hilda.
+- Player drew 2 cards.
+   • Alakazam, Enriching Energy
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 28 damage counters on Player's Teal Mask Ogerpon ex.
+Opponent's Teal Mask Ogerpon ex was Knocked Out!
+- 2 cards were discarded from Opponent's Teal Mask Ogerpon ex.
+   • Basic Grass Energy, Growing Grass Energy
+Player took 2 Prize cards.
+Nighttime Mine was added to Player's hand.
+Morty's Conviction was added to Player's hand.
+Opponent's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Lana's Aid.
+- Opponent moved Opponent's 2 cards to their hand.
+   • Basic Grass Energy, Budew
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent played Bug Catching Set.
+- Opponent drew 2 cards.
+   • Bulbasaur, Basic Grass Energy
+- Opponent shuffled their deck.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Bulbasaur to the Bench.
+Opponent played Max Rod.
+- Opponent moved Opponent's Teal Mask Ogerpon ex to their hand.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent's Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s Alakazam for 180 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 5 attached Energy: 150 damage
+   • Total damage: 180 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Lillie's Pearl.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Night Stretcher, Poké Pad, Poké Pad
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player attached Basic Psychic Energy to Abra on the Bench.
+Player played Poké Pad.
+- Player drew Kadabra.
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Poké Pad, Alakazam
+Player's Alakazam used Powerful Hand.
+- Player put 34 damage counters on Player's Teal Mask Ogerpon ex.
+Opponent's Teal Mask Ogerpon ex was Knocked Out!
+- 2 cards were discarded from Opponent's Teal Mask Ogerpon ex.
+   • Basic Grass Energy, Basic Grass Energy
+Player took 2 Prize cards.
+Strange Timepiece was added to Player's hand.
+Boss's Orders was added to Player's hand.
+Opponent's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Bulbasaur to Ivysaur on the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent attached Growing Grass Energy to Ivysaur on the Bench.
+Opponent's Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s Alakazam for 180 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 5 attached Energy: 150 damage
+   • Total damage: 180 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Rare Candy.
+Player played Sacred Ash.
+- Player shuffled 5 cards into their deck.
+   • Abra, Kadabra, Alakazam, Abra, Kadabra
+Opponent conceded. Player wins.

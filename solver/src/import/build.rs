@@ -180,7 +180,12 @@ impl<'a> Search<'a> {
             used: BTreeSet::new(),
             taken: Vec::new(),
             fresh: BTreeSet::new(),
+            just_played: None,
             filled: BTreeSet::new(),
+            user: None,
+            self_ko: None,
+            devolved: Vec::new(),
+            attached_to: None,
         };
         Search {
             start,
@@ -322,8 +327,21 @@ struct Builder<'a> {
     taken: Vec<Print>,
     /// Pokémon (by bottom card) put into play or evolved this turn: they can't evolve.
     fresh: BTreeSet<Id>,
+    /// The Pokémon (by bottom card) just played from the hand or evolved, for Abilities that
+    /// fire "when you play this Pokémon from your hand".
+    just_played: Option<Id>,
     /// Your prizes as you filled them in (not the ones known from being taken).
     filled: BTreeSet<Id>,
+    /// The Pokémon whose Ability or attack the current sub-entries belong to.
+    user: Option<Id>,
+    /// A Pokémon its own effect Knocks Out ("If you use this Ability, this Pokémon is Knocked
+    /// Out"): its Knock Out needs no damage.
+    self_ko: Option<Id>,
+    /// The cards a devolve just put into the hand, which the next "moved … to their hand"
+    /// lists again.
+    devolved: Vec<String>,
+    /// The Pokémon the current effect last attached a card to, for "… on that Pokémon".
+    attached_to: Option<Id>,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -350,6 +368,16 @@ fn condition_kind(name: &str) -> Option<ConditionKind> {
         "Burned" => ConditionKind::Burned,
         _ => return None,
     })
+}
+
+/// "The Pokémon this card is attached to gets +100 HP." → 100.
+fn tool_hp_bonus(text: &str) -> Option<u32> {
+    let (_, rest) = text.split_once("gets +")?;
+    let (n, rest) = rest.split_once(' ')?;
+    rest.starts_with("HP").then_some(())?;
+    let n: u32 = n.parse().ok()?;
+    // A condition ("if it's a … Pokémon") or anything more: not a plain bonus.
+    (text.matches('.').count() <= 1 && !text.contains(" if ")).then_some(n)
 }
 
 fn sorted(mut v: Vec<String>) -> Vec<String> {
@@ -388,6 +416,9 @@ impl<'a> Builder<'a> {
         };
         begin_action(&mut self.state, self.actions.len(), &action)
             .map_err(|e| Failure::Contradiction(e.message))?;
+        if !matches!(action.kind, ActionKind::UseAbility { .. }) {
+            self.just_played = None;
+        }
         self.cur = Some(action);
         self.healed = None;
         Ok(())
@@ -416,6 +447,9 @@ impl<'a> Builder<'a> {
             .map_err(|e| Failure::Contradiction(e.message))?;
         self.actions.push(action);
         self.effect = None;
+        self.user = None;
+        self.devolved.clear();
+        self.attached_to = None;
         Ok(())
     }
 
@@ -500,6 +534,9 @@ impl<'a> Builder<'a> {
             .any(|c| self.input.cards.mentions(c, what, ignore))
     }
 
+    /// Texts that read a Pokémon's HP without changing it (Igglybuff's "a maximum HP of 30").
+    const HP_READS: &'static [&'static str] = &["maximum hp", "remaining hp", " hp or less", " hp or more"];
+
     /// Weakness and Resistance texts that only say when an effect applies.
     const WR_TIMING: &'static [&'static str] = &[
         "before applying weakness and resistance",
@@ -568,6 +605,25 @@ impl<'a> Builder<'a> {
         distinct[self.choose(prompt, options)]
     }
 
+    /// One of these attached cards. Copies on different Pokémon lead to different tables, so
+    /// they're told apart by their holder (and copies on one holder are the same pick).
+    fn choose_attached(&mut self, ids: Vec<Id>, prompt: String) -> Id {
+        let holder_sig = |b: &Self, a: Id| {
+            let holder = (0..2)
+                .flat_map(|p| b.pokemon(p))
+                .find(|(_, pk)| pk.attached.contains(&a))
+                .map(|(_, pk)| pk.stack[0]);
+            format!("{:?}@{}", b.text_id(a), holder.map(|h| b.signature(h)).unwrap_or_default())
+        };
+        let mut seen = BTreeSet::new();
+        let distinct: Vec<Id> = ids
+            .into_iter()
+            .filter(|&id| seen.insert(holder_sig(self, id)))
+            .collect();
+        let options = distinct.iter().map(|&id| Pick::Instance(id)).collect();
+        distinct[self.choose(prompt, options)]
+    }
+
     /// A limit on the player ("You can't use more than 1 Lunar Cycle Ability each turn";
     /// "… more than 1 Ability that has "Last-Ditch" in its name …"): a contradiction when
     /// `p` already used an Ability it covers this turn.
@@ -625,6 +681,19 @@ impl<'a> Builder<'a> {
             };
             let text = a.text.to_lowercase();
             if text.contains("once during your turn") && used.contains(&pk.stack[0]) {
+                continue;
+            }
+            // "When you play this Pokémon from your hand …": the one just played or evolved.
+            if text.contains("when you play this pokémon from your hand")
+                && self.just_played != Some(pk.stack[0])
+            {
+                continue;
+            }
+            let active = self.state.players[p as usize].active.as_ref().map(|a| a.stack[0]);
+            if (text.contains("this pokémon is in the active spot")
+                || text.contains("this pokémon moves from your bench to the active spot"))
+                && active != Some(pk.stack[0])
+            {
                 continue;
             }
             matters |= text.contains("this pokémon");
@@ -768,9 +837,8 @@ impl<'a> Builder<'a> {
         if !known.is_empty() {
             return Ok((self.choose_instance(known, prompt), None));
         }
-        if p == OPPONENT
-            && let Some(&id) = hand.iter().find(|&&id| self.state.print_of(id).is_none())
-        {
+        // An unknown card: the opponent's, or yours after a mulligan.
+        if let Some(&id) = hand.iter().find(|&&id| self.state.print_of(id).is_none()) {
             let print = self.print_for(p, name)?;
             return Ok((id, Some(print)));
         }
@@ -961,6 +1029,10 @@ impl<'a> Builder<'a> {
                     to: to(Zone::Bench),
                 })?;
                 self.fresh.insert(id);
+                self.just_played = Some(id);
+                for sub in &e.subs {
+                    self.effect_sub(sub)?;
+                }
                 self.end()
             }
             Event::PlayTo {
@@ -1045,6 +1117,7 @@ impl<'a> Builder<'a> {
                     to: to(Zone::Stack { on: target }),
                 })?;
                 self.fresh.insert(target);
+                self.just_played = Some(target);
                 self.end()
             }
             Event::Retreat { who, card } => self.retreat(*i, e, *who, card),
@@ -1087,27 +1160,20 @@ impl<'a> Builder<'a> {
             Event::DiscardedFrom { .. } | Event::AddedToHand { .. } | Event::Counters { .. } => {
                 Err(Failure::Hard("the importer can't place this line yet".into()))
             }
-            Event::Activated { card } => {
-                let Some(&id) = self
-                    .state
-                    .stadium
-                    .iter()
-                    .find(|&&id| self.name_of(id) == Some(card.as_str()))
-                else {
-                    return contra(format!("{card} isn't in play"));
-                };
-                let owner = self.state.cards[&id].owner;
-                self.used.insert(card.clone());
+            Event::Activated { card } => self.activated(e, card),
+            Event::TimedOut { who } => {
+                self.turn_open = None;
+                self.begin(ActionKind::EndTurn { player: *who }, false)?;
+                self.end()
+            }
+            Event::Won { who } => {
                 self.begin(
-                    ActionKind::Trigger {
-                        player: owner,
-                        card: id,
+                    ActionKind::EndGame {
+                        winner: Some(*who),
+                        reason: EndReason::Prizes,
                     },
                     false,
                 )?;
-                for sub in &e.subs {
-                    self.effect_sub(sub)?;
-                }
                 self.end()
             }
             Event::Conceded { who } => {
@@ -1123,30 +1189,34 @@ impl<'a> Builder<'a> {
         }
     }
 
-    /// The opening hand and the player's mulligans. Live logs the hand they keep first,
-    /// then each mulligan with the hand they showed.
+    /// The opening hand and the player's mulligans. Live lists your first hand under the
+    /// opening-hand line, then each mulligan with the hand shown ("Cards revealed from
+    /// Mulligan 2"; one "took 2 mulligans." line may hold both). The hand you keep after a
+    /// mulligan is never listed: it starts unknown.
     fn opening(&mut self, i: usize, who: Player) -> R<()> {
         let e = &self.entries()[i];
-        let kept: Option<Vec<String>> = (who == YOU).then(|| e.subs.iter().flat_map(|s| s.names()).collect());
-        let mut shown: Vec<(usize, Vec<String>)> = Vec::new();
+        let listed: Vec<String> = e.subs.iter().flat_map(|s| s.names()).collect();
+        let mut shown: BTreeMap<u32, (usize, Vec<String>)> = BTreeMap::new();
         for (j, m) in self.entries().iter().enumerate().skip(i + 1) {
             match &m.event {
                 Event::TurnStart { .. } => break,
                 Event::Mulligan { who: w } if *w == who => {
                     self.consumed.insert(j);
-                    shown.push((m.line, m.subs.iter().flat_map(|s| s.names()).collect()));
+                    for s in &m.subs {
+                        if let SubEvent::MulliganReveal(n) = s.event {
+                            shown.entry(n).or_insert((m.line, s.names()));
+                        }
+                    }
                 }
                 _ => {}
             }
         }
-        let mut hands: Vec<Option<Vec<String>>> = shown.iter().map(|(_, h)| Some(h.clone())).collect();
-        hands.push(kept);
+        if shown.keys().copied().ne(1..=shown.len() as u32) {
+            return Err(Failure::Hard("the mulligans in the log don't count up from 1".into()));
+        }
+        let shown: Vec<(usize, Vec<String>)> = shown.into_values().collect();
         self.begin(ActionKind::OpeningHand { player: who }, false)?;
-        let first = if who == YOU {
-            hands[0].clone().unwrap_or_default()
-        } else {
-            Vec::new()
-        };
+        let first = if who == YOU { listed } else { Vec::new() };
         let cards = self.new_cards(who, &first, 7)?;
         self.change(ChangeKind::Draw { player: who, cards })?;
         self.end()?;
@@ -1161,6 +1231,13 @@ impl<'a> Builder<'a> {
                     names.len(),
                     hand.len()
                 ));
+            }
+            let known: Vec<String> = hand
+                .iter()
+                .filter_map(|&id| self.name_of(id).map(str::to_string))
+                .collect();
+            if known.len() == hand.len() && sorted(known) != sorted(names.clone()) {
+                return contra("the mulligan shows other cards than the hand held");
             }
             let mut revealed = BTreeMap::new();
             let mut batch: BTreeMap<&str, Vec<Print>> = BTreeMap::new();
@@ -1184,10 +1261,10 @@ impl<'a> Builder<'a> {
                 pos: DeckPos::Pool,
             })?;
             self.change(ChangeKind::Shuffle { player: who })?;
-            let next = if who == YOU {
-                hands[k + 1].clone().unwrap_or_default()
-            } else {
-                Vec::new()
+            // Your next hand is the next mulligan's, if there is one; the kept one is unknown.
+            let next = match shown.get(k + 1) {
+                Some((_, n)) if who == YOU => n.clone(),
+                _ => Vec::new(),
             };
             let cards = self.new_cards(who, &next, 7)?;
             self.change(ChangeKind::Draw { player: who, cards })?;
@@ -1299,6 +1376,64 @@ impl<'a> Builder<'a> {
         self.end()
     }
 
+    /// "Telepathic Psychic Energy was activated.": a Stadium, or a card attached to a
+    /// Pokémon (an Energy just attached, a Tool), does what its text says.
+    fn activated(&mut self, e: &Entry, card: &str) -> R<()> {
+        let mut ids: Vec<Id> = self
+            .state
+            .stadium
+            .iter()
+            .copied()
+            .filter(|&id| self.name_of(id) == Some(card))
+            .collect();
+        // The card the last action attached, if it's this one (an Energy's "when you attach").
+        let just = self.actions.last().and_then(|a| {
+            a.changes.iter().rev().find_map(|c| match &c.kind {
+                ChangeKind::Move {
+                    cards,
+                    to: Loc {
+                        zone: Zone::Attached { .. },
+                        ..
+                    },
+                } => cards.iter().copied().find(|&id| self.name_of(id) == Some(card)),
+                _ => None,
+            })
+        });
+        match just {
+            Some(id) => ids = vec![id],
+            None => {
+                for p in [YOU, OPPONENT] {
+                    for (_, pk) in self.pokemon(p) {
+                        ids.extend(pk.attached.iter().copied().filter(|&a| self.name_of(a) == Some(card)));
+                    }
+                }
+            }
+        }
+        if ids.is_empty() {
+            return contra(format!("{card} isn't in play"));
+        }
+        let id = self.choose_attached(ids, format!("Which {card} was activated?"));
+        let owner = self.state.cards[&id].owner;
+        let holder = (0..2)
+            .flat_map(|p| self.pokemon(p))
+            .find(|(_, pk)| pk.attached.contains(&id))
+            .map(|(_, pk)| pk.stack[0]);
+        self.used.insert(card.to_string());
+        self.begin(
+            ActionKind::Trigger {
+                player: owner,
+                card: id,
+            },
+            false,
+        )?;
+        self.effect = Some((self.card(id).expect("in play, so known").clone(), None));
+        self.user = holder;
+        for sub in &e.subs {
+            self.effect_sub(sub)?;
+        }
+        self.end()
+    }
+
     fn play_stadium(&mut self, e: &Entry, who: Player, card: &str) -> R<()> {
         let (id, print) = self.hand_pick(who, card, format!("Which {card} was played?"))?;
         self.used.insert(card.to_string());
@@ -1358,6 +1493,7 @@ impl<'a> Builder<'a> {
                 false,
             )?;
             self.effect = Some((data.clone(), ability));
+            self.user = Some(id);
             for sub in &e.subs {
                 self.effect_sub(sub)?;
             }
@@ -1417,12 +1553,13 @@ impl<'a> Builder<'a> {
         )?;
         // The Retreat Cost: as many Energy as the card says, unless something in play could
         // change it, or a discarded Energy could provide more than one.
-        let discards: Vec<&String> = e
+        let discards: Vec<String> = e
             .subs
             .iter()
-            .filter_map(|s| match &s.event {
-                SubEvent::Discarded { card: Some(name), .. } => Some(name),
-                _ => None,
+            .flat_map(|s| match &s.event {
+                SubEvent::Discarded { card: Some(name), .. } => vec![name.clone()],
+                SubEvent::CardsDiscardedFrom { .. } => s.names(),
+                _ => Vec::new(),
             })
             .collect();
         let retreating = self
@@ -1444,27 +1581,28 @@ impl<'a> Builder<'a> {
             ));
         }
         for sub in &e.subs {
-            match &sub.event {
-                // The Retreat Cost: Energy discarded from the retreating Pokémon.
-                SubEvent::Discarded { card: Some(name), .. } => {
-                    let attached = self
-                        .pokemon_of(from)
-                        .map(|pk| pk.attached.clone())
-                        .unwrap_or_default();
-                    let Some(&c) = attached.iter().find(|&&c| self.name_of(c) == Some(name.as_str())) else {
-                        return contra(format!("{card} had no {name} attached"));
-                    };
-                    self.change(ChangeKind::Move {
-                        cards: vec![c],
-                        to: to(Zone::Discard),
-                    })?;
-                }
-                _ => {
-                    return Err(Failure::Hard(
-                        "the importer can't read this part of a retreat yet".into(),
-                    ));
-                }
+            if !matches!(
+                sub.event,
+                SubEvent::Discarded { card: Some(_), .. } | SubEvent::CardsDiscardedFrom { .. }
+            ) {
+                return Err(Failure::Hard(
+                    "the importer can't read this part of a retreat yet".into(),
+                ));
             }
+        }
+        // The Retreat Cost: Energy discarded from the retreating Pokémon.
+        for name in &discards {
+            let attached = self
+                .pokemon_of(from)
+                .map(|pk| pk.attached.clone())
+                .unwrap_or_default();
+            let Some(&c) = attached.iter().find(|&&c| self.name_of(c) == Some(name.as_str())) else {
+                return contra(format!("{card} had no {name} attached"));
+            };
+            self.change(ChangeKind::Move {
+                cards: vec![c],
+                to: to(Zone::Discard),
+            })?;
         }
         self.change(ChangeKind::Switch {
             player: who,
@@ -1499,6 +1637,8 @@ impl<'a> Builder<'a> {
                 false,
             )?;
             self.effect = Some((data.clone(), Some(u.what.clone())));
+            self.user = Some(id);
+            self.note_self_ko(id, &data.effect_text(Some(&u.what)));
             for sub in subs {
                 self.effect_sub(sub)?;
             }
@@ -1534,6 +1674,7 @@ impl<'a> Builder<'a> {
                 false,
             )?;
             self.effect = Some((data.clone(), Some(u.what.clone())));
+            self.user = Some(id);
             for sub in subs {
                 self.effect_sub(sub)?;
             }
@@ -1543,11 +1684,28 @@ impl<'a> Builder<'a> {
     }
 
     fn attack(&mut self, id: Id, data: &Card, u: &Used, subs: &[Sub]) -> R<()> {
-        let Some(index) = data.attack_index(&u.what) else {
-            return contra(format!(
-                "{} has no attack or Ability called {}",
-                data.name, u.what
-            ));
+        // An attack the card doesn't have comes from a Tool that grants one ("can use the
+        // attack on this card"); the card data doesn't hold Tools' attacks.
+        let mut from = None;
+        let index = match data.attack_index(&u.what) {
+            Some(i) => i,
+            None => {
+                let granted = self.pokemon_of(id).and_then(|pk| {
+                    pk.attached.iter().copied().find(|&a| {
+                        self.card(a).is_some_and(|c| {
+                            c.is_tool() && c.effect_text(None).contains("can use the attack on this card")
+                        })
+                    })
+                });
+                let Some(tool) = granted else {
+                    return contra(format!(
+                        "{} has no attack or Ability called {}",
+                        data.name, u.what
+                    ));
+                };
+                from = Some(tool);
+                0
+            }
         };
         if self.state.players[u.who as usize]
             .active
@@ -1557,17 +1715,20 @@ impl<'a> Builder<'a> {
         {
             return contra(format!("{} attacked from the Bench", data.name));
         }
-        self.check_cost(id, data, index)?;
+        if from.is_none() {
+            self.check_cost(id, data, index)?;
+        }
         self.begin(
             ActionKind::Attack {
                 player: u.who,
                 pokemon: id,
                 attack: index,
-                from: None,
+                from,
             },
             false,
         )?;
         self.effect = Some((data.clone(), Some(u.what.clone())));
+        self.user = Some(id);
         if let Some((owner, name, amount)) = &u.target {
             let target =
                 self.pick_pokemon_active_first(*owner, name, format!("Which {name} took the damage?"))?;
@@ -1626,7 +1787,7 @@ impl<'a> Builder<'a> {
                 _ => return Ok(()),
             }
         }
-        if self.could_change("cost", &["retreat cost"]) {
+        if self.could_change("cost", &["retreat cost"]) || self.could_change("provides", &[]) {
             return Ok(());
         }
         let mut colorless = 0;
@@ -1699,19 +1860,35 @@ impl<'a> Builder<'a> {
     }
 
     fn knock_out(&mut self, i: usize, e: &Entry, who: Player, card: &str) -> R<()> {
-        // Only a Pokémon with enough damage can be Knocked Out (unless a Tool or something
-        // else in play could have changed its HP).
-        let hp_changed = self.could_change(" hp", &[]);
+        // Only a Pokémon with enough damage can be Knocked Out: its HP, plus what its own
+        // Tools add ("gets +100 HP"). Anything else that mentions HP (a Stadium, an Ability, a
+        // Tool whose text isn't a plain bonus) could have changed it: then any copy can be it.
+        let elsewhere = (0..2)
+            .flat_map(|p| self.pokemon(p))
+            .filter_map(|(_, pk)| pk.stack.last())
+            .chain(&self.state.stadium)
+            .filter_map(|&id| self.card(id))
+            .any(|c| self.input.cards.mentions(c, " hp", Self::HP_READS));
         let ids: Vec<Id> = self
             .pokemon(who)
             .filter(|(_, pk)| self.top_name(pk) == Some(card))
             .filter(|(_, pk)| {
                 let hp = pk.stack.last().and_then(|&t| self.card(t)).and_then(|c| c.hp);
-                let tool = pk
-                    .attached
-                    .iter()
-                    .any(|&a| self.card(a).is_some_and(Card::is_tool));
-                tool || hp_changed || hp.is_none_or(|hp| pk.counters * 10 >= hp)
+                let mut bonus = 0;
+                let mut unclear = false;
+                for c in pk.attached.iter().filter_map(|&a| self.card(a)) {
+                    if !self.input.cards.mentions(c, " hp", Self::HP_READS) {
+                        continue;
+                    }
+                    match tool_hp_bonus(&c.effect_text(None)) {
+                        Some(n) => bonus += n,
+                        None => unclear = true,
+                    }
+                }
+                elsewhere
+                    || unclear
+                    || self.self_ko == Some(pk.stack[0])
+                    || hp.is_none_or(|hp| pk.counters * 10 >= hp + bonus)
             })
             .map(|(_, pk)| pk.stack[0])
             .collect();
@@ -1775,6 +1952,33 @@ impl<'a> Builder<'a> {
     }
 
     fn take_prizes(&mut self, i: usize, who: Player, count: u32) -> R<()> {
+        // Live sometimes logs the prize before the Knock Out it's for (after moved damage
+        // counters), with triggers that change nothing in between: those go first.
+        let line = self.line;
+        let mut j = i + 1;
+        while let Some(e) = self.entries().get(j) {
+            if self.consumed.contains(&j) {
+                j += 1;
+                continue;
+            }
+            let quiet = matches!(&e.event, Event::Activated { .. })
+                && e.subs.iter().all(|s| s.event == SubEvent::Nothing);
+            match &e.event {
+                Event::KnockedOut { who: w, card } => {
+                    self.consumed.insert(j);
+                    self.line = e.line;
+                    self.slot = 0;
+                    self.knock_out(j, e, *w, card)?;
+                }
+                _ if quiet => {
+                    self.consumed.insert(j);
+                }
+                _ => break,
+            }
+            j += 1;
+        }
+        self.line = line;
+        self.slot = 0;
         self.begin(ActionKind::TakePrizes { player: who, count }, false)?;
         for _ in 0..count {
             let Some(a) = self.next_if(
@@ -1856,8 +2060,8 @@ impl<'a> Builder<'a> {
                     }
                 }
             }
-            SubEvent::DrewToBench { who, count } => {
-                let names = sub.names();
+            SubEvent::DrewToBench { who, card, count } => {
+                let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
                 if names.len() as u32 != *count {
                     return Err(Failure::Hard("the list doesn't match the number of cards".into()));
                 }
@@ -1871,7 +2075,25 @@ impl<'a> Builder<'a> {
                     seen: None,
                 })
             }
-            SubEvent::Discarded { who, card, count } => {
+            SubEvent::Discarded {
+                who,
+                card: Some(name),
+                from: Some(pokemon),
+                ..
+            } => self.discard_attached(*who, pokemon, std::slice::from_ref(name)),
+            SubEvent::CardsDiscardedFrom { owner, pokemon, .. } => {
+                let text = self
+                    .effect
+                    .as_ref()
+                    .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
+                    .unwrap_or_default();
+                if text.contains("from your pokémon") {
+                    // Live names one Pokémon, but the Energy can come from any of them.
+                    return self.discard_from_any(*owner, pokemon, &sub.names());
+                }
+                self.discard_attached(*owner, pokemon, &sub.names())
+            }
+            SubEvent::Discarded { who, card, count, .. } => {
                 let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
                 if names.len() as u32 != *count {
                     return Err(Failure::Hard("discarded cards the log doesn't name".into()));
@@ -1902,31 +2124,8 @@ impl<'a> Builder<'a> {
             }
             SubEvent::Shuffled { who } => self.change(ChangeKind::Shuffle { player: *who }),
             SubEvent::ShuffledInto { who, card, count } => {
-                // Live's "shuffled N cards into their deck" so far always means the whole hand
-                // (Lillie's Determination, Judge).
-                let hand_ids = self.state.players[*who as usize].hand.clone();
-                if hand_ids.len() as u32 != *count {
-                    return contra(format!(
-                        "{} shuffled {count} cards into the deck, but had {} in hand",
-                        player_name(*who),
-                        hand_ids.len()
-                    ));
-                }
                 let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
-                if !names.is_empty() {
-                    let in_hand: Vec<String> = hand_ids
-                        .iter()
-                        .map(|&id| self.name_of(id).unwrap_or("?").to_string())
-                        .collect();
-                    if sorted(in_hand) != sorted(names) {
-                        return contra("the cards shuffled into the deck aren't the cards in hand");
-                    }
-                }
-                self.change(ChangeKind::ToDeck {
-                    cards: hand_ids,
-                    pos: DeckPos::Pool,
-                })?;
-                self.change(ChangeKind::Shuffle { player: *who })
+                self.shuffle_into(*who, &names, *count)
             }
             SubEvent::MovedToHand {
                 who,
@@ -1937,6 +2136,13 @@ impl<'a> Builder<'a> {
                 let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
                 if names.len() as u32 != *count {
                     return Err(Failure::Hard("the list doesn't match the number of cards".into()));
+                }
+                // A devolve already moved these.
+                if !self.devolved.is_empty() {
+                    if sorted(names) != sorted(std::mem::take(&mut self.devolved)) {
+                        return contra("the cards back in hand aren't the ones the devolve took");
+                    }
+                    return Ok(());
                 }
                 for name in names {
                     let attached = self
@@ -2037,10 +2243,465 @@ impl<'a> Builder<'a> {
                 }
                 Ok(())
             }
-            SubEvent::DamageBreakdown | SubEvent::Used(_) | SubEvent::Chose { .. } => Ok(()),
-            SubEvent::Drawn | SubEvent::MulliganReveal | SubEvent::CardsDiscardedFrom { .. } => {
+            SubEvent::Attached {
+                who,
+                card,
+                onto,
+                spot,
+            } => self.effect_attach(*who, card, onto, *spot),
+            SubEvent::Evolved {
+                who,
+                from,
+                to: into,
+                spot,
+            } => {
+                // Rare Candy's own rules (not on a Basic put into play this turn) aren't
+                // checked here.
+                let target = self.pick_pokemon(
+                    *who,
+                    from,
+                    Some(*spot),
+                    format!("Which {from} evolved into {into}?"),
+                )?;
+                let (id, print) = self.hand_pick(*who, into, format!("Which {into} was it?"))?;
+                self.reveal(id, print)?;
+                self.change(ChangeKind::Move {
+                    cards: vec![id],
+                    to: to(Zone::Stack { on: target }),
+                })?;
+                self.fresh.insert(target);
+                self.just_played = Some(target);
+                Ok(())
+            }
+            SubEvent::Devolved { owner, from, to: into } => {
+                let target = self.pick_pokemon(*owner, from, None, format!("Which {from} was devolved?"))?;
+                let pk = self.pokemon_of(target).expect("in play").clone();
+                let Some(keep) = pk.stack.iter().position(|&c| self.name_of(c) == Some(into.as_str())) else {
+                    return contra(format!("{from} has no {into} under it"));
+                };
+                let off: Vec<Id> = pk.stack[keep + 1..].to_vec();
+                self.devolved = off
+                    .iter()
+                    .map(|&c| self.name_of(c).unwrap_or("?").to_string())
+                    .collect();
+                self.fresh.insert(target);
+                self.change(ChangeKind::Move {
+                    cards: off,
+                    to: hand(*owner),
+                })
+            }
+            SubEvent::PutCounters {
+                who,
+                count,
+                owner,
+                pokemon,
+            } => {
+                // "… place 2 damage counters on that Pokémon": the one just attached to.
+                let text = self
+                    .effect
+                    .as_ref()
+                    .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
+                    .unwrap_or_default();
+                let that = self
+                    .attached_to
+                    .filter(|&t| text.contains("on that pokémon") && self.pokemon_of(t).is_some_and(|pk| self.top_name(pk) == Some(pokemon)));
+                let target = match that {
+                    Some(t) => t,
+                    None => self.effect_target(*who, *owner, pokemon)?,
+                };
+                self.change(ChangeKind::Counters {
+                    pokemon: target,
+                    count: *count,
+                })
+            }
+            SubEvent::MovedCounters { who, count, from, to: onto } => {
+                let source = self.effect_target(*who, *who, from)?;
+                let target = self.effect_target(*who, *who, onto)?;
+                if self.pokemon_of(source).is_none_or(|pk| pk.counters < *count) {
+                    return contra(format!("{from} didn't have {count} damage counters"));
+                }
+                self.change(ChangeKind::Heal {
+                    pokemon: source,
+                    amount: count * 10,
+                })?;
+                self.change(ChangeKind::Counters {
+                    pokemon: target,
+                    count: *count,
+                })
+            }
+            SubEvent::TookDamage { owner, pokemon, amount } => {
+                let target = self.pick_pokemon_active_first(
+                    *owner,
+                    pokemon,
+                    format!("Which {pokemon} took the damage?"),
+                )?;
+                self.change(ChangeKind::Damage {
+                    pokemon: target,
+                    amount: *amount,
+                })
+            }
+            SubEvent::Coins { flips, heads } => {
+                for k in 0..*flips {
+                    let result = if k < *heads { Coin::Heads } else { Coin::Tails };
+                    self.change(ChangeKind::CoinFlip { result })?;
+                }
+                Ok(())
+            }
+            SubEvent::ToBottom { who, count } => {
+                let hand_ids = self.state.players[*who as usize].hand.clone();
+                if hand_ids.len() as u32 != *count {
+                    return contra(format!(
+                        "{} put {count} cards on the bottom of the deck, but had {} in hand",
+                        player_name(*who),
+                        hand_ids.len()
+                    ));
+                }
+                self.reveal_hand(*who, &sub.names())?;
+                // To the pool, not the known bottom: the fold can't yet draw known bottom
+                // cards once the pool runs out (a hand of 27 put under a deck of 3).
+                self.change(ChangeKind::ToDeck {
+                    cards: hand_ids,
+                    pos: DeckPos::Pool,
+                })
+            }
+            SubEvent::DamageBreakdown
+            | SubEvent::Used(_)
+            | SubEvent::Chose { .. }
+            | SubEvent::ShuffledHand { .. }
+            | SubEvent::Nothing => Ok(()),
+            SubEvent::Drawn | SubEvent::MulliganReveal(_) => {
                 Err(Failure::Hard("the importer can't place this line yet".into()))
             }
+        }
+    }
+
+    /// Cards attached to `who`'s `pokemon` go to the discard pile (Tool Scrapper, a Retreat
+    /// Cost paid by an effect, Energy an attack discards).
+    fn discard_attached(&mut self, who: Player, pokemon: &str, names: &[String]) -> R<()> {
+        let candidates: Vec<Id> = self
+            .pokemon(who)
+            .filter(|(_, pk)| self.top_name(pk) == Some(pokemon))
+            .filter(|(_, pk)| {
+                let mut have: Vec<String> = pk
+                    .attached
+                    .iter()
+                    .chain(&pk.stack[..pk.stack.len() - 1])
+                    .map(|&c| self.name_of(c).unwrap_or("?").to_string())
+                    .collect();
+                names.iter().all(|n| match have.iter().position(|h| h == n) {
+                    Some(i) => {
+                        have.remove(i);
+                        true
+                    }
+                    None => false,
+                })
+            })
+            .map(|(_, pk)| pk.stack[0])
+            .collect();
+        if candidates.is_empty() {
+            return contra(format!(
+                "{}'s {pokemon} didn't have {} attached",
+                player_name(who),
+                names.join(", ")
+            ));
+        }
+        let id = self.choose_instance(candidates, format!("Which {pokemon} were they discarded from?"));
+        let pk = self.pokemon_of(id).expect("in play").clone();
+        let mut pool: Vec<Id> = pk.attached.clone();
+        pool.extend(&pk.stack[..pk.stack.len() - 1]);
+        let mut cards = Vec::new();
+        for n in names {
+            let at = pool
+                .iter()
+                .position(|&c| self.name_of(c) == Some(n.as_str()))
+                .expect("checked");
+            cards.push(pool.remove(at));
+        }
+        self.change(ChangeKind::Move {
+            cards,
+            to: to(Zone::Discard),
+        })
+    }
+
+    /// Energy discarded from any of `who`'s Pokémon ("discard any amount of Basic Energy from
+    /// your Pokémon"), the one Live names first.
+    fn discard_from_any(&mut self, who: Player, named: &str, names: &[String]) -> R<()> {
+        for n in names {
+            let first: Vec<Id> = self
+                .pokemon(who)
+                .filter(|(_, pk)| self.top_name(pk) == Some(named))
+                .flat_map(|(_, pk)| pk.attached.iter().copied())
+                .filter(|&a| self.name_of(a) == Some(n.as_str()))
+                .collect();
+            let ids = if first.is_empty() {
+                self.pokemon(who)
+                    .flat_map(|(_, pk)| pk.attached.iter().copied())
+                    .filter(|&a| self.name_of(a) == Some(n.as_str()))
+                    .collect()
+            } else {
+                first
+            };
+            if ids.is_empty() {
+                return contra(format!("no {n} attached to {}'s Pokémon", player_name(who)));
+            }
+            // Same Energy on different Pokémon differ: `signature` of an attached card is
+            // its holder's.
+            let holders: Vec<Id> = ids
+                .iter()
+                .map(|&a| {
+                    self.pokemon(who)
+                        .find(|(_, pk)| pk.attached.contains(&a))
+                        .map(|(_, pk)| pk.stack[0])
+                        .expect("attached")
+                })
+                .collect();
+            let holder = self.choose_instance(holders, format!("Which Pokémon was {n} discarded from?"));
+            let pk = self.pokemon_of(holder).expect("in play").clone();
+            let c = *pk
+                .attached
+                .iter()
+                .find(|&&a| self.name_of(a) == Some(n.as_str()))
+                .expect("found");
+            self.change(ChangeKind::Move {
+                cards: vec![c],
+                to: to(Zone::Discard),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// The Pokémon an effect's counters land on. Live names the effect's player as the owner
+    /// even when the Pokémon is the other player's ("Player put 22 damage counters on
+    /// Player's Mega Rayquaza ex"), so the named owner is only a hint: an effect that says
+    /// "your opponent's" looks there first.
+    fn effect_target(&mut self, who: Player, owner: Player, pokemon: &str) -> R<Id> {
+        let text = self
+            .effect
+            .as_ref()
+            .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
+            .unwrap_or_default();
+        let sides = if text.contains("opponent's") && owner == who {
+            [1 - who, who]
+        } else {
+            [owner, 1 - owner]
+        };
+        for side in sides {
+            if self.pokemon(side).any(|(_, pk)| self.top_name(pk) == Some(pokemon)) {
+                return self.pick_pokemon_active_first(
+                    side,
+                    pokemon,
+                    format!("Which {pokemon} got the damage counters?"),
+                );
+            }
+        }
+        contra(format!("no {pokemon} in play"))
+    }
+
+    /// An effect's attach: where the card comes from follows the effect's text (moved from
+    /// another Pokémon, from the discard pile, the hand, or the deck).
+    fn effect_attach(&mut self, who: Player, card: &str, onto: &str, spot: Spot) -> R<()> {
+        let text = self
+            .effect
+            .as_ref()
+            .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
+            .unwrap_or_default();
+        let sentences: Vec<&str> = text.split(". ").collect();
+        let attach = sentences.iter().find(|t| t.contains("attach"));
+        // "… to this Pokémon": the effect's own Pokémon (Teal Dance, Ruler's Roar).
+        let own = attach.is_some_and(|t| t.contains("to this pokémon"));
+        let target = match self.user {
+            Some(u)
+                if own
+                    && self
+                        .pokemon(who)
+                        .any(|(s, pk)| s == spot && pk.stack[0] == u && self.top_name(pk) == Some(onto)) =>
+            {
+                u
+            }
+            _ => self.pick_pokemon(who, onto, Some(spot), format!("Which {onto} got the {card}?"))?,
+        };
+        self.attached_to = Some(target);
+        let dest = to(Zone::Attached { on: target });
+        // The source is in the sentence that attaches ("Look at the top 4 cards of your deck
+        // and attach …"; other sentences may name the hand for when the Ability can be used),
+        // else anywhere in the text (Crispin: "Search your deck … Attach the other …").
+        let moves = attach.is_none() && sentences.iter().any(|t| t.starts_with("move") || t.contains("you may move"));
+        let source = attach
+            .filter(|t| ["your deck", "discard pile", "your hand"].iter().any(|w| t.contains(w)))
+            .copied()
+            .unwrap_or(&text);
+        let text = if source.contains("your deck") {
+            "your deck"
+        } else if source.contains("discard pile") {
+            "from your discard pile"
+        } else if source.contains("your hand") {
+            "from your hand"
+        } else if moves {
+            "move"
+        } else if text.is_empty() {
+            // A Tool's attack the card data doesn't hold (Mega Rayquaza Cap): Live shuffles
+            // the deck after it, so from the deck.
+            "your deck"
+        } else {
+            ""
+        };
+        if text == "move" {
+            // From another of the player's Pokémon (the user first: Jet Cyclone, Void Gale).
+            let mut from: Vec<Id> = Vec::new();
+            for (_, pk) in self.pokemon(who) {
+                if pk.stack[0] == target {
+                    continue;
+                }
+                for &a in &pk.attached {
+                    if self.name_of(a) == Some(card) {
+                        from.push(a);
+                    }
+                }
+            }
+            if let Some(u) = self.user
+                && let Some(pk) = self.pokemon_of(u)
+                && let Some(&a) = pk.attached.iter().find(|&&a| self.name_of(a) == Some(card))
+                && sentences.iter().any(|t| t.contains("from this pokémon"))
+            {
+                from = vec![a];
+            }
+            if from.is_empty() {
+                return contra(format!("no other Pokémon had {card} to move"));
+            }
+            let id = self.choose_attached(from, format!("Which {card} was moved?"));
+            return self.change(ChangeKind::Move { cards: vec![id], to: dest });
+        }
+        if text.contains("from your discard pile") {
+            let ids: Vec<Id> = self.state.players[who as usize]
+                .discard
+                .iter()
+                .copied()
+                .filter(|&id| self.name_of(id) == Some(card))
+                .collect();
+            if ids.is_empty() {
+                return contra(format!("no {card} in the discard pile"));
+            }
+            let id = self.choose_instance(ids, format!("Which {card} was attached?"));
+            return self.change(ChangeKind::Move { cards: vec![id], to: dest });
+        }
+        if text.contains("from your hand") {
+            let (id, print) = self.hand_pick(who, card, format!("Which {card} was attached?"))?;
+            self.reveal(id, print)?;
+            return self.change(ChangeKind::Move { cards: vec![id], to: dest });
+        }
+        if text == "your deck" {
+            if who == YOU && sentences.iter().any(|t| t.contains("search your deck")) {
+                self.look_at_deck(who)?;
+            }
+            let cards = self.new_cards(who, &[card.to_string()], 1)?;
+            return self.change(ChangeKind::FromDeck {
+                player: who,
+                cards,
+                to: dest,
+                seen: None,
+            });
+        }
+        Err(Failure::Hard(format!("the importer can't tell where the attached {card} came from")))
+    }
+
+    /// The hand's unknown cards revealed as the names the log lists (when it lists them), the
+    /// known ones checked against it.
+    fn reveal_hand(&mut self, who: Player, names: &[String]) -> R<()> {
+        if names.is_empty() {
+            return Ok(());
+        }
+        let hand_ids = self.state.players[who as usize].hand.clone();
+        if names.len() != hand_ids.len() {
+            return contra("the list doesn't match the cards in hand");
+        }
+        let mut left: Vec<String> = names.to_vec();
+        let mut unknown = Vec::new();
+        for &id in &hand_ids {
+            match self.name_of(id) {
+                Some(n) => match left.iter().position(|l| l == n) {
+                    Some(i) => {
+                        left.remove(i);
+                    }
+                    None => return contra("the cards listed aren't the cards in hand"),
+                },
+                None => unknown.push(id),
+            }
+        }
+        let mut revealed = BTreeMap::new();
+        let mut batch: BTreeMap<String, Vec<Print>> = BTreeMap::new();
+        left.sort();
+        for (id, name) in unknown.into_iter().zip(left) {
+            let same = batch.get(&name).cloned().unwrap_or_default();
+            let print = self.print_in_batch(who, &name, &same)?;
+            batch.entry(name).or_default().push(print.clone());
+            revealed.insert(id, print);
+        }
+        if revealed.is_empty() {
+            return Ok(());
+        }
+        self.change(ChangeKind::Reveal {
+            cards: revealed,
+            to: Viewer::All,
+        })
+    }
+
+    /// "shuffled N cards into their deck": the effect's own Pokémon and its cards (Run Away
+    /// Draw, "shuffle this Pokémon and all attached cards"), Pokémon from the discard pile
+    /// (Sacred Ash), or the whole hand (Judge, Lillie's Determination).
+    fn shuffle_into(&mut self, who: Player, names: &[String], count: u32) -> R<()> {
+        let text = self
+            .effect
+            .as_ref()
+            .map(|(c, part)| c.effect_text(part.as_deref()).to_lowercase())
+            .unwrap_or_default();
+        if !names.is_empty() && names.len() as u32 != count {
+            return Err(Failure::Hard("the list doesn't match the number of cards".into()));
+        }
+        let cards: Vec<Id> = if text.contains("shuffle this pokémon and all attached cards") {
+            let Some(pk) = self.user.and_then(|u| self.pokemon_of(u)).cloned() else {
+                return contra("the Pokémon to shuffle in isn't in play");
+            };
+            let all: Vec<Id> = pk.stack.iter().chain(&pk.attached).copied().collect();
+            let mine: Vec<String> = all.iter().map(|&c| self.name_of(c).unwrap_or("?").to_string()).collect();
+            if all.len() as u32 != count || (!names.is_empty() && sorted(mine) != sorted(names.to_vec())) {
+                return contra("the cards shuffled in aren't that Pokémon's");
+            }
+            all
+        } else if text.contains("from your discard pile") && text.contains("into your deck") {
+            let mut ids = Vec::new();
+            let mut pile = self.state.players[who as usize].discard.clone();
+            for n in names {
+                let Some(at) = pile.iter().position(|&c| self.name_of(c) == Some(n.as_str())) else {
+                    return contra(format!("no {n} in the discard pile"));
+                };
+                ids.push(pile.remove(at));
+            }
+            if ids.len() as u32 != count {
+                return Err(Failure::Hard("discard-pile cards the log doesn't name".into()));
+            }
+            ids
+        } else {
+            let hand_ids = self.state.players[who as usize].hand.clone();
+            if hand_ids.len() as u32 != count {
+                return contra(format!(
+                    "{} shuffled {count} cards into the deck, but had {} in hand",
+                    player_name(who),
+                    hand_ids.len()
+                ));
+            }
+            self.reveal_hand(who, names)?;
+            hand_ids
+        };
+        self.change(ChangeKind::ToDeck {
+            cards,
+            pos: DeckPos::Pool,
+        })?;
+        self.change(ChangeKind::Shuffle { player: who })
+    }
+
+    fn note_self_ko(&mut self, id: Id, text: &str) {
+        if text.to_lowercase().contains("this pokémon is knocked out") {
+            self.self_ko = Some(id);
         }
     }
 

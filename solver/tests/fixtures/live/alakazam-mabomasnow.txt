@@ -1,0 +1,168 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Dunsparce, Genesect, Abra, Telepathic Psychic Energy, Basic Psychic Energy, Night Stretcher, Nighttime Mine
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Opponent took a mulligan.
+- Cards revealed from Mulligan 1
+   • Basic Water Energy, Mega Abomasnow ex, Mega Abomasnow ex, Larry's Skill, Ultra Ball, Boss's Orders, Basic Water Energy
+Player drew 1 more card because Opponent took at least 1 mulligan.
+- Player drew Telepathic Psychic Energy.
+Player played Abra to the Active Spot.
+Player played Dunsparce to the Bench.
+Opponent played Snover to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Water Energy to Snover in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Dudunsparce.
+Player attached Telepathic Psychic Energy to Abra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player's Abra used Teleportation Attack on Opponent’s Snover for 10 damage.
+- Player's Dunsparce was switched with Player's Abra to become the Active Pokémon.
+Player's Dunsparce is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Kyogre to the Bench.
+Opponent attached Basic Water Energy to Snover in the Active Spot.
+Opponent's Snover used Icy Snow on Player’s Dunsparce for 30 damage.
+
+Player's Turn
+Player drew Telepathic Psychic Energy.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player attached Basic Psychic Energy to Abra on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Battle Cage, Morty's Conviction, Dunsparce
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Abra is now in the Active Spot.
+Player played Dunsparce to the Bench.
+Player's Abra used Teleportation Attack on Opponent’s Snover for 10 damage.
+- Player's Dunsparce was switched with Player's Abra to become the Active Pokémon.
+Player's Dunsparce is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Snover to the Bench.
+Opponent attached Basic Water Energy to Kyogre on the Bench.
+Opponent's Snover used Icy Snow on Player’s Dunsparce for 30 damage.
+
+Player's Turn
+Player drew Kadabra.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Alakazam, Lillie's Pearl
+Player played Genesect to the Bench.
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Water Energy to Kyogre on the Bench.
+Opponent's Snover used Icy Snow on Player’s Dunsparce for 30 damage.
+
+Player's Turn
+Player drew Poké Pad.
+Player played Poké Pad.
+- Player drew Alakazam.
+- Player shuffled their deck.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Sacred Ash, Lillie's Clefairy ex, Poké Pad
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew Abra and played it to the Bench.
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Wondrous Patch, Battle Cage, Hilda
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Alakazam is now in the Active Spot.
+Player played Hilda.
+- Player drew 2 cards.
+   • Kadabra, Enriching Energy
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Hilda, Boss's Orders
+Player's Alakazam used Powerful Hand.
+- Player put 26 damage counters on Player's Snover.
+Opponent's Snover was Knocked Out!
+- 2 cards were discarded from Opponent's Snover.
+   • Basic Water Energy, Basic Water Energy
+Player took a Prize card.
+Special Red Card was added to Player's hand.
+Opponent's Kyogre is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Water Energy to Kyogre in the Active Spot.
+Opponent's Kyogre used Swirling Waves on Player’s Alakazam for 130 damage.
+- 2 cards were discarded from Opponent's Kyogre.
+   • Basic Water Energy, Basic Water Energy
+
+Player's Turn
+Player drew Dunsparce.
+Player played Dunsparce to the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 28 damage counters on Player's Kyogre.
+Opponent's Kyogre was Knocked Out!
+Basic Water Energy was discarded from Opponent's Kyogre.
+Player took a Prize card.
+Dawn was added to Player's hand.
+Opponent's Snover is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Dawn.
+- Opponent drew 2 cards.
+   • Snover, Mega Abomasnow ex
+- Opponent shuffled their deck.
+Opponent attached Basic Water Energy to Snover in the Active Spot.
+Opponent played Snover to the Bench.
+Opponent's Snover used Beat on Player’s Alakazam for 10 damage.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Boss's Orders.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Dawn, Basic Psychic Energy, Strange Timepiece
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Kadabra, Alakazam
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Dudunsparce
+Player played Dunsparce to the Bench.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player attached Basic Psychic Energy to Abra on the Bench.
+Opponent conceded. Player wins.

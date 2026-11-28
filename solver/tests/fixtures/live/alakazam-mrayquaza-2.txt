@@ -1,0 +1,39 @@
+Setup
+Opponent chose tails for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Morty's Conviction, Abra, Dawn, Night Stretcher, Dawn, Poké Pad, Poké Pad
+Opponent played Mega Kangaskhan ex to the Active Spot.
+Player played Abra to the Active Spot.
+
+Player's Turn
+Player drew Kadabra.
+Player played Poké Pad.
+- Player drew Flutter Mane.
+- Player shuffled their deck.
+Player played Flutter Mane to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Cyrano.
+- Opponent drew 3 cards.
+   • Talonflame ex, Mega Rayquaza ex, Ethan's Ho-Oh ex
+- Opponent shuffled their deck.
+Opponent played Mega Rayquaza ex to the Bench.
+Opponent's Mega Rayquaza ex used Ruler's Roar.
+- Opponent attached Basic Lightning Energy to Mega Rayquaza ex on the Bench.
+- Player shuffled their cards.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Meowth ex, Judge
+- Opponent drew Meowth ex.
+- Opponent shuffled their deck.
+Opponent attached Basic Lightning Energy to Mega Rayquaza ex on the Bench.
+Opponent conceded. Player wins.

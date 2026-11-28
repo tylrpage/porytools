@@ -1,0 +1,199 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Hilda, Kadabra, Dawn, Poké Pad, Battle Cage, Basic Psychic Energy, Night Stretcher
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player took 2 mulligans.
+- Cards revealed from Mulligan 1
+   • Hilda, Kadabra, Dawn, Poké Pad, Battle Cage, Basic Psychic Energy, Night Stretcher
+- Cards revealed from Mulligan 2
+   • Dawn, Alakazam, Dawn, Dudunsparce, Buddy-Buddy Poffin, Telepathic Psychic Energy, Rare Candy
+Opponent took a mulligan.
+- Cards revealed from Mulligan 1
+   • Judge, Legendary Pyroduct, Basic Fire Energy, Ultra Ball, Boss's Orders, Basic Lightning Energy, Ultra Ball
+Opponent drew 1 more card because Player took at least 1 mulligan.
+- Opponent drew a card.
+Player played Abra to the Active Spot.
+Player played Abra to the Bench.
+Player played Abra to the Bench.
+Opponent played Meowth ex to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Meowth ex in the Active Spot.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Legendary Pyroduct, Legendary Pyroduct
+- Opponent drew Mega Kangaskhan ex.
+- Opponent shuffled their deck.
+Opponent played Mega Kangaskhan ex to the Bench.
+Opponent played Switch.
+- Opponent's Mega Kangaskhan ex was switched with Opponent's Meowth ex to become the Active Pokémon.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Energy Switch.
+- Opponent attached Basic Fire Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent played Talonflame ex to the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Poké Pad.
+Player played Hilda.
+- Player drew 2 cards.
+   • Kadabra, Telepathic Psychic Energy
+- Player shuffled their deck.
+Player attached Telepathic Psychic Energy to Abra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Flutter Mane, Abra
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Kadabra.
+- Player shuffled their deck.
+Player's Abra used Teleportation Attack on Opponent’s Mega Kangaskhan ex for 10 damage.
+- Player's Flutter Mane was switched with Player's Abra to become the Active Pokémon.
+Player's Flutter Mane is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Crispin.
+- Opponent drew Basic Fire Energy.
+- Opponent attached Basic Lightning Energy to Mega Kangaskhan ex in the Active Spot.
+- Opponent shuffled their deck.
+Opponent attached Basic Lightning Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent's Mega Kangaskhan ex used Rapid-Fire Combo on Player’s Flutter Mane for 200 damage.
+- Damage breakdown:
+   • Base damage: 200 damage
+   • 0 heads: 0 damage
+   • Total damage: 200 damage
+
+- Opponent flipped a coin and it landed on tails.
+Player's Flutter Mane was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Abra is now in the Active Spot.
+
+Player's Turn
+Player drew Boss's Orders.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Mist Energy, Basic Psychic Energy
+Player evolved Abra to Kadabra in the Active Spot.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Enriching Energy
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Kadabra, Alakazam
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Hilda, Dunsparce
+Player played Dunsparce to the Bench.
+Player attached Enriching Energy to Dunsparce on the Bench.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Dawn, Alakazam, Lillie's Clefairy ex, Hilda
+Player played Dunsparce to the Bench.
+Player's Kadabra used Super Psy Bolt on Opponent’s Mega Kangaskhan ex for 30 damage.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Meowth ex on the Bench.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Mega Kangaskhan ex to the Bench.
+Opponent's Mega Kangaskhan ex used Rapid-Fire Combo on Player’s Kadabra for 200 damage.
+- Damage breakdown:
+   • Base damage: 200 damage
+   • 0 heads: 0 damage
+   • Total damage: 200 damage
+
+- Opponent flipped a coin and it landed on tails.
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Nighttime Mine.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Poké Pad, Telepathic Psychic Energy, Battle Cage
+Player attached Basic Psychic Energy to Alakazam in the Active Spot.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Kadabra, Genesect, Night Stretcher
+Player's Alakazam used Powerful Hand.
+- Player put 32 damage counters on Player's Mega Kangaskhan ex.
+Opponent's Mega Kangaskhan ex was Knocked Out!
+- 3 cards were discarded from Opponent's Mega Kangaskhan ex.
+   • Basic Fire Energy, Basic Lightning Energy, Basic Lightning Energy
+Player took 3 Prize cards.
+Strange Timepiece was added to Player's hand.
+Lillie's Pearl was added to Player's hand.
+Battle Cage was added to Player's hand.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Ethan's Ho-Oh ex to the Bench.
+Opponent played Latias ex to the Bench.
+Opponent played Energy Switch.
+- Opponent attached Basic Fire Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent's Ethan's Ho-Oh ex used Golden Flame.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+Opponent played Energy Switch.
+- Opponent attached Basic Fire Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent's Mega Kangaskhan ex used Rapid-Fire Combo on Player’s Alakazam for 250 damage.
+- Damage breakdown:
+   • Base damage: 200 damage
+   • 1 heads: 50 damage
+   • Total damage: 250 damage
+
+- Opponent flipped 2 coins, and 1 landed on heads.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Poké Pad.
+Player played Sacred Ash.
+- Player shuffled 5 cards into their deck.
+   • Abra, Kadabra, Abra, Kadabra, Alakazam
+Player attached Telepathic Psychic Energy to Alakazam in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Kadabra, Boss's Orders
+Player's Alakazam used Powerful Hand.
+- Player put 38 damage counters on Player's Mega Kangaskhan ex.
+Opponent's Mega Kangaskhan ex was Knocked Out!
+- 3 cards were discarded from Opponent's Mega Kangaskhan ex.
+   • Basic Fire Energy, Basic Fire Energy, Basic Fire Energy
+Player took 3 Prize cards.
+Dawn was added to Player's hand.
+Wondrous Patch was added to Player's hand.
+Rare Candy was added to Player's hand.
+All Prize cards taken. Player wins.

@@ -1,0 +1,299 @@
+Setup
+Player chose tails for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Poké Pad, Special Red Card, Hilda, Basic Psychic Energy, Genesect, Buddy-Buddy Poffin, Alakazam
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Genesect to the Active Spot.
+Opponent played Budew to the Active Spot.
+
+Player's Turn
+Player drew Night Stretcher.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Dunsparce
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Kadabra.
+- Player shuffled their deck.
+Player attached Basic Psychic Energy to Genesect in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dunsparce, Wimpod
+- Opponent shuffled their deck.
+Opponent attached Basic Grass Energy to Wimpod on the Bench.
+Opponent played Poké Pad.
+- Opponent drew Dunsparce.
+- Opponent shuffled their deck.
+Opponent played Dunsparce to the Bench.
+Opponent's Budew used Itchy Pollen on Player’s Genesect for 0 damage. Player's Genesect took -10 less damage because of Grass Resistance.
+- Damage breakdown:
+   • Base damage: 10 damage
+   • Resistance to Grass: -10 damage
+   • Total damage: 0 damage
+
+
+Player's Turn
+Player drew Mist Energy.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Buddy-Buddy Poffin, Telepathic Psychic Energy
+Player attached Telepathic Psychic Energy to Kadabra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Enriching Energy
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Lillie's Clefairy ex, Dudunsparce, Dawn
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player retreated Genesect to the Bench.
+- Basic Psychic Energy was discarded from Player's Genesect.
+Player's Kadabra is now in the Active Spot.
+Player's Kadabra used Super Psy Bolt on Opponent’s Budew for 30 damage.
+Opponent's Budew was Knocked Out!
+Player took a Prize card.
+Abra was added to Player's hand.
+Opponent's Dunsparce is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dunsparce to Dudunsparce in the Active Spot.
+Opponent evolved Wimpod to Mega Golisopod ex on the Bench.
+Opponent's Dudunsparce used Run Away Draw.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent's Dunsparce is now in the Active Spot.
+Opponent evolved Dunsparce to Dudunsparce in the Active Spot.
+Opponent's Dudunsparce used Run Away Draw.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent's Mega Golisopod ex is now in the Active Spot.
+Opponent played Poké Pad.
+- Opponent drew Munkidori.
+- Opponent shuffled their deck.
+Opponent played Munkidori to the Bench.
+Opponent attached Ignition Energy to Mega Golisopod ex in the Active Spot.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Lillie's Determination, Meowth ex
+- Opponent drew Dunsparce.
+- Opponent shuffled their deck.
+Opponent played Dunsparce to the Bench.
+Opponent played Lillie's Determination.
+- Opponent shuffled 2 cards into their deck.
+- Opponent drew 8 cards.
+Opponent played Risky Ruins to the Stadium spot.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dunsparce, Wimpod
+- Opponent shuffled their deck.
+Risky Ruins was activated.
+- Opponent put 2 damage counters on Opponent's Dunsparce.
+- Opponent put 2 damage counters on Opponent's Wimpod.
+Opponent played Pokégear 3.0.
+- Opponent drew Hilda.
+- Opponent shuffled their deck.
+Opponent's Mega Golisopod ex used Quadruple Hold on Player’s Kadabra for 160 damage.
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Abra is now in the Active Spot.
+Ignition Energy was activated.
+- Ignition Energy was discarded from Opponent's Mega Golisopod ex.
+
+Player's Turn
+Player drew Nighttime Mine.
+Player played Nighttime Mine to the Stadium spot.
+- Opponent discarded Risky Ruins.
+Player played Abra to the Bench.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Kadabra, Alakazam
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Boss's Orders, Battle Cage
+Player played Night Stretcher.
+- Player moved Player's Kadabra to their hand.
+Player evolved Abra to Kadabra in the Active Spot.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Telepathic Psychic Energy, Lillie's Pearl
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player attached Telepathic Psychic Energy to Kadabra in the Active Spot.
+Player's Kadabra used Super Psy Bolt on Opponent’s Mega Golisopod ex for 30 damage.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Darkness Energy to Munkidori on the Bench.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Hilda.
+- Opponent drew 2 cards.
+   • Dudunsparce, Basic Darkness Energy
+- Opponent shuffled their deck.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Poké Pad.
+- Opponent drew Munkidori.
+- Opponent shuffled their deck.
+Opponent played Munkidori to the Bench.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 3 damage counters from Opponent's Mega Golisopod ex to Opponent's Kadabra.
+Opponent's Mega Golisopod ex used Finishing Blow on Player’s Kadabra for 220 damage.
+- Damage breakdown:
+   • Base damage: 60 damage
+   • 3 damage counters: 160 damage
+   • Total damage: 220 damage
+
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Poké Pad, Strange Timepiece, Rare Candy
+Player played Dunsparce to the Bench.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Gwynn, Poké Pad, Dawn
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Alakazam on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Hilda, Alakazam, Battle Cage
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Basic Psychic Energy
+- Player shuffled their deck.
+Player attached Basic Psychic Energy to Alakazam in the Active Spot.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player played Battle Cage to the Stadium spot.
+- Player discarded Nighttime Mine.
+Player's Alakazam used Powerful Hand.
+- Player put 24 damage counters on Player's Mega Golisopod ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Wally's Compassion.
+- Opponent's Mega Golisopod ex healed 240 damage.
+- Opponent moved Opponent's Basic Grass Energy to their hand.
+Opponent attached Growing Grass Energy to Mega Golisopod ex in the Active Spot.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 2 damage counters from Opponent's Wimpod to Opponent's Alakazam.
+Battle Cage was activated.
+- Damage to Genesect was prevented.
+Battle Cage was activated.
+- Damage to Dunsparce was prevented.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Opponent's Mega Golisopod ex used Finishing Blow on Player’s Alakazam for 220 damage.
+- Damage breakdown:
+   • Base damage: 60 damage
+   • 2 damage counters: 160 damage
+   • Total damage: 220 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Nighttime Mine.
+Player played Special Red Card.
+- Opponent shuffled their hand.
+- Opponent put 7 cards on the bottom of their deck.
+- Opponent drew 3 cards.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player attached Enriching Energy to Dudunsparce on the Bench.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Flutter Mane, Dawn, Night Stretcher, Morty's Conviction
+Player played Morty's Conviction.
+- Player discarded Mist Energy.
+- Player drew 5 cards.
+   • Basic Psychic Energy, Dunsparce, Poké Pad, Kadabra, Kadabra
+Player's Alakazam used Powerful Hand.
+- Player put 34 damage counters on Player's Mega Golisopod ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 3 damage counters from Opponent's Mega Golisopod ex to Opponent's Alakazam.
+Battle Cage was activated.
+- Damage to Genesect was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Opponent played Hilda.
+- Opponent drew 2 cards.
+   • Mega Golisopod ex, Growing Grass Energy
+- Opponent shuffled their deck.
+Opponent evolved Wimpod to Mega Golisopod ex on the Bench.
+Opponent attached Growing Grass Energy to Mega Golisopod ex on the Bench.
+Opponent's Mega Golisopod ex used Finishing Blow on Player’s Alakazam for 220 damage.
+- Damage breakdown:
+   • Base damage: 60 damage
+   • 3 damage counters: 160 damage
+   • Total damage: 220 damage
+
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dudunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Rare Candy.
+Player played Lillie's Clefairy ex to the Bench.
+Player played Dunsparce to the Bench.
+Player attached Basic Psychic Energy to Lillie's Clefairy ex on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Dawn, Buddy-Buddy Poffin, Sacred Ash
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Lillie's Clefairy ex is now in the Active Spot.
+You conceded. Opponent wins.

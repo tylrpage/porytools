@@ -158,8 +158,20 @@ A per-card table in the importer, each entry tested against a real log:
   (the KO'd Pokémon itself).
 - **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
   used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
-  ("played Dudunsparce" = Run Away Draw).
-- **Live text bugs**: Phantom Dive names the wrong owner on its counters; trust what the
+  ("played Dudunsparce" = Run Away Draw). Your listed opening hand is your *first* hand:
+  after your mulligans the hand you keep is never listed, so it starts unknown (the
+  `alakazam-*` logs). One "took 2 mulligans." line can hold both "Cards revealed from
+  Mulligan N" lists. A prize can be logged before the Knock Out it's for, with no-op
+  triggers in between (Adrena-Brain moving counters for the KO, `alakazam-gengar`). "didn't
+  take an action in time." ends the turn.
+- **Not in the card data**: a Tool's attack (Mega Rayquaza Cap's Delta Gift, Core Memory):
+  the attack is read as the Tool's, its attach taken from the deck.
+- **Live text bugs**: damage counters put or moved by an effect name the effect's player
+  as the owner, even on the other player's Pokémon ("Player put 22 damage counters on
+  Player's Mega Rayquaza ex": Powerful Hand, Cursed Blast, Phantom Dive, Chaotic Pain,
+  Adrena-Brain), so the importer looks on the side the card's text says ("your
+  opponent's"). Ruler's Roar's "- Player shuffled their cards." names the other player.
+  Bellowing Thunder names one Pokémon for Energy discarded from several. Trust what the
   card can do.
 - **What can change a clue** (Retreat cost, Weakness, damage), so clues are only used when
   nothing in play could have changed them.
@@ -190,7 +202,8 @@ log with both usernames replaced. A built-in feedback feature replaces it later.
 
 ## Tests
 
-The owner supplies real Live logs (one so far, `flead-nszoro`, more coming), committed with
+The owner supplies real Live logs (`flead-nszoro`, `mlucario-ceruledge`, and 18 games of a
+friend's Alakazam deck, `alakazam-*`, tested in `solver/tests/alakazam_logs.rs`), committed with
 usernames replaced (`Player` / `Opponent`) under `solver/tests/fixtures/live/`, each with
 the decklist it was played with (`<name>.deck.txt`). With its real list `flead-nszoro`
 imports with no questions; the tests swap one Applin for TWM-126 (different text) to get
@@ -218,10 +231,12 @@ real logs happen to hit them:
 - **Live wording still needed** (owner, 2026-11-27): lines no real log has shown yet, so
   the importer either assumes the wording or can't read it. Each needs a real Live log line
   (the owner sends one when it comes up), then a test over it:
-  - **Resistance**: assumed to be "took 30 less damage because of Fighting Resistance.",
-    mirroring the Weakness line.
-  - **Damage to a Benched Pokémon**: an attack or Ability that damages the Bench, for the
-    question "Which X took the damage?" when two copies there differ.
+  - ~~**Resistance**~~: seen (2026-11-27, `alakazam-mgolisopod`, `alakazam-mlucario`):
+    "Player's Genesect took -10 less damage because of Grass Resistance." (Live writes the
+    minus), read as assumed.
+  - **Damage to a Benched Pokémon**: seen as a sub-entry ("- Player's Kadabra took 100
+    damage.", Cruel Arrow, `alakazam-ragingbolt`) with no copies to tell apart; still
+    needed: two copies there that differ.
   - **A Knock Out between two damaged copies** of one name that differ from each other (in
     attachments, say), so the KO line has to settle or ask which one was Knocked Out.
     Copies that don't differ are merged, so they never need it.

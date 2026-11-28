@@ -1,0 +1,348 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Lillie's Pearl, Flutter Mane, Poké Pad, Kadabra, Battle Cage, Dawn, Dawn
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Flutter Mane to the Active Spot.
+Opponent played Applin to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Bug Catching Set.
+- Opponent drew 2 cards.
+   • Dipplin, Hydrapple ex
+- Opponent shuffled their deck.
+Opponent attached Basic Grass Energy to Applin in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Enriching Energy.
+Player played Dawn.
+- Player drew 3 cards.
+   • Abra, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player attached Enriching Energy to Dunsparce on the Bench.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Nighttime Mine, Hilda, Boss's Orders, Telepathic Psychic Energy
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Dawn.
+- Opponent drew 3 cards.
+   • Teal Mask Ogerpon ex, Bayleef, Hydrapple ex
+- Opponent shuffled their deck.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent evolved Applin to Dipplin in the Active Spot.
+Opponent's Dipplin used Do the Wave on Player’s Flutter Mane for 20 damage.
+- Damage breakdown:
+   • 1 Benched Pokémon: 20 damage
+
+
+Player's Turn
+Player drew Lillie's Pearl.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Lillie's Clefairy ex, Night Stretcher
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dipplin to Hydrapple ex in the Active Spot.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent attached Basic Grass Energy to Hydrapple ex in the Active Spot.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Hydrapple ex, Meganium
+- Opponent drew Meowth ex.
+- Opponent shuffled their deck.
+Opponent played Boss's Orders.
+- Player's Kadabra was switched with Player's Flutter Mane to become the Active Pokémon.
+Player's Kadabra is now in the Active Spot.
+Opponent's Hydrapple ex used Syrup Storm on Player’s Kadabra for 150 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 4 attached Energy: 120 damage
+   • Total damage: 150 damage
+
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Flutter Mane is now in the Active Spot.
+
+Player's Turn
+Player drew Basic Psychic Energy.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Basic Psychic Energy
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Kadabra, Buddy-Buddy Poffin, Buddy-Buddy Poffin
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Buddy-Buddy Poffin, Nighttime Mine
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Poké Pad
+Player played Poké Pad.
+- Player drew Genesect.
+- Player shuffled their deck.
+Player played Genesect to the Bench.
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player attached Basic Psychic Energy to Kadabra on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Bug Catching Set.
+- Opponent drew 2 cards.
+   • Chikorita, Teal Mask Ogerpon ex
+- Opponent shuffled their deck.
+Opponent played Chikorita to the Bench.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent played Meowth ex to the Bench.
+Opponent's Meowth ex used Last-Ditch Catch.
+- Opponent drew Lillie's Determination.
+- Opponent shuffled their deck.
+Opponent played Lillie's Determination.
+- Opponent shuffled 4 cards into their deck.
+- Opponent drew 6 cards.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Bug Catching Set.
+- Opponent drew 2 cards.
+   • Teal Mask Ogerpon ex, Chikorita
+- Opponent shuffled their deck.
+Opponent played Chikorita to the Bench.
+Opponent attached Custom Vest to Hydrapple ex in the Active Spot.
+Opponent attached Basic Grass Energy to Chikorita on the Bench.
+Opponent's Hydrapple ex used Syrup Storm on Player’s Flutter Mane for 240 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 7 attached Energy: 210 damage
+   • Total damage: 240 damage
+
+Player's Flutter Mane was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Telepathic Psychic Energy.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Poké Pad, Dunsparce, Abra
+Player played Dunsparce to the Bench.
+Player played Abra to the Bench.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Wondrous Patch, Rare Candy, Boss's Orders
+Player played Dawn.
+- Player drew 2 cards.
+   • Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 38 damage counters on Player's Hydrapple ex.
+Opponent's Hydrapple ex was Knocked Out!
+- 5 cards were discarded from Opponent's Hydrapple ex.
+   • Basic Grass Energy, Basic Grass Energy, Dipplin, Applin, Custom Vest
+Player took 2 Prize cards.
+Telepathic Psychic Energy was added to Player's hand.
+Wondrous Patch was added to Player's hand.
+Opponent's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Forest of Vitality to the Stadium spot.
+Opponent evolved Chikorita to Bayleef on the Bench.
+Opponent played Poké Pad.
+- Opponent drew Meganium.
+- Opponent shuffled their deck.
+Opponent evolved Bayleef to Meganium on the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Teal Mask Ogerpon ex, Forest of Vitality
+- Opponent drew Meowth ex.
+- Opponent shuffled their deck.
+Opponent played Meowth ex to the Bench.
+Opponent's Meowth ex used Last-Ditch Catch.
+- Opponent drew Lillie's Determination.
+- Opponent shuffled their deck.
+Opponent played Lillie's Determination.
+- Opponent drew 6 cards.
+Opponent evolved Chikorita to Bayleef on the Bench.
+Opponent's Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s Alakazam for 180 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 5 attached Energy: 150 damage
+   • Total damage: 180 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Alakazam is now in the Active Spot.
+
+Player's Turn
+Player drew Strange Timepiece.
+Player attached Basic Psychic Energy to Alakazam in the Active Spot.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Abra on the Bench.
+Player played Nighttime Mine to the Stadium spot.
+- Opponent discarded Forest of Vitality.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Enriching Energy, Sacred Ash
+Player played Sacred Ash.
+- Player shuffled 5 cards into their deck.
+   • Abra, Abra, Kadabra, Kadabra, Alakazam
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Boss's Orders.
+- Opponent's Meganium was switched with Opponent's Teal Mask Ogerpon ex to become the Active Pokémon.
+Opponent's Meganium is now in the Active Spot.
+Player's Alakazam used Powerful Hand.
+- Player put 32 damage counters on Player's Meganium.
+Opponent's Meganium was Knocked Out!
+- 2 cards were discarded from Opponent's Meganium.
+   • Bayleef, Chikorita
+Player took a Prize card.
+Special Red Card was added to Player's hand.
+Opponent's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Forest of Vitality to the Stadium spot.
+- Player discarded Nighttime Mine.
+Opponent played Lana's Aid.
+- Opponent moved Opponent's 3 cards to their hand.
+   • Meganium, Basic Grass Energy, Basic Grass Energy
+Opponent evolved Bayleef to Meganium on the Bench.
+Opponent played Fezandipiti ex to the Bench.
+Opponent's Fezandipiti ex used Flip the Script.
+- Opponent drew 3 cards.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent retreated Teal Mask Ogerpon ex to the Bench.
+- Basic Grass Energy was discarded from Opponent's Teal Mask Ogerpon ex.
+Opponent's Meganium is now in the Active Spot.
+Opponent attached Basic Grass Energy to Meganium in the Active Spot.
+Opponent's Meganium used Solar Beam on Player’s Alakazam for 140 damage.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Poké Pad.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Hilda, Gwynn, Telepathic Psychic Energy
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Nighttime Mine to the Stadium spot.
+- Opponent discarded Forest of Vitality.
+Player played Special Red Card.
+- Opponent shuffled their hand.
+- Opponent put 9 cards on the bottom of their deck.
+- Opponent drew 3 cards.
+Player played Night Stretcher.
+- Player moved Player's Kadabra to their hand.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Abra on the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 30 damage counters on Player's Meganium.
+Opponent's Meganium was Knocked Out!
+- 4 cards were discarded from Opponent's Meganium.
+   • Basic Grass Energy, Basic Grass Energy, Bayleef, Chikorita
+Player took a Prize card.
+Mist Energy was added to Player's hand.
+Opponent's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Opponent drew a card.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Teal Mask Ogerpon ex to their hand.
+Opponent played Teal Mask Ogerpon ex to the Bench.
+Opponent's Teal Mask Ogerpon ex used Teal Dance.
+- Opponent attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Opponent drew a card.
+Opponent played Forest of Vitality to the Stadium spot.
+- Player discarded Nighttime Mine.
+Opponent's Fezandipiti ex used Flip the Script.
+- Opponent drew 3 cards.
+Opponent played Briar.
+Opponent's Teal Mask Ogerpon ex used Myriad Leaf Shower on Player’s Alakazam for 180 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 5 attached Energy: 150 damage
+   • Total damage: 180 damage
+
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took 2 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

@@ -1,0 +1,314 @@
+Setup
+Opponent chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Flutter Mane, Genesect, Hilda, Telepathic Psychic Energy, Telepathic Psychic Energy, Telepathic Psychic Energy, Kadabra
+Opponent took a mulligan.
+- Cards revealed from Mulligan 1
+   • Buddy-Buddy Poffin, Alakazam, Basic Psychic Energy, Rare Candy, Dudunsparce, Friends in Paldea, Basic Psychic Energy
+Player drew 1 more card because Opponent took at least 1 mulligan.
+- Player drew Dunsparce.
+Opponent played Dunsparce to the Active Spot.
+Player played Flutter Mane to the Active Spot.
+Player played Dunsparce to the Bench.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Enriching Energy
+- Player shuffled their deck.
+Player attached Telepathic Psychic Energy to Flutter Mane in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Lillie's Clefairy ex
+- Player shuffled their deck.
+Player retreated Flutter Mane to the Bench.
+- Telepathic Psychic Energy was discarded from Player's Flutter Mane.
+Player's Dunsparce is now in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Friends in Paldea.
+- Opponent drew 3 cards.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Opponent shuffled their deck.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Opponent shuffled their deck.
+Opponent evolved Dunsparce to Dudunsparce in the Active Spot.
+Opponent's Dudunsparce used Run Away Draw.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent's Abra is now in the Active Spot.
+Opponent played Battle Cage to the Stadium spot.
+Opponent attached Basic Psychic Energy to Abra in the Active Spot.
+Opponent's Abra used Teleportation Attack on Player’s Dunsparce for 10 damage.
+- Opponent's Dunsparce was switched with Opponent's Abra to become the Active Pokémon.
+Opponent's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Alakazam.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Special Red Card, Abra
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Abra to the Bench.
+Player attached Enriching Energy to Dudunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Boss's Orders, Battle Cage, Alakazam, Battle Cage
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Rare Candy, Dawn, Buddy-Buddy Poffin
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Kadabra is now in the Active Spot.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Kadabra, Alakazam
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Psychic Energy to Abra on the Bench.
+Opponent played Dawn.
+- Opponent drew 3 cards.
+   • Abra, Dudunsparce, Alakazam
+- Opponent shuffled their deck.
+Opponent evolved Dunsparce to Dudunsparce in the Active Spot.
+Opponent played Abra to the Bench.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent's Abra is now in the Active Spot.
+Opponent played Abra to the Bench.
+Opponent played Dunsparce to the Bench.
+Opponent evolved Abra to Kadabra in the Active Spot.
+Opponent's Kadabra used Psychic Draw.
+- Opponent drew 2 cards.
+Opponent played Rare Candy.
+- Opponent evolved Abra to Alakazam on the Bench.
+Opponent's Alakazam used Psychic Draw.
+- Opponent drew 3 cards.
+Opponent played Switch.
+- Opponent's Alakazam was switched with Opponent's Kadabra to become the Active Pokémon.
+Opponent's Alakazam is now in the Active Spot.
+Opponent's Alakazam used Powerful Hand.
+- Opponent put 20 damage counters on Opponent's Kadabra.
+Player's Kadabra was Knocked Out!
+Abra was discarded from Player's Kadabra.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Abra is now in the Active Spot.
+
+Player's Turn
+Player drew Dawn.
+Player played Dunsparce to the Bench.
+Player attached Telepathic Psychic Energy to Lillie's Clefairy ex on the Bench.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Enriching Energy, Mist Energy, Night Stretcher
+Player played Boss's Orders.
+- Opponent's Abra was switched with Opponent's Alakazam to become the Active Pokémon.
+Opponent's Abra is now in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent evolved Abra to Kadabra in the Active Spot.
+Opponent's Kadabra used Psychic Draw.
+- Opponent drew 2 cards.
+Opponent evolved Kadabra to Alakazam on the Bench.
+Opponent's Alakazam used Psychic Draw.
+- Opponent drew 3 cards.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent played Dawn.
+- Opponent drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Opponent shuffled their deck.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent played Dunsparce to the Bench.
+Opponent played Dunsparce to the Bench.
+Opponent attached Telepathic Psychic Energy to Kadabra in the Active Spot.
+Opponent retreated Kadabra to the Bench.
+- Telepathic Psychic Energy was discarded from Opponent's Kadabra.
+Opponent's Alakazam is now in the Active Spot.
+Opponent's Alakazam used Powerful Hand.
+- Opponent put 34 damage counters on Opponent's Alakazam.
+Player's Alakazam was Knocked Out!
+Abra was discarded from Player's Alakazam.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+
+Player's Turn
+Player drew Telepathic Psychic Energy.
+Player attached Mist Energy to Lillie's Clefairy ex in the Active Spot.
+Player played Night Stretcher.
+- Player moved Player's Abra to their hand.
+Player played Abra to the Bench.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Alakazam for 220 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 10 Benched Pokémon: 200 damage
+   • Total damage: 220 damage
+
+Opponent's Alakazam was Knocked Out!
+- 3 cards were discarded from Opponent's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Player took a Prize card.
+Poké Pad was added to Player's hand.
+Opponent's Alakazam is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Dunsparce to the Bench.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent attached Basic Psychic Energy to Abra on the Bench.
+Opponent played Dawn.
+- Opponent drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Opponent shuffled their deck.
+Opponent played Dunsparce to the Bench.
+Opponent evolved Kadabra to Alakazam on the Bench.
+Opponent's Alakazam used Psychic Draw.
+- Opponent drew 3 cards.
+Opponent's Alakazam used Powerful Hand.
+Mist Energy was activated.
+- Effects of Powerful Hand did not affect Lillie's Clefairy ex.
+
+Player's Turn
+Player drew Poké Pad.
+Player evolved Abra to Kadabra on the Bench.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Alakazam for 220 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 10 Benched Pokémon: 200 damage
+   • Total damage: 220 damage
+
+Opponent's Alakazam was Knocked Out!
+- 2 cards were discarded from Opponent's Alakazam.
+   • Basic Psychic Energy, Abra
+Player took a Prize card.
+Strange Timepiece was added to Player's hand.
+Opponent's Alakazam is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Dunsparce to the Bench.
+Opponent attached Basic Psychic Energy to Alakazam in the Active Spot.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent played Rare Candy.
+- Opponent evolved Abra to Alakazam on the Bench.
+Opponent's Alakazam used Psychic Draw.
+- Opponent drew 3 cards.
+Opponent played Boss's Orders.
+- Player's Flutter Mane was switched with Player's Lillie's Clefairy ex to become the Active Pokémon.
+Player's Flutter Mane is now in the Active Spot.
+Opponent's Alakazam used Powerful Hand.
+- Opponent put 52 damage counters on Opponent's Flutter Mane.
+Player's Flutter Mane was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+
+Player's Turn
+Player drew Dudunsparce.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Special Red Card.
+- Opponent shuffled their hand.
+- Opponent put 27 cards on the bottom of their deck.
+- Opponent drew 3 cards.
+Player played Genesect to the Bench.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Alakazam for 160 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 7 Benched Pokémon: 140 damage
+   • Total damage: 160 damage
+
+Opponent's Alakazam was Knocked Out!
+- 3 cards were discarded from Opponent's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Player took a Prize card.
+Wondrous Patch was added to Player's hand.
+Opponent's Alakazam is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Dunsparce to the Bench.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent's Dudunsparce used Run Away Draw.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent played Friends in Paldea.
+- Opponent drew 3 cards.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Opponent shuffled their deck.
+Opponent's Alakazam used Powerful Hand.
+Mist Energy was activated.
+- Effects of Powerful Hand did not affect Lillie's Clefairy ex.
+
+Player's Turn
+Player drew Basic Psychic Energy.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Alakazam for 180 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 8 Benched Pokémon: 160 damage
+   • Total damage: 180 damage
+
+Opponent's Alakazam was Knocked Out!
+- 2 cards were discarded from Opponent's Alakazam.
+   • Basic Psychic Energy, Abra
+Opponent conceded. Player wins.

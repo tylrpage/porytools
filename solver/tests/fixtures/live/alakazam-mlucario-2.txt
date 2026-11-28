@@ -1,0 +1,265 @@
+Setup
+Opponent chose tails for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Kadabra, Buddy-Buddy Poffin, Alakazam, Basic Psychic Energy, Hilda, Poké Pad, Basic Psychic Energy
+Player took a mulligan.
+- Cards revealed from Mulligan 1
+   • Kadabra, Buddy-Buddy Poffin, Alakazam, Basic Psychic Energy, Hilda, Poké Pad, Basic Psychic Energy
+Player took 2 mulligans.
+- Cards revealed from Mulligan 2
+   • Nighttime Mine, Basic Psychic Energy, Night Stretcher, Hilda, Battle Cage, Kadabra, Enriching Energy
+Opponent drew 2 more cards because Player took at least 1 mulligan.
+- Opponent drew 2 cards.
+Opponent played Riolu to the Active Spot.
+Opponent played Riolu to the Bench.
+Player played Abra to the Active Spot.
+
+Player's Turn
+Player drew Abra.
+Player played Abra to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent attached Basic Fighting Energy to Riolu in the Active Spot.
+Opponent played Poké Pad.
+- Opponent drew Riolu.
+- Opponent shuffled their deck.
+Opponent played Riolu to the Bench.
+Opponent played Premium Power Pro.
+Opponent's Riolu used Accelerating Stab on Player’s Abra for 30 damage. Player's Abra took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • (Item) Premium Power Pro: 30 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 30 damage
+
+
+Player's Turn
+Player drew Strange Timepiece.
+Player evolved Abra to Kadabra in the Active Spot.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Kadabra, Telepathic Psychic Energy
+Player attached Telepathic Psychic Energy to Kadabra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Flutter Mane
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dunsparce, Buddy-Buddy Poffin
+Player played Buddy-Buddy Poffin.
+- Player drew Dunsparce and played it to the Bench.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player's Kadabra used Super Psy Bolt on Opponent’s Riolu for 60 damage. Opponent's Riolu took 30 more damage because of Psychic Weakness.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • Weakness to Psychic: 30 damage
+   • Total damage: 60 damage
+
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Riolu to Mega Lucario ex in the Active Spot.
+Opponent attached Air Balloon to Mega Lucario ex in the Active Spot.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Kadabra for 100 damage. Player's Kadabra took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 130 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 100 damage
+
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Lillie's Pearl.
+Player played Night Stretcher.
+- Player moved Player's Kadabra to their hand.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Poké Pad, Telepathic Psychic Energy
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Gwynn, Wondrous Patch, Special Red Card
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player attached Telepathic Psychic Energy to Kadabra in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player shuffled their deck.
+Player played Boss's Orders.
+- Opponent's Riolu was switched with Opponent's Mega Lucario ex to become the Active Pokémon.
+Opponent's Riolu is now in the Active Spot.
+Player's Kadabra used Super Psy Bolt on Opponent’s Riolu for 60 damage. Opponent's Riolu took 30 more damage because of Psychic Weakness.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • Weakness to Psychic: 30 damage
+   • Total damage: 60 damage
+
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Fighting Gong.
+- Opponent drew Basic Fighting Energy.
+- Opponent shuffled their deck.
+Opponent played Switch.
+- Opponent's Mega Lucario ex was switched with Opponent's Riolu to become the Active Pokémon.
+Opponent's Mega Lucario ex is now in the Active Spot.
+Opponent attached Basic Fighting Energy to Mega Lucario ex in the Active Spot.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Kadabra for 100 damage. Player's Kadabra took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 130 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 100 damage
+
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Meowth ex to the Bench.
+Opponent's Meowth ex used Last-Ditch Catch.
+- Opponent drew Boss's Orders.
+- Opponent shuffled their deck.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Kadabra for 100 damage. Player's Kadabra took -30 less damage because of Fighting Resistance.
+- Damage breakdown:
+   • Base damage: 130 damage
+   • Resistance to Fighting: -30 damage
+   • Total damage: 100 damage
+
+Player's Kadabra was Knocked Out!
+Abra was discarded from Player's Kadabra.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Buddy-Buddy Poffin.
+Player played Buddy-Buddy Poffin.
+- Player drew Dunsparce and played it to the Bench.
+- Player shuffled their deck.
+Player played Special Red Card.
+- Opponent shuffled their hand.
+- Opponent put 7 cards on the bottom of their deck.
+- Opponent drew 3 cards.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fighting Energy to Riolu on the Bench.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Dunsparce for 260 damage. Player's Dunsparce took 130 more damage because of Fighting Weakness.
+- Damage breakdown:
+   • Base damage: 130 damage
+   • Weakness to Fighting: 130 damage
+   • Total damage: 260 damage
+
+Player's Dunsparce was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Enriching Energy.
+Player attached Enriching Energy to Dunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Dawn, Battle Cage, Night Stretcher, Buddy-Buddy Poffin
+Player played Dawn.
+- Player drew 3 cards.
+   • Genesect, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player played Genesect to the Bench.
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Night Stretcher.
+- Player moved Player's Abra to their hand.
+Player played Abra to the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Telepathic Psychic Energy, Dawn, Morty's Conviction
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Flutter Mane is now in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Mega Lucario ex used Aura Jab on Player’s Flutter Mane for 130 damage.
+Player's Flutter Mane was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Abra is now in the Active Spot.
+
+Player's Turn
+Player drew Hilda.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Dawn, Enriching Energy, Hilda
+Player attached Telepathic Psychic Energy to Alakazam in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 32 damage counters on Player's Mega Lucario ex.
+Opponent's Mega Lucario ex was Knocked Out!
+- 4 cards were discarded from Opponent's Mega Lucario ex.
+   • Basic Fighting Energy, Basic Fighting Energy, Riolu, Air Balloon
+Player took 3 Prize cards.
+Lillie's Clefairy ex was added to Player's hand.
+Alakazam was added to Player's hand.
+Nighttime Mine was added to Player's hand.
+Opponent's Riolu is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Riolu to Mega Lucario ex in the Active Spot.
+Opponent played Boss's Orders.
+- Player's Genesect was switched with Player's Alakazam to become the Active Pokémon.
+Player's Genesect is now in the Active Spot.
+Opponent played Premium Power Pro.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Basic Fighting Energy to their hand.
+Opponent attached Basic Fighting Energy to Mega Lucario ex in the Active Spot.
+Opponent's Mega Lucario ex used Mega Brave on Player’s Genesect for 300 damage.
+- Damage breakdown:
+   • Base damage: 270 damage
+   • (Item) Premium Power Pro: 30 damage
+   • Total damage: 300 damage
+
+Player's Genesect was Knocked Out!
+Lillie's Pearl was discarded from Player's Genesect.
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

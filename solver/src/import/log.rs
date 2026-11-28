@@ -109,6 +109,15 @@ pub enum Event {
     Conceded {
         who: Player,
     },
+    /// "All Prize cards taken. Player wins." / "Opponent took all of their Prize cards.
+    /// Opponent wins." ("Opponent" there is Live's word, not a username).
+    Won {
+        who: Player,
+    },
+    /// "Player didn't take an action in time.": the turn ends.
+    TimedOut {
+        who: Player,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -137,23 +146,90 @@ pub struct Used {
 pub enum SubEvent {
     /// "- 7 drawn cards." (the list follows).
     Drawn,
-    /// "- Cards revealed from Mulligan 1".
-    MulliganReveal,
+    /// "- Cards revealed from Mulligan 1" (the mulligan's number).
+    MulliganReveal(u32),
     /// "- Player drew Psyduck." / "- Player drew 8 cards." (`card` or the list).
     Drew {
         who: Player,
         card: Option<String>,
         count: u32,
     },
+    /// "drew 2 cards and played them to the Bench." (the list follows), or "drew Abra and
+    /// played it to the Bench." (`card`).
     DrewToBench {
-        who: Player,
-        count: u32,
-    },
-    Discarded {
         who: Player,
         card: Option<String>,
         count: u32,
     },
+    /// From the hand, or (`from`: "- Lillie's Pearl was discarded from Player's Genesect.")
+    /// attached to that Pokémon of `who`'s.
+    Discarded {
+        who: Player,
+        card: Option<String>,
+        count: u32,
+        from: Option<String>,
+    },
+    /// "- Player attached Basic Psychic Energy to Abra on the Bench." (an effect's attach).
+    Attached {
+        who: Player,
+        card: String,
+        onto: String,
+        spot: Spot,
+    },
+    /// "- Player evolved Abra to Alakazam on the Bench." (Rare Candy).
+    Evolved {
+        who: Player,
+        from: String,
+        to: String,
+        spot: Spot,
+    },
+    /// "- Player devolved Player's Alakazam to Abra in the Active Spot."
+    Devolved {
+        owner: Player,
+        from: String,
+        to: String,
+    },
+    /// "- Player put 22 damage counters on Player's Mega Rayquaza ex." Live names the
+    /// effect's player as the owner even when the Pokémon is the other player's.
+    PutCounters {
+        who: Player,
+        count: u32,
+        owner: Player,
+        pokemon: String,
+    },
+    /// "- Opponent moved 3 damage counters from Opponent's Dragapult ex to Opponent's
+    /// Alakazam." (the same naming).
+    MovedCounters {
+        who: Player,
+        count: u32,
+        from: String,
+        to: String,
+    },
+    /// "- Player's Kadabra took 100 damage." (an attack's damage to a Pokémon it names).
+    TookDamage {
+        owner: Player,
+        pokemon: String,
+        amount: u32,
+    },
+    /// "- Player flipped a coin and it landed on heads." / "flipped 2 coins, and 1 landed on
+    /// heads."
+    Coins {
+        flips: u32,
+        heads: u32,
+    },
+    /// "- Opponent shuffled their hand." (Special Red Card; the cards go to the bottom next).
+    ShuffledHand {
+        who: Player,
+    },
+    /// "- Opponent put 7 cards on the bottom of their deck." (the list may follow).
+    ToBottom {
+        who: Player,
+        count: u32,
+    },
+    /// A line that changes nothing on the table: "Damage to Abra was prevented.", "Effects of
+    /// Powerful Hand did not affect …", Ruler's Roar's "shuffled their cards." (a Live text
+    /// quirk: it names the other player).
+    Nothing,
     Shuffled {
         who: Player,
     },
@@ -411,6 +487,21 @@ impl Reader<'_> {
             let (who, rest) = self.who(&spaced, false)?;
             return rest.is_empty().then_some(Event::TurnStart { who });
         }
+        if let Some(before) = t.strip_suffix(" wins.")
+            && let Some((how, winner)) = before.rsplit_once(". ")
+        {
+            let spaced = format!("{winner} ");
+            let (who, rest) = self.who(&spaced, false)?;
+            rest.is_empty().then_some(())?;
+            // "Player conceded." / Live's own "You conceded." and "Opponent conceded."
+            if how.ends_with(" conceded") {
+                return Some(Event::Conceded { who: 1 - who });
+            }
+            if how.contains("Prize cards") {
+                return Some(Event::Won { who });
+            }
+            return None;
+        }
         if let Some((who, rest)) = self.who(t, false) {
             return self.player_sentence(who, rest);
         }
@@ -429,6 +520,7 @@ impl Reader<'_> {
             "decided to go second." => Event::GoFirst { who, first: false },
             "drew 7 cards for the opening hand." => Event::OpeningHand { who },
             "took a mulligan." => Event::Mulligan { who },
+            "didn't take an action in time." => Event::TimedOut { who },
             "ended their turn." => Event::EndTurn { who },
             "drew a card." => Event::Drew { who, card: None },
             _ => {
@@ -494,6 +586,12 @@ impl Reader<'_> {
                         card: r.strip_suffix(" to the Bench.")?.into(),
                     });
                 }
+                if let Some(r) = rest.strip_prefix("took ")
+                    && let Some(n) = r.strip_suffix(" mulligans.")
+                {
+                    number(n)?;
+                    return Some(Event::Mulligan { who });
+                }
                 if let Some(r) = rest.strip_prefix("took ") {
                     let r = r.strip_suffix('.')?;
                     return Some(Event::TookPrizes {
@@ -506,10 +604,6 @@ impl Reader<'_> {
                         who,
                         card: Some(r.strip_suffix('.')?.into()),
                     });
-                }
-                if let Some(r) = rest.strip_prefix("conceded. ") {
-                    let (_, w) = self.who(r, false)?;
-                    return (w == "wins.").then_some(Event::Conceded { who });
                 }
                 return None;
             }
@@ -613,8 +707,13 @@ impl Reader<'_> {
         if t == "Damage breakdown:" {
             return Some(SubEvent::DamageBreakdown);
         }
-        if t.starts_with("Cards revealed from Mulligan") {
-            return Some(SubEvent::MulliganReveal);
+        if let Some(n) = t.strip_prefix("Cards revealed from Mulligan ") {
+            return Some(SubEvent::MulliganReveal(number(n)?));
+        }
+        if (t.starts_with("Damage to ") && t.ends_with(" was prevented."))
+            || (t.starts_with("Effects of ") && t.contains(" did not affect "))
+        {
+            return Some(SubEvent::Nothing);
         }
         if let Some(r) = t.strip_suffix(" drawn cards.") {
             number(r)?;
@@ -637,6 +736,7 @@ impl Reader<'_> {
                     who: owner,
                     card: Some(n.into()),
                     count: 1,
+                    from: Some(pokemon),
                 },
             });
         }
@@ -666,6 +766,15 @@ impl Reader<'_> {
                     amount: number(amount.strip_suffix(" damage.")?)?,
                 });
             }
+            if let Some((pokemon, amount)) = rest.split_once(" took ")
+                && let Some(amount) = amount.strip_suffix(" damage.")
+            {
+                return Some(SubEvent::TookDamage {
+                    owner,
+                    pokemon: pokemon.into(),
+                    amount: number(amount)?,
+                });
+            }
             if let Some((pokemon, cond)) = rest.split_once(" is now ") {
                 return Some(SubEvent::Condition {
                     owner,
@@ -682,6 +791,92 @@ impl Reader<'_> {
         if rest == "shuffled their deck." {
             return Some(SubEvent::Shuffled { who });
         }
+        if rest == "shuffled their hand." {
+            return Some(SubEvent::ShuffledHand { who });
+        }
+        if rest == "shuffled their cards." {
+            return Some(SubEvent::Nothing);
+        }
+        if let Some(r) = rest.strip_prefix("flipped ") {
+            if let Some(h) = r.strip_prefix("a coin and it landed on ") {
+                let heads = match h {
+                    "heads." => 1,
+                    "tails." => 0,
+                    _ => return None,
+                };
+                return Some(SubEvent::Coins { flips: 1, heads });
+            }
+            let (n, h) = r.split_once(" coins, and ")?;
+            let (h, _) = h.split_once(" landed on heads.")?;
+            return Some(SubEvent::Coins {
+                flips: number(n)?,
+                heads: number(h)?,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("put ")
+            && let Some(r) = r.strip_suffix(" on the bottom of their deck.")
+        {
+            return Some(SubEvent::ToBottom {
+                who,
+                count: count_of(r, "card")?,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("put ")
+            && let Some((n, target)) = r.split_once(" damage counter")
+        {
+            let n = if n == "a" { 1 } else { number(n)? };
+            let target = target.trim_start_matches('s').strip_prefix(" on ")?;
+            let (owner, pokemon) = self.owned(target.strip_suffix('.')?)?;
+            return Some(SubEvent::PutCounters {
+                who,
+                count: n,
+                owner,
+                pokemon,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("moved ")
+            && let Some((n, r)) = r.split_once(" damage counter")
+        {
+            let n = if n == "a" { 1 } else { number(n)? };
+            let r = r.trim_start_matches('s').strip_prefix(" from ")?;
+            let (from, to) = r.strip_suffix('.')?.split_once(" to ")?;
+            return Some(SubEvent::MovedCounters {
+                who,
+                count: n,
+                from: self.owned(from)?.1,
+                to: self.owned(to)?.1,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("attached ") {
+            let (x, spot) = Self::spot(r)?;
+            let (card, onto) = x.split_once(" to ")?;
+            return Some(SubEvent::Attached {
+                who,
+                card: card.into(),
+                onto: onto.into(),
+                spot,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("evolved ") {
+            let (x, spot) = Self::spot(r)?;
+            let (from, to) = x.split_once(" to ")?;
+            return Some(SubEvent::Evolved {
+                who,
+                from: from.into(),
+                to: to.into(),
+                spot,
+            });
+        }
+        if let Some(r) = rest.strip_prefix("devolved ") {
+            let (x, _) = Self::spot(r)?;
+            let (from, to) = x.split_once(" to ")?;
+            let (owner, from) = self.owned(from)?;
+            return Some(SubEvent::Devolved {
+                owner,
+                from,
+                to: to.into(),
+            });
+        }
         if let Some(what) = rest.strip_prefix("chose ") {
             return Some(SubEvent::Chose {
                 who,
@@ -692,7 +887,15 @@ impl Reader<'_> {
             if let Some(n) = r.strip_suffix(" and played them to the Bench.") {
                 return Some(SubEvent::DrewToBench {
                     who,
+                    card: None,
                     count: count_of(n, "card")?,
+                });
+            }
+            if let Some(card) = r.strip_suffix(" and played it to the Bench.") {
+                return Some(SubEvent::DrewToBench {
+                    who,
+                    card: Some(card.into()),
+                    count: 1,
                 });
             }
             let r = r.strip_suffix('.')?;
@@ -716,11 +919,13 @@ impl Reader<'_> {
                     who,
                     card: None,
                     count,
+                    from: None,
                 },
                 None => SubEvent::Discarded {
                     who,
                     card: Some(r.into()),
                     count: 1,
+                    from: None,
                 },
             });
         }

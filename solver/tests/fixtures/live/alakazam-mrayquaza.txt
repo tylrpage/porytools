@@ -1,0 +1,184 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Nighttime Mine, Rare Candy, Boss's Orders, Poké Pad, Hilda, Kadabra, Lillie's Clefairy ex
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Lillie's Clefairy ex to the Active Spot.
+Opponent played Mega Rayquaza ex to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Dusk Ball.
+- Opponent shuffled their deck.
+Opponent attached Basic Lightning Energy to Mega Rayquaza ex in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Kadabra.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Telepathic Psychic Energy
+- Player shuffled their deck.
+Player attached Telepathic Psychic Energy to Lillie's Clefairy ex in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Abra
+- Player shuffled their deck.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Mega Rayquaza ex in the Active Spot.
+Opponent played Boss's Orders.
+- Player's Dunsparce was switched with Player's Lillie's Clefairy ex to become the Active Pokémon.
+Player's Dunsparce is now in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Battle Cage.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Dawn, Alakazam
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Buddy-Buddy Poffin, Buddy-Buddy Poffin, Boss's Orders
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Strange Timepiece, Telepathic Psychic Energy, Wondrous Patch
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Alakazam is now in the Active Spot.
+Player attached Telepathic Psychic Energy to Alakazam in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player drew Flutter Mane and played it to the Bench.
+- Player shuffled their deck.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Dunsparce, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 22 damage counters on Player's Mega Rayquaza ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Cyrano.
+- Opponent drew 3 cards.
+   • Latias ex, Mega Kangaskhan ex, Ethan's Ho-Oh ex
+- Opponent shuffled their deck.
+Opponent played Mega Kangaskhan ex to the Bench.
+Opponent played Latias ex to the Bench.
+Opponent played Ethan's Ho-Oh ex to the Bench.
+Opponent attached Basic Lightning Energy to Mega Rayquaza ex in the Active Spot.
+Opponent's Mega Rayquaza ex used Storm Emerald on Player’s Alakazam for 150 damage.
+- Damage breakdown:
+   • 3 attached Energy: 150 damage
+
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Night Stretcher.
+Player played Dunsparce to the Bench.
+Player played Night Stretcher.
+- Player moved Player's Abra to their hand.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Gwynn, Lillie's Pearl, Poké Pad
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Enriching Energy, Wondrous Patch, Night Stretcher
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Abra to the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Mist Energy, Telepathic Psychic Energy, Poké Pad
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player attached Telepathic Psychic Energy to Alakazam in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player shuffled their deck.
+Player played Buddy-Buddy Poffin.
+- Player drew Dunsparce and played it to the Bench.
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 28 damage counters on Player's Mega Rayquaza ex.
+Opponent's Mega Rayquaza ex was Knocked Out!
+- 3 cards were discarded from Opponent's Mega Rayquaza ex.
+   • Basic Lightning Energy, Basic Fire Energy, Basic Lightning Energy
+Player took 3 Prize cards.
+Abra was added to Player's hand.
+Basic Psychic Energy was added to Player's hand.
+Kadabra was added to Player's hand.
+Opponent's Ethan's Ho-Oh ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent retreated Ethan's Ho-Oh ex to the Bench.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Adventure Lantern.
+- Opponent drew 2 cards.
+   • Basic Fire Energy, Basic Lightning Energy
+- Opponent shuffled their deck.
+Opponent's Ethan's Ho-Oh ex used Golden Flame.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+Opponent played Ciphermaniac's Codebreaking.
+- Opponent shuffled their deck.
+Opponent attached Basic Lightning Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent attached Mega Rayquaza Cap to Mega Kangaskhan ex in the Active Spot.
+Opponent's Mega Kangaskhan ex used Delta Gift.
+- Opponent attached Basic Fire Energy to Mega Kangaskhan ex in the Active Spot.
+- Opponent shuffled their deck.
+
+Player's Turn
+Player drew Special Red Card.
+Player played Night Stretcher.
+- Player moved Player's Alakazam to their hand.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Kadabra, Sacred Ash
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player attached Basic Psychic Energy to Kadabra on the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 34 damage counters on Player's Mega Kangaskhan ex.
+Opponent's Mega Kangaskhan ex was Knocked Out!
+- 3 cards were discarded from Opponent's Mega Kangaskhan ex.
+   • Basic Lightning Energy, Basic Fire Energy, Mega Rayquaza Cap
+Player took 3 Prize cards.
+Rare Candy was added to Player's hand.
+Abra was added to Player's hand.
+Genesect was added to Player's hand.
+All Prize cards taken. Player wins.

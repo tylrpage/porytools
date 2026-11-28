@@ -1,0 +1,400 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Genesect, Buddy-Buddy Poffin, Sacred Ash, Poké Pad, Night Stretcher, Dawn, Strange Timepiece
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Genesect to the Active Spot.
+Opponent played Fezandipiti ex to the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Fezandipiti ex in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Gwynn.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Dunsparce, Dunsparce
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Abra, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Judge.
+- Opponent shuffled 6 cards into their deck.
+- Player shuffled 6 cards into their deck.
+   • Sacred Ash, Night Stretcher, Strange Timepiece, Gwynn, Kadabra, Alakazam
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Alakazam, Poké Pad, Dudunsparce, Telepathic Psychic Energy
+Opponent played Mega Kangaskhan ex to the Bench.
+Opponent retreated Fezandipiti ex to the Bench.
+- Basic Fire Energy was discarded from Opponent's Fezandipiti ex.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent attached Basic Lightning Energy to Mega Kangaskhan ex in the Active Spot.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Rare Candy.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Nighttime Mine, Basic Psychic Energy, Abra
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Abra to the Bench.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Telepathic Psychic Energy, Battle Cage, Abra
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Special Red Card, Lillie's Pearl, Night Stretcher
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player attached Lillie's Pearl to Genesect in the Active Spot.
+Player attached Basic Psychic Energy to Genesect in the Active Spot.
+Player played Abra to the Bench.
+Player retreated Genesect to the Bench.
+- Basic Psychic Energy was discarded from Player's Genesect.
+Player's Alakazam is now in the Active Spot.
+Player played Night Stretcher.
+- Player moved Player's Basic Psychic Energy to their hand.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Cyrano.
+- Opponent drew 3 cards.
+   • Talonflame ex, Latias ex, Ethan's Ho-Oh ex
+- Opponent shuffled their deck.
+Opponent played Ethan's Ho-Oh ex to the Bench.
+Opponent played Latias ex to the Bench.
+Opponent played Talonflame ex to the Bench.
+Opponent played Adventure Lantern.
+- Opponent drew 2 cards.
+   • Basic Fire Energy, Basic Lightning Energy
+- Opponent shuffled their deck.
+Opponent attached Basic Lightning Energy to Talonflame ex on the Bench.
+Opponent's Ethan's Ho-Oh ex used Golden Flame.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Poké Pad.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Dawn, Sacred Ash, Lillie's Pearl
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Dawn.
+- Player drew 3 cards.
+   • Abra, Kadabra, Alakazam
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Lillie's Clefairy ex, Alakazam
+Player attached Basic Psychic Energy to Alakazam in the Active Spot.
+Player's Alakazam used Powerful Hand.
+- Player put 20 damage counters on Player's Mega Kangaskhan ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent attached Basic Fire Energy to Talonflame ex on the Bench.
+Opponent played Talonflame ex to the Bench.
+Opponent retreated Mega Kangaskhan ex to the Bench.
+Opponent's Talonflame ex is now in the Active Spot.
+Opponent played Crispin.
+- Opponent drew Basic Fire Energy.
+- Opponent attached Basic Lightning Energy to Talonflame ex on the Bench.
+- Opponent shuffled their deck.
+Opponent's Talonflame ex used Talon Hunt on Player’s Alakazam for 150 damage.
+- Opponent drew 2 cards.
+- Opponent shuffled their deck.
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Gwynn, Kadabra, Kadabra
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Boss's Orders, Night Stretcher
+Player attached Telepathic Psychic Energy to Alakazam in the Active Spot.
+Telepathic Psychic Energy was activated.
+- Player shuffled their deck.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Kadabra on the Bench.
+Player played Boss's Orders.
+- Opponent's Latias ex was switched with Opponent's Talonflame ex to become the Active Pokémon.
+Opponent's Latias ex is now in the Active Spot.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Wondrous Patch, Enriching Energy
+Player's Alakazam used Powerful Hand.
+- Player put 24 damage counters on Player's Latias ex.
+Opponent's Latias ex was Knocked Out!
+Player took 2 Prize cards.
+Kadabra was added to Player's hand.
+Battle Cage was added to Player's hand.
+Opponent's Talonflame ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Tool Scrapper.
+- Lillie's Pearl was discarded from Player's Genesect.
+Opponent attached Hero's Cape to Talonflame ex in the Active Spot.
+Opponent attached Basic Fire Energy to Talonflame ex on the Bench.
+Opponent played Levincia to the Stadium spot.
+Opponent played Judge.
+- Opponent shuffled 4 cards into their deck.
+- Player shuffled 14 cards into their deck.
+   • Telepathic Psychic Energy, Nighttime Mine, Battle Cage, Special Red Card, Sacred Ash, Lillie's Pearl, Alakazam, Lillie's Clefairy ex, Gwynn, Night Stretcher, Wondrous Patch, Enriching Energy, Kadabra, Battle Cage
+- Opponent drew 4 cards.
+- Player drew 4 cards.
+   • Dawn, Mist Energy, Alakazam, Lillie's Pearl
+Opponent's Fezandipiti ex used Flip the Script.
+- Opponent drew 3 cards.
+Opponent's Talonflame ex used Talon Hunt on Player’s Alakazam for 150 damage.
+- Opponent drew 2 cards.
+- Opponent shuffled their deck.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Telepathic Psychic Energy.
+Player evolved Kadabra to Alakazam in the Active Spot.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Dunsparce, Battle Cage, Dunsparce
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player attached Telepathic Psychic Energy to Kadabra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew Lillie's Clefairy ex and played it to the Bench.
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player played Dunsparce to the Bench.
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 8 damage counters on Player's Talonflame ex.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Talonflame ex to the Bench.
+Opponent played Energy Switch.
+- Opponent attached Basic Lightning Energy to Talonflame ex on the Bench.
+Opponent's Talonflame ex used Talon Hunt on Player’s Alakazam for 150 damage.
+- Opponent drew 2 cards.
+- Opponent shuffled their deck.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Kadabra, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Kadabra is now in the Active Spot.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Boss's Orders, Special Red Card, Strange Timepiece
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player played Special Red Card.
+- Opponent shuffled their hand.
+- Opponent put 12 cards on the bottom of their deck.
+- Opponent drew 3 cards.
+Player played Boss's Orders.
+- Opponent's Fezandipiti ex was switched with Opponent's Talonflame ex to become the Active Pokémon.
+Opponent's Fezandipiti ex is now in the Active Spot.
+Player played Dunsparce to the Bench.
+Player played Wondrous Patch.
+- Player attached Basic Psychic Energy to Lillie's Clefairy ex on the Bench.
+Player attached Mist Energy to Lillie's Clefairy ex on the Bench.
+Player's Kadabra used Super Psy Bolt on Opponent’s Fezandipiti ex for 30 damage.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Fire Energy to Fezandipiti ex in the Active Spot.
+Opponent retreated Fezandipiti ex to the Bench.
+- Basic Fire Energy was discarded from Opponent's Fezandipiti ex.
+Opponent's Talonflame ex is now in the Active Spot.
+Opponent's Talonflame ex used Talon Hunt on Player’s Kadabra for 150 damage.
+- Opponent drew 2 cards.
+- Opponent shuffled their deck.
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Lillie's Clefairy ex is now in the Active Spot.
+
+Player's Turn
+Player drew Hilda.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Enriching Energy
+- Player shuffled their deck.
+Player attached Enriching Energy to Dunsparce on the Bench.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Battle Cage, Hilda, Night Stretcher, Sacred Ash
+Player played Sacred Ash.
+- Player shuffled 5 cards into their deck.
+   • Abra, Kadabra, Alakazam, Abra, Kadabra
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player played Night Stretcher.
+- Player moved Player's Alakazam to their hand.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Dunsparce, Abra, Basic Psychic Energy
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player played Abra to the Bench.
+Player played Dunsparce to the Bench.
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Talonflame ex for 200 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 9 Benched Pokémon: 180 damage
+   • Total damage: 200 damage
+
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Adventure Lantern.
+- Opponent drew 2 cards.
+   • Basic Fire Energy, Basic Lightning Energy
+- Opponent shuffled their deck.
+Opponent's Ethan's Ho-Oh ex used Golden Flame.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+- Opponent attached Basic Fire Energy to Ethan's Ho-Oh ex on the Bench.
+Opponent played Boss's Orders.
+- Player's Abra was switched with Player's Lillie's Clefairy ex to become the Active Pokémon.
+Player's Abra is now in the Active Spot.
+Opponent attached Basic Lightning Energy to Talonflame ex on the Bench.
+Opponent's Talonflame ex used Talon Hunt on Player’s Abra for 150 damage.
+- Opponent drew 2 cards.
+- Opponent shuffled their deck.
+Player's Abra was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Kadabra.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Enriching Energy
+- Player shuffled their deck.
+Player attached Enriching Energy to Dunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Dunsparce, Kadabra, Nighttime Mine, Abra
+Player played Dunsparce to the Bench.
+Player played Abra to the Bench.
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Nighttime Mine to the Stadium spot.
+- Opponent discarded Levincia.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Kadabra, Telepathic Psychic Energy, Poké Pad
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Lillie's Clefairy ex is now in the Active Spot.
+Player played Poké Pad.
+- Player drew Dudunsparce.
+- Player shuffled their deck.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Enriching Energy, Gwynn, Dudunsparce
+- Player shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Player's Lillie's Clefairy ex used Full Moon Rondo on Opponent’s Talonflame ex for 180 damage.
+- Damage breakdown:
+   • Base damage: 20 damage
+   • 8 Benched Pokémon: 160 damage
+   • Total damage: 180 damage
+
+Opponent's Talonflame ex was Knocked Out!
+- 3 cards were discarded from Opponent's Talonflame ex.
+   • Basic Lightning Energy, Basic Fire Energy, Hero's Cape
+Player took 2 Prize cards.
+Flutter Mane was added to Player's hand.
+Telepathic Psychic Energy was added to Player's hand.
+Opponent's Mega Kangaskhan ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Latias ex to the Bench.
+Opponent's Fezandipiti ex used Flip the Script.
+- Opponent drew 3 cards.
+Opponent's Mega Kangaskhan ex used Run Errand.
+- Opponent drew 2 cards.
+Opponent played Special Red Card.
+- Player shuffled their hand.
+- Player put 14 cards on the bottom of their deck.
+   • Enriching Energy, Kadabra, Kadabra, Battle Cage, Telepathic Psychic Energy, Kadabra, Gwynn, Battle Cage, Flutter Mane, Strange Timepiece, Telepathic Psychic Energy, Dudunsparce, Basic Psychic Energy, Alakazam
+- Player drew 3 cards.
+   • Hilda, Dudunsparce, Buddy-Buddy Poffin
+Opponent retreated Mega Kangaskhan ex to the Bench.
+Opponent's Talonflame ex is now in the Active Spot.
+Opponent played Boss's Orders.
+- Player's Abra was switched with Player's Lillie's Clefairy ex to become the Active Pokémon.
+Player's Abra is now in the Active Spot.
+Opponent's Talonflame ex used Talon Hunt on Player’s Abra for 150 damage.
+- Opponent drew 2 cards.
+- Opponent shuffled their deck.
+Player's Abra was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Opponent took all of their Prize cards. Opponent wins.

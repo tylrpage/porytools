@@ -1,0 +1,339 @@
+Setup
+Player chose tails for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Dunsparce, Hilda, Kadabra, Poké Pad, Special Red Card, Strange Timepiece, Enriching Energy
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Dunsparce to the Active Spot.
+Opponent played Gastly to the Active Spot.
+Opponent played Toxel to the Bench.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Tatsugiri, Gastly
+- Opponent shuffled their deck.
+Opponent attached Basic Darkness Energy to Gastly in the Active Spot.
+Opponent retreated Gastly to the Bench.
+- Basic Darkness Energy was discarded from Opponent's Gastly.
+Opponent's Tatsugiri is now in the Active Spot.
+Opponent's Tatsugiri used Attract Customers.
+- Opponent drew Xerosic's Machinations.
+- Opponent shuffled their deck.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Wondrous Patch.
+Player played Poké Pad.
+- Player drew Abra.
+- Player shuffled their deck.
+Player played Abra to the Bench.
+Player played Hilda.
+- Player drew 2 cards.
+   • Kadabra, Telepathic Psychic Energy
+- Player shuffled their deck.
+Player attached Telepathic Psychic Energy to Abra on the Bench.
+Telepathic Psychic Energy was activated.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Flutter Mane
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Tatsugiri used Attract Customers.
+- Opponent drew Lillie's Determination.
+- Opponent shuffled their deck.
+Opponent played Team Rocket's Petrel.
+- Opponent drew Rare Candy.
+- Opponent shuffled their deck.
+Opponent played Rare Candy.
+- Opponent evolved Gastly to Gengar ex on the Bench.
+Opponent played Gastly to the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Alakazam.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Poké Pad, Dudunsparce
+Player attached Enriching Energy to Dunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Telepathic Psychic Energy, Buddy-Buddy Poffin, Wondrous Patch, Night Stretcher
+Player evolved Dunsparce to Dudunsparce in the Active Spot.
+Player played Dudunsparce.
+- Player drew 3 cards.
+   • Buddy-Buddy Poffin, Sacred Ash, Dawn
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Flutter Mane is now in the Active Spot.
+Player played Buddy-Buddy Poffin.
+- Player drew 2 cards and played them to the Bench.
+   • Abra, Dunsparce
+- Player shuffled their deck.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Genesect, Battle Cage
+Player played Genesect to the Bench.
+Player played Dawn.
+- Player drew 3 cards.
+   • Abra, Dudunsparce, Alakazam
+- Player shuffled their deck.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Lillie's Determination.
+- Opponent shuffled 4 cards into their deck.
+- Opponent drew 8 cards.
+Opponent evolved Toxel to Toxtricity on the Bench.
+Opponent played Rare Candy.
+- Opponent evolved Gastly to Gengar ex on the Bench.
+Opponent played Ultra Ball.
+- Opponent discarded 2 cards.
+   • Buddy-Buddy Poffin, Buddy-Buddy Poffin
+- Opponent drew Pecharunt ex.
+- Opponent shuffled their deck.
+Opponent played Pecharunt ex to the Bench.
+Opponent's Toxtricity used Sinister Surge.
+- Opponent attached Basic Darkness Energy to Gengar ex on the Bench.
+- Opponent shuffled their deck.
+- Opponent put 2 damage counters on Opponent's Gengar ex.
+Opponent attached Basic Darkness Energy to Gengar ex on the Bench.
+Opponent's Pecharunt ex used Subjugating Chains.
+- Opponent's Gengar ex was switched with Opponent's Tatsugiri to become the Active Pokémon.
+- Opponent's Gengar ex is now Poisoned.
+Opponent's Gengar ex is now in the Active Spot.
+Opponent's Gengar ex used Chaotic Pain.
+- Opponent put 13 damage counters on Opponent's Kadabra.
+Player's Kadabra was Knocked Out!
+- 2 cards were discarded from Player's Kadabra.
+   • Telepathic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+
+Pokémon Checkup
+1 damage counter was placed on Opponent's Gengar ex for the Special Condition Poisoned.
+
+Player's Turn
+Player drew Dawn.
+Player played Battle Cage to the Stadium spot.
+Player evolved Dunsparce to Dudunsparce on the Bench.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Alakazam, Poké Pad, Rare Candy
+Player played Abra to the Bench.
+Player played Poké Pad.
+- Player drew Dunsparce.
+- Player shuffled their deck.
+Player played Rare Candy.
+- Player evolved Abra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Boss's Orders, Rare Candy, Nighttime Mine
+Player played Boss's Orders.
+- Opponent's Pecharunt ex was switched with Opponent's Gengar ex to become the Active Pokémon.
+Opponent's Pecharunt ex is now in the Active Spot.
+Player attached Telepathic Psychic Energy to Alakazam on the Bench.
+Player played Night Stretcher.
+- Player moved Player's Kadabra to their hand.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Darkness Energy to Gengar ex on the Bench.
+Opponent played Lillie's Determination.
+- Opponent shuffled a card into their deck.
+- Opponent drew 6 cards.
+Opponent's Toxtricity used Sinister Surge.
+- Opponent attached Basic Darkness Energy to Gengar ex on the Bench.
+- Opponent shuffled their deck.
+- Opponent put 2 damage counters on Opponent's Gengar ex.
+Opponent attached Air Balloon to Pecharunt ex in the Active Spot.
+Opponent retreated Pecharunt ex to the Bench.
+Opponent's Gengar ex is now in the Active Spot.
+Opponent's Gengar ex used Chaotic Pain.
+Battle Cage was activated.
+- Damage to Genesect was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+Battle Cage was activated.
+- Damage to Abra was prevented.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+
+Player's Turn
+Player drew Night Stretcher.
+Player evolved Abra to Kadabra on the Bench.
+Player's Kadabra used Psychic Draw.
+- Player drew 2 cards.
+   • Hilda, Telepathic Psychic Energy
+Player attached Telepathic Psychic Energy to Flutter Mane in the Active Spot.
+Player retreated Flutter Mane to the Bench.
+- Telepathic Psychic Energy was discarded from Player's Flutter Mane.
+Player's Alakazam is now in the Active Spot.
+Player played Hilda.
+- Player drew 2 cards.
+   • Dudunsparce, Basic Psychic Energy
+- Player shuffled their deck.
+Player's Alakazam used Powerful Hand.
+- Player put 30 damage counters on Player's Gengar ex.
+Opponent's Gengar ex was Knocked Out!
+- 3 cards were discarded from Opponent's Gengar ex.
+   • Basic Darkness Energy, Basic Darkness Energy, Gastly
+Player took 2 Prize cards.
+Buddy-Buddy Poffin was added to Player's hand.
+Kadabra was added to Player's hand.
+Opponent's Tatsugiri is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Darkness Energy to Pecharunt ex on the Bench.
+Opponent's Toxtricity used Sinister Surge.
+- Opponent attached Basic Darkness Energy to Pecharunt ex on the Bench.
+- Opponent shuffled their deck.
+- Opponent put 2 damage counters on Opponent's Pecharunt ex.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Gengar ex to their hand.
+Opponent played Lillie's Determination.
+- Opponent shuffled 4 cards into their deck.
+- Opponent drew 6 cards.
+Opponent played Rare Candy.
+- Opponent evolved Gastly to Mega Gengar ex on the Bench.
+Opponent's Pecharunt ex used Subjugating Chains.
+- Opponent's Gengar ex was switched with Opponent's Tatsugiri to become the Active Pokémon.
+- Opponent's Gengar ex is now Poisoned.
+Opponent's Gengar ex is now in the Active Spot.
+Opponent's Gengar ex used Chaotic Pain.
+- Opponent put 13 damage counters on Opponent's Alakazam.
+Battle Cage was activated.
+- Damage to Genesect was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+Battle Cage was activated.
+- Damage to Kadabra was prevented.
+Battle Cage was activated.
+- Damage to Flutter Mane was prevented.
+
+Pokémon Checkup
+1 damage counter was placed on Opponent's Gengar ex for the Special Condition Poisoned.
+
+Player's Turn
+Player drew Lillie's Pearl.
+Player attached Lillie's Pearl to Genesect on the Bench.
+Player evolved Kadabra to Alakazam on the Bench.
+Player's Alakazam used Psychic Draw.
+- Player drew 3 cards.
+   • Dawn, Poké Pad, Battle Cage
+Player attached Basic Psychic Energy to Alakazam on the Bench.
+Player's Alakazam used Powerful Hand.
+- Player put 36 damage counters on Player's Gengar ex.
+Opponent's Gengar ex was Knocked Out!
+- 3 cards were discarded from Opponent's Gengar ex.
+   • Basic Darkness Energy, Basic Darkness Energy, Gastly
+Player took 2 Prize cards.
+Basic Psychic Energy was added to Player's hand.
+Telepathic Psychic Energy was added to Player's hand.
+Opponent's Pecharunt ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Xerosic's Machinations.
+- Player discarded 17 cards.
+   • Dawn, Buddy-Buddy Poffin, Sacred Ash, Rare Candy, Wondrous Patch, Wondrous Patch, Night Stretcher, Poké Pad, Poké Pad, Battle Cage, Special Red Card, Nighttime Mine, Telepathic Psychic Energy, Basic Psychic Energy, Strange Timepiece, Kadabra, Dunsparce
+Opponent's Toxtricity used Sinister Surge.
+- Opponent attached Basic Darkness Energy to Mega Gengar ex on the Bench.
+- Opponent shuffled their deck.
+- Opponent put 2 damage counters on Opponent's Mega Gengar ex.
+Opponent played Night Stretcher.
+- Opponent moved Opponent's Basic Darkness Energy to their hand.
+Opponent played Munkidori to the Bench.
+Opponent attached Basic Darkness Energy to Munkidori on the Bench.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 2 damage counters from Opponent's Pecharunt ex to Opponent's Alakazam.
+Opponent took a Prize card.
+Player's Alakazam was Knocked Out!
+- 3 cards were discarded from Player's Alakazam.
+   • Telepathic Psychic Energy, Kadabra, Abra
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+A card was added to Opponent's hand.
+Battle Cage was activated.
+- Damage to Alakazam was prevented.
+Battle Cage was activated.
+- Damage to Dudunsparce was prevented.
+Battle Cage was activated.
+- Damage to Genesect was prevented.
+Battle Cage was activated.
+- Damage to Flutter Mane was prevented.
+Player's Alakazam is now in the Active Spot.
+Opponent played Team Rocket's Watchtower to the Stadium spot.
+- Player discarded Battle Cage.
+Opponent's Pecharunt ex used Irritated Outburst on Player’s Alakazam for 480 damage. Player's Alakazam took 240 more damage because of Darkness Weakness.
+- Damage breakdown:
+   • 4 Prize cards: 240 damage
+   • Weakness to Darkness: 240 damage
+
+Player's Alakazam was Knocked Out!
+- 2 cards were discarded from Player's Alakazam.
+   • Basic Psychic Energy, Abra
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dudunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Enriching Energy.
+Player attached Enriching Energy to Dudunsparce in the Active Spot.
+Enriching Energy was activated.
+- Player drew 4 cards.
+   • Nighttime Mine, Lillie's Pearl, Dawn, Mist Energy
+Player played Buddy-Buddy Poffin.
+- Player drew Dunsparce and played it to the Bench.
+- Player shuffled their deck.
+Player played Nighttime Mine to the Stadium spot.
+- Opponent discarded Team Rocket's Watchtower.
+Player's Dudunsparce used Run Away Draw.
+- Player drew 3 cards.
+   • Hilda, Boss's Orders, Gwynn
+- Player shuffled 3 cards into their deck.
+   • Dudunsparce, Enriching Energy, Dunsparce
+Player's Flutter Mane is now in the Active Spot.
+Player played Dawn.
+- Player drew 2 cards.
+   • Dunsparce, Dudunsparce
+- Player shuffled their deck.
+Player played Dunsparce to the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Toxtricity used Sinister Surge.
+- Opponent attached Basic Darkness Energy to Mega Gengar ex on the Bench.
+- Opponent shuffled their deck.
+- Opponent put 2 damage counters on Opponent's Mega Gengar ex.
+Opponent's Munkidori used Adrena-Brain.
+- Opponent moved 3 damage counters from Opponent's Mega Gengar ex to Opponent's Alakazam.
+Opponent retreated Pecharunt ex to the Bench.
+Opponent's Mega Gengar ex is now in the Active Spot.
+Opponent's Mega Gengar ex used Void Gale on Player’s Flutter Mane for 230 damage.
+- Opponent attached Basic Darkness Energy to Toxtricity on the Bench.
+Player's Flutter Mane was Knocked Out!
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Dunsparce is now in the Active Spot.
+
+Player's Turn
+Player drew Lillie's Clefairy ex.
+You conceded. Opponent wins.
