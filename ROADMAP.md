@@ -249,6 +249,7 @@ coverage) and M6 (proper solver).
 - ☐ [15: Vanilla and template generator](docs/tickets/m4/15-vanilla-template-generator.md) — blocked by 03, 05
 - ☐ [16: Unsupported cards and the support and review status on the site](docs/tickets/m4/16-unsupported-and-status.md) — blocked by 05
 - ☐ [17: Card authoring skill](docs/tickets/m4/17-card-authoring-skill.md) — blocked by 06–15
+- ☐ [18: Searching the deck with unknown prizes](docs/tickets/m4/18-search-unknown-prizes.md) — blocked by 05 (added 2026-11-28 with the owner)
 
 ## M5 — Explore ☐
 Play on from any point of a record with only legal commands.
