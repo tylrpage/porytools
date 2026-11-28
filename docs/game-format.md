@@ -298,7 +298,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | KOs during a turn, and how | `knockOut` and the action before it | Fezandipiti ex Flip the Script (KO during opponent's last turn); "Knocked Out by damage from an attack" |
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) |
 | Paralysis ends | When Paralyzed was added | Checkup: recovers after its owner's next turn |
-| Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, playing Basics to the Bench (M4 03); later Area Zero Underdepths |
+| Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, playing Basics to the Bench (M4 03), Buddy-Buddy Poffin (M4 06); later Area Zero Underdepths |
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05) | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
 | Rule Box (`Card::rule_box`, card data) | The card's tags (ex, Mega ex) | Poké Pad's filter (M4 05), Prize cards given up |

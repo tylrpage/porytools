@@ -63,7 +63,9 @@ pub use dsl::Script;
 
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
+    asc::buddy_buddy_poffin::def,
     set_30c::poke_pad::def,
+    set_30c::switch::def,
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
 ];

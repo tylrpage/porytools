@@ -129,6 +129,47 @@ mod tests {
         assert_checks(&s);
     }
 
+    #[test]
+    fn with_no_other_card_in_hand_it_still_shuffles_the_deck_then_draws() {
+        // Active Makuhita, 5 Benched Basics, the draw for turn attached: only Lillie's is left.
+        let hand = [
+            MAKUHITA,
+            MAKUHITA,
+            RIOLU,
+            RIOLU,
+            RIOLU,
+            RIOLU,
+            LILLIES_DETERMINATION,
+        ];
+        let mut s = your_turn_1_going_second(deck(), &hand, 5, &PRIZES, FIGHTING);
+        let active = s.state().players[0].active.as_ref().unwrap().stack[0];
+        let energy = in_hand(&s, FIGHTING)[0];
+        s.submit(Command::AttachEnergy {
+            card: energy,
+            onto: active,
+        })
+        .unwrap();
+        let lillie = in_hand(&s, LILLIES_DETERMINATION)[0];
+        assert_eq!(s.state().players[0].hand, vec![lillie]);
+        s.submit(Command::PlayCard { card: lillie }).unwrap();
+
+        assert_eq!(draw_chance(&s), (8, 46));
+        s.roll().unwrap();
+        let changes = last_changes(&s);
+        assert_eq!(
+            changes[..2],
+            [
+                ChangeKind::Move {
+                    cards: vec![lillie],
+                    to: to(Zone::Pending)
+                },
+                ChangeKind::Shuffle { player: 0 },
+            ]
+        );
+        assert!(matches!(&changes[2], ChangeKind::Draw { player: 0, cards } if cards.len() == 8));
+        assert_checks(&s);
+    }
+
     fn verdict(s: &Session, card: Id) -> Option<Result<(), Reason>> {
         s.legal_commands()
             .into_iter()

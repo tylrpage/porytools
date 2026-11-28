@@ -82,6 +82,24 @@ mod tests {
     }
 
     #[test]
+    fn with_an_empty_deck_it_cannot_be_played() {
+        // Owner ruling (2026-11-28, provisional): unlike a deck with no Pokémon left, an empty
+        // deck is public. 14 cards: 7 in hand, 6 prizes and the draw for turn.
+        let deck: Contents = vec![(MAKUHITA.into(), 1), (POKE_PAD.into(), 1), (FIGHTING.into(), 12)];
+        let hand = [
+            MAKUHITA, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+        ];
+        let mut s = your_turn_1(deck, &hand, 0, &PRIZES, FIGHTING);
+        assert_eq!(s.state().players[0].deck.size(), 0);
+        let pad = in_hand(&s, POKE_PAD)[0];
+        let command = Command::PlayCard { card: pad };
+        let verdict = s.legal_commands().into_iter().find(|(c, _)| *c == command);
+        assert_eq!(verdict, Some((command.clone(), Err(Reason::WouldHaveNoEffect))));
+        assert_eq!(s.submit(command), Err(Reason::WouldHaveNoEffect));
+        assert_checks(&s);
+    }
+
+    #[test]
     fn with_no_pokemon_without_a_rule_box_left_in_the_deck_it_is_played_finds_nothing_and_shuffles() {
         // Your only Pokémon without a Rule Box is your Active; no player can see that the
         // deck has none, so Poké Pad can still be played.

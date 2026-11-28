@@ -54,6 +54,28 @@ mod tests {
     }
 
     #[test]
+    fn with_an_empty_deck_it_cannot_be_played() {
+        // Owner ruling (2026-11-28, provisional): an empty deck is public, so a search of it
+        // would do nothing. 14 cards: 7 in hand, 6 prizes and the draw for turn.
+        let deck: Contents = vec![
+            (MAKUHITA.into(), 1),
+            (ULTRA_BALL.into(), 1),
+            (FIGHTING.into(), 12),
+        ];
+        let hand = [
+            MAKUHITA, ULTRA_BALL, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+        ];
+        let mut s = your_turn_1(deck, &hand, 0, &PRIZES, FIGHTING);
+        assert_eq!(s.state().players[0].deck.size(), 0);
+        let ball = in_hand(&s, ULTRA_BALL)[0];
+        let command = Command::PlayCard { card: ball };
+        let verdict = s.legal_commands().into_iter().find(|(c, _)| *c == command);
+        assert_eq!(verdict, Some((command.clone(), Err(Reason::WouldHaveNoEffect))));
+        assert_eq!(s.submit(command), Err(Reason::WouldHaveNoEffect));
+        assert_checks(&s);
+    }
+
+    #[test]
     fn discards_the_2_chosen_cards_then_reveals_the_chosen_pokemon_into_the_hand_and_shuffles() {
         let hand = [
             MAKUHITA, HARIYAMA, RIOLU, FIGHTING, FIGHTING, ULTRA_BALL, HARIYAMA,

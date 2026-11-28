@@ -6,7 +6,7 @@
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
 pub use crate::engine::{Condition, Count, Effect, Filter, Property};
-pub use crate::game::action::Zone::{Deck, Hand};
+pub use crate::game::action::Zone::{Bench, Deck, Hand};
 
 use crate::game::action::Zone;
 
@@ -88,6 +88,11 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
     }
 }
 
+/// "Switch your Active Pokémon with 1 of your Benched Pokémon": the player chooses which.
+pub fn switch_active() -> Effect {
+    Effect::SwitchActive
+}
+
 pub fn shuffle_deck() -> Effect {
     Effect::ShuffleDeck
 }
@@ -136,7 +141,19 @@ pub fn pokemon() -> Filter {
     }
 }
 
+pub fn basic_pokemon() -> Filter {
+    Filter {
+        all: vec![Property::Pokemon, Property::Basic],
+    }
+}
+
 impl Filter {
+    /// "with 70 HP or less": the printed HP.
+    pub fn hp_at_most(mut self, hp: u32) -> Filter {
+        self.all.push(Property::HpAtMost(hp));
+        self
+    }
+
     /// "that doesn't have a Rule Box" (Pokémon ex, …).
     pub fn without_rule_box(mut self) -> Filter {
         self.all.push(Property::NoRuleBox);

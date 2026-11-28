@@ -184,6 +184,8 @@ pub enum ChoiceKind {
     Discard,
     /// Which of the cards a search found to take: one option per copy, by print.
     Search,
+    /// Which of the player's Benched Pokémon (by its bottom card), e.g. to switch in.
+    Benched,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -306,6 +308,9 @@ pub enum Reason {
     /// The card's text sets a condition for playing it that isn't met (Ultra Ball's 2 other
     /// cards to discard).
     ConditionNotMet,
+    /// What both players can see shows the card's effect would do nothing (Buddy-Buddy
+    /// Poffin with a full Bench, Switch with no Benched Pokémon, a search of an empty deck).
+    WouldHaveNoEffect,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

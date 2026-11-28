@@ -152,7 +152,8 @@ worked out from the history like the setup:
     `playCard` action: the card moves to pending, its script's costs and then its steps run
     (pausing at choices and chance), and it moves to the discard pile. Offered for each
     Trainer in the hand (`NotInHand`, `NotATrainer`, `CardUnsupported` without a card file
-    until ticket 16, `ConditionNotMet` when a cost can't be paid). A Supporter also gets
+    until ticket 16, `ConditionNotMet` when a cost can't be paid, `WouldHaveNoEffect` when
+    what both players see shows it would do nothing, below). A Supporter also gets
     `FirstTurnGoingFirst` on global turn 1 and `SupporterAlreadyPlayed` from the
     `supporter_played_this_turn` query (M4 07). Tools and Stadiums come with their tickets.
   - `EndTurn`.
@@ -268,7 +269,9 @@ What only hidden cards could tell never stops a card: Poké Pad can be played wi
 Pokémon left in the deck, because no player can see that from the table. So the check
 reads only public information, never the deck's contents or the prizes; each rejection has
 its reason (`ConditionNotMet`, from a card's `only_if` cost, M4 05; `WouldHaveNoEffect`,
-ticket 06). Live has an event for an action that
+M4 06, when every step of the card's effect would do nothing: a search of an empty deck or
+onto a full Bench, a switch with an empty Bench; the shuffle that follows a search isn't
+an effect of its own). Live has an event for an action that
 "fizzled".
 
 An empty deck is public (both players see its count), so a card whose effect searches or
@@ -302,14 +305,22 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   **cost**: the card's text makes it a condition of playing the card, so the check fails
   with `ConditionNotMet` when it can't be paid, and doing it is part of playing the card.
 - Steps so far: `discard(Hand, n)` (a `Discard` choice of exactly n other cards; no choice
-  when the hand holds exactly n), `search(Deck, filter, up_to(n), Hand)` with `.reveal()`
-  ("reveal it": `fromDeck` with `seen: all`), and `shuffle_deck()`. M4 07 adds
-  `shuffle_hand_into_deck()` (`toDeck` of the hand, without the pending card, then
-  `shuffle`) and `draw(n)` (a chance, rolled or called; as many as the deck has, if fewer),
-  with `.instead(m, condition)` for "draw m cards instead" when the condition holds as the
-  draw happens (`prizes_remaining(6)`: exactly 6 Prize cards left).
+  when the hand holds exactly n), `search(Deck, filter, up_to(n), Hand | Bench)` with
+  `.reveal()` ("reveal it": `fromDeck` with `seen: all`; onto the Bench needs none, it's
+  public), `shuffle_deck()`, and `switch_active()` (M4 06: a `Benched` choice of 1 Benched
+  Pokémon, none when there's only one; one `switch`, and the fold clears the old Active's
+  Special Conditions; it isn't the turn's retreat). M4 07 adds `shuffle_hand_into_deck()`
+  (`toDeck` of the hand, without the pending card, then `shuffle`; with an empty hand just
+  the `shuffle`) and `draw(n)` (a chance, rolled or called; as many as the deck has, if
+  fewer), with `.instead(m, condition)` for "draw m cards instead" when the condition holds
+  as the draw happens (`prizes_remaining(6)`: exactly 6 Prize cards left). Lillie's
+  Determination would do nothing only with no other card in hand and an empty deck (owner,
+  2026-11-28).
 - A Supporter's card file says `supporter: …` instead of `item: …`.
-- Filters: `pokemon()`, `.without_rule_box()` (no Pokémon ex). Every property must hold.
+- Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
+  `.hp_at_most(n)` (printed HP). Every property must hold.
+- A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy
+  Poffin with 4 Benched Pokémon offers 1.
 - A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice
   among what it found, one option per copy, by print (`Pick::Print`: cards in the pool
   have no instance until they leave the deck). Finding nothing is always allowed: a search

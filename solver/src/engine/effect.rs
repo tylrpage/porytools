@@ -8,7 +8,7 @@
 use crate::card_data::{Card, Kind};
 use crate::cards::{self, CardEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, DeckPos, NewCard, Seen, Zone};
-use crate::game::queries::{prizes_remaining, supporter_played_this_turn};
+use crate::game::queries::{bench_limit, prizes_remaining, supporter_played_this_turn};
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards as cards_step};
@@ -23,7 +23,7 @@ pub enum Effect {
         count: u32,
     },
     /// The player looks through `from` (only the deck so far) for cards that pass `filter`
-    /// and puts the ones they choose into `to` (only the hand so far).
+    /// and puts the ones they choose into `to` (the hand, or the Bench up to its limit).
     Search {
         from: Zone,
         filter: Filter,
@@ -33,6 +33,8 @@ pub enum Effect {
         reveal: bool,
     },
     ShuffleDeck,
+    /// The player's Active switches with 1 of their Benched Pokémon, of their choice.
+    SwitchActive,
     /// The player's hand into their deck, then a shuffle.
     ShuffleHandIntoDeck,
     /// The player draws `count` cards, or the instead count while its condition holds (as
@@ -67,6 +69,10 @@ pub struct Filter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Property {
     Pokemon,
+    /// A Basic card's stage (with `Pokemon`: a Basic Pokémon).
+    Basic,
+    /// Printed HP at most this.
+    HpAtMost(u32),
     /// No Rule Box (Pokémon ex, Mega Evolution Pokémon ex).
     NoRuleBox,
 }
@@ -82,6 +88,8 @@ impl Filter {
     pub fn passes(&self, card: &Card) -> bool {
         self.all.iter().all(|p| match p {
             Property::Pokemon => card.kind == Kind::Pokemon,
+            Property::Basic => card.stage.as_deref() == Some("Basic"),
+            Property::HpAtMost(hp) => card.hp.is_some_and(|h| h <= *hp),
             Property::NoRuleBox => card.rule_box().is_none(),
         })
     }
@@ -122,7 +130,27 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
             return Err(Reason::ConditionNotMet);
         }
     }
+    if !script.steps.is_empty() && script.steps.iter().all(|e| does_nothing(s, player, card, e)) {
+        return Err(Reason::WouldHaveNoEffect);
+    }
     Ok(())
+}
+
+/// Whether what both players can see shows the step would do nothing (owner ruling,
+/// `docs/engine.md`, "Playing a card whose effect would do nothing"). Never reads the deck's
+/// contents or the prizes: a search of a deck that still has cards might find something.
+fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool {
+    let me = &s.state.players[player as usize];
+    match effect {
+        Effect::Discard { .. } => !can_pay(s, player, card, effect),
+        Effect::Search { to, .. } => me.deck.size() == 0 || room(s, player, *to) == 0,
+        // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
+        Effect::ShuffleDeck => true,
+        Effect::SwitchActive => me.active.is_none() || me.bench.is_empty(),
+        // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
+        Effect::ShuffleHandIntoDeck => me.hand.iter().all(|&id| id == card),
+        Effect::Draw { .. } => me.deck.size() == 0,
+    }
 }
 
 fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
@@ -201,6 +229,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 from: Zone::Deck,
                 filter,
                 count,
+                to,
                 ..
             } => {
                 let Some(pool) = s.state.players[player as usize].deck.contents.clone() else {
@@ -217,14 +246,15 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .filter(|(print, _)| s.cards.of_print(print).is_some_and(|c| filter.passes(c)))
                     .flat_map(|(print, n)| std::iter::repeat_n(Pick::Print(print.clone()), *n as usize))
                     .collect();
-                if found.is_empty() {
+                let max = count.max.min(found.len() as u32).min(room(s, player, to));
+                if max == 0 {
                     return Ok(None);
                 }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::Search,
-                    min: count.min.min(found.len() as u32),
-                    max: count.max.min(found.len() as u32),
+                    min: count.min.min(max),
+                    max,
                     options: found,
                 };
                 s.wait(step, Pause::Choice(choice))
@@ -232,6 +262,25 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::ShuffleDeck => {
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
+            }
+            Effect::SwitchActive => {
+                let bench: Vec<Id> = s.state.players[player as usize]
+                    .bench
+                    .iter()
+                    .map(|pk| pk.stack[0])
+                    .collect();
+                if let [only] = bench[..] {
+                    s.change(ChangeKind::Switch { player, bench: only })?;
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::Benched,
+                    options: bench.into_iter().map(Pick::Card).collect(),
+                    min: 1,
+                    max: 1,
+                };
+                s.wait(step, Pause::Choice(choice))
             }
             Effect::ShuffleHandIntoDeck => {
                 let hand = s.state.players[player as usize].hand.clone();
@@ -261,13 +310,24 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
     }
 }
 
+/// How many cards `to` can take: the free Bench spaces, or any number.
+fn room(s: &Session, player: Player, to: Zone) -> u32 {
+    match to {
+        Zone::Bench => {
+            let bench = s.state.players[player as usize].bench.len();
+            bench_limit(&s.state, player).saturating_sub(bench) as u32
+        }
+        _ => u32::MAX,
+    }
+}
+
 fn unsupported(effect: &Effect) -> &'static str {
     match effect {
         Effect::Discard { .. } => "a discard from anywhere but the hand",
         Effect::Search { .. } => "a search of anything but the deck",
-        Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
-            unreachable!("always supported")
-        }
+        Effect::ShuffleDeck => "shuffling the deck",
+        Effect::SwitchActive => "a switch with an empty Bench",
+        Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => unreachable!("always supported"),
     }
 }
 
@@ -302,8 +362,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 seen: reveal.then_some(Seen::All),
             })
         }
+        Effect::SwitchActive => {
+            let bench = card_pick(picks.into_iter().next().expect("min 1"));
+            s.change(ChangeKind::Switch { player, bench })
+        }
         Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
-            unreachable!("{effect:?} has no choice")
+            unreachable!("this step has no choice")
         }
     }
 }

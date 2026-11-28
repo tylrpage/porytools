@@ -3,7 +3,7 @@
 
 use crate::card_data::Cards;
 use crate::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
-use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, Loc, Note, Zone};
+use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
 use crate::game::record::{Contents, Node};
 use crate::game::{Id, Player, Print};
 
@@ -112,6 +112,24 @@ pub fn in_hand(s: &Session, print: &str) -> Vec<Id> {
 pub fn last_changes(s: &Session) -> Vec<ChangeKind> {
     let node = s.record().nodes.last().expect("a node");
     node.action.changes.iter().map(|c| c.kind.clone()).collect()
+}
+
+/// The session's record with `pokemon` given these Special Conditions in its last node (a
+/// stand-in for an attack that does it, until ticket 13), reopened there.
+pub fn with_conditions(s: &Session, pokemon: Id, conditions: &[ConditionKind]) -> Session<'static> {
+    let mut record = s.record().clone();
+    let last = record.nodes.len() - 1;
+    for &add in conditions {
+        record.nodes[last].action.changes.push(Change {
+            kind: ChangeKind::Condition {
+                pokemon,
+                add: Some(add),
+                remove: None,
+            },
+            note: Note::default(),
+        });
+    }
+    Session::at(cards(), record, Some(last), Some(1), 1).unwrap()
 }
 
 /// Fails unless the session's record folds with no consistency errors.
