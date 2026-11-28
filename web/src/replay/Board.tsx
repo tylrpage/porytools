@@ -52,6 +52,7 @@ function PlayerArea({ player, at }: { player: number; at: 'top' | 'bottom' }) {
   const p = v.state.players[player]
   return (
     <section className={`area ${at} side-${v.side(player)}`} aria-label={v.name(player)}>
+      <PlayerName player={player} />
       {at === 'top' && <HandStrip player={player} />}
       <div className="mat">
         <Prizes player={player} />
@@ -317,9 +318,8 @@ function useWheelScrollsSideways<T extends HTMLElement>() {
   return ref
 }
 
-/** The bottom player's hand: full-size cards in a row that scrolls sideways, its labels below
- *  (the player's own side, mirroring the top player's strip): the name in the corner and the
- *  count centred under the hand, which opens the list. */
+/** The bottom player's hand: full-size cards in a row that scrolls sideways. No label or
+ *  count, so the cards get the height (owner, round 7); each card opens its close-up. */
 function Hand({ player }: { player: number }) {
   const v = useViewer()
   const { db, state } = v
@@ -353,41 +353,23 @@ function Hand({ player }: { player: number }) {
           )
         })}
       </ul>
-      <span className="hand-label">
-        <PlayerName player={player} />
-        <button
-          type="button"
-          className="hand-count"
-          aria-label={`Hand: ${plural(hand.length, 'card')}. Show the list`}
-          onClick={() =>
-            v.show({
-              kind: 'list',
-              title: `Hand (${hand.length})`,
-              sections: [{ items: group(state, hand) }],
-            })
-          }
-        >
-          <HandCount count={hand.length} />
-        </button>
-      </span>
     </div>
   )
 }
 
+/** In the area's outer corner, over the board: it takes no height. Hidden from screen
+ *  readers, which already get the name as the area's label. */
 function PlayerName({ player }: { player: number }) {
   const v = useViewer()
-  return <span className={`player player-${v.side(player)}`}>{v.name(player)}</span>
-}
-
-function HandCount({ count }: { count: number }) {
   return (
-    <>
-      Hand <strong>{count}</strong>
-    </>
+    <span className={`player player-${v.side(player)} area-name`} aria-hidden="true">
+      {v.name(player)}
+    </span>
   )
 }
 
-/** The top player's hand: a thin strip of small cards (backs unless known) with a count. */
+/** The top player's hand: a thin strip of small cards (backs unless known); tapping it lists
+ *  them with the count. */
 function HandStrip({ player }: { player: number }) {
   const v = useViewer()
   const { db, state } = v
@@ -404,12 +386,6 @@ function HandStrip({ player }: { player: number }) {
         v.show({ kind: 'list', title: `Hand (${hand.length})`, sections: [{ items }] })
       }
     >
-      <span className="hand-label">
-        <PlayerName player={player} />
-        <span className="hand-count">
-          <HandCount count={hand.length} />
-        </span>
-      </span>
       <span className="strip-cards">
         {hand.map((id) => (
           <span key={id} className={cls('strip-card', touched(v, [id]) && 'hit')}>

@@ -99,8 +99,8 @@ describe('replay page', () => {
       within(opponent).getByRole('button', { name: /^Active: ASC 16.*changed by this action/ }),
     ).toBeInTheDocument()
 
-    // The hand count under the hand opens the list.
-    fireEvent.click(within(you).getByRole('button', { name: /^Hand: \d+ cards\. Show the list$/ }))
+    // The opponent's hand strip opens the list.
+    fireEvent.click(within(opponent).getByRole('button', { name: /^Hand: \d+ cards/ }))
     expect(screen.getByRole('dialog', { name: /^Hand \(\d+\)$/ })).toBeInTheDocument()
   })
 

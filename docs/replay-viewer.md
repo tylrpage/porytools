@@ -57,9 +57,8 @@ with none of Live's art, mat, badge shapes or colours.
 - **Hands:** the bottom player's hand is a row of full-size cards, centred, that scrolls
   sideways when it doesn't fit (like Limitless's tabletop); a vertical mouse wheel over it
   scrolls it too. The top player's hand is a thin centred strip of small backs; known cards
-  face up, still small. Each has a label line on the player's side of the hand (above the
-  top strip, below the bottom hand): the player's name in the corner and "Hand 7" centred
-  on the hand. The bottom player's "Hand 7" opens the list.
+  face up, still small; tapping it lists them. No hand label or count, so the cards get the
+  height; each player's name sits in their area's outer corner, over the board.
 - **Fixed size:** every row of the board has a fixed height in card sizes, so neither
   player's area changes size during the game (hands arriving, highlights, conditions) and
   the board never shifts while scrubbing. The areas share the spare height, split evenly

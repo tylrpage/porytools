@@ -99,10 +99,10 @@ with the reason.
 - **A vertical wheel over a row that scrolls sideways scrolls the row** (the hand), until it
   reaches the end; then the page scrolls as usual. A mouse has no sideways wheel, so
   otherwise the row can only be dragged by its scroll bar.
-- **Hand labels mirror each other from each player's view.** On the hand's outer side
-  (below the bottom hand, above the top strip): the player's name in that corner, the count
-  ("Hand 7") centred on the hand. The count is what you tap for the list. Same style for
-  both players, on a row the area already reserves.
+- **No label rows on the board; cards get the height.** The hands have no "Hand 7" label
+  (the cards show it; the top strip lists them on tap). Each player's name sits in their
+  area's outer corner (top left, bottom left), over the board so it takes no height. A label
+  that needs a row of its own costs every card on the board some size.
 - **Questions about the board are answered on the board.** One banner style at the very
   top (where the toolbar sits) for every question; when the answer is a card instance, its
   options are highlighted on the board, and anything else (a print, a prize) goes in a
@@ -126,8 +126,9 @@ with the reason.
   highlighted where it went (Ultra Ball's find in the hand, Poffin's on the Bench); only
   cards that can't be highlighted (put into a deck, looked at and put back) go in the
   caption's strip. Never the whole deck a search looked through.
-- **The caption sits on an opaque pill** over the meeting of the two areas, so it can
-  overlap the Active cards' edges and the areas stay one gap apart, giving cards the height.
+- **The caption sits on an opaque pill** over the meeting of the two areas. The middle line
+  gets just enough height (`--mid-h`) that the pill only grazes the Active cards' edges, not
+  their tops: the rest of the height goes to the cards.
 - **Question panels keep their actions at the top** (Report a problem, Back to your
   prizes), sticky, so they're in reach without scrolling past the options. The panel
   doesn't repeat the banner's question as a heading (it costs lines on a phone), only a
