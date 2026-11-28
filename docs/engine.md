@@ -258,5 +258,5 @@ The goal is every card supported; unsupported is the fallback, not a plan.
 
 Not in the Rust types yet; added with the code that first writes them:
 - `called` mark on a node whose chance outcome was named.
-- `cheat` action with free changes.
+- `cheat` action with free changes (M5, with the cheats toolbox).
 - The placeholder Pokémon's print ID.

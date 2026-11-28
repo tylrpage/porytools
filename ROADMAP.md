@@ -221,28 +221,29 @@ coverage) and M6 (proper solver).
   each card from a real log; real logs stay as the tests that check it. Unblocked
   (2026-11-28): Live writes its log from generic match actions, one line template per
   kind, not per card
-- ☐ **[owner + me]** `/to-tickets` for M4 once the cross-check session is done (the
-  log-text audit needn't block it): tracer-bullet tickets in `docs/tickets/m4/`, each with
-  its test seams; they replace the items below (first slice: setup through a first attack
-  with a vanilla Pokémon against the passive opponent, shown in the replay viewer)
-- ☐ Engine session: commands, generate-then-check with reasons, step queue as data,
-  choices, chance steps (random or called), check ladder, seeded randomness; writes record
-  actions that the fold applies
-- ☐ Queries (`queries.rs`, the spec's registry) over state + history, with card data
-- ☐ Rules layer 1: setup (coin flip, Basics, mulligans, extra draws, prizes)
-- ☐ Rules layer 2: your turn (draw, play Basics, Items, Supporter and Stadium once per
-  turn, going-first restrictions, attach once per turn, evolution timing, retreat once per
-  turn, Abilities), attack costs and the attack command
-- ☐ Passive opponent and the placeholder Pokémon
-- ☐ Card DSL (`solver/src/cards/<set>/`, `card!`): one-shot, activated and triggered effects
-  first; vanilla and template generator from `cards.json`
-- ☐ Unsupported behaviour per card kind; support and review status in the card data the
-  site gets
-- ☐ First cards: Basic Energy, Nest Ball, Ultra Ball, Buddy-Buddy Poffin, a draw
-  Supporter, Rare Candy, a few Basics and evolution lines, then the top of the meta ranking
-- ☐ Once the DSL settles: a project Claude Code skill (`.claude/skills/`) for card authoring
-  (DSL shape, per-card test, review rules, checklist)
-- ☐ Format: `called` mark, `cheat` action, the placeholder's print (Rust + TS types)
+- ☑ **[owner + me]** `/to-tickets` for M4 (2026-11-28): 17 tracer-bullet tickets in
+  `docs/tickets/m4/`, each with its test seams. Owner calls: setup stays one ticket; the
+  placeholder Pokémon is never Knocked Out; the passive opponent never mulligans (60
+  unknown cards, the placeholder outside them); engine output reaches the viewer as a
+  Sample; Nest Ball has rotated, so the first cards are below; Weakness, Resistance,
+  Special Conditions and Checkup move up from M6; `cheat` moves to M5
+- ☐ [01: Card data shared by the importer and the engine](docs/tickets/m4/01-shared-card-data.md) — blocked by none
+- ☐ [02: Setup against the passive opponent, as a replay Sample](docs/tickets/m4/02-setup-passive-opponent.md) — blocked by 01
+- ☐ [03: A first turn through a first attack with a vanilla Pokémon](docs/tickets/m4/03-first-attack.md) — blocked by 02
+- ☐ [04: Evolving and retreating](docs/tickets/m4/04-evolve-retreat.md) — blocked by 03
+- ☐ [05: Card DSL v0 with Ultra Ball and Poké Pad](docs/tickets/m4/05-card-dsl-ultra-ball-poke-pad.md) — blocked by 03
+- ☐ [06: Buddy-Buddy Poffin and Switch](docs/tickets/m4/06-poffin-switch.md) — blocked by 05
+- ☐ [07: Supporters with Lillie's Determination](docs/tickets/m4/07-supporters-lillies-determination.md) — blocked by 05
+- ☐ [08: Boss's Orders](docs/tickets/m4/08-boss-orders.md) — blocked by 07
+- ☐ [09: Rare Candy](docs/tickets/m4/09-rare-candy.md) — blocked by 04, 05
+- ☐ [10: Activated Abilities with Dudunsparce](docs/tickets/m4/10-abilities-dudunsparce.md) — blocked by 04, 05
+- ☐ [11: Triggered effects with Meowth ex](docs/tickets/m4/11-triggers-meowth-ex.md) — blocked by 05
+- ☐ [12: Weakness and Resistance](docs/tickets/m4/12-weakness-resistance.md) — blocked by 03
+- ☐ [13: Special Conditions from attacks](docs/tickets/m4/13-special-conditions.md) — blocked by 04, 05
+- ☐ [14: Pokémon Checkup](docs/tickets/m4/14-pokemon-checkup.md) — blocked by 13
+- ☐ [15: Vanilla and template generator](docs/tickets/m4/15-vanilla-template-generator.md) — blocked by 03, 05
+- ☐ [16: Unsupported cards and the support and review status on the site](docs/tickets/m4/16-unsupported-and-status.md) — blocked by 05
+- ☐ [17: Card authoring skill](docs/tickets/m4/17-card-authoring-skill.md) — blocked by 06–15
 
 ## M5 — Explore ☐
 Play on from any point of a record with only legal commands.
@@ -252,16 +253,17 @@ Play on from any point of a record with only legal commands.
 - ☐ Chance: random or called (draws, prizes, flips, reveals), with the called outcome's
   chance shown
 - ☐ Cheats toolbox (damage counters, cards to and from hands and zones, name an unknown
-  card); asterisk downstream
+  card); asterisk downstream; the format's `cheat` action (Rust + TS types), moved from M4
 - ☐ Test board for card review: card text, effect and its tests on a board; draft cards'
   "Not yet reviewed"
 - ☐ **[owner]** Review Explore; start reviewing draft cards in batches
 
 ## M6 — Full rules ☐
-- ☐ Rules layer 3: damage pipeline (base → attacker's effects → Weakness → Resistance →
-  defender's effects), Knock Outs, prizes (ex, Mega ex), promote
-- ☐ Rules layer 4: Pokémon Checkup, Special Conditions, win and lose (prizes, no Pokémon,
-  deck-out, Sudden Death)
+- ☐ Rules layer 3: damage pipeline modifiers (attacker's and defender's effects;
+  Weakness and Resistance are M4 ticket 12), Knock Outs (the check ladder), prizes (ex,
+  Mega ex), promote
+- ☐ Rules layer 4: Knock Outs from Checkup, win and lose (prizes, no Pokémon, deck-out,
+  Sudden Death); Special Conditions and Checkup are M4 tickets 13–14
 - ☐ Continuous and replacement effects in the DSL (Tools, Stadiums, prevention)
 - ☐ Explore both sides of a real record
 
