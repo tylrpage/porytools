@@ -168,7 +168,8 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   coin flips, Tool-granted attacks, a self-KO (Cursed Blast), a Tool's "+100 HP" in the KO
   check, prize wins. Still to come: unlogged changes (Recon Directive's bottom card), a
   known deck bottom (Special Red Card's cards go back to the pool for now: the fold can't
-  draw known bottom cards once the pool is empty), what can change a clue
+  draw known bottom cards once the pool is empty; see M7, "Known deck top and bottom"),
+  what can change a clue
 - ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, a Sample
   dropdown filling both) and a Game record zone (its samples), file open, detection; question banner
   (Back, count, Show board / Show question, Next/Finish, Start over); options panel in the
@@ -274,6 +275,14 @@ Play on from any point of a record with only legal commands.
   tables, dominance pruning, early exit (caches in the solver, not the engine)
 - ☐ Performance budget: typical deck T2 query in seconds in the browser across workers
 - ☐ Goals v1: in hand, Energy attached, in discard
+- ☐ Known deck top and bottom in analysis: odds and lines from a state use what the player
+  knows about where cards are in the deck, not just the pool. Cards put on the bottom
+  (Special Red Card's hand, Recon Directive's other card, Ruler's Roar's rest) aren't
+  drawn until the pool above them runs out, and cards put on top (Ciphermaniac's
+  Codebreaking, a look that puts cards back) are drawn first. Needs the fold to draw known
+  bottom cards once the pool is empty, and the importer to record bottoms and tops as such
+  again (Special Red Card goes to the pool for now, M3.5). A shuffle makes the order
+  unknown again
 
 ## Card coverage (continuous, from M4) ☐
 - ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships
