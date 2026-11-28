@@ -25,7 +25,7 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
-pub use effect::{Condition, Count, Effect, Filter, Property};
+pub use effect::{Condition, Count, Effect, Filter, Property, Whose};
 pub use rng::Rng;
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
@@ -186,6 +186,9 @@ pub enum ChoiceKind {
     Search,
     /// Which of the player's Benched Pokémon (by its bottom card), e.g. to switch in.
     Benched,
+    /// Which of the opponent's Benched Pokémon (by its bottom card), e.g. to switch in with
+    /// Boss's Orders.
+    OpponentsBenched,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -434,6 +437,11 @@ impl<'c> Session<'c> {
 
     pub fn state(&self) -> &State {
         &self.state
+    }
+
+    /// The passive opponent, if the game has one.
+    pub fn passive(&self) -> Option<Player> {
+        self.passive
     }
 
     pub fn pause(&self) -> &Pause {

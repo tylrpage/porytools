@@ -17,9 +17,10 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
                     ChoiceKind::CallCoin => vec![Pick::Coin(Coin::Heads)],
                     ChoiceKind::GoFirst => vec![Pick::Player(c.player)],
                     ChoiceKind::MulliganDraws => vec![c.options.last().unwrap().clone()],
-                    ChoiceKind::RetreatCost | ChoiceKind::Discard | ChoiceKind::Benched => {
-                        c.options[..c.min as usize].to_vec()
-                    }
+                    ChoiceKind::RetreatCost
+                    | ChoiceKind::Discard
+                    | ChoiceKind::Benched
+                    | ChoiceKind::OpponentsBenched => c.options[..c.min as usize].to_vec(),
                     ChoiceKind::Search => c.options[..c.max as usize].to_vec(),
                 };
                 s.answer(&picks).unwrap();

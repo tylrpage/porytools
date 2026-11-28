@@ -33,8 +33,11 @@ pub enum Effect {
         reveal: bool,
     },
     ShuffleDeck,
-    /// The player's Active switches with 1 of their Benched Pokémon, of their choice.
-    SwitchActive,
+    /// The Active of `whose` side switches with 1 of that side's Benched Pokémon, of the
+    /// player's choice (Switch: yours; Boss's Orders: your opponent's).
+    SwitchActive {
+        whose: Whose,
+    },
     /// The player's hand into their deck, then a shuffle.
     ShuffleHandIntoDeck,
     /// The player draws `count` cards, or the instead count while its condition holds (as
@@ -43,6 +46,22 @@ pub enum Effect {
         count: u32,
         instead: Option<(Condition, u32)>,
     },
+}
+
+/// Whose Pokémon a step acts on, from the side of the player whose card it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    Yours,
+    Opponents,
+}
+
+impl Whose {
+    fn of(self, player: Player) -> Player {
+        match self {
+            Whose::Yours => player,
+            Whose::Opponents => 1 - player,
+        }
+    }
 }
 
 /// Something about the table a step's text depends on, checked as the step runs.
@@ -146,7 +165,10 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
         Effect::Search { to, .. } => me.deck.size() == 0 || room(s, player, *to) == 0,
         // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
         Effect::ShuffleDeck => true,
-        Effect::SwitchActive => me.active.is_none() || me.bench.is_empty(),
+        Effect::SwitchActive { whose } => {
+            let side = &s.state.players[whose.of(player) as usize];
+            side.active.is_none() || side.bench.is_empty()
+        }
         // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
         Effect::ShuffleHandIntoDeck => me.hand.iter().all(|&id| id == card),
         Effect::Draw { .. } => me.deck.size() == 0,
@@ -263,19 +285,26 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
-            Effect::SwitchActive => {
-                let bench: Vec<Id> = s.state.players[player as usize]
+            Effect::SwitchActive { whose } => {
+                let side = whose.of(player);
+                let bench: Vec<Id> = s.state.players[side as usize]
                     .bench
                     .iter()
                     .map(|pk| pk.stack[0])
                     .collect();
                 if let [only] = bench[..] {
-                    s.change(ChangeKind::Switch { player, bench: only })?;
+                    s.change(ChangeKind::Switch {
+                        player: side,
+                        bench: only,
+                    })?;
                     return Ok(None);
                 }
                 let choice = Choice {
                     player,
-                    kind: ChoiceKind::Benched,
+                    kind: match whose {
+                        Whose::Yours => ChoiceKind::Benched,
+                        Whose::Opponents => ChoiceKind::OpponentsBenched,
+                    },
                     options: bench.into_iter().map(Pick::Card).collect(),
                     min: 1,
                     max: 1,
@@ -326,7 +355,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         Effect::Discard { .. } => "a discard from anywhere but the hand",
         Effect::Search { .. } => "a search of anything but the deck",
         Effect::ShuffleDeck => "shuffling the deck",
-        Effect::SwitchActive => "a switch with an empty Bench",
+        Effect::SwitchActive { .. } => "a switch with an empty Bench",
         Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => unreachable!("always supported"),
     }
 }
@@ -362,9 +391,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 seen: reveal.then_some(Seen::All),
             })
         }
-        Effect::SwitchActive => {
+        Effect::SwitchActive { whose } => {
             let bench = card_pick(picks.into_iter().next().expect("min 1"));
-            s.change(ChangeKind::Switch { player, bench })
+            s.change(ChangeKind::Switch {
+                player: whose.of(player),
+                bench,
+            })
         }
         Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
             unreachable!("this step has no choice")

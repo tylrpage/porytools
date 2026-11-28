@@ -67,6 +67,45 @@ fn your_first_turn(
     s
 }
 
+/// One player's side for `against`: their deck, opening hand (its first card Active, the
+/// next `bench` on the Bench), prizes and the draw for their first turn.
+pub struct Side<'a> {
+    pub deck: Contents,
+    pub hand: &'a [&'a str],
+    pub bench: usize,
+    pub prizes: &'a [&'a str],
+    pub draw: &'a str,
+}
+
+/// A session at your first turn's commands against an opponent with a known deck (so they
+/// can have Benched Pokémon). `first` goes first; when that's the opponent, they draw and end
+/// their turn 1.
+pub fn against(first: Player, you: Side, them: Side) -> Session<'static> {
+    let mut s = Session::new_game(cards(), you.deck, Opponent::Deck(them.deck), 1);
+    s.answer(&[Pick::Coin(Coin::Heads)]).unwrap();
+    s.call(Outcome::Coin(Coin::Heads)).unwrap();
+    s.answer(&[Pick::Player(first)]).unwrap();
+    s.call(Outcome::Cards(prints(you.hand))).unwrap();
+    s.call(Outcome::Cards(prints(them.hand))).unwrap();
+    for (player, bench) in [(0, you.bench), (1, them.bench)] {
+        let dealt = s.state().players[player].hand.clone();
+        s.submit(Command::PlaceStart {
+            active: Some(dealt[0]),
+            bench: dealt[1..=bench].to_vec(),
+        })
+        .unwrap();
+    }
+    s.call(Outcome::Cards(prints(you.prizes))).unwrap();
+    s.call(Outcome::Cards(prints(them.prizes))).unwrap();
+    if first == 1 {
+        s.call(Outcome::Cards(prints(&[them.draw]))).unwrap();
+        s.submit(Command::EndTurn).unwrap();
+    }
+    s.call(Outcome::Cards(prints(&[you.draw]))).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    s
+}
+
 /// The same board after you take your first Prize card into your hand (a `takePrizes`
 /// written by hand, since nothing is Knocked Out yet), back at your commands.
 pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
@@ -92,7 +131,7 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
         },
     });
     let last = record.nodes.len() - 1;
-    let s = Session::at(cards(), record, Some(last), Some(1), 1).unwrap();
+    let s = Session::at(cards(), record, Some(last), s.passive(), 1).unwrap();
     assert_eq!(s.pause(), &Pause::Commands(0));
     s
 }
@@ -129,7 +168,7 @@ pub fn with_conditions(s: &Session, pokemon: Id, conditions: &[ConditionKind]) -
             note: Note::default(),
         });
     }
-    Session::at(cards(), record, Some(last), Some(1), 1).unwrap()
+    Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
 }
 
 /// Fails unless the session's record folds with no consistency errors.

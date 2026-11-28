@@ -5,7 +5,7 @@
 //! a condition of playing it ("You can use this card only if you discard 2 other cards"):
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
-pub use crate::engine::{Condition, Count, Effect, Filter, Property};
+pub use crate::engine::{Condition, Count, Effect, Filter, Property, Whose};
 pub use crate::game::action::Zone::{Bench, Deck, Hand};
 
 use crate::game::action::Zone;
@@ -90,7 +90,15 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
 
 /// "Switch your Active Pokémon with 1 of your Benched Pokémon": the player chooses which.
 pub fn switch_active() -> Effect {
-    Effect::SwitchActive
+    Effect::SwitchActive { whose: Whose::Yours }
+}
+
+/// "Switch in 1 of your opponent's Benched Pokémon to the Active Spot": the player chooses
+/// which; the opponent's old Active goes to the Bench.
+pub fn switch_in_opponents_benched() -> Effect {
+    Effect::SwitchActive {
+        whose: Whose::Opponents,
+    }
 }
 
 pub fn shuffle_deck() -> Effect {

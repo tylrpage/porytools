@@ -309,7 +309,10 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   `.reveal()` ("reveal it": `fromDeck` with `seen: all`; onto the Bench needs none, it's
   public), `shuffle_deck()`, and `switch_active()` (M4 06: a `Benched` choice of 1 Benched
   Pokémon, none when there's only one; one `switch`, and the fold clears the old Active's
-  Special Conditions; it isn't the turn's retreat). M4 07 adds `shuffle_hand_into_deck()`
+  Special Conditions; it isn't the turn's retreat), and `switch_in_opponents_benched()`
+  (M4 08, Boss's Orders: the same on the opponent's side, an `OpponentsBenched` choice for
+  the player; `WouldHaveNoEffect` when the opponent has no Benched Pokémon, so never legal
+  against the passive opponent). M4 07 adds `shuffle_hand_into_deck()`
   (`toDeck` of the hand, without the pending card, then `shuffle`; with an empty hand just
   the `shuffle`) and `draw(n)` (a chance, rolled or called; as many as the deck has, if
   fewer), with `.instead(m, condition)` for "draw m cards instead" when the condition holds
