@@ -105,8 +105,11 @@ with the reason.
   both players, on a row the area already reserves.
 - **Questions about the board are answered on the board.** One banner style at the very
   top (where the toolbar sits) for every question; when the answer is a card instance, its
-  options are highlighted on the board, and anything else (a print, a prize) goes in a large
-  dialog that hides and comes back from the banner. Picking never happens on a bare tap:
+  options are highlighted on the board, and anything else (a print, a prize) goes in a
+  **panel in the board's place**, never a dialog, so the banner's Back / Next, the scrub
+  buttons and the log column stay in reach. The banner's **Show board** / **Show question**
+  switches between the two; the board outlines the card in question when it can (aria
+  "in question"). Each question opens on its panel. Picking never happens on a bare tap:
   tap opens the close-up as everywhere, and the close-up has **Confirm** for options. The
   banner's **Next** stays disabled until a pick is confirmed, then is strongly highlighted,
   so it's obvious when you can move on (`docs/live-import.md`).
@@ -124,10 +127,10 @@ with the reason.
   caption's strip. Never the whole deck a search looked through.
 - **The caption sits on an opaque pill** over the meeting of the two areas, so it can
   overlap the Active cards' edges and the areas stay one gap apart, giving cards the height.
-- **Choice dialogs keep their actions at the top** (Report a problem, Back, and **Hide**),
-  so they're in reach without scrolling past the options. Question dialogs close with a
-  "Hide" button, never ✕: ✕ reads as skipping the question, while it only hides it to look
-  at the board.
+- **Question panels keep their actions at the top** (Report a problem, Back to your
+  prizes), sticky, so they're in reach without scrolling past the options. The panel
+  doesn't repeat the banner's question as a heading (it costs lines on a phone), only a
+  step within it ("What was this prize?").
 - **A close-up with options puts them beside the card** (Confirm, Make unknown), as Live
   lays out a selected card; below it only where there's no room (narrow phones).
 - **Large tinted areas use opaque colours** (the tint mixed with the colour beneath), not

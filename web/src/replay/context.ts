@@ -46,6 +46,8 @@ export interface Viewer {
   db: CardDb
   state: State
   focus: Focus | null
+  /** What the focus outline means, for screen readers ("changed by this action"). */
+  hitText: string
   /** Set while the board shows a question's options. */
   pick: BoardPick | null
   side(player: number): Side
@@ -132,7 +134,7 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
   if (mon.stack.length > 1)
     facts.push(`evolved from ${itemsText(db, group(state, mon.stack.slice(0, -1)))}`)
   facts.push(...conditionLabels(mon))
-  if (touched(v, [...mon.stack, ...mon.attached])) facts.push('changed by this action')
+  if (touched(v, [...mon.stack, ...mon.attached])) facts.push(v.hitText)
   return `${where}: ${facts.join(', ')}`
 }
 

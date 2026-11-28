@@ -1,12 +1,13 @@
 // An import question (docs/live-import.md, Question screen): the banner that replaces the
-// toolbar, and the dialog for options that aren't cards on the board (a print).
+// toolbar, and the panel that takes the board's place for options that aren't cards on the
+// board (a print).
+import type { ReactNode } from 'react'
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
 import type { PrintsQuestion } from '../game/types/PrintsQuestion'
 import type { Question } from '../game/types/Question'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
-import Dialog from './Dialog.tsx'
 import { cardName } from './steps.ts'
 
 /** One step of an import (the prize question or a card question), as the banner shows it. */
@@ -21,8 +22,6 @@ export interface BannerStep {
   ready: boolean
   back(): void
   next(): void
-  /** "Show options" / "Show prizes", for steps answered in a dialog. */
-  showOptions?: { label: string; open(): void }
   startOver(): void
   report(): void
 }
@@ -35,7 +34,13 @@ export interface Asking {
   confirm(pick: Pick): void
 }
 
-export function QuestionBanner({ step }: { step: BannerStep }) {
+/** Switches between a question's panel and the board, for questions answered in a panel. */
+export interface PanelToggle {
+  board: boolean
+  toggle(): void
+}
+
+export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelToggle }) {
   const last = step.index === step.count - 1
   return (
     <section className="question-banner" aria-label="Import question">
@@ -49,9 +54,9 @@ export function QuestionBanner({ step }: { step: BannerStep }) {
       <span className="question-count">
         {step.index + 1} of {step.count}
       </span>
-      {step.showOptions && (
-        <button type="button" onClick={step.showOptions.open}>
-          {step.showOptions.label}
+      {view && (
+        <button type="button" aria-pressed={view.board} onClick={view.toggle}>
+          {view.board ? 'Show question' : 'Show board'}
         </button>
       )}
       <button
@@ -72,17 +77,40 @@ export function QuestionBanner({ step }: { step: BannerStep }) {
   )
 }
 
+/** A question answered off the board, in the board's place: its actions on top, in reach
+ *  above a long list of options. The banner already shows the question, so the title is
+ *  shown only with `heading` (a step within the question). */
+export function QuestionPanel({
+  title,
+  heading,
+  actions,
+  children,
+}: {
+  title: string
+  heading?: boolean
+  actions: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <section className="question-panel" aria-label={title}>
+      <div className="question-panel-bar">
+        {heading && <h2>{title}</h2>}
+        {actions}
+      </div>
+      {children}
+    </section>
+  )
+}
+
 /** The options as card images; tapping one opens its close-up with Confirm. */
-export function OptionsDialog({
+export function OptionsPanel({
   asking,
   printOf,
-  onHide,
   onReport,
 }: {
   asking: Asking
   /** The card an option shows. */
   printOf(pick: Pick): string | null
-  onHide(): void
   /** None of the options is right: report it. */
   onReport(): void
 }) {
@@ -90,18 +118,14 @@ export function OptionsDialog({
   const { question: q, picked } = asking
   const grid = useBalancedGrid<HTMLUListElement>(q.options.length)
   return (
-    <Dialog
-      label={q.prompt}
-      className="options"
-      onClose={onHide}
-      closeText="Hide"
+    <QuestionPanel
+      title={q.prompt}
       actions={
         <button type="button" onClick={onReport}>
           None of these: report a problem
         </button>
       }
     >
-      <h2>{q.prompt}</h2>
       <p className="muted small question-line">{q.text}</p>
       <ul ref={grid.ref} className="list-cards option-cards">
         {/* Prints newest first; copies (instances) keep the importer's order. */}
@@ -137,18 +161,17 @@ export function OptionsDialog({
           )
         })}
       </ul>
-    </Dialog>
+    </QuestionPanel>
   )
 }
 
 /** The opponent's prints question: pick one or more. Tapping an option opens its close-up,
  *  whose button adds it to the picks or removes it. */
-export function PrintsDialog({
+export function PrintsPanel({
   question: q,
   picked,
   problem,
   onChange,
-  onHide,
   onReport,
 }: {
   question: PrintsQuestion
@@ -156,25 +179,20 @@ export function PrintsDialog({
   /** The picks don't fit the whole game (checked as you pick). */
   problem: string | null
   onChange(picked: string[]): void
-  onHide(): void
   /** None of the options is right: report it. */
   onReport(): void
 }) {
   const v = useViewer()
   const grid = useBalancedGrid<HTMLUListElement>(q.options.length)
   return (
-    <Dialog
-      label={q.prompt}
-      className="options"
-      onClose={onHide}
-      closeText="Hide"
+    <QuestionPanel
+      title={q.prompt}
       actions={
         <button type="button" onClick={onReport}>
           My card isn&apos;t here: report a problem
         </button>
       }
     >
-      <h2>{q.prompt}</h2>
       <p className="muted small">
         Pick every one you saw. One settles all their {q.name} questions.
       </p>
@@ -215,6 +233,6 @@ export function PrintsDialog({
           )
         })}
       </ul>
-    </Dialog>
+    </QuestionPanel>
   )
 }

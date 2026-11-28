@@ -5,21 +5,19 @@ import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { PrizeQuestion } from '../game/solver.ts'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
-import Dialog from './Dialog.tsx'
+import { QuestionPanel } from './Question.tsx'
 import { cardName } from './steps.ts'
 
-export default function PrizeDialog({
+export default function PrizePanel({
   question,
   filled,
   onChange,
-  onHide,
   onReport,
 }: {
   question: PrizeQuestion
   /** The prizes you filled in so far. */
   filled: string[]
   onChange(filled: string[]): void
-  onHide(): void
   /** The card you remember isn't offered: report it (offering only what fits is the rule). */
   onReport(): void
 }) {
@@ -32,11 +30,9 @@ export default function PrizeDialog({
 
   if (choosing)
     return (
-      <Dialog
-        label="What was this prize?"
-        className="options"
-        onClose={onHide}
-        closeText="Hide"
+      <QuestionPanel
+        title="What was this prize?"
+        heading
         actions={
           <>
             <button type="button" onClick={() => setChoosing(false)}>
@@ -48,7 +44,6 @@ export default function PrizeDialog({
           </>
         }
       >
-        <h2>What was this prize?</h2>
         <p className="muted small">
           Cards the game still allows, with how many more of each could be among your unknown
           prizes.
@@ -84,22 +79,18 @@ export default function PrizeDialog({
             </li>
           ))}
         </ul>
-      </Dialog>
+      </QuestionPanel>
     )
 
   return (
-    <Dialog
-      label="Your prize cards"
-      className="options"
-      onClose={onHide}
-      closeText="Hide"
+    <QuestionPanel
+      title="Your prize cards"
       actions={
         <button type="button" onClick={onReport}>
           Report a problem
         </button>
       }
     >
-      <h2>Your prize cards</h2>
       <p className="muted small">
         Optional. Fill in any you know: it narrows later questions and makes analysis more accurate.
         Leave the rest face down.
@@ -165,6 +156,6 @@ export default function PrizeDialog({
           </li>
         ))}
       </ul>
-    </Dialog>
+    </QuestionPanel>
   )
 }

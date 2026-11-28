@@ -48,19 +48,27 @@ describe('Live log import', () => {
     const banner = await screen.findByRole('region', { name: 'Import question' })
     expect(banner).toHaveTextContent('What were your prize cards?')
     expect(banner).toHaveTextContent('1 of 1')
-    const prizes = screen.getByRole('dialog', { name: 'Your prize cards' })
+    const prizes = screen.getByRole('region', { name: 'Your prize cards' })
     expect(within(prizes).getAllByRole('button', { name: /you took it$/ })).toHaveLength(5)
     fireEvent.click(within(prizes).getByRole('button', { name: 'Unknown prize. Fill it in' }))
-    const choose = screen.getByRole('dialog', { name: 'What was this prize?' })
+    const choose = screen.getByRole('region', { name: 'What was this prize?' })
     expect(within(choose).queryByRole('button', { name: /^Rabsca/ })).not.toBeInTheDocument()
     fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    const filled = screen.getByRole('dialog', { name: 'Your prize cards' })
+    const filled = screen.getByRole('region', { name: 'Your prize cards' })
     expect(within(filled).getByRole('button', { name: /^Switch.*filled in$/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Unknown prize. Fill it in' })).toBeNull()
 
+    // The board, with your prizes outlined, and back.
+    fireEvent.click(within(banner).getByRole('button', { name: 'Show board' }))
+    expect(screen.queryByRole('region', { name: 'Your prize cards' })).toBeNull()
+    expect(
+      screen.getByRole('button', { name: /^Prizes: 1 card, in question$/ }),
+    ).toBeInTheDocument()
+    fireEvent.click(within(banner).getByRole('button', { name: 'Show question' }))
+    expect(screen.getByRole('region', { name: 'Your prize cards' })).toBeInTheDocument()
+
     // Report a problem is always there.
-    fireEvent.click(within(filled).getByRole('button', { name: 'Hide' }))
     fireEvent.click(within(banner).getByRole('button', { name: 'Report a problem' }))
     const report = screen.getByRole('dialog', { name: 'Report a problem' })
     expect(within(report).getByRole('button', { name: 'Copy bug report' })).toBeInTheDocument()
@@ -101,7 +109,7 @@ describe('Live log import', () => {
     })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
 
-    // A print question: the banner, and the options in a dialog.
+    // A print question: the banner, and the options in the board's place.
     // Each question remounts the viewer, so the banner is found again each time.
     await screen.findByRole('region', { name: 'Import question' })
     const banner = () => screen.getByRole('region', { name: 'Import question' })
@@ -109,33 +117,41 @@ describe('Live log import', () => {
     expect(banner()).toHaveTextContent(/1 of \d/)
     const next = () => within(banner()).getByRole('button', { name: /^(Next|Finish)$/ })
     expect(next()).toBeDisabled()
-    const options = screen.getByRole('dialog', { name: 'Which Applin was it?' })
-    fireEvent.click(within(options).getAllByRole('button', { name: /^Applin/ })[0])
+    const panel = () => screen.getByRole('region', { name: 'Which Applin was it?' })
+    fireEvent.click(within(panel()).getAllByRole('button', { name: /^Applin/ })[0])
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: /, your pick$/ })).toBeInTheDocument()
     expect(next()).toBeEnabled()
     fireEvent.click(next())
 
-    // Back keeps the first answer.
+    // The board instead of the options, with where the Applin in question is (the deck it's
+    // drawn from) outlined.
     expect(banner()).toHaveTextContent(/2 of \d/)
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Show board' }))
+    expect(screen.queryByRole('region', { name: 'Which Applin was it?' })).toBeNull()
+    expect(
+      screen.getAllByRole('button', { name: /^Deck: \d+ cards, in question$/ }).length,
+    ).toBeGreaterThan(0)
+
+    // Back keeps the first answer, and opens on the options again.
     fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
     expect(banner()).toHaveTextContent(/1 of \d/)
+    expect(panel()).toBeInTheDocument()
     expect(next()).toBeEnabled()
     fireEvent.click(next())
 
-    // The rest: Show options brings the dialog back after it was hidden.
+    // The rest.
     while (!banner().textContent!.includes('What were your prize cards?')) {
-      if (!screen.queryByRole('dialog'))
-        fireEvent.click(within(banner()).getByRole('button', { name: 'Show options' }))
-      const dialog = screen.getByRole('dialog', { name: 'Which Applin was it?' })
-      fireEvent.click(within(dialog).getAllByRole('button', { name: /^Applin/ })[0])
+      fireEvent.click(within(panel()).getAllByRole('button', { name: /^Applin/ })[0])
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
       fireEvent.click(next())
     }
 
     // The prize question last, on the whole game; skip it.
     expect(within(banner()).getByRole('button', { name: 'Finish' })).toBeEnabled()
-    expect(screen.getByRole('dialog', { name: 'Your prize cards' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Your prize cards' })).toBeInTheDocument()
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Show board' }))
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
 
@@ -161,18 +177,18 @@ describe('Live log import', () => {
     expect(next()).toBeDisabled()
 
     // A tap opens the close-up; its button adds the print, and again removes it.
-    const dialog = () => screen.getByRole('dialog', { name: prompt })
-    const options = within(dialog()).getAllByRole('button', { name: /^Charcadet/ })
+    const panel = () => screen.getByRole('region', { name: prompt })
+    const options = within(panel()).getAllByRole('button', { name: /^Charcadet/ })
     expect(options).toHaveLength(5)
     fireEvent.click(options[0])
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(within(dialog()).getAllByRole('button', { name: /, picked$/ })).toHaveLength(1)
+    expect(within(panel()).getAllByRole('button', { name: /, picked$/ })).toHaveLength(1)
     expect(next()).toBeEnabled()
-    fireEvent.click(within(dialog()).getAllByRole('button', { name: /^Charcadet/ })[1])
+    fireEvent.click(within(panel()).getAllByRole('button', { name: /^Charcadet/ })[1])
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    fireEvent.click(within(dialog()).getAllByRole('button', { name: /^Charcadet/ })[1])
+    fireEvent.click(within(panel()).getAllByRole('button', { name: /^Charcadet/ })[1])
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
-    expect(within(dialog()).getAllByRole('button', { name: /, picked$/ })).toHaveLength(1)
+    expect(within(panel()).getAllByRole('button', { name: /, picked$/ })).toHaveLength(1)
 
     // One print settles every Charcadet: the next question is about something else.
     fireEvent.click(next())
@@ -189,10 +205,10 @@ describe('Live log import', () => {
     const banner = await screen.findByRole('region', { name: 'Import question' })
     expect(banner).toHaveTextContent(prompt)
     const next = () => within(banner).getByRole('button', { name: 'Next' })
-    const dialog = () => screen.getByRole('dialog', { name: prompt })
+    const panel = () => screen.getByRole('region', { name: prompt })
     const option = (label: string) =>
-      within(dialog()).getByRole('button', { name: new RegExp(`^Charcadet \\(${label}\\)`) })
-    const labels = within(dialog())
+      within(panel()).getByRole('button', { name: new RegExp(`^Charcadet \\(${label}\\)`) })
+    const labels = within(panel())
       .getAllByRole('button', { name: /^Charcadet/ })
       .map((b) => /\(([^)]+)\)/.exec(b.getAttribute('aria-label')!)![1])
     // Newest set first (Phantasmal Flames before Surging Sparks before Stellar Crown).
@@ -203,10 +219,10 @@ describe('Live log import', () => {
     fireEvent.click(option('SSP 33'))
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(next()).toBeDisabled()
-    expect(dialog()).toHaveTextContent("The game doesn't fit with only these")
+    expect(panel()).toHaveTextContent("The game doesn't fit with only these")
     fireEvent.click(option('SSP 32'))
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(next()).toBeEnabled()
-    expect(dialog()).not.toHaveTextContent("The game doesn't fit")
+    expect(panel()).not.toHaveTextContent("The game doesn't fit")
   })
 })

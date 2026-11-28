@@ -251,4 +251,12 @@ fine for now (owner, 2026-11-25).
 4. ☑ **No unseen count on prize options** (owner: no). Unchanged.
 5. ☑ **Print options newest first**, in the prints question and per-copy print questions.
    Guideline added.
+6. ☑ **Off-board questions replace the board, not a dialog.** The options (prints, the
+   prize question) take the board's place, so the banner's Back / Next and the log column
+   stay in reach; the banner's **Show board** / **Show question** switches, and the board
+   outlines the card in question at the question (its deck if it's drawn or searched,
+   your prizes for the prize question). This also fixes the dialog flashing open on the old
+   question when going Back with it hidden: each question now opens on its panel when it
+   mounts, instead of the old step being told to reopen while the new import ran.
+   Guideline changed.
 

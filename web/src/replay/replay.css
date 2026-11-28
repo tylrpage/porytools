@@ -1317,10 +1317,42 @@
   outline-offset: 2px;
 }
 
-/* Nearly full-screen, so the options are large enough to tell apart. */
-.dialog.options {
-  width: min(48rem, calc(100vw - 1rem));
-  max-width: none;
+/* A question answered off the board takes the board's place (same size, so nothing shifts
+   when switching), scrolling inside it, its title and actions kept on top. */
+.question-panel {
+  flex: 1;
+  min-height: 14rem;
+  overflow-y: auto;
+  padding: 0 0.75rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+}
+
+.question-panel-bar {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 -0.75rem;
+  padding: 0.6rem 0.75rem 0.4rem;
+  background: var(--surface);
+}
+
+.question-panel-bar h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.1rem;
+}
+
+.question-panel-bar + .muted {
+  margin-top: 0.1rem;
+}
+
+.question-panel > p {
+  margin: 0;
 }
 
 .option-cards {
@@ -1358,28 +1390,6 @@
 
 .option-cards .option:disabled {
   cursor: default;
-}
-
-/* A question dialog's top bar: its actions (Back, Report a problem) and Hide, kept in reach
-   above a long list of options. */
-.dialog-bar {
-  position: sticky;
-  top: -1rem;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: -1rem -1rem 0.5rem;
-  padding: 0.75rem 1rem 0.5rem;
-  background: var(--surface);
-}
-
-.dialog-bar-close {
-  margin-left: auto;
-}
-
-.dialog-bar ~ h2 {
-  margin-right: 0;
 }
 
 /* Option grids: rows as equal as possible, the last row centred (useBalancedGrid sets the

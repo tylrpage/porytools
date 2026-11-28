@@ -162,7 +162,8 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   Dudunsparce" (read, untested), what can change a clue
 - ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, a Sample
   dropdown filling both) and a Game record zone (its samples), file open, detection; question banner
-  (Back, count, Show options, Next/Finish, Start over); options dialog and board picks, both
+  (Back, count, Show board / Show question, Next/Finish, Start over); options panel in the
+  board's place (the card in question outlined on the board) and board picks, both
   with Confirm in the close-up; Copy record; "doesn't know these cards yet" note; session
   saved in the browser, Start over with confirmation
   - ☑ The prize question (last since round 5: the whole game shown, filled-in prizes are

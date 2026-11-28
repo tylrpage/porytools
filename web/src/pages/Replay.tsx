@@ -11,7 +11,7 @@ import {
 } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
-import { lineThrough, playerName } from '../game/replay.ts'
+import { focusOf, lineThrough, playerName, type Focus } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import {
   importRunner,
@@ -41,10 +41,10 @@ import Dialog from '../replay/Dialog.tsx'
 import Icon from '../replay/Icons.tsx'
 import ImportStart from '../replay/ImportStart.tsx'
 import Log from '../replay/Log.tsx'
-import PrizeDialog from '../replay/PrizeDialog.tsx'
+import PrizePanel from '../replay/PrizePanel.tsx'
 import {
-  OptionsDialog,
-  PrintsDialog,
+  OptionsPanel,
+  PrintsPanel,
   QuestionBanner,
   type Asking,
   type BannerStep,
@@ -301,7 +301,6 @@ function ImportSteps({
   const { prizes, played, answers, stage, at } = session
   const { result, prizeQuestion } = imported
   const [reporting, setReporting] = useState(false)
-  const [dialogOpen, setDialogOpen] = useState(true)
   const prizeOptions = useMemo(() => {
     if (!prizeQuestion) return []
     let end: State | null = null
@@ -315,7 +314,7 @@ function ImportSteps({
 
   const printsQuestion = stage === 'prints' ? result.prints[0] : undefined
   // Your picks are checked as you make them: the import with them (which is the next step's)
-  // must still fit the whole game, or Next stays off and the dialog says so.
+  // must still fit the whole game, or Next stays off and the panel says so.
   const current = played[at] as PlayedPrints | undefined
   const checkInput = useMemo(
     () =>
@@ -373,9 +372,7 @@ function ImportSteps({
         ? { ...session, stage: 'prints', at: played.length - 1 }
         : null
   const go = (next: ImportState | null) => {
-    if (!next) return
-    setDialogOpen(true)
-    onChange(next)
+    if (next) onChange(next)
   }
 
   const where =
@@ -424,7 +421,6 @@ function ImportSteps({
       ready: picked.length > 0 && picksFit,
       back: () => go({ ...session, at: at - 1 }),
       next: () => go({ ...session, at: at + 1 }),
-      showOptions: { label: 'Show options', open: () => setDialogOpen(true) },
     }
     // The board stops just before the first copy in question.
     const nodes = result.questions.filter((q) => covered(q.key)).map((q) => q.node)
@@ -439,31 +435,32 @@ function ImportSteps({
           step={step}
           stopAt={nodes.length > 0 ? Math.min(...nodes) : undefined}
           notes={stopNote}
-        >
-          {dialogOpen && (
-            <PrintsDialog
-              question={printsQuestion}
-              picked={picked}
-              problem={
-                picked.length > 0 && !check.busy && !picksFit
-                  ? `The game doesn't fit with only these: pick more of the ${printsQuestion.name} prints you saw.`
-                  : null
-              }
-              onChange={(prints) =>
-                onChange({
-                  ...session,
-                  played: [
-                    ...played.slice(0, at),
-                    { name: printsQuestion.name, prints },
-                    ...played.slice(at + 1),
-                  ],
-                })
-              }
-              onHide={() => setDialogOpen(false)}
-              onReport={() => setReporting(true)}
-            />
-          )}
-        </Viewer>
+          panel={{
+            highlight: { prints: printsQuestion.options },
+            content: (
+              <PrintsPanel
+                question={printsQuestion}
+                picked={picked}
+                problem={
+                  picked.length > 0 && !check.busy && !picksFit
+                    ? `The game doesn't fit with only these: pick more of the ${printsQuestion.name} prints you saw.`
+                    : null
+                }
+                onChange={(prints) =>
+                  onChange({
+                    ...session,
+                    played: [
+                      ...played.slice(0, at),
+                      { name: printsQuestion.name, prints },
+                      ...played.slice(at + 1),
+                    ],
+                  })
+                }
+                onReport={() => setReporting(true)}
+              />
+            ),
+          }}
+        />
         {report}
       </>
     )
@@ -522,7 +519,6 @@ function ImportSteps({
       ready: true,
       back: () => go(lastBefore('prizes')),
       next: () => go({ ...session, stage: 'done' }),
-      showOptions: { label: 'Show prizes', open: () => setDialogOpen(true) },
     }
     // The whole game: you fill in prizes knowing what happened.
     return (
@@ -536,17 +532,18 @@ function ImportSteps({
           step={step}
           openAtEnd
           notes={stopNote}
-        >
-          {dialogOpen && (
-            <PrizeDialog
-              question={{ ...prizeQuestion, options: prizeOptions }}
-              filled={prizes}
-              onChange={(p) => onChange({ ...session, prizes: p })}
-              onHide={() => setDialogOpen(false)}
-              onReport={() => setReporting(true)}
-            />
-          )}
-        </Viewer>
+          panel={{
+            highlight: 'prizes',
+            content: (
+              <PrizePanel
+                question={{ ...prizeQuestion, options: prizeOptions }}
+                filled={prizes}
+                onChange={(p) => onChange({ ...session, prizes: p })}
+                onReport={() => setReporting(true)}
+              />
+            ),
+          }}
+        />
         {report}
       </>
     )
@@ -707,7 +704,7 @@ function Viewer({
   stopAt,
   openAtEnd,
   notes,
-  children,
+  panel,
 }: {
   db: CardDb
   solver: Solver
@@ -715,7 +712,7 @@ function Viewer({
   tools: ReactNode
   /** An import step: its banner replaces the toolbar. */
   step?: BannerStep
-  /** A card question, answered on the board or in the options dialog. */
+  /** A card question, answered on the board or in the options panel. */
   asking?: Asking
   /** The game stops just before this node (later picks may still change) and opens there. */
   stopAt?: number
@@ -723,8 +720,11 @@ function Viewer({
   openAtEnd?: boolean
   /** Shown above the board. */
   notes?: ReactNode
-  /** Dialogs that use the viewer (the prints and prize questions). */
-  children?: ReactNode
+  /** A question answered off the board (the prints and prize questions): it takes the
+   *  board's place, and the banner switches between the two. `highlight` is what the board
+   *  outlines at the question: the copies of these prints the action in question moves, or
+   *  your prizes. */
+  panel?: QuestionPanelSpec
 }) {
   const wide = useWide()
   // All-seeing records can be shown as either player saw them.
@@ -736,7 +736,8 @@ function Viewer({
   const [pos, setPos] = useState(stopAt === undefined && !openAtEnd ? 0 : Number.MAX_SAFE_INTEGER)
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
-  const [optionsOpen, setOptionsOpen] = useState(true)
+  // A question answered off the board shows its panel first; the banner switches.
+  const [boardShown, setBoardShown] = useState(false)
 
   const shown = useMemo(
     () => (view === record.viewpoint || view === 'all' ? record : solver.project(record, view)),
@@ -812,13 +813,61 @@ function Viewer({
   const confirm = (pick: Pick) => {
     asking?.confirm(pick)
     setShownStack([])
-    setOptionsOpen(false)
   }
-  // Card instances that are all on the board are picked there; anything else in a dialog.
+  // Card instances that are all on the board at the question are picked there; anything
+  // else in the options panel. Decided at the question, not where you've scrubbed to.
+  const atQuestion = states[last] as State | undefined
   const onBoard =
     asking !== undefined &&
-    state !== undefined &&
-    asking.question.options.every((o) => typeof o === 'number' && isOnBoard(state, bottom, o))
+    atQuestion !== undefined &&
+    asking.question.options.every((o) => typeof o === 'number' && isOnBoard(atQuestion, bottom, o))
+  const questionPanel: QuestionPanelSpec | undefined =
+    panel ??
+    (asking && !onBoard && state
+      ? {
+          highlight: {
+            prints: asking.question.options.filter((o) => typeof o === 'string'),
+          },
+          content: (
+            <OptionsPanel
+              asking={{ ...asking, confirm }}
+              onReport={step?.report ?? (() => {})}
+              printOf={(pick) =>
+                typeof pick === 'string' ? pick : (state.cards[pick]?.card ?? null)
+              }
+            />
+          ),
+        }
+      : undefined)
+  const highlight = questionPanel?.highlight
+  // As a string, so a new panel each render doesn't redo the fold.
+  const highlightKey =
+    highlight === undefined ? null : highlight === 'prizes' ? 'prizes' : highlight.prints.join('\n')
+  // What the board outlines at the question, when it can: the cards in question.
+  const questionFocus = useMemo((): Focus | null => {
+    if (highlightKey === null || !atQuestion) return null
+    if (highlightKey === 'prizes')
+      return { touched: new Set(atQuestion.players[bottom].prizes), decks: new Set(), seen: [] }
+    if (stopAt === undefined || !shown.nodes[stopAt]) return null
+    try {
+      const prints = highlightKey.split('\n')
+      const after = solver.fold(shown, stopAt)
+      const focus = focusOf(shown.nodes[stopAt].action, atQuestion, after)
+      // Only the copies whose print is asked about, unless the record can't tell them apart.
+      const ids = [...focus.touched].filter((id) => {
+        const print = after.cards[id]?.card
+        return print != null && prints.includes(print)
+      })
+      if (ids.length === 0) return { ...focus, seen: [] }
+      // A card still in the deck (drawn or searched by this action): its deck.
+      const decks = new Set(
+        ids.filter((id) => !atQuestion.cards[id]).map((id) => after.cards[id].owner),
+      )
+      return { touched: new Set(ids), decks, seen: [] }
+    } catch {
+      return null
+    }
+  }, [highlightKey, atQuestion, bottom, stopAt, shown, solver])
   const boardPick: BoardPick | null =
     onBoard && at === last
       ? {
@@ -831,8 +880,14 @@ function Viewer({
     ? {
         db,
         state,
-        // The options' outlines are the only highlight while picking.
-        focus: boardPick ? null : (current?.focus ?? null),
+        // The options' outlines are the only highlight while picking; at a question answered
+        // off the board, the cards in question.
+        focus: boardPick
+          ? null
+          : at === last && questionFocus
+            ? questionFocus
+            : (current?.focus ?? null),
+        hitText: at === last && questionFocus ? 'in question' : 'changed by this action',
         pick: boardPick,
         side,
         name,
@@ -859,10 +914,15 @@ function Viewer({
 
   const topBar = step ? (
     <QuestionBanner
-      step={
-        asking && !onBoard
-          ? { ...step, showOptions: { label: 'Show options', open: () => setOptionsOpen(true) } }
-          : step
+      step={step}
+      view={
+        questionPanel && {
+          board: boardShown,
+          toggle: () => {
+            setShownStack([])
+            setBoardShown((b) => !b)
+          },
+        }
       }
     />
   ) : (
@@ -900,7 +960,11 @@ function Viewer({
       )}
       <div className={wide ? 'replay-body horizontal' : 'replay-body vertical'}>
         <div className="replay-stage">
-          <Board bottom={bottom} caption={<Caption step={current} />} />
+          {questionPanel && !boardShown ? (
+            questionPanel.content
+          ) : (
+            <Board bottom={bottom} caption={<Caption step={current} />} />
+          )}
           <div className="replay-controls">
             <Timeline
               steps={steps}
@@ -983,20 +1047,16 @@ function Viewer({
           />
         </Dialog>
       )}
-      {asking && !onBoard && optionsOpen && (
-        <OptionsDialog
-          asking={{ ...asking, confirm }}
-          onReport={step?.report ?? (() => {})}
-          printOf={(pick) => (typeof pick === 'string' ? pick : (state.cards[pick]?.card ?? null))}
-          onHide={() => setOptionsOpen(false)}
-        />
-      )}
-      {children}
       {shownStack.map((s, i) => (
         <ShownDialog key={i} shown={s} onClose={() => setShownStack((st) => st.slice(0, i))} />
       ))}
     </ViewerContext.Provider>
   )
+}
+
+interface QuestionPanelSpec {
+  content: ReactNode
+  highlight: { prints: Pick[] } | 'prizes'
 }
 
 /** The current action over the Stadium line, with any cards it only looked at or revealed. */

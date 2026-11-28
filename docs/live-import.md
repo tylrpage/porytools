@@ -56,8 +56,8 @@ for now. Later: several saved sessions to switch between.
 
 - A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
-  with its Live log line in smaller text, the count ("2 of 5"), "Show options" (dialog
-  questions only), Next, and Start over at the end. The samples return when the import is
+  with its Live log line in smaller text, the count ("2 of 5"), **Show board** / **Show
+  question** (panel questions only), Next, and Start over at the end. The samples return when the import is
   started over. The caption row above the board keeps captioning actions.
 - The board shows the game just before the action in question. You can scrub back, never
   past the question (later picks may still change). The Log column / Log sheet works as
@@ -65,12 +65,15 @@ for now. Later: several saved sessions to switch between.
 - **Which card on the board:** the options get the usual highlight outline plus a "Pick"
   label. Tapping one opens its close-up, which has **Confirm** (only for options; the
   close-up will gain more later). Other cards open their close-up as usual.
-- **Anything else** (a print, a prize): a large dialog (nearly full-screen on phones) with
-  the options as card images in a balanced grid. Its top bar holds its actions (Report a
-  problem, Back) and **Hide** (not ✕, which reads as skipping), which closes it to look at
-  the board; the banner's "Show options" brings it back with the selection kept. Tapping an
-  option opens its close-up with Confirm beside the card (below it on a narrow screen), as
-  on the board.
+- **Anything else** (a print, a prize): a panel in the board's place (owner, round 6),
+  with the options as card images in a balanced grid, so the banner, the scrub buttons and
+  the Log column stay in reach. Its sticky top bar holds its actions (Report a problem,
+  Back to your prizes). The banner's **Show board** switches to the board, with the card in
+  question outlined at the question when the board can show it (where it is just before the
+  action, or its deck if the action draws or searches it; your prizes for the prize
+  question); **Show question** switches back, selection kept. Each question opens on its
+  panel. Tapping an option opens its close-up with Confirm beside the card (below it on a
+  narrow screen), as on the board.
 - Confirming a different option replaces the pick. **Next** is disabled until something is
   confirmed, then drawn strongly highlighted. On the last question it's "Finish".
 - **Back** returns to earlier questions. Changing an answer re-runs inference; later
@@ -91,7 +94,7 @@ One print settles every copy; with several, a copy is asked about only where the
 tell, offering just the picked prints. A name with a print question for one copy only gets
 the normal question. Picks are checked as you make them (owner, 2026-11-27): the page imports
 with them in the background (the next step's import, ~0.1s), and if the game doesn't fit
-(only an 80 HP Charcadet print, when 70 damage Knocked one Out) Next stays off and the dialog
+(only an 80 HP Charcadet print, when 70 damage Knocked one Out) Next stays off and the panel
 says "The game doesn't fit with only these: pick more of the Charcadet prints you saw." The
 import's own stop ("…go Back and pick more of them.") stays as a fallback. Options are listed
 newest print first. Your own prints come from your decklist, so they're never asked this
@@ -100,7 +103,7 @@ way.
 ### The prize question
 
 Last (owner, 2026-11-27), unless all six are known (you took them all), so every other answer
-and the whole log narrow its options. A dialog of six cards: the ones you took are face up;
+and the whole log narrow its options. A panel of six cards: the ones you took are face up;
 the rest face down. Tapping a face-down card lists what it could be, with counts: your
 decklist minus every card seen elsewhere in the game, minus your other picks. You fill
 prizes in knowing what you took, so a filled-in prize is one of the prizes you **didn't**
@@ -116,7 +119,7 @@ last step). A filled-in prize's close-up has **Make unknown**. The board shows t
   (`web/src/replay/prizeOrder.ts`), so a change there carries over.
 
 - **Prizes have no positions.** The log never says which prize was taken, so the six are a
-  set: the dialog shows six cards, but which face-down one you fill makes no difference.
+  set: the panel shows six cards, but which face-down one you fill makes no difference.
 - **Only what fits is offered** (owner, 2026-11-26): a card is an option, with "up to N",
   only if the whole game still fits with it (and N copies) among your prizes, so the counts
   come out exact. No override for "I'm sure it was X": a card you remember that isn't

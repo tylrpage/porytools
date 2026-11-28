@@ -170,7 +170,7 @@ function Prizes({ player }: { player: number }) {
     <button
       type="button"
       className="prizes"
-      aria-label={`Prizes: ${plural(prizes.length, 'card')}${hit ? ', changed by this action' : ''}`}
+      aria-label={`Prizes: ${plural(prizes.length, 'card')}${hit ? `, ${v.hitText}` : ''}`}
       onClick={() =>
         v.show({
           kind: 'list',
@@ -236,7 +236,7 @@ function Deck({ player }: { player: number }) {
     <button
       type="button"
       className={cls('pile', hit && 'hit')}
-      aria-label={`Deck: ${plural(count, 'card')}${known ? `, ${known}` : ''}${hit ? ', changed by this action' : ''}`}
+      aria-label={`Deck: ${plural(count, 'card')}${known ? `, ${known}` : ''}${hit ? `, ${v.hitText}` : ''}`}
       onClick={() => v.show({ kind: 'list', title: `Deck (${count})`, sections })}
     >
       {count === 0 ? (
@@ -269,7 +269,7 @@ function Discard({ player, lost = false }: { player: number; lost?: boolean }) {
     <button
       type="button"
       className={cls('pile', lost && 'lost', hit && 'hit')}
-      aria-label={`${name}: ${plural(ids.length, 'card')}${topPrint ? `, top: ${cardName(db, topPrint)}` : ''}${hit ? ', changed by this action' : ''}`}
+      aria-label={`${name}: ${plural(ids.length, 'card')}${topPrint ? `, top: ${cardName(db, topPrint)}` : ''}${hit ? `, ${v.hitText}` : ''}`}
       onClick={() =>
         v.show({
           kind: 'list',
@@ -335,7 +335,7 @@ function Hand({ player }: { player: number }) {
               <button
                 type="button"
                 className={cls('hand-card', (hit || option !== undefined) && 'hit')}
-                aria-label={`${cardName(db, print)}${hit ? ', changed by this action' : ''}${optionLabel(v, option)}`}
+                aria-label={`${cardName(db, print)}${hit ? `, ${v.hitText}` : ''}${optionLabel(v, option)}`}
                 onClick={() =>
                   v.show({
                     kind: 'closeUp',
@@ -397,7 +397,7 @@ function HandStrip({ player }: { player: number }) {
     <button
       type="button"
       className="hand-strip"
-      aria-label={`Hand: ${plural(hand.length, 'card')}${hand.length ? ` (${itemsText(db, items)})` : ''}${hit ? ', changed by this action' : ''}`}
+      aria-label={`Hand: ${plural(hand.length, 'card')}${hand.length ? ` (${itemsText(db, items)})` : ''}${hit ? `, ${v.hitText}` : ''}`}
       onClick={() =>
         v.show({ kind: 'list', title: `Hand (${hand.length})`, sections: [{ items }] })
       }
@@ -434,7 +434,7 @@ function Stadium() {
             key={id}
             type="button"
             className={cls('stadium-card', hit && 'hit')}
-            aria-label={`Stadium: ${cardName(db, print)}${hit ? ', changed by this action' : ''}`}
+            aria-label={`Stadium: ${cardName(db, print)}${hit ? `, ${v.hitText}` : ''}`}
             onClick={() => v.show({ kind: 'closeUp', print })}
           >
             <CardFace db={db} print={print} />
