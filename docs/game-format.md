@@ -87,7 +87,7 @@ Every action and change may also have:
 | `mulligan` | `player` | Reveal, shuffle back, draw 7. |
 | `placeStart` | `player` | Face-down Active and Bench. |
 | `setPrizes` | `player` | 6 face-down prizes. |
-| `mulliganDraws` | `player`, `count` | "May draw a card for each *extra* mulligan their opponent took"; drawn Basics may go to the Bench. |
+| `mulliganDraws` | `player`, `count` | "May draw a card for each *extra* mulligan their opponent took"; the cards stay in hand (owner ruling: drawn Basics aren't Benched during the setup). |
 | `revealStart` | | Flip the starting Pokémon face up. |
 | `startTurn` | `player` | Includes the draw for turn (or the deck-out loss). |
 | `playCard` | `player`, `card` | Item, Supporter, Stadium, or Tool. |
@@ -191,10 +191,10 @@ Pokemon
 ```
 
 **The passive opponent** (a game from a decklist alone, `docs/engine.md`) starts with a deck
-of **61**: their 60 unknown cards plus the **placeholder Pokémon**, whose print is the
+of **60**, like any deck (owner ruling): 59 unknown cards plus the **placeholder Pokémon**, whose print is the
 reserved `"placeholder"` (shown as "Opponent's Pokémon"; it isn't in the card data). Their
 `placeStart` takes it out with a `fromDeck` to the Active Spot, so it becomes an instance
-like any other and no other change type is needed; then 7 in hand, 6 prizes and 47 in the
+like any other and no other change type is needed; then 7 in hand, 6 prizes and 46 in the
 deck remain.
 
 `deck.contents` is the pool's exact contents when the viewer knows them (their own deck in a

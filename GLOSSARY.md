@@ -167,8 +167,9 @@ opponent is a passive opponent.
 _Avoid_: solo play, sandbox
 
 **Passive opponent**:
-The opponent when a game starts from a decklist alone: unknown cards in deck, hand and prizes,
-a placeholder Pokémon in the Active Spot, and every turn just a draw and the end of the turn.
+The opponent when a game starts from a decklist alone: a 60-card deck of unknown cards in deck,
+hand and prizes plus a placeholder Pokémon in the Active Spot, and every turn just a draw and
+the end of the turn.
 
 **Placeholder Pokémon**:
 A made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's Pokémon": the

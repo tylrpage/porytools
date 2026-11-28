@@ -5,8 +5,8 @@
 //! 3. Each player places a Basic face down as their Active and up to the Bench limit face
 //!    down on the Bench. The passive opponent's Active is the placeholder Pokémon.
 //! 4. Each player sets out 6 Prize cards.
-//! 5. A player whose opponent took more mulligans may draw up to that many extra cards, and
-//!    put Basics drawn this way onto the Bench face down.
+//! 5. A player whose opponent took more mulligans may draw up to that many extra cards. They
+//!    stay in hand (owner ruling): Basics drawn this way can't be Benched during the setup.
 //! 6. Both players reveal their Pokémon.
 //!
 //! What comes next is worked out from the history (`next`), so a session opened at any
@@ -59,9 +59,6 @@ pub(super) enum Step {
     MulliganDraws {
         player: Player,
         extra: u32,
-    },
-    BenchDrawn {
-        player: Player,
     },
     RevealStart,
     /// Cards from the top of the deck, to the hand (a draw) or the prizes.
@@ -237,35 +234,6 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
-        Step::BenchDrawn { player } => {
-            let drawn: Vec<Id> = s
-                .building()
-                .into_iter()
-                .flat_map(|a| &a.changes)
-                .flat_map(|c| match &c.kind {
-                    ChangeKind::Draw { cards, .. } => cards.iter().map(|c| c.id).collect(),
-                    _ => Vec::new(),
-                })
-                .collect();
-            let basics: Vec<Pick> = drawn
-                .into_iter()
-                .filter(|&id| s.card(id).is_some_and(|c| c.is_basic_pokemon()))
-                .map(Pick::Card)
-                .collect();
-            let room =
-                bench_limit(&s.state, player).saturating_sub(s.state.players[player as usize].bench.len());
-            if basics.is_empty() || room == 0 {
-                return Ok(None);
-            }
-            let choice = Choice {
-                player,
-                kind: ChoiceKind::BenchDrawnBasics,
-                max: basics.len().min(room) as u32,
-                options: basics,
-                min: 0,
-            };
-            s.wait(step, Pause::Choice(choice))
-        }
         Step::RevealStart => {
             s.begin(ActionKind::RevealStart)?;
             let revealed = s
@@ -340,29 +308,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 s.declined[player as usize] = true;
             } else {
                 s.begin(ActionKind::MulliganDraws { player, count })?;
-                queue(
-                    s,
-                    [
-                        cards(player, count, Zone::Hand),
-                        Step::BenchDrawn { player },
-                        Step::Finish,
-                    ],
-                );
-            }
-        }
-        (Step::BenchDrawn { .. }, Input::Picks(p)) => {
-            let cards: Vec<Id> = p
-                .iter()
-                .map(|pick| match pick {
-                    Pick::Card(id) => *id,
-                    _ => unreachable!(),
-                })
-                .collect();
-            if !cards.is_empty() {
-                s.change(ChangeKind::Move {
-                    cards,
-                    to: at(Zone::Bench),
-                })?;
+                queue(s, [cards(player, count, Zone::Hand), Step::Finish]);
             }
         }
         (Step::Cards { player, to, .. }, Input::Outcome(Outcome::Cards(prints))) => {

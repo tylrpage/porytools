@@ -51,7 +51,7 @@ fn through_coin_flip(s: &mut Session) {
 }
 
 /// A simple driver: heads, the winner goes first, chance rolled, the first Basic Active and
-/// the next Basics on the Bench up to its limit, every extra draw taken, drawn Basics benched.
+/// the next Basics on the Bench up to its limit, every extra draw taken.
 fn drive(s: &mut Session) {
     loop {
         match s.pause().clone() {
@@ -60,7 +60,6 @@ fn drive(s: &mut Session) {
                     ChoiceKind::CallCoin => vec![Pick::Coin(Coin::Heads)],
                     ChoiceKind::GoFirst => vec![Pick::Player(c.player)],
                     ChoiceKind::MulliganDraws => vec![*c.options.last().unwrap()],
-                    ChoiceKind::BenchDrawnBasics => c.options[..c.max as usize].to_vec(),
                 };
                 s.answer(&pick).unwrap();
             }
@@ -107,10 +106,11 @@ fn a_fixed_seed_plays_the_whole_setup_and_repeats_it() {
     assert_eq!(me.hand.len() + placed + me.deck.size() as usize + 6, 60);
     assert!(me.active.iter().chain(&me.bench).all(|p| !p.face_down));
 
-    // The passive opponent: 7 unknown cards in hand, 6 prizes, 47 in the deck, and the
-    // placeholder (outside the 60) as the Active.
+    // The passive opponent (owner ruling): a 60-card deck, the placeholder among them, so 7
+    // unknown cards in hand, 6 prizes, 46 in the deck, and the placeholder as the Active.
+    assert_eq!(s.record().start.players[1].deck.count, 60);
     let them = &state.players[1];
-    assert_eq!((them.hand.len(), them.prizes.len(), them.deck.size()), (7, 6, 47));
+    assert_eq!((them.hand.len(), them.prizes.len(), them.deck.size()), (7, 6, 46));
     assert!(them.hand.iter().all(|id| state.print_of(*id).is_none()));
     let active = them.active.as_ref().unwrap();
     assert_eq!(state.print_of(active.stack[0]), Some(PLACEHOLDER));
@@ -494,9 +494,10 @@ fn a_session_opened_at_a_record_node_plays_on_as_a_branch() {
 }
 
 #[test]
-fn drawn_basics_from_the_extra_draws_may_go_to_the_bench() {
-    // Two real decks: the opponent's opening hands are called with no Basic, so you draw
-    // extra cards and may bench the Basics among them.
+fn basics_from_the_extra_draws_stay_in_hand() {
+    // Two real decks: the opponent's opening hand is called with no Basic, so you draw an
+    // extra card. Owner ruling: a Basic drawn this way stays in hand; it can't be Benched
+    // during the setup.
     let cards = common::cards();
     let mut s = Session::new_game(&cards, deck(), Opponent::Deck(deck()), 1);
     through_coin_flip(&mut s);
@@ -521,18 +522,17 @@ fn drawn_basics_from_the_extra_draws_may_go_to_the_bench() {
     );
     s.answer(&[Pick::Count(1)]).unwrap();
     s.call(Outcome::Cards(strs(&["MEG-75"]))).unwrap(); // Solrock
-    let Pause::Choice(bench) = s.pause() else {
-        panic!("{:?}", s.pause())
-    };
-    assert_eq!(
-        (bench.kind, bench.min, bench.max),
-        (ChoiceKind::BenchDrawnBasics, 0, 1)
-    );
-    s.answer(&[bench.options[0]]).unwrap();
     assert!(matches!(s.pause(), Pause::SetupDone));
     let me = &s.state().players[0];
-    assert_eq!(me.bench.len(), 1);
-    assert_eq!(s.state().print_of(me.bench[0].stack[0]), Some("MEG-75"));
+    assert!(me.bench.is_empty());
+    assert_eq!(me.hand.len(), 7, "6 left after placing Riolu, and Solrock");
+    let draws = s
+        .record()
+        .nodes
+        .iter()
+        .find(|n| matches!(n.action.kind, ActionKind::MulliganDraws { .. }))
+        .unwrap();
+    assert_eq!(draws.action.changes.len(), 1, "just the draw");
     assert_checks(s.record());
 }
 

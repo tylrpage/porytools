@@ -27,14 +27,14 @@ use setup::Step;
 /// of looping forever.
 pub const STEP_LIMIT: u32 = 1000;
 
-/// The passive opponent's deck: their 60 unknown cards plus the placeholder Pokémon, which
-/// their `placeStart` takes out as the Active.
-pub const PASSIVE_DECK: u32 = 61;
+/// The passive opponent's deck: 59 unknown cards plus the placeholder Pokémon, which their
+/// `placeStart` takes out as the Active (owner ruling: the deck is 60 cards, as any deck).
+pub const PASSIVE_DECK: u32 = 60;
 
 /// Who the opponent (player 1) is in a game started from a decklist.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Opponent {
-    /// 60 unknown cards and the placeholder Pokémon as the Active; never mulligans.
+    /// 59 unknown cards and the placeholder Pokémon as the Active; never mulligans.
     Passive,
     /// A second known decklist.
     Deck(Contents),
@@ -72,8 +72,6 @@ pub enum ChoiceKind {
     GoFirst,
     /// How many extra cards to draw for the opponent's extra mulligans.
     MulliganDraws,
-    /// Which Basics among those extra cards to put onto the Bench.
-    BenchDrawnBasics,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -496,11 +494,6 @@ impl<'c> Session<'c> {
         });
         self.at = Some(index);
         Ok(())
-    }
-
-    /// The action being built.
-    fn building(&self) -> Option<&Action> {
-        self.building.as_ref().map(|b| &b.action)
     }
 }
 

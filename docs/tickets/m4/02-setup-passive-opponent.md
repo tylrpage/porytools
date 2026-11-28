@@ -19,12 +19,13 @@ The loop, per `docs/engine.md` ("Commands, choices, chance", "The loop"):
 
 Setup, per the rulebook: opening coin flip and the call, the winner chooses who goes first,
 opening hands, mulligans (reveal, shuffle back, draw 7) and the opponent's extra draws for
-them (drawn Basics may go to the Bench), place the Active and Bench face down, 6 prizes,
+them (owner ruling after review: they stay in hand), place the Active and Bench face down, 6 prizes,
 reveal.
 
 The passive opponent (`docs/engine.md`, "Explore extras"), owner decisions of 2026-11-28:
-- 60 unknown cards: 7 in hand, 6 prizes, 47 in the deck. They never mulligan.
-- Their Active is the **placeholder Pokémon**, an extra card outside the 60, shown as
+- A 60-card deck (owner ruling after review: 59 unknown cards plus the placeholder): 7 in
+  hand, 6 prizes, 46 in the deck. They never mulligan.
+- Their Active is the **placeholder Pokémon**, shown as
   "Opponent's Pokémon": a Basic with no attacks, Ability or Weakness. It is **never
   Knocked Out** (damage piles up).
 

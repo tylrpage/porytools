@@ -95,14 +95,15 @@ Every rejection (a command, an answer, a called outcome) is a `Reason` and write
 
 The rulebook's order, from two decks to the start of turn 1:
 1. **Coin flip.** Player 0 (the decklist's player) calls it; the winner chooses who goes
-   first. (The rulebook doesn't say who calls.)
+   first. (The rulebook doesn't say who calls; owner ruling, 2026-11-28.)
 2. **Opening hands**, 7 each. A player with no Basic Pokémon mulligans (reveal, shuffle back,
    draw 7) until they have one.
 3. **Place** a Basic face down as the Active and up to the Bench limit face down on the
    Bench (the `PlaceStart` command: `NoActive`, `NotBasic`, `NotInHand`, `BenchFull`).
 4. **Prizes**, 6 each.
 5. **Extra draws**: a player whose opponent took more mulligans may draw up to that many
-   (a choice of how many), and put Basics drawn this way onto the Bench face down.
+   (a choice of how many). The cards stay in hand: Basics drawn this way can't be Benched
+   during the setup, only on the player's turn (owner ruling, 2026-11-28).
 6. **Reveal** both players' Pokémon.
 What comes next is worked out from the history, so a session opened at any setup node goes
 on from there. The passive opponent never mulligans (their hand is unknown) and their
@@ -281,16 +282,16 @@ The goal is every card supported; unsupported is the fallback, not a plan.
   free changes. Analysis after a cheat still runs, with an asterisk: "position includes
   cheats".
 - **Passive opponent**: when a solver run (or Explore) starts from a decklist alone, the
-  opponent has 60 unknown cards (7 in hand, 6 prized), takes every turn as draw then end
-  turn, and has a **placeholder Pokémon** in the Active Spot: a made-up Basic with no
-  attacks, Ability or Weakness, shown as "Opponent's Pokémon" (the one card not from
-  `cards.json`). Cheats can replace it or add Benched Pokémon (so Boss's Orders has a
+  opponent has a 60-card deck: 59 unknown cards (7 in hand, 6 prized, 46 in the deck) and a
+  **placeholder Pokémon** in the Active Spot, and takes every turn as draw then end turn. The
+  placeholder is a made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's
+  Pokémon" (the one card not from `cards.json`). Cheats can replace it or add Benched Pokémon (so Boss's Orders has a
   target). From a real record, the opponent is whatever the record holds.
 
 ## Format additions
 
 Added with the code that first writes them:
 - `called` on a node whose chance outcome was named (M4 02, the setup).
-- The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 61-card start
+- The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 60-card start
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
 - `cheat` action with free changes (planned, M5, with the cheats toolbox).
