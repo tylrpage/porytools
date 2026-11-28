@@ -28,6 +28,9 @@ pub type Print = String;
 pub type Contents = Vec<(Print, u32)>;
 
 pub const FORMAT: &str = "porytools-game";
+/// The placeholder Pokémon's print: the passive opponent's Active, a made-up Basic shown as
+/// "Opponent's Pokémon". The one card not from the card data.
+pub const PLACEHOLDER: &str = "placeholder";
 /// The newest record version this code reads and writes.
 pub const VERSION: u32 = 1;
 
@@ -152,6 +155,10 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub label: Option<String>,
+    /// The action's chance outcome was named (called) rather than left to luck.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub called: bool,
     pub action: Action,
 }
 

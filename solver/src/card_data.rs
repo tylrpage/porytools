@@ -119,6 +119,32 @@ pub struct Ability {
 }
 
 impl Card {
+    /// The placeholder Pokémon (`game::record::PLACEHOLDER`): a Basic with no attacks,
+    /// Ability, Weakness or HP, shown as "Opponent's Pokémon". It is never Knocked Out.
+    pub fn placeholder() -> Card {
+        Card {
+            kind: Kind::Pokemon,
+            name: "Opponent's Pokémon".into(),
+            id: crate::game::record::PLACEHOLDER.into(),
+            prints: vec![crate::game::record::PLACEHOLDER.into()],
+            trainer: None,
+            stage: Some("Basic".into()),
+            evolves_from: None,
+            hp: None,
+            attacks: Vec::new(),
+            abilities: Vec::new(),
+            weakness: None,
+            resistance: None,
+            types: Vec::new(),
+            retreat: None,
+            rules: Vec::new(),
+            tags: Vec::new(),
+            basic: false,
+            provides: None,
+            text: String::new(),
+        }
+    }
+
     pub fn is_tool(&self) -> bool {
         self.trainer.as_deref() == Some("Pokémon Tool")
     }

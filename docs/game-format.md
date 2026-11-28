@@ -49,10 +49,15 @@ change old readers would misread, and add a migration from the previous version.
 { "action": { /* Action */ } }                         // child of the previous node
 { "parent": 12, "label": "Alternative: Nest Ball first", "action": { … } }
 { "parent": null, "action": { … } }                    // child of the start state
+{ "called": true, "action": { "type": "openingHand", … } }   // the hand was named
 ```
 
 - `parent` defaults to the previous node (the first node's default is the start), so a linear
   record is just a list of actions. `parent` must point to an earlier node.
+- `"called": true` marks a node whose chance outcome (a draw, a flip, prizes) the driver
+  named instead of leaving it to luck (`docs/engine.md`, "Commands, choices, chance"). The
+  outcome itself is stored as ordinary changes; its probability is a query, never stored.
+  Missing means `false`.
 - The **main line** follows each node's first child. Other children are branches, optionally
   with a `label`. Solver results (probabilities at a node) can go in an `annotations` object
   later; readers ignore keys they don't know.
@@ -76,7 +81,7 @@ Every action and change may also have:
 
 | Action | Fields | Notes |
 |---|---|---|
-| `openingCoinFlip` | `caller`, `call` (`heads`/`tails`), `winner` | |
+| `openingCoinFlip` | `caller`, `call` (`heads`/`tails`), `winner` | The engine also writes the `coinFlip` change; a Live import has none. |
 | `chooseFirst` | `player` (who chose), `first` | Sets who goes first. |
 | `openingHand` | `player` | Draw 7. |
 | `mulligan` | `player` | Reveal, shuffle back, draw 7. |
@@ -185,6 +190,13 @@ Pokemon
   faceDown       bool                          during setup
 ```
 
+**The passive opponent** (a game from a decklist alone, `docs/engine.md`) starts with a deck
+of **61**: their 60 unknown cards plus the **placeholder Pokémon**, whose print is the
+reserved `"placeholder"` (shown as "Opponent's Pokémon"; it isn't in the card data). Their
+`placeStart` takes it out with a `fromDeck` to the Active Spot, so it becomes an instance
+like any other and no other change type is needed; then 7 in hand, 6 prizes and 47 in the
+deck remain.
+
 `deck.contents` is the pool's exact contents when the viewer knows them (their own deck in a
 new game, or after `lookAtDeck`), else `null`. What a player's unknown cards *could* be (deck
 pool, prizes, the opponent's hand) is derived: decklist minus every known instance.
@@ -285,6 +297,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | KOs during a turn, and how | `knockOut` and the action before it | Fezandipiti ex Flip the Script (KO during opponent's last turn); "Knocked Out by damage from an attack" |
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) |
 | Paralysis ends | When Paralyzed was added | Checkup: recovers after its owner's next turn |
+| Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, benching Basics from the extra mulligan draws; later playing Basics, Area Zero Underdepths |
 | Prizes remaining | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
 
@@ -456,8 +469,10 @@ Moved to `docs/live-import.md` (M3.5).
   ts-rs into `web/src/game/types/` on `cargo test`.
 - WASM exports `fold(record, node?)` (default: the end of the main line), `check(record)`,
   `project(record, player)`, JSON in and out; `web/src/game/solver.ts` wraps them.
-- Fixtures (`solver/tests/fixtures/`): examples 1–2 as one record (`solver-opening.json`)
-  and the owner's full Live game (`ptcgl-game.json`). Tests check they round-trip to the
+- Fixtures (`solver/tests/fixtures/`): examples 1–2 as one record (`solver-opening.json`),
+  the owner's full Live game (`ptcgl-game.json`), and the engine's setup against the passive
+  opponent with a fixed seed (`engine-setup.json`, rewritten by `cargo test`; CI checks it's
+  current). Tests check they round-trip to the
   same JSON, fold with no consistency errors, project, and end in the logged position.
 - Queries live in `queries.rs`. The first is `has_seen_deck` (M3.5); the rest come with the
   rules engine (M4), which is their first user.

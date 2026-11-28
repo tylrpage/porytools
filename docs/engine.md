@@ -75,6 +75,39 @@ After Pichu's resolver (the owner's earlier C# engine, `tylrpage/ptcg-pichu`):
 Randomness is seeded and deterministic (as Pichu's `TinyRNG`), for reproducible tests and
 solver samples.
 
+### The session in code
+
+`solver/src/engine/` (M4 02). `Session::new_game(cards, decklist, opponent, seed)` starts an
+all-seeing record from a decklist against the passive opponent (or a second decklist);
+`Session::at(cards, record, node, passive, seed)` opens any node (new actions extend the
+main line from its end, or start a branch anywhere else). The session runs steps until it
+has to wait, and `pause()` says for what:
+- `Choice` (who, what kind, options, min–max): `answer(picks)`.
+- `Chance` (a coin flip, or N cards from a deck with the pool they could be):
+  `roll()` (seeded) or `call(outcome)`. Cards the viewer can't know (the passive opponent's)
+  are drawn as unknown instances without a pause.
+- `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
+  check's verdict; `submit(command)` runs one.
+- `SetupDone` (the start of turn 1, for now), or `Stopped(error)`, e.g. the step limit.
+Every rejection (a command, an answer, a called outcome) is a `Reason` and writes nothing.
+
+### Setup
+
+The rulebook's order, from two decks to the start of turn 1:
+1. **Coin flip.** Player 0 (the decklist's player) calls it; the winner chooses who goes
+   first. (The rulebook doesn't say who calls.)
+2. **Opening hands**, 7 each. A player with no Basic Pokémon mulligans (reveal, shuffle back,
+   draw 7) until they have one.
+3. **Place** a Basic face down as the Active and up to the Bench limit face down on the
+   Bench (the `PlaceStart` command: `NoActive`, `NotBasic`, `NotInHand`, `BenchFull`).
+4. **Prizes**, 6 each.
+5. **Extra draws**: a player whose opponent took more mulligans may draw up to that many
+   (a choice of how many), and put Basics drawn this way onto the Bench face down.
+6. **Reveal** both players' Pokémon.
+What comes next is worked out from the history, so a session opened at any setup node goes
+on from there. The passive opponent never mulligans (their hand is unknown) and their
+placing is automatic: the placeholder Pokémon to the Active Spot, nothing on the Bench.
+
 ## Effect kinds
 
 1. **One-shot**: Trainers, attack effects, on-play effects. A script of steps that pauses at
@@ -254,9 +287,10 @@ The goal is every card supported; unsupported is the fallback, not a plan.
   `cards.json`). Cheats can replace it or add Benched Pokémon (so Boss's Orders has a
   target). From a real record, the opponent is whatever the record holds.
 
-## Format additions (planned, M4–M5)
+## Format additions
 
-Not in the Rust types yet; added with the code that first writes them:
-- `called` mark on a node whose chance outcome was named.
-- `cheat` action with free changes (M5, with the cheats toolbox).
-- The placeholder Pokémon's print ID.
+Added with the code that first writes them:
+- `called` on a node whose chance outcome was named (M4 02, the setup).
+- The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 61-card start
+  deck it comes out of (M4 02; `docs/game-format.md`, "State").
+- `cheat` action with free changes (planned, M5, with the cheats toolbox).

@@ -83,3 +83,9 @@ pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
     }
     uses
 }
+
+/// How many Pokémon fit on the player's Bench: 5 by the rules. Effects that change it (Area
+/// Zero Underdepths) come with their cards.
+pub fn bench_limit(_state: &State, _player: Player) -> usize {
+    5
+}

@@ -1,0 +1,517 @@
+{
+  "format": "porytools-game",
+  "nodes": [
+    {
+      "action": {
+        "call": "heads",
+        "caller": 0,
+        "changes": [
+          {
+            "result": "tails",
+            "type": "coinFlip"
+          }
+        ],
+        "type": "openingCoinFlip",
+        "winner": 1
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "first": 1,
+        "player": 1,
+        "type": "chooseFirst"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "SSP-177",
+                "id": 1
+              },
+              {
+                "card": "MEG-131",
+                "id": 2
+              },
+              {
+                "card": "POR-81",
+                "id": 3
+              },
+              {
+                "card": "MEG-124",
+                "id": 4
+              },
+              {
+                "card": "MEG-132",
+                "id": 5
+              },
+              {
+                "card": "MEE-14",
+                "id": 6
+              },
+              {
+                "card": "TWM-165",
+                "id": 7
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "openingHand"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "id": 8
+              },
+              {
+                "id": 9
+              },
+              {
+                "id": 10
+              },
+              {
+                "id": 11
+              },
+              {
+                "id": 12
+              },
+              {
+                "id": 13
+              },
+              {
+                "id": 14
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "openingHand"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": {
+              "1": "SSP-177",
+              "2": "MEG-131",
+              "3": "POR-81",
+              "4": "MEG-124",
+              "5": "MEG-132",
+              "6": "MEE-14",
+              "7": "TWM-165"
+            },
+            "to": "all",
+            "type": "reveal"
+          },
+          {
+            "cards": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "pos": "pool",
+            "type": "toDeck"
+          },
+          {
+            "player": 0,
+            "type": "shuffle"
+          },
+          {
+            "cards": [
+              {
+                "card": "MEG-119",
+                "id": 15
+              },
+              {
+                "card": "MEG-76",
+                "id": 16
+              },
+              {
+                "card": "MEG-119",
+                "id": 17
+              },
+              {
+                "card": "MEE-14",
+                "id": 18
+              },
+              {
+                "card": "ASC-181",
+                "id": 19
+              },
+              {
+                "card": "MEG-73",
+                "id": 20
+              },
+              {
+                "card": "MEG-116",
+                "id": 21
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "mulligan"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              16
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 0,
+        "type": "placeStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "placeholder",
+                "id": 22
+              }
+            ],
+            "player": 1,
+            "to": {
+              "zone": "active"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 1,
+        "type": "placeStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEG-77",
+                "id": 23
+              },
+              {
+                "card": "MEG-76",
+                "id": 24
+              },
+              {
+                "card": "MEG-119",
+                "id": 25
+              },
+              {
+                "card": "MEG-131",
+                "id": 26
+              },
+              {
+                "card": "MEG-116",
+                "id": 27
+              },
+              {
+                "card": "MEG-131",
+                "id": 28
+              }
+            ],
+            "player": 0,
+            "to": {
+              "zone": "prizes"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 0,
+        "type": "setPrizes"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "id": 29
+              },
+              {
+                "id": 30
+              },
+              {
+                "id": 31
+              },
+              {
+                "id": 32
+              },
+              {
+                "id": 33
+              },
+              {
+                "id": 34
+              }
+            ],
+            "player": 1,
+            "to": {
+              "zone": "prizes"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 1,
+        "type": "setPrizes"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "id": 35
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "count": 1,
+        "player": 1,
+        "type": "mulliganDraws"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": {
+              "16": "MEG-76",
+              "22": "placeholder"
+            },
+            "to": "all",
+            "type": "reveal"
+          }
+        ],
+        "type": "revealStart"
+      }
+    }
+  ],
+  "players": [
+    {
+      "decklist": [
+        [
+          "POR-62",
+          1
+        ],
+        [
+          "MEG-75",
+          3
+        ],
+        [
+          "MEG-72",
+          2
+        ],
+        [
+          "MEG-77",
+          3
+        ],
+        [
+          "MEG-74",
+          2
+        ],
+        [
+          "MEG-76",
+          3
+        ],
+        [
+          "MEG-73",
+          2
+        ],
+        [
+          "ASC-181",
+          2
+        ],
+        [
+          "MEG-119",
+          4
+        ],
+        [
+          "POR-81",
+          4
+        ],
+        [
+          "SSP-177",
+          3
+        ],
+        [
+          "MEG-114",
+          2
+        ],
+        [
+          "MEG-116",
+          4
+        ],
+        [
+          "MEG-130",
+          1
+        ],
+        [
+          "MEG-131",
+          4
+        ],
+        [
+          "MEG-132",
+          1
+        ],
+        [
+          "POR-76",
+          2
+        ],
+        [
+          "TWM-165",
+          1
+        ],
+        [
+          "DRI-176",
+          1
+        ],
+        [
+          "MEG-124",
+          4
+        ],
+        [
+          "MEE-14",
+          11
+        ]
+      ]
+    },
+    {}
+  ],
+  "source": "solver",
+  "start": {
+    "players": [
+      {
+        "deck": {
+          "contents": [
+            [
+              "POR-62",
+              1
+            ],
+            [
+              "MEG-75",
+              3
+            ],
+            [
+              "MEG-72",
+              2
+            ],
+            [
+              "MEG-77",
+              3
+            ],
+            [
+              "MEG-74",
+              2
+            ],
+            [
+              "MEG-76",
+              3
+            ],
+            [
+              "MEG-73",
+              2
+            ],
+            [
+              "ASC-181",
+              2
+            ],
+            [
+              "MEG-119",
+              4
+            ],
+            [
+              "POR-81",
+              4
+            ],
+            [
+              "SSP-177",
+              3
+            ],
+            [
+              "MEG-114",
+              2
+            ],
+            [
+              "MEG-116",
+              4
+            ],
+            [
+              "MEG-130",
+              1
+            ],
+            [
+              "MEG-131",
+              4
+            ],
+            [
+              "MEG-132",
+              1
+            ],
+            [
+              "POR-76",
+              2
+            ],
+            [
+              "TWM-165",
+              1
+            ],
+            [
+              "DRI-176",
+              1
+            ],
+            [
+              "MEG-124",
+              4
+            ],
+            [
+              "MEE-14",
+              11
+            ]
+          ],
+          "count": 60
+        }
+      },
+      {
+        "deck": {
+          "count": 61
+        }
+      }
+    ]
+  },
+  "version": 1,
+  "viewpoint": "all"
+}

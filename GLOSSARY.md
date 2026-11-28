@@ -129,6 +129,12 @@ _Avoid_: buff, status effect
 How many times something may happen in a turn, or how many fit (one Supporter, a Bench of
 5). A query that modifiers can change.
 
+**Engine session**:
+The engine's working state at one node of a record: the fold's state, the steps still to
+run, and what it waits for (a choice, a chance, or a player's command). Never part of the
+record.
+_Avoid_: session (alone: that's the replay page's)
+
 **Pending**:
 Where cards in the middle of an effect sit in the engine session (looked at, revealed,
 about to be chosen) until the effect puts them somewhere.

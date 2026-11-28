@@ -9,4 +9,8 @@ export type Node = {
  * Missing: the previous node (or the start, for the first node). `null`: the start.
  * A number: that earlier node. Three cases, so it's an `Option` of an `Option`.
  */
-parent?: number | null, label?: string, action: Action, };
+parent?: number | null, label?: string, 
+/**
+ * The action's chance outcome was named (called) rather than left to luck.
+ */
+called?: boolean, action: Action, };

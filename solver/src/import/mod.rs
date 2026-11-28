@@ -527,6 +527,7 @@ fn result(
             .map(|a| Node {
                 parent: None,
                 label: None,
+                called: false,
                 action: a.clone(),
             })
             .collect(),

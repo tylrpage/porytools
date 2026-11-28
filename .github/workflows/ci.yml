@@ -43,9 +43,10 @@ jobs:
           workspaces: solver
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      # Also writes the TS types (ts-rs) into web/src/game/types.
+      # Also writes the TS types (ts-rs) into web/src/game/types, and the engine's setup
+      # Sample into tests/fixtures.
       - run: cargo test
-      - name: Generated TS types are committed and current
+      - name: Generated TS types and the engine Sample are committed and current
         run: |
-          git add -N ../web/src/game/types
-          git diff --exit-code -- ../web/src/game/types
+          git add -N ../web/src/game/types tests/fixtures/engine-setup.json
+          git diff --exit-code -- ../web/src/game/types tests/fixtures/engine-setup.json

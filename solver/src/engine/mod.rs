@@ -1,0 +1,544 @@
+//! The rules engine (`docs/engine.md`). An engine **session** holds the fold's state at a
+//! record node, a queue of steps, and whatever it is waiting for: a choice, a chance, or a
+//! player's command. The session never mutates the state itself: steps turn into record
+//! actions with changes, which the fold applies, and each finished action becomes a node of
+//! the session's record. The session itself is never part of the record.
+//!
+//! So far the engine plays the setup (`setup.rs`), against the passive opponent or a second
+//! decklist.
+
+mod rng;
+mod setup;
+
+use std::collections::VecDeque;
+
+use crate::card_data::{Card, Cards};
+use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, Note};
+use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
+use crate::game::record::{
+    Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
+};
+use crate::game::{self, Id, Player, Print, Record, State, Viewer};
+
+pub use rng::Rng;
+use setup::Step;
+
+/// Steps one command (or the setup) may run before the engine stops with an error instead
+/// of looping forever.
+pub const STEP_LIMIT: u32 = 1000;
+
+/// The passive opponent's deck: their 60 unknown cards plus the placeholder Pokémon, which
+/// their `placeStart` takes out as the Active.
+pub const PASSIVE_DECK: u32 = 61;
+
+/// Who the opponent (player 1) is in a game started from a decklist.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Opponent {
+    /// 60 unknown cards and the placeholder Pokémon as the Active; never mulligans.
+    Passive,
+    /// A second known decklist.
+    Deck(Contents),
+}
+
+/// What the session is waiting for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pause {
+    Choice(Choice),
+    Chance(Chance),
+    /// A command from this player.
+    Commands(Player),
+    /// The setup is done: the start of turn 1.
+    SetupDone,
+    /// The engine stopped with an error; nothing more can be played.
+    Stopped(EngineError),
+}
+
+/// What the engine asks a player for partway through: pick between `min` and `max` of the
+/// options.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub player: Player,
+    pub kind: ChoiceKind,
+    pub options: Vec<Pick>,
+    pub min: u32,
+    pub max: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChoiceKind {
+    /// Heads or tails for the opening coin flip.
+    CallCoin,
+    /// The coin flip's winner picks who goes first.
+    GoFirst,
+    /// How many extra cards to draw for the opponent's extra mulligans.
+    MulliganDraws,
+    /// Which Basics among those extra cards to put onto the Bench.
+    BenchDrawnBasics,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Card(Id),
+    Coin(Coin),
+    Player(Player),
+    Count(u32),
+}
+
+/// A step whose outcome is random. It's resolved by `roll` (seeded) or `call` (named).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Chance {
+    pub kind: ChanceKind,
+    /// For cards: what the player's deck could give, `[print, count]`.
+    pub pool: Contents,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChanceKind {
+    CoinFlip,
+    /// `count` cards from the top of the player's deck.
+    Cards {
+        player: Player,
+        count: u32,
+    },
+}
+
+/// A chance's outcome, as called.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Coin(Coin),
+    /// The cards, by print, in the order they come off the deck.
+    Cards(Vec<Print>),
+}
+
+/// What a player asks the engine to do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Command {
+    /// Setup: the face-down Active and Bench, from the hand.
+    PlaceStart { active: Option<Id>, bench: Vec<Id> },
+}
+
+/// Why a command, answer or called outcome was rejected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// The session isn't waiting for this (a command during a choice, a roll with no chance).
+    NotNow,
+    NotAnOption,
+    TooFew,
+    TooMany,
+    /// A called outcome the deck can't give.
+    NotPossible,
+    NotInHand,
+    NotBasic,
+    NoActive,
+    BenchFull,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EngineError {
+    StepLimit,
+    /// The fold rejected an action the engine wrote: a bug in the engine.
+    Record(String),
+}
+
+/// An action being built: its changes are applied as they're added, and it becomes a node
+/// when finished.
+#[derive(Clone, Debug)]
+struct Building {
+    action: Action,
+}
+
+#[derive(Clone, Debug)]
+pub struct Session<'c> {
+    cards: &'c Cards,
+    placeholder: Card,
+    passive: Option<Player>,
+    record: Record,
+    /// The node the state is at (`None`: the start).
+    at: Option<usize>,
+    state: State,
+    queue: VecDeque<Step>,
+    building: Option<Building>,
+    /// The step waiting for the pending choice or chance.
+    waiting: Option<Step>,
+    pause: Pause,
+    /// The next action's chance outcome was called.
+    called: bool,
+    /// The extra mulligan draws a player declined (they leave no action).
+    declined: [bool; 2],
+    next_id: Id,
+    steps: u32,
+    rng: Rng,
+}
+
+impl<'c> Session<'c> {
+    /// A new game from a decklist (player 0) against `opponent` (player 1), with an
+    /// all-seeing record.
+    pub fn new_game(cards: &'c Cards, decklist: Contents, opponent: Opponent, seed: u64) -> Session<'c> {
+        let deck = |contents: &Contents| StartDeck {
+            count: contents.iter().map(|(_, n)| n).sum(),
+            contents: Some(contents.clone()),
+        };
+        let (theirs, their_list, passive) = match &opponent {
+            Opponent::Passive => (
+                StartDeck {
+                    count: PASSIVE_DECK,
+                    contents: None,
+                },
+                None,
+                Some(1),
+            ),
+            Opponent::Deck(list) => (deck(list), Some(list.clone()), None),
+        };
+        let record = Record {
+            format: FORMAT.into(),
+            version: VERSION,
+            viewpoint: Viewer::All,
+            source: Source::Solver,
+            players: [
+                PlayerInfo {
+                    decklist: Some(decklist.clone()),
+                },
+                PlayerInfo { decklist: their_list },
+            ],
+            start: Start {
+                players: [
+                    StartPlayer {
+                        deck: deck(&decklist),
+                    },
+                    StartPlayer { deck: theirs },
+                ],
+            },
+            nodes: Vec::new(),
+        };
+        Session::at(cards, record, None, passive, seed).expect("a new record folds")
+    }
+
+    /// A session at a node of a record (`None`: its start). New actions go after that node:
+    /// at the end of the main line they extend it, anywhere else they start a branch.
+    /// `passive` is the passive opponent, if the record has one.
+    pub fn at(
+        cards: &'c Cards,
+        record: Record,
+        node: Option<usize>,
+        passive: Option<Player>,
+        seed: u64,
+    ) -> Result<Session<'c>, game::RecordError> {
+        let state = game::fold(&record, node)?;
+        let next_id = max_id(&record) + 1;
+        let mut session = Session {
+            cards,
+            placeholder: Card::placeholder(),
+            passive,
+            record,
+            at: node,
+            state,
+            queue: VecDeque::new(),
+            building: None,
+            waiting: None,
+            pause: Pause::SetupDone,
+            called: false,
+            declined: [false; 2],
+            next_id,
+            steps: 0,
+            rng: Rng::new(seed),
+        };
+        session.run();
+        Ok(session)
+    }
+
+    pub fn record(&self) -> &Record {
+        &self.record
+    }
+
+    pub fn state(&self) -> &State {
+        &self.state
+    }
+
+    pub fn pause(&self) -> &Pause {
+        &self.pause
+    }
+
+    /// The card data of an instance the viewer knows.
+    pub fn card(&self, id: Id) -> Option<&Card> {
+        match self.state.print_of(id)? {
+            PLACEHOLDER => Some(&self.placeholder),
+            print => self.cards.of_print(print),
+        }
+    }
+
+    /// The commands the engine waits for, each with whether it's legal: generated from the
+    /// state, then checked as `submit` checks them.
+    pub fn legal_commands(&self) -> Vec<(Command, Result<(), Reason>)> {
+        let Pause::Commands(player) = self.pause else {
+            return Vec::new();
+        };
+        setup::place_start_candidates(self, player)
+            .into_iter()
+            .map(|c| {
+                let verdict = self.check(&c);
+                (c, verdict)
+            })
+            .collect()
+    }
+
+    /// Runs a command, or rejects it with the reason (writing nothing).
+    pub fn submit(&mut self, command: Command) -> Result<(), Reason> {
+        self.check(&command)?;
+        let Pause::Commands(player) = self.pause else {
+            return Err(Reason::NotNow);
+        };
+        self.steps = 0;
+        match command {
+            Command::PlaceStart { active, bench } => {
+                self.queue.push_back(Step::Place {
+                    player,
+                    active: active.expect("checked"),
+                    bench,
+                });
+            }
+        }
+        self.run();
+        Ok(())
+    }
+
+    fn check(&self, command: &Command) -> Result<(), Reason> {
+        let Pause::Commands(player) = self.pause else {
+            return Err(Reason::NotNow);
+        };
+        match command {
+            Command::PlaceStart { active, bench } => setup::check_place_start(self, player, *active, bench),
+        }
+    }
+
+    /// Answers the pending choice.
+    pub fn answer(&mut self, picks: &[Pick]) -> Result<(), Reason> {
+        let Pause::Choice(choice) = &self.pause else {
+            return Err(Reason::NotNow);
+        };
+        for (i, pick) in picks.iter().enumerate() {
+            if !choice.options.contains(pick) || picks[..i].contains(pick) {
+                return Err(Reason::NotAnOption);
+            }
+        }
+        let n = picks.len() as u32;
+        if n < choice.min {
+            return Err(Reason::TooFew);
+        }
+        if n > choice.max {
+            return Err(Reason::TooMany);
+        }
+        let step = self.waiting.take().expect("a choice has its step");
+        self.resume(step, Input::Picks(picks.to_vec()));
+        Ok(())
+    }
+
+    /// Names the pending chance's outcome. Only an outcome that's still possible can be
+    /// called; the node gets the `called` mark.
+    pub fn call(&mut self, outcome: Outcome) -> Result<(), Reason> {
+        let Pause::Chance(chance) = &self.pause else {
+            return Err(Reason::NotNow);
+        };
+        match (&chance.kind, &outcome) {
+            (ChanceKind::CoinFlip, Outcome::Coin(_)) => {}
+            (ChanceKind::Cards { count, .. }, Outcome::Cards(prints)) => {
+                if prints.len() as u32 != *count || !within(prints, &chance.pool) {
+                    return Err(Reason::NotPossible);
+                }
+            }
+            _ => return Err(Reason::NotPossible),
+        }
+        self.called = true;
+        let step = self.waiting.take().expect("a chance has its step");
+        self.resume(step, Input::Outcome(outcome));
+        Ok(())
+    }
+
+    /// Resolves the pending chance at random (seeded).
+    pub fn roll(&mut self) -> Result<(), Reason> {
+        let Pause::Chance(chance) = &self.pause else {
+            return Err(Reason::NotNow);
+        };
+        let outcome = match &chance.kind {
+            ChanceKind::CoinFlip => Outcome::Coin(if self.rng.below(2) == 0 {
+                Coin::Heads
+            } else {
+                Coin::Tails
+            }),
+            ChanceKind::Cards { count, .. } => {
+                let mut deck: Vec<&Print> = chance
+                    .pool
+                    .iter()
+                    .flat_map(|(p, n)| std::iter::repeat_n(p, *n as usize))
+                    .collect();
+                let mut drawn = Vec::new();
+                for _ in 0..*count {
+                    let i = self.rng.below(deck.len());
+                    drawn.push(deck.swap_remove(i).clone());
+                }
+                Outcome::Cards(drawn)
+            }
+        };
+        let step = self.waiting.take().expect("a chance has its step");
+        self.resume(step, Input::Outcome(outcome));
+        Ok(())
+    }
+
+    /// Runs steps until the session has to wait (or stops).
+    fn run(&mut self) {
+        loop {
+            if self.steps >= STEP_LIMIT {
+                self.stop(EngineError::StepLimit);
+                return;
+            }
+            let step = match self.queue.pop_front() {
+                Some(step) => step,
+                None => match setup::next(self) {
+                    Some(step) => step,
+                    None => {
+                        self.pause = Pause::SetupDone;
+                        return;
+                    }
+                },
+            };
+            self.steps += 1;
+            match self.exec(step) {
+                Ok(None) => {}
+                Ok(Some(pause)) => {
+                    self.pause = pause;
+                    return;
+                }
+                Err(e) => {
+                    self.stop(e);
+                    return;
+                }
+            }
+        }
+    }
+
+    fn stop(&mut self, error: EngineError) {
+        self.queue.clear();
+        self.waiting = None;
+        self.pause = Pause::Stopped(error);
+    }
+
+    fn resume(&mut self, step: Step, input: Input) {
+        if let Err(e) = setup::resume(self, step, input) {
+            self.stop(e);
+            return;
+        }
+        self.run();
+    }
+
+    fn exec(&mut self, step: Step) -> Result<Option<Pause>, EngineError> {
+        setup::exec(self, step)
+    }
+
+    /// Pauses `step` until the driver answers.
+    fn wait(&mut self, step: Step, pause: Pause) -> Result<Option<Pause>, EngineError> {
+        self.waiting = Some(step);
+        Ok(Some(pause))
+    }
+
+    fn new_id(&mut self) -> Id {
+        let id = self.next_id;
+        self.next_id += 1;
+        id
+    }
+
+    /// The index the next node gets.
+    fn node_index(&self) -> usize {
+        self.record.nodes.len()
+    }
+
+    fn begin(&mut self, kind: ActionKind) -> Result<(), EngineError> {
+        let action = Action {
+            kind,
+            changes: Vec::new(),
+            note: Note::default(),
+        };
+        let index = self.node_index();
+        begin_action(&mut self.state, index, &action).map_err(record_error)?;
+        self.building = Some(Building { action });
+        Ok(())
+    }
+
+    fn change(&mut self, kind: ChangeKind) -> Result<(), EngineError> {
+        let change = Change {
+            kind,
+            note: Note::default(),
+        };
+        let face_down = face_down_now(&self.state);
+        apply_change(&mut self.state, &change, face_down).map_err(EngineError::Record)?;
+        self.building
+            .as_mut()
+            .expect("changes go into an action")
+            .action
+            .changes
+            .push(change);
+        Ok(())
+    }
+
+    fn finish(&mut self) -> Result<(), EngineError> {
+        let Building { action } = self.building.take().expect("an action to finish");
+        let index = self.node_index();
+        finish_action(&mut self.state, index, &action).map_err(record_error)?;
+        // The default parent is the previous node (or the start, for the first node).
+        let parent = if self.at == index.checked_sub(1) {
+            None
+        } else {
+            Some(self.at)
+        };
+        self.record.nodes.push(Node {
+            parent,
+            label: None,
+            called: std::mem::take(&mut self.called),
+            action,
+        });
+        self.at = Some(index);
+        Ok(())
+    }
+
+    /// The action being built.
+    fn building(&self) -> Option<&Action> {
+        self.building.as_ref().map(|b| &b.action)
+    }
+}
+
+/// What the driver gave a paused step.
+enum Input {
+    Picks(Vec<Pick>),
+    Outcome(Outcome),
+}
+
+fn record_error(e: game::RecordError) -> EngineError {
+    EngineError::Record(e.to_string())
+}
+
+/// Whether the prints can all come from the pool (as a multiset).
+fn within(prints: &[Print], pool: &Contents) -> bool {
+    let mut left = pool.clone();
+    prints
+        .iter()
+        .all(|p| match left.iter_mut().find(|(q, n)| q == p && *n > 0) {
+            Some(entry) => {
+                entry.1 -= 1;
+                true
+            }
+            None => false,
+        })
+}
+
+/// The largest instance ID any node of the record creates (0 if none).
+fn max_id(record: &Record) -> Id {
+    record
+        .nodes
+        .iter()
+        .flat_map(|n| &n.action.changes)
+        .flat_map(|c| match &c.kind {
+            ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => cards.as_slice(),
+            _ => &[],
+        })
+        .map(|c| c.id)
+        .max()
+        .unwrap_or(0)
+}

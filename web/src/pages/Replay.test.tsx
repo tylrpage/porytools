@@ -117,6 +117,24 @@ describe('replay page', () => {
     expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
   })
 
+  it('opens the engine setup sample: the passive opponent starts with the placeholder', async () => {
+    renderReplay()
+    await openSample(/Setup against the passive opponent/)
+    const slider = await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    expect(caption()).toMatch(/coin flip/)
+    fireEvent.keyDown(window, { key: 'End' })
+    expect(caption()).toMatch(/Reveal starting Pokémon/)
+    expect(slider).toHaveAttribute('aria-valuetext', expect.stringMatching(/Setup$/))
+    const opponent = screen.getByRole('region', { name: 'Player 2' })
+    expect(
+      within(opponent).getByRole('button', { name: /^Active: Opponent's Pokémon/ }),
+    ).toBeInTheDocument()
+    expect(within(opponent).getByRole('button', { name: 'Prizes: 6 cards' })).toBeInTheDocument()
+    const you = screen.getByRole('region', { name: 'Player 1' })
+    expect(within(you).getByRole('button', { name: 'Prizes: 6 cards' })).toBeInTheDocument()
+  })
+
   it('reports a pasted record that is not JSON, and a log in the wrong box', async () => {
     renderReplay()
     const zone = await screen.findByRole('region', { name: 'Game record' })

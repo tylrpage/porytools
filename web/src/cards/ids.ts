@@ -18,8 +18,15 @@ export function splitPrintId(id: string): { code: string; number: string } {
   return { code: id.slice(0, dash), number: id.slice(dash + 1) }
 }
 
-/** "TWM-128" → "TWM 128", as decklists write it. */
+/**
+ * The placeholder Pokémon's print (Rust `game::record::PLACEHOLDER`): the passive opponent's
+ * Active, the one card not in the card data.
+ */
+export const PLACEHOLDER = 'placeholder'
+
+/** "TWM-128" → "TWM 128", as decklists write it; the placeholder is "Opponent's Pokémon". */
 export function printLabel(id: string): string {
+  if (id === PLACEHOLDER) return "Opponent's Pokémon"
   const { code, number } = splitPrintId(id)
   return `${code} ${number}`
 }
