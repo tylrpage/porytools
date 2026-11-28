@@ -164,14 +164,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 .active
                 .as_ref()
                 .map(|pk| pk.stack[0]);
+            let damage = attack_damage(s, player, damage);
             s.begin(ActionKind::Attack {
                 player,
                 pokemon,
                 attack,
                 from: None,
             })?;
-            // Base damage onto the Defending Pokémon: no Weakness, Resistance or other
-            // modifiers yet.
             if let (Some(target), true) = (target, damage > 0) {
                 s.change(ChangeKind::Damage {
                     pokemon: target,
@@ -265,6 +264,25 @@ fn active_card<'a>(s: &'a Session, player: Player) -> Option<&'a Card> {
 
 fn active_attack<'a>(s: &'a Session, player: Player, attack: u8) -> Option<&'a Attack> {
     active_card(s, player)?.attacks.get(attack as usize)
+}
+
+/// The damage an attack by the player's Active does to the opponent's Active, in the
+/// rulebook's order (`docs/engine.md`, Modifiers): 1. base damage, 3. Weakness (×2),
+/// 4. Resistance (−30), never below 0. Effects on the attacker (2) or on the Defending
+/// Pokémon (5) and prevention (6) don't exist yet.
+fn attack_damage(s: &Session, player: Player, base: u32) -> u32 {
+    let (Some(attacker), Some(defender)) = (active_card(s, player), active_card(s, 1 - player)) else {
+        return base;
+    };
+    let is = |t: &Option<String>| t.as_ref().is_some_and(|t| attacker.types.contains(t));
+    let mut damage = base;
+    if is(&defender.weakness) {
+        damage *= 2;
+    }
+    if is(&defender.resistance) {
+        damage = damage.saturating_sub(30);
+    }
+    damage
 }
 
 /// A vanilla attack: printed damage and no text. The only kind the engine runs so far.

@@ -144,9 +144,11 @@ worked out from the history like the setup:
     `FirstTurnGoingFirst` on global turn 1, `AttackUnsupported` for any attack with text,
     `AttackCostNotMet`). The cost is paid from the Active's attached Energy: each typed
     symbol by an Energy of that type, {C} by any left over. A Basic Energy provides one of
-    its type; Special Energy provides nothing yet. The damage is the printed base damage,
-    one `damage` change onto the opponent's Active, with no Weakness, Resistance or other
-    modifiers yet (ticket 12) and no Knock Outs (M6; the placeholder is never Knocked Out).
+    its type; Special Energy provides nothing yet. The damage is one `damage` change onto
+    the opponent's Active: the printed base damage, ×2 when the Defending Pokémon's top card
+    has Weakness to one of the attacker's types, then −30 for Resistance, not below 0 (0
+    writes no change). The other steps of the damage order (Modifiers, below) come in M6,
+    as do Knock Outs (the placeholder, with no Weakness or Resistance, is never Knocked Out).
     Attacking ends the turn: the engine writes the `endTurn`.
   - `PlayCard(card)`: an Item or Supporter from the hand with a card file (below). One
     `playCard` action: the card moves to pending, its script's costs and then its steps run
