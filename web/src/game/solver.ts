@@ -15,6 +15,8 @@ export type { GameRecord, ImportInput, ImportResult, PrizeQuestion, RecordError,
 export interface Solver {
   /** The state at `node` (default: the end of the main line). Throws on a bad record. */
   fold(record: GameRecord, node?: number): State
+  /** The Pokémon in play (by bottom card) that used their Ability this turn. */
+  abilitiesUsed(state: State): number[]
   /** Every consistency error, on all branches. */
   check(record: GameRecord): RecordError[]
   /** An all-seeing record as `player` sees it. */
@@ -42,6 +44,7 @@ function importCards(log: string, db: CardDb, input: ImportInput): string {
 
 const solver: Solver = {
   fold: (record, node) => JSON.parse(wasm.fold(JSON.stringify(record), node)) as State,
+  abilitiesUsed: (state) => JSON.parse(wasm.abilities_used(JSON.stringify(state))) as number[],
   check: (record) => JSON.parse(wasm.check(JSON.stringify(record))) as RecordError[],
   project: (record, player) =>
     JSON.parse(wasm.project(JSON.stringify(record), player)) as GameRecord,

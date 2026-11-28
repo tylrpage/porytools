@@ -499,6 +499,11 @@
   font-size: max(0.6rem, calc(var(--cw) * 0.15));
   line-height: 1.3;
 }
+/* Fainter than a Special Condition: it only lasts the turn. */
+.cond.ability-used {
+  border-style: dashed;
+  color: var(--muted);
+}
 
 /* Prizes: a stack straight down the left side with a count. Cards keep the spacing of a full
    stack of six (more only if a record has more), so the stack grows as prizes are set out and

@@ -236,7 +236,8 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         };
         let name = point.opponent_print.as_ref().filter(|n| !played.contains_key(*n));
         let mut fits = vec![point.picked];
-        if !point.forced {
+        // A quiet choice is never asked: the first fit stands.
+        if !point.forced && !point.quiet {
             for j in 0..point.options.len() {
                 if j == point.picked {
                     continue;

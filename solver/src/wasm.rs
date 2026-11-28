@@ -24,6 +24,14 @@ pub fn fold(record: &str, node: Option<u32>) -> Result<String, JsError> {
     Ok(serde_json::to_string(&state)?)
 }
 
+/// The Pokémon in play (by bottom card) that used their Ability this turn, in a state from
+/// `fold`, as a JSON array.
+#[wasm_bindgen]
+pub fn abilities_used(state: &str) -> Result<String, JsError> {
+    let state: game::State = serde_json::from_str(state)?;
+    Ok(serde_json::to_string(&game::queries::abilities_used_this_turn(&state))?)
+}
+
 /// Every consistency error in the record (all branches), as a JSON array of `RecordError`.
 #[wasm_bindgen]
 pub fn check(record: &str) -> Result<String, JsError> {

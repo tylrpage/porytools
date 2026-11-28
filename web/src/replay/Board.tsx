@@ -91,6 +91,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
   const tools = mon.attached.filter((id) => isTool(db, state.cards[id]?.card))
   const energy = mon.attached.filter((id) => !tools.includes(id))
   const conditions = conditionLabels(mon)
+  const abilityUsed = v.abilityUsed.has(mon.stack[0])
   const sections: ListSection[] = []
   if (under.length) sections.push({ label: 'Evolved from', items: group(state, under) })
   if (mon.attached.length) sections.push({ label: 'Attached', items: group(state, mon.attached) })
@@ -133,13 +134,14 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
         )}
       </span>
       {option !== undefined && <PickTag picked={v.pick?.picked === option} />}
-      {conditions.length > 0 && (
+      {(conditions.length > 0 || abilityUsed) && (
         <span className="mon-conds">
           {conditions.map((c) => (
             <span key={c} className="cond">
               {c}
             </span>
           ))}
+          {abilityUsed && <span className="cond ability-used">Ability used</span>}
         </span>
       )}
     </button>

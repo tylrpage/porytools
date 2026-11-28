@@ -767,6 +767,10 @@ function Viewer({
   const last = states.length - 1
   const at = Math.max(0, Math.min(pos, last))
   const state = states[at] as State | undefined
+  const abilityUsed = useMemo(
+    () => new Set(state ? solver.abilitiesUsed(state) : []),
+    [state, solver],
+  )
   const current = at > 0 ? steps[at - 1] : null
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
   const bottom = shown.viewpoint === 'all' ? 0 : shown.viewpoint
@@ -880,6 +884,7 @@ function Viewer({
     ? {
         db,
         state,
+        abilityUsed,
         // The options' outlines are the only highlight while picking; at a question answered
         // off the board, the cards in question.
         focus: boardPick

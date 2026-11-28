@@ -193,9 +193,7 @@ export function PrintsPanel({
         </button>
       }
     >
-      <p className="muted small">
-        Pick every one you saw. One settles all their {q.name} questions.
-      </p>
+      <p className="muted small">Pick every one you saw your opponent play.</p>
       <output className="problem error">{problem}</output>
       <ul ref={grid.ref} className="list-cards option-cards">
         {v.db.newestFirst(q.options).map((print) => {

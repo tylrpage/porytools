@@ -279,6 +279,16 @@ real logs happen to hit them:
   hand, which analysis reads). Playing one of them asks which went where ("Which Riolu went
   to the Bench?") only while the hand holds copies of more than one print; with one copy
   left, it's the print already settled or answered for it (owner, 2026-11-27).
+- Which Pokémon used an Ability isn't asked when the Ability's text never says "this
+  Pokémon" (Lunar Cycle): the only difference is which one the board marks as having used
+  it, and that resets at the end of the turn (owner, 2026-11-27). It's a quiet choice
+  (`Point.quiet`): the search still tries each copy, so the log settles it when it can.
+  A once-a-turn Ability ("Once during your turn") is never offered for a Pokémon that
+  already used it this turn (`queries::abilities_used_this_turn`; evolving or leaving play
+  makes a new Pokémon). A limit on the player ("You can't use more than 1 Lunar Cycle
+  Ability each turn", or an Ability with "Last-Ditch" in its name) makes a second use that
+  turn a contradiction, whichever Pokémon it is (`queries::ability_uses_this_turn`). The
+  board shows "Ability used" on the Pokémon that used it until the turn ends.
 - Copies of one name that arrive together (an opening hand, a draw of 8, a mulligan
   reveal) take their prints in a fixed order and count against your list as a group, so two
   Riolu of different prints drawn together aren't asked about: whichever is called which,

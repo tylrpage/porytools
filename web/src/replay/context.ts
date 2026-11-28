@@ -45,6 +45,8 @@ export interface BoardPick {
 export interface Viewer {
   db: CardDb
   state: State
+  /** Pokémon in play (by bottom card) that used their Ability this turn. */
+  abilityUsed: Set<number>
   focus: Focus | null
   /** What the focus outline means, for screen readers ("changed by this action"). */
   hitText: string
@@ -134,6 +136,7 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
   if (mon.stack.length > 1)
     facts.push(`evolved from ${itemsText(db, group(state, mon.stack.slice(0, -1)))}`)
   facts.push(...conditionLabels(mon))
+  if (v.abilityUsed.has(mon.stack[0])) facts.push('Ability used this turn')
   if (touched(v, [...mon.stack, ...mon.attached])) facts.push(v.hitText)
   return `${where}: ${facts.join(', ')}`
 }

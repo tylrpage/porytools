@@ -174,6 +174,10 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   - ☑ Report a problem everywhere in an import (banner, finished toolbar, stop note, "None
     of these" in option lists): note + Copy bug report, sent to the owner (no GitHub issue link)
   - ☐ "From the log" prizes proven without being taken
+  - ☑ Which Pokémon used an Ability isn't asked when it doesn't matter (text never says
+    "this Pokémon"); a once-a-turn Ability can't be used twice by one Pokémon, nor "more
+    than 1 Lunar Cycle Ability each turn" twice by one player; the board marks "Ability
+    used" until the turn ends
   - ◐ Board picks on a real log: `mlucario-ceruledge` asks which of two Mega Lucario ex got
     an Energy and which was promoted (Rust test); **[owner]** try them in the UI
 - ◐ Question and clue test set (grill, 2026-11-26; `docs/live-import.md`, Tests): a

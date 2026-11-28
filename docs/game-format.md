@@ -278,7 +278,8 @@ on the table). The card-effect authoring skill (M4) points here.
 |---|---|---|
 | Supporter / Stadium played, Energy attached, retreated this turn | This turn's actions | Once-per-turn rules |
 | Turn a Pokémon came into play / last evolved | Changes that moved its cards into play | No evolving on its first turn in play or twice in a turn; no evolving on either player's first turn |
-| Ability used this turn (per Pokémon; per Ability name) | This turn's `useAbility` | "Once during your turn"; Fezandipiti ex "can't use more than 1 Flip the Script Ability each turn" |
+| Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play | "Once during your turn" |
+| Abilities used this turn, per player (`ability_uses_this_turn`: the card that used each) | This turn's `useAbility`, the user's top card through `evolve` actions | "You can't use more than 1 Lunar Cycle Ability each turn" (Lunatone, Fezandipiti ex, Pecharunt ex…); Meowth ex: any "Last-Ditch" Ability |
 | Attacks used | `attack` actions | "If this Pokémon used X during your last turn" |
 | Cards played this turn | `playCard`, `playBasic`, `evolve` | "If you played X this turn" |
 | KOs during a turn, and how | `knockOut` and the action before it | Fezandipiti ex Flip the Script (KO during opponent's last turn); "Knocked Out by damage from an attack" |

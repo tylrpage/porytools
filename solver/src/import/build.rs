@@ -19,6 +19,7 @@ use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action
 use crate::game::record::{Contents, StartDeck, StartPlayer};
 use crate::game::state::Pokemon;
 use crate::game::{
+    queries,
     Action, ActionKind, Change, ChangeKind, Id, Loc, NewCard, Player, Print, State, Viewer, Zone,
 };
 
@@ -51,6 +52,9 @@ pub struct Point {
     pub forced: bool,
     /// For an opponent's print (which card a name was): the name.
     pub opponent_print: Option<String>,
+    /// Never asked, even when several options fit the log: they differ only in ways that
+    /// don't matter (which of two Pokémon is marked as having used its Ability).
+    pub quiet: bool,
 }
 
 /// Why a pass ended early.
@@ -509,6 +513,16 @@ impl<'a> Builder<'a> {
     }
 
     fn choose_as(&mut self, prompt: String, options: Vec<Pick>, opponent_print: Option<&str>) -> usize {
+        self.choose_point(prompt, options, opponent_print, false)
+    }
+
+    fn choose_point(
+        &mut self,
+        prompt: String,
+        options: Vec<Pick>,
+        opponent_print: Option<&str>,
+        quiet: bool,
+    ) -> usize {
         if options.len() <= 1 {
             return 0;
         }
@@ -539,6 +553,7 @@ impl<'a> Builder<'a> {
             picked,
             forced: answered.is_some(),
             opponent_print: opponent_print.map(str::to_string),
+            quiet,
         });
         picked
     }
@@ -551,6 +566,82 @@ impl<'a> Builder<'a> {
             .collect();
         let options = distinct.iter().map(|&id| Pick::Instance(id)).collect();
         distinct[self.choose(prompt, options)]
+    }
+
+    /// A limit on the player ("You can't use more than 1 Lunar Cycle Ability each turn";
+    /// "… more than 1 Ability that has "Last-Ditch" in its name …"): a contradiction when
+    /// `p` already used an Ability it covers this turn.
+    fn check_ability_limit(&self, p: Player, ability: &str) -> R<()> {
+        let text = self
+            .pokemon(p)
+            .filter_map(|(_, pk)| pk.stack.last().and_then(|&top| self.card(top)))
+            .flat_map(|c| &c.abilities)
+            .find(|a| a.name == ability)
+            .map(|a| a.text.as_str())
+            .unwrap_or_default();
+        let Some(rest) = text.split("can't use more than 1 ").nth(1) else {
+            return Ok(());
+        };
+        let covers = |name: &str| match rest.strip_prefix("Ability that has \"") {
+            Some(r) => r.split('"').next().is_some_and(|part| name.contains(part)),
+            None => rest.starts_with(&format!("{name} Ability")),
+        };
+        let used = queries::ability_uses_this_turn(&self.state)
+            .into_iter()
+            .filter(|&(who, _)| who == p)
+            .filter_map(|(_, user)| self.card(user))
+            .flat_map(|c| &c.abilities)
+            .any(|a| covers(&a.name));
+        if used && covers(ability) {
+            return contra(format!(
+                "{} can't use more than 1 {ability} Ability each turn",
+                player_name(p)
+            ));
+        }
+        Ok(())
+    }
+
+    /// Which of `p`'s Pokémon named `name` used its Ability `ability` (the Active first).
+    /// Once a turn, not one that already used it this turn. When the Ability's text never
+    /// says "this Pokémon", which one used it changes nothing but which is marked as used,
+    /// so it isn't asked: the search keeps any that fits the log (a later use by a second
+    /// copy, or the first one leaving play, settles it).
+    fn pick_ability_user(&mut self, p: Player, name: &str, ability: &str) -> R<Id> {
+        self.check_ability_limit(p, ability)?;
+        let used = queries::abilities_used_this_turn(&self.state);
+        let mut ids = Vec::new();
+        let mut matters = false;
+        for (_, pk) in self.pokemon(p) {
+            if self.top_name(pk) != Some(name) {
+                continue;
+            }
+            let Some(a) = pk
+                .stack
+                .last()
+                .and_then(|&top| self.card(top))
+                .and_then(|c| c.abilities.iter().find(|a| a.name == ability))
+            else {
+                continue;
+            };
+            let text = a.text.to_lowercase();
+            if text.contains("once during your turn") && used.contains(&pk.stack[0]) {
+                continue;
+            }
+            matters |= text.contains("this pokémon");
+            ids.push(pk.stack[0]);
+        }
+        if ids.is_empty() {
+            return contra(format!(
+                "{} had no {name} in play that could use {ability}",
+                player_name(p)
+            ));
+        }
+        let prompt = format!("Which {name} used {ability}?");
+        if matters {
+            return Ok(self.choose_instance(ids, prompt));
+        }
+        let options = ids.iter().map(|&id| Pick::Instance(id)).collect();
+        Ok(ids[self.choose_point(prompt, options, None, true)])
     }
 
     /// The print of a card named in the log. Yours come from your decklist, limited by the
@@ -1248,13 +1339,16 @@ impl<'a> Builder<'a> {
         let data = self.card_named(card)?;
         if data.kind == Kind::Pokemon {
             // Live words some Ability uses as playing the card ("played Dudunsparce").
-            let id = self.pick_pokemon(who, card, None, format!("Which {card} used its Ability?"))?;
+            let ability = data.abilities.first().map(|a| a.name.clone());
+            let id = match &ability {
+                Some(a) => self.pick_ability_user(who, card, a)?,
+                None => self.pick_pokemon(who, card, None, format!("Which {card} used its Ability?"))?,
+            };
             let top = self
                 .pokemon_of(id)
                 .and_then(|pk| pk.stack.last().copied())
                 .expect("in play");
             let data = self.card(top).expect("in play, so known");
-            let ability = data.abilities.first().map(|a| a.name.clone());
             self.used.insert(card.to_string());
             self.begin(
                 ActionKind::UseAbility {
@@ -1380,6 +1474,36 @@ impl<'a> Builder<'a> {
     }
 
     fn used_line(&mut self, u: &Used, subs: &[Sub]) -> R<()> {
+        let ability = !table::SECOND_ATTACK.contains(&u.what.as_str())
+            && self.pokemon(u.who).any(|(_, pk)| {
+                self.top_name(pk) == Some(&u.pokemon)
+                    && pk
+                        .stack
+                        .last()
+                        .and_then(|&top| self.card(top))
+                        .is_some_and(|c| c.has_ability(&u.what))
+            });
+        if ability {
+            let id = self.pick_ability_user(u.who, &u.pokemon, &u.what)?;
+            let top = self
+                .pokemon_of(id)
+                .and_then(|pk| pk.stack.last().copied())
+                .expect("in play");
+            let data = self.card(top).expect("in play, so known");
+            self.used.insert(u.pokemon.clone());
+            self.begin(
+                ActionKind::UseAbility {
+                    player: u.who,
+                    pokemon: id,
+                },
+                false,
+            )?;
+            self.effect = Some((data.clone(), Some(u.what.clone())));
+            for sub in subs {
+                self.effect_sub(sub)?;
+            }
+            return self.end();
+        }
         let id = self.pick_pokemon_active_first(
             u.who,
             &u.pokemon,
