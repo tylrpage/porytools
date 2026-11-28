@@ -62,25 +62,31 @@ pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
 /// player rather than the Pokémon ("You can't use more than 1 Lunar Cycle Ability each
 /// turn").
 pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
-    // Each card of a Pokémon in play → its top card, kept up to date through the evolutions.
+    // Each card of a Pokémon in play → its top card, kept up to date through every card put
+    // onto a stack (an `evolve`, or Rare Candy inside a `playCard`).
     let mut top: BTreeMap<Id, Id> = BTreeMap::new();
     let mut uses = Vec::new();
     for step in &state.history {
-        match &step.action.kind {
-            ActionKind::Evolve { card, onto, .. } => {
-                let old = *top.get(onto).unwrap_or(onto);
-                for t in top.values_mut() {
-                    if *t == old {
-                        *t = *card;
-                    }
+        if let ActionKind::UseAbility { player, pokemon } = &step.action.kind
+            && step.turn == state.turn
+        {
+            uses.push((*player, *top.get(pokemon).unwrap_or(pokemon)));
+        }
+        for change in &step.action.changes {
+            let ChangeKind::Move { cards, to } = &change.kind else {
+                continue;
+            };
+            let (Zone::Stack { on }, Some(&card)) = (to.zone, cards.last()) else {
+                continue;
+            };
+            let old = *top.get(&on).unwrap_or(&on);
+            for t in top.values_mut() {
+                if *t == old {
+                    *t = card;
                 }
-                top.insert(old, *card);
-                top.insert(*card, *card);
             }
-            ActionKind::UseAbility { player, pokemon } if step.turn == state.turn => {
-                uses.push((*player, *top.get(pokemon).unwrap_or(pokemon)));
-            }
-            _ => {}
+            top.insert(old, card);
+            top.insert(card, card);
         }
     }
     uses
@@ -194,4 +200,84 @@ pub fn entered_play_turn(state: &State, card: Id) -> Option<u32> {
 /// `None` if it hasn't (or isn't in play).
 pub fn last_evolved_turn(state: &State, card: Id) -> Option<u32> {
     play_turns(state, card)?.1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cards::testing::*;
+    use crate::engine::{Command, Session};
+    use crate::game::action::{Action, Note};
+    use crate::game::record::Node;
+
+    const ABRA: &str = "MEG-54";
+    const ALAKAZAM: &str = "MEG-56"; // Stage 2, Psychic Draw
+    const RARE_CANDY: &str = "MEG-125";
+    const PSYCHIC: &str = "MEE-5";
+
+    /// The session's record with a `useAbility` of `pokemon` (no changes) after its last
+    /// node, folded there.
+    fn after_using_ability(s: &Session, pokemon: Id) -> State {
+        let record = with_ability_used(s, pokemon);
+        let last = record.nodes.len() - 1;
+        crate::game::fold(&record, Some(last)).unwrap()
+    }
+
+    fn with_ability_used(s: &Session, pokemon: Id) -> crate::game::Record {
+        let mut record = s.record().clone();
+        record.nodes.push(Node {
+            parent: None,
+            label: None,
+            called: false,
+            action: Action {
+                kind: ActionKind::UseAbility { player: 0, pokemon },
+                changes: Vec::new(),
+                note: Note::default(),
+            },
+        });
+        record
+    }
+
+    fn deck() -> crate::game::record::Contents {
+        vec![
+            (ABRA.into(), 4),
+            (ALAKAZAM.into(), 4),
+            (RARE_CANDY.into(), 4),
+            (PSYCHIC.into(), 48),
+        ]
+    }
+
+    const HAND: [&str; 7] = [ABRA, RARE_CANDY, ALAKAZAM, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+
+    #[test]
+    fn a_stage_2_put_on_by_rare_candy_is_the_card_that_used_the_ability() {
+        let mut s = your_turn_1(deck(), &HAND, 0, &[PSYCHIC; 6], PSYCHIC);
+        next_turn(&mut s, PSYCHIC);
+        let abra = s.state().players[0].active.as_ref().unwrap().stack[0];
+        let alakazam = in_hand(&s, ALAKAZAM)[0];
+        let candy = in_hand(&s, RARE_CANDY)[0];
+        s.submit(Command::PlayCard { card: candy }).unwrap();
+
+        let state = after_using_ability(&s, abra);
+        assert_eq!(ability_uses_this_turn(&state), vec![(0, alakazam)]);
+        // The Pokémon is named by its bottom card.
+        assert_eq!(abilities_used_this_turn(&state), vec![abra]);
+    }
+
+    #[test]
+    fn a_pokemon_evolved_by_rare_candy_after_using_its_ability_is_a_new_pokemon() {
+        let mut s = your_turn_1(deck(), &HAND, 0, &[PSYCHIC; 6], PSYCHIC);
+        next_turn(&mut s, PSYCHIC);
+        let abra = s.state().players[0].active.as_ref().unwrap().stack[0];
+        let candy = in_hand(&s, RARE_CANDY)[0];
+        let record = with_ability_used(&s, abra);
+        let last = record.nodes.len() - 1;
+        let mut s = Session::at(cards(), record, Some(last), s.passive(), 1).unwrap();
+        assert_eq!(abilities_used_this_turn(s.state()), vec![abra]);
+        s.submit(Command::PlayCard { card: candy }).unwrap();
+
+        assert_eq!(abilities_used_this_turn(s.state()), Vec::<Id>::new());
+        // The use this turn was Abra's.
+        assert_eq!(ability_uses_this_turn(s.state()), vec![(0, abra)]);
+    }
 }
