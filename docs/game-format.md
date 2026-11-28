@@ -288,7 +288,7 @@ on the table). The card-effect authoring skill (M4) points here.
 
 | Query | Reads | Needed by |
 |---|---|---|
-| Supporter / Stadium played, Energy attached (`energy_attached_this_turn`), retreated this turn | This turn's actions | Once-per-turn rules; `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects |
+| Supporter / Stadium played, Energy attached (`energy_attached_this_turn`), retreated this turn (`retreated_this_turn`) | This turn's actions | Once-per-turn rules; `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects; `retreated_this_turn` (M4 04) only the `retreat` action, not a switch by an effect |
 | Attack cost met (engine, `turn.rs`) | The Active's `attached` + card data (Basic Energy `provides`) | Attacking; Special Energy provides nothing until its card is supported |
 | Turn a Pokémon came into play / last evolved (`entered_play_turn`, `last_evolved_turn`) | Changes that moved its bottom card into play from outside it (moving within play doesn't count), then cards onto its stack | No evolving on its first turn in play or twice in a turn (M4 04); no evolving on either player's first turn is the global turn alone |
 | Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play | "Once during your turn" |
@@ -472,7 +472,8 @@ Moved to `docs/live-import.md` (M3.5).
   `project(record, player)`, JSON in and out; `web/src/game/solver.ts` wraps them.
 - Fixtures (`solver/tests/fixtures/`): examples 1–2 as one record (`solver-opening.json`),
   the owner's full Live game (`ptcgl-game.json`), and the engine against the passive
-  opponent with a fixed seed, from the setup to a first attack (`engine-sample.json`,
+  opponent with a fixed seed, from the setup through an evolution and a retreat to a first
+  attack (`engine-sample.json`,
   rewritten by `cargo test`; CI checks it's current). Tests check they round-trip to the
   same JSON, fold with no consistency errors, project, and end in the logged position.
 - Queries live in `queries.rs`. The first is `has_seen_deck` (M3.5); the rest come with the

@@ -4,8 +4,8 @@
 //! actions with changes, which the fold applies, and each finished action becomes a node of
 //! the session's record. The session itself is never part of the record.
 //!
-//! So far the engine plays the setup (`setup.rs`) and turns with vanilla attacks (`turn.rs`),
-//! against the passive opponent or a second decklist.
+//! So far the engine plays the setup (`setup.rs`) and turns with evolving, retreating and
+//! vanilla attacks (`turn.rs`), against the passive opponent or a second decklist.
 
 mod rng;
 mod setup;
@@ -98,6 +98,17 @@ enum Step {
         card: Id,
         onto: Id,
     },
+    /// A checked retreat: asks which Energy pays the Retreat Cost, when there's a choice.
+    Retreat {
+        player: Player,
+        to: Id,
+    },
+    /// The retreat, with the Energy discarded for it.
+    PayRetreat {
+        player: Player,
+        to: Id,
+        energy: Vec<Id>,
+    },
     Attack {
         player: Player,
         attack: u8,
@@ -148,6 +159,8 @@ pub enum ChoiceKind {
     GoFirst,
     /// How many extra cards to draw for the opponent's extra mulligans.
     MulliganDraws,
+    /// Which attached Energy to discard for the Active's Retreat Cost.
+    RetreatCost,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -206,6 +219,11 @@ pub enum Command {
         card: Id,
         onto: Id,
     },
+    /// Retreat the Active: discard Energy for its Retreat Cost (a choice of which), and this
+    /// Benched Pokémon becomes the Active.
+    Retreat {
+        to: Id,
+    },
     /// The Active's attack at this position on its top card.
     Attack {
         attack: u8,
@@ -231,6 +249,12 @@ pub enum Reason {
     /// Not one of the player's Pokémon in play.
     NotInPlay,
     EnergyAlreadyAttached,
+    /// Not one of the player's Benched Pokémon.
+    NotOnBench,
+    /// A player can retreat once per turn.
+    AlreadyRetreated,
+    /// Too little Energy attached to the Active for its Retreat Cost.
+    RetreatCostNotMet,
     /// The player going first can't attack on their first turn.
     FirstTurnGoingFirst,
     AttackCostNotMet,
@@ -547,7 +571,11 @@ impl<'c> Session<'c> {
     }
 
     fn resume(&mut self, step: Step, input: Input) {
-        if let Err(e) = setup::resume(self, step, input) {
+        let resumed = match step {
+            Step::Retreat { .. } => turn::resume(self, step, input),
+            step => setup::resume(self, step, input),
+        };
+        if let Err(e) = resumed {
             self.stop(e);
             return;
         }
@@ -561,6 +589,8 @@ impl<'c> Session<'c> {
             | Step::PlayBasic { .. }
             | Step::AttachEnergy { .. }
             | Step::Evolve { .. }
+            | Step::Retreat { .. }
+            | Step::PayRetreat { .. }
             | Step::Attack { .. }
             | Step::EndTurn { .. } => turn::exec(self, step),
             step => setup::exec(self, step),

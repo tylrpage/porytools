@@ -117,9 +117,9 @@ describe('replay page', () => {
     expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
   })
 
-  it('opens the engine sample: setup against the placeholder, then a first attack', async () => {
+  it('opens the engine sample: setup against the placeholder, evolving, retreating, attacking', async () => {
     renderReplay()
-    await openSample(/Passive opponent: setup to a first attack/)
+    await openSample(/Passive opponent: evolve, retreat, attack/)
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
     expect(caption()).toMatch(/coin flip/)
@@ -137,6 +137,15 @@ describe('replay page', () => {
     for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: 'ArrowLeft' })
     // The test card data has no Makuhita (MEG 72), so the caption names the print.
     expect(caption()).toMatch(/^Player 1: MEG 72 attacks/)
+    // Before it: Riolu evolved into Mega Lucario ex, and Solrock retreated for Makuhita.
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    expect(
+      within(log).getByRole('button', { name: /Evolve MEG 76 into MEG 77/ }),
+    ).toBeInTheDocument()
+    expect(
+      within(log).getByRole('button', { name: /Retreat MEG 75; MEG 72 goes Active/ }),
+    ).toBeInTheDocument()
   })
 
   it('reports a pasted record that is not JSON, and a log in the wrong box', async () => {

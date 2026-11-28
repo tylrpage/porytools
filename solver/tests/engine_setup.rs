@@ -81,6 +81,7 @@ fn drive(s: &mut Session) {
                     ChoiceKind::CallCoin => vec![Pick::Coin(Coin::Heads)],
                     ChoiceKind::GoFirst => vec![Pick::Player(c.player)],
                     ChoiceKind::MulliganDraws => vec![*c.options.last().unwrap()],
+                    kind => unreachable!("{kind:?} isn't a setup choice"),
                 };
                 s.answer(&pick).unwrap();
             }

@@ -579,28 +579,44 @@ fn the_passive_opponent_decks_out_too() {
 
 /// The engine Sample for the replay page: the Mega Lucario list from a real game, against
 /// the passive opponent with a fixed seed, played by the scripted driver from the setup to
-/// a first attack. Written into the fixtures as `cargo test` regenerates the TS types; CI
-/// checks it's current.
+/// the first attack after an evolution and a retreat. Written into the fixtures as `cargo
+/// test` regenerates the TS types; CI checks it's current.
 #[test]
 fn writes_the_engine_sample() {
     let cards = common::cards();
     let list = common::decklist(&common::read("tests/fixtures/live/mlucario-ceruledge.deck.txt"));
-    // Seed 2028: Makuhita is the Active, going first, so Corkscrew Punch on your turn 2.
-    let mut s = Session::new_game(&cards, list, Opponent::Passive, 2028);
-    let attacked = |s: &Session| {
-        s.record()
-            .nodes
-            .iter()
-            .any(|n| matches!(n.action.kind, ActionKind::Attack { .. }))
+    // Seed 2151: going first with Solrock Active, Riolu and then Makuhita Benched. On your
+    // turn 2, Riolu evolves into Mega Lucario ex, Solrock (whose attack has text) retreats
+    // for Makuhita, and Makuhita uses Corkscrew Punch.
+    let mut s = Session::new_game(&cards, list, Opponent::Passive, 2151);
+    let kinds =
+        |s: &Session| -> Vec<ActionKind> { s.record().nodes.iter().map(|n| n.action.kind.clone()).collect() };
+    let position = |kinds: &[ActionKind], f: fn(&ActionKind) -> bool| kinds.iter().position(f);
+    let done = |s: &Session| {
+        let k = kinds(s);
+        let evolve = position(&k, |a| matches!(a, ActionKind::Evolve { .. }));
+        let retreat = position(&k, |a| matches!(a, ActionKind::Retreat { .. }));
+        let attack = position(&k, |a| matches!(a, ActionKind::Attack { .. }));
+        matches!((evolve, retreat, attack), (Some(e), Some(r), Some(a)) if e < a && r < a)
     };
-    common::engine::drive_until(&mut s, attacked);
-    assert!(attacked(&s), "{:?}", s.pause());
-    let attack = s
-        .record()
-        .nodes
+    common::engine::drive_until(&mut s, done);
+    assert!(done(&s), "{:?}", s.pause());
+    let k = kinds(&s);
+    let attack = k
         .iter()
-        .find(|n| matches!(n.action.kind, ActionKind::Attack { .. }))
+        .position(|a| matches!(a, ActionKind::Attack { .. }))
         .unwrap();
+    let retreat = &s.record().nodes[k
+        .iter()
+        .position(|a| matches!(a, ActionKind::Retreat { .. }))
+        .unwrap()];
+    assert!(
+        matches!(&retreat.action.changes[..], [discard, switch]
+            if matches!(discard.kind, ChangeKind::Move { .. })
+                && matches!(switch.kind, ChangeKind::Switch { .. })),
+        "{retreat:?}"
+    );
+    let attack = &s.record().nodes[attack];
     assert!(
         matches!(&attack.action.changes[..], [c] if matches!(c.kind, ChangeKind::Damage { .. })),
         "{attack:?}"

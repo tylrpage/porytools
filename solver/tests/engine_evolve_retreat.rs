@@ -5,9 +5,11 @@
 mod common;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Reason, Session};
-use porytools_solver::game::action::{ActionKind, ChangeKind, Coin, Loc, Zone};
-use porytools_solver::game::queries::{entered_play_turn, last_evolved_turn};
+use porytools_solver::engine::{
+    Choice, ChoiceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session,
+};
+use porytools_solver::game::action::{ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
+use porytools_solver::game::queries::{entered_play_turn, last_evolved_turn, retreated_this_turn};
 use porytools_solver::game::record::Contents;
 use porytools_solver::game::{self, Id, Player, Record};
 
@@ -313,4 +315,244 @@ fn legal_commands_offer_each_evolution_card_onto_each_of_your_pokemon() {
             (evolve(kadabra, abra), Ok(())),
         ]
     );
+}
+
+/// Attaches the first card of this print in your hand to your Active.
+fn attach(s: &mut Session, print: &str) -> Id {
+    let card = in_hand(s, print)[0];
+    let onto = active(s);
+    s.submit(Command::AttachEnergy { card, onto }).unwrap();
+    card
+}
+
+#[test]
+fn retreating_discards_the_chosen_energy_and_the_benched_pokemon_becomes_active() {
+    let cards = common::cards();
+    // Makuhita (Retreat Cost 2) Active with three Energy; Abra on the Bench.
+    let hand = [
+        MAKUHITA, ABRA, FIGHTING, PSYCHIC, FIGHTING, ULTRA_BALL, ULTRA_BALL,
+    ];
+    let mut s = your_turn_1(&cards, &hand, &[1], 0, ULTRA_BALL);
+    let f1 = attach(&mut s, FIGHTING);
+    next_turn(&mut s, ULTRA_BALL);
+    let p = attach(&mut s, PSYCHIC);
+    next_turn(&mut s, ULTRA_BALL);
+    let f2 = attach(&mut s, FIGHTING);
+    let makuhita = active(&s);
+    let abra = in_play(&s, ABRA)[0];
+
+    s.submit(Command::Retreat { to: abra }).unwrap();
+    let Pause::Choice(choice) = s.pause().clone() else {
+        panic!("{:?}", s.pause())
+    };
+    assert_eq!(
+        choice,
+        Choice {
+            player: 0,
+            kind: ChoiceKind::RetreatCost,
+            options: vec![Pick::Card(f1), Pick::Card(p), Pick::Card(f2)],
+            min: 2,
+            max: 2,
+        }
+    );
+    let before = s.record().nodes.len();
+    s.answer(&[Pick::Card(p), Pick::Card(f2)]).unwrap();
+
+    assert_eq!(
+        s.record().nodes[before].action.kind,
+        ActionKind::Retreat {
+            player: 0,
+            pokemon: makuhita,
+            to: abra
+        }
+    );
+    assert_eq!(
+        changes(&s, before),
+        vec![
+            ChangeKind::Move {
+                cards: vec![p, f2],
+                to: Loc {
+                    zone: Zone::Discard,
+                    player: None
+                }
+            },
+            ChangeKind::Switch {
+                player: 0,
+                bench: abra
+            },
+        ]
+    );
+    let me = &s.state().players[0];
+    assert_eq!(me.active.as_ref().unwrap().stack, vec![abra]);
+    assert_eq!(me.bench[0].stack, vec![makuhita]);
+    assert_eq!(me.bench[0].attached, vec![f1]);
+    assert_eq!(me.discard, vec![p, f2]);
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    assert_checks(s.record());
+}
+
+#[test]
+fn retreating_without_enough_energy_is_rejected_and_with_just_enough_there_is_no_choice() {
+    let cards = common::cards();
+    // Abra (Retreat Cost 1) Active, Makuhita on the Bench.
+    let hand = [
+        ABRA, MAKUHITA, PSYCHIC, ULTRA_BALL, ULTRA_BALL, ULTRA_BALL, ULTRA_BALL,
+    ];
+    let mut s = your_turn_1(&cards, &hand, &[1], 0, ULTRA_BALL);
+    let abra = active(&s);
+    let makuhita = in_play(&s, MAKUHITA)[0];
+    assert_eq!(
+        s.submit(Command::Retreat { to: makuhita }),
+        Err(Reason::RetreatCostNotMet)
+    );
+    let psychic = attach(&mut s, PSYCHIC);
+    let before = s.record().nodes.len();
+    s.submit(Command::Retreat { to: makuhita }).unwrap();
+    // The one Energy is the only way to pay: no choice.
+    assert_eq!(
+        changes(&s, before),
+        vec![
+            ChangeKind::Move {
+                cards: vec![psychic],
+                to: Loc {
+                    zone: Zone::Discard,
+                    player: None
+                }
+            },
+            ChangeKind::Switch {
+                player: 0,
+                bench: makuhita
+            },
+        ]
+    );
+    assert_eq!(active(&s), makuhita);
+    assert_eq!(s.state().players[0].bench[0].stack, vec![abra]);
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    assert_checks(s.record());
+}
+
+#[test]
+fn a_second_retreat_in_a_turn_is_rejected() {
+    let cards = common::cards();
+    // Abra Active, Makuhita on the Bench with two Fighting Energy by your turn 3.
+    let hand = [
+        ABRA, MAKUHITA, PSYCHIC, FIGHTING, FIGHTING, ULTRA_BALL, ULTRA_BALL,
+    ];
+    let mut s = your_turn_1(&cards, &hand, &[1], 0, ULTRA_BALL);
+    let abra = active(&s);
+    let makuhita = in_play(&s, MAKUHITA)[0];
+    for turn in 0..2 {
+        if turn > 0 {
+            next_turn(&mut s, ULTRA_BALL);
+        }
+        let fighting = in_hand(&s, FIGHTING)[0];
+        s.submit(Command::AttachEnergy {
+            card: fighting,
+            onto: makuhita,
+        })
+        .unwrap();
+    }
+    next_turn(&mut s, ULTRA_BALL);
+    attach(&mut s, PSYCHIC);
+    assert!(!retreated_this_turn(s.state(), 0));
+    s.submit(Command::Retreat { to: makuhita }).unwrap();
+    assert!(retreated_this_turn(s.state(), 0));
+    // Makuhita has the Energy for its Retreat Cost of 2, but you've retreated this turn.
+    assert_eq!(
+        s.submit(Command::Retreat { to: abra }),
+        Err(Reason::AlreadyRetreated)
+    );
+    // Next turn you may retreat again.
+    next_turn(&mut s, ULTRA_BALL);
+    assert!(!retreated_this_turn(s.state(), 0));
+    s.submit(Command::Retreat { to: abra }).unwrap();
+    assert_eq!(active(&s), abra);
+    assert_checks(s.record());
+}
+
+#[test]
+fn retreat_is_offered_once_per_benched_pokemon_and_not_at_all_with_an_empty_bench() {
+    let cards = common::cards();
+    let hand = [ABRA, MAKUHITA, RIOLU, PSYCHIC, ULTRA_BALL, ULTRA_BALL, ULTRA_BALL];
+    let retreats = |s: &Session| -> Vec<_> {
+        s.legal_commands()
+            .into_iter()
+            .filter(|(c, _)| matches!(c, Command::Retreat { .. }))
+            .collect()
+    };
+    let s = your_turn_1(&cards, &hand, &[], 0, ULTRA_BALL);
+    assert_eq!(retreats(&s), vec![]);
+    let mut s = your_turn_1(&cards, &hand, &[1, 2], 0, ULTRA_BALL);
+    let (makuhita, riolu) = (in_play(&s, MAKUHITA)[0], in_play(&s, RIOLU)[0]);
+    assert_eq!(
+        retreats(&s),
+        vec![
+            (Command::Retreat { to: makuhita }, Err(Reason::RetreatCostNotMet)),
+            (Command::Retreat { to: riolu }, Err(Reason::RetreatCostNotMet)),
+        ]
+    );
+    attach(&mut s, PSYCHIC);
+    assert_eq!(
+        retreats(&s),
+        vec![
+            (Command::Retreat { to: makuhita }, Ok(())),
+            (Command::Retreat { to: riolu }, Ok(())),
+        ]
+    );
+}
+
+/// The session's record with `pokemon` made Poisoned and Confused in its last node (a stand-in
+/// for an attack that does it, until ticket 13), reopened there.
+fn with_conditions<'c>(cards: &'c Cards, s: &Session, pokemon: Id) -> Session<'c> {
+    let mut record = s.record().clone();
+    let last = record.nodes.len() - 1;
+    for add in [ConditionKind::Poisoned, ConditionKind::Confused] {
+        record.nodes[last].action.changes.push(Change {
+            kind: ChangeKind::Condition {
+                pokemon,
+                add: Some(add),
+                remove: None,
+            },
+            note: Note::default(),
+        });
+    }
+    let s = Session::at(cards, record, Some(last), Some(1), 1).unwrap();
+    let conditions = &s.state().players[0].active.as_ref().unwrap().conditions;
+    assert!(conditions.poisoned && conditions.rotation.is_some());
+    s
+}
+
+#[test]
+fn evolving_and_retreating_clear_special_conditions() {
+    let cards = common::cards();
+    let hand = [
+        MAKUHITA, ABRA, HARIYAMA, FIGHTING, FIGHTING, ULTRA_BALL, ULTRA_BALL,
+    ];
+    let mut s = your_turn_1(&cards, &hand, &[1], 0, ULTRA_BALL);
+    attach(&mut s, FIGHTING);
+    next_turn(&mut s, ULTRA_BALL);
+    attach(&mut s, FIGHTING);
+    let makuhita = active(&s);
+    let abra = in_play(&s, ABRA)[0];
+
+    // "When a Pokémon evolves, it recovers from all Special Conditions."
+    let mut evolved = with_conditions(&cards, &s, makuhita);
+    let hariyama = in_hand(&evolved, HARIYAMA)[0];
+    evolved
+        .submit(Command::Evolve {
+            card: hariyama,
+            onto: makuhita,
+        })
+        .unwrap();
+    let pk = evolved.state().players[0].active.as_ref().unwrap();
+    assert_eq!(pk.conditions, Default::default());
+    assert_checks(evolved.record());
+
+    // "... or moves to the Bench": Makuhita retreats.
+    let mut retreated = with_conditions(&cards, &s, makuhita);
+    retreated.submit(Command::Retreat { to: abra }).unwrap();
+    let me = &retreated.state().players[0];
+    assert_eq!(me.bench[0].stack, vec![makuhita]);
+    assert_eq!(me.bench[0].conditions, Default::default());
+    assert_checks(retreated.record());
 }

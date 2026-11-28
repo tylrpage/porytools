@@ -1,4 +1,5 @@
-//! Turns, after the setup: the draw for turn, the turn player's commands, the end of the turn.
+//! Turns, after the setup: the draw for turn, the turn player's commands (Bench a Basic,
+//! attach Energy, evolve, retreat, a vanilla attack), the end of the turn.
 //! The passive opponent's turn is the draw, then the end of the turn. A player who can't draw
 //! for turn loses (deck-out).
 //!
@@ -7,11 +8,13 @@
 
 use crate::card_data::{Attack, Card, Damage, Kind};
 use crate::game::action::{ActionKind, ChangeKind, EndReason, Zone};
-use crate::game::queries::{bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn};
+use crate::game::queries::{
+    bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, retreated_this_turn,
+};
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards, queue};
-use super::{Command, EngineError, Pause, Reason, Session, Step};
+use super::{Choice, ChoiceKind, Command, EngineError, Input, Pause, Pick, Reason, Session, Step};
 
 /// The next step once the setup is done; `None` once the game is over.
 pub(super) fn next(s: &Session) -> Option<Step> {
@@ -82,6 +85,42 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.finish()?;
             Ok(None)
         }
+        Step::Retreat { player, to } => {
+            let cost = retreat_cost(s, player);
+            let energy = retreat_energy(s, player);
+            if energy.len() as u32 > cost {
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::RetreatCost,
+                    options: energy.into_iter().map(Pick::Card).collect(),
+                    min: cost,
+                    max: cost,
+                };
+                return s.wait(step, Pause::Choice(choice));
+            }
+            // No choice: all of it pays the cost (or the cost is 0).
+            let energy = energy.into_iter().take(cost as usize).collect();
+            s.queue.push_front(Step::PayRetreat { player, to, energy });
+            Ok(None)
+        }
+        Step::PayRetreat { player, to, energy } => {
+            let pokemon = s.state.players[player as usize]
+                .active
+                .as_ref()
+                .expect("checked")
+                .stack[0];
+            let to = bottom(s, player, to);
+            s.begin(ActionKind::Retreat { player, pokemon, to })?;
+            if !energy.is_empty() {
+                s.change(ChangeKind::Move {
+                    cards: energy,
+                    to: at(Zone::Discard),
+                })?;
+            }
+            s.change(ChangeKind::Switch { player, bench: to })?;
+            s.finish()?;
+            Ok(None)
+        }
         Step::Attack { player, attack } => {
             let me = &s.state.players[player as usize];
             let pokemon = me.active.as_ref().expect("checked").stack[0];
@@ -122,8 +161,8 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
 }
 
 /// The commands to check during a turn: each hand card to the Bench, each Energy card and
-/// each Evolution card in the hand onto each of your Pokémon, the Active's attacks, and
-/// ending the turn.
+/// each Evolution card in the hand onto each of your Pokémon, a retreat to each Benched
+/// Pokémon, the Active's attacks, and ending the turn.
 pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
     let hand = &s.state.players[player as usize].hand;
     let mut commands: Vec<Command> = hand.iter().map(|&card| Command::PlayBasic { card }).collect();
@@ -140,6 +179,9 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
                 commands.push(Command::Evolve { card, onto });
             }
         }
+    }
+    for pk in &s.state.players[player as usize].bench {
+        commands.push(Command::Retreat { to: pk.stack[0] });
     }
     if let Some(card) = active_card(s, player) {
         commands.extend((0..card.attacks.len() as u8).map(|attack| Command::Attack { attack }));
@@ -281,6 +323,21 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             }
             Ok(())
         }
+        Command::Retreat { to } => {
+            if me.active.is_none() {
+                return Err(Reason::NoActive);
+            }
+            if !me.bench.iter().any(|pk| pk.stack.contains(&to)) {
+                return Err(Reason::NotOnBench);
+            }
+            if retreated_this_turn(&s.state, player) {
+                return Err(Reason::AlreadyRetreated);
+            }
+            if (retreat_energy(s, player).len() as u32) < retreat_cost(s, player) {
+                return Err(Reason::RetreatCostNotMet);
+            }
+            Ok(())
+        }
         Command::Attack { attack } => {
             if me.active.is_none() {
                 return Err(Reason::NoActive);
@@ -305,12 +362,49 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
     }
 }
 
+/// A paused turn step, given the driver's answer.
+pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), EngineError> {
+    match (step, input) {
+        (Step::Retreat { player, to }, Input::Picks(picks)) => {
+            let energy = picks
+                .into_iter()
+                .map(|p| match p {
+                    Pick::Card(id) => id,
+                    p => unreachable!("{p:?} isn't an Energy card"),
+                })
+                .collect();
+            s.queue.push_front(Step::PayRetreat { player, to, energy });
+        }
+        (step, _) => unreachable!("{step:?} got an answer it didn't ask for"),
+    }
+    Ok(())
+}
+
+/// The Active's Retreat Cost: its top card's, as printed (no modifiers yet).
+fn retreat_cost(s: &Session, player: Player) -> u32 {
+    active_card(s, player).and_then(|c| c.retreat).unwrap_or(0)
+}
+
+/// The Energy attached to the Active that can pay its Retreat Cost: Basic Energy, one each.
+/// Other Energy cards provide nothing yet, as for attack costs.
+fn retreat_energy(s: &Session, player: Player) -> Vec<Id> {
+    let Some(pk) = &s.state.players[player as usize].active else {
+        return Vec::new();
+    };
+    pk.attached
+        .iter()
+        .copied()
+        .filter(|&id| s.card(id).is_some_and(|c| c.kind == Kind::Energy && c.basic))
+        .collect()
+}
+
 /// The step that runs a checked command.
 pub(super) fn step(player: Player, command: Command) -> Step {
     match command {
         Command::PlayBasic { card } => Step::PlayBasic { player, card },
         Command::AttachEnergy { card, onto } => Step::AttachEnergy { player, card, onto },
         Command::Evolve { card, onto } => Step::Evolve { player, card, onto },
+        Command::Retreat { to } => Step::Retreat { player, to },
         Command::Attack { attack } => Step::Attack { player, attack },
         Command::EndTurn => Step::EndTurn { player },
         Command::PlaceStart { .. } => unreachable!("a setup command"),

@@ -130,6 +130,16 @@ the setup:
     query), `EvolvedThisTurn` (`last_evolved_turn`). One `move` onto the stack; the record
     names the Pokémon by its bottom card. The fold keeps its Energy, Tools and damage and
     clears its Special Conditions.
+  - `Retreat(to)`: the turn's one retreat (`retreated_this_turn`; switching by an effect
+    doesn't count). The Active's Retreat Cost is its top card's printed cost, paid by
+    discarding that many Basic Energy attached to it (Special Energy provides nothing yet,
+    as for attack costs). With more Energy than the cost, a `RetreatCost` choice of which
+    (min = max = the cost); with just enough or a cost of 0, no choice. Then the Benched
+    Pokémon `to` becomes the Active: one `move` of the Energy to the discard pile, then a
+    `switch`, as the importer writes it; the fold clears the retreated Pokémon's Special
+    Conditions. Offered once per Benched Pokémon, so not at all with an empty Bench
+    (`NoActive`, `NotOnBench`, `AlreadyRetreated`, `RetreatCostNotMet`). Asleep and
+    Paralyzed don't stop it yet (ticket 13).
   - `Attack(position)`: the Active's attack by position on its top card (`NotAnOption`,
     `FirstTurnGoingFirst` on global turn 1, `AttackUnsupported` for any attack with text,
     `AttackCostNotMet`). The cost is paid from the Active's attached Energy: each typed
