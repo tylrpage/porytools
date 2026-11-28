@@ -5,7 +5,12 @@
 **What to build:** deck searches when the session doesn't know every prize. Ticket 05
 handles only all-seeing sessions, where the prizes are known and a search is a plain
 choice among what's in the deck; a search with unknown prizes stops with
-`EngineError::Unsupported`. The rules for what a player knows are in `docs/live-import.md`
+`EngineError::Unsupported`.
+
+**What doesn't change:** a game the engine creates and runs (a Sample, Explore from a
+decklist alone) deals the prizes at setup and knows them from then on, so its searches
+offer exactly the deck pool and never a prized copy, whether or not the player has seen
+their prizes yet. This ticket adds nothing there. The rules for what a player knows are in `docs/live-import.md`
 ("Prizes in the record, and what analysis assumes"); owner, 2026-11-28:
 
 - **Explore from a record** (a player-view record, e.g. a Live import):
@@ -16,7 +21,12 @@ choice among what's in the deck; a search with unknown prizes stops with
     hand, play, discard, Lost Zone, filled-in prizes); the unknown prizes are whatever is
     left. Analysis shows the existing asterisk ("Assumes your 2 unknown prizes aren't the
     cards you need").
-- **The solver** considers only what the player knows at that point. Before the player's
+- **The solver** considers only what the player knows at that point. Its games could be
+  engine-run with the prizes known, and the searches would still offer the right cards;
+  the problem is its *reasoning*. If its search tree branches on the prizes at setup,
+  every later decision may depend on which cards are prized (skip Ultra Ball for a card it
+  "knows" is prized), which a real player can't do, so its odds come out too high. So the
+  prize branch moves to where the player learns it. Before the player's
   first whole-deck search they know none of their prizes (even ones filled in later), so
   the first search starts with a **chance**: which unseen cards are in the deck and which
   are prized, with each outcome's probability over what the player knows. Rolled or
