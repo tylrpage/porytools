@@ -136,6 +136,24 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
     s
 }
 
+/// The session's record with one more node after its last, an action with no changes
+/// written by hand (a `useAbility` whose effect did nothing), reopened there.
+pub fn with_action(s: &Session, kind: ActionKind) -> Session<'static> {
+    let mut record = s.record().clone();
+    record.nodes.push(Node {
+        parent: None,
+        label: None,
+        called: false,
+        action: Action {
+            kind,
+            changes: Vec::new(),
+            note: Note::default(),
+        },
+    });
+    let last = record.nodes.len() - 1;
+    Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
+}
+
 /// Ends your turn; the passive opponent takes theirs; you draw `draw` for your next turn.
 pub fn next_turn(s: &mut Session, draw: &str) {
     s.submit(Command::EndTurn).unwrap();

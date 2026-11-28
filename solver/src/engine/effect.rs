@@ -4,11 +4,15 @@
 //! Playing an Item or Supporter: `playCard`, the card moves to pending, its script's costs
 //! and steps run (pausing at choices and chance), then it moves to the discard pile and the
 //! action ends. A Supporter is one per turn, and not on the first player's turn 1.
+//!
+//! Using an activated Ability: `useAbility` names the Pokémon, and its script's steps run.
 
 use crate::card_data::{Card, Cards, Kind};
-use crate::cards::{self, CardEffect, Script};
+use crate::cards::{self, Ability, CardEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, DeckPos, NewCard, Seen, Zone};
-use crate::game::queries::{bench_limit, prizes_remaining, supporter_played_this_turn};
+use crate::game::queries::{
+    abilities_used_this_turn, bench_limit, prizes_remaining, supporter_played_this_turn,
+};
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards as cards_step};
@@ -50,6 +54,14 @@ pub enum Effect {
         count: u32,
         instead: Option<(Condition, u32)>,
     },
+    /// `then` runs only if `condition` holds when its turn comes.
+    When {
+        condition: Condition,
+        then: Box<Effect>,
+    },
+    /// Every card of the Pokémon using the effect (its stack and attached cards) into the
+    /// deck, then a shuffle (Dudunsparce's Run Away Draw).
+    ShuffleThisPokemonIntoDeck,
 }
 
 /// Whose Pokémon a step acts on, from the side of the player whose card it is.
@@ -73,12 +85,27 @@ impl Whose {
 pub enum Condition {
     /// The player has exactly this many Prize cards remaining.
     PrizesRemaining(u32),
+    /// An earlier step of this effect drew a card ("If you drew any cards in this way").
+    DrewCards,
 }
 
 impl Condition {
     fn holds(self, s: &Session, player: Player) -> bool {
         match self {
             Condition::PrizesRemaining(n) => prizes_remaining(&s.state, player) == n,
+            Condition::DrewCards => s.building.as_ref().is_some_and(|b| {
+                b.action.changes.iter().any(
+                    |c| matches!(&c.kind, ChangeKind::Draw { player: p, cards } if *p == player && !cards.is_empty()),
+                )
+            }),
+        }
+    }
+
+    /// Whether what both players can see shows the condition can't hold when its step runs.
+    fn cannot_hold(self, s: &Session, player: Player) -> bool {
+        match self {
+            Condition::PrizesRemaining(_) => false,
+            Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
         }
     }
 }
@@ -147,16 +174,56 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
             return Err(Reason::SupporterAlreadyPlayed);
         }
     }
-    let script = effect.script();
+    check_script(s, player, card, effect.script())
+}
+
+/// The Ability of the player's Pokémon that `pokemon` is part of (its top card's), if it has
+/// a card file.
+fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'static Ability, Reason> {
+    let me = &s.state.players[player as usize];
+    let pk = me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack.contains(&pokemon))
+        .ok_or(Reason::NotInPlay)?;
+    let top = pk
+        .stack
+        .last()
+        .and_then(|&id| s.card(id))
+        .ok_or(Reason::NoAbility)?;
+    if top.abilities.is_empty() {
+        return Err(Reason::NoAbility);
+    }
+    match cards::of(&top.id).map(|def| &def.effect) {
+        Some(CardEffect::Ability(ability)) => Ok(ability),
+        _ => Err(Reason::CardUnsupported),
+    }
+}
+
+/// Whether the player can use the Ability of their Pokémon that `pokemon` is part of now.
+/// Reads only what the player can see.
+pub(super) fn check_ability(s: &Session, player: Player, pokemon: Id) -> Result<(), Reason> {
+    let ability = ability(s, player, pokemon)?;
+    let bottom = super::turn::bottom(s, player, pokemon);
+    if ability.once_per_turn && abilities_used_this_turn(&s.state).contains(&bottom) {
+        return Err(Reason::AbilityAlreadyUsed);
+    }
+    check_script(s, player, bottom, &ability.script)
+}
+
+/// A script's costs and conditions, and whether it would do anything. `source` is the
+/// played card (pending, so not one of the hand's "other" cards) or the Pokémon using it.
+fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Result<(), Reason> {
     for cost in &script.costs {
-        if !can_pay(s, player, card, cost) {
+        if !can_pay(s, player, source, cost) {
             return Err(Reason::ConditionNotMet);
         }
     }
     if !script.steps.iter().all(|e| condition_met(s, player, e)) {
         return Err(Reason::ConditionNotMet);
     }
-    if !script.steps.is_empty() && script.steps.iter().all(|e| does_nothing(s, player, card, e)) {
+    if !script.steps.is_empty() && script.steps.iter().all(|e| does_nothing(s, player, source, e)) {
         return Err(Reason::WouldHaveNoEffect);
     }
     Ok(())
@@ -227,6 +294,10 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
         Effect::Draw { .. } => me.deck.size() == 0,
         // Its condition already asks for a Basic to evolve and a Stage 2 to do it with.
         Effect::EvolveSkippingStage1 => false,
+        Effect::When { condition, then } => {
+            condition.cannot_hold(s, player) || does_nothing(s, player, card, then)
+        }
+        Effect::ShuffleThisPokemonIntoDeck => false,
     }
 }
 
@@ -265,6 +336,25 @@ pub(super) fn play_steps(s: &Session, player: Player, card: Id) -> Vec<Step> {
     steps
 }
 
+/// The steps of a checked `UseAbility`.
+pub(super) fn ability_steps(s: &Session, player: Player, pokemon: Id) -> Vec<Step> {
+    let script = &ability(s, player, pokemon).expect("checked").script;
+    let pokemon = super::turn::bottom(s, player, pokemon);
+    let mut steps = vec![Step::UseAbility { player, pokemon }];
+    steps.extend(
+        script
+            .costs
+            .iter()
+            .chain(&script.steps)
+            .map(|effect| Step::Effect {
+                player,
+                effect: effect.clone(),
+            }),
+    );
+    steps.push(Step::Finish);
+    steps
+}
+
 pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineError> {
     match step {
         Step::PlayTrainer { player, card } => {
@@ -273,6 +363,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 cards: vec![card],
                 to: at(Zone::Pending),
             })?;
+            Ok(None)
+        }
+        Step::UseAbility { player, pokemon } => {
+            s.begin(ActionKind::UseAbility { player, pokemon })?;
             Ok(None)
         }
         Step::TrainerDone { card, .. } => {
@@ -406,6 +500,36 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
+            Effect::When { condition, then } => {
+                if condition.holds(s, player) {
+                    s.queue.push_front(Step::Effect {
+                        player,
+                        effect: *then,
+                    });
+                }
+                Ok(None)
+            }
+            Effect::ShuffleThisPokemonIntoDeck => {
+                let Some(ActionKind::UseAbility { pokemon, .. }) =
+                    s.building.as_ref().map(|b| &b.action.kind)
+                else {
+                    return Err(EngineError::Unsupported("\"this Pokémon\" outside an Ability"));
+                };
+                let me = &s.state.players[player as usize];
+                let pk = me
+                    .active
+                    .iter()
+                    .chain(&me.bench)
+                    .find(|pk| pk.stack.contains(pokemon))
+                    .expect("the Pokémon using its Ability is in play");
+                let cards = pk.stack.iter().chain(&pk.attached).copied().collect();
+                s.change(ChangeKind::ToDeck {
+                    cards,
+                    pos: DeckPos::Pool,
+                })?;
+                s.change(ChangeKind::Shuffle { player })?;
+                Ok(None)
+            }
             effect => Err(EngineError::Unsupported(unsupported(&effect))),
         },
         Step::Stage2Onto { player, onto } => {
@@ -447,7 +571,11 @@ fn unsupported(effect: &Effect) -> &'static str {
         Effect::Search { .. } => "a search of anything but the deck",
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::SwitchActive { .. } => "a switch with an empty Bench",
-        Effect::ShuffleHandIntoDeck | Effect::Draw { .. } | Effect::EvolveSkippingStage1 => {
+        Effect::ShuffleHandIntoDeck
+        | Effect::Draw { .. }
+        | Effect::EvolveSkippingStage1
+        | Effect::When { .. }
+        | Effect::ShuffleThisPokemonIntoDeck => {
             unreachable!("always supported")
         }
     }
@@ -504,7 +632,11 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             s.queue.push_front(Step::Stage2Onto { player, onto });
             Ok(())
         }
-        Effect::ShuffleDeck | Effect::ShuffleHandIntoDeck | Effect::Draw { .. } => {
+        Effect::ShuffleDeck
+        | Effect::ShuffleHandIntoDeck
+        | Effect::Draw { .. }
+        | Effect::When { .. }
+        | Effect::ShuffleThisPokemonIntoDeck => {
             unreachable!("this step has no choice")
         }
     }

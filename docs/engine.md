@@ -156,10 +156,24 @@ worked out from the history like the setup:
     what both players see shows it would do nothing, below). A Supporter also gets
     `FirstTurnGoingFirst` on global turn 1 and `SupporterAlreadyPlayed` from the
     `supporter_played_this_turn` query (M4 07). Tools and Stadiums come with their tickets.
+  - `UseAbility(pokemon)` (M4 10): the activated Ability of the top card of one of the
+    player's Pokémon in play (any card of it; the record names it by its bottom card), from
+    its card file. One `useAbility` action holding its script's changes. Offered for each
+    Pokémon in play whose top card has an Ability (`NotInPlay`, `NoAbility`,
+    `CardUnsupported` without a card file until ticket 16, `AbilityAlreadyUsed` for "once
+    during your turn" from the `abilities_used_this_turn` query, then the script's
+    `ConditionNotMet` / `WouldHaveNoEffect` as for a played card).
   - `EndTurn`.
 - **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
   pause.
-- Not yet: Pokémon Checkup between turns (ticket 14), the check ladder after an attack.
+- **Promote** (M4 10, the check ladder's last rung so far): after any action, a player with
+  no Active (Dudunsparce shuffled itself into the deck) promotes a Benched Pokémon: a
+  `Promote` choice with 2 or more, none with one; one `promote` action with a `move` to the
+  Active Spot, as the importer writes it. With nothing on the Bench they have no Pokémon in
+  play and lose (`endGame`, `noPokemon`). When both players must, the player whose turn
+  would be next goes first.
+- Not yet: Pokémon Checkup between turns (ticket 14), the rest of the check ladder after an
+  attack.
 
 ## Effect kinds
 
@@ -329,7 +343,18 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   checked from the player's own view, hand included). The Pokémon then counts as evolved
   this turn (`last_evolved_turn`), keeps its Energy, Tools and damage, and recovers from
   Special Conditions.
-- A Supporter's card file says `supporter: …` instead of `item: …`.
+- A Supporter's card file says `supporter: …` instead of `item: …`; a Pokémon's activated
+  Ability says `ability: …` (M4 10), usually `once_per_turn(script)` for "Once during your
+  turn" (each Pokémon once a turn; one that evolved or came into play since is a new
+  Pokémon). M4 10 also adds `when(condition, step)` ("If …, …": the step runs only if the
+  condition holds as its turn comes; it would do nothing when the public table shows the
+  condition can't hold), `drew_any()` ("If you drew any cards in this way": an earlier step
+  of this action drew a card; never with an empty deck), and
+  `shuffle_this_pokemon_into_deck()` ("shuffle this Pokémon and all attached cards into your
+  deck": one `toDeck` of its whole stack and attached cards, then `shuffle`; it leaves
+  play, and a new Active is promoted if it was the Active). Dudunsparce's Run Away Draw
+  can't be used with an empty deck (`WouldHaveNoEffect`, the card rule applied to Abilities;
+  provisional, for the owner to confirm).
 - Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
   `.hp_at_most(n)` (printed HP). Every property must hold.
 - A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy

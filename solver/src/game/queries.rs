@@ -207,35 +207,16 @@ mod tests {
     use super::*;
     use crate::cards::testing::*;
     use crate::engine::{Command, Session};
-    use crate::game::action::{Action, Note};
-    use crate::game::record::Node;
 
     const ABRA: &str = "MEG-54";
     const ALAKAZAM: &str = "MEG-56"; // Stage 2, Psychic Draw
     const RARE_CANDY: &str = "MEG-125";
     const PSYCHIC: &str = "MEE-5";
 
-    /// The session's record with a `useAbility` of `pokemon` (no changes) after its last
-    /// node, folded there.
     fn after_using_ability(s: &Session, pokemon: Id) -> State {
-        let record = with_ability_used(s, pokemon);
-        let last = record.nodes.len() - 1;
-        crate::game::fold(&record, Some(last)).unwrap()
-    }
-
-    fn with_ability_used(s: &Session, pokemon: Id) -> crate::game::Record {
-        let mut record = s.record().clone();
-        record.nodes.push(Node {
-            parent: None,
-            label: None,
-            called: false,
-            action: Action {
-                kind: ActionKind::UseAbility { player: 0, pokemon },
-                changes: Vec::new(),
-                note: Note::default(),
-            },
-        });
-        record
+        with_action(s, ActionKind::UseAbility { player: 0, pokemon })
+            .state()
+            .clone()
     }
 
     fn deck() -> crate::game::record::Contents {
@@ -270,9 +251,13 @@ mod tests {
         next_turn(&mut s, PSYCHIC);
         let abra = s.state().players[0].active.as_ref().unwrap().stack[0];
         let candy = in_hand(&s, RARE_CANDY)[0];
-        let record = with_ability_used(&s, abra);
-        let last = record.nodes.len() - 1;
-        let mut s = Session::at(cards(), record, Some(last), s.passive(), 1).unwrap();
+        let mut s = with_action(
+            &s,
+            ActionKind::UseAbility {
+                player: 0,
+                pokemon: abra,
+            },
+        );
         assert_eq!(abilities_used_this_turn(s.state()), vec![abra]);
         s.submit(Command::PlayCard { card: candy }).unwrap();
 

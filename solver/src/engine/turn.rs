@@ -22,6 +22,9 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     if state.result.is_some() {
         return None;
     }
+    if let Some(step) = missing_active(s) {
+        return Some(step);
+    }
     Some(match &state.history.last()?.action.kind {
         ActionKind::RevealStart => Step::StartTurn {
             player: state.first_player?,
@@ -33,6 +36,30 @@ pub(super) fn next(s: &Session) -> Option<Step> {
             player: state.turn_player()?,
         },
     })
+}
+
+/// The check ladder's last rungs once the setup is done: a player without an Active promotes
+/// one of their Benched Pokémon, or loses with none. When both must, the player whose turn
+/// would be next goes first (owner ruling).
+fn missing_active(s: &Session) -> Option<Step> {
+    let turn_player = s.state.turn_player()?;
+    [1 - turn_player, turn_player].into_iter().find_map(|player| {
+        let me = &s.state.players[player as usize];
+        match (&me.active, me.bench.is_empty()) {
+            (Some(_), _) => None,
+            (None, false) => Some(Step::Promote { player }),
+            (None, true) => Some(Step::NoPokemon { player }),
+        }
+    })
+}
+
+fn promote(s: &mut Session, player: Player, pokemon: Id) -> Result<(), EngineError> {
+    s.begin(ActionKind::Promote { player, pokemon })?;
+    s.change(ChangeKind::Move {
+        cards: vec![pokemon],
+        to: at(Zone::Active),
+    })?;
+    s.finish()
 }
 
 pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineError> {
@@ -156,6 +183,33 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.finish()?;
             Ok(None)
         }
+        Step::Promote { player } => {
+            let bench: Vec<Id> = s.state.players[player as usize]
+                .bench
+                .iter()
+                .map(|pk| pk.stack[0])
+                .collect();
+            if let [only] = bench[..] {
+                promote(s, player, only)?;
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Promote,
+                options: bench.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
+        Step::NoPokemon { player } => {
+            s.begin(ActionKind::EndGame {
+                winner: Some(1 - player),
+                reason: EndReason::NoPokemon,
+            })?;
+            s.finish()?;
+            Ok(None)
+        }
         step => unreachable!("{step:?} isn't a turn step"),
     }
 }
@@ -183,6 +237,11 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
             for onto in in_play(s, player) {
                 commands.push(Command::Evolve { card, onto });
             }
+        }
+    }
+    for pokemon in in_play(s, player) {
+        if top_card(s, player, pokemon).is_some_and(|c| !c.abilities.is_empty()) {
+            commands.push(Command::UseAbility { pokemon });
         }
     }
     for pk in &s.state.players[player as usize].bench {
@@ -256,7 +315,7 @@ fn top_card<'a>(s: &'a Session, player: Player, card: Id) -> Option<&'a Card> {
 
 /// The bottom card of the player's Pokémon that `card` is part of: how records name a
 /// Pokémon.
-fn bottom(s: &Session, player: Player, card: Id) -> Id {
+pub(super) fn bottom(s: &Session, player: Player, card: Id) -> Id {
     let me = &s.state.players[player as usize];
     me.active
         .iter()
@@ -353,6 +412,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             Ok(())
         }
         Command::PlayCard { card } => super::effect::check_play(s, player, card),
+        Command::UseAbility { pokemon } => super::effect::check_ability(s, player, pokemon),
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
     }
@@ -388,6 +448,10 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 .collect();
             s.queue.push_front(Step::PayRetreat { player, to, energy });
         }
+        (Step::Promote { player }, Input::Picks(picks)) => match picks[..] {
+            [Pick::Card(pokemon)] => promote(s, player, pokemon)?,
+            _ => unreachable!("a promote picks 1 Benched Pokémon"),
+        },
         (step, _) => unreachable!("{step:?} got an answer it didn't ask for"),
     }
     Ok(())
@@ -421,6 +485,8 @@ pub(super) fn step(player: Player, command: Command) -> Step {
         Command::Attack { attack } => Step::Attack { player, attack },
         Command::EndTurn => Step::EndTurn { player },
         Command::PlaceStart { .. } => unreachable!("a setup command"),
-        Command::PlayCard { .. } => unreachable!("a Trainer runs its card's steps"),
+        Command::PlayCard { .. } | Command::UseAbility { .. } => {
+            unreachable!("a card effect runs its card's steps")
+        }
     }
 }

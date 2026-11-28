@@ -10,6 +10,32 @@ pub use crate::game::action::Zone::{Bench, Deck, Hand};
 
 use crate::game::action::Zone;
 
+/// An activated Ability: its script, and whether each Pokémon can use it only once during
+/// your turn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ability {
+    pub once_per_turn: bool,
+    pub script: Script,
+}
+
+impl From<Script> for Ability {
+    fn from(script: Script) -> Ability {
+        Ability {
+            once_per_turn: false,
+            script,
+        }
+    }
+}
+
+/// "Once during your turn": each Pokémon with the Ability can use it once a turn (an evolved
+/// or newly played Pokémon is a new Pokémon).
+pub fn once_per_turn(script: impl Into<Script>) -> Ability {
+    Ability {
+        once_per_turn: true,
+        script: script.into(),
+    }
+}
+
 /// A card's steps: the costs its text makes a condition of playing it, then the effect.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Script {
@@ -124,6 +150,26 @@ pub fn draw(n: u32) -> Effect {
         count: n,
         instead: None,
     }
+}
+
+/// "If …, <step>": the step runs only if `condition` holds when its turn comes.
+pub fn when(condition: Condition, then: Effect) -> Effect {
+    Effect::When {
+        condition,
+        then: Box::new(then),
+    }
+}
+
+/// "If you drew any cards in this way": an earlier step of this effect drew a card.
+pub fn drew_any() -> Condition {
+    Condition::DrewCards
+}
+
+/// "Shuffle this Pokémon and all attached cards into your deck": every card of the Pokémon
+/// using the effect (its whole stack and what's attached to it) into the deck, then a shuffle.
+/// It leaves play; if it was the Active, a new Active is promoted.
+pub fn shuffle_this_pokemon_into_deck() -> Effect {
+    Effect::ShuffleThisPokemonIntoDeck
 }
 
 /// "If you have exactly `n` Prize cards remaining".

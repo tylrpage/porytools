@@ -16,7 +16,8 @@
 /// }
 /// ```
 ///
-/// A Supporter's effect is `supporter: …` instead of `item: …`.
+/// A Supporter's effect is `supporter: …` instead of `item: …`; a Pokémon's activated Ability
+/// is `ability: …` (an `Ability`, e.g. `once_per_turn(script)`).
 macro_rules! card {
     (@def $name:literal, $print:literal, $review:ident, $kind:ident, $script:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
@@ -46,6 +47,14 @@ macro_rules! card {
     ) => {
         card!(@def $name, $print, $review, Supporter, $script);
     };
+    (
+        name: $name:literal,
+        print: $print:literal,
+        review: $review:ident,
+        ability: $ability:expr $(,)?
+    ) => {
+        card!(@def $name, $print, $review, Ability, $ability);
+    };
 }
 
 pub mod dsl;
@@ -54,13 +63,14 @@ pub(crate) mod testing;
 
 mod asc;
 mod meg;
+mod pre;
 #[path = "30c/mod.rs"]
 mod set_30c;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-pub use dsl::Script;
+pub use dsl::{Ability, Script};
 
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
@@ -71,6 +81,7 @@ const ALL: &[fn() -> CardDef] = &[
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
     meg::rare_candy::def,
+    pre::dudunsparce::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.
@@ -96,12 +107,16 @@ pub enum CardEffect {
     Item(Script),
     /// A Supporter: as an Item, but one per turn and not on the first player's turn 1.
     Supporter(Script),
+    /// A Pokémon's activated Ability: a command while it's in play (`docs/engine.md`,
+    /// "Effect kinds").
+    Ability(Ability),
 }
 
 impl CardEffect {
     pub fn script(&self) -> &Script {
         match self {
             CardEffect::Item(script) | CardEffect::Supporter(script) => script,
+            CardEffect::Ability(ability) => &ability.script,
         }
     }
 }

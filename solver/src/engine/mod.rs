@@ -119,6 +119,14 @@ enum Step {
     EndTurn {
         player: Player,
     },
+    /// The player has no Active: a Benched Pokémon of their choice becomes it.
+    Promote {
+        player: Player,
+    },
+    /// The player has no Pokémon in play: they lose.
+    NoPokemon {
+        player: Player,
+    },
     // Card effects (`effect.rs`).
     /// A checked Item or Supporter: `playCard`, and the card to pending.
     PlayTrainer {
@@ -129,6 +137,11 @@ enum Step {
     Effect {
         player: Player,
         effect: Effect,
+    },
+    /// A checked activated Ability: `useAbility` of the Pokémon (by its bottom card).
+    UseAbility {
+        player: Player,
+        pokemon: Id,
     },
     /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
     Stage2Onto {
@@ -199,6 +212,8 @@ pub enum ChoiceKind {
     /// Which of the opponent's Benched Pokémon (by its bottom card), e.g. to switch in with
     /// Boss's Orders.
     OpponentsBenched,
+    /// Which Benched Pokémon (by its bottom card) becomes the player's new Active.
+    Promote,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -268,6 +283,10 @@ pub enum Command {
     Retreat {
         to: Id,
     },
+    /// The Ability of one of your Pokémon in play (any card of it): its effect runs.
+    UseAbility {
+        pokemon: Id,
+    },
     /// The Active's attack at this position on its top card.
     Attack {
         attack: u8,
@@ -324,6 +343,10 @@ pub enum Reason {
     /// What both players can see shows the card's effect would do nothing (Buddy-Buddy
     /// Poffin with a full Bench, Switch with no Benched Pokémon, a search of an empty deck).
     WouldHaveNoEffect,
+    /// The Pokémon's top card has no Ability.
+    NoAbility,
+    /// "Once during your turn": this Pokémon already used its Ability this turn.
+    AbilityAlreadyUsed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -505,6 +528,10 @@ impl<'c> Session<'c> {
                 let steps = effect::play_steps(self, player, card);
                 self.queue.extend(steps);
             }
+            Command::UseAbility { pokemon } => {
+                let steps = effect::ability_steps(self, player, pokemon);
+                self.queue.extend(steps);
+            }
             command => self.queue.push_back(turn::step(player, command)),
         }
         self.run();
@@ -641,7 +668,7 @@ impl<'c> Session<'c> {
 
     fn resume(&mut self, step: Step, input: Input) {
         let resumed = match step {
-            Step::Retreat { .. } => turn::resume(self, step, input),
+            Step::Retreat { .. } | Step::Promote { .. } => turn::resume(self, step, input),
             Step::Effect { .. } | Step::Stage2Onto { .. } => effect::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
@@ -662,8 +689,11 @@ impl<'c> Session<'c> {
             | Step::Retreat { .. }
             | Step::PayRetreat { .. }
             | Step::Attack { .. }
-            | Step::EndTurn { .. } => turn::exec(self, step),
+            | Step::EndTurn { .. }
+            | Step::Promote { .. }
+            | Step::NoPokemon { .. } => turn::exec(self, step),
             Step::PlayTrainer { .. }
+            | Step::UseAbility { .. }
             | Step::Effect { .. }
             | Step::Stage2Onto { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),
