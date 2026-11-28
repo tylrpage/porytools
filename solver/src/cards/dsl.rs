@@ -5,16 +5,24 @@
 //! a condition of playing it ("You can use this card only if you discard 2 other cards"):
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
-pub use crate::engine::{Condition, Count, Effect, Filter, Property, Whose};
+pub use crate::engine::{Condition, Count, Effect, Filter, Property, Trigger, Whose};
 pub use crate::game::action::Zone::{Bench, Deck, Hand};
 
 use crate::game::action::Zone;
 
-/// An activated Ability: its script, and whether each Pokémon can use it only once during
-/// your turn.
+/// A Pokémon's Ability: its script, and the rules for using it. Without a trigger it's
+/// activated (a command); with one it fires when the trigger's event happens.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ability {
+    /// Each Pokémon can use it only once during your turn.
     pub once_per_turn: bool,
+    /// What makes it fire, for a triggered Ability.
+    pub trigger: Option<Trigger>,
+    /// "You may use this Ability": when it fires, the player chooses whether to use it.
+    pub may: bool,
+    /// "You can't use more than 1 Ability that has "…" in its name each turn": the player's
+    /// limit, by this part of the name.
+    pub one_per_turn_named: Option<&'static str>,
     pub script: Script,
 }
 
@@ -22,6 +30,9 @@ impl From<Script> for Ability {
     fn from(script: Script) -> Ability {
         Ability {
             once_per_turn: false,
+            trigger: None,
+            may: false,
+            one_per_turn_named: None,
             script,
         }
     }
@@ -32,7 +43,28 @@ impl From<Script> for Ability {
 pub fn once_per_turn(script: impl Into<Script>) -> Ability {
     Ability {
         once_per_turn: true,
-        script: script.into(),
+        ..Ability::from(script.into())
+    }
+}
+
+impl Ability {
+    /// "When you play this Pokémon from your hand onto your Bench": it fires on a `playBasic`
+    /// of this Pokémon, never when an effect puts it onto the Bench or in the setup.
+    pub fn when_played_from_hand_to_bench(mut self) -> Ability {
+        self.trigger = Some(Trigger::PlayedFromHandToBench);
+        self
+    }
+
+    /// "You may use this Ability": a choice when it fires.
+    pub fn may(mut self) -> Ability {
+        self.may = true;
+        self
+    }
+
+    /// "You can't use more than 1 Ability that has "`part`" in its name each turn".
+    pub fn only_one_per_turn_named(mut self, part: &'static str) -> Ability {
+        self.one_per_turn_named = Some(part);
+        self
     }
 }
 
@@ -196,9 +228,23 @@ pub fn up_to(n: u32) -> Count {
     Count { min: 0, max: n }
 }
 
+/// "Any number": as many as the player likes (and the destination has room for).
+pub fn any_number() -> Count {
+    Count {
+        min: 0,
+        max: u32::MAX,
+    }
+}
+
 pub fn pokemon() -> Filter {
     Filter {
         all: vec![Property::Pokemon],
+    }
+}
+
+pub fn supporter() -> Filter {
+    Filter {
+        all: vec![Property::Supporter],
     }
 }
 

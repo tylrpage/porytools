@@ -22,6 +22,9 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     if state.result.is_some() {
         return None;
     }
+    if let Some(step) = super::trigger::next(s) {
+        return Some(step);
+    }
     if let Some(step) = missing_active(s) {
         return Some(step);
     }

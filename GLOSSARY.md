@@ -115,6 +115,12 @@ _Avoid_: prompt, decision
 A step whose outcome is random: a draw, a coin flip, a prize taken, a look at the top of the
 deck.
 
+**Triggered effect**:
+An effect that fires by itself on what just happened ("when you play this Pokémon from your
+hand onto your Bench", "when this Pokémon is Knocked Out"), not by a command. A "may" in it
+is a choice as it fires; several at once give their controller a choice of order.
+_Avoid_: passive, auto-ability
+
 **Called**:
 A chance outcome the player named instead of leaving it to luck ("I draw Rare Candy"), to
 explore a line. Its chance is shown beside it.

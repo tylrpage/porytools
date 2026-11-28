@@ -4,7 +4,7 @@ use porytools_solver::engine::{ChoiceKind, Command, Pause, Pick, Session};
 use porytools_solver::game::action::Coin;
 
 /// Plays on until `stop` holds or the game is over, with a fixed script: call heads, the
-/// coin flip's winner goes first, every chance rolled, every extra draw taken; the first
+/// coin flip's winner goes first, every chance rolled, every extra draw and "may" taken; the first
 /// Basic that can attack as the Active (else the first Basic), nothing on the Bench; on each
 /// turn, every Basic it can onto the Bench, every evolution it can, a retreat when the
 /// Active has no vanilla attack and a Benched Pokémon does (the first Energy pay the cost),
@@ -23,8 +23,9 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
                     | ChoiceKind::OpponentsBenched
                     | ChoiceKind::InPlay
                     | ChoiceKind::Evolution
-                    | ChoiceKind::Promote => c.options[..c.min as usize].to_vec(),
-                    ChoiceKind::Search => c.options[..c.max as usize].to_vec(),
+                    | ChoiceKind::Promote
+                    | ChoiceKind::TriggerOrder => c.options[..c.min as usize].to_vec(),
+                    ChoiceKind::Search | ChoiceKind::May => c.options[..c.max as usize].to_vec(),
                 };
                 s.answer(&picks).unwrap();
             }

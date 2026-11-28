@@ -11,6 +11,7 @@
 mod effect;
 mod rng;
 mod setup;
+mod trigger;
 mod turn;
 
 use std::collections::VecDeque;
@@ -27,6 +28,7 @@ use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
 pub use effect::{Condition, Count, Effect, Filter, Property, Whose};
 pub use rng::Rng;
+pub use trigger::Trigger;
 
 /// Steps one command (or the setup) may run before the engine stops with an error instead
 /// of looping forever.
@@ -143,6 +145,19 @@ enum Step {
         player: Player,
         pokemon: Id,
     },
+    /// The player's triggered Abilities that fired at once (by bottom card): they choose which
+    /// resolves first. `source` is the node of the action that fired them.
+    OrderTriggers {
+        player: Player,
+        pokemon: Vec<Id>,
+        source: usize,
+    },
+    /// One triggered Ability, resolving: asks a "may" if it has one, then its script runs.
+    Trigger {
+        player: Player,
+        pokemon: Id,
+        source: usize,
+    },
     /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
     Stage2Onto {
         player: Player,
@@ -214,6 +229,12 @@ pub enum ChoiceKind {
     OpponentsBenched,
     /// Which Benched Pokémon (by its bottom card) becomes the player's new Active.
     Promote,
+    /// "You may use this Ability": the one option is the Pokémon (by its bottom card); pick
+    /// it to use the Ability, or nothing not to.
+    May,
+    /// Which of the player's triggered Abilities that fired at once resolves first (by the
+    /// Pokémon's bottom card).
+    TriggerOrder,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -347,6 +368,12 @@ pub enum Reason {
     NoAbility,
     /// "Once during your turn": this Pokémon already used its Ability this turn.
     AbilityAlreadyUsed,
+    /// "You can't use more than 1 Ability that has "Last-Ditch" in its name each turn": the
+    /// player already used one this turn.
+    NamedAbilityUsed,
+    /// The Ability isn't used by a command: it fires by itself when its trigger happens
+    /// (Meowth ex: when you play it from your hand onto your Bench).
+    TriggeredAbility,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -383,6 +410,9 @@ pub struct Session<'c> {
     called: bool,
     /// The extra mulligan draws a player declined (they leave no action).
     declined: [bool; 2],
+    /// The triggered Abilities a player chose not to use ("you may"), by the node that fired
+    /// them and the Pokémon's bottom card (they leave no action).
+    declined_triggers: Vec<(usize, Id)>,
     next_id: Id,
     steps: u32,
     rng: Rng,
@@ -456,6 +486,7 @@ impl<'c> Session<'c> {
             pause: Pause::Ended,
             called: false,
             declined: [false; 2],
+            declined_triggers: Vec::new(),
             next_id,
             steps: 0,
             rng: Rng::new(seed),
@@ -670,6 +701,7 @@ impl<'c> Session<'c> {
         let resumed = match step {
             Step::Retreat { .. } | Step::Promote { .. } => turn::resume(self, step, input),
             Step::Effect { .. } | Step::Stage2Onto { .. } => effect::resume(self, step, input),
+            Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
         if let Err(e) = resumed {
@@ -697,6 +729,7 @@ impl<'c> Session<'c> {
             | Step::Effect { .. }
             | Step::Stage2Onto { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),
+            Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::exec(self, step),
             step => setup::exec(self, step),
         }
     }

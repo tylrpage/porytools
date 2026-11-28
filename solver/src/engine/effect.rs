@@ -11,7 +11,8 @@ use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, Ability, CardEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::queries::{
-    abilities_used_this_turn, bench_limit, prizes_remaining, supporter_played_this_turn,
+    abilities_used_this_turn, ability_uses_this_turn, bench_limit, prizes_remaining,
+    supporter_played_this_turn,
 };
 use crate::game::{Id, Player};
 
@@ -125,6 +126,8 @@ pub enum Property {
     HpAtMost(u32),
     /// No Rule Box (Pokémon ex, Mega Evolution Pokémon ex).
     NoRuleBox,
+    /// A Supporter card.
+    Supporter,
 }
 
 /// How many cards a step takes: between `min` and `max`.
@@ -141,6 +144,7 @@ impl Filter {
             Property::Basic => card.stage.as_deref() == Some("Basic"),
             Property::HpAtMost(hp) => card.hp.is_some_and(|h| h <= *hp),
             Property::NoRuleBox => card.rule_box().is_none(),
+            Property::Supporter => card.is_supporter(),
         })
     }
 }
@@ -179,7 +183,7 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
 
 /// The Ability of the player's Pokémon that `pokemon` is part of (its top card's), if it has
 /// a card file.
-fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'static Ability, Reason> {
+pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'static Ability, Reason> {
     let me = &s.state.players[player as usize];
     let pk = me
         .active
@@ -205,11 +209,35 @@ fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'static Ability,
 /// Reads only what the player can see.
 pub(super) fn check_ability(s: &Session, player: Player, pokemon: Id) -> Result<(), Reason> {
     let ability = ability(s, player, pokemon)?;
+    if ability.trigger.is_some() {
+        return Err(Reason::TriggeredAbility);
+    }
+    check_use(s, player, pokemon, ability)
+}
+
+/// Whether the player's Pokémon that `pokemon` is part of can use its Ability now, whether
+/// by a command or as it fires: its limits, then its script's conditions.
+pub(super) fn check_use(s: &Session, player: Player, pokemon: Id, ability: &Ability) -> Result<(), Reason> {
     let bottom = super::turn::bottom(s, player, pokemon);
     if ability.once_per_turn && abilities_used_this_turn(&s.state).contains(&bottom) {
         return Err(Reason::AbilityAlreadyUsed);
     }
+    if let Some(part) = ability.one_per_turn_named
+        && used_ability_named(s, player, part)
+    {
+        return Err(Reason::NamedAbilityUsed);
+    }
     check_script(s, player, bottom, &ability.script)
+}
+
+/// Whether the player used an Ability with `part` in its name this turn (the card that used
+/// it, even if it evolved or left play since).
+fn used_ability_named(s: &Session, player: Player, part: &str) -> bool {
+    ability_uses_this_turn(&s.state)
+        .into_iter()
+        .filter(|&(who, _)| who == player)
+        .filter_map(|(_, user)| s.card(user))
+        .any(|c| c.abilities.iter().any(|a| a.name.contains(part)))
 }
 
 /// A script's costs and conditions, and whether it would do anything. `source` is the

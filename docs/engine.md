@@ -162,7 +162,8 @@ worked out from the history like the setup:
     Pokémon in play whose top card has an Ability (`NotInPlay`, `NoAbility`,
     `CardUnsupported` without a card file until ticket 16, `AbilityAlreadyUsed` for "once
     during your turn" from the `abilities_used_this_turn` query, then the script's
-    `ConditionNotMet` / `WouldHaveNoEffect` as for a played card).
+    `ConditionNotMet` / `WouldHaveNoEffect` as for a played card). A triggered Ability is
+    offered with `TriggeredAbility`: it isn't used by a command.
   - `EndTurn`.
 - **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
   pause.
@@ -172,6 +173,20 @@ worked out from the history like the setup:
   Active Spot, as the importer writes it. With nothing on the Bench they have no Pokémon in
   play and lose (`endGame`, `noPokemon`). When both players must, the player whose turn
   would be next goes first.
+- **Triggers** (M4 11, `solver/src/engine/trigger.rs`): after an action, before the check
+  ladder, the triggered Abilities it fired resolve. Which are waiting is worked out from the
+  history: what the latest action that isn't a `useAbility` fired, less each one used since
+  and each one declined (a declined "may" leaves no action, so it's kept in the engine
+  session, as declined mulligan draws are), and less any that can't be used now (its limits
+  and the card rule on effects that would do nothing). A player with 2 or more waiting
+  chooses which resolves first (a `TriggerOrder` choice, asked again while 2 or more are
+  left); the turn player's resolve before the opponent's. One with "you may use this
+  Ability" asks a `May` choice (the Pokémon as the one option; picking nothing declines);
+  a yes, or a trigger with no "may", writes one `useAbility` with its script's changes, so
+  only a yes counts toward the player's limits (owner, 2026-11-28). The only trigger so far
+  is "when you play this Pokémon from your hand onto your Bench": a `playBasic`'s move of it
+  to the Bench. An effect that puts it onto the Bench (Precious Trolley) and placing it in
+  the setup never fire it.
 - Not yet: Pokémon Checkup between turns (ticket 14), the rest of the check ladder after an
   attack.
 
@@ -355,6 +370,14 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   play, and a new Active is promoted if it was the Active). Dudunsparce's Run Away Draw
   can't be used with an empty deck (`WouldHaveNoEffect`, the card rule applied to Abilities;
   provisional, for the owner to confirm).
+  M4 11 adds triggered Abilities: `.when_played_from_hand_to_bench()` on an `Ability`
+  (Meowth ex: "when you play this Pokémon from your hand onto your Bench"), `.may()` ("you
+  may use this Ability"), and `.only_one_per_turn_named(part)` ("You can't use more than 1
+  Ability that has "Last-Ditch" in its name each turn": `NamedAbilityUsed`, from the
+  `ability_uses_this_turn` query and the names of the cards that used them). Meowth ex's
+  Last-Ditch Catch isn't offered with an empty deck (the search would do nothing), as for
+  Dudunsparce. Also `supporter()` (a filter) and `any_number()` (a count: Precious Trolley's
+  "any number of Basic Pokémon", up to the free Bench spaces).
 - Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
   `.hp_at_most(n)` (printed HP). Every property must hold.
 - A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy

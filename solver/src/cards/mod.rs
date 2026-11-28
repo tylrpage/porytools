@@ -63,9 +63,11 @@ pub(crate) mod testing;
 
 mod asc;
 mod meg;
+mod por;
 mod pre;
 #[path = "30c/mod.rs"]
 mod set_30c;
+mod ssp;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -82,6 +84,8 @@ const ALL: &[fn() -> CardDef] = &[
     asc::lillies_determination::def,
     meg::rare_candy::def,
     pre::dudunsparce::def,
+    por::meowth_ex::def,
+    ssp::precious_trolley::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.
