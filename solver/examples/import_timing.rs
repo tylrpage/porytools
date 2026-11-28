@@ -3,7 +3,8 @@
 //! option: `cargo run --release --example import_timing [name|all] [dump]`. With `dump`, prints
 //! every result as JSON, to check that a speedup changes nothing.
 
-use porytools_solver::import::{self, Answer, ImportInput, PlayedPrints, cards::Cards};
+use porytools_solver::card_data::Cards;
+use porytools_solver::import::{self, Answer, ImportInput, PlayedPrints};
 use std::time::Instant;
 
 fn read(p: &str) -> String {

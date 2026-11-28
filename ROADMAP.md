@@ -227,7 +227,7 @@ coverage) and M6 (proper solver).
   unknown cards, the placeholder outside them); engine output reaches the viewer as a
   Sample; Nest Ball has rotated, so the first cards are below; Weakness, Resistance,
   Special Conditions and Checkup move up from M6; `cheat` moves to M5
-- ☐ [01: Card data shared by the importer and the engine](docs/tickets/m4/01-shared-card-data.md) — blocked by none
+- ☑ [01: Card data shared by the importer and the engine](docs/tickets/m4/01-shared-card-data.md) — blocked by none. `solver/src/card_data.rs` (moved from the importer), plus printed attack damage (`Damage`: flat, +, ×, −) and the Rule Box (ex, Mega ex)
 - ☐ [02: Setup against the passive opponent, as a replay Sample](docs/tickets/m4/02-setup-passive-opponent.md) — blocked by 01
 - ☐ [03: A first turn through a first attack with a vanilla Pokémon](docs/tickets/m4/03-first-attack.md) — blocked by 02
 - ☐ [04: Evolving and retreating](docs/tickets/m4/04-evolve-retreat.md) — blocked by 03

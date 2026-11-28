@@ -1,7 +1,8 @@
 //! Helpers shared by the import tests.
 #![allow(dead_code)]
 
-use porytools_solver::import::{Answer, ImportResult, Question, cards::Cards};
+use porytools_solver::card_data::Cards;
+use porytools_solver::import::{Answer, ImportResult, Question};
 
 pub fn read(path: &str) -> String {
     let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));

@@ -1,6 +1,6 @@
-//! The card data the importer needs, read from the site's `cards.json` (`web/public/data/`).
-//! The site passes only the cards whose names occur in the log or the decklist; tests read
-//! the whole file.
+//! The card data, read from the site's `cards.json` (`web/public/data/`), shared by the Live
+//! log importer and the engine. The site passes only the cards it needs (for an import, those
+//! whose names occur in the log or the decklist); tests read the whole file.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
@@ -40,6 +40,9 @@ pub struct Card {
     pub retreat: Option<u32>,
     #[serde(default)]
     pub rules: Vec<String>,
+    /// As printed: "ex", "MEGA", "Tera", "Ancient", "Future".
+    #[serde(default)]
+    pub tags: Vec<String>,
     /// Energy: a Basic Energy, and the type it provides.
     #[serde(default)]
     pub basic: bool,
@@ -63,8 +66,49 @@ pub struct Attack {
     pub name: String,
     #[serde(default)]
     pub cost: Vec<String>,
+    /// None when the attack prints no damage.
+    #[serde(default, deserialize_with = "printed_damage")]
+    pub damage: Option<Damage>,
     #[serde(default)]
     pub text: String,
+}
+
+/// An attack's printed damage: "20", "30+", "30×", "150-". The text says what the sign means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Damage {
+    Flat(u32),
+    Plus(u32),
+    Times(u32),
+    Minus(u32),
+}
+
+impl Damage {
+    fn parse(printed: &str) -> Result<Option<Damage>, String> {
+        if printed.is_empty() {
+            return Ok(None);
+        }
+        let digits = printed.trim_end_matches(['+', '×', '-']);
+        let n: u32 = digits.parse().map_err(|_| format!("attack damage {printed:?}"))?;
+        Ok(Some(match &printed[digits.len()..] {
+            "" => Damage::Flat(n),
+            "+" => Damage::Plus(n),
+            "×" => Damage::Times(n),
+            "-" => Damage::Minus(n),
+            _ => return Err(format!("attack damage {printed:?}")),
+        }))
+    }
+}
+
+fn printed_damage<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Damage>, D::Error> {
+    let printed = String::deserialize(d)?;
+    Damage::parse(&printed).map_err(serde::de::Error::custom)
+}
+
+/// The Rule Box a Pokémon has, which decides e.g. how many Prize cards it gives up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleBox {
+    Ex,
+    MegaEx,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -85,6 +129,17 @@ impl Card {
 
     pub fn is_basic_pokemon(&self) -> bool {
         self.kind == Kind::Pokemon && self.stage.as_deref() == Some("Basic")
+    }
+
+    pub fn rule_box(&self) -> Option<RuleBox> {
+        if self.kind != Kind::Pokemon || !self.tags.iter().any(|t| t == "ex") {
+            return None;
+        }
+        Some(if self.tags.iter().any(|t| t == "MEGA") {
+            RuleBox::MegaEx
+        } else {
+            RuleBox::Ex
+        })
     }
 
     pub fn attack_index(&self, name: &str) -> Option<u8> {

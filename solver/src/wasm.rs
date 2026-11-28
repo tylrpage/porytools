@@ -58,7 +58,7 @@ pub fn is_live_log(text: &str) -> bool {
 /// `ImportInput` (decklist, prizes, answers). Returns an `ImportResult` as JSON.
 #[wasm_bindgen]
 pub fn import_live(log: &str, cards: &str, input: &str) -> Result<String, JsError> {
-    let cards = crate::import::cards::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
     let input: crate::import::ImportInput = serde_json::from_str(input)?;
     Ok(serde_json::to_string(&crate::import::import(
         log, &cards, &input,
@@ -69,7 +69,7 @@ pub fn import_live(log: &str, cards: &str, input: &str) -> Result<String, JsErro
 /// `PrizeQuestion` as JSON.
 #[wasm_bindgen]
 pub fn prize_question(log: &str, cards: &str, input: &str) -> Result<String, JsError> {
-    let cards = crate::import::cards::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
     let input: crate::import::ImportInput = serde_json::from_str(input)?;
     Ok(serde_json::to_string(&crate::import::prize_question(
         log, &cards, &input,

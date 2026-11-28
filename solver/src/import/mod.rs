@@ -10,7 +10,6 @@
 //!   and the whole thing re-runs.
 
 pub mod build;
-pub mod cards;
 pub mod log;
 pub mod table;
 
@@ -19,11 +18,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::card_data::Cards;
 use crate::game::record::{Contents, FORMAT, Node, PlayerInfo, Source, Start, VERSION};
 use crate::game::{Print, Record, Viewer};
 pub use build::{ChoiceKey, Pick, Stop};
 use build::{Input, Run, Search};
-use cards::Cards;
 
 /// The search gives up after this many passes over the log (each pass is fast; this only
 /// guards against a log with very many independent guesses).

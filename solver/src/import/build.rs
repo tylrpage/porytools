@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::cards::{Card, Cards, Kind};
+use crate::card_data::{Card, Cards, Kind};
 use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Used, YOU};
 use super::table::{self, Fetch};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};

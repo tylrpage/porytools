@@ -3,7 +3,7 @@
 //! (`solver/tests/fixtures/live/`). Cards not listed fall back to reading their text, and the
 //! finished import lists them ("The import doesn't know these cards yet").
 
-use super::cards::Card;
+use crate::card_data::Card;
 
 /// Cards (Trainers, and Pokémon by their Ability) whose logged effects the importer has been
 /// tested on.
