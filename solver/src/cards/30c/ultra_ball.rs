@@ -14,7 +14,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{Choice, ChoiceKind, Command, Pause, Pick, Reason};
+    use crate::engine::{ChanceKind, Choice, ChoiceKind, Command, Outcome, Pause, Pick, Reason};
     use crate::game::action::{ActionKind, ChangeKind, Loc, NewCard, Seen, Zone};
     use crate::game::record::Contents;
 
@@ -180,6 +180,197 @@ mod tests {
         );
         assert_eq!(s.state().players[0].discard, vec![energy[0], energy[1], ball]);
         assert_eq!(s.state().players[0].hand.len(), 5);
+        assert_checks(&s);
+    }
+
+    /// The search's options as (print, copies), sorted.
+    fn offered(search: &Choice) -> Vec<(String, usize)> {
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        for pick in &search.options {
+            let Pick::Print(print) = pick else {
+                panic!("{pick:?}");
+            };
+            match counts.iter_mut().find(|(p, _)| p == print) {
+                Some(entry) => entry.1 += 1,
+                None => counts.push((print.clone(), 1)),
+            }
+        }
+        counts.sort();
+        counts
+    }
+
+    fn copies(list: &[(&str, usize)]) -> Vec<(String, usize)> {
+        let mut list: Vec<(String, usize)> = list.iter().map(|&(p, n)| (p.to_string(), n)).collect();
+        list.sort();
+        list
+    }
+
+    /// Plays Ultra Ball, discarding 2 Fighting Energy.
+    fn play_discarding_energy(s: &mut crate::engine::Session) {
+        let ball = in_hand(s, ULTRA_BALL)[0];
+        let energy = in_hand(s, FIGHTING);
+        s.submit(Command::PlayCard { card: ball }).unwrap();
+        s.answer(&[Pick::Card(energy[0]), Pick::Card(energy[1])]).unwrap();
+    }
+
+    const HAND: [&str; 7] = [
+        MAKUHITA, HARIYAMA, RIOLU, FIGHTING, FIGHTING, ULTRA_BALL, HARIYAMA,
+    ];
+
+    // Two Mega Lucario ex prized, then a Hariyama last.
+    const SOME_POKEMON_PRIZED: [&str; 6] = [
+        MEGA_LUCARIO_EX,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        MEGA_LUCARIO_EX,
+        HARIYAMA,
+    ];
+
+    #[test]
+    fn from_a_record_with_all_six_prizes_filled_in_it_offers_exactly_the_deck_pool() {
+        let s = your_turn_1(deck(), &HAND, 0, &SOME_POKEMON_PRIZED, FIGHTING);
+        let mut s = as_you_saw_it(&s, 6);
+        play_discarding_energy(&mut s);
+        let Pause::Choice(search) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(search.kind, ChoiceKind::Search);
+        // 4 of each Pokémon, less the hand's and the prized ones.
+        assert_eq!(
+            offered(&search),
+            copies(&[(MAKUHITA, 3), (HARIYAMA, 1), (RIOLU, 3), (MEGA_LUCARIO_EX, 2)])
+        );
+        s.answer(&[Pick::Print(RIOLU.into())]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn with_some_prizes_unknown_explore_offers_every_unseen_copy_of_each_pokemon() {
+        let s = your_turn_1(deck(), &HAND, 0, &SOME_POKEMON_PRIZED, FIGHTING);
+        // The last 2 prizes (a Mega Lucario ex and a Hariyama) aren't filled in.
+        let mut s = as_you_saw_it(&s, 4);
+        play_discarding_energy(&mut s);
+        let Pause::Chance(chance) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(chance.kind, ChanceKind::Prizes { player: 0, count: 2 });
+        // Explore assumes the 2 unknown prizes aren't the cards searched for.
+        s.assume().unwrap();
+        let Pause::Choice(search) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(search.kind, ChoiceKind::Search);
+        // 4 of each Pokémon, less the hand's and the filled-in prize.
+        assert_eq!(
+            offered(&search),
+            copies(&[(MAKUHITA, 3), (HARIYAMA, 2), (RIOLU, 3), (MEGA_LUCARIO_EX, 3)])
+        );
+        s.answer(&[Pick::Print(HARIYAMA.into())]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        // You saw your deck, but the record doesn't know all of it.
+        let changes = last_changes(&s);
+        assert_eq!(
+            changes[2],
+            ChangeKind::LookAtDeck {
+                player: 0,
+                contents: None
+            }
+        );
+        assert!(!s.record().nodes.last().unwrap().called);
+        assert_eq!(in_hand(&s, HARIYAMA).len(), 3);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn before_your_first_search_it_starts_with_a_chance_over_which_unseen_cards_are_prized() {
+        let s = your_turn_1(deck(), &HAND, 0, &SOME_POKEMON_PRIZED, FIGHTING);
+        // No prize filled in: as you knew them before your first search.
+        let mut s = as_you_saw_it(&s, 0);
+        play_discarding_energy(&mut s);
+        let Pause::Chance(chance) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(chance.kind, ChanceKind::Prizes { player: 0, count: 6 });
+        // Your 52 unseen cards: the 60 less the 8 in your hand, in play and discarded.
+        let mut pool = chance.pool.clone();
+        pool.sort();
+        assert_eq!(
+            pool,
+            copies(&[
+                (MAKUHITA, 3),
+                (HARIYAMA, 2),
+                (RIOLU, 3),
+                (MEGA_LUCARIO_EX, 4),
+                (FIGHTING, 37),
+                (ULTRA_BALL, 3),
+            ])
+            .into_iter()
+            .map(|(p, n)| (p, n as u32))
+            .collect::<Vec<_>>()
+        );
+        // Any 6 of the 52 are the prizes, each set with its hypergeometric chance:
+        // all 4 Mega Lucario ex and 2 of the 37 Fighting Energy is C(37,2) / C(52,6)
+        // = 666 / 20,358,520; 6 Fighting Energy is C(37,6) / C(52,6) = 2,324,784 / 20,358,520.
+        let lucario_prized = Outcome::Cards(prints(&[
+            MEGA_LUCARIO_EX,
+            FIGHTING,
+            MEGA_LUCARIO_EX,
+            MEGA_LUCARIO_EX,
+            FIGHTING,
+            MEGA_LUCARIO_EX,
+        ]));
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-12;
+        assert!(close(chance.probability(&lucario_prized), 666.0 / 20_358_520.0));
+        let energy = Outcome::Cards(prints(&[FIGHTING; 6]));
+        assert!(close(chance.probability(&energy), 2_324_784.0 / 20_358_520.0));
+        // A 5th Mega Lucario ex, or 5 prizes, aren't possible.
+        let five_lucario = Outcome::Cards(prints(&[
+            MEGA_LUCARIO_EX,
+            MEGA_LUCARIO_EX,
+            MEGA_LUCARIO_EX,
+            MEGA_LUCARIO_EX,
+            MEGA_LUCARIO_EX,
+            FIGHTING,
+        ]));
+        assert_eq!(chance.probability(&five_lucario), 0.0);
+        assert_eq!(s.call(five_lucario), Err(Reason::NotPossible));
+        let five = Outcome::Cards(prints(&[FIGHTING; 5]));
+        assert_eq!(s.call(five), Err(Reason::NotPossible));
+
+        // Called: all 4 Mega Lucario ex are prized, so the search can't find one.
+        s.call(lucario_prized).unwrap();
+        let Pause::Choice(search) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(
+            offered(&search),
+            copies(&[(MAKUHITA, 3), (HARIYAMA, 2), (RIOLU, 3)])
+        );
+        s.answer(&[Pick::Print(RIOLU.into())]).unwrap();
+        let changes = last_changes(&s);
+        let ChangeKind::LookAtDeck {
+            player: 0,
+            contents: Some(seen),
+        } = &changes[2]
+        else {
+            panic!("{:?}", changes[2]);
+        };
+        let mut seen = seen.clone();
+        seen.sort();
+        let expected: Contents = copies(&[
+            (MAKUHITA, 3),
+            (HARIYAMA, 2),
+            (RIOLU, 3),
+            (FIGHTING, 35),
+            (ULTRA_BALL, 3),
+        ])
+        .into_iter()
+        .map(|(p, n)| (p, n as u32))
+        .collect();
+        assert_eq!(seen, expected);
+        assert!(s.record().nodes.last().unwrap().called);
         assert_checks(&s);
     }
 }

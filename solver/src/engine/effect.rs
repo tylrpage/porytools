@@ -12,8 +12,9 @@ use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, bench_limit, prizes_remaining,
-    stadium_played_this_turn, supporter_played_this_turn, tool_limit,
+    stadium_played_this_turn, supporter_played_this_turn, tool_limit, unseen,
 };
+use crate::game::record::Contents;
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards as cards_step};
@@ -528,39 +529,29 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
-            Effect::Search {
-                from: Zone::Deck,
-                filter,
-                count,
-                to,
-                ..
-            } => {
-                let Some(pool) = s.state.players[player as usize].deck.contents.clone() else {
+            Effect::Search { from: Zone::Deck, .. } => {
+                let deck = &s.state.players[player as usize].deck;
+                if let Some(pool) = deck.contents.clone() {
+                    return look_at_deck(s, player, effect.clone(), Some(pool.clone()), pool);
+                }
+                let count = deck.count;
+                let Some(unseen) = unseen_cards(s, player) else {
                     return Err(EngineError::Unsupported(
                         "a search of a deck the session doesn't know",
                     ));
                 };
-                s.change(ChangeKind::LookAtDeck {
-                    player,
-                    contents: Some(pool.clone()),
-                })?;
-                let found: Vec<Pick> = pool
-                    .iter()
-                    .filter(|(print, _)| s.cards.of_print(print).is_some_and(|c| filter.passes(c)))
-                    .flat_map(|(print, n)| std::iter::repeat_n(Pick::Print(print.clone()), *n as usize))
-                    .collect();
-                let max = count.max.min(found.len() as u32).min(room(s, player, to));
-                if max == 0 {
-                    return Ok(None);
+                let outside = unseen.iter().map(|(_, n)| n).sum::<u32>() - count;
+                if outside == 0 {
+                    return look_at_deck(s, player, effect.clone(), Some(unseen.clone()), unseen);
                 }
-                let choice = Choice {
-                    player,
-                    kind: ChoiceKind::Search,
-                    min: count.min.min(max),
-                    max,
-                    options: found,
+                let chance = Chance {
+                    kind: ChanceKind::Prizes {
+                        player,
+                        count: outside,
+                    },
+                    pool: unseen,
                 };
-                s.wait(step, Pause::Choice(choice))
+                s.wait(step, Pause::Chance(chance))
             }
             Effect::ShuffleDeck => {
                 s.change(ChangeKind::Shuffle { player })?;
@@ -682,6 +673,35 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             }
             effect => Err(EngineError::Unsupported(unsupported(&effect))),
         },
+        Step::SearchFound {
+            player,
+            effect:
+                Effect::Search {
+                    ref filter,
+                    count,
+                    to,
+                    ..
+                },
+            ref pool,
+        } => {
+            let found: Vec<Pick> = pool
+                .iter()
+                .filter(|(print, _)| s.cards.of_print(print).is_some_and(|c| filter.passes(c)))
+                .flat_map(|(print, n)| std::iter::repeat_n(Pick::Print(print.clone()), *n as usize))
+                .collect();
+            let max = count.max.min(found.len() as u32).min(room(s, player, to));
+            if max == 0 {
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Search,
+                min: count.min.min(max),
+                max,
+                options: found,
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::Stage2Onto { player, onto } => {
             let stage_2s = stage_2_targets(s, player)
                 .into_iter()
@@ -702,6 +722,27 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         step => unreachable!("{step:?} isn't an effect step"),
     }
+}
+
+/// The player looks at their deck (`contents` when the session knows them), and the search
+/// finds among `pool`.
+fn look_at_deck(
+    s: &mut Session,
+    player: Player,
+    effect: Effect,
+    contents: Option<Contents>,
+    pool: Contents,
+) -> Result<Option<Pause>, EngineError> {
+    s.change(ChangeKind::LookAtDeck { player, contents })?;
+    s.queue.push_front(Step::SearchFound { player, effect, pool });
+    Ok(None)
+}
+
+/// The player's unseen cards (`queries::unseen`), when the session knows their deck at the
+/// start.
+fn unseen_cards(s: &Session, player: Player) -> Option<Contents> {
+    let deck = s.record.start.players[player as usize].deck.contents.as_ref()?;
+    Some(unseen(&s.state, deck, player))
 }
 
 /// How many cards `to` can take: the free Bench spaces, or any number.
@@ -762,11 +803,38 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             }
             return Ok(());
         }
+        (
+            Step::Effect {
+                player,
+                effect: effect @ Effect::Search { .. },
+            },
+            input,
+        ) => {
+            let unseen = unseen_cards(s, *player).expect("a Prizes chance has unseen cards");
+            return match input {
+                // The deck is the unseen cards less those outside it.
+                Input::Outcome(Outcome::Cards(outside)) => {
+                    let mut deck = unseen;
+                    for print in &outside {
+                        let entry = deck
+                            .iter_mut()
+                            .find(|(p, n)| p == print && *n > 0)
+                            .expect("checked");
+                        entry.1 -= 1;
+                    }
+                    deck.retain(|(_, n)| *n > 0);
+                    look_at_deck(s, *player, effect.clone(), Some(deck.clone()), deck)
+                }
+                Input::Assume => look_at_deck(s, *player, effect.clone(), None, unseen),
+                input => unreachable!("a search got {input:?}"),
+            }
+            .map(|_| ());
+        }
         (_, Input::Picks(picks)) => picks,
         (step, _) => unreachable!("{step:?} got an outcome it didn't ask for"),
     };
     let (player, effect) = match step {
-        Step::Effect { player, effect } => (player, effect),
+        Step::Effect { player, effect } | Step::SearchFound { player, effect, .. } => (player, effect),
         Step::Stage2Onto { onto, .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
             return evolve(s, card, onto);

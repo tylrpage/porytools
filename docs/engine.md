@@ -83,8 +83,9 @@ all-seeing record from a decklist against the passive opponent (or a second deck
 main line from its end, or start a branch anywhere else). The session runs steps until it
 has to wait, and `pause()` says for what:
 - `Choice` (who, what kind, options, min–max): `answer(picks)`.
-- `Chance` (a coin flip, or N cards from a deck with the pool they could be):
-  `roll()` (seeded) or `call(outcome)`. Cards the viewer can't know (the passive opponent's)
+- `Chance` (a coin flip, N cards from a deck with the pool they could be, or which unseen
+  cards are a search's unknown prizes): `roll()` (seeded) or `call(outcome)`, and for the
+  prizes also `assume()` (Explore's assumption, below); `Chance::probability(outcome)`. Cards the viewer can't know (the passive opponent's)
   are drawn as unknown instances without a pause.
 - `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
   check's verdict; `submit(command)` runs one.
@@ -422,9 +423,33 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   among what it found, one option per copy, by print (`Pick::Print`: cards in the pool
   have no instance until they leave the deck). Finding nothing is always allowed: a search
   for cards with a property can fail even when the deck has some, because the deck is
-  hidden. With nothing found there is no choice. In an all-seeing session the deck's pool
-  is known, so nothing is random here; a search of a deck the session doesn't know stops
-  with `EngineError::Unsupported` for now.
+  hidden. With nothing found there is no choice. When the session knows the deck's pool
+  (an all-seeing game, a player-view record with all six prizes filled in, or any search
+  after one that settled it), nothing is random here: the choice is among the pool, never a
+  prized copy.
+- **Unknown prizes** (M4 18, owner 2026-11-28). When the session doesn't know the pool (a
+  player-view record with prizes not filled in, as projection or a Live import gives), the
+  search starts with a `Prizes` chance: which `count` of the player's **unseen** cards (the
+  `unseen` query: the decklist less every known card of theirs, in any zone) aren't in the
+  deck. They are the unknown prizes (and any other unknown card of theirs outside the deck,
+  such as a hand the Live log never listed). The driver answers it one of two ways:
+  - **Rolled or called** (the solver): the rest of the unseen cards are the deck, the
+    `lookAtDeck` carries those `contents`, and the choice is among them. From then on the
+    pool is known, so later searches are plain choices. `Chance::probability(outcome)` is
+    the outcome's chance over the unseen cards (hypergeometric: the ways to pick each
+    print's copies over C(unseen, count)); an outcome the unseen cards can't give is
+    `NotPossible`. The solver plays from what the player knew: before their first search
+    (`has_seen_deck`) that is no prize at all, even ones filled in later, so it runs on a
+    record whose prizes are unknown there; after it, as Explore does.
+  - **`assume()`** (Explore): the unknown prizes are assumed not to be the cards searched
+    for. The choice is among every unseen card that passes the filter, the `lookAtDeck`
+    has no `contents`, and the pool stays unknown (so the next search asks again).
+    Analysis shows the asterisk ("Assumes your 2 unknown prizes aren't the cards you
+    need", `docs/live-import.md`).
+  With no unknown card outside the deck (prizes unknown once, all taken since) the unseen
+  cards are the pool and there is no chance. A search of a deck whose decklist the session
+  doesn't know (the opponent's, in a player-view record) stops with
+  `EngineError::Unsupported`.
 - `card!` expands to a `def()` with the card's name, display print, review status and
   effect; `solver/src/cards/mod.rs` lists every card file and looks them up by display
   print. A test checks each print is a display print in `cards.json` with that name.

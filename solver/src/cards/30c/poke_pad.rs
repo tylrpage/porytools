@@ -14,7 +14,7 @@ card! {
 #[cfg(test)]
 mod tests {
     use crate::cards::testing::*;
-    use crate::engine::{ChoiceKind, Command, Pause, Pick, Reason};
+    use crate::engine::{ChanceKind, ChoiceKind, Command, Outcome, Pause, Pick, Reason};
     use crate::game::action::{ChangeKind, Loc, NewCard, Seen, Zone};
     use crate::game::record::Contents;
 
@@ -145,6 +145,75 @@ mod tests {
             }
         );
         assert_eq!(s.state().players[0].discard, vec![pad]);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn after_your_first_search_settles_your_prizes_a_second_search_is_a_plain_choice() {
+        let deck: Contents = vec![
+            (MAKUHITA.into(), 4),
+            (RIOLU.into(), 4),
+            (MEGA_LUCARIO_EX.into(), 4),
+            (FIGHTING.into(), 44),
+            (POKE_PAD.into(), 4),
+        ];
+        let hand = [
+            MAKUHITA, POKE_PAD, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+        ];
+        let s = your_turn_1(deck, &hand, 0, &PRIZES, FIGHTING);
+        let mut s = as_you_saw_it(&s, 0);
+        let pads = in_hand(&s, POKE_PAD);
+
+        // The first search: which of your 52 unseen cards are your 6 prizes. Called: 2 Riolu
+        // and 4 Fighting Energy.
+        s.submit(Command::PlayCard { card: pads[0] }).unwrap();
+        let Pause::Chance(chance) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(chance.kind, ChanceKind::Prizes { player: 0, count: 6 });
+        let prized = [RIOLU, RIOLU, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+        s.call(Outcome::Cards(prints(&prized))).unwrap();
+        // 3 Makuhita (one is your Active) and the 2 Riolu left; no Mega Lucario ex.
+        let Pause::Choice(search) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        let mut options = search.options.clone();
+        options.sort_by_key(|p| format!("{p:?}"));
+        let mut expected = [
+            vec![Pick::Print(MAKUHITA.into()); 3],
+            vec![Pick::Print(RIOLU.into()); 2],
+        ]
+        .concat();
+        expected.sort_by_key(|p| format!("{p:?}"));
+        assert_eq!(options, expected);
+        s.answer(&[Pick::Print(MAKUHITA.into())]).unwrap();
+
+        // The second: you know your deck now, so it's a plain choice, with no chance.
+        s.submit(Command::PlayCard { card: pads[1] }).unwrap();
+        let Pause::Choice(search) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(search.kind, ChoiceKind::Search);
+        let mut options = search.options.clone();
+        options.sort_by_key(|p| format!("{p:?}"));
+        let mut expected = [
+            vec![Pick::Print(MAKUHITA.into()); 2],
+            vec![Pick::Print(RIOLU.into()); 2],
+        ]
+        .concat();
+        expected.sort_by_key(|p| format!("{p:?}"));
+        assert_eq!(options, expected);
+        s.answer(&[Pick::Print(RIOLU.into())]).unwrap();
+        assert!(matches!(
+            last_changes(&s)[1],
+            ChangeKind::LookAtDeck {
+                player: 0,
+                contents: Some(_)
+            }
+        ));
+        assert!(!s.record().nodes.last().unwrap().called);
+        assert_eq!(in_hand(&s, MAKUHITA).len(), 1);
+        assert_eq!(in_hand(&s, RIOLU).len(), 1);
         assert_checks(&s);
     }
 }

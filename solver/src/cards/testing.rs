@@ -155,6 +155,31 @@ pub fn with_action(s: &Session, kind: ActionKind) -> Session<'static> {
     Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
 }
 
+/// The session's record as you saw it (projected to you), with the first `filled` of your
+/// prizes filled in as a Live import holds the prizes you named, reopened at its last node.
+pub fn as_you_saw_it(s: &Session, filled: usize) -> Session<'static> {
+    let record = s.record();
+    let mut seen = crate::game::project(record, 0).unwrap();
+    let node = record
+        .nodes
+        .iter()
+        .position(|n| n.action.kind == ActionKind::SetPrizes { player: 0 })
+        .expect("prizes set");
+    let (ChangeKind::FromDeck { cards: dealt, .. }, ChangeKind::FromDeck { cards: shown, .. }) = (
+        &record.nodes[node].action.changes[0].kind,
+        &mut seen.nodes[node].action.changes[0].kind,
+    ) else {
+        panic!("setPrizes deals with a fromDeck");
+    };
+    for (prize, card) in shown.iter_mut().zip(dealt).take(filled) {
+        prize.card = card.card.clone();
+    }
+    let last = seen.nodes.len() - 1;
+    let s = Session::at(cards(), seen, Some(last), s.passive(), 1).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    s
+}
+
 /// Ends your turn; the passive opponent takes theirs; you draw `draw` for your next turn.
 pub fn next_turn(s: &mut Session, draw: &str) {
     s.submit(Command::EndTurn).unwrap();
@@ -248,8 +273,18 @@ pub fn opponents_conditions(s: &Session) -> Conditions {
     s.state().players[1].active.as_ref().unwrap().conditions
 }
 
-/// Fails unless the session's record folds with no consistency errors.
+/// Fails unless the session's record folds with no consistency errors, as recorded and as
+/// each player it can be projected to saw it.
 pub fn assert_checks(s: &Session) {
-    let errors = crate::game::check(s.record());
+    let record = s.record();
+    let errors = crate::game::check(record);
     assert!(errors.is_empty(), "{errors:?}");
+    let viewers = match record.viewpoint {
+        crate::game::Viewer::All => vec![0, 1],
+        crate::game::Viewer::Player(p) => vec![p],
+    };
+    for viewer in viewers {
+        let errors = crate::game::check(&crate::game::project(record, viewer).unwrap());
+        assert!(errors.is_empty(), "seen by player {viewer}: {errors:?}");
+    }
 }

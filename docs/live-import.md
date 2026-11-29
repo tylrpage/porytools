@@ -148,6 +148,8 @@ last step). A filled-in prize's close-up has **Make unknown**. The board shows t
   - after it, with some unknown, analysis assumes the unknown prizes aren't any card you're
     looking for, with an asterisk: "Assumes your 2 unknown prizes aren't the cards you
     need."
+  The engine does this at each search (M4 18, `docs/engine.md`, "Unknown prizes"): Explore
+  answers the search's prize chance with the assumption; the solver rolls or calls it.
 - The opponent's prizes stay unknown except as they're taken; nothing is asked about them.
 
 ## Card knowledge (until the M4 effect DSL)

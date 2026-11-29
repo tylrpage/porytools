@@ -157,6 +157,13 @@ Playing on with the engine from any point of a record, as a new branch, with onl
 commands.
 _Avoid_: sandbox, what-if, simulate
 
+**Unseen cards**:
+A player's cards they can't name where they are: their decklist less every card of theirs
+they've seen, in any zone. Their deck and their unknown prizes are among them. A search with
+unknown prizes asks which unseen cards are prized (a chance), or Explore assumes the prizes
+aren't the cards searched for.
+_Avoid_: remaining cards, outs (for these)
+
 **Cheat**:
 A change to the table outside the rules, from Explore's toolbox: add damage counters, put a
 card in a hand, name an unknown card. Odds after a cheat carry an asterisk.

@@ -201,6 +201,13 @@ enum Step {
         pokemon: Id,
         source: usize,
     },
+    /// A deck search, once the deck's pool is settled: the choice among what it found in
+    /// `pool` (`effect` is the `Search`).
+    SearchFound {
+        player: Player,
+        effect: Effect,
+        pool: Contents,
+    },
     /// Rare Candy, once the Basic is chosen: a Stage 2 from the hand onto it.
     Stage2Onto {
         player: Player,
@@ -306,6 +313,60 @@ pub enum ChanceKind {
         player: Player,
         count: u32,
     },
+    /// A search of a deck whose contents the session doesn't know: which `count` of the
+    /// player's unseen cards (the pool) aren't in the deck, the rest being the deck. These
+    /// are their unknown prizes (and any other unknown card of theirs outside the deck).
+    /// Rolled or called, as any chance, or answered with `Session::assume`.
+    Prizes {
+        player: Player,
+        count: u32,
+    },
+}
+
+impl Chance {
+    /// The chance of an outcome, over what the pool says the player could get: 0 for one
+    /// that isn't possible.
+    pub fn probability(&self, outcome: &Outcome) -> f64 {
+        let total = |pool: &Contents| pool.iter().map(|(_, n)| n).sum::<u32>();
+        match (&self.kind, outcome) {
+            (ChanceKind::CoinFlip, Outcome::Coin(_)) => 0.5,
+            // The cards in order, one after another.
+            (ChanceKind::Cards { count, .. }, Outcome::Cards(prints)) if prints.len() as u32 == *count => {
+                let mut left = self.pool.clone();
+                let mut p = 1.0;
+                for print in prints {
+                    let size = total(&left);
+                    let Some(entry) = left.iter_mut().find(|(q, n)| q == print && *n > 0) else {
+                        return 0.0;
+                    };
+                    p *= entry.1 as f64 / size as f64;
+                    entry.1 -= 1;
+                }
+                p
+            }
+            // A set of cards, in any order: the ways to choose each print's copies over the
+            // ways to choose `count` of the pool.
+            (ChanceKind::Prizes { count, .. }, Outcome::Cards(prints))
+                if prints.len() as u32 == *count && within(prints, &self.pool) =>
+            {
+                let ways: f64 = self
+                    .pool
+                    .iter()
+                    .map(|(print, n)| choose(*n, prints.iter().filter(|p| *p == print).count() as u32))
+                    .product();
+                ways / choose(total(&self.pool), *count)
+            }
+            _ => 0.0,
+        }
+    }
+}
+
+/// n choose k.
+fn choose(n: u32, k: u32) -> f64 {
+    if k > n {
+        return 0.0;
+    }
+    (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
 }
 
 /// A chance's outcome, as called.
@@ -669,7 +730,7 @@ impl<'c> Session<'c> {
         };
         match (&chance.kind, &outcome) {
             (ChanceKind::CoinFlip, Outcome::Coin(_)) => {}
-            (ChanceKind::Cards { count, .. }, Outcome::Cards(prints)) => {
+            (ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. }, Outcome::Cards(prints)) => {
                 if prints.len() as u32 != *count || !within(prints, &chance.pool) {
                     return Err(Reason::NotPossible);
                 }
@@ -693,7 +754,7 @@ impl<'c> Session<'c> {
             } else {
                 Coin::Tails
             }),
-            ChanceKind::Cards { count, .. } => {
+            ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => {
                 let mut deck: Vec<&Print> = chance
                     .pool
                     .iter()
@@ -709,6 +770,22 @@ impl<'c> Session<'c> {
         };
         let step = self.waiting.take().expect("a chance has its step");
         self.resume(step, Input::Outcome(outcome));
+        Ok(())
+    }
+
+    /// Answers a `Prizes` chance as Explore does: the unknown cards are assumed not to be
+    /// the cards searched for, so the search finds among all the player's unseen cards and
+    /// the deck's contents stay unknown.
+    pub fn assume(&mut self) -> Result<(), Reason> {
+        let Pause::Chance(Chance {
+            kind: ChanceKind::Prizes { .. },
+            ..
+        }) = &self.pause
+        else {
+            return Err(Reason::NotNow);
+        };
+        let step = self.waiting.take().expect("a chance has its step");
+        self.resume(step, Input::Assume);
         Ok(())
     }
 
@@ -756,9 +833,10 @@ impl<'c> Session<'c> {
             | Step::Promote { .. }
             | Step::ConfusionFlip { .. }
             | Step::CheckupFlip { .. } => turn::resume(self, step, input),
-            Step::Effect { .. } | Step::Stage2Onto { .. } | Step::PlayTool { .. } => {
-                effect::resume(self, step, input)
-            }
+            Step::Effect { .. }
+            | Step::SearchFound { .. }
+            | Step::Stage2Onto { .. }
+            | Step::PlayTool { .. } => effect::resume(self, step, input),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
@@ -792,6 +870,7 @@ impl<'c> Session<'c> {
             | Step::PlayTool { .. }
             | Step::UseAbility { .. }
             | Step::Effect { .. }
+            | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::exec(self, step),
@@ -866,9 +945,12 @@ impl<'c> Session<'c> {
 }
 
 /// What the driver gave a paused step.
+#[derive(Debug)]
 enum Input {
     Picks(Vec<Pick>),
     Outcome(Outcome),
+    /// A `Prizes` chance, answered with Explore's assumption.
+    Assume,
 }
 
 fn record_error(e: game::RecordError) -> EngineError {

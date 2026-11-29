@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use crate::card_data::{Card, Cards};
 
 use super::action::{ActionKind, ChangeKind, ConditionKind, Zone};
-use super::record::{Id, Player};
+use super::record::{Contents, Id, Player};
 use super::state::{Pokemon, State};
 
 /// Whether `player` has looked at their whole deck by the end of global turn `turn` (any
@@ -154,6 +154,24 @@ pub fn tool_limit(_state: &State, _pokemon: Id) -> usize {
 /// How many Prize cards the player has left (Lillie's Determination: "exactly 6").
 pub fn prizes_remaining(state: &State, player: Player) -> u32 {
     state.players[player as usize].prizes.len() as u32
+}
+
+/// What the player's unknown cards could be: `deck` (their deck at the start) less every
+/// instance of theirs whose card is known, wherever it is. Unknown prizes, the deck's pool
+/// and any other unknown card of theirs are among these.
+pub fn unseen(state: &State, deck: &Contents, player: Player) -> Contents {
+    let mut left = deck.clone();
+    for info in state.cards.values().filter(|c| c.owner == player) {
+        if let Some(entry) = info
+            .card
+            .as_ref()
+            .and_then(|print| left.iter_mut().find(|(p, _)| p == print))
+        {
+            entry.1 = entry.1.saturating_sub(1);
+        }
+    }
+    left.retain(|(_, n)| *n > 0);
+    left
 }
 
 /// The global turn after whose Pokémon Checkup the Pokémon that `card` is part of recovers

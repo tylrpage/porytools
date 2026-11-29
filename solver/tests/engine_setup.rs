@@ -575,3 +575,22 @@ fn a_deck_with_no_basic_stops_at_the_step_limit() {
     assert!(rolls > 100, "mulliganed {rolls} times");
     assert_eq!(s.roll(), Err(Reason::NotNow));
 }
+
+#[test]
+fn an_opening_hand_has_the_chance_of_drawing_its_cards_in_that_order() {
+    let cards = common::cards();
+    let deck: Contents = vec![("MEG-76".into(), 4), ("MEE-14".into(), 56)];
+    let mut s = Session::new_game(&cards, deck, Opponent::Passive, 1);
+    through_coin_flip(&mut s);
+    let Pause::Chance(chance) = s.pause().clone() else {
+        panic!("{:?}", s.pause());
+    };
+    // A Riolu first, then 6 Fighting Energy: 4/60 · 56/59 · 55/58 · 54/57 · 53/56 · 52/55 · 51/54.
+    let mut hand = vec!["MEG-76"];
+    hand.extend(["MEE-14"; 6]);
+    let expected =
+        4.0 / 60.0 * 56.0 / 59.0 * 55.0 / 58.0 * 54.0 / 57.0 * 53.0 / 56.0 * 52.0 / 55.0 * 51.0 / 54.0;
+    assert!((chance.probability(&Outcome::Cards(strs(&hand))) - expected).abs() < 1e-12);
+    // Seven Riolu can't be drawn from four.
+    assert_eq!(chance.probability(&Outcome::Cards(strs(&["MEG-76"; 7]))), 0.0);
+}

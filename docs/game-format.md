@@ -304,6 +304,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, playing Basics to the Bench (M4 03), Buddy-Buddy Poffin (M4 06); later Area Zero Underdepths |
 | Tool limit (`tool_limit`) | 1 by the rules (effects that change it come with their cards) | Playing a Tool (M4 16) |
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
+| Unseen cards (`unseen(state, deck, player)`) | The player's deck at the start less every known instance of theirs | A search with unknown prizes: the `Prizes` chance's pool, and Explore's assumption (M4 18, `docs/engine.md`) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05) | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
 | Rule Box (`Card::rule_box`, card data) | The card's tags (ex, Mega ex) | Poké Pad's filter (M4 05), Prize cards given up |
 
