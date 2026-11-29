@@ -150,6 +150,8 @@ last step). A filled-in prize's close-up has **Make unknown**. The board shows t
     need."
   The engine does this at each search (M4 18, `docs/engine.md`, "Unknown prizes"): Explore
   answers the search's prize chance with the assumption; the solver rolls or calls it.
+  After your first search the engine assumes it itself, with no chance asked, when the
+  record still doesn't know your deck (owner, 2026-11-29).
 - The opponent's prizes stay unknown except as they're taken; nothing is asked about them.
 
 ## Card knowledge (until the M4 effect DSL)

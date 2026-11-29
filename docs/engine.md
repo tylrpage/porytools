@@ -458,9 +458,14 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
     record whose prizes are unknown there; after it, as Explore does.
   - **`assume()`** (Explore): the unknown prizes are assumed not to be the cards searched
     for. The choice is among every unseen card that passes the filter, the `lookAtDeck`
-    has no `contents`, and the pool stays unknown (so the next search asks again).
-    Analysis shows the asterisk ("Assumes your 2 unknown prizes aren't the cards you
-    need", `docs/live-import.md`).
+    has no `contents`, and the pool stays unknown. Analysis shows the asterisk ("Assumes
+    your 2 unknown prizes aren't the cards you need", `docs/live-import.md`).
+  - **After the first search** (owner, 2026-11-29): once the player has seen their deck
+    (`has_seen_deck`) but the record still doesn't know its pool (a Live import whose log
+    didn't list the search's contents, or after an `assume()`), the engine itself makes
+    that assumption: no `Prizes` chance, the choice is among every unseen card that passes
+    the filter, and the `lookAtDeck` has no `contents`. Before the first search the chance
+    stays, since the solver needs it.
   With no unknown card outside the deck (prizes unknown once, all taken since) the unseen
   cards are the pool and there is no chance. A search of a deck whose decklist the session
   doesn't know (the opponent's, in a player-view record) stops with

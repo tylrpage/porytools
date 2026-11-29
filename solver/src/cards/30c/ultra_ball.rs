@@ -284,6 +284,44 @@ mod tests {
     }
 
     #[test]
+    fn after_your_first_search_with_prizes_still_unknown_the_next_search_assumes_them_without_a_chance() {
+        // Owner, 2026-11-29: once you've seen your deck, the engine itself assumes the prizes
+        // not filled in aren't the cards searched for, as Explore's assume() does.
+        let hand = [
+            MAKUHITA, ULTRA_BALL, ULTRA_BALL, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+        ];
+        let s = your_turn_1(deck(), &hand, 0, &SOME_POKEMON_PRIZED, FIGHTING);
+        let mut s = as_you_saw_it(&s, 4);
+        play_discarding_energy(&mut s);
+        assert!(matches!(s.pause(), Pause::Chance(_)), "{:?}", s.pause());
+        s.assume().unwrap();
+        s.answer(&[]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+
+        play_discarding_energy(&mut s);
+        let Pause::Choice(search) = s.pause().clone() else {
+            panic!("{:?}", s.pause());
+        };
+        assert_eq!(search.kind, ChoiceKind::Search);
+        // 4 of each Pokémon, less your Active and the filled-in prize (a Mega Lucario ex).
+        assert_eq!(
+            offered(&search),
+            copies(&[(MAKUHITA, 3), (HARIYAMA, 4), (RIOLU, 4), (MEGA_LUCARIO_EX, 3)])
+        );
+        s.answer(&[Pick::Print(RIOLU.into())]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_eq!(
+            last_changes(&s)[2],
+            ChangeKind::LookAtDeck {
+                player: 0,
+                contents: None
+            }
+        );
+        assert!(!s.record().nodes.last().unwrap().called);
+        assert_checks(&s);
+    }
+
+    #[test]
     fn before_your_first_search_it_starts_with_a_chance_over_which_unseen_cards_are_prized() {
         let s = your_turn_1(deck(), &HAND, 0, &SOME_POKEMON_PRIZED, FIGHTING);
         // No prize filled in: as you knew them before your first search.

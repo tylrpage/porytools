@@ -11,7 +11,7 @@ use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::queries::{
-    abilities_used_this_turn, ability_uses_this_turn, bench_limit, prizes_remaining,
+    abilities_used_this_turn, ability_uses_this_turn, bench_limit, has_seen_deck, prizes_remaining,
     stadium_played_this_turn, supporter_played_this_turn, tool_limit, unseen,
 };
 use crate::game::record::Contents;
@@ -554,6 +554,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 let outside = unseen.iter().map(|(_, n)| n).sum::<u32>() - count;
                 if outside == 0 {
                     return look_at_deck(s, player, effect.clone(), Some(unseen.clone()), unseen);
+                }
+                // The player has seen their deck, but the record doesn't hold it (a Live log
+                // that didn't list a search, or an assumption): assume the unknown cards
+                // outside it aren't the ones searched for, as `Session::assume` does (owner,
+                // 2026-11-29). Before the first search the chance stays: the solver needs it.
+                if has_seen_deck(&s.state, player, s.state.turn) {
+                    return look_at_deck(s, player, effect.clone(), None, unseen);
                 }
                 let chance = Chance {
                     kind: ChanceKind::Prizes {
