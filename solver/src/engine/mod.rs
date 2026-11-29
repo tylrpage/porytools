@@ -825,6 +825,10 @@ impl<'c> Session<'c> {
     fn stop(&mut self, error: EngineError) {
         self.queue.clear();
         self.waiting = None;
+        // An action stopped partway is in no node: back to the state at the last one.
+        if self.building.take().is_some() {
+            self.state = game::fold(&self.record, self.at).expect("the record folded before");
+        }
         self.pause = Pause::Stopped(error);
     }
 

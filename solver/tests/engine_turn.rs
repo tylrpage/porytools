@@ -495,6 +495,9 @@ fn a_draw_from_a_deck_with_a_known_top_card_stops_as_unsupported_for_now() {
         "{:?}",
         s.pause()
     );
+    // The draw for turn it stopped in isn't half applied: the state is the record's.
+    let last = s.record().nodes.len() - 1;
+    assert_eq!(s.state(), &game::fold(s.record(), Some(last)).unwrap());
 }
 
 #[test]
