@@ -1,6 +1,11 @@
 import { printId, printLabel, splitPrintId } from './ids.ts'
 import { isStandardLegal } from './legality.ts'
 import { CARD_DATA_VERSION, type Card, type CardData, type EnergyType } from './types.ts'
+import type { CardStatus } from '../game/types/CardStatus.ts'
+import type { CardStatusData } from '../game/types/CardStatusData.ts'
+
+/** Bump with `STATUS_DATA_VERSION` in solver/src/cards/mod.rs. */
+export const STATUS_DATA_VERSION = 1
 
 /** Lowercase, straight quotes, no accents, single spaces: for forgiving name matching. */
 export function nameKey(name: string): string {
@@ -39,11 +44,18 @@ export class CardDb {
   /** Set code → release date. */
   private readonly released = new Map<string, string>()
 
-  constructor(data: CardData) {
+  /** Each card's support and review, by display print (`card-status.json`). */
+  private readonly statuses: CardStatusData['cards']
+
+  constructor(data: CardData, status?: CardStatusData) {
     if (data.version !== CARD_DATA_VERSION) {
       throw new Error(`cards.json version ${data.version}, expected ${CARD_DATA_VERSION}`)
     }
+    if (status && status.version !== STATUS_DATA_VERSION) {
+      throw new Error(`card-status.json version ${status.version}, expected ${STATUS_DATA_VERSION}`)
+    }
     this.data = data
+    this.statuses = status?.cards ?? {}
     for (const card of data.cards) {
       this.byId.set(card.id, card)
       const key = nameKey(card.name)
@@ -80,6 +92,15 @@ export class CardDb {
 
   card(id: string): Card | undefined {
     return this.byId.get(id)
+  }
+
+  /**
+   * Whether porytools models the card's effect, and if so whether the owner has reviewed it
+   * (docs/engine.md, "Status: support and review"). Undefined when the status data doesn't
+   * list the card.
+   */
+  status(card: Card): CardStatus | undefined {
+    return this.statuses[card.id]
   }
 
   /** The card a print ID (e.g. "TWM-128") belongs to. */
@@ -139,14 +160,17 @@ export function basicEnergyName(name: string): string | null {
 
 let loading: Promise<CardDb> | undefined
 
-/** Fetch /data/cards.json once per page load. */
+/** Fetch /data/cards.json and its card status data once per page load. */
 export function loadCardDb(): Promise<CardDb> {
-  loading ??= fetch(`${import.meta.env.BASE_URL}data/cards.json`)
-    .then((res) => {
+  const get = <T>(file: string) =>
+    fetch(`${import.meta.env.BASE_URL}data/${file}`).then((res) => {
       if (!res.ok) throw new Error(`Couldn't load card data (${res.status})`)
-      return res.json() as Promise<CardData>
+      return res.json() as Promise<T>
     })
-    .then((data) => new CardDb(data))
+  loading ??= Promise.all([
+    get<CardData>('cards.json'),
+    get<CardStatusData>('card-status.json'),
+  ]).then(([data, status]) => new CardDb(data, status))
   loading.catch(() => {
     loading = undefined // Let a later call retry.
   })

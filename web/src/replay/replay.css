@@ -650,6 +650,7 @@
 }
 
 .stadium-card {
+  position: relative;
   width: var(--stadium-w);
 }
 
@@ -1486,4 +1487,40 @@
 .dialog output.problem:not(:empty) {
   display: block;
   margin-top: 0.5rem;
+}
+
+/* An unsupported card (UnsupportedMark): a small badge in the card's top left corner, opposite
+   the damage. Sized from the card, never smaller than reads on a phone. */
+.mon-card .unsupported-mark,
+.hand-card .unsupported-mark,
+.stadium-card .unsupported-mark,
+.log-thumb .unsupported-mark {
+  position: absolute;
+  top: 4%;
+  left: -4%;
+  z-index: 1;
+  display: flex;
+  width: max(0.85rem, 26%);
+  aspect-ratio: 1;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  pointer-events: none;
+}
+.log-thumb .unsupported-mark {
+  top: -0.15rem;
+  left: -0.25rem;
+  width: 0.85rem;
+}
+.unsupported-mark svg {
+  width: 100%;
+  height: 100%;
+}
+
+.closeup-status {
+  margin: 0.6rem 0 0;
+  text-align: center;
+  color: var(--muted);
 }

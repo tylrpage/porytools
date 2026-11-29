@@ -1,3 +1,4 @@
+import { statusNote } from '../cards/status.ts'
 import CardFace from './CardFace.tsx'
 import { useViewer, type ListSection, type Shown } from './context.ts'
 import Dialog from './Dialog.tsx'
@@ -8,6 +9,7 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
   const { db } = useViewer()
   if (shown.kind === 'closeUp') {
     const name = cardName(db, shown.print)
+    const note = statusNote(db, shown.print)
     return (
       <Dialog
         label={shown.print ? name : 'Unknown card'}
@@ -33,6 +35,7 @@ export default function ShownDialog({ shown, onClose }: { shown: Shown; onClose:
             </div>
           )}
         </div>
+        {note && <p className="closeup-status">{note}</p>}
         <Sections sections={shown.sections ?? []} />
       </Dialog>
     )

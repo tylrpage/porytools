@@ -102,3 +102,12 @@ export const fixtureData: CardData = {
 }
 
 export const fixtureDb = (): CardDb => new CardDb(fixtureData)
+
+/**
+ * A `fetch` for page tests: the card data at `cards.json` (the fixture's, unless given), and
+ * card status data listing no cards at `card-status.json`.
+ */
+export const fixtureFetch =
+  (cards: string = JSON.stringify(fixtureData)) =>
+  async (url: string): Promise<Response> =>
+    new Response(url.endsWith('card-status.json') ? '{"version":1,"cards":{}}' : cards)

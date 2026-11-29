@@ -1,0 +1,116 @@
+// The replay viewer's support and review marks (docs/engine.md, "Status: support and
+// review"), with the real card data and card status data. A file of its own, since the card
+// data loads once per file.
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.tsx'
+import { loadSolver } from '../game/solver.ts'
+import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import cardsJson from '../../public/data/cards.json?raw'
+import statusJson from '../../public/data/card-status.json?raw'
+
+beforeAll(async () => {
+  const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
+    c.charCodeAt(0),
+  )
+  await loadSolver(bytes)
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (url: string) =>
+        new Response(url.endsWith('card-status.json') ? statusJson : cardsJson),
+    ),
+  )
+})
+
+const renderReplay = () =>
+  render(
+    <MemoryRouter initialEntries={['/replay']}>
+      <App />
+    </MemoryRouter>,
+  )
+
+async function openSample(name: RegExp) {
+  const zone = await screen.findByRole('region', { name: 'Game record' })
+  const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
+  const option = within(select).getByRole('option', { name }) as HTMLOptionElement
+  fireEvent.change(select, { target: { value: option.value } })
+  fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+  await screen.findByRole('slider', { name: 'Action' })
+}
+
+/** Opens a card's close-up from its button and returns the dialog's text, then closes it. */
+function closeUpText(button: HTMLElement, name: string): string {
+  fireEvent.click(button)
+  const dialog = screen.getByRole('dialog', { name })
+  const text = dialog.textContent ?? ''
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+  return text
+}
+
+describe('support and review on the replay viewer', () => {
+  it('marks unsupported cards on the board and in the log', async () => {
+    renderReplay()
+    await openSample(/Passive opponent: evolve, retreat, attack/)
+    fireEvent.keyDown(window, { key: 'End' })
+    const you = screen.getByRole('region', { name: 'Player 1' })
+    // Makuhita (vanilla) is supported; Mega Lucario ex (Aura Jab, Mega Brave) isn't.
+    expect(
+      within(you).getByRole('button', { name: /^Active: Makuhita, / }),
+    ).not.toHaveAccessibleName(/unsupported/)
+    expect(
+      within(you).getByRole('button', { name: /^Bench: Mega Lucario ex, unsupported, / }),
+    ).toBeInTheDocument()
+    // Air Balloon (a Tool with no effect yet) in the hand; Switch (a draft) gets no mark.
+    const hand = within(you).getByRole('list', { name: 'Hand' })
+    expect(
+      within(hand).getByRole('button', { name: 'Air Balloon, unsupported' }),
+    ).toBeInTheDocument()
+    expect(within(hand).getByRole('button', { name: 'Switch' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    expect(
+      within(log).getAllByRole('button', { name: 'Close-up: Riolu, unsupported' }).length,
+    ).toBeGreaterThan(0)
+    expect(
+      within(log).getAllByRole('button', { name: 'Close-up: Makuhita' }).length,
+    ).toBeGreaterThan(0)
+  })
+
+  it("says what isn't supported, or that a draft isn't reviewed, in the close-up", async () => {
+    renderReplay()
+    await openSample(/Passive opponent: evolve, retreat, attack/)
+    fireEvent.keyDown(window, { key: 'End' })
+    const you = screen.getByRole('region', { name: 'Player 1' })
+    const hand = within(you).getByRole('list', { name: 'Hand' })
+
+    const lucario = closeUpText(
+      within(you).getByRole('button', { name: /^Bench: Mega Lucario ex/ }),
+      'Mega Lucario ex',
+    )
+    expect(lucario).toMatch('Unsupported: Aura Jab and Mega Brave have no effect yet.')
+    expect(lucario).not.toMatch('Not yet reviewed')
+
+    const balloon = closeUpText(
+      within(hand).getByRole('button', { name: /^Air Balloon/ }),
+      'Air Balloon',
+    )
+    expect(balloon).toMatch('Unsupported: it has no effect yet.')
+
+    const switchText = closeUpText(within(hand).getByRole('button', { name: 'Switch' }), 'Switch')
+    expect(switchText).toMatch('Not yet reviewed')
+    expect(switchText).not.toMatch('Unsupported')
+
+    const makuhita = closeUpText(
+      within(you).getByRole('button', { name: /^Active: Makuhita/ }),
+      'Makuhita',
+    )
+    expect(makuhita).not.toMatch(/Unsupported|Not yet reviewed/)
+  })
+})

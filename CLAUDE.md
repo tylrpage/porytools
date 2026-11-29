@@ -169,7 +169,9 @@ All parts hold at the same moment, at any point up to the end of your turn N:
   the rest are written as drafts with tests. Errata and owner rulings become tests.
 - Two statuses: **support** (supported / unsupported = treated as blank, per card kind in
   `docs/engine.md`) and **review** (verified / draft; drafts ship, marked "Not yet
-  reviewed"). The owner reviews drafts in batches on the test board.
+  reviewed"). The owner reviews drafts in batches on the test board. The site reads them
+  from `web/public/data/card-status.json`, which `cargo test` writes (committed, CI checks
+  it): after `npm run cards`, run `cargo test`.
 - Order of work: the meta ranking (card names ranked by play in the test decklists; only the
   order ships, never counts). The goal is every card supported.
 

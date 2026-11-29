@@ -2,6 +2,7 @@
 // focus, player names and colours, and a way to open a close-up or a card list.
 import { createContext, useContext } from 'react'
 import type { CardDb } from '../cards/db.ts'
+import { unsupportedLabel } from '../cards/status.ts'
 import type { EnergyType } from '../cards/types.ts'
 import { CONDITIONS, type Focus } from '../game/replay.ts'
 import type { State } from '../game/solver.ts'
@@ -126,7 +127,9 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
   const print = state.cards[top]?.card ?? null
   const facts: string[] = []
   facts.push(
-    mon.faceDown ? `face down${print ? ` (${cardName(db, print)})` : ''}` : cardName(db, print),
+    mon.faceDown
+      ? `face down${print ? ` (${cardName(db, print)})` : ''}`
+      : `${cardName(db, print)}${unsupportedLabel(db, print)}`,
   )
   if (mon.counters) facts.push(`${mon.counters * 10} damage`)
   const tools = mon.attached.filter((id) => isTool(db, state.cards[id]?.card))

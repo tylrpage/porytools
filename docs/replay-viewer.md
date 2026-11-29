@@ -82,6 +82,16 @@ with none of Live's art, mat, badge shapes or colours.
 - **Being played:** a played card enters and leaves the pending zone inside one action, so
   there's no display for it. Fallback: if a record ever leaves cards there between
   actions, they show in the centre so nothing silently disappears.
+- **Support and review (M4 16):** an unsupported card (`card-status.json`, below) gets a
+  small circle-with-a-slash badge in its top left corner wherever it shows full size: a
+  Pokémon in play, the hand, the Stadium, a log thumbnail; its label adds "unsupported"
+  ("Bench: Mega Lucario ex, unsupported"). The close-up says what has no effect: "Unsupported:
+  Aura Jab and Mega Brave have no effect yet." for a Pokémon's parts, "Unsupported: it has
+  no effect yet." for a whole Trainer (a Special Energy also "provides no Energy"). A
+  draft's close-up says "Not yet reviewed"; drafts get nothing on the board or in the log.
+  The site reads each card's status from `web/public/data/card-status.json`, which
+  `cargo test` writes from `cards.json` and the card files (`cards::status_data`); CI
+  checks it's current, and a cards.json test checks every card has one.
 - **Accessibility:** every zone and card has a label ("Active: Dartrix, 20 damage, 1 Grass
   Energy, Asleep"). This replaces the old text board.
 

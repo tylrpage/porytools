@@ -1,3 +1,6 @@
 # ts-rs writes the TypeScript types here when `cargo test` runs (see web/src/game/types).
 [env]
 TS_RS_EXPORT_DIR = { value = "../web/src/game/types", relative = true }
+# With `.ts` in their imports, the types also type-check under Node's module resolution (the
+# card scripts import `web/src/cards/db.ts`, which uses the card status types).
+TS_RS_IMPORT_EXTENSION = "ts"

@@ -4,6 +4,7 @@
 // both players' prizes are on the left. See docs/replay-viewer.md.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Pokemon } from '../game/types/Pokemon'
+import { unsupportedLabel } from '../cards/status.ts'
 import CardFace from './CardFace.tsx'
 import {
   conditionLabels,
@@ -20,6 +21,7 @@ import {
   type ListSection,
 } from './context.ts'
 import { cardName } from './steps.ts'
+import UnsupportedMark from './UnsupportedMark.tsx'
 
 const vars = (v: Record<string, number>) => v as CSSProperties
 
@@ -125,6 +127,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
           </span>
         ))}
         <CardFace db={db} print={print} back={mon.faceDown} />
+        {!mon.faceDown && <UnsupportedMark db={db} print={print} />}
         {mon.counters > 0 && <span className="mon-damage">{mon.counters * 10}</span>}
         {energy.length > 0 && (
           <span className="mon-energy">
@@ -337,7 +340,7 @@ function Hand({ player }: { player: number }) {
               <button
                 type="button"
                 className={cls('hand-card', (hit || option !== undefined) && 'hit')}
-                aria-label={`${cardName(db, print)}${hit ? `, ${v.hitText}` : ''}${optionLabel(v, option)}`}
+                aria-label={`${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}${optionLabel(v, option)}`}
                 onClick={() =>
                   v.show({
                     kind: 'closeUp',
@@ -347,6 +350,7 @@ function Hand({ player }: { player: number }) {
                 }
               >
                 <CardFace db={db} print={print} />
+                <UnsupportedMark db={db} print={print} />
                 {option !== undefined && <PickTag picked={v.pick?.picked === option} />}
               </button>
             </li>
@@ -412,10 +416,11 @@ function Stadium() {
             key={id}
             type="button"
             className={cls('stadium-card', hit && 'hit')}
-            aria-label={`Stadium: ${cardName(db, print)}${hit ? `, ${v.hitText}` : ''}`}
+            aria-label={`Stadium: ${cardName(db, print)}${unsupportedLabel(db, print)}${hit ? `, ${v.hitText}` : ''}`}
             onClick={() => v.show({ kind: 'closeUp', print })}
           >
             <CardFace db={db} print={print} />
+            <UnsupportedMark db={db} print={print} />
           </button>
         )
       })}

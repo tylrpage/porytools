@@ -209,7 +209,8 @@ _Avoid_: card ID (in UI text), version
 
 **Support**:
 Whether porytools models a card's effect: supported, or unsupported (treated as blank: it can
-be played but does nothing). Shown to users.
+be played but does nothing). Shown to users. A Pokémon is unsupported as a card when any part
+(its Ability, an attack) has no effect; only those parts are blank, and the site names them.
 _Avoid_: card status (it has two parts), unmodeled (in UI text)
 
 **Vanilla**:

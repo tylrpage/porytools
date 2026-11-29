@@ -1,10 +1,12 @@
 // The log: every action of the line shown, oldest first under turn headers. Tapping an entry
 // jumps there; its changes open behind a chevron (automatically for the current action).
 import { useLayoutEffect, useRef, useState } from 'react'
+import { unsupportedLabel } from '../cards/status.ts'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName, partsText, type LogStep } from './steps.ts'
 import { Player, Text } from './Text.tsx'
+import UnsupportedMark from './UnsupportedMark.tsx'
 
 export default function Log({
   steps,
@@ -78,10 +80,11 @@ export default function Log({
                 <button
                   type="button"
                   className="log-thumb"
-                  aria-label={`Close-up: ${cardName(v.db, s.main.print)}`}
+                  aria-label={`Close-up: ${cardName(v.db, s.main.print)}${unsupportedLabel(v.db, s.main.print)}`}
                   onClick={() => v.show({ kind: 'closeUp', print: s.main!.print })}
                 >
                   <CardFace db={v.db} print={s.main.print} />
+                  <UnsupportedMark db={v.db} print={s.main.print} />
                 </button>
               ) : (
                 <span className="log-thumb none" />
