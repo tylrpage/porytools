@@ -404,6 +404,74 @@ fn sprigatito_ex_scratch_puts_20_damage_on_the_placeholder_and_the_turn_ends() {
     assert_checks(s.record());
 }
 
+/// `record` cut after node `last`, plus a Knock Out of `pokemon` (as an imported record
+/// writes one after the attack or the Checkup that caused it), reopened after it.
+fn with_knock_out_after<'c>(cards: &'c Cards, record: &Record, last: usize, pokemon: Id) -> Session<'c> {
+    let mut record = record.clone();
+    record.nodes.truncate(last + 1);
+    record.nodes.push(game::record::Node {
+        parent: None,
+        label: None,
+        called: false,
+        action: game::Action {
+            kind: ActionKind::KnockOut { pokemon },
+            changes: vec![],
+            note: Default::default(),
+        },
+    });
+    Session::at(cards, record, Some(last + 1), Some(1), 1).unwrap()
+}
+
+#[test]
+fn actions_recorded_after_an_attack_still_end_the_attackers_turn() {
+    let cards = common::cards();
+    let mut s = your_turn_1_going_second(&cards, &HAND, LUNATONE);
+    attach(&mut s, FIGHTING);
+    let placeholder = active(&s, 1);
+    let attack = s.record().nodes.len();
+    s.submit(Command::Attack { attack: 0 }).unwrap();
+
+    let s = with_knock_out_after(&cards, s.record(), attack, placeholder);
+    assert_eq!(
+        kinds_from(&s, attack + 2),
+        vec![
+            ActionKind::EndTurn { player: 0 },
+            ActionKind::StartTurn { player: 1 },
+            ActionKind::EndTurn { player: 1 },
+        ]
+    );
+}
+
+#[test]
+fn actions_recorded_after_a_checkup_still_start_the_next_turn() {
+    let cards = common::cards();
+    let mut s = your_turn_1_going_second(&cards, &HAND, LUNATONE);
+    let placeholder = active(&s, 1);
+    let checkup = s.record().nodes.len();
+    // A Checkup of a Poisoned Pokémon after your turn, as an imported record has it.
+    s.submit(Command::EndTurn).unwrap();
+    let mut record = s.record().clone();
+    record.nodes.truncate(checkup + 1);
+    record.nodes.push(game::record::Node {
+        parent: None,
+        label: None,
+        called: false,
+        action: game::Action {
+            kind: ActionKind::Checkup,
+            changes: vec![],
+            note: Default::default(),
+        },
+    });
+    let s = with_knock_out_after(&cards, &record, checkup + 1, placeholder);
+    assert_eq!(
+        kinds_from(&s, checkup + 3),
+        vec![
+            ActionKind::StartTurn { player: 1 },
+            ActionKind::EndTurn { player: 1 },
+        ]
+    );
+}
+
 #[test]
 fn going_first_attacking_on_turn_1_is_rejected() {
     let cards = common::cards();

@@ -38,7 +38,20 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     if let Some(step) = missing_active(s) {
         return Some(step);
     }
-    Some(match &state.history.last()?.action.kind {
+    // The phase comes from the latest action that changes it. Actions after it (a Knock Out,
+    // prizes, a promote) don't: an imported record writes those apart from the attack or
+    // Checkup that caused them.
+    let latest = state.history.iter().rev().find(|e| {
+        matches!(
+            e.action.kind,
+            ActionKind::RevealStart
+                | ActionKind::StartTurn { .. }
+                | ActionKind::Attack { .. }
+                | ActionKind::EndTurn { .. }
+                | ActionKind::Checkup
+        )
+    })?;
+    Some(match &latest.action.kind {
         ActionKind::RevealStart => Step::StartTurn {
             player: state.first_player?,
         },
