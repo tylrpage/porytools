@@ -112,6 +112,7 @@ const ALL: &[fn() -> CardDef] = &[
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
     asc::night_stretcher::def,
+    meg::abra::def,
     meg::rare_candy::def,
     pfl::gligar::def,
     pre::dudunsparce::def,
@@ -400,7 +401,10 @@ mod tests {
         );
         let parsed: CardSupportData = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, data);
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/card-support.json");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../web/public/data/card-support.json"
+        );
         if std::fs::read_to_string(path).ok().as_deref() != Some(json.as_str()) {
             std::fs::write(path, json).unwrap();
         }

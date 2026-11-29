@@ -527,8 +527,11 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 count,
             } => {
                 let hand = s.state.players[player as usize].hand.clone();
-                if hand.len() as u32 == count {
-                    discard(s, hand)?;
+                // A cost is checked before (`can_pay`); an attack's discard takes what it can.
+                if hand.len() as u32 <= count {
+                    if !hand.is_empty() {
+                        discard(s, hand)?;
+                    }
                     return Ok(None);
                 }
                 let choice = Choice {
@@ -612,6 +615,11 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .iter()
                     .map(|pk| pk.stack[0])
                     .collect();
+                // A card's switch is checked before (`does_nothing`); an attack's switch with
+                // an empty Bench does nothing.
+                if bench.is_empty() {
+                    return Ok(None);
+                }
                 if let [only] = bench[..] {
                     s.change(ChangeKind::Switch {
                         player: side,
@@ -821,8 +829,8 @@ fn unsupported(effect: &Effect) -> &'static str {
             "a search of anything but the deck, or of the discard pile into anywhere but the hand"
         }
         Effect::ShuffleDeck => "shuffling the deck",
-        Effect::SwitchActive { .. } => "a switch with an empty Bench",
-        Effect::ShuffleHandIntoDeck
+        Effect::SwitchActive { .. }
+        | Effect::ShuffleHandIntoDeck
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::When { .. }

@@ -6,7 +6,9 @@
 mod common;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{ChanceKind, Command, EngineError, Opponent, Outcome, Pause, Pick, Reason, Session};
+use porytools_solver::engine::{
+    ChanceKind, Command, EngineError, Opponent, Outcome, Pause, Pick, Reason, Session,
+};
 use porytools_solver::game::action::{ActionKind, ChangeKind, Coin, EndReason};
 use porytools_solver::game::queries::energy_attached_this_turn;
 use porytools_solver::game::record::Contents;
