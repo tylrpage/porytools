@@ -220,12 +220,6 @@ coverage) and M6 (proper solver).
   Pokémon identity, copied attacks. Owner rulings on promote order and cards whose effect
   would do nothing are in. The Pichu sessions pass was dropped (owner, 2026-11-28): the Live
   cross-check already covers them
-- ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
-  where Live has a one-off), the log lines it writes, in our own words in
-  `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
-  each card from a real log; real logs stay as the tests that check it. Unblocked
-  (2026-11-28): Live writes its log from generic match actions, one line template per
-  kind, not per card
 - ☑ **[owner + me]** `/to-tickets` for M4 (2026-11-28): 17 tracer-bullet tickets in
   `docs/tickets/m4/`, each with its test seams. Owner calls: setup stays one ticket; the
   placeholder Pokémon is never Knocked Out; the passive opponent never mulligans (60
@@ -278,6 +272,12 @@ Play on from any point of a record with only legal commands.
   it blocks the most-played unsupported card (Mega Kangaskhan ex's Rapid-Fire Combo)
 - ☐ Special Energy: provides Energy by its card file, for attack costs and Retreat Costs
   (M4 pays both with Basic Energy only; owner, 2026-11-29)
+- ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
+  where Live has a one-off), the log lines it writes, in our own words in
+  `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
+  each card from a real log; real logs stay as the tests that check it. Unblocked
+  (2026-11-28): Live writes its log from generic match actions, one line template per
+  kind, not per card (moved from M4, owner, 2026-11-29)
 - ☐ Explore both sides of a real record
 
 ## M7 — Solver ☐
