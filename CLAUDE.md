@@ -174,6 +174,9 @@ All parts hold at the same moment, at any point up to the end of your turn N:
   it): after `npm run cards`, run `cargo test`.
 - Order of work: the meta ranking (card names ranked by play in the test decklists; only the
   order ships, never counts). The goal is every card supported.
+- Write card files with the `card-file` skill (`.claude/skills/card-file/`): picking the
+  next card, the DSL, adding a word or `Effect`, the per-card tests and the rulings card
+  authors follow. Keep it current when the DSL or the testing helpers change.
 
 ## Solver correctness rules
 - **No clairvoyance.** Sampling a shuffle and asking "does any line exist?" lets the search

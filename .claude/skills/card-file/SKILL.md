@@ -1,0 +1,240 @@
+---
+name: card-file
+description: Write a porytools card file (a card's effect in the `card!` DSL plus its tests, under solver/src/cards/<set>/), and add a DSL word or engine Effect when a card needs one. Use when supporting a card, picking the next card to support, or fixing a card's effect.
+---
+
+# Writing a card file
+
+A card file is one Rust file per card: its effect in the `card!` DSL, any one-off hook, and
+its tests ([ADR 0002](../../../docs/adr/0002-card-effects-as-rust.md), `docs/engine.md`,
+"Card files"). Build it with the `tdd` skill: red → green at the **card file** seam (a small
+board, play the card, assert the choices and changes). Use `GLOSSARY.md`'s terms (print,
+card file, script, cost, support, review, vanilla, template) in names and comments.
+
+## 1. Pick the card
+
+`docs/engine.md`, "Order of work": cards go in meta order. **The meta ranking build step
+isn't built yet** (`ROADMAP.md`, "Card coverage"). Until it is, rank locally and never
+commit the result (no counts, shares or ranking files in the repo):
+
+```bash
+python3 - <<'EOF'
+import json, re, collections
+lists = json.load(open('data/test-decklists.json'))['lists']
+cards = json.load(open('web/public/data/cards.json'))
+status = json.load(open('web/public/data/card-status.json'))['cards']
+by_print = {p: c for c in cards['cards'] for p in c['prints']}
+copies, ids = collections.Counter(), collections.defaultdict(set)
+for lst in lists.values():
+    for line in lst:
+        m = re.match(r'(\d+) (.+) (\S+) (\S+)$', line)
+        if not m: continue
+        n, name, s, num = m.groups()
+        c = by_print.get(f"{cards['setCodeAliases'].get(s, s)}-{num}")
+        if c: copies[c['name']] += int(n); ids[c['name']].add(c['id'])
+for name in sorted(copies, key=lambda k: -copies[k])[:40]:
+    print(name, {i: status[i] for i in sorted(ids[name])})
+EOF
+```
+
+(Run it from the repo root.) Take the highest name with a print that isn't `{"review": …}` (supported). Skip, and say so
+in your report, a card whose parts need a rules layer the engine hasn't built: damage other
+than a flat number ("200+", "30×"), Knock Outs and prizes (M6), damage modifiers, Special
+Energy, Tool or Stadium effects. A partial card file is fine when only one part is blocked
+(Mr. Mime TEF-63 gives Eerie Wave, not Look-Alike Show), but prefer a card the file makes
+fully supported. Each name has one card per distinct game text; the card file is keyed by
+that card's `id` (its **display print**), which is what `card-status.json` lists.
+
+## 2. Does it need a file at all?
+
+No file for: Basic Energy; a **vanilla** attack (damage, no text); an attack whose whole
+text matches an approved **template** (`solver/src/cards/generated.rs`: today only "Your
+opponent's Active Pokémon is now Asleep." / Burned / Confused / Paralyzed / Poisoned). Those
+are supported and verified from `cards.json` alone. A card file wins over both and makes
+the card a draft, so a Pokémon's file gives only the attacks that need it, and only an
+Ability with a script. Don't add a template yourself: the owner approves each one.
+
+## 3. Read the card
+
+The text comes from `web/public/data/cards.json` (`rules` for a Trainer, `abilities[].text`
+and `attacks[]` for a Pokémon), never from memory or another site. Note each condition,
+choice, chance and "if" in it. Look for owner rulings in `docs/engine.md` and errata or
+rulings for the card; anything unclear goes to the owner as a question, not into a test as
+a guess.
+
+## 4. The file
+
+- Path: `solver/src/cards/<set>/<name>.rs`, `<set>` the display print's set code in lower
+  case, `<name>` the card name in ASCII snake case (`poke_pad`, `boss_s_orders`,
+  `lillies_determination`, `meowth_ex`, `mr_mime`).
+- Register it: `pub(super) mod <name>;` in `<set>/mod.rs`, and `<set>::<name>::def,` in
+  `ALL` in `solver/src/cards/mod.rs`. A new set folder gets a `mod.rs` starting
+  `//! XYZ: the card files keyed by an XYZ print.` and a `mod xyz;` in `cards/mod.rs` (a
+  code starting with a digit needs `#[path = "30c/mod.rs"] mod set_30c;`).
+- The test `every_card_file_is_keyed_by_a_display_print_with_its_name` fails if the print
+  isn't the display print, the name differs, or an `attack "…"` isn't one of the card's.
+
+```rust
+// Zeraora (TEF-57), Shocking Knuckle {C}, 20: "Flip a coin. If heads, your opponent's Active
+// Pokémon is now Paralyzed." Its other attack, Strong Volt, isn't supported yet.
+card! {
+    name: "Zeraora",
+    print: "TEF-57",
+    review: Draft,
+    attack "Shocking Knuckle": flip_a_coin().if_heads(opponents_active_is_now(Paralyzed)),
+}
+
+#[cfg(test)]
+mod tests { … }
+```
+
+The header comment quotes the text it implements: `// Name (PRINT): "rules"` for a Trainer,
+`// Name (PRINT), Ability Name: "…"` or `, Attack {cost}, damage: "…"` for a Pokémon, plus a
+line naming any part left unsupported and any owner ruling (with its date).
+
+**`review: Draft`, always.** Only the owner sets `Verified`, after checking it on the test
+board. Never change another file's review.
+
+## 5. The DSL (`solver/src/cards/dsl.rs`)
+
+The card's kind is one of:
+- `item: script` / `supporter: script` (the Supporter rules, first-turn and one a turn, are
+  the engine's; the file doesn't repeat them).
+- For a Pokémon, `ability: …` (optional, first) then `attack "Printed Name": script` for
+  each attack with text. The engine places the printed damage first, then runs the script.
+
+A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
+use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
+
+| Word | Text it means |
+|---|---|
+| `discard(Hand, n)` | discard n other cards (a choice; none when the hand holds exactly n) |
+| `search(Deck, filter, count, Hand \| Bench)`, `.reveal()` | search your deck for …, (reveal it,) put into hand / onto your Bench (Bench: at most the free spaces) |
+| `shuffle_deck()` | Then, shuffle your deck. |
+| `shuffle_hand_into_deck()` | shuffle your hand into your deck |
+| `draw(n)`, `.instead(m, prizes_remaining(k))` | draw n cards (… m instead if you have exactly k Prize cards left) |
+| `switch_active()` | switch your Active with 1 of your Benched Pokémon |
+| `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon |
+| `evolve_skipping_stage_1()` | Rare Candy |
+| `when(condition, step)`, `drew_any()` | If …, step / "If you drew any cards in this way" |
+| `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck |
+| `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition |
+| `flip_a_coin().if_heads(step)` | Flip a coin. If heads, … |
+
+- Filters (every property must hold): `pokemon()`, `basic_pokemon()`, `supporter()`, then
+  `.without_rule_box()`, `.hp_at_most(n)` (printed HP).
+- Counts: `up_to(n)` ("a" / "up to n": min 0, a search may always find nothing, the deck
+  is hidden), `any_number()`.
+- Abilities: `once_per_turn(script)` ("Once during your turn"; each Pokémon once, a newly
+  evolved or played one is a new Pokémon). A bare script converts to an Ability with no
+  limit. Triggered: `.when_played_from_hand_to_bench()`; `.may()` ("you may use this
+  Ability", a `May` choice when it fires, only for triggered Abilities: an activated "you
+  may" is just the command, as Dudunsparce has none); `.only_one_per_turn_named("Last-Ditch")`.
+
+Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal), Buddy-Buddy
+Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Boss's Orders
+(`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
+activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
+Fuecoco, Gligar, Exeggcute, Zeraora, Mr. Mime (attacks).
+
+## 6. Rules the card must follow (owner rulings, `docs/engine.md`)
+
+- **Can't be played** when the text's condition for playing it isn't met
+  (`ConditionNotMet`: an `only_if` cost, Rare Candy with no Basic and Stage 2 that fit), or
+  when what **both players can see** shows every step would do nothing
+  (`WouldHaveNoEffect`: a search of an empty deck or onto a full Bench, a switch with an
+  empty Bench). The shuffle after a search isn't an effect of its own.
+- Hidden information never stops a card: Poké Pad plays with no Pokémon left in the deck.
+  The check reads only public things (counts, the table), never the deck or prizes.
+- An empty deck is public: a card or Ability that searches, looks at or draws from the deck
+  can't be used with 0 cards there (Ultra Ball, Poké Pad, Dudunsparce, Meowth ex;
+  provisional, owner 2026-11-28). Lillie's Determination does nothing only with no other
+  card in hand and an empty deck.
+- The same card rule applies to Abilities (activated and triggered). An attack's script has
+  no costs or "would do nothing" check: an attack is legal whatever its effect does.
+- Switching by an effect isn't the turn's retreat; an effect putting a Pokémon onto the
+  Bench never fires "when you play this Pokémon from your hand onto your Bench".
+- Official rules and rulings win over PTCG Live; a difference goes in
+  `docs/live-differences.md`. Errata and owner rulings each become a test plus a comment
+  in the file.
+
+## 7. When the card needs a new word
+
+Add the least that says the card's text, as plain data, named after the text, not the card
+(`draw(n)`, not `lillies_draw()`), so later cards reuse it:
+- A modifier of an existing step or filter (a new `Property`, a `Filter` method, a field on
+  an `Effect` variant with a builder method that `panic!`s on the wrong step, like
+  `.reveal()`) before a new variant. Widening an existing step (a `search` from `Discard`)
+  is a new match arm, not a new step.
+- A new `Effect` variant in `solver/src/engine/effect.rs` (or `Condition`, `Property`)
+  needs, in that file: `does_nothing` (from public information only), `condition_met`
+  (conditions for playing it), `can_pay` (if it can be a cost), the run in `exec` (write
+  `ChangeKind`s as the importer would write them; a player's pick is `s.wait(step,
+  Pause::Choice(…))`, answered in `resume`; chance is a `Pause::Chance`, rolled or
+  called), and the `unsupported` list. A `Property` needs `Filter::passes`; a `Condition`
+  needs `holds` and `cannot_hold`.
+- No closures, no card-name checks in the engine, nothing the solver caches.
+- A new fact about the table or history the card needs (once-per-turn by name, "if you
+  played X this turn", "during your last turn") is a **query** in
+  `solver/src/game/queries.rs`: add its row to the state and query registry in
+  `docs/game-format.md` ("State and query registry") in the same change. New stored state
+  only for something physical on the table, and ask the owner first.
+- Document the word in `docs/engine.md`, "Card files" (the DSL list), with the ticket or
+  card that added it.
+- If it needs a rules layer (Knock Outs, modifiers, non-flat damage), stop and ask: that's a
+  ticket, not a card file.
+
+## 8. The tests
+
+In the file's `mod tests`, with `use crate::cards::testing::*;`. Expected values come from
+the card text, rules and rulings, never from running the code. Name tests as rules
+(`with_a_full_bench_it_cannot_be_played`). One per behaviour the text or a ruling gives:
+the main line, each choice's options and min/max, each "can't be played" case, each limit.
+
+Helpers (`solver/src/cards/testing.rs`; boards against the passive opponent from called
+outcomes):
+- `your_turn_1(deck, hand, bench, prizes, draw)` going first (no Supporter or attack on
+  turn 1); `your_turn_1_going_second(…)`; `against(first, you: Side, them: Side)` for an
+  opponent with a known deck (Benched Pokémon). The hand's first card is the Active, the
+  next `bench` go to the Bench. `deck` is `Contents` (`vec![(print.into(), copies)]`)
+  totalling 60; hand 7 and prizes 6 come out of it, and the draw too.
+- `next_turn(&mut s, draw)`, `attacker_ready(attacker, energy, count)` (going second, Energy
+  attached), `attack(&mut s, position)` → the attack's changes.
+- `in_hand(&s, print)`, `last_changes(&s)`, `opponents_active`, `opponents_conditions`.
+- Hand-written history: `with_action`, `with_damage`, `with_conditions`,
+  `after_taking_a_prize`, `as_you_saw_it(&s, filled)` (a player-view record with unknown
+  prizes).
+- `assert_checks(&s)` at the end of every test that writes actions: the record folds with no
+  errors, as recorded and as each player saw it.
+
+Drive the session: `s.submit(Command::PlayCard { card })` / `UseAbility { pokemon }` /
+`Attack { attack }`; at `s.pause()` a `Pause::Choice` answer with `s.answer(&[Pick::…])`, a
+`Pause::Chance` with `s.call(Outcome::…)` (or `s.roll()`). Check a rejection both ways:
+`s.legal_commands()` gives the `(command, verdict)` and `s.submit` returns `Err(Reason::…)`
+with no node written. Use `const` prints for cards (any print of a card works in a deck:
+Boss's Orders' test uses `MEG-114`), plain cards as filler (Makuhita `MEG-72`, Basic
+Energy `MEE-1`…`MEE-14`).
+
+## 9. Finish
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+cd solver && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
+`cargo test` rewrites `web/public/data/card-status.json` (the site's support and review per
+print) and, if a Rust type with a TS export changed, `web/src/game/types/`; commit both.
+Run `npm run wasm` in `web/` if you'll use the site. Commit per `CLAUDE.md` and grep the
+diff for anything that mustn't be in a public repo.
+
+## Checklist
+
+- [ ] Card picked by the local ranking; skipped cards and why noted for the owner
+- [ ] Text copied from `cards.json` into the header comment; rulings found or asked
+- [ ] File at `cards/<set>/<name>.rs`, keyed by the display print, `review: Draft`
+- [ ] Registered in `<set>/mod.rs` and `ALL`
+- [ ] Tests red first, expected values from text and rulings; "can't be played" cases
+      (`ConditionNotMet`, `WouldHaveNoEffect`) from public information only
+- [ ] Any new word minimal, plain data, in `docs/engine.md`; any new query in the registry
+- [ ] `cargo test` green; `card-status.json` shows the card as `{"review":"draft"}` (or the
+      parts still unsupported); committed
