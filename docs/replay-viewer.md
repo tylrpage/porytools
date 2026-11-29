@@ -89,6 +89,10 @@ with none of Live's art, mat, badge shapes or colours.
   Aura Jab and Mega Brave have no effect yet." for a Pokémon's parts, "Unsupported: it has
   no effect yet." for a whole Trainer (a Special Energy also "provides no Energy"). A
   draft's close-up says "Not yet reviewed"; drafts get nothing on the board or in the log.
+  Support info (the badge, "unsupported" in labels, the close-up's "Unsupported: …") shows
+  only in Explore, where it matters to the user (owner, 2026-11-29): one switch,
+  `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`), off until Explore (M5) turns it on, so
+  the replay viewer shows none of it today. "Not yet reviewed" doesn't depend on it.
   The site reads each card's status from `web/public/data/card-status.json`, which
   `cargo test` writes from `cards.json` and the card files (`cards::status_data`); CI
   checks it's current, and a cards.json test checks every card has one.

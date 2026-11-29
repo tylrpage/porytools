@@ -1,6 +1,7 @@
-// The replay viewer's support and review marks (docs/engine.md, "Status: support and
-// review"), with the real card data and card status data. A file of its own, since the card
-// data loads once per file.
+// The replay viewer's support and review marks with support info on, as Explore (M5) will
+// show them (docs/engine.md, "Status: support and review"), with the real card data and card
+// status data. Off, as the replay viewer is today: Replay.support-off.test.tsx. A file of
+// its own, since the card data loads once per file.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,6 +10,8 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import statusJson from '../../public/data/card-status.json?raw'
+
+vi.mock('../cards/showSupport.ts', () => ({ SHOW_SUPPORT: true }))
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -53,7 +56,7 @@ function closeUpText(button: HTMLElement, name: string): string {
   return text
 }
 
-describe('support and review on the replay viewer', () => {
+describe('support and review on the replay viewer with support info on', () => {
   it('marks unsupported cards on the board and in the log', async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)

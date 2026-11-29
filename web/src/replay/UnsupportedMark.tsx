@@ -1,13 +1,14 @@
 import type { CardDb } from '../cards/db.ts'
-import { isUnsupported } from '../cards/status.ts'
+import { showsUnsupported } from '../cards/status.ts'
 
 /**
  * Marks an unsupported card on the board and in the log: a circle with a slash in the card's
  * top left corner, drawn as SVG (docs/ux-guidelines.md, Icons). The button around the card
- * says "unsupported" in its label, and the close-up says which parts have no effect.
+ * says "unsupported" in its label, and the close-up says which parts have no effect. Only
+ * while support is shown (`SHOW_SUPPORT`, Explore).
  */
 export default function UnsupportedMark({ db, print }: { db: CardDb; print: string | null }) {
-  if (!isUnsupported(db, print)) return null
+  if (!showsUnsupported(db, print)) return null
   return (
     <span className="unsupported-mark" aria-hidden="true">
       <svg viewBox="0 0 16 16" focusable="false">

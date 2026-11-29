@@ -262,6 +262,8 @@ Play on from any point of a record with only legal commands.
   card); asterisk downstream; the format's `cheat` action (Rust + TS types), moved from M4
 - ☐ Test board for card review: card text, effect and its tests on a board; draft cards'
   "Not yet reviewed"
+- ☐ Show unsupported marks in Explore: turn on `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`)
+  there; the replay viewer keeps it off (owner, 2026-11-29)
 - ☐ **[owner]** Review Explore; start reviewing draft cards in batches
 
 ## M6 — Full rules ☐

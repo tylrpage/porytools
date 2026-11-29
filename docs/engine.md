@@ -510,8 +510,10 @@ wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Ee
 its card file but not Look-Alike Show, is unsupported as a card while Eerie Wave works.
 In `cards.json` today: 307 vanilla Pokémon, 27 Pokémon by the template, and the 8 Basic
 Energy are supported and verified with no card file.
-- **Support** (shown to users): *supported*, or *unsupported* (treated as blank, marked on
-  the board, in the log and in results).
+- **Support** (shown to users in Explore only): *supported*, or *unsupported* (treated as
+  blank, marked on the board, in the log and in results). A partly supported Pokémon is
+  still unsupported, but the marks show only in Explore, where they matter to the user; the
+  replay viewer shows none (owner, 2026-11-29; `SHOW_SUPPORT` in the site, M5 turns it on).
 - **Review** (shown to users, lightly): *verified* (vanilla, an approved template, or
   reviewed by the owner) or *draft* (live, with Claude's confidence, on the owner's review
   list). A draft card's close-up says "Not yet reviewed"; solver results note how many
