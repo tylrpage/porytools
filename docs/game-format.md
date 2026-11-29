@@ -277,7 +277,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Mulligan count | `PlayerState.mulligans` | Opponent's extra draws |
 | Evolution stack, attachments | `Pokemon` | Evolution, KO discards, Energy costs, Tools (incl. attacks granted by Tools) |
 | Damage counters | `Pokemon.counters` | KOs, damage goals (M9) |
-| Special Conditions | `Pokemon.conditions` | Checkup; Asleep/Confused/Paralyzed replace each other, Poisoned/Burned stack |
+| Special Conditions | `Pokemon.conditions` | Checkup; Asleep/Confused/Paralyzed replace each other, Poisoned/Burned stack; Asleep and Paralyzed stop attacking and retreating, Confused flips before attacking (M4 13) |
 | Face-down during setup | `Pokemon.faceDown` | Setup |
 | Who goes first, global turn | `State` | Whose turn; going first: no Supporter, no attack on turn 1 |
 | Stadium cards in play | `State.stadium` | Replacing it discards to the owner's discard; Legendary Stadiums are 2 cards |

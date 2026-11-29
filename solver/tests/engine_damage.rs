@@ -7,7 +7,7 @@ mod common;
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
-use porytools_solver::game::action::{ChangeKind, Coin};
+use porytools_solver::game::action::{ChangeKind, Coin, ConditionKind};
 use porytools_solver::game::record::Contents;
 use porytools_solver::game::{self, Id, Player};
 
@@ -17,6 +17,8 @@ const MEWTWO: &str = "SCR-59";
 const SNEASEL: &str = "PRE-61";
 /// Fighting; Beat {F}: 10.
 const MEDITITE: &str = "SCR-77";
+/// Fighting; Poison Jab {F}: 10, "Your opponent's Active Pokémon is now Poisoned."
+const GLIGAR: &str = "PFL-49";
 const DARKNESS: &str = "MEE-7";
 const FIGHTING: &str = "MEE-6";
 const PSYCHIC: &str = "MEE-5";
@@ -29,8 +31,9 @@ fn your_deck() -> Contents {
     vec![
         (SNEASEL.into(), 4),
         (MEDITITE.into(), 4),
-        (DARKNESS.into(), 26),
-        (FIGHTING.into(), 26),
+        (GLIGAR.into(), 4),
+        (DARKNESS.into(), 24),
+        (FIGHTING.into(), 24),
     ]
 }
 
@@ -133,6 +136,29 @@ fn meditites_beat_does_0_to_mewtwo_through_fighting_resistance_and_places_no_cou
     mewtwo(&s);
     assert_eq!(attack_changes(&mut s), vec![]);
     assert_eq!(s.state().players[1].active.as_ref().unwrap().counters, 0);
+}
+
+#[test]
+fn gligars_poison_jab_does_0_to_mewtwo_through_fighting_resistance_and_still_poisons_it() {
+    let cards = common::cards();
+    let mut s = your_turn_1(
+        &cards,
+        GLIGAR,
+        FIGHTING,
+        Opponent::Deck(vec![(MEWTWO.into(), 4), (PSYCHIC.into(), 56)]),
+    );
+    let mewtwo = mewtwo(&s);
+    assert_eq!(
+        attack_changes(&mut s),
+        vec![ChangeKind::Condition {
+            pokemon: mewtwo,
+            add: Some(ConditionKind::Poisoned),
+            remove: None
+        }]
+    );
+    let defender = s.state().players[1].active.as_ref().unwrap();
+    assert_eq!(defender.counters, 0);
+    assert!(defender.conditions.poisoned);
 }
 
 #[test]

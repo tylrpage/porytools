@@ -5,6 +5,7 @@ use crate::card_data::Cards;
 use crate::engine::{Command, Opponent, Outcome, Pause, Pick, Session};
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Loc, Note, Zone};
 use crate::game::record::{Contents, Node};
+use crate::game::state::Conditions;
 use crate::game::{Id, Player, Print};
 
 /// The whole card data, read once per test and kept for the test's run.
@@ -185,7 +186,7 @@ pub fn with_damage(s: &Session, pokemon: Id, amount: u32) -> Session<'static> {
 }
 
 /// The session's record with `pokemon` given these Special Conditions in its last node (a
-/// stand-in for an attack that does it, until ticket 13), reopened there.
+/// stand-in for earlier attacks that did it), reopened there.
 pub fn with_conditions(s: &Session, pokemon: Id, conditions: &[ConditionKind]) -> Session<'static> {
     let changes = conditions
         .iter()
@@ -208,6 +209,43 @@ fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
         });
     }
     Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
+}
+
+/// Going second, at your commands with `attacker` as your Active and `energy` Energy cards
+/// attached to it, one a turn (your turn 1 for one, your turn 2 for two), against the passive
+/// opponent. Your deck is 4 `attacker` and 56 `energy`.
+pub fn attacker_ready(attacker: &str, energy: &str, count: u32) -> Session<'static> {
+    let deck = vec![(attacker.into(), 4), (energy.into(), 56)];
+    let hand = [attacker, energy, energy, energy, energy, energy, energy];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &[energy; 6], energy);
+    for turn in 0..count {
+        if turn > 0 {
+            next_turn(&mut s, energy);
+        }
+        let card = in_hand(&s, energy)[0];
+        let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+        s.submit(Command::AttachEnergy { card, onto }).unwrap();
+    }
+    s
+}
+
+/// Your Active attacks with the attack at `position`; the changes of its `attack` action.
+pub fn attack(s: &mut Session, position: u8) -> Vec<ChangeKind> {
+    let at = s.record().nodes.len();
+    s.submit(Command::Attack { attack: position }).unwrap();
+    let node = &s.record().nodes[at];
+    assert!(matches!(node.action.kind, ActionKind::Attack { .. }), "{node:?}");
+    node.action.changes.iter().map(|c| c.kind.clone()).collect()
+}
+
+/// The opponent's Active Pokémon, by its bottom card.
+pub fn opponents_active(s: &Session) -> Id {
+    s.state().players[1].active.as_ref().unwrap().stack[0]
+}
+
+/// The Special Conditions of the opponent's Active Pokémon.
+pub fn opponents_conditions(s: &Session) -> Conditions {
+    s.state().players[1].active.as_ref().unwrap().conditions
 }
 
 /// Fails unless the session's record folds with no consistency errors.

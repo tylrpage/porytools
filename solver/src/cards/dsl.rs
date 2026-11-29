@@ -6,9 +6,10 @@
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
 pub use crate::engine::{Condition, Count, Effect, Filter, Property, Trigger, Whose};
+pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Hand};
 
-use crate::game::action::Zone;
+use crate::game::action::{ConditionKind, Zone};
 
 /// A Pokémon's Ability: its script, and the rules for using it. Without a trigger it's
 /// activated (a command); with one it fires when the trigger's event happens.
@@ -202,6 +203,31 @@ pub fn drew_any() -> Condition {
 /// It leaves play; if it was the Active, a new Active is promoted.
 pub fn shuffle_this_pokemon_into_deck() -> Effect {
     Effect::ShuffleThisPokemonIntoDeck
+}
+
+/// "Your opponent's Active Pokémon is now Poisoned" (or another Special Condition).
+pub fn opponents_active_is_now(condition: ConditionKind) -> Effect {
+    Effect::SpecialCondition {
+        whose: Whose::Opponents,
+        condition,
+    }
+}
+
+/// "Flip a coin.": a chance, rolled or called. `.if_heads(step)` says what heads does.
+pub fn flip_a_coin() -> Effect {
+    Effect::FlipCoin { heads: None }
+}
+
+impl Effect {
+    /// "If heads, <step>", after `flip_a_coin()`.
+    pub fn if_heads(self, step: Effect) -> Effect {
+        match self {
+            Effect::FlipCoin { heads: None } => Effect::FlipCoin {
+                heads: Some(Box::new(step)),
+            },
+            step => panic!("only a coin flip has heads, not {step:?}"),
+        }
+    }
 }
 
 /// "If you have exactly `n` Prize cards remaining".

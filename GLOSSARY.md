@@ -209,7 +209,8 @@ _Avoid_: card status (it has two parts), unmodeled (in UI text)
 **Vanilla**:
 An attack with printed damage and no text (Sprigatito ex's Scratch), or a card whose attacks
 are all like that and that has no Ability or rules text. The engine runs vanilla attacks
-without a card file; until card files exist, it rejects any other attack (`AttackUnsupported`).
+without a card file; any other attack needs its effect in the Pokémon's card file, or the
+engine rejects it (`AttackUnsupported`).
 _Avoid_: plain, simple (for these)
 
 **Card file**:

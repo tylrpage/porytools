@@ -16,8 +16,10 @@
 /// }
 /// ```
 ///
-/// A Supporter's effect is `supporter: …` instead of `item: …`; a Pokémon's activated Ability
-/// is `ability: …` (an `Ability`, e.g. `once_per_turn(script)`).
+/// A Supporter's effect is `supporter: …` instead of `item: …`. A Pokémon's card file gives
+/// its Ability as `ability: …` (an `Ability`, e.g. `once_per_turn(script)`), then each attack
+/// with text by its printed name, `attack "Poison Jab": …` (a `Script`); its printed damage
+/// is placed first, then the script runs.
 macro_rules! card {
     (@def $name:literal, $print:literal, $review:ident, $kind:ident, $script:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
@@ -51,9 +53,24 @@ macro_rules! card {
         name: $name:literal,
         print: $print:literal,
         review: $review:ident,
-        ability: $ability:expr $(,)?
+        $(ability: $ability:expr,)?
+        $(attack $attack:literal: $script:expr),* $(,)?
     ) => {
-        card!(@def $name, $print, $review, Ability, $ability);
+        pub(crate) fn def() -> $crate::cards::CardDef {
+            #[allow(unused_imports)]
+            use $crate::cards::dsl::*;
+            let ability: Option<$crate::cards::Ability> =
+                None$(.or(Some(::core::convert::Into::into($ability))))?;
+            $crate::cards::CardDef {
+                name: $name,
+                print: $print,
+                review: $crate::cards::Review::$review,
+                effect: $crate::cards::CardEffect::Pokemon($crate::cards::PokemonEffect {
+                    ability,
+                    attacks: vec![$(($attack, ::core::convert::Into::into($script))),*],
+                }),
+            }
+        }
     };
 }
 
@@ -63,11 +80,13 @@ pub(crate) mod testing;
 
 mod asc;
 mod meg;
+mod pfl;
 mod por;
 mod pre;
 #[path = "30c/mod.rs"]
 mod set_30c;
 mod ssp;
+mod tef;
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -78,14 +97,19 @@ pub use dsl::{Ability, Script};
 const ALL: &[fn() -> CardDef] = &[
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
+    set_30c::exeggcute::def,
     set_30c::poke_pad::def,
     set_30c::switch::def,
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
     meg::rare_candy::def,
+    pfl::gligar::def,
     pre::dudunsparce::def,
     por::meowth_ex::def,
+    ssp::fuecoco::def,
     ssp::precious_trolley::def,
+    tef::mr_mime::def,
+    tef::zeraora::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.
@@ -111,16 +135,25 @@ pub enum CardEffect {
     Item(Script),
     /// A Supporter: as an Item, but one per turn and not on the first player's turn 1.
     Supporter(Script),
-    /// A Pokémon's activated Ability: a command while it's in play (`docs/engine.md`,
-    /// "Effect kinds").
-    Ability(Ability),
+    /// A Pokémon's Ability and the effects of its attacks with text.
+    Pokemon(PokemonEffect),
+}
+
+/// What a Pokémon's card file gives it (`docs/engine.md`, "Effect kinds").
+#[derive(Clone, Debug, PartialEq)]
+pub struct PokemonEffect {
+    /// Its Ability: activated (a command while it's in play) or triggered.
+    pub ability: Option<Ability>,
+    /// Its attacks' effects, by the attack's printed name. Attacks with no text need none.
+    pub attacks: Vec<(&'static str, Script)>,
 }
 
 impl CardEffect {
-    pub fn script(&self) -> &Script {
+    /// A Trainer's script.
+    pub fn script(&self) -> Option<&Script> {
         match self {
-            CardEffect::Item(script) | CardEffect::Supporter(script) => script,
-            CardEffect::Ability(ability) => &ability.script,
+            CardEffect::Item(script) | CardEffect::Supporter(script) => Some(script),
+            CardEffect::Pokemon(_) => None,
         }
     }
 }
@@ -149,6 +182,15 @@ mod tests {
                 def.print, def.name
             );
             assert_eq!(card.name, def.name);
+            if let CardEffect::Pokemon(pokemon) = &def.effect {
+                for (attack, _) in &pokemon.attacks {
+                    assert!(
+                        card.attacks.iter().any(|a| a.name == *attack),
+                        "{} has no attack {attack}",
+                        def.name
+                    );
+                }
+            }
         }
     }
 

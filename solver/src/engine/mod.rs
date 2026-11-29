@@ -5,8 +5,8 @@
 //! the session's record. The session itself is never part of the record.
 //!
 //! So far the engine plays the setup (`setup.rs`) and turns with evolving, retreating and
-//! vanilla attacks (`turn.rs`), and Items and Supporters from their card files (`effect.rs`), against the
-//! passive opponent or a second decklist.
+//! attacks (`turn.rs`), and Items, Supporters, Abilities and attack effects from their card
+//! files (`effect.rs`), against the passive opponent or a second decklist.
 
 mod effect;
 mod rng;
@@ -114,7 +114,19 @@ enum Step {
         to: Id,
         energy: Vec<Id>,
     },
+    /// A checked attack: `attack`, then the Confusion flip if the attacker is Confused.
     Attack {
+        player: Player,
+        attack: u8,
+    },
+    /// A Confused attacker's coin flip: heads, the attack goes ahead; tails, 3 damage
+    /// counters on itself and nothing else.
+    ConfusionFlip {
+        player: Player,
+        attack: u8,
+    },
+    /// The attack's damage, then its text's steps.
+    Resolve {
         player: Player,
         attack: u8,
     },
@@ -352,7 +364,11 @@ pub enum Reason {
     PutIntoPlayThisTurn,
     /// A Pokémon can't evolve again the turn it evolved.
     EvolvedThisTurn,
-    /// The engine can't run this attack's text yet (only vanilla attacks so far).
+    /// The Active Pokémon is Asleep: it can't attack or retreat.
+    Asleep,
+    /// The Active Pokémon is Paralyzed: it can't attack or retreat.
+    Paralyzed,
+    /// The engine can't run this attack's text yet: it has no card file effect.
     AttackUnsupported,
     /// Playing a card from the hand: it isn't a Trainer card.
     NotATrainer,
@@ -699,7 +715,9 @@ impl<'c> Session<'c> {
 
     fn resume(&mut self, step: Step, input: Input) {
         let resumed = match step {
-            Step::Retreat { .. } | Step::Promote { .. } => turn::resume(self, step, input),
+            Step::Retreat { .. } | Step::Promote { .. } | Step::ConfusionFlip { .. } => {
+                turn::resume(self, step, input)
+            }
             Step::Effect { .. } | Step::Stage2Onto { .. } => effect::resume(self, step, input),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
@@ -721,6 +739,7 @@ impl<'c> Session<'c> {
             | Step::Retreat { .. }
             | Step::PayRetreat { .. }
             | Step::Attack { .. }
+            | Step::Resolve { .. }
             | Step::EndTurn { .. }
             | Step::Promote { .. }
             | Step::NoPokemon { .. } => turn::exec(self, step),

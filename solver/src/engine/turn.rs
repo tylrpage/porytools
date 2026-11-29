@@ -1,5 +1,6 @@
 //! Turns, after the setup: the draw for turn, the turn player's commands (Bench a Basic,
-//! attach Energy, evolve, retreat, a vanilla attack), the end of the turn.
+//! attach Energy, evolve, retreat, attack), the end of the turn. Asleep and Paralyzed stop
+//! attacking and retreating; a Confused attacker flips a coin first.
 //! The passive opponent's turn is the draw, then the end of the turn. A player who can't draw
 //! for turn loses (deck-out).
 //!
@@ -7,14 +8,18 @@
 //! opened at any node of a turn goes on from there.
 
 use crate::card_data::{Attack, Card, Damage, Kind};
-use crate::game::action::{ActionKind, ChangeKind, EndReason, Zone};
+use crate::cards::{self, CardEffect, Script};
+use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Zone};
 use crate::game::queries::{
     bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, retreated_this_turn,
 };
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards, queue};
-use super::{Choice, ChoiceKind, Command, EngineError, Input, Pause, Pick, Reason, Session, Step};
+use super::{
+    Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Input, Outcome, Pause, Pick, Reason,
+    Session, Step,
+};
 
 /// The next step once the setup is done; `None` once the game is over.
 pub(super) fn next(s: &Session) -> Option<Step> {
@@ -153,31 +158,55 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Attack { player, attack } => {
             let me = &s.state.players[player as usize];
-            let pokemon = me.active.as_ref().expect("checked").stack[0];
-            let damage = active_attack(s, player, attack)
-                .and_then(|a| a.damage)
-                .map_or(0, |d| match d {
-                    Damage::Flat(n) => n,
-                    _ => unreachable!("checked: only vanilla attacks"),
-                });
-            let target = s.state.players[1 - player as usize]
-                .active
-                .as_ref()
-                .map(|pk| pk.stack[0]);
-            let damage = attack_damage(s, player, damage);
+            let active = me.active.as_ref().expect("checked");
+            let (pokemon, confused) = (
+                active.stack[0],
+                active.conditions.rotation == Some(ConditionKind::Confused),
+            );
             s.begin(ActionKind::Attack {
                 player,
                 pokemon,
                 attack,
                 from: None,
             })?;
+            if confused {
+                // "Flip a coin before attacking": a chance, rolled or called.
+                let chance = Chance {
+                    kind: ChanceKind::CoinFlip,
+                    pool: Vec::new(),
+                };
+                return s.wait(Step::ConfusionFlip { player, attack }, Pause::Chance(chance));
+            }
+            s.queue.push_front(Step::Resolve { player, attack });
+            Ok(None)
+        }
+        Step::Resolve { player, attack } => {
+            let damage = active_attack(s, player, attack)
+                .and_then(|a| a.damage)
+                .map_or(0, |d| match d {
+                    Damage::Flat(n) => n,
+                    _ => unreachable!("checked: only printed flat damage"),
+                });
+            let target = s.state.players[1 - player as usize]
+                .active
+                .as_ref()
+                .map(|pk| pk.stack[0]);
+            let damage = attack_damage(s, player, damage);
             if let (Some(target), true) = (target, damage > 0) {
                 s.change(ChangeKind::Damage {
                     pokemon: target,
                     amount: damage,
                 })?;
             }
-            s.finish()?;
+            // Then the attack's text, inside the same action.
+            s.queue.push_front(Step::Finish);
+            let script = attack_script(s, player, attack);
+            for effect in script.into_iter().flat_map(|sc| sc.steps.iter()).rev() {
+                s.queue.push_front(Step::Effect {
+                    player,
+                    effect: effect.clone(),
+                });
+            }
             Ok(None)
         }
         Step::EndTurn { player } => {
@@ -285,9 +314,29 @@ fn attack_damage(s: &Session, player: Player, base: u32) -> u32 {
     damage
 }
 
-/// A vanilla attack: printed damage and no text. The only kind the engine runs so far.
-fn is_vanilla(attack: &Attack) -> bool {
-    attack.text.is_empty() && matches!(attack.damage, Some(Damage::Flat(_)))
+/// Whether the engine can run the attack: printed flat damage (or none) and either no text
+/// or an effect in its card file.
+fn is_supported(s: &Session, player: Player, position: u8, attack: &Attack) -> bool {
+    match attack.damage {
+        Some(Damage::Flat(_)) => attack.text.is_empty() || attack_script(s, player, position).is_some(),
+        None => attack_script(s, player, position).is_some(),
+        Some(_) => false,
+    }
+}
+
+/// The effect of the Active's attack at `position`, from its top card's card file, by the
+/// attack's name.
+fn attack_script(s: &Session, player: Player, position: u8) -> Option<&'static Script> {
+    let card = active_card(s, player)?;
+    let name = &card.attacks.get(position as usize)?.name;
+    match &cards::of(&card.id)?.effect {
+        CardEffect::Pokemon(pokemon) => pokemon
+            .attacks
+            .iter()
+            .find(|(attack, _)| attack == name)
+            .map(|(_, script)| script),
+        _ => None,
+    }
 }
 
 /// Whether the Active's attached Energy pays the cost: each typed symbol needs an Energy of
@@ -405,6 +454,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if !me.bench.iter().any(|pk| pk.stack.contains(&to)) {
                 return Err(Reason::NotOnBench);
             }
+            stopped_by_condition(s, player)?;
             if retreated_this_turn(&s.state, player) {
                 return Err(Reason::AlreadyRetreated);
             }
@@ -424,7 +474,8 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if s.state.turn == 1 {
                 return Err(Reason::FirstTurnGoingFirst);
             }
-            if !is_vanilla(a) {
+            stopped_by_condition(s, player)?;
+            if !is_supported(s, player, attack, a) {
                 return Err(Reason::AttackUnsupported);
             }
             if !cost_met(s, player, &a.cost) {
@@ -436,6 +487,19 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
         Command::UseAbility { pokemon } => super::effect::check_ability(s, player, pokemon),
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
+    }
+}
+
+/// Asleep and Paralyzed stop the Active from attacking and retreating.
+fn stopped_by_condition(s: &Session, player: Player) -> Result<(), Reason> {
+    let rotation = s.state.players[player as usize]
+        .active
+        .as_ref()
+        .and_then(|pk| pk.conditions.rotation);
+    match rotation {
+        Some(ConditionKind::Asleep) => Err(Reason::Asleep),
+        Some(ConditionKind::Paralyzed) => Err(Reason::Paralyzed),
+        _ => Ok(()),
     }
 }
 
@@ -468,6 +532,23 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 })
                 .collect();
             s.queue.push_front(Step::PayRetreat { player, to, energy });
+        }
+        (Step::ConfusionFlip { player, attack }, Input::Outcome(Outcome::Coin(result))) => {
+            s.change(ChangeKind::CoinFlip { result })?;
+            match result {
+                Coin::Heads => s.queue.push_front(Step::Resolve { player, attack }),
+                // Tails: the attack does nothing else, and the Pokémon puts 3 damage
+                // counters on itself.
+                Coin::Tails => {
+                    let pokemon = s.state.players[player as usize]
+                        .active
+                        .as_ref()
+                        .expect("the attacker")
+                        .stack[0];
+                    s.change(ChangeKind::Counters { pokemon, count: 3 })?;
+                    s.finish()?;
+                }
+            }
         }
         (Step::Promote { player }, Input::Picks(picks)) => match picks[..] {
             [Pick::Card(pokemon)] => promote(s, player, pokemon)?,

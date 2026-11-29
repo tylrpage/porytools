@@ -8,8 +8,8 @@
 //! Using an activated Ability: `useAbility` names the Pokémon, and its script's steps run.
 
 use crate::card_data::{Card, Cards, Kind};
-use crate::cards::{self, Ability, CardEffect, Script};
-use crate::game::action::{ActionKind, ChangeKind, DeckPos, NewCard, Seen, Zone};
+use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
+use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, bench_limit, prizes_remaining,
     supporter_played_this_turn,
@@ -18,7 +18,9 @@ use crate::game::{Id, Player};
 
 use super::setup::{at, cards as cards_step};
 use super::turn::can_evolve_now;
-use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Reason, Session, Step};
+use super::{
+    Chance, ChanceKind, Choice, ChoiceKind, EngineError, Input, Outcome, Pause, Pick, Reason, Session, Step,
+};
 
 /// One step of a card's effect: plain data.
 #[derive(Clone, Debug, PartialEq)]
@@ -63,6 +65,16 @@ pub enum Effect {
     /// Every card of the Pokémon using the effect (its stack and attached cards) into the
     /// deck, then a shuffle (Dudunsparce's Run Away Draw).
     ShuffleThisPokemonIntoDeck,
+    /// The Active Pokémon of `whose` side is now affected by a Special Condition (Asleep,
+    /// Confused and Paralyzed replace each other; Poisoned and Burned stack with them).
+    SpecialCondition {
+        whose: Whose,
+        condition: ConditionKind,
+    },
+    /// "Flip a coin. If heads, …": a chance, rolled or called; `heads` runs on heads.
+    FlipCoin {
+        heads: Option<Box<Effect>>,
+    },
 }
 
 /// Whose Pokémon a step acts on, from the side of the player whose card it is.
@@ -156,7 +168,7 @@ fn effect(s: &Session, card: Id) -> Option<&'static CardEffect> {
 }
 
 fn script(s: &Session, card: Id) -> Option<&'static Script> {
-    effect(s, card).map(CardEffect::script)
+    effect(s, card)?.script()
 }
 
 /// Whether the player can play this Trainer now. Reads only what the player can see.
@@ -169,6 +181,7 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
         return Err(Reason::NotATrainer);
     }
     let effect = effect(s, card).ok_or(Reason::CardUnsupported)?;
+    let script = effect.script().ok_or(Reason::CardUnsupported)?;
     if let CardEffect::Supporter(_) = effect {
         // Global turn 1 is the first player's first turn.
         if s.state.turn == 1 {
@@ -178,7 +191,7 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
             return Err(Reason::SupporterAlreadyPlayed);
         }
     }
-    check_script(s, player, card, effect.script())
+    check_script(s, player, card, script)
 }
 
 /// The Ability of the player's Pokémon that `pokemon` is part of (its top card's), if it has
@@ -200,7 +213,10 @@ pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'stat
         return Err(Reason::NoAbility);
     }
     match cards::of(&top.id).map(|def| &def.effect) {
-        Some(CardEffect::Ability(ability)) => Ok(ability),
+        Some(CardEffect::Pokemon(PokemonEffect {
+            ability: Some(ability),
+            ..
+        })) => Ok(ability),
         _ => Err(Reason::CardUnsupported),
     }
 }
@@ -326,6 +342,8 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
             condition.cannot_hold(s, player) || does_nothing(s, player, card, then)
         }
         Effect::ShuffleThisPokemonIntoDeck => false,
+        Effect::SpecialCondition { whose, .. } => s.state.players[whose.of(player) as usize].active.is_none(),
+        Effect::FlipCoin { .. } => false,
     }
 }
 
@@ -558,6 +576,24 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
+            Effect::SpecialCondition { whose, condition } => {
+                if let Some(pk) = &s.state.players[whose.of(player) as usize].active {
+                    let pokemon = pk.stack[0];
+                    s.change(ChangeKind::Condition {
+                        pokemon,
+                        add: Some(condition),
+                        remove: None,
+                    })?;
+                }
+                Ok(None)
+            }
+            Effect::FlipCoin { .. } => {
+                let chance = Chance {
+                    kind: ChanceKind::CoinFlip,
+                    pool: Vec::new(),
+                };
+                s.wait(step, Pause::Chance(chance))
+            }
             effect => Err(EngineError::Unsupported(unsupported(&effect))),
         },
         Step::Stage2Onto { player, onto } => {
@@ -603,16 +639,35 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::When { .. }
-        | Effect::ShuffleThisPokemonIntoDeck => {
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::SpecialCondition { .. }
+        | Effect::FlipCoin { .. } => {
             unreachable!("always supported")
         }
     }
 }
 
-/// A paused effect step, given the player's choice.
+/// A paused effect step, given the player's choice or the chance's outcome.
 pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), EngineError> {
-    let (step, Input::Picks(picks)) = (step, input) else {
-        unreachable!("an effect step waits for a choice");
+    let picks = match (&step, input) {
+        (
+            Step::Effect {
+                player,
+                effect: Effect::FlipCoin { heads },
+            },
+            Input::Outcome(Outcome::Coin(result)),
+        ) => {
+            s.change(ChangeKind::CoinFlip { result })?;
+            if let (Coin::Heads, Some(heads)) = (result, heads) {
+                s.queue.push_front(Step::Effect {
+                    player: *player,
+                    effect: (**heads).clone(),
+                });
+            }
+            return Ok(());
+        }
+        (_, Input::Picks(picks)) => picks,
+        (step, _) => unreachable!("{step:?} got an outcome it didn't ask for"),
     };
     let (player, effect) = match step {
         Step::Effect { player, effect } => (player, effect),
@@ -664,7 +719,9 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::ShuffleHandIntoDeck
         | Effect::Draw { .. }
         | Effect::When { .. }
-        | Effect::ShuffleThisPokemonIntoDeck => {
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::SpecialCondition { .. }
+        | Effect::FlipCoin { .. } => {
             unreachable!("this step has no choice")
         }
     }

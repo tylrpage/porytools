@@ -502,7 +502,7 @@ fn retreat_is_offered_once_per_benched_pokemon_and_not_at_all_with_an_empty_benc
 }
 
 /// The session's record with `pokemon` made Poisoned and Confused in its last node (a stand-in
-/// for an attack that does it, until ticket 13), reopened there.
+/// for attacks that did it; `engine_conditions.rs` gives them by real attacks), reopened there.
 fn with_conditions<'c>(cards: &'c Cards, s: &Session, pokemon: Id) -> Session<'c> {
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;

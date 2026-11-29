@@ -138,11 +138,16 @@ worked out from the history like the setup:
     Pokémon `to` becomes the Active: one `move` of the Energy to the discard pile, then a
     `switch`, as the importer writes it; the fold clears the retreated Pokémon's Special
     Conditions. Offered once per Benched Pokémon, so not at all with an empty Bench
-    (`NoActive`, `NotOnBench`, `AlreadyRetreated`, `RetreatCostNotMet`). Asleep and
-    Paralyzed don't stop it yet (ticket 13).
+    (`NoActive`, `NotOnBench`, `Asleep`, `Paralyzed`, `AlreadyRetreated`,
+    `RetreatCostNotMet`). A Confused Active can retreat.
   - `Attack(position)`: the Active's attack by position on its top card (`NotAnOption`,
-    `FirstTurnGoingFirst` on global turn 1, `AttackUnsupported` for any attack with text,
-    `AttackCostNotMet`). The cost is paid from the Active's attached Energy: each typed
+    `FirstTurnGoingFirst` on global turn 1, `Asleep`, `Paralyzed`, `AttackUnsupported` for
+    an attack with text that its card file doesn't give, or with damage other than a flat
+    number, `AttackCostNotMet`). M4 13: a Confused attacker flips a coin first (a chance,
+    rolled or called; a `coinFlip` change in the `attack` action): tails, the attack does
+    nothing else and the Pokémon puts 3 damage counters on itself (a `counters` change, so
+    no Weakness or Resistance), and the turn still ends. Then the printed damage is placed
+    and the attack's text (its card file's script) runs, in the same `attack` action. The cost is paid from the Active's attached Energy: each typed
     symbol by an Energy of that type, {C} by any left over. A Basic Energy provides one of
     its type; Special Energy provides nothing yet. The damage is one `damage` change onto
     the opponent's Active: the printed base damage, ×2 when the Defending Pokémon's top card
@@ -372,6 +377,16 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   play, and a new Active is promoted if it was the Active). Dudunsparce's Run Away Draw
   can't be used with an empty deck (`WouldHaveNoEffect`, the card rule applied to Abilities;
   provisional, for the owner to confirm).
+  M4 13 adds **attack effects**: a Pokémon's card file gives each attack with text by its
+  printed name, `attack "Poison Jab": script` (after its `ability:`, if it has one; a test
+  checks the name is one of the card's attacks). The engine places the attack's damage
+  first, then runs the script's steps in the `attack` action; an attack's script has no
+  costs or "would do nothing" check (an attack is legal whatever its effect does). Copied
+  attacks and damage modifiers will use the same script, looked up by card and name. Steps:
+  `opponents_active_is_now(Poisoned)` (or `Burned`, `Asleep`, `Confused`, `Paralyzed`: one
+  `condition` change with `add`; the fold makes Asleep, Confused and Paralyzed replace each
+  other, Poisoned and Burned stack), and `flip_a_coin().if_heads(step)` (a `CoinFlip`
+  chance, rolled or called; one `coinFlip` change, then the step on heads).
   M4 11 adds triggered Abilities: `.when_played_from_hand_to_bench()` on an `Ability`
   (Meowth ex: "when you play this Pokémon from your hand onto your Bench"), `.may()` ("you
   may use this Ability"), and `.only_one_per_turn_named(part)` ("You can't use more than 1
