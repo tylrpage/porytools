@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { CardDb } from '../cards/db.ts'
+import { SHOW_SUPPORT } from '../cards/showSupport.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { focusOf, lineThrough, playerName, type Focus } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -79,7 +80,9 @@ function useSolver(): Loaded {
 }
 
 export default function Replay() {
-  const cards = useCardDb()
+  // Support and review matter only where cards are played (Explore, M5), so the plain
+  // viewer never loads them.
+  const cards = useCardDb({ support: SHOW_SUPPORT })
   const solver = useSolver()
   const failed = cards.status === 'error' ? cards : solver.status === 'error' ? solver : null
   return (

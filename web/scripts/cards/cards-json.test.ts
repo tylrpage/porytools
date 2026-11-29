@@ -7,15 +7,15 @@ import { parseDecklist } from '../../src/deck/parse.ts'
 import { validateDeck } from '../../src/deck/validate.ts'
 import { CardDb } from '../../src/cards/db.ts'
 import type { CardData } from '../../src/cards/types.ts'
-import type { CardStatusData } from '../../src/game/types/CardStatusData.ts'
+import type { CardSupportData } from '../../src/game/types/CardSupportData.ts'
 
 const data = JSON.parse(
   readFileSync(new URL('../../public/data/cards.json', import.meta.url), 'utf8'),
 ) as CardData
-const status = JSON.parse(
-  readFileSync(new URL('../../public/data/card-status.json', import.meta.url), 'utf8'),
-) as CardStatusData
-const db = new CardDb(data, status)
+const support = JSON.parse(
+  readFileSync(new URL('../../public/data/card-support.json', import.meta.url), 'utf8'),
+) as CardSupportData
+const db = new CardDb(data, support)
 
 describe('cards.json', () => {
   it('has unique card IDs and prints', () => {
@@ -29,11 +29,11 @@ describe('cards.json', () => {
     expect(data.cards.filter((c) => !db.isLegal(c)).map((c) => c.id)).toEqual([])
   })
 
-  // card-status.json is written by `cargo test` from cards.json: after `npm run cards`, run
+  // card-support.json is written by `cargo test` from cards.json: after `npm run cards`, run
   // it so the two match.
-  it('has a support and review status for every card, and no other', () => {
-    expect(data.cards.filter((c) => !db.status(c)).map((c) => c.id)).toEqual([])
-    expect(Object.keys(status.cards).length).toBe(data.cards.length)
+  it('has a support and review for every card, and no other', () => {
+    expect(data.cards.filter((c) => !db.support(c)).map((c) => c.id)).toEqual([])
+    expect(Object.keys(support.cards).length).toBe(data.cards.length)
   })
 
   it('has all eight basic Energy types', () => {

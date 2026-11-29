@@ -2,8 +2,8 @@
 import type { Review } from "./Review.ts";
 
 /**
- * One card's status as the site reads it: `{ "review": … }` when supported, else
+ * One card's support and review as the site reads it: `{ "review": … }` when supported, else
  * `{ "unsupported": [the parts without an effect] }`, which is empty when the whole card is
  * blank (a Trainer, a Special Energy).
  */
-export type CardStatus = { "review": Review } | { "unsupported": Array<string> };
+export type CardSupport = { "review": Review } | { "unsupported": Array<string> };

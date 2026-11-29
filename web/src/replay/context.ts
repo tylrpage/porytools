@@ -2,7 +2,7 @@
 // focus, player names and colours, and a way to open a close-up or a card list.
 import { createContext, useContext } from 'react'
 import type { CardDb } from '../cards/db.ts'
-import { unsupportedLabel } from '../cards/status.ts'
+import { unsupportedLabel } from '../cards/support.ts'
 import type { EnergyType } from '../cards/types.ts'
 import { CONDITIONS, type Focus } from '../game/replay.ts'
 import type { State } from '../game/solver.ts'

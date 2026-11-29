@@ -249,7 +249,7 @@ async function main() {
       `${data.sets.length} sets, ${(json.length / 1024).toFixed(0)} KiB`,
   )
   // The support and review of each card comes from the Rust card files.
-  console.log('next: `cargo test` in solver/ rewrites public/data/card-status.json to match')
+  console.log('next: `cargo test` in solver/ rewrites public/data/card-support.json to match')
 }
 
 await main()

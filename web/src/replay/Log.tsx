@@ -1,7 +1,7 @@
 // The log: every action of the line shown, oldest first under turn headers. Tapping an entry
 // jumps there; its changes open behind a chevron (automatically for the current action).
 import { useLayoutEffect, useRef, useState } from 'react'
-import { unsupportedLabel } from '../cards/status.ts'
+import { unsupportedLabel } from '../cards/support.ts'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName, partsText, type LogStep } from './steps.ts'

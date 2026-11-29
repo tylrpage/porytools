@@ -22,7 +22,7 @@ python3 - <<'EOF'
 import json, re, collections
 lists = json.load(open('data/test-decklists.json'))['lists']
 cards = json.load(open('web/public/data/cards.json'))
-status = json.load(open('web/public/data/card-status.json'))['cards']
+status = json.load(open('web/public/data/card-support.json'))['cards']
 by_print = {p: c for c in cards['cards'] for p in c['prints']}
 copies, ids = collections.Counter(), collections.defaultdict(set)
 for lst in lists.values():
@@ -50,7 +50,7 @@ modifiers, Special Energy, Tool or Stadium effects. The only exceptions are Zera
 Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
 attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has
 one card per distinct game text; the card file is keyed by that card's `id` (its **display
-print**), which is what `card-status.json` lists.
+print**), which is what `card-support.json` lists.
 
 ## 2. Does it need a file at all?
 
@@ -250,7 +250,7 @@ cd solver && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo tes
 ```
 
 `cargo test` takes a few minutes: run it with a long timeout (10 minutes) or in the
-background. It rewrites `web/public/data/card-status.json` (the site's support and review per
+background. It rewrites `web/public/data/card-support.json` (the site's support and review per
 print) and, if a Rust type with a TS export changed, `web/src/game/types/`; commit both.
 Run `npm run wasm` in `web/` if you'll use the site. Commit per `CLAUDE.md` and grep the
 diff for anything that mustn't be in a public repo.
@@ -264,5 +264,5 @@ diff for anything that mustn't be in a public repo.
 - [ ] Tests red first, expected values from text and rulings; "can't be played" cases
       (`ConditionNotMet`, `WouldHaveNoEffect`) from public information only
 - [ ] Any new word minimal, plain data, in `docs/engine.md`; any new query in the registry
-- [ ] The card ends fully supported: `cargo test` green and `card-status.json` shows it as
+- [ ] The card ends fully supported: `cargo test` green and `card-support.json` shows it as
       `{"review":"draft"}`; committed

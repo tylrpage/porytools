@@ -4,7 +4,7 @@
 // both players' prizes are on the left. See docs/replay-viewer.md.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { Pokemon } from '../game/types/Pokemon'
-import { unsupportedLabel } from '../cards/status.ts'
+import { unsupportedLabel } from '../cards/support.ts'
 import CardFace from './CardFace.tsx'
 import {
   conditionLabels,

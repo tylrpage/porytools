@@ -1,5 +1,5 @@
 import type { CardDb } from '../cards/db.ts'
-import { showsUnsupported } from '../cards/status.ts'
+import { showsUnsupported } from '../cards/support.ts'
 
 /**
  * Marks an unsupported card on the board and in the log: a circle with a slash in the card's

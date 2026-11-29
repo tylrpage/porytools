@@ -9,9 +9,21 @@ import App from '../App.tsx'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
-import statusJson from '../../public/data/card-status.json?raw'
+import type { CardSupportData } from '../game/types/CardSupportData.ts'
 
 vi.mock('../cards/showSupport.ts', () => ({ SHOW_SUPPORT: true }))
+
+/** The cards these tests look at, by display print. */
+const support: CardSupportData = {
+  version: 1,
+  cards: {
+    'ASC-113': { unsupported: ['Aura Jab', 'Mega Brave'] }, // Mega Lucario ex
+    'ASC-112': { unsupported: ['Accelerating Stab'] }, // Riolu
+    'ASC-181': { unsupported: [] }, // Air Balloon
+    '30C-127': { review: 'draft' }, // Switch
+    'MEG-72': { review: 'verified' }, // Makuhita
+  },
+}
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -26,7 +38,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(
       async (url: string) =>
-        new Response(url.endsWith('card-status.json') ? statusJson : cardsJson),
+        new Response(url.endsWith('card-support.json') ? JSON.stringify(support) : cardsJson),
     ),
   )
 })

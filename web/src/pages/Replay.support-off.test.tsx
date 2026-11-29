@@ -1,8 +1,8 @@
-// The replay viewer's support and review marks with support info off, as the replay viewer
-// is until Explore (M5) turns it on (docs/engine.md, "Status: support and review"): no
-// unsupported marks, but drafts still say "Not yet reviewed". The marks themselves are
-// tested in Replay.status.test.tsx. A file of its own, since the card data loads once per
-// file.
+// The replay viewer with support info off, as it is until Explore (M5) turns it on
+// (docs/engine.md, "Status: support and review"): it doesn't load card-support.json, so it
+// says nothing about support or review, and works when that file can't load (owner,
+// 2026-11-29). The marks themselves are tested in Replay.support.test.tsx. A file of its own,
+// since the card data loads once per file.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,6 @@ import App from '../App.tsx'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
-import statusJson from '../../public/data/card-status.json?raw'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -23,9 +22,10 @@ beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal(
     'fetch',
-    vi.fn(
-      async (url: string) =>
-        new Response(url.endsWith('card-status.json') ? statusJson : cardsJson),
+    vi.fn(async (url: string) =>
+      url.endsWith('card-support.json')
+        ? new Response('', { status: 404 })
+        : new Response(cardsJson),
     ),
   )
 })
@@ -77,7 +77,7 @@ describe('support info on the replay viewer outside Explore', () => {
     expect(within(log).queryAllByRole('button', { name: /unsupported/ })).toEqual([])
   })
 
-  it('says nothing about support in the close-up, but a draft is still not yet reviewed', async () => {
+  it('says nothing about support or review in the close-up', async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)
     fireEvent.keyDown(window, { key: 'End' })
@@ -95,7 +95,15 @@ describe('support info on the replay viewer outside Explore', () => {
     )
     expect(balloon).not.toMatch('Unsupported')
 
+    // Switch is a draft.
     const switchText = closeUpText(within(hand).getByRole('button', { name: 'Switch' }), 'Switch')
-    expect(switchText).toMatch('Not yet reviewed')
+    expect(switchText).not.toMatch('Not yet reviewed')
+  })
+
+  it('never fetches card-support.json', async () => {
+    renderReplay()
+    await openSample(/Passive opponent: evolve, retreat, attack/)
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url))
+    expect(urls.filter((u) => u.endsWith('card-support.json'))).toEqual([])
   })
 })

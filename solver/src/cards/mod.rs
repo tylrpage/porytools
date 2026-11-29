@@ -149,39 +149,39 @@ pub enum Status {
     Unsupported,
 }
 
-/// One card's status as the site reads it: `{ "review": … }` when supported, else
+/// One card's support and review as the site reads it: `{ "review": … }` when supported, else
 /// `{ "unsupported": [the parts without an effect] }`, which is empty when the whole card is
 /// blank (a Trainer, a Special Energy).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub enum CardStatus {
+pub enum CardSupport {
     Review(Review),
     Unsupported(Vec<String>),
 }
 
-/// The site's card status data (`web/public/data/card-status.json`): every card in
+/// The site's card support data (`web/public/data/card-support.json`): every card in
 /// `cards.json`, by display print.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct CardStatusData {
+pub struct CardSupportData {
     pub version: u32,
-    pub cards: BTreeMap<String, CardStatus>,
+    pub cards: BTreeMap<String, CardSupport>,
 }
 
-/// Bump when the shape of the card status data changes.
-pub const STATUS_DATA_VERSION: u32 = 1;
+/// Bump when the shape of the card support data changes.
+pub const SUPPORT_DATA_VERSION: u32 = 1;
 
-/// The card status data for every card.
-pub fn status_data(cards: &Cards) -> CardStatusData {
+/// The card support data for every card.
+pub fn support_data(cards: &Cards) -> CardSupportData {
     let entry = |card: &Card| match status(card) {
-        Status::Supported(review) => CardStatus::Review(review),
+        Status::Supported(review) => CardSupport::Review(review),
         Status::Unsupported => {
-            CardStatus::Unsupported(unsupported_parts(card).into_iter().map(String::from).collect())
+            CardSupport::Unsupported(unsupported_parts(card).into_iter().map(String::from).collect())
         }
     };
-    CardStatusData {
-        version: STATUS_DATA_VERSION,
+    CardSupportData {
+        version: SUPPORT_DATA_VERSION,
         cards: cards.iter().map(|c| (c.id.clone(), entry(c))).collect(),
     }
 }
@@ -369,25 +369,25 @@ mod tests {
     }
 
     #[test]
-    fn the_card_status_data_lists_every_card() {
+    fn the_card_support_data_lists_every_card() {
         let cards = testing::cards();
-        let data = status_data(cards);
+        let data = support_data(cards);
         assert_eq!(data.cards.len(), cards.iter().count());
         let of = |id: &str| data.cards.get(id).cloned();
-        assert_eq!(of("MEG-72"), Some(CardStatus::Review(Review::Verified)));
-        assert_eq!(of("PFL-49"), Some(CardStatus::Review(Review::Draft)));
+        assert_eq!(of("MEG-72"), Some(CardSupport::Review(Review::Verified)));
+        assert_eq!(of("PFL-49"), Some(CardSupport::Review(Review::Draft)));
         assert_eq!(
             of("TEF-63"),
-            Some(CardStatus::Unsupported(vec!["Look-Alike Show".into()]))
+            Some(CardSupport::Unsupported(vec!["Look-Alike Show".into()]))
         );
-        assert_eq!(of("SSP-177"), Some(CardStatus::Unsupported(Vec::new())));
+        assert_eq!(of("SSP-177"), Some(CardSupport::Unsupported(Vec::new())));
     }
 
-    /// The site's card status data (`web/public/data/card-status.json`), written by `cargo
+    /// The site's card support data (`web/public/data/card-support.json`), written by `cargo
     /// test` from `cards.json` and the card files, one card a line; CI checks it's current.
     #[test]
-    fn writes_the_card_status_data() {
-        let data = status_data(testing::cards());
+    fn writes_the_card_support_data() {
+        let data = support_data(testing::cards());
         let lines: Vec<String> = data
             .cards
             .iter()
@@ -398,9 +398,9 @@ mod tests {
             data.version,
             lines.join(",\n")
         );
-        let parsed: CardStatusData = serde_json::from_str(&json).unwrap();
+        let parsed: CardSupportData = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, data);
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/card-status.json");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/card-support.json");
         if std::fs::read_to_string(path).ok().as_deref() != Some(json.as_str()) {
             std::fs::write(path, json).unwrap();
         }

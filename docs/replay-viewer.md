@@ -82,7 +82,7 @@ with none of Live's art, mat, badge shapes or colours.
 - **Being played:** a played card enters and leaves the pending zone inside one action, so
   there's no display for it. Fallback: if a record ever leaves cards there between
   actions, they show in the centre so nothing silently disappears.
-- **Support and review (M4 16):** an unsupported card (`card-status.json`, below) gets a
+- **Support and review (M4 16):** an unsupported card (`card-support.json`, below) gets a
   small circle-with-a-slash badge in its top left corner wherever it shows full size: a
   Pokémon in play, the hand, the Stadium, a log thumbnail; its label adds "unsupported"
   ("Bench: Mega Lucario ex, unsupported"). The close-up says what has no effect: "Unsupported:
@@ -92,9 +92,12 @@ with none of Live's art, mat, badge shapes or colours.
   Support info (the badge, "unsupported" in labels, the close-up's "Unsupported: …") shows
   only in Explore, where it matters to the user (owner, 2026-11-29): one switch,
   `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`), off until Explore (M5) turns it on, so
-  the replay viewer shows none of it today. "Not yet reviewed" doesn't depend on it.
-  The site reads each card's status from `web/public/data/card-status.json`, which
-  `cargo test` writes from `cards.json` and the card files (`cards::status_data`); CI
+  the replay viewer shows none of it today. The switch also decides whether the viewer loads
+  the support data at all: replays don't need it until you explore or solve (owner,
+  2026-11-29), so today drafts don't say "Not yet reviewed" either, and the viewer works when
+  the file can't load.
+  The site reads each card's support and review from `web/public/data/card-support.json`, which
+  `cargo test` writes from `cards.json` and the card files (`cards::support_data`); CI
   checks it's current, and a cards.json test checks every card has one.
 - **Accessibility:** every zone and card has a label ("Active: Dartrix, 20 damage, 1 Grass
   Energy, Asleep"). This replaces the old text board.

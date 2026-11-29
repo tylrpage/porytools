@@ -1,11 +1,11 @@
 import { printId, printLabel, splitPrintId } from './ids.ts'
 import { isStandardLegal } from './legality.ts'
 import { CARD_DATA_VERSION, type Card, type CardData, type EnergyType } from './types.ts'
-import type { CardStatus } from '../game/types/CardStatus.ts'
-import type { CardStatusData } from '../game/types/CardStatusData.ts'
+import type { CardSupport } from '../game/types/CardSupport.ts'
+import type { CardSupportData } from '../game/types/CardSupportData.ts'
 
-/** Bump with `STATUS_DATA_VERSION` in solver/src/cards/mod.rs. */
-export const STATUS_DATA_VERSION = 1
+/** Bump with `SUPPORT_DATA_VERSION` in solver/src/cards/mod.rs. */
+export const SUPPORT_DATA_VERSION = 1
 
 /** Lowercase, straight quotes, no accents, single spaces: for forgiving name matching. */
 export function nameKey(name: string): string {
@@ -44,18 +44,20 @@ export class CardDb {
   /** Set code → release date. */
   private readonly released = new Map<string, string>()
 
-  /** Each card's support and review, by display print (`card-status.json`). */
-  private readonly statuses: CardStatusData['cards']
+  /** Each card's support and review, by display print (`card-support.json`). */
+  private readonly supports: CardSupportData['cards']
 
-  constructor(data: CardData, status?: CardStatusData) {
+  constructor(data: CardData, support?: CardSupportData) {
     if (data.version !== CARD_DATA_VERSION) {
       throw new Error(`cards.json version ${data.version}, expected ${CARD_DATA_VERSION}`)
     }
-    if (status && status.version !== STATUS_DATA_VERSION) {
-      throw new Error(`card-status.json version ${status.version}, expected ${STATUS_DATA_VERSION}`)
+    if (support && support.version !== SUPPORT_DATA_VERSION) {
+      throw new Error(
+        `card-support.json version ${support.version}, expected ${SUPPORT_DATA_VERSION}`,
+      )
     }
     this.data = data
-    this.statuses = status?.cards ?? {}
+    this.supports = support?.cards ?? {}
     for (const card of data.cards) {
       this.byId.set(card.id, card)
       const key = nameKey(card.name)
@@ -96,11 +98,11 @@ export class CardDb {
 
   /**
    * Whether porytools models the card's effect, and if so whether the owner has reviewed it
-   * (docs/engine.md, "Status: support and review"). Undefined when the status data doesn't
+   * (docs/engine.md, "Status: support and review"). Undefined when the support data doesn't
    * list the card.
    */
-  status(card: Card): CardStatus | undefined {
-    return this.statuses[card.id]
+  support(card: Card): CardSupport | undefined {
+    return this.supports[card.id]
   }
 
   /** The card a print ID (e.g. "TWM-128") belongs to. */
@@ -158,21 +160,33 @@ export function basicEnergyName(name: string): string | null {
   return type && basicTypes.includes(type) ? `Basic ${type} Energy` : null
 }
 
-let loading: Promise<CardDb> | undefined
-
-/** Fetch /data/cards.json and its card status data once per page load. */
-export function loadCardDb(): Promise<CardDb> {
-  const get = <T>(file: string) =>
-    fetch(`${import.meta.env.BASE_URL}data/${file}`).then((res) => {
-      if (!res.ok) throw new Error(`Couldn't load card data (${res.status})`)
-      return res.json() as Promise<T>
-    })
-  loading ??= Promise.all([
-    get<CardData>('cards.json'),
-    get<CardStatusData>('card-status.json'),
-  ]).then(([data, status]) => new CardDb(data, status))
-  loading.catch(() => {
-    loading = undefined // Let a later call retry.
+const get = <T>(file: string) =>
+  fetch(`${import.meta.env.BASE_URL}data/${file}`).then((res) => {
+    if (!res.ok) throw new Error(`Couldn't load card data (${res.status})`)
+    return res.json() as Promise<T>
   })
-  return loading
+
+/** Remembers a load once per page load, but lets a later call retry after a failure. */
+function once(load: () => Promise<CardDb>): () => Promise<CardDb> {
+  let loading: Promise<CardDb> | undefined
+  return () => {
+    loading ??= load()
+    loading.catch(() => {
+      loading = undefined
+    })
+    return loading
+  }
 }
+
+/** Fetch /data/cards.json once per page load. Without support data: see `loadCardDbWithSupport`. */
+export const loadCardDb = once(() => get<CardData>('cards.json').then((data) => new CardDb(data)))
+
+/**
+ * The card data plus each card's support and review (`card-support.json`), for what plays
+ * cards: Explore and the solver. Pages that only show cards never load it (owner, 2026-11-29).
+ */
+export const loadCardDbWithSupport = once(() =>
+  Promise.all([get<CardData>('cards.json'), get<CardSupportData>('card-support.json')]).then(
+    ([data, support]) => new CardDb(data, support),
+  ),
+)

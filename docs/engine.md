@@ -527,8 +527,9 @@ Energy are supported and verified with no card file.
   replay viewer shows none (owner, 2026-11-29; `SHOW_SUPPORT` in the site, M5 turns it on).
 - **Review** (shown to users, lightly): *verified* (vanilla, an approved template, or
   reviewed by the owner) or *draft* (live, with Claude's confidence, on the owner's review
-  list). A draft card's close-up says "Not yet reviewed"; solver results note how many
-  cards in the deck aren't reviewed yet. No warning on the board.
+  list). A draft card's close-up says "Not yet reviewed" in Explore (the replay viewer loads
+  no support data); solver results note how many cards in the deck aren't reviewed yet. No
+  warning on the board.
 
 The owner reviews drafts in batches on a **test board**: the card's text, its effect, and
 its tests running on a board (part of Explore, M5).
