@@ -212,7 +212,7 @@ search), card effects as Rust: `docs/adr/0002-card-effects-as-rust.md`, Live vs 
 rules: `docs/live-differences.md`. Replaces the old M4 (goldfish simulator), M5 (meta deck
 coverage) and M6 (proper solver).
 
-## M4 — Engine core ☐
+## M4 — Engine core ☑
 - ☑ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
   against how PTCG Live plays; notes in our own words into `docs/engine.md`. Done
   against Live 1.44.0 and the rulebook (2026-11-28):
@@ -244,6 +244,15 @@ coverage) and M6 (proper solver).
 - ☑ [16: Unsupported cards and the support and review status on the site](docs/tickets/m4/16-unsupported-and-status.md) — blocked by 05. Blank Items and Supporters (the Supporter still counts), Tools onto a Pokémon with room (`tool_limit`), Stadiums (one a turn, `SameStadiumInPlay`, the old one discarded); per part for Pokémon (`AbilityUnsupported`, `AttackUnsupported`, supported attacks work); `cargo test` writes `web/public/data/card-support.json` (CI checks it); the replay viewer badges unsupported cards (board, log) and the close-up names the parts without an effect or says "Not yet reviewed"
 - ☑ [17: Card authoring skill](docs/tickets/m4/17-card-authoring-skill.md) — blocked by 06–15. Skill written (`.claude/skills/card-file/`, `CLAUDE.md` points to it); fresh-session test passed: Night Stretcher (its gaps fixed in the skill, plus `testing::with_in_discard`); no partial card files (owner, 2026-11-29; Zeraora and Mr. Mime kept as tests of their attacks)
 - ☑ [18: Searching the deck with unknown prizes](docs/tickets/m4/18-search-unknown-prizes.md) — blocked by 05 (added 2026-11-28 with the owner). A search of a deck the session doesn't know starts with a `Prizes` chance over the `unseen` cards: rolled or called (the solver: `lookAtDeck` with the rest as `contents`, later searches plain choices) or `assume()` (Explore: every unseen copy offered, no `contents`); `Chance::probability` (hypergeometric for prizes, in order for draws); known pools (all-seeing, all six filled in) unchanged; `testing::as_you_saw_it`, and card tests check projections too
+- ☑ **[owner + me]** `/code-review` (2026-11-29), in three parts (engine and game state, cards,
+  web) over M4's commits. Fixed: the turn after an imported Knock Out or promote, Rare Candy
+  with no Stage 1 in the card data (`cardDataFor`), pages that broke without the support
+  file (now `card-support.json`, loaded only by Explore and the solver), Ability uses after
+  a Pokémon leaves play (limits by name go by the Ability's name; once per Pokémon resets
+  when it's played again, and evolving makes a new Pokémon), attachments named by the
+  bottom card, an attack's switch with an empty Bench (Abra MEG-54 as its test), the backup
+  image prefetched only after TCGdex fails. A draw from a deck with known top cards stops
+  as unsupported until M7. Owner accepted M4 (2026-11-29); the log-text audit moved to M6
 
 ## M5 — Explore ☐
 Play on from any point of a record with only legal commands.
