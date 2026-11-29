@@ -319,8 +319,7 @@ mod tests {
                 CardEffect::Item(_) => card.trainer.as_deref() == Some("Item"),
                 CardEffect::Supporter(_) => card.trainer.as_deref() == Some("Supporter"),
                 CardEffect::Pokemon(pokemon) => {
-                    card.kind == Kind::Pokemon
-                        && (pokemon.ability.is_none() || !card.abilities.is_empty())
+                    card.kind == Kind::Pokemon && (pokemon.ability.is_none() || !card.abilities.is_empty())
                 }
             };
             assert!(kind_matches, "{}'s card file doesn't fit its kind", def.name);

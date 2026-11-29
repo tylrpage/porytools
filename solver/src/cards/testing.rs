@@ -245,7 +245,8 @@ pub fn with_in_discard(s: &Session, cards: &[Id]) -> Session<'static> {
     )
 }
 
-fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
+/// The session's record with these changes added to its last node, written by hand, reopened there.
+pub fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
     for kind in changes {

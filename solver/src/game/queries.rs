@@ -1,8 +1,6 @@
 //! Queries: derived facts over the state and its history (`docs/game-format.md`, "State and
 //! query registry"). Nothing here is stored; each function reads the table and the history.
 
-use std::collections::BTreeMap;
-
 use crate::card_data::{Card, Cards};
 
 use super::action::{ActionKind, ChangeKind, ConditionKind, Zone};
@@ -60,33 +58,51 @@ pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
 /// Every Ability use this turn, oldest first: the player, and the card that used it (the
 /// Pokémon's top card then, even if it evolved or left play since). For limits on the
 /// player rather than the Pokémon ("You can't use more than 1 Lunar Cycle Ability each
-/// turn").
+/// turn"): those go by the Ability's name, whatever happened to the Pokémon after (owner,
+/// 2026-11-29).
 pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
-    // Each card of a Pokémon in play → its top card, kept up to date through every card put
-    // onto a stack (an `evolve`, or Rare Candy inside a `playCard`).
-    let mut top: BTreeMap<Id, Id> = BTreeMap::new();
+    // The cards of each Pokémon in play, bottom first, kept up to date through every card put
+    // onto a stack (an `evolve`, or Rare Candy inside a `playCard`) and every card that
+    // leaves play. A card played again after leaving play starts a new stack.
+    let mut stacks: Vec<Vec<Id>> = Vec::new();
     let mut uses = Vec::new();
     for step in &state.history {
         if let ActionKind::UseAbility { player, pokemon } = &step.action.kind
             && step.turn == state.turn
         {
-            uses.push((*player, *top.get(pokemon).unwrap_or(pokemon)));
+            let top = stacks
+                .iter()
+                .find(|stack| stack.contains(pokemon))
+                .and_then(|stack| stack.last());
+            uses.push((*player, *top.unwrap_or(pokemon)));
         }
         for change in &step.action.changes {
-            let ChangeKind::Move { cards, to } = &change.kind else {
-                continue;
+            let (cards, zone) = match &change.kind {
+                ChangeKind::Move { cards, to } => (cards, Some(to.zone)),
+                ChangeKind::ToDeck { cards, .. } => (cards, None),
+                _ => continue,
             };
-            let (Zone::Stack { on }, Some(&card)) = (to.zone, cards.last()) else {
-                continue;
-            };
-            let old = *top.get(&on).unwrap_or(&on);
-            for t in top.values_mut() {
-                if *t == old {
-                    *t = card;
+            for &card in cards {
+                let in_play = stacks.iter().any(|stack| stack.contains(&card));
+                match zone {
+                    Some(Zone::Stack { on }) => {
+                        stacks.iter_mut().for_each(|stack| stack.retain(|&c| c != card));
+                        match stacks.iter_mut().find(|stack| stack.contains(&on)) {
+                            Some(stack) => stack.push(card),
+                            None => stacks.push(vec![on, card]),
+                        }
+                    }
+                    // Into play from elsewhere, or moving around play.
+                    Some(Zone::Active | Zone::Bench) => {
+                        if !in_play {
+                            stacks.push(vec![card]);
+                        }
+                    }
+                    // Out of play.
+                    _ => stacks.iter_mut().for_each(|stack| stack.retain(|&c| c != card)),
                 }
             }
-            top.insert(old, card);
-            top.insert(card, card);
+            stacks.retain(|stack| !stack.is_empty());
         }
     }
     uses
@@ -326,5 +342,78 @@ mod tests {
         assert_eq!(abilities_used_this_turn(s.state()), Vec::<Id>::new());
         // The use this turn was Abra's.
         assert_eq!(ability_uses_this_turn(s.state()), vec![(0, abra)]);
+    }
+
+    #[test]
+    fn a_basic_played_again_after_its_pokemon_left_play_is_the_card_that_used_the_ability() {
+        // A benched Abra becomes Alakazam (Rare Candy); Alakazam goes to the discard pile
+        // (as a Knock Out would put it), Abra comes back to the hand (as Night Stretcher
+        // would) and is played again. It's a new Pokémon: its Ability use is Abra's.
+        let hand = [ABRA, ABRA, RARE_CANDY, ALAKAZAM, PSYCHIC, PSYCHIC, PSYCHIC];
+        let mut s = your_turn_1(deck(), &hand, 1, &[PSYCHIC; 6], PSYCHIC);
+        next_turn(&mut s, PSYCHIC);
+        let benched = s.state().players[0].bench[0].stack[0];
+        let alakazam = in_hand(&s, ALAKAZAM)[0];
+        let candy = in_hand(&s, RARE_CANDY)[0];
+        s.submit(Command::PlayCard { card: candy }).unwrap();
+        while let crate::engine::Pause::Choice(c) = s.pause().clone() {
+            let pick = c
+                .options
+                .iter()
+                .find(|p| **p == crate::engine::Pick::Card(benched))
+                .unwrap_or(&c.options[0])
+                .clone();
+            s.answer(&[pick]).unwrap();
+        }
+        assert_eq!(s.state().players[0].bench[0].stack, [benched, alakazam]);
+        let to = |zone| crate::game::action::Loc { zone, player: None };
+        let mut s = with_changes(
+            &s,
+            vec![
+                ChangeKind::Move {
+                    cards: vec![alakazam, benched],
+                    to: to(Zone::Discard),
+                },
+                ChangeKind::Move {
+                    cards: vec![benched],
+                    to: to(Zone::Hand),
+                },
+            ],
+        );
+        s.submit(Command::PlayBasic { card: benched }).unwrap();
+
+        let state = after_using_ability(&s, benched);
+        assert_eq!(ability_uses_this_turn(&state), vec![(0, benched)]);
+    }
+
+    #[test]
+    fn a_pokemon_back_to_the_hand_and_played_again_may_use_its_ability_again() {
+        // A once-per-Pokémon limit (Psychic Draw) goes with the Pokémon in play: back in the
+        // hand and played again, it's a new Pokémon (owner, 2026-11-29).
+        let hand = [ABRA, ABRA, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+        let s = your_turn_1(deck(), &hand, 1, &[PSYCHIC; 6], PSYCHIC);
+        let benched = s.state().players[0].bench[0].stack[0];
+        let s = with_action(
+            &s,
+            ActionKind::UseAbility {
+                player: 0,
+                pokemon: benched,
+            },
+        );
+        assert_eq!(abilities_used_this_turn(s.state()), vec![benched]);
+        // Back to the hand in a later action (a stand-in node for the effect that did it).
+        let s = with_action(&s, ActionKind::KnockOut { pokemon: benched });
+        let mut s = with_changes(
+            &s,
+            vec![ChangeKind::Move {
+                cards: vec![benched],
+                to: crate::game::action::Loc {
+                    zone: Zone::Hand,
+                    player: None,
+                },
+            }],
+        );
+        s.submit(Command::PlayBasic { card: benched }).unwrap();
+        assert_eq!(abilities_used_this_turn(s.state()), Vec::<Id>::new());
     }
 }
