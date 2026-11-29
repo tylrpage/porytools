@@ -213,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    fn with_an_empty_deck_nothing_is_drawn_and_dudunsparce_stays() {
+    fn with_an_empty_deck_it_cannot_be_used() {
         // 15 cards: 7 in hand, 6 prized, and the draws for your turns 1 and 2.
         let deck = vec![
             (DUNSPARCE.into(), 4),
@@ -241,7 +241,7 @@ mod tests {
         // Both players see the deck is empty: the Ability would do nothing.
         assert_eq!(verdict(&s, active), Some(Err(Reason::WouldHaveNoEffect)));
         assert_eq!(
-            s.submit(Command::UseAbility { pokemon: card }),
+            s.submit(Command::UseAbility { pokemon: active }),
             Err(Reason::WouldHaveNoEffect)
         );
         assert_eq!(s.record().nodes.len(), nodes);

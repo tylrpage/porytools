@@ -78,8 +78,10 @@ a guess.
   `ALL` in `solver/src/cards/mod.rs`. A new set folder gets a `mod.rs` starting
   `//! XYZ: the card files keyed by an XYZ print.` and a `mod xyz;` in `cards/mod.rs` (a
   code starting with a digit needs `#[path = "30c/mod.rs"] mod set_30c;`).
-- The test `every_card_file_is_keyed_by_a_display_print_with_its_name` fails if the print
-  isn't the display print, the name differs, or an `attack "…"` isn't one of the card's.
+- The test `every_card_file_is_keyed_by_a_display_print_with_its_name_and_kind` fails if the
+  print isn't the display print or has two card files, the name differs, an `attack "…"`
+  isn't one of the card's, or the kind is wrong (`item:` on a non-Item, `supporter:` on a
+  non-Supporter, `ability:` on a card with no Ability).
 
 ```rust
 // Night Stretcher (ASC-196): "Put a Pokémon or a Basic Energy card from your discard pile into

@@ -8,11 +8,17 @@ use crate::game::record::{Contents, Node};
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Print};
 
-/// The whole card data, read once per test and kept for the test's run.
+/// The whole card data, read once per test thread (each test runs on its own) and kept for
+/// its run. Per thread, since `Cards` caches with a `RefCell` and can't be shared.
 pub fn cards() -> &'static Cards {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/cards.json");
-    let json = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    Box::leak(Box::new(Cards::from_json(&json).unwrap()))
+    thread_local! {
+        static CARDS: &'static Cards = {
+            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/cards.json");
+            let json = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+            Box::leak(Box::new(Cards::from_json(&json).unwrap()))
+        };
+    }
+    CARDS.with(|cards| *cards)
 }
 
 pub fn prints(list: &[&str]) -> Vec<Print> {

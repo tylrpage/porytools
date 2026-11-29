@@ -304,12 +304,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_card_file_is_keyed_by_a_display_print_with_its_name() {
+    fn every_card_file_is_keyed_by_a_display_print_with_its_name_and_kind() {
         let cards = testing::cards();
+        let mut seen = std::collections::HashSet::new();
         for def in ALL.iter().map(|def| def()) {
+            assert!(seen.insert(def.print), "two card files for {}", def.print);
             let card = cards
                 .of_print(def.print)
                 .unwrap_or_else(|| panic!("{} isn't in cards.json", def.print));
+            // The card file's kind is the card's: `item:` on an Item, `supporter:` on a
+            // Supporter, attacks and an Ability on a Pokémon, and an Ability only on a card
+            // that has one.
+            let kind_matches = match &def.effect {
+                CardEffect::Item(_) => card.trainer.as_deref() == Some("Item"),
+                CardEffect::Supporter(_) => card.trainer.as_deref() == Some("Supporter"),
+                CardEffect::Pokemon(pokemon) => {
+                    card.kind == Kind::Pokemon
+                        && (pokemon.ability.is_none() || !card.abilities.is_empty())
+                }
+            };
+            assert!(kind_matches, "{}'s card file doesn't fit its kind", def.name);
             assert_eq!(
                 card.id, def.print,
                 "{} isn't {}'s display print",
