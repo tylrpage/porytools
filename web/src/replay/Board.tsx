@@ -124,6 +124,7 @@ function PokemonCard({ mon, where }: { mon: Pokemon; where: string }) {
         {tools.map((id, i) => (
           <span key={id} className="mon-tool" style={vars({ '--i': i })}>
             <CardFace db={db} print={state.cards[id]?.card ?? null} />
+            <UnsupportedMark db={db} print={state.cards[id]?.card ?? null} />
           </span>
         ))}
         <CardFace db={db} print={print} back={mon.faceDown} />

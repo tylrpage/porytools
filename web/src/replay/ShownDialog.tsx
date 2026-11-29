@@ -1,4 +1,5 @@
-import { supportNote } from '../cards/support.ts'
+import { supportNote, unsupportedLabel } from '../cards/support.ts'
+import UnsupportedMark from './UnsupportedMark.tsx'
 import CardFace from './CardFace.tsx'
 import { useViewer, type ListSection, type Shown } from './context.ts'
 import Dialog from './Dialog.tsx'
@@ -61,11 +62,12 @@ function Sections({ sections }: { sections: ListSection[] }) {
               <li key={j}>
                 <button
                   type="button"
-                  aria-label={`${item.count > 1 ? `${item.count} × ` : ''}${name}`}
+                  aria-label={`${item.count > 1 ? `${item.count} × ` : ''}${name}${unsupportedLabel(db, item.print)}`}
                   disabled={item.print === null}
                   onClick={() => show({ kind: 'closeUp', print: item.print })}
                 >
                   <CardFace db={db} print={item.print} />
+                  <UnsupportedMark db={db} print={item.print} />
                   <span className="list-name">
                     {item.count > 1 && <strong>{item.count} × </strong>}
                     {name}

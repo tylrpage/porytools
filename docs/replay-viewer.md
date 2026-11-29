@@ -84,7 +84,8 @@ with none of Live's art, mat, badge shapes or colours.
   actions, they show in the centre so nothing silently disappears.
 - **Support and review (M4 16):** an unsupported card (`card-support.json`, below) gets a
   small circle-with-a-slash badge in its top left corner wherever it shows full size: a
-  Pokémon in play, the hand, the Stadium, a log thumbnail; its label adds "unsupported"
+  Pokémon in play, an attached Tool, the hand, the Stadium, a log thumbnail, a close-up's
+  card lists; its label adds "unsupported"
   ("Bench: Mega Lucario ex, unsupported"). The close-up says what has no effect: "Unsupported:
   Aura Jab and Mega Brave have no effect yet." for a Pokémon's parts, "Unsupported: it has
   no effect yet." for a whole Trainer (a Special Energy also "provides no Energy"). A

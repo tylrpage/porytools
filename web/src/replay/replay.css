@@ -1150,6 +1150,7 @@
 }
 
 .list-cards button {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -1492,6 +1493,8 @@
 /* An unsupported card (UnsupportedMark): a small badge in the card's top left corner, opposite
    the damage. Sized from the card, never smaller than reads on a phone. */
 .mon-card .unsupported-mark,
+.mon-tool .unsupported-mark,
+.list-cards .unsupported-mark,
 .hand-card .unsupported-mark,
 .stadium-card .unsupported-mark,
 .log-thumb .unsupported-mark {

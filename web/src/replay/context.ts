@@ -135,7 +135,12 @@ export function pokemonLabel(v: Viewer, mon: Pokemon, where: string): string {
   const tools = mon.attached.filter((id) => isTool(db, state.cards[id]?.card))
   const other = mon.attached.filter((id) => !tools.includes(id))
   if (other.length) facts.push(itemsText(db, group(state, other)))
-  if (tools.length) facts.push(`Tool: ${itemsText(db, group(state, tools))}`)
+  if (tools.length)
+    facts.push(
+      `Tool: ${group(state, tools)
+        .map((t) => `${itemsText(db, [t])}${unsupportedLabel(db, t.print)}`)
+        .join(', ')}`,
+    )
   if (mon.stack.length > 1)
     facts.push(`evolved from ${itemsText(db, group(state, mon.stack.slice(0, -1)))}`)
   facts.push(...conditionLabels(mon))

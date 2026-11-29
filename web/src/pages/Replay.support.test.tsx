@@ -98,6 +98,18 @@ describe('support and review on the replay viewer with support info on', () => {
     ).toBeGreaterThan(0)
   })
 
+  it("marks unsupported cards in the close-up's card lists", async () => {
+    renderReplay()
+    await openSample(/Passive opponent: evolve, retreat, attack/)
+    fireEvent.keyDown(window, { key: 'End' })
+    const you = screen.getByRole('region', { name: 'Player 1' })
+    // Mega Lucario ex evolved from Riolu (unsupported).
+    fireEvent.click(within(you).getByRole('button', { name: /^Bench: Mega Lucario ex/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Mega Lucario ex' })
+    expect(within(dialog).getByRole('button', { name: 'Riolu, unsupported' })).toBeInTheDocument()
+    expect(dialog.querySelector('.list-cards .unsupported-mark')).not.toBeNull()
+  })
+
   it("says what isn't supported, or that a draft isn't reviewed, in the close-up", async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)
