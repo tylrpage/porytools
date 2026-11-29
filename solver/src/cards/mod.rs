@@ -92,9 +92,12 @@ mod ssp;
 mod tef;
 
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
-use crate::card_data::{Card, Damage, Kind};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::card_data::{Card, Cards, Damage, Kind};
 use std::sync::OnceLock;
 
 pub use dsl::{Ability, Script};
@@ -128,7 +131,8 @@ pub struct CardDef {
 }
 
 /// Whether the owner has checked the card's effect (`docs/engine.md`, "Status").
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub enum Review {
     Verified,
     /// Live, but not yet reviewed by the owner.
@@ -142,6 +146,43 @@ pub enum Status {
     Supported(Review),
     /// Treated as blank (`docs/engine.md`, "Unsupported cards").
     Unsupported,
+}
+
+/// One card's status as the site reads it: `{ "review": … }` when supported, else
+/// `{ "unsupported": [the parts without an effect] }`, which is empty when the whole card is
+/// blank (a Trainer, a Special Energy).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum CardStatus {
+    Review(Review),
+    Unsupported(Vec<String>),
+}
+
+/// The site's card status data (`web/public/data/card-status.json`): every card in
+/// `cards.json`, by display print.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CardStatusData {
+    pub version: u32,
+    pub cards: BTreeMap<String, CardStatus>,
+}
+
+/// Bump when the shape of the card status data changes.
+pub const STATUS_DATA_VERSION: u32 = 1;
+
+/// The card status data for every card.
+pub fn status_data(cards: &Cards) -> CardStatusData {
+    let entry = |card: &Card| match status(card) {
+        Status::Supported(review) => CardStatus::Review(review),
+        Status::Unsupported => {
+            CardStatus::Unsupported(unsupported_parts(card).into_iter().map(String::from).collect())
+        }
+    };
+    CardStatusData {
+        version: STATUS_DATA_VERSION,
+        cards: cards.iter().map(|c| (c.id.clone(), entry(c))).collect(),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -214,6 +255,31 @@ pub fn energy_provided(card: &Card) -> Option<&str> {
     }
 }
 
+/// A Pokémon's Ability and attacks (by name, in printed order) that have no effect: they
+/// aren't offered (`docs/engine.md`, "Unsupported cards"). None for other kinds of card,
+/// which are supported or blank as a whole.
+pub fn unsupported_parts(card: &Card) -> Vec<&str> {
+    if card.kind != Kind::Pokemon {
+        return Vec::new();
+    }
+    let has_ability = matches!(
+        of(&card.id).map(|def| &def.effect),
+        Some(CardEffect::Pokemon(PokemonEffect { ability: Some(_), .. }))
+    );
+    let abilities = card
+        .abilities
+        .iter()
+        .filter(|_| !has_ability)
+        .map(|a| a.name.as_str());
+    let attacks = card
+        .attacks
+        .iter()
+        .enumerate()
+        .filter(|&(i, _)| attack_script(card, i).is_none())
+        .map(|(_, a)| a.name.as_str());
+    abilities.chain(attacks).collect()
+}
+
 /// The card's support and review status. A card is supported when every part of it has an
 /// effect: a Pokémon's Ability and each of its attacks, a Trainer's card file, a Basic
 /// Energy's type. Its review is its card file's, if it has one; what's worked out from
@@ -221,14 +287,7 @@ pub fn energy_provided(card: &Card) -> Option<&str> {
 pub fn status(card: &Card) -> Status {
     let file = of(&card.id);
     let supported = match card.kind {
-        Kind::Pokemon => {
-            let ability = matches!(
-                file.map(|def| &def.effect),
-                Some(CardEffect::Pokemon(PokemonEffect { ability: Some(_), .. }))
-            );
-            (card.abilities.is_empty() || ability)
-                && (0..card.attacks.len()).all(|i| attack_script(card, i).is_some())
-        }
+        Kind::Pokemon => unsupported_parts(card).is_empty(),
         Kind::Trainer => file.is_some_and(|def| def.effect.script().is_some()),
         Kind::Energy => energy_provided(card).is_some(),
     };
@@ -289,6 +348,61 @@ mod tests {
         // Ultra Ball (30C-128) has a card file; Gravity Mountain (SSP-177) doesn't.
         assert_eq!(status_of("30C-128"), Status::Supported(Review::Draft));
         assert_eq!(status_of("SSP-177"), Status::Unsupported);
+    }
+
+    fn parts_of(print: &str) -> Vec<&'static str> {
+        unsupported_parts(testing::cards().of_print(print).unwrap())
+    }
+
+    #[test]
+    fn an_unsupported_pokemon_names_its_parts_without_an_effect() {
+        // Mr. Mime (TEF-63): Eerie Wave in its card file, the Look-Alike Show attack not.
+        assert_eq!(parts_of("TEF-63"), ["Look-Alike Show"]);
+        // Abra (TWM-80): the Teleporter Ability, and Beam 10 vanilla.
+        assert_eq!(parts_of("TWM-80"), ["Teleporter"]);
+        // Fezandipiti ex (ASC-142): the Flip the Script Ability and Cruel Arrow.
+        assert_eq!(parts_of("ASC-142"), ["Flip the Script", "Cruel Arrow"]);
+        // Supported, or a card that's unsupported as a whole: no parts to name.
+        assert!(parts_of("PRE-80").is_empty());
+        assert!(parts_of("SSP-177").is_empty());
+    }
+
+    #[test]
+    fn the_card_status_data_lists_every_card() {
+        let cards = testing::cards();
+        let data = status_data(cards);
+        assert_eq!(data.cards.len(), cards.iter().count());
+        let of = |id: &str| data.cards.get(id).cloned();
+        assert_eq!(of("MEG-72"), Some(CardStatus::Review(Review::Verified)));
+        assert_eq!(of("PFL-49"), Some(CardStatus::Review(Review::Draft)));
+        assert_eq!(
+            of("TEF-63"),
+            Some(CardStatus::Unsupported(vec!["Look-Alike Show".into()]))
+        );
+        assert_eq!(of("SSP-177"), Some(CardStatus::Unsupported(Vec::new())));
+    }
+
+    /// The site's card status data (`web/public/data/card-status.json`), written by `cargo
+    /// test` from `cards.json` and the card files, one card a line; CI checks it's current.
+    #[test]
+    fn writes_the_card_status_data() {
+        let data = status_data(testing::cards());
+        let lines: Vec<String> = data
+            .cards
+            .iter()
+            .map(|(id, status)| format!("{}:{}", serde_json::json!(id), serde_json::json!(status)))
+            .collect();
+        let json = format!(
+            "{{\"version\":{},\"cards\":{{\n{}\n}}}}\n",
+            data.version,
+            lines.join(",\n")
+        );
+        let parsed: CardStatusData = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, data);
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/card-status.json");
+        if std::fs::read_to_string(path).ok().as_deref() != Some(json.as_str()) {
+            std::fs::write(path, json).unwrap();
+        }
     }
 
     #[test]
