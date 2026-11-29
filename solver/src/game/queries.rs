@@ -105,6 +105,15 @@ pub fn energy_attached_this_turn(state: &State, player: Player) -> bool {
 
 /// Whether the player has played a Supporter this turn (a `playCard` of a Supporter card).
 pub fn supporter_played_this_turn(state: &State, cards: &Cards, player: Player) -> bool {
+    played_this_turn(state, cards, player, Card::is_supporter)
+}
+
+/// Whether the player has played a Stadium this turn (a `playCard` of a Stadium card).
+pub fn stadium_played_this_turn(state: &State, cards: &Cards, player: Player) -> bool {
+    played_this_turn(state, cards, player, Card::is_stadium)
+}
+
+fn played_this_turn(state: &State, cards: &Cards, player: Player, kind: fn(&Card) -> bool) -> bool {
     state
         .history
         .iter()
@@ -114,7 +123,7 @@ pub fn supporter_played_this_turn(state: &State, cards: &Cards, player: Player) 
             ActionKind::PlayCard { player: p, card } if p == player => state
                 .print_of(card)
                 .and_then(|print| cards.of_print(print))
-                .is_some_and(Card::is_supporter),
+                .is_some_and(kind),
             _ => false,
         })
 }
@@ -134,6 +143,12 @@ pub fn retreated_this_turn(state: &State, player: Player) -> bool {
 /// Zero Underdepths) come with their cards.
 pub fn bench_limit(_state: &State, _player: Player) -> usize {
     5
+}
+
+/// How many Tools fit on the Pokémon that `pokemon` is part of: 1 by the rules. Effects that
+/// change it come with their cards.
+pub fn tool_limit(_state: &State, _pokemon: Id) -> usize {
+    1
 }
 
 /// How many Prize cards the player has left (Lillie's Determination: "exactly 6").

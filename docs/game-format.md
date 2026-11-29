@@ -237,6 +237,8 @@ Everything the rules or a card asks about that isn't on the table is a **query**
 function over the state and its history (`queries.rs`, after Pichu's `CardQueries`).
 Examples:
 - `supporter_played_this_turn(state, cards, player)`: this turn's history has a `playCard` of a Supporter by that player (M4 07).
+- `stadium_played_this_turn(state, cards, player)`: the same, of a Stadium (M4 16).
+- `tool_limit(state, pokemon)`: how many Tools fit on a Pokémon, 1 by the rules (M4 16).
 - `entered_play_turn(state, pokemon)`: the turn of the change that put its bottom card into
   play. Evolution legality uses it (M4 04, with `last_evolved_turn`).
 - `items_locked(state, player)`: during that player's turn, the opponent's previous turn
@@ -288,7 +290,7 @@ on the table). The card-effect authoring skill (M4) points here.
 
 | Query | Reads | Needed by |
 |---|---|---|
-| Supporter played (`supporter_played_this_turn`) / Stadium played, Energy attached (`energy_attached_this_turn`), retreated this turn (`retreated_this_turn`) | This turn's actions | Once-per-turn rules; `supporter_played_this_turn` (M4 07) is a `playCard` of a Supporter card (card data); `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects; `retreated_this_turn` (M4 04) only the `retreat` action, not a switch by an effect |
+| Supporter played (`supporter_played_this_turn`) / Stadium played (`stadium_played_this_turn`, M4 16), Energy attached (`energy_attached_this_turn`), retreated this turn (`retreated_this_turn`) | This turn's actions | Once-per-turn rules; `supporter_played_this_turn` (M4 07) is a `playCard` of a Supporter card (card data); `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects; `retreated_this_turn` (M4 04) only the `retreat` action, not a switch by an effect |
 | Attack cost met (engine, `turn.rs`) | The Active's `attached` + card data (Basic Energy `provides`) | Attacking; Special Energy provides nothing until its card is supported |
 | Turn a Pokémon came into play / last evolved (`entered_play_turn`, `last_evolved_turn`) | Changes that moved its bottom card into play from outside it (moving within play doesn't count), then cards onto its stack | No evolving on its first turn in play or twice in a turn (M4 04), by `Evolve` or Rare Candy (M4 09); no evolving on either player's first turn is the global turn alone |
 | Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play | "Once during your turn" (`once_per_turn` in a card file, `AbilityAlreadyUsed`, M4 10: Dudunsparce) |
@@ -300,6 +302,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) |
 | Paralysis ends (`paralysis_ends`) | The turn of the latest `condition` change that added Paralyzed to any card of the Pokémon, and who goes first | Checkup: recovers at the Checkup after its owner's next turn (M4 14) |
 | Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, playing Basics to the Bench (M4 03), Buddy-Buddy Poffin (M4 06); later Area Zero Underdepths |
+| Tool limit (`tool_limit`) | 1 by the rules (effects that change it come with their cards) | Playing a Tool (M4 16) |
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05) | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
 | Rule Box (`Card::rule_box`, card data) | The card's tags (ex, Mega ex) | Poké Pad's filter (M4 05), Prize cards given up |

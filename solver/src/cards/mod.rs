@@ -78,6 +78,8 @@ pub mod dsl;
 mod generated;
 #[cfg(test)]
 pub(crate) mod testing;
+#[cfg(test)]
+mod unsupported;
 
 mod asc;
 mod meg;
@@ -297,7 +299,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_trainer_with_a_card_file_is_played_from_the_hand() {
+    fn only_trainers_are_played_from_the_hand() {
         use crate::engine::{Command, Reason};
         const MAKUHITA: &str = "MEG-72";
         const FIGHTING: &str = "MEE-14";
@@ -326,10 +328,10 @@ mod tests {
                 .find(|(c, _)| *c == Command::PlayCard { card })
                 .map(|(_, verdict)| verdict)
         };
-        // Only Trainers are offered; a Trainer without a card file isn't supported yet.
+        // Only Trainers are offered, with a card file or not (blank).
         assert_eq!(offered(&s, makuhita), None);
         assert_eq!(offered(&s, energy), None);
-        assert_eq!(offered(&s, stadium), Some(Err(Reason::CardUnsupported)));
+        assert_eq!(offered(&s, stadium), Some(Ok(())));
         assert_eq!(
             s.submit(Command::PlayCard { card: energy }),
             Err(Reason::NotATrainer)
@@ -337,10 +339,6 @@ mod tests {
         assert_eq!(
             s.submit(Command::PlayCard { card: makuhita }),
             Err(Reason::NotATrainer)
-        );
-        assert_eq!(
-            s.submit(Command::PlayCard { card: stadium }),
-            Err(Reason::CardUnsupported)
         );
     }
 }

@@ -155,19 +155,27 @@ worked out from the history like the setup:
     writes no change). The other steps of the damage order (Modifiers, below) come in M6,
     as do Knock Outs (the placeholder, with no Weakness or Resistance, is never Knocked Out).
     Attacking ends the turn: the engine writes the `endTurn`.
-  - `PlayCard(card)`: an Item or Supporter from the hand with a card file (below). One
-    `playCard` action: the card moves to pending, its script's costs and then its steps run
-    (pausing at choices and chance), and it moves to the discard pile. Offered for each
-    Trainer in the hand (`NotInHand`, `NotATrainer`, `CardUnsupported` without a card file
-    until ticket 16, `ConditionNotMet` when a cost can't be paid, `WouldHaveNoEffect` when
-    what both players see shows it would do nothing, below). A Supporter also gets
-    `FirstTurnGoingFirst` on global turn 1 and `SupporterAlreadyPlayed` from the
-    `supporter_played_this_turn` query (M4 07). Tools and Stadiums come with their tickets.
+  - `PlayCard(card)`: a Trainer from the hand. An Item or Supporter is one `playCard`
+    action: the card moves to pending, its card file's script's costs and then its steps run
+    (pausing at choices and chance), and it moves to the discard pile; without a card file
+    it does just the two moves (blank, M4 16). Offered for each Trainer in the hand
+    (`NotInHand`, `NotATrainer`, `ConditionNotMet` when a cost can't be paid,
+    `WouldHaveNoEffect` when what both players see shows it would do nothing, below). A
+    Supporter also gets `FirstTurnGoingFirst` on global turn 1 and `SupporterAlreadyPlayed`
+    from the `supporter_played_this_turn` query (M4 07), with a card file or not. M4 16, no
+    Tool or Stadium has an effect yet: a **Tool** attaches to one of the player's Pokémon
+    with room for one (the `tool_limit` query, 1; an `InPlay` choice when more than one
+    has room, the Active first; `NoRoomForTool` when none has), one `playCard` with a
+    `move` to `attached`. A **Stadium** goes into the Stadium spot, and the one it replaces
+    to its owner's discard pile, one `playCard` with those two `move`s, as the importer
+    writes it (`StadiumAlreadyPlayed` from the `stadium_played_this_turn` query,
+    `SameStadiumInPlay` while one with the same name is in play). Neither has a
+    first-turn rule.
   - `UseAbility(pokemon)` (M4 10): the activated Ability of the top card of one of the
     player's Pokémon in play (any card of it; the record names it by its bottom card), from
     its card file. One `useAbility` action holding its script's changes. Offered for each
     Pokémon in play whose top card has an Ability (`NotInPlay`, `NoAbility`,
-    `CardUnsupported` without a card file until ticket 16, `AbilityAlreadyUsed` for "once
+    `AbilityUnsupported` when its card file doesn't give it (M4 16), `AbilityAlreadyUsed` for "once
     during your turn" from the `abilities_used_this_turn` query, then the script's
     `ConditionNotMet` / `WouldHaveNoEffect` as for a played card). A triggered Ability is
     offered with `TriggeredAbility`: it isn't used by a command.
@@ -477,9 +485,13 @@ its tests running on a board (part of Explore, M5).
 | Kind | Behaviour |
 |---|---|
 | Item, Supporter | Can be played (counts as the Supporter for the turn); goes to the discard and does nothing. |
-| Pokémon | Can be played, benched, evolved, retreated; takes damage and can be Knocked Out. Can't attack or use its Ability. |
-| Tool, Stadium | Can be attached or played; does nothing. |
+| Pokémon | Can be played, benched, evolved, retreated; takes damage and can be Knocked Out. Per part: an attack without an effect isn't offered (`AttackUnsupported`), nor an Ability without one (`AbilityUnsupported`); its supported attacks work. |
+| Tool, Stadium | Can be attached or played (one Tool per Pokémon, one Stadium per turn); does nothing. |
 | Special Energy | Can be attached (uses the attachment for the turn); provides nothing. |
+
+A Pokémon with some parts supported (Mr. Mime TEF-63's Eerie Wave) is still unsupported as a
+card, and the site names the parts without an effect. Built in M4 16; the tests are in
+`solver/src/cards/unsupported.rs`.
 
 The goal is every card supported; unsupported is the fallback, not a plan.
 

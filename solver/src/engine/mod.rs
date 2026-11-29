@@ -172,6 +172,17 @@ enum Step {
         player: Player,
         effect: Effect,
     },
+    /// A checked Stadium: `playCard`, into the Stadium spot, replacing the one in play.
+    PlayStadium {
+        player: Player,
+        card: Id,
+    },
+    /// A checked Tool: which Pokémon gets it (a choice when more than one has room), then
+    /// `playCard`, attached to it.
+    PlayTool {
+        player: Player,
+        card: Id,
+    },
     /// A checked activated Ability: `useAbility` of the Pokémon (by its bottom card).
     UseAbility {
         player: Player,
@@ -375,6 +386,12 @@ pub enum Reason {
     FirstTurnGoingFirst,
     /// A player can play one Supporter per turn.
     SupporterAlreadyPlayed,
+    /// A player can play one Stadium per turn.
+    StadiumAlreadyPlayed,
+    /// A Stadium with the same name is in play.
+    SameStadiumInPlay,
+    /// Each of the player's Pokémon already has as many Tools as it can (one).
+    NoRoomForTool,
     AttackCostNotMet,
     /// The card isn't an Evolution card that evolves from that Pokémon (its top card's name).
     DoesNotEvolveFrom,
@@ -390,10 +407,10 @@ pub enum Reason {
     Paralyzed,
     /// The engine can't run this attack's text yet: it has no card file effect.
     AttackUnsupported,
+    /// The Pokémon's Ability has no effect yet: its card file doesn't give it.
+    AbilityUnsupported,
     /// Playing a card from the hand: it isn't a Trainer card.
     NotATrainer,
-    /// The card has no card file yet.
-    CardUnsupported,
     /// The card's text sets a condition for playing it that isn't met (Ultra Ball's 2 other
     /// cards to discard; Rare Candy's Basic that can evolve, with a Stage 2 in hand for it).
     ConditionNotMet,
@@ -739,7 +756,9 @@ impl<'c> Session<'c> {
             | Step::Promote { .. }
             | Step::ConfusionFlip { .. }
             | Step::CheckupFlip { .. } => turn::resume(self, step, input),
-            Step::Effect { .. } | Step::Stage2Onto { .. } => effect::resume(self, step, input),
+            Step::Effect { .. } | Step::Stage2Onto { .. } | Step::PlayTool { .. } => {
+                effect::resume(self, step, input)
+            }
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
         };
@@ -769,6 +788,8 @@ impl<'c> Session<'c> {
             | Step::Promote { .. }
             | Step::NoPokemon { .. } => turn::exec(self, step),
             Step::PlayTrainer { .. }
+            | Step::PlayStadium { .. }
+            | Step::PlayTool { .. }
             | Step::UseAbility { .. }
             | Step::Effect { .. }
             | Step::Stage2Onto { .. }

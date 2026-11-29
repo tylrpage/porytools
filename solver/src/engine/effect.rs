@@ -12,7 +12,7 @@ use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, bench_limit, prizes_remaining,
-    supporter_played_this_turn,
+    stadium_played_this_turn, supporter_played_this_turn, tool_limit,
 };
 use crate::game::{Id, Player};
 
@@ -167,8 +167,14 @@ fn effect(s: &Session, card: Id) -> Option<&'static CardEffect> {
     Some(&cards::of(&data.id)?.effect)
 }
 
-fn script(s: &Session, card: Id) -> Option<&'static Script> {
-    effect(s, card)?.script()
+/// An Item's or Supporter's script: its card file's, or none (blank) for one without a card
+/// file (`docs/engine.md`, "Unsupported cards").
+fn script(s: &Session, card: Id) -> &'static Script {
+    static BLANK: Script = Script {
+        costs: Vec::new(),
+        steps: Vec::new(),
+    };
+    effect(s, card).and_then(CardEffect::script).unwrap_or(&BLANK)
 }
 
 /// Whether the player can play this Trainer now. Reads only what the player can see.
@@ -177,12 +183,19 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
     if !me.hand.contains(&card) {
         return Err(Reason::NotInHand);
     }
-    if !s.card(card).is_some_and(|c| c.kind == Kind::Trainer) {
+    let Some(data) = s.card(card).filter(|c| c.kind == Kind::Trainer) else {
         return Err(Reason::NotATrainer);
+    };
+    if data.is_stadium() {
+        return check_stadium(s, player, data);
     }
-    let effect = effect(s, card).ok_or(Reason::CardUnsupported)?;
-    let script = effect.script().ok_or(Reason::CardUnsupported)?;
-    if let CardEffect::Supporter(_) = effect {
+    if data.is_tool() {
+        if tool_targets(s, player).is_empty() {
+            return Err(Reason::NoRoomForTool);
+        }
+        return Ok(());
+    }
+    if data.is_supporter() {
         // Global turn 1 is the first player's first turn.
         if s.state.turn == 1 {
             return Err(Reason::FirstTurnGoingFirst);
@@ -191,7 +204,42 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
             return Err(Reason::SupporterAlreadyPlayed);
         }
     }
-    check_script(s, player, card, script)
+    check_script(s, player, card, script(s, card))
+}
+
+/// A Stadium (none has an effect yet): one per turn, and not while a Stadium with the same
+/// name is in play.
+fn check_stadium(s: &Session, player: Player, card: &Card) -> Result<(), Reason> {
+    if stadium_played_this_turn(&s.state, s.cards, player) {
+        return Err(Reason::StadiumAlreadyPlayed);
+    }
+    if s.state
+        .stadium
+        .iter()
+        .any(|&id| s.card(id).is_some_and(|c| c.name == card.name))
+    {
+        return Err(Reason::SameStadiumInPlay);
+    }
+    Ok(())
+}
+
+/// The player's Pokémon in play (by bottom card) with room for another Tool (none has an
+/// effect yet), the Active first.
+fn tool_targets(s: &Session, player: Player) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .filter(|pk| {
+            let tools = pk
+                .attached
+                .iter()
+                .filter(|&&id| s.card(id).is_some_and(Card::is_tool))
+                .count();
+            tools < tool_limit(&s.state, pk.stack[0])
+        })
+        .map(|pk| pk.stack[0])
+        .collect()
 }
 
 /// The Ability of the player's Pokémon that `pokemon` is part of (its top card's), if it has
@@ -217,7 +265,7 @@ pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'stat
             ability: Some(ability),
             ..
         })) => Ok(ability),
-        _ => Err(Reason::CardUnsupported),
+        _ => Err(Reason::AbilityUnsupported),
     }
 }
 
@@ -366,7 +414,13 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
 
 /// The steps of a checked `PlayCard`.
 pub(super) fn play_steps(s: &Session, player: Player, card: Id) -> Vec<Step> {
-    let script = script(s, card).expect("checked");
+    if s.card(card).is_some_and(Card::is_stadium) {
+        return vec![Step::PlayStadium { player, card }];
+    }
+    if s.card(card).is_some_and(Card::is_tool) {
+        return vec![Step::PlayTool { player, card }];
+    }
+    let script = script(s, card);
     let mut steps = vec![Step::PlayTrainer { player, card }];
     steps.extend(
         script
@@ -410,6 +464,38 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 to: at(Zone::Pending),
             })?;
             Ok(None)
+        }
+        Step::PlayStadium { player, card } => {
+            let old = s.state.stadium.clone();
+            s.begin(ActionKind::PlayCard { player, card })?;
+            s.change(ChangeKind::Move {
+                cards: vec![card],
+                to: at(Zone::Stadium),
+            })?;
+            // The Stadium it replaces goes to its owner's discard pile.
+            if !old.is_empty() {
+                s.change(ChangeKind::Move {
+                    cards: old,
+                    to: at(Zone::Discard),
+                })?;
+            }
+            s.finish()?;
+            Ok(None)
+        }
+        Step::PlayTool { player, card } => {
+            let targets = tool_targets(s, player);
+            if let [onto] = targets[..] {
+                attach_tool(s, player, card, onto)?;
+                return Ok(None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::InPlay,
+                options: targets.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+            };
+            s.wait(step, Pause::Choice(choice))
         }
         Step::UseAbility { player, pokemon } => {
             s.begin(ActionKind::UseAbility { player, pokemon })?;
@@ -648,6 +734,16 @@ fn unsupported(effect: &Effect) -> &'static str {
 }
 
 /// A paused effect step, given the player's choice or the chance's outcome.
+/// A Tool played from the hand onto one of the player's Pokémon: one `playCard` action.
+fn attach_tool(s: &mut Session, player: Player, card: Id, onto: Id) -> Result<(), EngineError> {
+    s.begin(ActionKind::PlayCard { player, card })?;
+    s.change(ChangeKind::Move {
+        cards: vec![card],
+        to: at(Zone::Attached { on: onto }),
+    })?;
+    s.finish()
+}
+
 pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), EngineError> {
     let picks = match (&step, input) {
         (
@@ -674,6 +770,10 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         Step::Stage2Onto { onto, .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
             return evolve(s, card, onto);
+        }
+        Step::PlayTool { player, card } => {
+            let onto = card_pick(picks.into_iter().next().expect("min 1"));
+            return attach_tool(s, player, card, onto);
         }
         step => unreachable!("{step:?} doesn't wait for a choice"),
     };
