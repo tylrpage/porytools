@@ -299,10 +299,20 @@ fn a_confused_attack_on_heads_goes_ahead() {
 /// The session's record with these Special Conditions added to your Active in its last node
 /// (a stand-in for earlier attacks that did it), reopened there.
 fn with_conditions<'c>(cards: &'c Cards, s: &Session, conditions: &[ConditionKind]) -> Session<'c> {
-    let pokemon = active(s, 0);
+    let yours: Vec<_> = conditions.iter().map(|&c| (0, c)).collect();
+    with_conditions_on(cards, s, &yours)
+}
+
+/// As `with_conditions`, for each (player, condition) on that player's Active.
+fn with_conditions_on<'c>(
+    cards: &'c Cards,
+    s: &Session,
+    conditions: &[(Player, ConditionKind)],
+) -> Session<'c> {
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
-    for &add in conditions {
+    for &(player, add) in conditions {
+        let pokemon = active(s, player);
         record.nodes[last].action.changes.push(Change {
             kind: ChangeKind::Condition {
                 pokemon,
@@ -402,6 +412,87 @@ fn checkup_puts_1_damage_counter_for_poisoned_then_2_for_burned_then_flips_for_b
         "{:?}",
         s.pause()
     );
+    assert_checks(&s);
+}
+
+#[test]
+fn with_both_players_conditioned_the_player_whose_turn_just_ended_goes_first_within_each_condition() {
+    // Owner, 2026-11-29.
+    let cards = common::cards();
+    let s = your_turn_1(
+        &cards,
+        (&MAKUHITA_DECK, MAKUHITA_HAND),
+        (&MAKUHITA_DECK, MAKUHITA_HAND, 1),
+        FIGHTING,
+        FIGHTING,
+    );
+    let both = [
+        (0, ConditionKind::Poisoned),
+        (0, ConditionKind::Burned),
+        (1, ConditionKind::Poisoned),
+        (1, ConditionKind::Burned),
+    ];
+    let mut s = with_conditions_on(&cards, &s, &both);
+    let (yours, theirs) = (active(&s, 0), active(&s, 1));
+    let at = s.record().nodes.len();
+
+    s.submit(Command::EndTurn).unwrap();
+    s.call(Outcome::Coin(Coin::Heads)).unwrap();
+    s.call(Outcome::Coin(Coin::Tails)).unwrap();
+
+    let counters = |pokemon, count| ChangeKind::Counters { pokemon, count };
+    assert_eq!(s.record().nodes[at + 1].action.kind, ActionKind::Checkup);
+    assert_eq!(
+        changes(&s, at + 1),
+        [
+            counters(yours, 1),
+            counters(theirs, 1),
+            counters(yours, 2),
+            ChangeKind::CoinFlip { result: Coin::Heads },
+            removed(yours, ConditionKind::Burned),
+            counters(theirs, 2),
+            ChangeKind::CoinFlip { result: Coin::Tails },
+        ]
+    );
+    assert_checks(&s);
+}
+
+#[test]
+fn a_pokemon_paralyzed_on_its_owners_turn_recovers_at_the_checkup_after_their_next_turn() {
+    // Owner, 2026-11-29: it isn't Paralyzed "since the beginning of your last turn" at the
+    // Checkup right after the turn it was Paralyzed.
+    let cards = common::cards();
+    let mut s = makuhita_with(&cards, &[ConditionKind::Paralyzed]);
+    let makuhita = active(&s, 0);
+
+    // Your turn 1 ends: it stays Paralyzed through the opponent's turn.
+    s.submit(Command::EndTurn).unwrap();
+    s.call(Outcome::Cards(strs(&[FIGHTING]))).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(1));
+    assert_eq!(conditions(&s, 0).rotation, Some(ConditionKind::Paralyzed));
+
+    // And through your turn 2.
+    s.submit(Command::EndTurn).unwrap();
+    s.call(Outcome::Cards(strs(&[FIGHTING]))).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    assert_eq!(conditions(&s, 0).rotation, Some(ConditionKind::Paralyzed));
+    assert_eq!(
+        verdict(&s, &Command::Attack { attack: 0 }),
+        Some(Err(Reason::Paralyzed))
+    );
+    assert!(
+        !s.record()
+            .nodes
+            .iter()
+            .any(|n| n.action.kind == ActionKind::Checkup)
+    );
+
+    // It recovers at the Checkup after your turn 2.
+    let at = s.record().nodes.len();
+    s.submit(Command::EndTurn).unwrap();
+    assert_eq!(s.record().nodes[at + 1].action.kind, ActionKind::Checkup);
+    assert_eq!(changes(&s, at + 1), [removed(makuhita, ConditionKind::Paralyzed)]);
+    assert_eq!(conditions(&s, 0), Conditions::default());
     assert_checks(&s);
 }
 

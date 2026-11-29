@@ -202,13 +202,15 @@ worked out from the history like the setup:
   only a yes counts toward the player's limits (owner, 2026-11-28). The only trigger so far
   is "when you play this Pokémon from your hand onto your Bench": a `playBasic`'s move of it
   to the Bench. An effect that puts it onto the Bench (Precious Trolley) and placing it in
-  the setup never fire it.
+  the setup never fire it: Last-Ditch Catch needs Meowth ex played from the hand onto the
+  Bench, and Trolley puts it straight onto the Bench (owner, 2026-11-29).
 - **Pokémon Checkup** (M4 14): after every `endTurn` (yours, the opponent's, the passive
   opponent's), before the next `startTurn`. The Special Conditions block, in the rulebook's
   order: Poisoned (1 damage counter), Burned (2 damage counters, then a coin flip: heads, it
   recovers), Asleep (a flip: heads, it wakes up), Paralyzed (it recovers at the Checkup after
-  its owner's next turn, the `paralysis_ends` query). Within each condition, the Active of
-  the player whose turn just ended goes first. Damage counters are `counters` changes (no
+  its owner's next turn, the `paralysis_ends` query: a Pokémon Paralyzed during its owner's
+  own turn stays Paralyzed until the Checkup after their next turn). Within each condition,
+  the Active of the player whose turn just ended goes first (both owner, 2026-11-29). Damage counters are `counters` changes (no
   Weakness or Resistance); each flip is a chance, rolled or called, written as a `coinFlip`
   and, on heads, a `condition` removal. All of it is one `checkup` action, written only when
   the block does something (a Confused Active alone writes none, like Live's log). No
@@ -368,7 +370,8 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   Special Conditions; it isn't the turn's retreat), and `switch_in_opponents_benched()`
   (M4 08, Boss's Orders: the same on the opponent's side, an `OpponentsBenched` choice for
   the player; `WouldHaveNoEffect` when the opponent has no Benched Pokémon, so never legal
-  against the passive opponent). M4 07 adds `shuffle_hand_into_deck()`
+  against the passive opponent; it is still listed in `legal_commands` with that verdict.
+  Owner, 2026-11-29). M4 07 adds `shuffle_hand_into_deck()`
   (`toDeck` of the hand, without the pending card, then `shuffle`; with an empty hand just
   the `shuffle`) and `draw(n)` (a chance, rolled or called; as many as the deck has, if
   fewer), with `.instead(m, condition)` for "draw m cards instead" when the condition holds
@@ -395,8 +398,9 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   `shuffle_this_pokemon_into_deck()` ("shuffle this Pokémon and all attached cards into your
   deck": one `toDeck` of its whole stack and attached cards, then `shuffle`; it leaves
   play, and a new Active is promoted if it was the Active). Dudunsparce's Run Away Draw
-  can't be used with an empty deck (`WouldHaveNoEffect`, the card rule applied to Abilities;
-  provisional, for the owner to confirm).
+  can't be used with an empty deck (`WouldHaveNoEffect`, the card rule applied to Abilities),
+  and the Active can use it with an empty Bench: its player then has no Pokémon in play and
+  loses (owner, 2026-11-29).
   M4 13 adds **attack effects**: a Pokémon's card file gives each attack with text by its
   printed name, `attack "Poison Jab": script` (after its `ability:`, if it has one; a test
   checks the name is one of the card's attacks). The engine places the attack's damage
@@ -424,7 +428,10 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   has fewer) and the `Search` choice's options are the cards themselves (`Pick::Card`, in
   pile order; no choice when every match must be taken); one `move` into the hand, no
   `lookAtDeck`. It would do nothing (`WouldHaveNoEffect`) when no card in the pile passes
-  the filter. Only into the hand so far.
+  the filter. Only into the hand so far. Night Stretcher must take a card when one is
+  eligible, takes it with no choice when there's only one, can't be played without a
+  Pokémon or Basic Energy in the pile, and any Pokémon counts, Pokémon ex included (owner,
+  2026-11-29; the card file stays a draft until reviewed on the test board).
 - A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy
   Poffin with 4 Benched Pokémon offers 1.
 - A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice
@@ -474,8 +481,8 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   with no text, else the template's; only printed flat damage (or none) for now, otherwise
   `AttackUnsupported`. `cards::energy_provided(card)` is the type a Basic Energy provides
   (Special Energy provides nothing yet).
-- Templates so far (approved by the owner before they count as verified): **Special
-  Condition**, an attack whose whole text is "Your opponent's Active Pokémon is now Asleep."
+- Templates so far (each approved by the owner before it counts as verified): **Special
+  Condition** (approved, owner, 2026-11-29), an attack whose whole text is "Your opponent's Active Pokémon is now Asleep."
   (or Burned, Confused, Paralyzed, Poisoned). It matches 77 attacks in `cards.json` (none
   Paralyzed); near misses such as "… is now Burned and Confused." or "… is now Poisoned.
   During Pokémon Checkup, …" don't match and stay unsupported until a card file covers them.
