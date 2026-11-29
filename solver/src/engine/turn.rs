@@ -9,7 +9,9 @@
 //! opened at any node of a turn goes on from there.
 
 use crate::card_data::{Attack, Card, Damage, Kind};
-use crate::cards::{self, CardEffect, Script};
+use std::borrow::Cow;
+
+use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Zone};
 use crate::game::queries::{
     bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, paralysis_ends,
@@ -208,7 +210,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             // Then the attack's text, inside the same action.
             s.queue.push_front(Step::Finish);
             let script = attack_script(s, player, attack);
-            for effect in script.into_iter().flat_map(|sc| sc.steps.iter()).rev() {
+            for effect in script.iter().flat_map(|sc| sc.steps.iter()).rev() {
                 s.queue.push_front(Step::Effect {
                     player,
                     effect: effect.clone(),
@@ -349,29 +351,10 @@ fn attack_damage(s: &Session, player: Player, base: u32) -> u32 {
     damage
 }
 
-/// Whether the engine can run the attack: printed flat damage (or none) and either no text
-/// or an effect in its card file.
-fn is_supported(s: &Session, player: Player, position: u8, attack: &Attack) -> bool {
-    match attack.damage {
-        Some(Damage::Flat(_)) => attack.text.is_empty() || attack_script(s, player, position).is_some(),
-        None => attack_script(s, player, position).is_some(),
-        Some(_) => false,
-    }
-}
-
-/// The effect of the Active's attack at `position`, from its top card's card file, by the
-/// attack's name.
-fn attack_script(s: &Session, player: Player, position: u8) -> Option<&'static Script> {
-    let card = active_card(s, player)?;
-    let name = &card.attacks.get(position as usize)?.name;
-    match &cards::of(&card.id)?.effect {
-        CardEffect::Pokemon(pokemon) => pokemon
-            .attacks
-            .iter()
-            .find(|(attack, _)| attack == name)
-            .map(|(_, script)| script),
-        _ => None,
-    }
+/// The effect of the Active's attack at `position`, if the engine can run it
+/// (`cards::attack_script`: a card file's, vanilla, or a template's).
+fn attack_script(s: &Session, player: Player, position: u8) -> Option<Cow<'static, Script>> {
+    cards::attack_script(active_card(s, player)?, position as usize)
 }
 
 /// Whether the Active's attached Energy pays the cost: each typed symbol needs an Energy of
@@ -385,8 +368,7 @@ fn cost_met(s: &Session, player: Player, cost: &[String]) -> bool {
         .attached
         .iter()
         .filter_map(|&id| s.card(id))
-        .filter(|c| c.kind == Kind::Energy && c.basic)
-        .filter_map(|c| c.provides.as_deref())
+        .filter_map(cards::energy_provided)
         .collect();
     let mut colorless = 0;
     for symbol in cost {
@@ -510,7 +492,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
                 return Err(Reason::FirstTurnGoingFirst);
             }
             stopped_by_condition(s, player)?;
-            if !is_supported(s, player, attack, a) {
+            if attack_script(s, player, attack).is_none() {
                 return Err(Reason::AttackUnsupported);
             }
             if !cost_met(s, player, &a.cost) {
@@ -669,7 +651,7 @@ fn retreat_energy(s: &Session, player: Player) -> Vec<Id> {
     pk.attached
         .iter()
         .copied()
-        .filter(|&id| s.card(id).is_some_and(|c| c.kind == Kind::Energy && c.basic))
+        .filter(|&id| s.card(id).and_then(cards::energy_provided).is_some())
         .collect()
 }
 

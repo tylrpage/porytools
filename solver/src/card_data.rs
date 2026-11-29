@@ -269,6 +269,11 @@ impl Cards {
             .unwrap_or_default()
     }
 
+    /// Every card, one per distinct game text.
+    pub fn iter(&self) -> impl Iterator<Item = &Card> {
+        self.cards.iter()
+    }
+
     pub fn of_print(&self, print: &str) -> Option<&Card> {
         self.by_print.get(print).map(|&i| &self.cards[i])
     }

@@ -75,6 +75,7 @@ macro_rules! card {
 }
 
 pub mod dsl;
+mod generated;
 #[cfg(test)]
 pub(crate) mod testing;
 
@@ -88,7 +89,10 @@ mod set_30c;
 mod ssp;
 mod tef;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+
+use crate::card_data::{Card, Damage, Kind};
 use std::sync::OnceLock;
 
 pub use dsl::{Ability, Script};
@@ -129,6 +133,15 @@ pub enum Review {
     Draft,
 }
 
+/// Whether porytools models the card's effect (support), and if so whether that's been
+/// checked (review): `docs/engine.md`, "Status: support and review".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    Supported(Review),
+    /// Treated as blank (`docs/engine.md`, "Unsupported cards").
+    Unsupported,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum CardEffect {
     /// An Item: played from the hand, its script runs, then it goes to the discard pile.
@@ -165,6 +178,64 @@ pub fn of(print: &str) -> Option<&'static CardDef> {
         .get(print)
 }
 
+/// The effect of the attack at `position` on this card, if the engine can run it: its card
+/// file's script for that attack (by name), else none for an attack with no text (vanilla),
+/// else the template its text matches exactly. Only printed flat damage (or none) for now.
+pub fn attack_script(card: &Card, position: usize) -> Option<Cow<'static, Script>> {
+    let attack = card.attacks.get(position)?;
+    if !matches!(attack.damage, None | Some(Damage::Flat(_))) {
+        return None;
+    }
+    let file = match of(&card.id).map(|def| &def.effect) {
+        Some(CardEffect::Pokemon(pokemon)) => pokemon
+            .attacks
+            .iter()
+            .find(|(name, _)| *name == attack.name)
+            .map(|(_, script)| script),
+        _ => None,
+    };
+    if let Some(script) = file {
+        return Some(Cow::Borrowed(script));
+    }
+    if attack.text.is_empty() {
+        return Some(Cow::Owned(Script::default()));
+    }
+    generated::attack_template(&attack.text).map(Cow::Owned)
+}
+
+/// The type of Energy the card provides when attached: a Basic Energy provides one of its
+/// type. Special Energy provides nothing yet.
+pub fn energy_provided(card: &Card) -> Option<&str> {
+    match card.kind {
+        Kind::Energy if card.basic => card.provides.as_deref(),
+        _ => None,
+    }
+}
+
+/// The card's support and review status. A card is supported when every part of it has an
+/// effect: a Pokémon's Ability and each of its attacks, a Trainer's card file, a Basic
+/// Energy's type. Its review is its card file's, if it has one; what's worked out from
+/// `cards.json` alone (vanilla, Basic Energy, an approved template) is verified.
+pub fn status(card: &Card) -> Status {
+    let file = of(&card.id);
+    let supported = match card.kind {
+        Kind::Pokemon => {
+            let ability = matches!(
+                file.map(|def| &def.effect),
+                Some(CardEffect::Pokemon(PokemonEffect { ability: Some(_), .. }))
+            );
+            (card.abilities.is_empty() || ability)
+                && (0..card.attacks.len()).all(|i| attack_script(card, i).is_some())
+        }
+        Kind::Trainer => file.is_some_and(|def| def.effect.script().is_some()),
+        Kind::Energy => energy_provided(card).is_some(),
+    };
+    if !supported {
+        return Status::Unsupported;
+    }
+    Status::Supported(file.map_or(Review::Verified, |def| def.review))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,6 +263,30 @@ mod tests {
                 }
             }
         }
+    }
+
+    fn status_of(print: &str) -> Status {
+        status(testing::cards().of_print(print).unwrap())
+    }
+
+    #[test]
+    fn a_card_file_wins_over_the_template() {
+        // Gligar (PFL-49), Poison Jab: "Your opponent's Active Pokémon is now Poisoned." The
+        // template alone would make it verified; its card file is a draft.
+        assert_eq!(status_of("PFL-49"), Status::Supported(Review::Draft));
+    }
+
+    #[test]
+    fn a_card_is_supported_only_when_every_part_has_an_effect() {
+        // Dudunsparce (PRE-80): Run Away Draw in its card file, Land Crush 90 vanilla.
+        assert_eq!(status_of("PRE-80"), Status::Supported(Review::Draft));
+        // Mr. Mime (TEF-63): Eerie Wave in its card file, Look-Alike Show not.
+        assert_eq!(status_of("TEF-63"), Status::Unsupported);
+        // Meowth ex (POR-62): Last-Ditch Catch in its card file, Tuck Tail not.
+        assert_eq!(status_of("POR-62"), Status::Unsupported);
+        // Ultra Ball (30C-128) has a card file; Gravity Mountain (SSP-177) doesn't.
+        assert_eq!(status_of("30C-128"), Status::Supported(Review::Draft));
+        assert_eq!(status_of("SSP-177"), Status::Unsupported);
     }
 
     #[test]

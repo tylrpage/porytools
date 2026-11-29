@@ -425,8 +425,19 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   its choices and changes asserted.
 
 - **Vanilla** cards (no text beyond cost and damage; 1,009 of the 2,827 attacks in
-  `cards.json`) and text that exactly matches an approved **template** get no hand-written
-  file: a generator writes them from `cards.json`.
+  `cards.json`), Basic Energy, and attack text that exactly matches an approved **template**
+  get no hand-written file: their effect is worked out from the card's data as the engine
+  is given it (M4 15, `solver/src/cards/generated.rs`), so no card data is built into the
+  WASM. `cards::attack_script(card, position)` is the one rule for which attacks the engine
+  can run: the card file's script for that attack (by name) wins, else none for an attack
+  with no text, else the template's; only printed flat damage (or none) for now, otherwise
+  `AttackUnsupported`. `cards::energy_provided(card)` is the type a Basic Energy provides
+  (Special Energy provides nothing yet).
+- Templates so far (approved by the owner before they count as verified): **Special
+  Condition**, an attack whose whole text is "Your opponent's Active Pokémon is now Asleep."
+  (or Burned, Confused, Paralyzed, Poisoned). It matches 77 attacks in `cards.json` (none
+  Paralyzed); near misses such as "… is now Burned and Confused." or "… is now Poisoned.
+  During Pokémon Checkup, …" don't match and stay unsupported until a card file covers them.
 - The rest are written by Claude, with tests, as drafts.
 - Card text comes from `cards.json`. Errata and rulings the owner gives become a test plus
   a comment in the card's file.
@@ -443,7 +454,14 @@ shares. The same order sorts card options in the UI (guess options, card pickers
 
 ### Status: support and review
 
-Two separate things:
+Two separate things, together `cards::status(card)` (M4 15): `Supported(Verified | Draft)`
+or `Unsupported`. A card is supported when every part of it has an effect: a Pokémon's
+Ability (from its card file) and each of its attacks (`cards::attack_script`), a Trainer's
+card file, a Basic Energy's type. Its review is its card file's if it has one (a card file
+wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Eerie Wave in
+its card file but not Look-Alike Show, is unsupported as a card while Eerie Wave works.
+In `cards.json` today: 307 vanilla Pokémon, 27 Pokémon by the template, and the 8 Basic
+Energy are supported and verified with no card file.
 - **Support** (shown to users): *supported*, or *unsupported* (treated as blank, marked on
   the board, in the log and in results).
 - **Review** (shown to users, lightly): *verified* (vanilla, an approved template, or

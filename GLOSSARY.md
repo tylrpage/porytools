@@ -219,6 +219,13 @@ without a card file; any other attack needs its effect in the Pokémon's card fi
 engine rejects it (`AttackUnsupported`).
 _Avoid_: plain, simple (for these)
 
+**Template**:
+A card text, word for word, whose effect porytools knows, so every card printing exactly
+that text is supported and verified with no card file of its own (Special Condition:
+"Your opponent's Active Pokémon is now Poisoned."). The owner approves each template; near
+misses ("… is now Burned and Confused.") don't match.
+_Avoid_: pattern, rule (for these)
+
 **Card file**:
 One Rust file per card under `solver/src/cards/<set>/`, keyed by the card's display print:
 its effect in the `card!` DSL, any one-off hook, and its tests.
