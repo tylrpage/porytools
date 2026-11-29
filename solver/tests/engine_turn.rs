@@ -6,7 +6,7 @@
 mod common;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{ChanceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session};
+use porytools_solver::engine::{ChanceKind, Command, EngineError, Opponent, Outcome, Pause, Pick, Reason, Session};
 use porytools_solver::game::action::{ActionKind, ChangeKind, Coin, EndReason};
 use porytools_solver::game::queries::energy_attached_this_turn;
 use porytools_solver::game::record::Contents;
@@ -469,6 +469,31 @@ fn actions_recorded_after_a_checkup_still_start_the_next_turn() {
             ActionKind::StartTurn { player: 1 },
             ActionKind::EndTurn { player: 1 },
         ]
+    );
+}
+
+/// Draws from a deck with known top or bottom cards come in M7 ("Known deck top and bottom in
+/// analysis"); until then the session stops as unsupported instead of writing a wrong draw.
+#[test]
+fn a_draw_from_a_deck_with_a_known_top_card_stops_as_unsupported_for_now() {
+    let cards = common::cards();
+    let mut s = your_turn_1_going_second(&cards, &HAND, LUNATONE);
+    let card = in_hand(&s, ULTRA_BALL)[0];
+    let mut record = s.record().clone();
+    let last = record.nodes.len() - 1;
+    record.nodes[last].action.changes.push(game::Change {
+        kind: ChangeKind::ToDeck {
+            cards: vec![card],
+            pos: game::action::DeckPos::Top,
+        },
+        note: Default::default(),
+    });
+    s = Session::at(&cards, record, Some(last), Some(1), 1).unwrap();
+    s.submit(Command::EndTurn).unwrap();
+    assert!(
+        matches!(s.pause(), Pause::Stopped(EngineError::Unsupported(_))),
+        "{:?}",
+        s.pause()
     );
 }
 

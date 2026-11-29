@@ -311,7 +311,9 @@ Play on from any point of a record with only legal commands.
   Codebreaking, a look that puts cards back) are drawn first. Needs the fold to draw known
   bottom cards once the pool is empty, and the importer to record bottoms and tops as such
   again (Special Red Card goes to the pool for now, M3.5). A shuffle makes the order
-  unknown again
+  unknown again. The engine's draw (`Step::Cards` in `engine/setup.rs`) stops as unsupported
+  on a deck with known top cards, or a pool smaller than the draw, until this lands (M4
+  review, 2026-11-29)
 
 ## Card coverage (continuous, from M4) ☐
 - ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships

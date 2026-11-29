@@ -211,6 +211,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Cards { player, count, to } => {
             let deck = &s.state.players[player as usize].deck;
+            // M7 ("Known deck top and bottom in analysis"): draw the known top cards first,
+            // then a chance over the pool for the rest. A pool-only chance would write a draw
+            // the fold rejects, or roll from an empty pool.
+            if !deck.top.is_empty() || deck.count < count {
+                return Err(EngineError::Unsupported(
+                    "a draw from a deck with known top or bottom cards",
+                ));
+            }
             match &deck.contents {
                 Some(pool) => {
                     let chance = Chance {
