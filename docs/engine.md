@@ -196,7 +196,8 @@ worked out from the history like the setup:
   session, as declined mulligan draws are), and less any that can't be used now (its limits
   and the card rule on effects that would do nothing). A player with 2 or more waiting
   chooses which resolves first (a `TriggerOrder` choice, asked again while 2 or more are
-  left); the turn player's resolve before the opponent's. One with "you may use this
+  left); the turn player's resolve before the opponent's (kept as built, owner, 2026-11-29;
+  Live orders them itself, `docs/live-differences.md`). One with "you may use this
   Ability" asks a `May` choice (the Pokémon as the one option; picking nothing declines);
   a yes, or a trigger with no "may", writes one `useAbility` with its script's changes, so
   only a yes counts toward the player's limits (owner, 2026-11-28). The only trigger so far
@@ -404,13 +405,19 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   M4 13 adds **attack effects**: a Pokémon's card file gives each attack with text by its
   printed name, `attack "Poison Jab": script` (after its `ability:`, if it has one; a test
   checks the name is one of the card's attacks). The engine places the attack's damage
-  first, then runs the script's steps in the `attack` action; an attack's script has no
+  first, then runs the script's steps in the `attack` action (coin flips: owner,
+  2026-11-29, below); an attack's script has no
   costs or "would do nothing" check (an attack is legal whatever its effect does). Copied
   attacks and damage modifiers will use the same script, looked up by card and name. Steps:
   `opponents_active_is_now(Poisoned)` (or `Burned`, `Asleep`, `Confused`, `Paralyzed`: one
   `condition` change with `add`; the fold makes Asleep, Confused and Paralyzed replace each
   other, Poisoned and Burned stack), and `flip_a_coin().if_heads(step)` (a `CoinFlip`
   chance, rolled or called; one `coinFlip` change, then the step on heads).
+  **Coin flips in an attack** (owner, 2026-11-29): a flip that changes the attack's damage
+  ("If heads, this attack does 30 more damage", "If tails, this attack does nothing") comes
+  before the damage; a flip for a side effect ("If heads, … is now Paralyzed") stays after
+  it, as Zeraora's Shocking Knuckle does. Confusion's flip comes before the attack. The
+  rule for when non-flat damage is built; only side-effect flips exist so far.
   M4 11 adds triggered Abilities: `.when_played_from_hand_to_bench()` on an `Ability`
   (Meowth ex: "when you play this Pokémon from your hand onto your Bench"), `.may()` ("you
   may use this Ability"), and `.only_one_per_turn_named(part)` ("You can't use more than 1

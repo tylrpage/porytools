@@ -7,6 +7,6 @@ log fixture, a ruling).
 
 | Card / rule | PTCG Live | Official | Source |
 |---|---|---|---|
-| Simultaneous triggers | Fixed order: by board area, then a priority on each effect; triggers from moving, attaching or evolving go first. No player choice | The controlling player chooses the order | PTCG Live 1.44.0 |
+| Simultaneous triggers | Doesn't ask a player to order them; it orders them itself, by the card, then by seat: Player 1's before Player 2's, Active before Bench | A player chooses the order of their own; between players, the turn player's resolve first (owner, 2026-11-29) | PTCG Live 1.44.0 |
 | Checkup order | Fixed: Special Conditions, then Stadium effects, then Abilities. No player choice | The player whose turn is next orders the Checkup effects around the Special Conditions block | PTCG Live 1.44.0; rulebook 2026 p. 15 |
 | Dragapult ex, Phantom Dive (log text) | The log names the wrong player's Pokémon as the target of the damage counters | Counters go on the opponent's Benched Pokémon | Owner's game, `docs/game-format.md` example 3 |
