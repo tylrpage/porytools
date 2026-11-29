@@ -169,3 +169,8 @@ with the reason.
   shortcut (muted) if there is one** (`replay/ScrubButton.tsx`). Icons alone don't say
   what they do, and the tip teaches the shortcuts. Hover only on mouse screens, since a
   tap would leave it stuck open; screen readers get `aria-label` and `aria-keyshortcuts`.
+- **A page loads only what it shows** (owner, 2026-11-29). The replay viewer doesn't load
+  card support (`card-support.json`) until Explore or the solver needs it, and the image
+  prefetch fetches the pokemontcg.io backup only after the TCGdex image fails. Users don't
+  download what they won't see, and a missing extra file never breaks a page that doesn't
+  need it.
