@@ -1,5 +1,7 @@
 // Zeraora (TEF-57), Shocking Knuckle {C}, 20: "Flip a coin. If heads, your opponent's Active
 // Pokémon is now Paralyzed." Its other attack, Strong Volt, isn't supported yet.
+// Kept as a test of the Paralyzed attack (owner, 2026-11-29): the card stays unsupported
+// until Strong Volt can be built.
 
 card! {
     name: "Zeraora",

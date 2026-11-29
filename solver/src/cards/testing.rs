@@ -224,6 +224,21 @@ pub fn with_conditions(s: &Session, pokemon: Id, conditions: &[ConditionKind]) -
     with_changes(s, changes)
 }
 
+/// The session's record with these cards of your hand moved to your discard pile, in this
+/// order, in its last node (a stand-in for whatever discarded them), reopened there.
+pub fn with_in_discard(s: &Session, cards: &[Id]) -> Session<'static> {
+    with_changes(
+        s,
+        vec![ChangeKind::Move {
+            cards: cards.to_vec(),
+            to: Loc {
+                zone: Zone::Discard,
+                player: None,
+            },
+        }],
+    )
+}
+
 fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;

@@ -1,5 +1,7 @@
 // Mr. Mime (TEF-63), Eerie Wave {P}, 20: "Your opponent's Active Pokémon is now Confused."
 // Its other attack, Look-Alike Show, isn't supported yet.
+// Kept as a test of the Confused attack (owner, 2026-11-29): the card stays unsupported
+// until Look-Alike Show can be built.
 
 card! {
     name: "Mr. Mime",

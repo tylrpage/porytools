@@ -1,5 +1,8 @@
 // Night Stretcher (ASC-196): "Put a Pokémon or a Basic Energy card from your discard pile into
 // your hand."
+// Owner, 2026-11-29: it must take a card when one is eligible, takes it with no choice when
+// there's only one, can't be played without a Pokémon or Basic Energy in the discard pile,
+// and any Pokémon counts (Pokémon ex too).
 
 card! {
     name: "Night Stretcher",
@@ -50,11 +53,9 @@ mod tests {
         MIST,
     ];
 
-    /// Your turn 1 with `discarded` (2 cards from your hand) in your discard pile, put there
-    /// by Ultra Ball (which finds nothing), so the pile also holds that Ultra Ball.
-    fn with_discarded(discarded: [&str; 2]) -> (Session<'static>, Vec<Id>) {
-        let mut s = your_turn_1(deck(), &HAND, 0, &PRIZES, FIGHTING);
-        let ball = in_hand(&s, ULTRA_BALL)[0];
+    /// Your turn 1 with these cards of your hand in your discard pile, in this order.
+    fn with_discarded(discarded: &[&str]) -> (Session<'static>, Vec<Id>) {
+        let s = your_turn_1(deck(), &HAND, 0, &PRIZES, FIGHTING);
         let mut cards: Vec<Id> = Vec::new();
         for print in discarded {
             let card = in_hand(&s, print)
@@ -63,11 +64,9 @@ mod tests {
                 .unwrap();
             cards.push(card);
         }
-        s.submit(Command::PlayCard { card: ball }).unwrap();
-        s.answer(&[Pick::Card(cards[0]), Pick::Card(cards[1])]).unwrap();
-        s.answer(&[]).unwrap();
+        let s = with_in_discard(&s, &cards);
         assert_eq!(s.pause(), &Pause::Commands(0));
-        assert_eq!(s.state().players[0].discard, vec![cards[0], cards[1], ball]);
+        assert_eq!(s.state().players[0].discard, cards);
         (s, cards)
     }
 
@@ -84,8 +83,8 @@ mod tests {
 
     #[test]
     fn puts_the_chosen_pokemon_or_basic_energy_from_the_discard_pile_into_the_hand() {
-        let (mut s, discarded) = with_discarded([MEGA_LUCARIO_EX, FIGHTING]);
-        let [lucario, energy] = discarded[..] else {
+        let (mut s, discarded) = with_discarded(&[MEGA_LUCARIO_EX, FIGHTING, ULTRA_BALL]);
+        let [lucario, energy, ball] = discarded[..] else {
             unreachable!()
         };
         let stretcher = in_hand(&s, NIGHT_STRETCHER)[0];
@@ -123,14 +122,13 @@ mod tests {
             ]
         );
         assert_eq!(in_hand(&s, MEGA_LUCARIO_EX), vec![lucario]);
-        let ball = s.state().players[0].discard[1];
         assert_eq!(s.state().players[0].discard, vec![energy, ball, stretcher]);
         assert_checks(&s);
     }
 
     #[test]
     fn with_one_card_it_can_take_that_card_goes_into_the_hand_with_no_choice() {
-        let (mut s, discarded) = with_discarded([FIGHTING, MIST]);
+        let (mut s, discarded) = with_discarded(&[FIGHTING, MIST, ULTRA_BALL]);
         let stretcher = in_hand(&s, NIGHT_STRETCHER)[0];
         s.submit(Command::PlayCard { card: stretcher }).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
@@ -147,7 +145,7 @@ mod tests {
 
     #[test]
     fn with_only_trainers_and_special_energy_in_the_discard_pile_it_cannot_be_played() {
-        let (s, _) = with_discarded([MIST, MIST]);
+        let (s, _) = with_discarded(&[MIST, MIST, ULTRA_BALL]);
         cannot_be_played(s);
     }
 

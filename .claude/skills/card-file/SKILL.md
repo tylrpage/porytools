@@ -37,13 +37,20 @@ for name in sorted(copies, key=lambda k: -copies[k])[:40]:
 EOF
 ```
 
-(Run it from the repo root.) Take the highest name with a print that isn't `{"review": …}` (supported). Skip, and say so
-in your report, a card whose parts need a rules layer the engine hasn't built: damage other
-than a flat number ("200+", "30×"), Knock Outs and prizes (M6), damage modifiers, Special
-Energy, Tool or Stadium effects. A partial card file is fine when only one part is blocked
-(Mr. Mime TEF-63 gives Eerie Wave, not Look-Alike Show), but prefer a card the file makes
-fully supported. Each name has one card per distinct game text; the card file is keyed by
-that card's `id` (its **display print**), which is what `card-status.json` lists.
+(Run it from the repo root.) Take the highest name with a print that isn't `{"review": …}` (supported). A partly
+supported card (e.g. Meowth ex POR-62, `{"unsupported": ["Tuck Tail"]}`) shows as
+unsupported there; that's expected.
+
+**No partial card files** (owner, 2026-11-29: "There is no point in writing the card file if
+it can't be fully supported"). Skip, and say so in your report, any card whose file can't
+make it fully supported (every Ability and every attack with text has an effect), and take
+the next one. That rules out a card with any part that needs a rules layer the engine hasn't
+built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M6), damage
+modifiers, Special Energy, Tool or Stadium effects. The only exceptions are Zeraora (TEF-57)
+and Mr. Mime (TEF-63), kept as tests of the Paralyzed and Confused attacks; don't copy them
+as a pattern. (Meowth ex POR-62 is partial too; the owner hasn't ruled on it.) Each name has
+one card per distinct game text; the card file is keyed by that card's `id` (its **display
+print**), which is what `card-status.json` lists.
 
 ## 2. Does it need a file at all?
 
@@ -75,13 +82,13 @@ a guess.
   isn't the display print, the name differs, or an `attack "…"` isn't one of the card's.
 
 ```rust
-// Zeraora (TEF-57), Shocking Knuckle {C}, 20: "Flip a coin. If heads, your opponent's Active
-// Pokémon is now Paralyzed." Its other attack, Strong Volt, isn't supported yet.
+// Night Stretcher (ASC-196): "Put a Pokémon or a Basic Energy card from your discard pile into
+// your hand."
 card! {
-    name: "Zeraora",
-    print: "TEF-57",
+    name: "Night Stretcher",
+    print: "ASC-196",
     review: Draft,
-    attack "Shocking Knuckle": flip_a_coin().if_heads(opponents_active_is_now(Paralyzed)),
+    item: search(Discard, pokemon().or(basic_energy()), exactly(1), Hand),
 }
 
 #[cfg(test)]
@@ -90,7 +97,7 @@ mod tests { … }
 
 The header comment quotes the text it implements: `// Name (PRINT): "rules"` for a Trainer,
 `// Name (PRINT), Ability Name: "…"` or `, Attack {cost}, damage: "…"` for a Pokémon, plus a
-line naming any part left unsupported and any owner ruling (with its date).
+line for any owner ruling (with its date).
 
 **`review: Draft`, always.** Only the owner sets `Verified`, after checking it on the test
 board. Never change another file's review.
@@ -110,6 +117,7 @@ use this card only if you discard 2 other cards": `ConditionNotMet` when it can'
 |---|---|
 | `discard(Hand, n)` | discard n other cards (a choice; none when the hand holds exactly n) |
 | `search(Deck, filter, count, Hand \| Bench)`, `.reveal()` | search your deck for …, (reveal it,) put into hand / onto your Bench (Bench: at most the free spaces) |
+| `search(Discard, filter, exactly(n), Hand)` | put n … from your discard pile into your hand (Night Stretcher) |
 | `shuffle_deck()` | Then, shuffle your deck. |
 | `shuffle_hand_into_deck()` | shuffle your hand into your deck |
 | `draw(n)`, `.instead(m, prizes_remaining(k))` | draw n cards (… m instead if you have exactly k Prize cards left) |
@@ -121,10 +129,15 @@ use this card only if you discard 2 other cards": `ConditionNotMet` when it can'
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition |
 | `flip_a_coin().if_heads(step)` | Flip a coin. If heads, … |
 
-- Filters (every property must hold): `pokemon()`, `basic_pokemon()`, `supporter()`, then
-  `.without_rule_box()`, `.hp_at_most(n)` (printed HP).
-- Counts: `up_to(n)` ("a" / "up to n": min 0, a search may always find nothing, the deck
-  is hidden), `any_number()`.
+- Filters (every property must hold): `pokemon()`, `basic_pokemon()`, `supporter()`,
+  `basic_energy()`, then `.without_rule_box()`, `.hp_at_most(n)` (printed HP), and
+  `.or(filter)` ("a Pokémon or a Basic Energy card": either passes; one `.or` per filter, and
+  a property added after `.or` panics as ambiguous). The `Property` variants behind them
+  (`engine/effect.rs`): `Pokemon`, `Basic`, `HpAtMost(n)`, `NoRuleBox`, `Supporter`,
+  `BasicEnergy`. Build a `Filter` only with these words in `dsl.rs`, never by its fields.
+- Counts: `up_to(n)` ("a" / "up to n": min 0, a deck search may always find nothing, the
+  deck is hidden), `exactly(n)` (min n, for a public zone such as the discard pile: fewer
+  only when it has fewer), `any_number()`.
 - Abilities: `once_per_turn(script)` ("Once during your turn"; each Pokémon once, a newly
   evolved or played one is a new Pokémon). A bare script converts to an Ability with no
   limit. Triggered: `.when_played_from_hand_to_bench()`; `.may()` ("you may use this
@@ -135,7 +148,7 @@ Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal)
 Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Boss's Orders
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
-Fuecoco, Gligar, Exeggcute, Zeraora, Mr. Mime (attacks).
+Night Stretcher (`asc/`, discard pile search), Fuecoco, Gligar, Exeggcute (attacks).
 
 ## 6. Rules the card must follow (owner rulings, `docs/engine.md`)
 
@@ -153,7 +166,12 @@ Fuecoco, Gligar, Exeggcute, Zeraora, Mr. Mime (attacks).
 - The same card rule applies to Abilities (activated and triggered). An attack's script has
   no costs or "would do nothing" check: an attack is legal whatever its effect does.
 - Switching by an effect isn't the turn's retreat; an effect putting a Pokémon onto the
-  Bench never fires "when you play this Pokémon from your hand onto your Bench".
+  Bench (Precious Trolley) never fires "when you play this Pokémon from your hand onto your
+  Bench".
+- Coin flips in an attack (owner, 2026-11-29): a flip that changes the attack's damage ("If
+  heads, this attack does 30 more damage", "If tails, this attack does nothing") comes
+  before the damage; a flip for a side effect ("If heads, … is now Paralyzed") comes after
+  it, as Zeraora's does. Confusion's flip comes before the attack (the engine's).
 - Official rules and rulings win over PTCG Live; a difference goes in
   `docs/live-differences.md`. Errata and owner rulings each become a test plus a comment
   in the file.
@@ -164,8 +182,16 @@ Add the least that says the card's text, as plain data, named after the text, no
 (`draw(n)`, not `lillies_draw()`), so later cards reuse it:
 - A modifier of an existing step or filter (a new `Property`, a `Filter` method, a field on
   an `Effect` variant with a builder method that `panic!`s on the wrong step, like
-  `.reveal()`) before a new variant. Widening an existing step (a `search` from `Discard`)
-  is a new match arm, not a new step.
+  `.reveal()`) before a new variant. Widening an existing step is a new match arm, not a new
+  step. The `search` from `Discard` is the example: its arm in `exec` offers the matching
+  cards themselves (`Pick::Card`, in pile order) as a `ChoiceKind::Search` choice with min
+  from `exactly(n)` (the pile is public, so it must take what it can), skips the choice and
+  just moves them when every match must be taken, and writes one `move`, no `lookAtDeck`;
+  `does_nothing` is "no card in the pile passes". A deck search's options are prints
+  instead (`Pick::Print`), since deck cards have no instance yet.
+- `resume`'s search arm that answers the `Prizes` chance is for deck searches only
+  (`from: Zone::Deck`). When you widen `Search` to another zone, keep that arm narrow and
+  give the new zone its own arms.
 - A new `Effect` variant in `solver/src/engine/effect.rs` (or `Condition`, `Property`)
   needs, in that file: `does_nothing` (from public information only), `condition_met`
   (conditions for playing it), `can_pay` (if it can be a cost), the run in `exec` (write
@@ -202,6 +228,7 @@ outcomes):
   attached), `attack(&mut s, position)` → the attack's changes.
 - `in_hand(&s, print)`, `last_changes(&s)`, `opponents_active`, `opponents_conditions`.
 - Hand-written history: `with_action`, `with_damage`, `with_conditions`,
+  `with_in_discard(&s, &cards)` (cards of your hand into the discard pile),
   `after_taking_a_prize`, `as_you_saw_it(&s, filled)` (a player-view record with unknown
   prizes).
 - `assert_checks(&s)` at the end of every test that writes actions: the record folds with no
@@ -222,7 +249,8 @@ export PATH="$HOME/.cargo/bin:$PATH"
 cd solver && cargo fmt && cargo clippy --all-targets -- -D warnings && cargo test
 ```
 
-`cargo test` rewrites `web/public/data/card-status.json` (the site's support and review per
+`cargo test` takes a few minutes: run it with a long timeout (10 minutes) or in the
+background. It rewrites `web/public/data/card-status.json` (the site's support and review per
 print) and, if a Rust type with a TS export changed, `web/src/game/types/`; commit both.
 Run `npm run wasm` in `web/` if you'll use the site. Commit per `CLAUDE.md` and grep the
 diff for anything that mustn't be in a public repo.
@@ -236,5 +264,5 @@ diff for anything that mustn't be in a public repo.
 - [ ] Tests red first, expected values from text and rulings; "can't be played" cases
       (`ConditionNotMet`, `WouldHaveNoEffect`) from public information only
 - [ ] Any new word minimal, plain data, in `docs/engine.md`; any new query in the registry
-- [ ] `cargo test` green; `card-status.json` shows the card as `{"review":"draft"}` (or the
-      parts still unsupported); committed
+- [ ] The card ends fully supported: `cargo test` green and `card-status.json` shows it as
+      `{"review":"draft"}`; committed
