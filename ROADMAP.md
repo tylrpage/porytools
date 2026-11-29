@@ -271,6 +271,8 @@ Play on from any point of a record with only legal commands.
 - ☐ Rules layer 4: Knock Outs from Checkup, win and lose (prizes, no Pokémon, deck-out,
   Sudden Death); Special Conditions and Checkup are M4 tickets 13–14
 - ☐ Continuous and replacement effects in the DSL (Tools, Stadiums, prevention)
+- ☐ Special Energy: provides Energy by its card file, for attack costs and Retreat Costs
+  (M4 pays both with Basic Energy only; owner, 2026-11-29)
 - ☐ Explore both sides of a real record
 
 ## M7 — Solver ☐
