@@ -1,6 +1,7 @@
 //! The card data, read from the site's `cards.json` (`web/public/data/`), shared by the Live
-//! log importer and the engine. The site passes only the cards it needs (for an import, those
-//! whose names occur in the log or the decklist); tests read the whole file.
+//! log importer and the engine. The site passes only the cards it needs (`cardDataFor` in
+//! `web/src/game/solver.ts`: those in the decklist or named in the log, plus the Pokémon each
+//! evolves from, which Rare Candy needs); tests read the whole file.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};

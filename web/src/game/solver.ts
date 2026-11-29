@@ -1,6 +1,7 @@
 // The Rust solver core (../solver), compiled to WASM by `npm run wasm`. Records and
 // states cross as JSON; their types are generated from the Rust ones (./types, by ts-rs).
 import type { CardDb } from '../cards/db.ts'
+import type { Card } from '../cards/types.ts'
 import type { ImportJob, ImportReply } from './importWorker.ts'
 import init, * as wasm from './wasm/porytools_solver.js'
 import type { ImportInput } from './types/ImportInput'
@@ -36,10 +37,31 @@ function importCards(log: string, db: CardDb, input: ImportInput): string {
   const deck = JSON.stringify(input.decklist)
   if (lastCards?.db === db && lastCards.log === log && lastCards.deck === deck)
     return lastCards.json
-  const listed = new Set(input.decklist.map(([print]) => db.cardOfPrint(print)?.id))
-  const json = JSON.stringify(db.cards.filter((c) => listed.has(c.id) || log.includes(c.name)))
+  const json = JSON.stringify(cardDataFor(db, input.decklist, log))
   lastCards = { db, log, deck, json }
   return json
+}
+
+/** The card data the WASM gets for a decklist (and a log's text, for an import): every card
+ *  in the list or named in the text, plus the Pokémon each of them evolves from, all the way
+ *  down. The engine needs those: Rare Candy checks a Stage 2 against the Stage 1 between it
+ *  and the Basic, and a deck can run Rare Candy with no Stage 1. */
+export function cardDataFor(
+  db: CardDb,
+  decklist: readonly (readonly [string, number])[],
+  text: string,
+): Card[] {
+  const listed = new Set(decklist.map(([print]) => db.cardOfPrint(print)?.id))
+  const picked = new Set(db.cards.filter((c) => listed.has(c.id) || text.includes(c.name)))
+  const names = new Set([...picked].map((c) => c.name))
+  for (const card of picked) {
+    const from = card.kind === 'pokemon' ? card.evolvesFrom : undefined
+    if (from && !names.has(from)) {
+      names.add(from)
+      for (const c of db.cards) if (c.name === from) picked.add(c)
+    }
+  }
+  return db.cards.filter((c) => picked.has(c))
 }
 
 const solver: Solver = {

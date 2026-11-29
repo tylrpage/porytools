@@ -2,7 +2,7 @@
 // generated types. (The Rust tests cover the fold itself.) Files load through Vite imports,
 // since app code is type-checked without Node's types.
 import { describe, expect, it } from 'vitest'
-import { loadSolver, type GameRecord } from './solver'
+import { cardDataFor, loadSolver, type GameRecord } from './solver'
 import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
 import liveGame from '../../../solver/tests/fixtures/ptcgl-game.json?raw'
 import solverOpening from '../../../solver/tests/fixtures/solver-opening.json?raw'
@@ -100,5 +100,22 @@ describe('Live log import (WASM)', () => {
     })
     expect(settled.questions).toEqual([])
     expect(solver.check(settled.record)).toEqual([])
+  })
+})
+
+describe('card data for the WASM', () => {
+  it('brings the Stage 1 a Stage 2 evolves from, so Rare Candy works without it', () => {
+    const db = new CardDb(JSON.parse(cardsJson) as CardData)
+    // Abra, Alakazam and Rare Candy, no Kadabra.
+    const names = cardDataFor(
+      db,
+      [
+        ['MEG-54', 4],
+        ['MEG-56', 3],
+        ['MEG-125', 4],
+      ],
+      '',
+    ).map((c) => c.name)
+    expect(new Set(names)).toEqual(new Set(['Abra', 'Kadabra', 'Alakazam', 'Rare Candy']))
   })
 })
