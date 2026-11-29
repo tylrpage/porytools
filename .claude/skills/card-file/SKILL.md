@@ -46,9 +46,9 @@ it can't be fully supported"). Skip, and say so in your report, any card whose f
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
 built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M6), damage
-modifiers, Special Energy, Tool or Stadium effects. The only exceptions are Zeraora (TEF-57)
-and Mr. Mime (TEF-63), kept as tests of the Paralyzed and Confused attacks; don't copy them
-as a pattern. (Meowth ex POR-62 is partial too; the owner hasn't ruled on it.) Each name has
+modifiers, Special Energy, Tool or Stadium effects. The only exceptions are Zeraora (TEF-57),
+Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
+attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has
 one card per distinct game text; the card file is keyed by that card's `id` (its **display
 print**), which is what `card-status.json` lists.
 
@@ -161,7 +161,7 @@ Night Stretcher (`asc/`, discard pile search), Fuecoco, Gligar, Exeggcute (attac
   The check reads only public things (counts, the table), never the deck or prizes.
 - An empty deck is public: a card or Ability that searches, looks at or draws from the deck
   can't be used with 0 cards there (Ultra Ball, Poké Pad, Dudunsparce, Meowth ex;
-  provisional, owner 2026-11-28). Lillie's Determination does nothing only with no other
+  owner 2026-11-28, confirmed 2026-11-29). Lillie's Determination does nothing only with no other
   card in hand and an empty deck.
 - The same card rule applies to Abilities (activated and triggered). An attack's script has
   no costs or "would do nothing" check: an attack is legal whatever its effect does.

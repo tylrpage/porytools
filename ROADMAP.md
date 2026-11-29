@@ -241,7 +241,7 @@ coverage) and M6 (proper solver).
 - ☑ [07: Supporters with Lillie's Determination](docs/tickets/m4/07-supporters-lillies-determination.md) — blocked by 05. `supporter:` card files; one Supporter per turn (`SupporterAlreadyPlayed`, `supporter_played_this_turn`), none on the first player's turn 1 (`FirstTurnGoingFirst`); `shuffle_hand_into_deck()`, `draw(n).instead(m, prizes_remaining(6))` (a chance); Lillie's Determination as a draft card file
 - ☑ [08: Boss's Orders](docs/tickets/m4/08-boss-orders.md) — blocked by 07. `switch_in_opponents_benched()` (an `OpponentsBenched` choice, one `switch` on the opponent's side, their old Active's Special Conditions cleared); `WouldHaveNoEffect` with no opponent Bench, so never legal against the passive opponent; tested against a known opponent deck (`testing::against`); Boss's Orders as a draft card file
 - ☑ [09: Rare Candy](docs/tickets/m4/09-rare-candy.md) — blocked by 04, 05. `evolve_skipping_stage_1()`: an `InPlay` choice of Basic, an `Evolution` choice of Stage 2 (one per print), one `move` onto the stack in the `playCard`; the `Evolve` timing rules shared; `ConditionNotMet` on your first turn, on a Basic put into play this turn, or with no Stage 2 in hand for a Basic in play; Rare Candy as a draft card file
-- ☑ [10: Activated Abilities with Dudunsparce](docs/tickets/m4/10-abilities-dudunsparce.md) — blocked by 04, 05. `UseAbility` commands from `ability:` card files (`once_per_turn` → `AbilityAlreadyUsed`, `NoAbility`); `when(drew_any(), …)` and `shuffle_this_pokemon_into_deck()`; a missing Active is promoted (a `Promote` choice with 2+ Benched), no Pokémon left loses (`noPokemon`); `WouldHaveNoEffect` with an empty deck (provisional); `ability_uses_this_turn` now follows Rare Candy's `move` onto the stack; Dudunsparce as a draft card file
+- ☑ [10: Activated Abilities with Dudunsparce](docs/tickets/m4/10-abilities-dudunsparce.md) — blocked by 04, 05. `UseAbility` commands from `ability:` card files (`once_per_turn` → `AbilityAlreadyUsed`, `NoAbility`); `when(drew_any(), …)` and `shuffle_this_pokemon_into_deck()`; a missing Active is promoted (a `Promote` choice with 2+ Benched), no Pokémon left loses (`noPokemon`); `WouldHaveNoEffect` with an empty deck (owner, confirmed 2026-11-29); `ability_uses_this_turn` now follows Rare Candy's `move` onto the stack; Dudunsparce as a draft card file
 - ☑ [11: Triggered effects with Meowth ex](docs/tickets/m4/11-triggers-meowth-ex.md) — blocked by 05. `solver/src/engine/trigger.rs`: triggered Abilities waiting are worked out from the history (fired by the latest action, less those used or declined since) and resolve before the check ladder; `.when_played_from_hand_to_bench()` (a `playBasic`, never an effect or the setup), `.may()` (a `May` choice; only a yes writes `useAbility`), `.only_one_per_turn_named("Last-Ditch")` (`NamedAbilityUsed`); a `TriggerOrder` choice for several at once; `TriggeredAbility` for a `UseAbility` of one; Meowth ex and Precious Trolley (Poffin can't bench a 170 HP Meowth ex) as draft card files
 - ☑ [12: Weakness and Resistance](docs/tickets/m4/12-weakness-resistance.md) — blocked by 03. `attack_damage` in `turn.rs`: base damage, Weakness ×2 (the defender's top card against the attacker's types), Resistance −30, not below 0 (no `damage` change at 0); `solver/tests/engine_damage.rs`. Meditite (SCR-77, Beat) stood in for Gligar until ticket 13 gave Poison Jab its effect; both tests stay
 - ☑ [13: Special Conditions from attacks](docs/tickets/m4/13-special-conditions.md) — blocked by 04, 05. Attack effects in card files (`attack "Name": script`, damage first, then the script); `opponents_active_is_now(…)`, `flip_a_coin().if_heads(…)`; card files for Gligar, Fuecoco, Exeggcute, Zeraora, Mr. Mime; `Asleep` / `Paralyzed` rejections for attacking and retreating; Confused flips first (tails: 3 counters on itself, nothing else); `solver/tests/engine_conditions.rs`
@@ -273,6 +273,9 @@ Play on from any point of a record with only legal commands.
 - ☐ Rules layer 4: Knock Outs from Checkup, win and lose (prizes, no Pokémon, deck-out,
   Sudden Death); Special Conditions and Checkup are M4 tickets 13–14
 - ☐ Continuous and replacement effects in the DSL (Tools, Stadiums, prevention)
+- ☐ Non-flat attack damage ("200+", "30×", "150-"): the attack's text works out the base
+  damage; damage-changing coin flips come before the damage (owner, 2026-11-29). Important:
+  it blocks the most-played unsupported card (Mega Kangaskhan ex's Rapid-Fire Combo)
 - ☐ Special Energy: provides Energy by its card file, for attack costs and Retreat Costs
   (M4 pays both with Basic Energy only; owner, 2026-11-29)
 - ☐ Explore both sides of a real record
@@ -280,6 +283,10 @@ Play on from any point of a record with only legal commands.
 ## M7 — Solver ☐
 - ☐ **[owner + me]** UX session: "Odds from here" in the unified view (setup odds = a new
   record from the decklist)
+- ☐ **[owner + me]** `/grill-with-docs` first: draws from an unknown deck as chance. From a
+  player's view, a draw from a deck whose contents aren't known still deals unknown cards;
+  the solver needs it to be a chance over the unseen cards (`queries::unseen`, M4 18) to
+  play turns from a player's view. Then a ticket (M4 19 or M7's first) to build it
 - ☐ Solver in Web Workers (one per core)
 - ☐ Goal language v0: in play (at least N of a name or group; in play / Active / Bench, top
   card only), can attack (ignoring only the turn 1 rule), and/or, by your turn N, going
@@ -309,7 +316,12 @@ Play on from any point of a record with only legal commands.
 ## Card coverage (continuous, from M4) ☐
 - ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships
   only the order (no counts or shares); runs once a day (scheduled, with a fresh fetch of
-  the test decklists). Also orders card options in the UI (guess options, card pickers)
+  the test decklists). Also orders card options in the UI (guess options, card pickers).
+  Planned for M8 (with the real-deck suite, which reads the same test decklists). When it
+  lands, fold the existing orders into it (owner, 2026-11-29): the card-file skill's local
+  ranking script (`.claude/skills/card-file/SKILL.md`, step 1), and the card orders the UI
+  works out on its own today (check the import's guess and print options, card pickers,
+  and ties in the prize question's order, `web/src/replay/prizeOrder.ts`)
 - ☐ Cards in ranking order: vanilla and templates generated, the rest written as drafts with
   tests; owner reviews in batches
 - ☐ Every card supported (2,176 in `cards.json` today; the 50 test lists use 176 names)
@@ -324,6 +336,8 @@ lists are only a test set.
   changes, a performance budget per deck
 - ☐ Report which cards in the test decklists are unsupported, to steer card coverage
 - ☐ Refresh the test set on new sets (the daily fetch above)
+- ☐ Meta ranking build step (from "Card coverage"; owner, 2026-11-29), folding in the
+  existing card orders listed there
 
 ## M9 — Mid-game analysis ☐
 Analysis always runs on a state inside a full game record (from the start of the game), so

@@ -83,7 +83,7 @@ mod tests {
 
     #[test]
     fn with_an_empty_deck_it_cannot_be_played() {
-        // Owner ruling (2026-11-28, provisional): unlike a deck with no Pokémon left, an empty
+        // Owner ruling (2026-11-28, confirmed 2026-11-29): unlike a deck with no Pokémon left, an empty
         // deck is public. 14 cards: 7 in hand, 6 prizes and the draw for turn.
         let deck: Contents = vec![(MAKUHITA.into(), 1), (POKE_PAD.into(), 1), (FIGHTING.into(), 12)];
         let hand = [

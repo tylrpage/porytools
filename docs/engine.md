@@ -335,8 +335,7 @@ an effect of its own). Live has an event for an action that
 
 An empty deck is public (both players see its count), so a card whose effect searches or
 looks at the deck can't be played when the deck is empty: Ultra Ball and Poké Pad give
-`WouldHaveNoEffect` with 0 cards in the deck (owner, 2026-11-28, provisional: may be
-revised).
+`WouldHaveNoEffect` with 0 cards in the deck (owner, 2026-11-28; confirmed 2026-11-29).
 
 ## Card files
 

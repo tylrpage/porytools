@@ -1,7 +1,9 @@
 // Meowth ex (POR-62), Ability Last-Ditch Catch: "Once during your turn, when you play this
 // Pokémon from your hand onto your Bench, you may use this Ability. Search your deck for a
 // Supporter card, reveal it, and put it into your hand. Then, shuffle your deck. You can't use
-// more than 1 Ability that has "Last-Ditch" in its name each turn."
+// more than 1 Ability that has "Last-Ditch" in its name each turn." Its attack, Tuck Tail,
+// isn't supported yet. Kept as a test of a triggered Ability (owner, 2026-11-29): the card
+// stays unsupported until Tuck Tail can be built.
 
 card! {
     name: "Meowth ex",
