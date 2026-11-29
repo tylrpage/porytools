@@ -158,6 +158,49 @@ fn a_stage_1_evolves_the_basic_it_evolves_from_and_keeps_its_energy() {
 }
 
 #[test]
+fn energy_attached_to_an_evolved_pokemon_names_it_by_its_bottom_card() {
+    // The record names a Pokémon in play by its bottom card, whichever card of it a command
+    // names.
+    let cards = common::cards();
+    let mut s = your_turn_1(&cards, &HAND, &[], 0, ULTRA_BALL);
+    let makuhita = active(&s);
+    next_turn(&mut s, ULTRA_BALL);
+    let hariyama = in_hand(&s, HARIYAMA)[0];
+    s.submit(Command::Evolve {
+        card: hariyama,
+        onto: makuhita,
+    })
+    .unwrap();
+    let fighting = in_hand(&s, FIGHTING)[0];
+    let before = s.record().nodes.len();
+    s.submit(Command::AttachEnergy {
+        card: fighting,
+        onto: hariyama,
+    })
+    .unwrap();
+
+    assert_eq!(
+        s.record().nodes[before].action.kind,
+        ActionKind::AttachEnergy {
+            player: 0,
+            card: fighting,
+            onto: makuhita
+        }
+    );
+    assert_eq!(
+        changes(&s, before),
+        vec![ChangeKind::Move {
+            cards: vec![fighting],
+            to: Loc {
+                zone: Zone::Attached { on: makuhita },
+                player: None
+            }
+        }]
+    );
+    assert_checks(s.record());
+}
+
+#[test]
 fn no_player_can_evolve_on_their_first_turn() {
     let cards = common::cards();
     for first in [0, 1] {

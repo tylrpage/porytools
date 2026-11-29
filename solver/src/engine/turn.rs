@@ -124,6 +124,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Ok(None)
         }
         Step::AttachEnergy { player, card, onto } => {
+            let onto = bottom(s, player, onto);
             s.begin(ActionKind::AttachEnergy { player, card, onto })?;
             s.change(ChangeKind::Move {
                 cards: vec![card],
