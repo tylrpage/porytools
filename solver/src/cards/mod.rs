@@ -111,6 +111,7 @@ const ALL: &[fn() -> CardDef] = &[
     set_30c::switch::def,
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
+    asc::night_stretcher::def,
     meg::rare_candy::def,
     pfl::gligar::def,
     pre::dudunsparce::def,

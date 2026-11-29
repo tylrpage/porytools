@@ -265,7 +265,8 @@ pub enum ChoiceKind {
     RetreatCost,
     /// Which cards to discard for an effect (Ultra Ball's 2 other cards).
     Discard,
-    /// Which of the cards a search found to take: one option per copy, by print.
+    /// Which of the cards a search found to take: from the deck one option per copy, by
+    /// print; from the discard pile, by card.
     Search,
     /// Which of the player's Benched Pokémon (by its bottom card), e.g. to switch in.
     Benched,

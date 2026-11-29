@@ -124,10 +124,12 @@ impl Condition {
     }
 }
 
-/// What a card must be: every property holds.
+/// What a card must be: every property holds, or the `or` filter passes ("a Pokémon or a
+/// Basic Energy card").
 #[derive(Clone, Debug, PartialEq)]
 pub struct Filter {
     pub all: Vec<Property>,
+    pub or: Option<Box<Filter>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,6 +143,8 @@ pub enum Property {
     NoRuleBox,
     /// A Supporter card.
     Supporter,
+    /// A Basic Energy card.
+    BasicEnergy,
 }
 
 /// How many cards a step takes: between `min` and `max`.
@@ -158,7 +162,8 @@ impl Filter {
             Property::HpAtMost(hp) => card.hp.is_some_and(|h| h <= *hp),
             Property::NoRuleBox => card.rule_box().is_none(),
             Property::Supporter => card.is_supporter(),
-        })
+            Property::BasicEnergy => card.kind == Kind::Energy && card.basic,
+        }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
 }
 
@@ -375,6 +380,12 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
     let me = &s.state.players[player as usize];
     match effect {
         Effect::Discard { .. } => !can_pay(s, player, card, effect),
+        Effect::Search {
+            from: Zone::Discard,
+            filter,
+            to,
+            ..
+        } => discard_found(s, player, filter).is_empty() || room(s, player, *to) == 0,
         Effect::Search { to, .. } => me.deck.size() == 0 || room(s, player, *to) == 0,
         // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
         Effect::ShuffleDeck => true,
@@ -552,6 +563,36 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     pool: unseen,
                 };
                 s.wait(step, Pause::Chance(chance))
+            }
+            Effect::Search {
+                from: Zone::Discard,
+                ref filter,
+                count,
+                to: to @ Zone::Hand,
+                ..
+            } => {
+                // The discard pile is public: its cards have ids, so the options are cards.
+                let found = discard_found(s, player, filter);
+                let max = count.max.min(found.len() as u32).min(room(s, player, to));
+                let min = count.min.min(max);
+                if max == 0 {
+                    return Ok(None);
+                }
+                if found.len() as u32 == min {
+                    s.change(ChangeKind::Move {
+                        cards: found,
+                        to: at(to),
+                    })?;
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::Search,
+                    options: found.into_iter().map(Pick::Card).collect(),
+                    min,
+                    max,
+                };
+                s.wait(step, Pause::Choice(choice))
             }
             Effect::ShuffleDeck => {
                 s.change(ChangeKind::Shuffle { player })?;
@@ -745,6 +786,16 @@ fn unseen_cards(s: &Session, player: Player) -> Option<Contents> {
     Some(unseen(&s.state, deck, player))
 }
 
+/// The cards in the player's discard pile that pass `filter`, in pile order.
+fn discard_found(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
+    s.state.players[player as usize]
+        .discard
+        .iter()
+        .copied()
+        .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
+        .collect()
+}
+
 /// How many cards `to` can take: the free Bench spaces, or any number.
 fn room(s: &Session, player: Player, to: Zone) -> u32 {
     match to {
@@ -759,7 +810,9 @@ fn room(s: &Session, player: Player, to: Zone) -> u32 {
 fn unsupported(effect: &Effect) -> &'static str {
     match effect {
         Effect::Discard { .. } => "a discard from anywhere but the hand",
-        Effect::Search { .. } => "a search of anything but the deck",
+        Effect::Search { .. } => {
+            "a search of anything but the deck, or of the discard pile into anywhere but the hand"
+        }
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::SwitchActive { .. } => "a switch with an empty Bench",
         Effect::ShuffleHandIntoDeck
@@ -803,10 +856,11 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             }
             return Ok(());
         }
+        // A deck search's Prizes chance (a discard pile search asks only a choice).
         (
             Step::Effect {
                 player,
-                effect: effect @ Effect::Search { .. },
+                effect: effect @ Effect::Search { from: Zone::Deck, .. },
             },
             input,
         ) => {
@@ -849,6 +903,14 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         Effect::Discard { .. } => {
             let cards = picks.into_iter().map(card_pick).collect();
             discard(s, cards)
+        }
+        Effect::Search {
+            from: Zone::Discard,
+            to,
+            ..
+        } => {
+            let cards = picks.into_iter().map(card_pick).collect();
+            s.change(ChangeKind::Move { cards, to: at(to) })
         }
         Effect::Search { to, reveal, .. } => {
             if picks.is_empty() {

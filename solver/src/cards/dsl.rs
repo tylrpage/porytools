@@ -7,7 +7,7 @@
 
 pub use crate::engine::{Condition, Count, Effect, Filter, Property, Trigger, Whose};
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
-pub use crate::game::action::Zone::{Bench, Deck, Hand};
+pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
 
 use crate::game::action::{ConditionKind, Zone};
 
@@ -254,6 +254,12 @@ pub fn up_to(n: u32) -> Count {
     Count { min: 0, max: n }
 }
 
+/// Exactly `n` (fewer when there aren't that many): for a search of a public zone, such as
+/// the discard pile ("Put a Pokémon … from your discard pile into your hand").
+pub fn exactly(n: u32) -> Count {
+    Count { min: n, max: n }
+}
+
 /// "Any number": as many as the player likes (and the destination has room for).
 pub fn any_number() -> Count {
     Count {
@@ -265,30 +271,50 @@ pub fn any_number() -> Count {
 pub fn pokemon() -> Filter {
     Filter {
         all: vec![Property::Pokemon],
+        or: None,
     }
 }
 
 pub fn supporter() -> Filter {
     Filter {
         all: vec![Property::Supporter],
+        or: None,
     }
 }
 
 pub fn basic_pokemon() -> Filter {
     Filter {
         all: vec![Property::Pokemon, Property::Basic],
+        or: None,
+    }
+}
+
+/// "a Basic Energy card".
+pub fn basic_energy() -> Filter {
+    Filter {
+        all: vec![Property::BasicEnergy],
+        or: None,
     }
 }
 
 impl Filter {
+    /// "a Pokémon or a Basic Energy card": passes when this filter or `other` does.
+    pub fn or(mut self, other: Filter) -> Filter {
+        assert!(self.or.is_none(), "one .or(…) per filter");
+        self.or = Some(Box::new(other));
+        self
+    }
+
     /// "with 70 HP or less": the printed HP.
     pub fn hp_at_most(mut self, hp: u32) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::HpAtMost(hp));
         self
     }
 
     /// "that doesn't have a Rule Box" (Pokémon ex, …).
     pub fn without_rule_box(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::NoRuleBox);
         self
     }

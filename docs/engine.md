@@ -416,7 +416,15 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   Dudunsparce. Also `supporter()` (a filter) and `any_number()` (a count: Precious Trolley's
   "any number of Basic Pokémon", up to the free Bench spaces).
 - Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
-  `.hp_at_most(n)` (printed HP). Every property must hold.
+  `.hp_at_most(n)` (printed HP). Every property must hold. Night Stretcher adds
+  `basic_energy()` and `.or(filter)` ("a Pokémon or a Basic Energy card": either passes;
+  a property after `.or` panics as ambiguous).
+- **A search of the discard pile** (Night Stretcher): `search(Discard, filter,
+  exactly(n), Hand)`. The pile is public, so `exactly(n)` (min n, fewer only when the pile
+  has fewer) and the `Search` choice's options are the cards themselves (`Pick::Card`, in
+  pile order; no choice when every match must be taken); one `move` into the hand, no
+  `lookAtDeck`. It would do nothing (`WouldHaveNoEffect`) when no card in the pile passes
+  the filter. Only into the hand so far.
 - A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy
   Poffin with 4 Benched Pokémon offers 1.
 - A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice
