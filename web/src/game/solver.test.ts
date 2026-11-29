@@ -12,6 +12,7 @@ import cardsJson from '../../public/data/cards.json?raw'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
 import { parseDecklist } from '../deck/parse.ts'
+import { SAMPLES } from './samples.ts'
 
 const fixtures = { 'ptcgl-game.json': liveGame, 'solver-opening.json': solverOpening }
 const fixture = (name: keyof typeof fixtures) => JSON.parse(fixtures[name]) as GameRecord
@@ -37,6 +38,15 @@ describe('solver (WASM)', () => {
     expect(mine.viewpoint).toBe(0)
     const prizes = solver.fold(mine).players[0].prizes
     expect(prizes).toHaveLength(6)
+  })
+
+  it('checks and folds every replay Sample, at every node', async () => {
+    const solver = await loadSolver(wasmBytes())
+    for (const sample of SAMPLES) {
+      const record = JSON.parse(sample.json) as GameRecord
+      expect(solver.check(record), sample.name).toEqual([])
+      record.nodes.forEach((_, i) => solver.fold(record, i))
+    }
   })
 
   it('reports bad records', async () => {

@@ -66,7 +66,11 @@ mod tests {
             ]
         );
         assert!(s.record().nodes[at].called);
-        assert_eq!(opponents_conditions(&s).rotation, Some(ConditionKind::Paralyzed));
+        // After the attack (the passive opponent's turn has since passed, and its Checkup
+        // ended the paralysis).
+        let after = crate::game::fold(s.record(), Some(at)).unwrap();
+        let theirs = after.players[1].active.as_ref().unwrap();
+        assert_eq!(theirs.conditions.rotation, Some(ConditionKind::Paralyzed));
         assert_checks(&s);
     }
 

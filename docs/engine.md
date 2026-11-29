@@ -194,8 +194,19 @@ worked out from the history like the setup:
   is "when you play this Pokémon from your hand onto your Bench": a `playBasic`'s move of it
   to the Bench. An effect that puts it onto the Bench (Precious Trolley) and placing it in
   the setup never fire it.
-- Not yet: Pokémon Checkup between turns (ticket 14), the rest of the check ladder after an
-  attack.
+- **Pokémon Checkup** (M4 14): after every `endTurn` (yours, the opponent's, the passive
+  opponent's), before the next `startTurn`. The Special Conditions block, in the rulebook's
+  order: Poisoned (1 damage counter), Burned (2 damage counters, then a coin flip: heads, it
+  recovers), Asleep (a flip: heads, it wakes up), Paralyzed (it recovers at the Checkup after
+  its owner's next turn, the `paralysis_ends` query). Within each condition, the Active of
+  the player whose turn just ended goes first. Damage counters are `counters` changes (no
+  Weakness or Resistance); each flip is a chance, rolled or called, written as a `coinFlip`
+  and, on heads, a `condition` removal. All of it is one `checkup` action, written only when
+  the block does something (a Confused Active alone writes none, like Live's log). No
+  Knock Outs yet (M6): damage from Checkup piles up. "At the end of your turn" effects (before
+  Checkup) and "during Pokémon Checkup" effects (ordered around the block by the player whose
+  turn is next) come with their cards.
+- Not yet: the rest of the check ladder after an attack or Checkup (Knock Outs, prizes).
 
 ## Effect kinds
 

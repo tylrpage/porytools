@@ -1,6 +1,7 @@
 //! Turns, after the setup: the draw for turn, the turn player's commands (Bench a Basic,
 //! attach Energy, evolve, retreat, attack), the end of the turn. Asleep and Paralyzed stop
-//! attacking and retreating; a Confused attacker flips a coin first.
+//! attacking and retreating; a Confused attacker flips a coin first. After each turn,
+//! Pokémon Checkup's Special Conditions block.
 //! The passive opponent's turn is the draw, then the end of the turn. A player who can't draw
 //! for turn loses (deck-out).
 //!
@@ -11,8 +12,10 @@ use crate::card_data::{Attack, Card, Damage, Kind};
 use crate::cards::{self, CardEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Zone};
 use crate::game::queries::{
-    bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, retreated_this_turn,
+    bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, paralysis_ends,
+    retreated_this_turn,
 };
+use crate::game::state::Conditions;
 use crate::game::{Id, Player};
 
 use super::setup::{at, cards, queue};
@@ -37,7 +40,11 @@ pub(super) fn next(s: &Session) -> Option<Step> {
         ActionKind::RevealStart => Step::StartTurn {
             player: state.first_player?,
         },
-        ActionKind::EndTurn { player } => Step::StartTurn { player: 1 - player },
+        ActionKind::EndTurn { player } => Step::Checkup { player: *player },
+        // Checkup comes after the turn it ends, before the next one starts.
+        ActionKind::Checkup => Step::StartTurn {
+            player: 1 - state.turn_player()?,
+        },
         // Attacking ends the turn.
         ActionKind::Attack { player, .. } => Step::EndTurn { player: *player },
         _ => Step::Main {
@@ -212,6 +219,34 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         Step::EndTurn { player } => {
             s.begin(ActionKind::EndTurn { player })?;
             s.finish()?;
+            Ok(None)
+        }
+        Step::Checkup { player } => {
+            let block = checkup_block(s, player);
+            if block.is_empty() {
+                s.queue.push_front(Step::StartTurn { player: 1 - player });
+                return Ok(None);
+            }
+            s.begin(ActionKind::Checkup)?;
+            s.queue.push_front(Step::Finish);
+            for step in block.into_iter().rev() {
+                s.queue.push_front(step);
+            }
+            Ok(None)
+        }
+        Step::CheckupCounters { pokemon, count } => {
+            s.change(ChangeKind::Counters { pokemon, count })?;
+            Ok(None)
+        }
+        Step::CheckupFlip { .. } => {
+            let chance = Chance {
+                kind: ChanceKind::CoinFlip,
+                pool: Vec::new(),
+            };
+            s.wait(step, Pause::Chance(chance))
+        }
+        Step::Recover { pokemon, condition } => {
+            s.change(recovers(pokemon, condition))?;
             Ok(None)
         }
         Step::Promote { player } => {
@@ -550,6 +585,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 }
             }
         }
+        (Step::CheckupFlip { pokemon, condition }, Input::Outcome(Outcome::Coin(result))) => {
+            s.change(ChangeKind::CoinFlip { result })?;
+            if result == Coin::Heads {
+                s.change(recovers(pokemon, condition))?;
+            }
+        }
         (Step::Promote { player }, Input::Picks(picks)) => match picks[..] {
             [Pick::Card(pokemon)] => promote(s, player, pokemon)?,
             _ => unreachable!("a promote picks 1 Benched Pokémon"),
@@ -557,6 +598,61 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         (step, _) => unreachable!("{step:?} got an answer it didn't ask for"),
     }
     Ok(())
+}
+
+/// Pokémon Checkup's Special Conditions block, in the rulebook's order: Poisoned (1 damage
+/// counter), Burned (2 damage counters, then a flip: heads, it recovers), Asleep (a flip:
+/// heads, it wakes up), Paralyzed (it recovers after its owner's next turn, the
+/// `paralysis_ends` query). For each condition, the Active of the player whose turn just
+/// ended goes first. Only Active Pokémon can have Special Conditions.
+fn checkup_block(s: &Session, player: Player) -> Vec<Step> {
+    let actives: Vec<(Id, Conditions)> = [player, 1 - player]
+        .into_iter()
+        .filter_map(|p| s.state.players[p as usize].active.as_ref())
+        .map(|pk| (pk.stack[0], pk.conditions))
+        .collect();
+    let mut block = Vec::new();
+    for &(pokemon, c) in &actives {
+        if c.poisoned {
+            block.push(Step::CheckupCounters { pokemon, count: 1 });
+        }
+    }
+    for &(pokemon, c) in &actives {
+        if c.burned {
+            block.push(Step::CheckupCounters { pokemon, count: 2 });
+            block.push(Step::CheckupFlip {
+                pokemon,
+                condition: ConditionKind::Burned,
+            });
+        }
+    }
+    for &(pokemon, c) in &actives {
+        if c.rotation == Some(ConditionKind::Asleep) {
+            block.push(Step::CheckupFlip {
+                pokemon,
+                condition: ConditionKind::Asleep,
+            });
+        }
+    }
+    for &(pokemon, c) in &actives {
+        if c.rotation == Some(ConditionKind::Paralyzed)
+            && paralysis_ends(&s.state, pokemon).is_none_or(|turn| turn <= s.state.turn)
+        {
+            block.push(Step::Recover {
+                pokemon,
+                condition: ConditionKind::Paralyzed,
+            });
+        }
+    }
+    block
+}
+
+fn recovers(pokemon: Id, condition: ConditionKind) -> ChangeKind {
+    ChangeKind::Condition {
+        pokemon,
+        add: None,
+        remove: Some(condition),
+    }
 }
 
 /// The Active's Retreat Cost: its top card's, as printed (no modifiers yet).

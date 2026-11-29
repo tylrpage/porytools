@@ -18,7 +18,7 @@ use std::collections::VecDeque;
 
 use crate::card_data::{Card, Cards};
 use crate::game::action::Zone;
-use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, Note};
+use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
@@ -132,6 +132,26 @@ enum Step {
     },
     EndTurn {
         player: Player,
+    },
+    /// Pokémon Checkup after the player's turn: the Special Conditions block, as one
+    /// `checkup` action when it does anything; then the next player's turn.
+    Checkup {
+        player: Player,
+    },
+    /// Damage counters placed during Checkup: 1 for Poisoned, 2 for Burned.
+    CheckupCounters {
+        pokemon: Id,
+        count: u32,
+    },
+    /// A Checkup coin flip for Burned or Asleep: heads, the Pokémon recovers from it.
+    CheckupFlip {
+        pokemon: Id,
+        condition: ConditionKind,
+    },
+    /// The Pokémon recovers from a Special Condition (Paralyzed, after its owner's next turn).
+    Recover {
+        pokemon: Id,
+        condition: ConditionKind,
     },
     /// The player has no Active: a Benched Pokémon of their choice becomes it.
     Promote {
@@ -715,9 +735,10 @@ impl<'c> Session<'c> {
 
     fn resume(&mut self, step: Step, input: Input) {
         let resumed = match step {
-            Step::Retreat { .. } | Step::Promote { .. } | Step::ConfusionFlip { .. } => {
-                turn::resume(self, step, input)
-            }
+            Step::Retreat { .. }
+            | Step::Promote { .. }
+            | Step::ConfusionFlip { .. }
+            | Step::CheckupFlip { .. } => turn::resume(self, step, input),
             Step::Effect { .. } | Step::Stage2Onto { .. } => effect::resume(self, step, input),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
@@ -741,6 +762,10 @@ impl<'c> Session<'c> {
             | Step::Attack { .. }
             | Step::Resolve { .. }
             | Step::EndTurn { .. }
+            | Step::Checkup { .. }
+            | Step::CheckupCounters { .. }
+            | Step::CheckupFlip { .. }
+            | Step::Recover { .. }
             | Step::Promote { .. }
             | Step::NoPokemon { .. } => turn::exec(self, step),
             Step::PlayTrainer { .. }

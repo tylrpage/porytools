@@ -98,7 +98,7 @@ Every action and change may also have:
 | `useAbility` | `player`, `pokemon` | The Ability of the Pokémon's top card (at most one per card). |
 | `trigger` | `player`, `card` | Effects that fire by themselves (on play, on KO…). |
 | `attack` | `player`, `pokemon`, `attack` (position), `from`? | Position in the top card's attacks; `from` is the Tool that grants it (Technical Machine: Fluorite, Core Memory, Mega Rayquaza Cap), indexing that card's attacks. |
-| `checkup` | | Pokémon Checkup between turns. |
+| `checkup` | | Pokémon Checkup between turns, after `endTurn`. The engine writes it only when Checkup does something (M4 14). |
 | `knockOut` | `pokemon` | How it happened is a query: a KO right after an `attack` is "by an attack", inside `checkup` it's from Checkup. |
 | `takePrizes` | `player`, `count` | |
 | `promote` | `player`, `pokemon` | New Active after a KO. |
@@ -243,8 +243,8 @@ Examples:
   used Budew's Itchy Pollen. Nothing is stored; knowing Budew's attack is enough.
 - `knocked_out_last_turn(state, player)`: a `knockOut` of that player's Pokémon during the
   opponent's previous turn (Fezandipiti ex).
-- `paralysis_ends(state, pokemon)`: when Paralyzed was added, so it recovers after its
-  owner's next turn.
+- `paralysis_ends(state, pokemon)`: the global turn after whose Checkup a Paralyzed Pokémon
+  recovers: its owner's next turn after the one Paralyzed was added in (M4 14).
 
 Queries are the only way rules code and card effects read derived facts. A query may cache
 (the solver will want per-turn summaries), but callers never know.
@@ -277,7 +277,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Mulligan count | `PlayerState.mulligans` | Opponent's extra draws |
 | Evolution stack, attachments | `Pokemon` | Evolution, KO discards, Energy costs, Tools (incl. attacks granted by Tools) |
 | Damage counters | `Pokemon.counters` | KOs, damage goals (M9) |
-| Special Conditions | `Pokemon.conditions` | Checkup; Asleep/Confused/Paralyzed replace each other, Poisoned/Burned stack; Asleep and Paralyzed stop attacking and retreating, Confused flips before attacking (M4 13) |
+| Special Conditions | `Pokemon.conditions` | Checkup (M4 14: Poisoned and Burned counters, Burned and Asleep flips, Paralyzed ends); Asleep/Confused/Paralyzed replace each other, Poisoned/Burned stack; Asleep and Paralyzed stop attacking and retreating, Confused flips before attacking (M4 13) |
 | Face-down during setup | `Pokemon.faceDown` | Setup |
 | Who goes first, global turn | `State` | Whose turn; going first: no Supporter, no attack on turn 1 |
 | Stadium cards in play | `State.stadium` | Replacing it discards to the owner's discard; Legendary Stadiums are 2 cards |
@@ -298,7 +298,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Cards played this turn | `playCard`, `playBasic`, `evolve` | "If you played X this turn" |
 | KOs during a turn, and how | `knockOut` and the action before it | Fezandipiti ex Flip the Script (KO during opponent's last turn); "Knocked Out by damage from an attack" |
 | Items locked | Opponent's last turn: Budew Itchy Pollen | Budew (ASC-16) |
-| Paralysis ends | When Paralyzed was added | Checkup: recovers after its owner's next turn |
+| Paralysis ends (`paralysis_ends`) | The turn of the latest `condition` change that added Paralyzed to any card of the Pokémon, and who goes first | Checkup: recovers at the Checkup after its owner's next turn (M4 14) |
 | Bench limit (`bench_limit`) | 5 by the rules (effects that change it come with their cards) | Placing the start, playing Basics to the Bench (M4 03), Buddy-Buddy Poffin (M4 06); later Area Zero Underdepths |
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05) | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |

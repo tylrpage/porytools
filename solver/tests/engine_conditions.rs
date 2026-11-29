@@ -1,12 +1,15 @@
-//! Special Conditions from attacks (ticket M4 13): what each one stops, through the engine's
-//! seam. The conditions come from real attacks (the card files of Exeggcute, Zeraora,
-//! Mr. Mime and Gligar) against an opponent with a known deck, who goes first.
+//! Special Conditions from attacks (ticket M4 13) and Pokémon Checkup (M4 14), through the
+//! engine's seam. The conditions come from real attacks (the card files of Exeggcute,
+//! Zeraora, Mr. Mime and Gligar) against an opponent with a known deck, who goes first, or
+//! are written into the record by hand where no single attack gives them.
 
 mod common;
 
 use porytools_solver::card_data::Cards;
+use porytools_solver::engine::{Chance, ChanceKind};
 use porytools_solver::engine::{Command, Opponent, Outcome, Pause, Pick, Reason, Session};
-use porytools_solver::game::action::{ActionKind, ChangeKind, Coin, ConditionKind};
+use porytools_solver::game::action::{ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
+use porytools_solver::game::queries::paralysis_ends;
 use porytools_solver::game::state::Conditions;
 use porytools_solver::game::{self, Id, Player};
 
@@ -99,7 +102,8 @@ fn your_turn_1<'c>(
 const MAKUHITA_DECK: [(&str, u32); 4] = [(MAKUHITA, 4), (HARIYAMA, 4), (ABRA, 4), (FIGHTING, 48)];
 const MAKUHITA_HAND: [&str; 7] = [MAKUHITA, ABRA, HARIYAMA, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
 
-/// Your `attacker` uses its attack at `position` on Makuhita (coin flips called `coins`), and
+/// Your `attacker` uses its attack at `position` on Makuhita (coin flips called `coins`: the
+/// attack's, then Checkup's), and
 /// the opponent is at their turn 2's commands with a second Fighting Energy on Makuhita, so
 /// it could pay its Retreat Cost and Corkscrew Punch.
 fn makuhita_after<'c>(cards: &'c Cards, attacker: &str, position: u8, coins: &[Coin]) -> Session<'c> {
@@ -149,7 +153,7 @@ fn assert_cannot_attack_or_retreat(s: &mut Session, reason: Reason) {
 #[test]
 fn an_asleep_active_cannot_attack_or_retreat() {
     let cards = common::cards();
-    let mut s = makuhita_after(&cards, EXEGGCUTE, 0, &[]);
+    let mut s = makuhita_after(&cards, EXEGGCUTE, 0, &[Coin::Tails]);
     assert_eq!(conditions(&s, 1).rotation, Some(ConditionKind::Asleep));
     assert_cannot_attack_or_retreat(&mut s, Reason::Asleep);
 }
@@ -188,7 +192,7 @@ fn a_confused_active_can_retreat_and_retreating_clears_its_conditions() {
 #[test]
 fn an_asleep_active_can_evolve_and_evolving_clears_its_conditions() {
     let cards = common::cards();
-    let mut s = makuhita_after(&cards, EXEGGCUTE, 0, &[]);
+    let mut s = makuhita_after(&cards, EXEGGCUTE, 0, &[Coin::Tails]);
     let makuhita = active(&s, 1);
     let hariyama = *s.state().players[1]
         .hand
@@ -290,4 +294,250 @@ fn a_confused_attack_on_heads_goes_ahead() {
         ]
     );
     assert_checks(&s);
+}
+
+/// The session's record with these Special Conditions added to your Active in its last node
+/// (a stand-in for earlier attacks that did it), reopened there.
+fn with_conditions<'c>(cards: &'c Cards, s: &Session, conditions: &[ConditionKind]) -> Session<'c> {
+    let pokemon = active(s, 0);
+    let mut record = s.record().clone();
+    let last = record.nodes.len() - 1;
+    for &add in conditions {
+        record.nodes[last].action.changes.push(Change {
+            kind: ChangeKind::Condition {
+                pokemon,
+                add: Some(add),
+                remove: None,
+            },
+            note: Note::default(),
+        });
+    }
+    Session::at(cards, record, Some(last), None, 1).unwrap()
+}
+
+/// Your Makuhita against the opponent's Makuhita, at your turn 1's commands with your Active
+/// given `conditions`.
+fn makuhita_with<'c>(cards: &'c Cards, conditions: &[ConditionKind]) -> Session<'c> {
+    let s = your_turn_1(
+        cards,
+        (&MAKUHITA_DECK, MAKUHITA_HAND),
+        (&MAKUHITA_DECK, MAKUHITA_HAND, 1),
+        FIGHTING,
+        FIGHTING,
+    );
+    let s = with_conditions(cards, &s, conditions);
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    s
+}
+
+fn coin_flip() -> Pause {
+    Pause::Chance(Chance {
+        kind: ChanceKind::CoinFlip,
+        pool: Vec::new(),
+    })
+}
+
+fn removed(pokemon: Id, condition: ConditionKind) -> ChangeKind {
+    ChangeKind::Condition {
+        pokemon,
+        add: None,
+        remove: Some(condition),
+    }
+}
+
+#[test]
+fn checkup_puts_1_damage_counter_for_poisoned_then_2_for_burned_then_flips_for_burned() {
+    let cards = common::cards();
+    let mut s = makuhita_with(&cards, &[ConditionKind::Poisoned, ConditionKind::Burned]);
+    let makuhita = active(&s, 0);
+    let at = s.record().nodes.len();
+
+    s.submit(Command::EndTurn).unwrap();
+    assert_eq!(s.pause(), &coin_flip());
+    s.call(Outcome::Coin(Coin::Heads)).unwrap();
+
+    assert_eq!(
+        s.record().nodes[at].action.kind,
+        ActionKind::EndTurn { player: 0 }
+    );
+    let checkup = &s.record().nodes[at + 1];
+    assert_eq!(checkup.action.kind, ActionKind::Checkup);
+    assert!(checkup.called);
+    // Heads: it recovers from Burned.
+    assert_eq!(
+        changes(&s, at + 1),
+        [
+            ChangeKind::Counters {
+                pokemon: makuhita,
+                count: 1
+            },
+            ChangeKind::Counters {
+                pokemon: makuhita,
+                count: 2
+            },
+            ChangeKind::CoinFlip { result: Coin::Heads },
+            removed(makuhita, ConditionKind::Burned),
+        ]
+    );
+    let me = &s.state().players[0];
+    assert_eq!(me.active.as_ref().unwrap().counters, 3);
+    assert_eq!(
+        conditions(&s, 0),
+        Conditions {
+            rotation: None,
+            poisoned: true,
+            burned: false
+        }
+    );
+    // Then the opponent's turn starts with their draw.
+    assert_eq!(s.record().nodes.len(), at + 2);
+    assert!(
+        matches!(
+            s.pause(),
+            Pause::Chance(Chance {
+                kind: ChanceKind::Cards { player: 1, count: 1 },
+                ..
+            })
+        ),
+        "{:?}",
+        s.pause()
+    );
+    assert_checks(&s);
+}
+
+/// The record's last `checkup` node.
+fn last_checkup(s: &Session) -> usize {
+    s.record()
+        .nodes
+        .iter()
+        .rposition(|n| n.action.kind == ActionKind::Checkup)
+        .expect("a checkup")
+}
+
+#[test]
+fn an_asleep_pokemon_wakes_up_on_a_called_heads_at_checkup() {
+    let cards = common::cards();
+    let s = makuhita_after(&cards, EXEGGCUTE, 0, &[Coin::Heads]);
+    let makuhita = active(&s, 1);
+    let at = last_checkup(&s);
+    assert_eq!(
+        s.record().nodes[at - 1].action.kind,
+        ActionKind::EndTurn { player: 0 }
+    );
+    assert!(s.record().nodes[at].called);
+    assert_eq!(
+        changes(&s, at),
+        [
+            ChangeKind::CoinFlip { result: Coin::Heads },
+            removed(makuhita, ConditionKind::Asleep),
+        ]
+    );
+    assert_eq!(conditions(&s, 1), Conditions::default());
+    assert_eq!(verdict(&s, &Command::Attack { attack: 0 }), Some(Ok(())));
+    assert_checks(&s);
+}
+
+#[test]
+fn an_asleep_pokemon_stays_asleep_on_tails_at_checkup() {
+    let cards = common::cards();
+    let s = makuhita_after(&cards, EXEGGCUTE, 0, &[Coin::Tails]);
+    let at = last_checkup(&s);
+    assert_eq!(changes(&s, at), [ChangeKind::CoinFlip { result: Coin::Tails }]);
+    assert_eq!(conditions(&s, 1).rotation, Some(ConditionKind::Asleep));
+    assert_checks(&s);
+}
+
+#[test]
+fn paralysis_from_your_turn_ends_after_the_opponents_next_turn() {
+    let cards = common::cards();
+    // Your turn 1 is global turn 2; the opponent's next turn is global turn 3.
+    let mut s = makuhita_after(&cards, ZERAORA, 0, &[Coin::Heads]);
+    let makuhita = active(&s, 1);
+    assert_eq!(s.state().turn, 3);
+    assert_eq!(paralysis_ends(s.state(), makuhita), Some(3));
+    // The Checkup after your turn left it Paralyzed (and so wrote nothing).
+    assert!(
+        !s.record()
+            .nodes
+            .iter()
+            .any(|n| n.action.kind == ActionKind::Checkup)
+    );
+    assert_eq!(conditions(&s, 1).rotation, Some(ConditionKind::Paralyzed));
+
+    let at = s.record().nodes.len();
+    s.submit(Command::EndTurn).unwrap();
+    assert_eq!(s.record().nodes[at + 1].action.kind, ActionKind::Checkup);
+    assert_eq!(changes(&s, at + 1), [removed(makuhita, ConditionKind::Paralyzed)]);
+    assert_eq!(conditions(&s, 1), Conditions::default());
+    assert_checks(&s);
+}
+
+const FUECOCO: &str = "SSP-29";
+const FIRE: &str = "MEE-2";
+
+/// The conditions Sample for the replay page: Gligar's Poison Jab against Fuecoco's Heat
+/// Burn, both decks known, played by the scripted driver with a fixed seed (every flip
+/// rolled) until a Checkup has both Poisoned's and Burned's damage counters and a Burned
+/// Pokémon has recovered on heads. Written into the
+/// fixtures by `cargo test`; CI checks it's current.
+#[test]
+fn writes_the_conditions_sample() {
+    let cards = common::cards();
+    let list = |l: [(&str, u32); 2]| l.iter().map(|(p, n)| (p.to_string(), *n)).collect::<Vec<_>>();
+    let mut s = Session::new_game(
+        &cards,
+        list([(GLIGAR, 4), (FIGHTING, 56)]),
+        Opponent::Deck(list([(FUECOCO, 4), (FIRE, 56)])),
+        1,
+    );
+    // A Checkup where both players' Actives take damage counters (one Poisoned, one Burned),
+    // and one where Burned ends.
+    let both = |s: &Session| {
+        let checkups = || {
+            s.record()
+                .nodes
+                .iter()
+                .filter(|n| n.action.kind == ActionKind::Checkup)
+        };
+        let recovered = checkups().any(|n| {
+            n.action.changes.iter().any(|c| {
+                matches!(
+                    c.kind,
+                    ChangeKind::Condition {
+                        remove: Some(ConditionKind::Burned),
+                        ..
+                    }
+                )
+            })
+        });
+        recovered
+            && s.record().nodes.iter().any(|n| {
+                n.action.kind == ActionKind::Checkup
+                    && [1, 2].iter().all(|&k| {
+                        n.action
+                            .changes
+                            .iter()
+                            .any(|c| matches!(c.kind, ChangeKind::Counters { count, .. } if count == k))
+                    })
+            })
+    };
+    common::engine::drive_until(&mut s, both);
+    assert!(both(&s), "{:?}", s.pause());
+    assert_checks(&s);
+    for player in [0, 1] {
+        let errors = game::check(&game::project(s.record(), player).unwrap());
+        assert!(errors.is_empty(), "{errors:?}");
+    }
+    let json = serde_json::to_string_pretty(
+        &serde_json::from_str::<serde_json::Value>(&s.record().to_json()).unwrap(),
+    )
+    .unwrap()
+        + "\n";
+    let path = format!(
+        "{}/tests/fixtures/engine-conditions.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(json.as_str()) {
+        std::fs::write(&path, json).unwrap();
+    }
 }

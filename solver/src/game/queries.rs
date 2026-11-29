@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use crate::card_data::{Card, Cards};
 
-use super::action::{ActionKind, ChangeKind, Zone};
+use super::action::{ActionKind, ChangeKind, ConditionKind, Zone};
 use super::record::{Id, Player};
 use super::state::{Pokemon, State};
 
@@ -139,6 +139,35 @@ pub fn bench_limit(_state: &State, _player: Player) -> usize {
 /// How many Prize cards the player has left (Lillie's Determination: "exactly 6").
 pub fn prizes_remaining(state: &State, player: Player) -> u32 {
     state.players[player as usize].prizes.len() as u32
+}
+
+/// The global turn after whose Pokémon Checkup the Pokémon that `card` is part of recovers
+/// from Paralyzed: the end of its owner's next turn after the one it was Paralyzed in (the
+/// latest `condition` change that added it). `None` if it isn't in play or was never
+/// Paralyzed.
+pub fn paralysis_ends(state: &State, card: Id) -> Option<u32> {
+    let pk = pokemon_of(state, card)?;
+    let owner = state
+        .players
+        .iter()
+        .position(|p| p.active.iter().chain(&p.bench).any(|q| q.stack == pk.stack))?
+        as Player;
+    let added = state
+        .history
+        .iter()
+        .rev()
+        .find(|step| {
+            step.action.changes.iter().any(|c| {
+                matches!(&c.kind, ChangeKind::Condition { pokemon, add: Some(ConditionKind::Paralyzed), .. }
+                    if pk.stack.contains(pokemon))
+            })
+        })?
+        .turn;
+    // The owner's turns are the odd global turns if they went first, the even ones if not.
+    let first = state.first_player?;
+    let parity = if owner == first { 1 } else { 0 };
+    let next = added + 1;
+    Some(if next % 2 == parity { next } else { next + 1 })
 }
 
 /// The Pokémon in play that `card` is part of (any card of its stack).

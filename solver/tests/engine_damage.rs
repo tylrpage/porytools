@@ -156,8 +156,9 @@ fn gligars_poison_jab_does_0_to_mewtwo_through_fighting_resistance_and_still_poi
             remove: None
         }]
     );
+    // The attack placed none: the 1 is Pokémon Checkup's, for Poisoned.
     let defender = s.state().players[1].active.as_ref().unwrap();
-    assert_eq!(defender.counters, 0);
+    assert_eq!(defender.counters, 1);
     assert!(defender.conditions.poisoned);
 }
 

@@ -1,0 +1,748 @@
+{
+  "format": "porytools-game",
+  "nodes": [
+    {
+      "action": {
+        "call": "heads",
+        "caller": 0,
+        "changes": [
+          {
+            "result": "tails",
+            "type": "coinFlip"
+          }
+        ],
+        "type": "openingCoinFlip",
+        "winner": 1
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "first": 1,
+        "player": 1,
+        "type": "chooseFirst"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-6",
+                "id": 1
+              },
+              {
+                "card": "MEE-6",
+                "id": 2
+              },
+              {
+                "card": "MEE-6",
+                "id": 3
+              },
+              {
+                "card": "MEE-6",
+                "id": 4
+              },
+              {
+                "card": "MEE-6",
+                "id": 5
+              },
+              {
+                "card": "MEE-6",
+                "id": 6
+              },
+              {
+                "card": "MEE-6",
+                "id": 7
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "openingHand"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 8
+              },
+              {
+                "card": "MEE-2",
+                "id": 9
+              },
+              {
+                "card": "MEE-2",
+                "id": 10
+              },
+              {
+                "card": "MEE-2",
+                "id": 11
+              },
+              {
+                "card": "MEE-2",
+                "id": 12
+              },
+              {
+                "card": "MEE-2",
+                "id": 13
+              },
+              {
+                "card": "MEE-2",
+                "id": 14
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "openingHand"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": {
+              "1": "MEE-6",
+              "2": "MEE-6",
+              "3": "MEE-6",
+              "4": "MEE-6",
+              "5": "MEE-6",
+              "6": "MEE-6",
+              "7": "MEE-6"
+            },
+            "to": "all",
+            "type": "reveal"
+          },
+          {
+            "cards": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "pos": "pool",
+            "type": "toDeck"
+          },
+          {
+            "player": 0,
+            "type": "shuffle"
+          },
+          {
+            "cards": [
+              {
+                "card": "MEE-6",
+                "id": 15
+              },
+              {
+                "card": "MEE-6",
+                "id": 16
+              },
+              {
+                "card": "MEE-6",
+                "id": 17
+              },
+              {
+                "card": "MEE-6",
+                "id": 18
+              },
+              {
+                "card": "MEE-6",
+                "id": 19
+              },
+              {
+                "card": "PFL-49",
+                "id": 20
+              },
+              {
+                "card": "MEE-6",
+                "id": 21
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "mulligan"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": {
+              "10": "MEE-2",
+              "11": "MEE-2",
+              "12": "MEE-2",
+              "13": "MEE-2",
+              "14": "MEE-2",
+              "8": "MEE-2",
+              "9": "MEE-2"
+            },
+            "to": "all",
+            "type": "reveal"
+          },
+          {
+            "cards": [
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14
+            ],
+            "pos": "pool",
+            "type": "toDeck"
+          },
+          {
+            "player": 1,
+            "type": "shuffle"
+          },
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 22
+              },
+              {
+                "card": "MEE-2",
+                "id": 23
+              },
+              {
+                "card": "MEE-2",
+                "id": 24
+              },
+              {
+                "card": "SSP-29",
+                "id": 25
+              },
+              {
+                "card": "MEE-2",
+                "id": 26
+              },
+              {
+                "card": "MEE-2",
+                "id": 27
+              },
+              {
+                "card": "MEE-2",
+                "id": 28
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "mulligan"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              20
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 0,
+        "type": "placeStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              25
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 1,
+        "type": "placeStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-6",
+                "id": 29
+              },
+              {
+                "card": "MEE-6",
+                "id": 30
+              },
+              {
+                "card": "MEE-6",
+                "id": 31
+              },
+              {
+                "card": "MEE-6",
+                "id": 32
+              },
+              {
+                "card": "MEE-6",
+                "id": 33
+              },
+              {
+                "card": "MEE-6",
+                "id": 34
+              }
+            ],
+            "player": 0,
+            "to": {
+              "zone": "prizes"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 0,
+        "type": "setPrizes"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 35
+              },
+              {
+                "card": "MEE-2",
+                "id": 36
+              },
+              {
+                "card": "MEE-2",
+                "id": 37
+              },
+              {
+                "card": "MEE-2",
+                "id": 38
+              },
+              {
+                "card": "MEE-2",
+                "id": 39
+              },
+              {
+                "card": "MEE-2",
+                "id": 40
+              }
+            ],
+            "player": 1,
+            "to": {
+              "zone": "prizes"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 1,
+        "type": "setPrizes"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": {
+              "20": "PFL-49",
+              "25": "SSP-29"
+            },
+            "to": "all",
+            "type": "reveal"
+          }
+        ],
+        "type": "revealStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 41
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "card": 22,
+        "changes": [
+          {
+            "cards": [
+              22
+            ],
+            "to": {
+              "on": 25,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 25,
+        "player": 1,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 1,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-6",
+                "id": 42
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "card": 15,
+        "changes": [
+          {
+            "cards": [
+              15
+            ],
+            "to": {
+              "on": 20,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 20,
+        "player": 0,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "attack": 0,
+        "changes": [
+          {
+            "amount": 10,
+            "pokemon": 25,
+            "type": "damage"
+          },
+          {
+            "add": "poisoned",
+            "pokemon": 25,
+            "type": "condition"
+          }
+        ],
+        "player": 0,
+        "pokemon": 20,
+        "type": "attack"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "count": 1,
+            "pokemon": 25,
+            "type": "counters"
+          }
+        ],
+        "type": "checkup"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 43
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "card": 23,
+        "changes": [
+          {
+            "cards": [
+              23
+            ],
+            "to": {
+              "on": 25,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 25,
+        "player": 1,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "attack": 0,
+        "changes": [
+          {
+            "amount": 20,
+            "pokemon": 20,
+            "type": "damage"
+          },
+          {
+            "add": "burned",
+            "pokemon": 20,
+            "type": "condition"
+          }
+        ],
+        "player": 1,
+        "pokemon": 25,
+        "type": "attack"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 1,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "count": 1,
+            "pokemon": 25,
+            "type": "counters"
+          },
+          {
+            "count": 2,
+            "pokemon": 20,
+            "type": "counters"
+          },
+          {
+            "result": "tails",
+            "type": "coinFlip"
+          }
+        ],
+        "type": "checkup"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-6",
+                "id": 44
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "startTurn"
+      }
+    },
+    {
+      "action": {
+        "card": 16,
+        "changes": [
+          {
+            "cards": [
+              16
+            ],
+            "to": {
+              "on": 20,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 20,
+        "player": 0,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "attack": 0,
+        "changes": [
+          {
+            "amount": 10,
+            "pokemon": 25,
+            "type": "damage"
+          },
+          {
+            "add": "poisoned",
+            "pokemon": 25,
+            "type": "condition"
+          }
+        ],
+        "player": 0,
+        "pokemon": 20,
+        "type": "attack"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "count": 1,
+            "pokemon": 25,
+            "type": "counters"
+          },
+          {
+            "count": 2,
+            "pokemon": 20,
+            "type": "counters"
+          },
+          {
+            "result": "heads",
+            "type": "coinFlip"
+          },
+          {
+            "pokemon": 20,
+            "remove": "burned",
+            "type": "condition"
+          }
+        ],
+        "type": "checkup"
+      }
+    }
+  ],
+  "players": [
+    {
+      "decklist": [
+        [
+          "PFL-49",
+          4
+        ],
+        [
+          "MEE-6",
+          56
+        ]
+      ]
+    },
+    {
+      "decklist": [
+        [
+          "SSP-29",
+          4
+        ],
+        [
+          "MEE-2",
+          56
+        ]
+      ]
+    }
+  ],
+  "source": "solver",
+  "start": {
+    "players": [
+      {
+        "deck": {
+          "contents": [
+            [
+              "PFL-49",
+              4
+            ],
+            [
+              "MEE-6",
+              56
+            ]
+          ],
+          "count": 60
+        }
+      },
+      {
+        "deck": {
+          "contents": [
+            [
+              "SSP-29",
+              4
+            ],
+            [
+              "MEE-2",
+              56
+            ]
+          ],
+          "count": 60
+        }
+      }
+    ]
+  },
+  "version": 1,
+  "viewpoint": "all"
+}
