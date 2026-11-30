@@ -185,6 +185,9 @@ impl<'a> Search<'a> {
             self_ko: None,
             devolved: Vec::new(),
             attached_to: None,
+            kept: BTreeSet::new(),
+            kept_shown: BTreeMap::new(),
+            kept_closed: false,
         };
         Search {
             start,
@@ -289,7 +292,7 @@ impl<'a> Search<'a> {
     pub fn run(&self) -> Run {
         Run {
             start: self.start.clone(),
-            actions: self.last.actions.clone(),
+            actions: self.last.with_kept_hand(),
             points: self.last.points.clone(),
             failed: self.failed.clone(),
             used: self.last.used.clone(),
@@ -341,6 +344,13 @@ struct Builder<'a> {
     devolved: Vec<String>,
     /// The Pokémon the current effect last attached a card to, for "… on that Pokémon".
     attached_to: Option<Id>,
+    /// Your hand after your mulligans, when the log doesn't list it: the cards still unknown.
+    kept: BTreeSet<Id>,
+    /// What those cards were later shown to be, written onto the hand's draw at the end.
+    kept_shown: BTreeMap<Id, Print>,
+    /// Another unknown card reached your hand, so a card shown from it may not be one of
+    /// `kept`: nothing more is learned about the kept hand.
+    kept_closed: bool,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -436,8 +446,42 @@ impl<'a> Builder<'a> {
         };
         let face_down = face_down_now(&self.state);
         apply_change(&mut self.state, &change, face_down).map_err(Failure::Contradiction)?;
+        if let ChangeKind::Reveal { cards, to } = &change.kind
+            && to.includes(YOU)
+            && !self.kept_closed
+        {
+            for (id, print) in cards {
+                if self.kept.contains(id) {
+                    self.kept_shown.insert(*id, print.clone());
+                }
+            }
+        }
         self.cur.as_mut().expect("an action is open").changes.push(change);
         Ok(())
+    }
+
+    /// The actions, with your kept hand's draw naming every card in it that the game showed
+    /// later. You saw your hand, so the record says what it was from the start. Only the
+    /// cards of that one draw were unknown in your hand (else `kept_closed`), so a card
+    /// shown from your hand was one of them, whichever copy the pass called it.
+    fn with_kept_hand(&self) -> Vec<Action> {
+        let mut actions = self.actions.clone();
+        if self.kept_shown.is_empty() {
+            return actions;
+        }
+        for a in &mut actions {
+            if !matches!(a.kind, ActionKind::Mulligan { player: YOU }) {
+                continue;
+            }
+            for c in &mut a.changes {
+                if let ChangeKind::Draw { cards, .. } = &mut c.kind {
+                    for card in cards.iter_mut().filter(|c| c.card.is_none()) {
+                        card.card = self.kept_shown.get(&card.id).cloned();
+                    }
+                }
+            }
+        }
+        actions
     }
 
     fn end(&mut self) -> R<()> {
@@ -915,6 +959,9 @@ impl<'a> Builder<'a> {
 
     fn new_cards(&mut self, p: Player, names: &[String], count: u32) -> R<Vec<NewCard>> {
         if names.is_empty() {
+            if p == YOU && !self.kept.is_empty() {
+                self.kept_closed = true;
+            }
             return Ok((0..count)
                 .map(|_| NewCard {
                     id: self.new_id(p),
@@ -1195,24 +1242,46 @@ impl<'a> Builder<'a> {
     /// The opening hand and the player's mulligans. Live lists your first hand under the
     /// opening-hand line, then each mulligan with the hand shown ("Cards revealed from
     /// Mulligan 2"; one "took 2 mulligans." line may hold both). The hand you keep after a
-    /// mulligan is never listed: it starts unknown.
+    /// mulligan is never listed: it starts unknown, and `with_kept_hand` fills in what the
+    /// game shows of it later. Should Live start listing it, it's read from any of: the
+    /// opening-hand list when it isn't the first mulligan's (it's then the kept hand), a
+    /// "- 7 drawn cards." list on a mulligan line, or a second opening-hand line.
     fn opening(&mut self, i: usize, who: Player) -> R<()> {
         let e = &self.entries()[i];
-        let listed: Vec<String> = e.subs.iter().flat_map(|s| s.names()).collect();
+        let mut listed: Vec<String> = e.subs.iter().flat_map(|s| s.names()).collect();
         let mut shown: BTreeMap<u32, (usize, Vec<String>)> = BTreeMap::new();
+        let mut kept: Vec<String> = Vec::new();
         for (j, m) in self.entries().iter().enumerate().skip(i + 1) {
             match &m.event {
                 Event::TurnStart { .. } => break,
                 Event::Mulligan { who: w } if *w == who => {
                     self.consumed.insert(j);
                     for s in &m.subs {
-                        if let SubEvent::MulliganReveal(n) = s.event {
-                            shown.entry(n).or_insert((m.line, s.names()));
+                        match s.event {
+                            SubEvent::MulliganReveal(n) => {
+                                shown.entry(n).or_insert((m.line, s.names()));
+                            }
+                            SubEvent::Drawn => kept = s.names(),
+                            _ => {}
                         }
                     }
                 }
+                Event::OpeningHand { who: w } if *w == who => {
+                    self.consumed.insert(j);
+                    kept = m.subs.iter().flat_map(|s| s.names()).collect();
+                }
                 _ => {}
             }
+        }
+        if let Some((_, first)) = shown.values().next()
+            && kept.is_empty()
+            && !listed.is_empty()
+            && sorted(listed.clone()) != sorted(first.clone())
+        {
+            kept = std::mem::replace(&mut listed, first.clone());
+        }
+        if who != YOU || shown.is_empty() || kept.len() != 7 {
+            kept.clear();
         }
         if shown.keys().copied().ne(1..=shown.len() as u32) {
             return Err(Failure::Hard(
@@ -1266,12 +1335,17 @@ impl<'a> Builder<'a> {
                 pos: DeckPos::Pool,
             })?;
             self.change(ChangeKind::Shuffle { player: who })?;
-            // Your next hand is the next mulligan's, if there is one; the kept one is unknown.
+            // Your next hand is the next mulligan's, if there is one; the kept one is unknown
+            // unless the log lists it.
             let next = match shown.get(k + 1) {
                 Some((_, n)) if who == YOU => n.clone(),
+                None if who == YOU => kept.clone(),
                 _ => Vec::new(),
             };
             let cards = self.new_cards(who, &next, 7)?;
+            if who == YOU && next.is_empty() {
+                self.kept = cards.iter().map(|c| c.id).collect();
+            }
             self.change(ChangeKind::Draw { player: who, cards })?;
             self.end()?;
         }
@@ -2020,7 +2094,12 @@ impl<'a> Builder<'a> {
                     }
                 }
                 None => match prizes.first() {
-                    Some(&p) => (p, None),
+                    Some(&p) => {
+                        if who == YOU && self.state.print_of(p).is_none() {
+                            self.kept_closed = true;
+                        }
+                        (p, None)
+                    }
                     None => return contra("no prizes left"),
                 },
             };

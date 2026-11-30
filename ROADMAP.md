@@ -165,7 +165,8 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   whole-deck searches from card text; Festival Lead's second attack; and from
   `mlucario-ceruledge`: Retreat Costs logged under the retreat, a look at the top's discards
   (Explorer's Guidance), heals and Energy to the hand (Wally's Compassion). From the
-  `alakazam-*` logs: your unknown kept hand after a mulligan, "took 2 mulligans", Energy
+  `alakazam-*` logs: your kept hand after a mulligan (never listed: filled in from what the
+  game shows of it, or read if a log lists it), "took 2 mulligans", Energy
   and Tools that trigger ("was activated": Telepathic, Enriching, Lucky Helmet, Ignition,
   Risky Ruins), Run Away Draw and "played Dudunsparce", Psychic Draw on the Pokémon just
   evolved, Rare Candy, Strange Timepiece, Sacred Ash, Special Red Card, effect attaches from

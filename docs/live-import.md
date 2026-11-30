@@ -163,8 +163,14 @@ A per-card table in the importer, each entry tested against a real log:
 - **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
   used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
   ("played Dudunsparce" = Run Away Draw). Your listed opening hand is your *first* hand:
-  after your mulligans the hand you keep is never listed, so it starts unknown (the
-  `alakazam-*` logs). One "took 2 mulligans." line can hold both "Cards revealed from
+  after your mulligans the hand you keep is never listed (the `alakazam-*` logs). You saw
+  it, so the record's draw of it names every card the game shows later (put down at setup,
+  played, discarded, shuffled away by name), and the rest stay unknown. That's certain only
+  while those seven are the only unknown cards in your hand, so once another one gets there
+  nothing more is learned about the kept hand. Should Live start listing the kept hand, it's
+  read instead: the opening-hand list when it isn't the first mulligan's, a "- 7 drawn
+  cards." list on the mulligan line, or a second opening-hand line (wording guessed, tested
+  on edited logs). One "took 2 mulligans." line can hold both "Cards revealed from
   Mulligan N" lists. A prize can be logged before the Knock Out it's for, with no-op
   triggers in between (Adrena-Brain moving counters for the KO, `alakazam-gengar`). "didn't
   take an action in time." ends the turn.
