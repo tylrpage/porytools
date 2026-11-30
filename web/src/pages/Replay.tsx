@@ -799,7 +799,8 @@ function Viewer({
         view === 'all' ? 'both' : view,
         db,
       )
-    } catch {
+    } catch (e) {
+      console.error('Replay knowledge failed; showing every prize face down', e)
       // Never more than they knew: every prize face down, no opponent's deck list.
       const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
       return { players: [side(0), side(1)] } satisfies Knowledge
