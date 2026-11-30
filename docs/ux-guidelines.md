@@ -156,6 +156,10 @@ with the reason.
   it goes without saying. A deck with nothing known says "Cards not known". Prizes never do, face up
   or down, yours or the opponent's, nor a group shown in the prize list: their order never
   matters, so the line is noise.
+- **The page behind a dialog doesn't scroll** (owner, 2026-11-30): while any dialog is
+  open (close-ups, pile lists, the log sheet, reports), only the dialog scrolls, and its
+  scrolling doesn't chain to the page (`index.css`, `html:has(dialog[open])`). Every
+  dialog uses `replay/Dialog.tsx`, the native `<dialog>`, so the rule covers new ones too.
 - **A pile's card list is one size** (owner, 2026-11-30): wide on a desktop (many columns)
   and a minimum height, so it doesn't jump between a 1-card and a 40-card pile.
 - **Import questions offer Skip** (owner, 2026-11-30): the first options that make a valid

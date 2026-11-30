@@ -46,6 +46,15 @@ body {
   background: var(--bg);
 }
 
+/* While a dialog is open the page behind it doesn't scroll; only the dialog does. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+dialog {
+  overscroll-behavior: contain;
+}
+
 a {
   color: var(--accent-text);
 }
