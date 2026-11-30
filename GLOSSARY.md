@@ -173,6 +173,14 @@ goal from that node. Its purpose is to show everything the player could have kno
 moment.
 _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
+**Study**:
+A shareable bundle: a record, the questions asked of it (node, goal, horizon) and notes. It
+holds no results: whoever opens it reruns them. Shared as a copy-and-paste code.
+_Avoid_: review, analysis, annotation (for the bundle)
+
+**Note**:
+A player's plain text on a main-line node or a question in a Study, never in the record.
+
 ## Replay knowledge
 
 **Not seen yet**:
@@ -231,7 +239,7 @@ passive opponent's Active. The only card not from the card data.
 
 **Hint policy**:
 Fixed, goal-aware rules for playing a game the way a player could, seeing only what they
-see. Its success rate is the lower bound on the odds; its hints also order the search.
+see. Its hints only order the solver's search (speed, never results).
 _Avoid_: bot, AI
 
 **Sequencing**:
@@ -239,7 +247,7 @@ Players' word for the order cards are played in within a turn. Not a name for go
 several turns.
 
 **Clairvoyant**:
-Allowed to see hidden information (deck order, prizes). The upper bound on odds; a real player
+Allowed to see hidden information (deck order, prizes). The solver never is; a real player
 can't do it.
 
 ## Cards

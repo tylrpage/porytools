@@ -92,7 +92,8 @@ has to wait, and `pause()` says for what:
   bottom cards (M5 05) takes the known top cards first, then the pool, then the known
   bottom cards from the top down; only the pool's part is a chance (N is the cards it
   gives), and a draw of known cards alone doesn't pause. A shuffle returns them all to the
-  pool.
+  pool. A draw from the player's own deck when its contents aren't known is a chance too
+  ("Draws from an unknown deck" below; M6 ticket 01).
 - `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
   check's verdict; `submit(command)` runs one.
 - `Ended` (the game is over: `State::result`), or `Stopped(error)`, e.g. the step limit.
@@ -481,6 +482,29 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   cards are the pool and there is no chance. A search of a deck whose decklist the session
   doesn't know (the opponent's, in a player-view record) stops with
   `EngineError::Unsupported`.
+  The prizes are picked only from **Not seen yet** (M5 02's `own_deck`): a card known to be
+  in the deck (shuffled back from the hand, the rest of a Ruler's Roar) can't be a prize, so
+  an outcome that prizes it is `NotPossible` (owner, 2026-11-30; M6 ticket 01).
+- **Draws from an unknown deck** (owner, grill 2026-11-30; M6 ticket 01). The solver plays
+  turns from the turn player's view, where their deck's contents often aren't known. A draw
+  from the player's own deck, when the session knows their decklist but not the deck's
+  contents, is a `Cards` chance over **only the cards drawn**. The prizes are never rolled
+  as a hidden step first: later decisions would depend on something the player couldn't
+  see. The odds are from what the player knew at that node, from `own_deck`:
+  - **Known in your deck** is certainly in the deck: each copy is 1/D to be the next card
+    (D = deck count).
+  - The rest of the deck comes out of **Not seen yet**, which also holds the unknown
+    prizes: each of those U cards is in the deck (D − known)/U of the time. With nothing
+    known in the deck that's every unseen card equally likely (4 unseen copies, 41 in deck
+    and 6 prizes: 4/47), so cards seen going back in come out slightly likelier.
+  - After the first search with prizes the record never names (a Live import with the prize
+    question skipped), the deck is decklist − cards seen, each equally likely: the unnamed
+    prizes count as random among them, and the solver's results say so.
+  - Known top and bottom cards come first and last as above; only the pool's part is the
+    chance. The opponent's draws (no decklist) stay unknown instances with no pause.
+  - A new game from a decklist alone can start in the player's view: the opening hand and
+    mulligan redraws are this chance, and the prizes are dealt face down with no chance
+    step until a search.
 - `card!` expands to a `def()` with the card's name, display print, review status and
   effect; `solver/src/cards/mod.rs` lists every card file and looks them up by display
   print. A test checks each print is a display print in `cards.json` with that name.

@@ -59,35 +59,19 @@ first or second).
 
 ## The numbers
 
-### Before expectimax: a range
-
-Both bounds play many sampled games (thousands of random shuffles) and count how often the
-goal is reached.
-
-- **Lower bound, "at least X%"**: a **hint policy** plays each game honestly: it sees only
-  what the player would (hand, board, what they know of their deck) and decides by fixed,
-  goal-aware rules (search for the missing piece first, play the draw Supporter when the
-  hand lacks it, attach to the goal attacker…). A real player could play exactly this way,
-  so the best play does at least this well.
-- **Upper bound, "at most Y%"**: each sampled game fixes all randomness in advance (deck
-  order, prizes, what every later shuffle and flip gives), and a **clairvoyant** search
-  tries every line with that knowledge; the game counts if any line reaches the goal. No one
-  beats a player who knows the deck order, so this is a ceiling. It overestimates where
-  success depends on choosing before knowing ("Ultra Ball now, or wait for the draw?").
-- **Same games for both**, so per game the ceiling is at least the floor. A narrow gap means
-  the number is solid; a wide gap means hidden information or the policy's weakness
-  matters for this deck.
-- Both are estimates, with a margin (about ±1% at a few thousand games), shown as "about".
-
-The UI shows "X–Y%" with a short explanation.
-
 ### Expectimax: the answer
 
 At each of the player's decisions take the best option; at each chance step average over
 what could happen given what the player knows (prizes unknown, deck order unknown after any
-shuffle). The result must land inside the range, which becomes a standing test. Once it
-works, the headline is the single optimal-play number, with its **line tree**; the range
-stays internal.
+shuffle; draws from an unknown deck as in `docs/engine.md`, "Draws from an unknown deck").
+It is exact, not sampled. The headline is this optimal-play number, with its **line tree**.
+No range (owner, grill 2026-11-30): the hint policy only orders the search, and there is no
+clairvoyant search. The answer is seeded from its inputs (record, node, goal, horizon), so a
+rerun gives the same answer. Validation: sampled play of the line tree agrees with its
+number; on decks with no search cards it matches the odds page's exact numbers; brute force
+on tiny decks. If a typical turn is too slow, the fallback is decided then (sampled chance
+outcomes keep no clairvoyance; cards that act alike as one class, guarded by a
+with-and-without test).
 
 ## The line tree
 
@@ -122,7 +106,7 @@ numbers.
   the solver.
 - A transposition key covers everything that can change what follows (the whole deck,
   not just its top). A test checks that equal keys give equal legal commands.
-- **Shuffles fixed in advance** (upper bound): the nth shuffle of a game applies a
+- **Shuffles fixed in advance** (sampled validation): the nth shuffle of a game applies a
   permutation drawn from (game seed, n) to the pile in a canonical card order. Then a line
   can't get a different shuffle by playing its cards in another order. Coin flip k is
   likewise drawn from (game seed, k).
