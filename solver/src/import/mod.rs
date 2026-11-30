@@ -21,6 +21,7 @@ use ts_rs::TS;
 use crate::card_data::Cards;
 use crate::game::record::{Contents, FORMAT, Node, PlayerInfo, Source, Start, VERSION};
 use crate::game::{Print, Record, Viewer};
+use build::Point;
 pub use build::{ChoiceKey, Pick, Stop};
 use build::{Input, Run, Search};
 
@@ -486,28 +487,23 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
 fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Result<Run, Unfit> {
     let mut decisions = prefix.to_vec();
     let mut furthest: Option<Run> = None;
+    let mut backtrack = Backtrack;
     loop {
         search.pass(&decisions);
         *passes += 1;
         let Some(stop) = search.failed() else {
             return Ok(search.run());
         };
-        let points = search.points();
-        // Backtrack: the last choice past the prefix with an untried option. Too many cards
-        // of a name: only a choice about that name can help, so the others in between are
-        // skipped (a 4-copy contradiction often comes long after the pick that caused it).
-        let blamed = search.blame();
-        let next = (prefix.len()..points.len()).rev().find_map(|j| {
-            let p = &points[j];
-            let open = !p.forced && p.picked + 1 < p.options.len();
-            let can_help = blamed.is_none_or(|name| p.names.contains(name));
-            (open && can_help).then(|| {
-                let mut d: Vec<usize> = points[..j].iter().map(|p| p.picked).collect();
-                d.push(p.picked + 1);
-                d
-            })
-        });
         let hard = stop.hard;
+        let blame = match search.blame() {
+            Some(name) => Blame::Names(BTreeSet::from([name.to_string()])),
+            None => Blame::All,
+        };
+        let next = if hard {
+            None
+        } else {
+            backtrack.next(search.points(), prefix.len(), blame)
+        };
         if furthest
             .as_ref()
             .is_none_or(|f| search.actions() > f.actions.len())
@@ -515,15 +511,54 @@ fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Resul
             furthest = Some(search.run());
         }
         match next {
-            Some(d) if !hard && *passes < MAX_PASSES => decisions = d,
+            Some(d) if *passes < MAX_PASSES => decisions = d,
             _ => {
                 let unfit = Unfit {
                     furthest: Box::new(furthest.expect("set above")),
-                    gave_up: next.is_some() && !hard,
+                    gave_up: next.is_some(),
                 };
                 return Err(unfit);
             }
         }
+    }
+}
+
+/// Which choices a contradiction can be blamed on: any of them, or only those about these
+/// card names (`Point::names`; a 4-copy contradiction blames its name).
+#[derive(Clone, Debug, PartialEq)]
+enum Blame {
+    All,
+    Names(BTreeSet<String>),
+}
+
+impl Blame {
+    fn covers(&self, point: &Point) -> bool {
+        match self {
+            Blame::All => true,
+            Blame::Names(names) => !names.is_disjoint(&point.names),
+        }
+    }
+}
+
+/// The search's backtracking, from one failed pass to the next decisions. Only the last
+/// failure's blame counts, which leaves a hole (`docs/tickets/m5/08-copy-limit-backtracking-
+/// exact.md`): once every option of a choice has failed, an earlier failure under it may have
+/// hung on a choice the last one skips.
+struct Backtrack;
+
+impl Backtrack {
+    /// After a pass with these choice points failed with `blame`: the decisions for the next
+    /// pass (the picks up to a choice, then that choice's next option), or `None` if no
+    /// choice past the first `prefix` can help. A choice the blame doesn't cover is skipped (a
+    /// 4-copy contradiction often comes long after the pick that caused it).
+    fn next(&mut self, points: &[Point], prefix: usize, blame: Blame) -> Option<Vec<usize>> {
+        let j = (prefix..points.len()).rev().find(|&j| {
+            let p = &points[j];
+            !p.forced && p.picked + 1 < p.options.len() && blame.covers(p)
+        })?;
+        let mut d: Vec<usize> = points[..j].iter().map(|p| p.picked).collect();
+        d.push(points[j].picked + 1);
+        Some(d)
     }
 }
 
@@ -622,6 +657,62 @@ mod tests {
             })
             .collect();
         (log, cards, decklist)
+    }
+
+    /// A made-up choice point about `name`, with two options, the given one picked.
+    fn point(name: &str, picked: usize) -> Point {
+        Point {
+            key: ChoiceKey { line: 1, slot: 0 },
+            node: 0,
+            prompt: String::new(),
+            options: vec![Pick::Instance(1), Pick::Instance(2)],
+            picked,
+            forced: false,
+            opponent_print: None,
+            quiet: false,
+            names: BTreeSet::from([name.to_string()]),
+        }
+    }
+
+    fn about(name: &str) -> Blame {
+        Blame::Names(BTreeSet::from([name.to_string()]))
+    }
+
+    #[test]
+    fn a_contradiction_tries_the_last_choice_with_an_untried_option() {
+        let points = [point("Abra", 0), point("Dunsparce", 0), point("Alakazam", 1)];
+        assert_eq!(
+            Backtrack.next(&points, 0, Blame::All),
+            Some(vec![0, 1])
+        );
+    }
+
+    #[test]
+    fn too_many_of_a_name_skips_choices_about_other_names() {
+        let points = [point("Alakazam", 0), point("Dunsparce", 0), point("Alakazam", 1)];
+        assert_eq!(
+            Backtrack.next(&points, 0, about("Alakazam")),
+            Some(vec![1])
+        );
+    }
+
+    #[test]
+    fn nothing_past_the_prefix_can_help() {
+        let points = [point("Alakazam", 0), point("Dunsparce", 0)];
+        assert_eq!(Backtrack.next(&points, 1, about("Alakazam")), None);
+    }
+
+    #[test]
+    #[ignore = "hole 2 in docs/tickets/m5/08: fixing it alone stalls alakazam-mirror"]
+    fn a_choice_out_of_options_answers_for_every_failure_under_it() {
+        // The last Alakazam choice's first option failed for any reason (it could hang on
+        // the Dunsparce choice), its second with too many Alakazam. Changing the Dunsparce
+        // choice might let the first option fit, so it can't be skipped.
+        let mut backtrack = Backtrack;
+        let first = [point("Alakazam", 0), point("Dunsparce", 0), point("Alakazam", 0)];
+        assert_eq!(backtrack.next(&first, 0, Blame::All), Some(vec![0, 0, 1]));
+        let second = [point("Alakazam", 0), point("Dunsparce", 0), point("Alakazam", 1)];
+        assert_eq!(backtrack.next(&second, 0, about("Alakazam")), Some(vec![0, 1]));
     }
 
     #[test]

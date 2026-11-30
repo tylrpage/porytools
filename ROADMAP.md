@@ -325,8 +325,11 @@ inferred without the solver. Replaces the old M5 (Explore).
   next shuffle; draws and looks take known tops, then the pool, then known bottoms, as the
   fold does. Special Red Card's hand still goes to the pool
 - ☐ [08 The 4-copy backtracking goes back to exactly the choices that touched those copies](docs/tickets/m5/08-copy-limit-backtracking-exact.md)
-  · blocked by none (owner, 2026-11-30). Meanwhile running out of passes says so and keeps
-  options it couldn't rule out, and `MAX_PASSES` is 200,000
+  · blocked by none (owner, 2026-11-30). **Parked** (2026-11-30): tracking which choices
+  touched each card, done simply, blames 22 of 25 choices on alakazam-mirror; the ticket
+  has both known holes, what was tried and the ways forward. Landed: `Backtrack::next` with
+  tests on made-up choice points, behaviour unchanged. Running out of passes says so and
+  keeps options it couldn't rule out, and `MAX_PASSES` is 200,000
 - ☐ **[owner]** [07 Review](docs/tickets/m5/07-review.md) · blocked by 01–06
 
 ## M6 — Solver: Odds from here ☐

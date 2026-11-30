@@ -308,10 +308,14 @@ real logs happen to hit them:
   record held 5. That contradiction comes long after the pick that caused it, so the search
   backtracks from it only to choices that can change it: a print of that name, or copies
   that hold different texts of it (`Point.names`); the choices in between are skipped. That
-  skip is argued, not proven (a choice about another name that moves a copy of this one
-  into or out of a hidden zone would break it). A plain full search can't stand in for it:
-  on alakazam-mirror it needs millions of passes to find the fit, and can't rule an option
-  out at all. The one ACE SPEC per deck rule settles nothing yet: no name has both ACE SPEC
+  skip is argued, not proven, and has two known holes, neither seen in a real log
+  (`docs/tickets/m5/08-copy-limit-backtracking-exact.md`, parked): a choice whose options
+  don't differ in that name yet can decide which Pokémon a copy ends up on, which a later
+  pick by something else then shuffles into the deck; and once every option of a choice
+  has failed, only the last failure's blame counts (`Backtrack::next`). A plain full search
+  can't stand in for the skip: on alakazam-mirror it needs millions of passes to find the
+  fit, and can't rule an option out at all; tracking which choices touched each card, done
+  simply, blames nearly every choice (the ticket has the details). The one ACE SPEC per deck rule settles nothing yet: no name has both ACE SPEC
   and other prints.
 - Running out of passes (`MAX_PASSES`) is our limit, never the log's: the import stops with
   a message saying so, not "doesn't fit", and an option the search couldn't rule out before
