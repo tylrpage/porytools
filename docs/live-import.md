@@ -302,8 +302,15 @@ real logs happen to hit them:
   (TWM-82 or MEG-56) though their four later Alakazam all used Psychic Draw (MEG-56), so the
   record held 5. That contradiction comes long after the pick that caused it, so the search
   backtracks from it only to choices that can change it: a print of that name, or copies
-  that hold different texts of it (`Point.names`); the choices in between are skipped. The
-  one ACE SPEC per deck rule settles nothing yet: no name has both ACE SPEC and other prints.
+  that hold different texts of it (`Point.names`); the choices in between are skipped. That
+  skip is argued, not proven (a choice about another name that moves a copy of this one
+  into or out of a hidden zone would break it). A plain full search can't stand in for it:
+  on alakazam-mirror it needs millions of passes to find the fit, and can't rule an option
+  out at all. The one ACE SPEC per deck rule settles nothing yet: no name has both ACE SPEC
+  and other prints.
+- Running out of passes (`MAX_PASSES`) is our limit, never the log's: the import stops with
+  a message saying so, not "doesn't fit", and an option the search couldn't rule out before
+  running out stays in its question.
 - Speed (round 5, #17): the search makes thousands of passes on a long log, and most change
   only a late pick, so `build::Search` keeps the last pass and the builder as it was before
   each entry where a pass made a choice; a pass picks up from the latest saved builder whose

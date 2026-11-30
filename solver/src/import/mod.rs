@@ -28,6 +28,9 @@ use build::{Input, Run, Search};
 /// guards against a log with very many independent guesses).
 const MAX_PASSES: usize = 20_000;
 
+/// The stop message when the search runs out of passes.
+const GAVE_UP: &str = "The importer gave up: this game has too many possibilities for it to check. That's a limit on our end, not a problem with your log: please use Report a problem.";
+
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -203,8 +206,13 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
     let mut search = Search::new(&inp);
     let run = match first_fit(&mut search, &[], &mut passes) {
         Ok(run) => run,
-        Err(furthest) => {
+        Err(Unfit { furthest, gave_up }) => {
             let mut stop = furthest.failed.clone();
+            // Our limit, not the log: never say the game doesn't fit.
+            if gave_up && let Some(s) = &mut stop {
+                s.message = GAVE_UP.to_string();
+                return result(&furthest, input, Vec::new(), Vec::new(), stop);
+            }
             // Nothing fits only because of the opponent's prints you picked: say so.
             let unrestricted = Input {
                 played: &BTreeMap::new(),
@@ -243,7 +251,7 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
                 }
                 let mut prefix = picks[..i].to_vec();
                 prefix.push(j);
-                if first_fit(&mut search, &prefix, &mut passes).is_ok() {
+                if may_fit(first_fit(&mut search, &prefix, &mut passes)) {
                     fits.push(j);
                 }
             }
@@ -317,11 +325,14 @@ fn prints_question(
                 answers: &forced,
                 ..*inp
             };
-            first_fit(&mut Search::new(&with), &[], passes).is_ok_and(|run| {
-                run.points
+            match first_fit(&mut Search::new(&with), &[], passes) {
+                Ok(run) => run
+                    .points
                     .iter()
-                    .any(|p| &p.key == key && p.forced && p.options[p.picked] == pick)
-            })
+                    .any(|p| &p.key == key && p.forced && p.options[p.picked] == pick),
+                // Not ruled out: keep the print (never drop one that might be the real game).
+                Err(unfit) => unfit.gave_up,
+            }
         };
         if keys.iter().any(|key| fits_at(key)) {
             fit.insert(card.id.clone());
@@ -362,7 +373,7 @@ fn taken_prizes(
     };
     match first_fit(&mut Search::new(&inp), &[], &mut 0) {
         Ok(run) => run.taken,
-        Err(furthest) => furthest.taken,
+        Err(unfit) => unfit.furthest.taken,
     }
 }
 
@@ -438,7 +449,9 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
         };
         Some(match first_fit(&mut Search::new(&inp), &[], passes) {
             Ok(_) => None,
-            Err(run) => run.failed.map(|f| f.line),
+            // Not ruled out: count it as fitting, so the card stays an option.
+            Err(unfit) if unfit.gave_up => None,
+            Err(unfit) => unfit.furthest.failed.map(|f| f.line),
         })
     };
     let Some(baseline) = stop_line(&input.prizes, &mut passes) else {
@@ -469,7 +482,7 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
 /// The first line of picks (extending `prefix`, in order) that fits the whole log, or the
 /// pass that got furthest. `search` holds the passes so far over the same input, so a pass
 /// only reads the log from where its picks differ from the last one.
-fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Result<Run, Box<Run>> {
+fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Result<Run, Unfit> {
     let mut decisions = prefix.to_vec();
     let mut furthest: Option<Run> = None;
     loop {
@@ -482,11 +495,12 @@ fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Resul
         // Backtrack: the last choice past the prefix with an untried option. Too many cards
         // of a name: only a choice about that name can help, so the others in between are
         // skipped (a 4-copy contradiction often comes long after the pick that caused it).
-        let blame = search.blame();
+        let blamed = search.blame();
         let next = (prefix.len()..points.len()).rev().find_map(|j| {
             let p = &points[j];
-            let can_help = blame.is_none_or(|name| p.names.contains(name));
-            (can_help && !p.forced && p.picked + 1 < p.options.len()).then(|| {
+            let open = !p.forced && p.picked + 1 < p.options.len();
+            let can_help = blamed.is_none_or(|name| p.names.contains(name));
+            (open && can_help).then(|| {
                 let mut d: Vec<usize> = points[..j].iter().map(|p| p.picked).collect();
                 d.push(p.picked + 1);
                 d
@@ -501,8 +515,32 @@ fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Resul
         }
         match next {
             Some(d) if !hard && *passes < MAX_PASSES => decisions = d,
-            _ => return Err(Box::new(furthest.expect("set above"))),
+            _ => {
+                let unfit = Unfit {
+                    furthest: Box::new(furthest.expect("set above")),
+                    gave_up: next.is_some() && !hard,
+                };
+                return Err(unfit);
+            }
         }
+    }
+}
+
+/// Why no line of picks fit.
+struct Unfit {
+    /// The pass that got furthest.
+    furthest: Box<Run>,
+    /// The search ran out of passes (`MAX_PASSES`): some picks were never tried, so this
+    /// doesn't show that nothing fits.
+    gave_up: bool,
+}
+
+/// Whether an option stays in a question: it fits, or the search ran out of passes before it
+/// could rule it out (never drop an option that might be the real game).
+fn may_fit(fit: Result<Run, Unfit>) -> bool {
+    match fit {
+        Ok(_) => true,
+        Err(u) => u.gave_up,
     }
 }
 
@@ -554,5 +592,54 @@ fn result(
 fn start_of(players: &[crate::game::record::StartPlayer; 2]) -> Start {
     Start {
         players: players.clone(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read_fixture(path: &str) -> String {
+        let path = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+    }
+
+    /// alakazam-mirror: the opponent's mulligan Alakazam defaults to TWM-82, and line 250
+    /// (four more Alakazam using MEG-56's Psychic Draw) makes that a fifth. Only going back
+    /// to the mulligan pick fits the log.
+    fn mirror() -> (log::Log, Cards, Contents) {
+        let log = log::read(&read_fixture("tests/fixtures/live/alakazam-mirror.txt")).unwrap();
+        let cards = Cards::from_json(&read_fixture("../web/public/data/cards.json")).unwrap();
+        let decklist = read_fixture("tests/fixtures/live/alakazam-mirror.deck.txt")
+            .lines()
+            .filter_map(|l| {
+                let mut words: Vec<&str> = l.split_whitespace().collect();
+                let count: u32 = words.first()?.parse().ok()?;
+                let number = words.pop()?;
+                let set = words.pop()?;
+                Some((format!("{set}-{number}"), count))
+            })
+            .collect();
+        (log, cards, decklist)
+    }
+
+    #[test]
+    fn running_out_of_passes_says_so() {
+        let (log, cards, decklist) = mirror();
+        let (answers, played) = (BTreeMap::new(), BTreeMap::new());
+        let inp = Input {
+            log: &log,
+            cards: &cards,
+            decklist: &decklist,
+            prizes: &[],
+            filled_from: 0,
+            answers: &answers,
+            played: &played,
+        };
+        let mut passes = MAX_PASSES;
+        let Err(unfit) = first_fit(&mut Search::new(&inp), &[], &mut passes) else {
+            panic!("no passes left, yet it fit");
+        };
+        assert!(unfit.gave_up);
     }
 }
