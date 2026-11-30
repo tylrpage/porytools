@@ -337,11 +337,23 @@ Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works a
 cards to support next (owner, 2026-11-30). Unsupported cards are treated as blank and
 listed.
 - ☐ **[owner + me]** UX session: "Odds from here" in the unified view (setup odds = node 0
-  of a new record from the decklist), goal builder, line tree
-- ☐ **[owner + me]** `/grill-with-docs` first: draws from an unknown deck as chance. From a
-  player's view, a draw from a deck whose contents aren't known still deals unknown cards;
-  the solver needs it to be a chance over the unseen cards (`queries::unseen`, M4 18) to
-  play turns from a player's view. Then a ticket to build it
+  of a new record from the decklist), goal builder, line tree; how Studies and notes show
+  (log, timeline, editing, Copy Study). Then `/to-tickets` for the rest of M6
+- ☑ **[owner + me]** Grill (2026-11-30): draws from an unknown deck as a chance, no range,
+  Studies and notes (`docs/solver.md`, `docs/engine.md` "Draws from an unknown deck",
+  `GLOSSARY.md` Study and Note)
+- ☐ [01 Draws from your unknown deck as a chance](docs/tickets/m6/01-draws-from-an-unknown-deck.md)
+  · blocked by none. A `Cards` chance over only the cards drawn, odds from `own_deck` (Known
+  in your deck certain, the rest out of Not seen yet); unnamed prizes as random; the search's
+  `Prizes` chance only from Not seen yet; setup from your view. Can run alongside the
+  Studies work
+- ☐ **Studies and notes** (owner, 2026-11-30), first after the UX session, no solver needed:
+  a Study is a record + questions (node, goal, horizon) + notes, with no results (opening it
+  reruns them; support changes since sharing are accepted). Shared as a copy-and-paste code
+  (versioned JSON, lz-string); **Paste a Study** replaces Paste a record in `/replay` (a bare
+  record opens as an empty Study); a Study in progress is kept in browser storage, Copy
+  Study shares or keeps it. Notes: plain text, one per main-line node or question, about 500
+  characters, never in the record
 - ☑ `Session::assume()` removed (Explore's way to skip the prize chance; the solver prices
   it), 2026-11-30
 - ☐ Solver in Web Workers (one per core)
@@ -352,19 +364,21 @@ listed.
 - ☐ Goal parts 1–4: in hand; in play / Active / Bench and Stadium in play (at least N of a
   name or group, top card only); can attack (ignoring only the turn 1 rule); N Energy
   attached to a given Pokémon in play. `and` / `or`, all parts at one moment
-- ☐ Hint policy (lower bound) and clairvoyant search (upper bound) over the same sampled
-  games, shown as "X–Y%" with margins
-- ☐ Validation: on decks with no search cards, sampled odds match the odds page's exact
-  numbers
+- ☐ Validation: sampled play of the line tree agrees with its number; on decks with no
+  search cards it matches the odds page's exact numbers; brute force on tiny decks
 - ☐ Line tree: best commands, branching at each chance step with its chance and odds; each
   path opens as a record branch in the replay viewer; "Unsupported cards" listed and marked
   in the line tree; asterisk after cheats (once M9 lands)
-- ☐ Expectimax (no clairvoyance): decisions max, chance average over what the player knows;
-  must land inside the range. Then the headline is the optimal-play number with its line
-  tree
+- ☐ Expectimax (no clairvoyance, exact): decisions max, chance average over what the player
+  knows; the headline is its number with its line tree. No range (owner, 2026-11-30): no
+  lower-bound policy or clairvoyant search. Seeded from its inputs, so a rerun gives the
+  same answer
 - ☐ Copies collapsed, order pruning, hints order the search, multiset hands, transposition
   tables, dominance pruning, early exit (caches in the solver, not the engine)
-- ☐ Performance budget: a typical turn's query in seconds in the browser across workers
+- ☐ Performance budget: a typical turn's query in seconds in the browser across workers. If
+  it fails, decide the fallback then (sampled chance outcomes; cards that act alike as one
+  class, with a with-and-without test)
+- ☐ Later: short share links for Studies (a code in the URL, Workers + KV)
 - ☐ **[owner]** Review
 
 ## M7 — Your play vs. best play ☐

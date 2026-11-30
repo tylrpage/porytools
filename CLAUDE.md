@@ -82,7 +82,9 @@ otherwise on `main` in the main folder. Read-only work never needs one. Worktree
   wasm-pack on CI and Cloudflare Pages).
 - Tests run over real tournament decklists (`data/test-decklists.json`); nothing from them
   is published.
-- Sharing: decklists (later game states) encoded in the URL (lz-string), no server.
+- Sharing: decklists encoded in the URL (lz-string), no server. Records and Studies
+  (record + questions + notes) are copy-and-paste codes; short share links come later with
+  a backend.
 
 ## Specs (read the relevant one before working in its area)
 - `docs/game-format.md`: game record = initial state + event log, folded; hidden

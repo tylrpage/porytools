@@ -82,6 +82,10 @@ through it is a line, and opens as a branch of the record in the replay viewer (
 chance nodes are marked `called` in the record; the UI never says "called", it says "if you
 draw Rare Candy (34%)").
 
+A **Study** (owner, 2026-11-30) saves the questions asked of a record (node, goal, horizon)
+with the player's notes, never the results or trees: whoever opens it reruns them, and the
+seeded solver gives the same answer as long as card support hasn't changed since.
+
 ## Your play vs. best play
 
 After the line tree (M7): for each decision the player actually made in the turn, the odds
