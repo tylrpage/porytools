@@ -328,9 +328,9 @@ function Discard({ player, lost = false }: { player: number; lost?: boolean }) {
   )
 }
 
-/** A vertical wheel over a row that scrolls sideways scrolls the row while it can move that
- *  way; at either end the page scrolls as usual. Needs a non-passive listener to stop the
- *  page scrolling, which React's onWheel can't do. */
+/** A vertical wheel over a row that scrolls sideways scrolls the row, and never the page,
+ *  even at either end (owner, 2026-11-30). Needs a non-passive listener to stop the page
+ *  scrolling, which React's onWheel can't do. */
 function useWheelScrollsSideways<T extends HTMLElement>() {
   const ref = useRef<T>(null)
   useEffect(() => {
@@ -341,10 +341,8 @@ function useWheelScrollsSideways<T extends HTMLElement>() {
       const max = el.scrollWidth - el.clientWidth
       if (max <= 0) return
       const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientWidth : 1
-      const dy = e.deltaY * unit
-      if ((dy < 0 && el.scrollLeft <= 0) || (dy > 0 && el.scrollLeft >= max - 1)) return
       e.preventDefault()
-      el.scrollLeft += dy
+      el.scrollLeft += e.deltaY * unit
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)

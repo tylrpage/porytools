@@ -97,9 +97,14 @@ with the reason.
   card's own corner radius on the outlined box, and groups (a hand strip, the prize stack)
   highlighted per card. Rows that can light up several cards keep enough gap and padding
   that outlines neither merge nor get clipped. Mixed styles read as different meanings.
-- **A vertical wheel over a row that scrolls sideways scrolls the row** (the hand), until it
-  reaches the end; then the page scrolls as usual. A mouse has no sideways wheel, so
-  otherwise the row can only be dragged by its scroll bar.
+- **A vertical wheel over a row that scrolls sideways scrolls the row** (the hand). A mouse
+  has no sideways wheel, so otherwise the row can only be dragged by its scroll bar.
+- **Scrolling inside a scroll view never scrolls anything else** (owner, 2026-11-30): at
+  its end the wheel or swipe stops there instead of moving the page. Every box that scrolls
+  on its own (hand, log, question panel, dialogs, card strips) has `overscroll-behavior:
+  contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wide table
+  still scrolls the page), and the hand's wheel handler swallows the wheel at either end.
+  A box whose content fits isn't a scroll view: the page scrolls as usual over it.
 - **No label rows on the board; cards get the height.** The hands have no "Hand 7" label
   (the cards show it; the top strip lists them on tap). Each player's name sits in their
   area's outer corner (top left, bottom left), over the board so it takes no height. A label

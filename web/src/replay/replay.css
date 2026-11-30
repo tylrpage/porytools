@@ -699,6 +699,7 @@
   padding: 4px;
   list-style: none;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 
 .seen-card {
@@ -749,6 +750,7 @@
   padding: 5px;
   list-style: none;
   overflow: auto hidden;
+  overscroll-behavior-x: contain;
 }
 
 .hand li {
@@ -984,6 +986,7 @@
   padding: 0.25rem;
   list-style: none;
   overflow-y: auto;
+  overscroll-behavior: contain;
   font-size: 0.88rem;
 }
 
@@ -1098,6 +1101,7 @@
   max-height: calc(100dvh - 2rem);
   padding: 1rem;
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   background: var(--surface);
@@ -1367,6 +1371,7 @@
   flex: 1;
   min-height: 14rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0 0.75rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
