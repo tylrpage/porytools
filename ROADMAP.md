@@ -264,26 +264,19 @@ shows everything the player could have known at a node. This milestone covers wh
 inferred without the solver. Replaces the old M5 (Explore).
 - ☑ **[owner + me]** UX session (2026-11-30): `docs/replay-viewer.md`, "Knowledge".
   Analysis (M6) is a Log | Analysis tab in the log's place; knowledge stays on the board
-- ☐ Viewpoint **Both players** (was Everyone): the union of both projections, never the
-  record's full truth
-- ☐ Prize candidates query: "Known in your deck" is only cards that can't be prizes
-- ☐ Deck and prize views: groups "Known in your deck" / "Known in your prizes" and "Not seen
-  yet" (one title when only one group has cards), "Order not known" under each; the rule is
-  in `docs/ux-guidelines.md`
-- ☐ Prizes face down until the player's first full deck search (`has_seen_deck`), then face
-  up as a set ("Order not known"); no prize odds on the board
-- ☐ Known deck top and bottom: listed first in the deck view ("Top" / "Bottom"), a known top
-  card face up on the deck pile, until the next shuffle. Cards put on the bottom (Special
-  Red Card's hand, Recon Directive's other card, Ruler's Roar's rest) aren't drawn until the
-  pool above them runs out, and cards put on top (Ciphermaniac's Codebreaking, a look that
-  puts cards back) are drawn first. Needs the fold to draw known bottom cards once the pool
-  is empty, and the importer to record bottoms and tops as such again (Special Red Card goes
-  to the pool for now, M3.5). The engine's draw (`Step::Cards` in `engine/setup.rs`) stops
-  as unsupported on a deck with known top cards, or a pool smaller than the draw, until this
-  lands (M4 review, 2026-11-29). Moved from the old M7
-- ☐ Opponent's known cards: their deck list groups "In their deck or hand" (not cleared by
-  draws) and "Seen this game" (most copies known at once, plain number)
-- ☐ **[owner]** Review
+- ☑ **[owner + me]** `/to-tickets` for M5 (2026-11-30): 7 tickets in `docs/tickets/m5/`.
+  Owner call: Both players shows each side as its owner knew it
+- ☐ [01 Prizes face down until your first deck search](docs/tickets/m5/01-prizes-face-down.md)
+  (the replay knowledge query's first slice) · blocked by none
+- ☐ [02 Your deck and prize lists: Known in your deck / Not seen yet](docs/tickets/m5/02-deck-and-prize-lists.md) · blocked by 01
+- ☐ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md) · blocked by 01
+- ☐ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01
+- ☐ [05 Known deck top and bottom in the fold and engine](docs/tickets/m5/05-known-top-and-bottom-draws.md)
+  · blocked by none. The engine's draw stops as unsupported on a deck with known top cards,
+  or a pool smaller than the draw, until this lands (M4 review, 2026-11-29)
+- ☐ [06 The importer records tops and bottoms again](docs/tickets/m5/06-importer-tops-and-bottoms.md)
+  · blocked by 05
+- ☐ **[owner]** [07 Review](docs/tickets/m5/07-review.md) · blocked by 01–06
 
 ## M6 — Solver: Odds from here ☐
 Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works and which
