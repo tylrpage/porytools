@@ -21,7 +21,8 @@ import {
   useViewer,
   type ListSection,
 } from './context.ts'
-import { ownDeckList, ownPrizeList } from './ownPiles.ts'
+import { opponentDeckList } from './opponentPiles.ts'
+import { ORDER_NOT_KNOWN, ownDeckList, ownPrizeList } from './ownPiles.ts'
 import { cardName } from './steps.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
@@ -230,6 +231,7 @@ function Deck({ player }: { player: number }) {
   const v = useViewer()
   const { db, state } = v
   const own = v.knowledge?.players[player].ownDeck
+  const theirs = v.knowledge?.players[player].opponentDeck
   const deck = state.players[player].deck
   const count = deck.count + deck.top.length + deck.bottom.length
   const topPrint = deck.top.length ? (state.cards[deck.top[0]]?.card ?? null) : null
@@ -243,11 +245,12 @@ function Deck({ player }: { player: number }) {
     // your filled-in prizes, so its contents would give them away.
     deck.contents && !v.knowledge
       ? {
-          label: deck.top.length || deck.bottom.length ? 'In between, any order' : 'Any order',
+          label: deck.top.length || deck.bottom.length ? 'In between' : undefined,
+          lines: [ORDER_NOT_KNOWN],
           items: deck.contents.map(([print, n]) => ({ print, count: n })),
         }
       : {
-          note: deck.count ? `${plural(deck.count, 'card')} in unknown order` : undefined,
+          lines: deck.count ? [ORDER_NOT_KNOWN] : undefined,
           items: [],
         },
   )
@@ -268,7 +271,11 @@ function Deck({ player }: { player: number }) {
       onClick={() =>
         v.show({
           kind: 'list',
-          ...(own ? ownDeckList(state, player, own) : { title: `Deck (${count})`, sections }),
+          ...(own
+            ? ownDeckList(state, player, own)
+            : theirs
+              ? opponentDeckList(state, player, theirs)
+              : { title: `Deck (${count})`, sections }),
         })
       }
     >

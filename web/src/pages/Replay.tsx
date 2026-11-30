@@ -797,13 +797,14 @@ function Viewer({
         record,
         at > 0 ? line[at - 1] : undefined,
         view === 'all' ? 'both' : view,
+        db,
       )
     } catch {
-      // Never more than they knew: every prize face down.
+      // Never more than they knew: every prize face down, no opponent's deck list.
       const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
       return { players: [side(0), side(1)] } satisfies Knowledge
     }
-  }, [record, line, at, view, state, solver])
+  }, [record, line, at, view, state, solver, db])
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
   const bottom = shown.viewpoint === 'all' ? 0 : shown.viewpoint
 

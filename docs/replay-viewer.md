@@ -175,6 +175,11 @@ at the node, by the viewpoint's player or players, during either player's turn
   their draws), then **Seen this game** (per name, the most copies of theirs known at one
   moment, as a plain number). Their prizes stay face down unless revealed. Deck and discard
   counts are on the piles.
+  Built (M5 03): `Knowledge.players[p].opponentDeck` on a single viewer's opponent's side
+  (none under Both players: both hands are known there). Groups go by card name, shown with
+  the print last seen. In their deck or hand says "Order not known"; with nothing known, the
+  list is "Deck (n)" and that line. Every pile with no known order now says "Order not
+  known" (was "Any order").
 - **Analysis** (M6) goes in the log's place: on wide screens the right column gets tabs
   **Log | Analysis**, so the board stays beside the line tree; on narrow screens a second
   bottom button opens it as a sheet like the log. The knowledge above stays on the board,

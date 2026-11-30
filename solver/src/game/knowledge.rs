@@ -11,7 +11,9 @@ use super::project::project;
 use super::queries::has_seen_deck;
 use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 
+mod opponent_deck;
 mod own_deck;
+pub use opponent_deck::{CardNames, OpponentDeck, opponent_deck};
 pub use own_deck::OwnDeck;
 
 /// What the viewer knew at a node, per player (index = player).
@@ -35,6 +37,11 @@ pub struct SideKnowledge {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub own_deck: Option<OwnDeck>,
+    /// The opponent's deck list groups (`opponent_deck`, which needs the card names): set
+    /// on a single viewer's opponent's side by the WASM `knowledge`, else absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub opponent_deck: Option<OpponentDeck>,
 }
 
 /// A card instance as the viewer knew it: `card` when they knew its identity.

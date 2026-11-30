@@ -19,8 +19,14 @@ export interface Solver {
   fold(record: GameRecord, node?: number): State
   /** What `viewer` knew at `node` (default: the start): replay knowledge
    *  (docs/replay-viewer.md, Knowledge). `'both'`: Both players, each side as its owner knew
-   *  it (an all-seeing record only). Throws for another player's record. */
-  knowledge(record: GameRecord, node: number | undefined, viewer: 0 | 1 | 'both'): Knowledge
+   *  it (an all-seeing record only). One viewer: their opponent's side has the opponent's
+   *  deck list, by card name from `db`. Throws for another player's record. */
+  knowledge(
+    record: GameRecord,
+    node: number | undefined,
+    viewer: 0 | 1 | 'both',
+    db: CardDb,
+  ): Knowledge
   /** The Pokémon in play (by bottom card) that used their Ability this turn. */
   abilitiesUsed(state: State): number[]
   /** Every consistency error, on all branches. */
@@ -47,6 +53,22 @@ function importCards(log: string, db: CardDb, input: ImportInput): string {
   return json
 }
 
+/** The card names of every print a record holds, as a JSON object by print (the WASM
+ *  `knowledge` groups the opponent's cards by name). Remembered per record and card data. */
+const namesOf = new WeakMap<GameRecord, { db: CardDb; json: string }>()
+function cardNames(record: GameRecord, json: string, db: CardDb): string {
+  const known = namesOf.get(record)
+  if (known?.db === db) return known.json
+  const names: { [print: string]: string } = {}
+  for (const [, text] of json.matchAll(/"([^"\\]+)"/g)) {
+    const card = text in names ? undefined : db.cardOfPrint(text)
+    if (card) names[text] = card.name
+  }
+  const out = JSON.stringify(names)
+  namesOf.set(record, { db, json: out })
+  return out
+}
+
 /** The card data the WASM gets for a decklist (and a log's text, for an import): every card
  *  in the list or named in the text, plus the Pokémon each of them evolves from, all the way
  *  down. The engine needs those: Rare Candy checks a Stage 2 against the Stage 1 between it
@@ -71,10 +93,11 @@ export function cardDataFor(
 
 const solver: Solver = {
   fold: (record, node) => JSON.parse(wasm.fold(JSON.stringify(record), node)) as State,
-  knowledge: (record, node, viewer) =>
-    JSON.parse(
-      wasm.knowledge(JSON.stringify(record), node, viewer === 'both' ? undefined : viewer),
-    ) as Knowledge,
+  knowledge: (record, node, viewer, db) => {
+    const json = JSON.stringify(record)
+    const view = viewer === 'both' ? undefined : viewer
+    return JSON.parse(wasm.knowledge(json, node, view, cardNames(record, json, db))) as Knowledge
+  },
   abilitiesUsed: (state) => JSON.parse(wasm.abilities_used(JSON.stringify(state))) as number[],
   check: (record) => JSON.parse(wasm.check(JSON.stringify(record))) as RecordError[],
   project: (record, player) =>

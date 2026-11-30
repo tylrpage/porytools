@@ -333,4 +333,78 @@ describe('Live log import', () => {
     expect(prized.lines).toEqual(['Order not known'])
     expect(prized.names).toContain('Switch')
   })
+
+  it("lists what you knew of the opponent's deck: In their deck or hand, Seen this game", async () => {
+    // Festival Lead: the opponent's mulligan shows Lillie's Determination, three Buddy-Buddy
+    // Poffin, Basic Darkness Energy, Cyrano and Poké Pad, shuffled back. On their turn 1
+    // they play Lillie's Determination, then Poké Pad finds N's Zorua, played to the Bench.
+    await importFestivalLead()
+    const caption = () => document.querySelector('.caption')!.textContent!
+    const opponent = () => screen.getByRole('region', { name: 'Opponent' })
+    const stepTo = (text: string) => {
+      while (!caption().includes(text)) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    }
+    /** The opponent's deck list: its title, and each section's heading, lines and names. */
+    const deckList = () => {
+      fireEvent.click(within(opponent()).getByRole('button', { name: /^Deck: / }))
+      const dialog = screen.getByRole('dialog')
+      const title = within(dialog).getByRole('heading', { level: 2 }).textContent
+      const sections = [...dialog.querySelectorAll('.list-section')].map((s) => ({
+        heading: s.querySelector('h3')?.textContent,
+        lines: [...s.querySelectorAll('.list-line')].map((l) => l.textContent),
+        names: within(s as HTMLElement)
+          .queryAllByRole('button')
+          .map((b) => b.getAttribute('aria-label'))
+          .sort(),
+      }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      return { title, sections }
+    }
+    const group = (list: ReturnType<typeof deckList>, heading: string) =>
+      list.sections.find((s) => s.heading === heading)?.names ?? []
+
+    // Nothing known yet: only the count, order not known.
+    fireEvent.keyDown(window, { key: 'Home' })
+    expect(deckList()).toEqual({
+      title: 'Deck (60)',
+      sections: [{ heading: undefined, lines: ['Order not known'], names: [] }],
+    })
+
+    stepTo('Mulligan')
+    const seven = [
+      '3 × Buddy-Buddy Poffin',
+      'Basic Darkness Energy',
+      'Cyrano',
+      "Lillie's Determination",
+      'Poké Pad',
+    ]
+    const mulligan = deckList()
+    expect(mulligan.title).toMatch(/^Deck \(\d+\)$/)
+    expect(mulligan.sections).toEqual([
+      { heading: 'In their deck or hand', lines: ['Order not known'], names: seven },
+      { heading: 'Seen this game', lines: [], names: seven },
+    ])
+
+    stepTo("Opponent: Play Lillie's Determination")
+    const afterLillie = deckList()
+    expect(group(afterLillie, 'In their deck or hand')).not.toContain("Lillie's Determination")
+    expect(group(afterLillie, 'Seen this game')).toContain("Lillie's Determination")
+
+    // Poké Pad's search: N's Zorua face up in their hand strip and in the list.
+    stepTo('Opponent: Play Poké Pad')
+    expect(
+      within(opponent()).getByRole('button', { name: /^Hand: .*N's Zorua/ }),
+    ).toBeInTheDocument()
+    expect(group(deckList(), 'In their deck or hand')).toContain("N's Zorua")
+    stepTo("Opponent: Bench N's Zorua")
+    const played = deckList()
+    expect(group(played, 'In their deck or hand')).not.toContain("N's Zorua")
+    expect(group(played, 'Seen this game')).toContain("N's Zorua")
+
+    // Their prizes stay face down.
+    fireEvent.click(within(opponent()).getByRole('button', { name: /^Prizes: / }))
+    const prizes = screen.getByRole('dialog')
+    expect(within(prizes).getByRole('button', { name: '6 × Unknown' })).toBeInTheDocument()
+    fireEvent.click(within(prizes).getByRole('button', { name: 'Close' }))
+  })
 })

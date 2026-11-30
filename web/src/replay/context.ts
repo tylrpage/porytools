@@ -19,7 +19,7 @@ export interface ListSection {
   /** Lines under the heading, e.g. "Order not known". */
   lines?: string[]
   items: ListItem[]
-  /** Shown instead of (or after) the items, e.g. "40 cards in unknown order". */
+  /** Shown instead of (or after) the items, e.g. "Empty". */
   note?: string
 }
 

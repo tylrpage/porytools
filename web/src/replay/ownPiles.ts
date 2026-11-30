@@ -6,7 +6,7 @@ import type { OwnDeck } from '../game/types/OwnDeck'
 import type { State } from '../game/solver.ts'
 import { group, groupPrints, type ListItem, type ListSection } from './context.ts'
 
-const ORDER_NOT_KNOWN = 'Order not known'
+export const ORDER_NOT_KNOWN = 'Order not known'
 
 const items = (contents: [string, number][]): ListItem[] =>
   contents.map(([print, count]) => ({ print, count }))
@@ -25,7 +25,7 @@ function notSeenYet(own: OwnDeck): ListSection {
 }
 
 /** The list's title and sections: one group's heading is the only title. */
-function titled(pile: string, count: number, sections: ListSection[]) {
+export function titled(pile: string, count: number, sections: ListSection[]) {
   if (sections.length === 0) return { title: `${pile} (0)`, sections: [{ items: [] }] }
   if (sections.length > 1) return { title: `${pile} (${count})`, sections }
   const [only] = sections

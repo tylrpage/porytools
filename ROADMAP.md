@@ -280,7 +280,15 @@ inferred without the solver. Replaces the old M5 (Explore).
   deck, Not seen yet ("51 cards: 45 in your deck, 6 in your prizes"), Bottom, Known in your
   prizes, "Order not known", one group as the only title; the deck list never reads the
   folded state's contents (a Live import's filled-in prizes no longer show by subtraction)
-- ☐ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md) · blocked by 01
+- ☑ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md)
+  · blocked by 01. `SideKnowledge.opponent_deck` (`OpponentDeck`: `in_deck_or_hand`,
+  `seen_this_game`) on a single viewer's opponent's side, from `game/knowledge/opponent_deck.rs`
+  (a walk of the viewer's record, by card name: the WASM `knowledge` takes names by print);
+  the opponent's deck list shows Top, Bottom, In their deck or hand ("Order not known"), Seen
+  this game; every pile with no known order says "Order not known" (was "Any order"). Tested
+  on Festival Lead's mulligan and Poké Pad, alakazam-gengar (a searched card through Lillie's
+  Determination), alakazam-mlucario-2 (Special Red Card), a hand-made Iono, and the
+  four-copy rule over every real log
 - ☑ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01.
   The menu's Everyone is now Both players; `knowledge_for(record, node, Viewpoint)`
   (`Player(p) | Both`, WASM `viewer` `undefined` = Both) takes each side's `SideKnowledge`
