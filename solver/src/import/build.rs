@@ -1227,11 +1227,11 @@ impl<'a> Builder<'a> {
                 self.begin(ActionKind::EndTurn { player: *who }, false)?;
                 self.end()
             }
-            Event::Won { who } => {
+            Event::Won { who, reason } => {
                 self.begin(
                     ActionKind::EndGame {
                         winner: Some(*who),
-                        reason: EndReason::Prizes,
+                        reason: *reason,
                     },
                     false,
                 )?;

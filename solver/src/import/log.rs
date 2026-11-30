@@ -2,6 +2,7 @@
 //! "•" lists). Only the sentences are read here; what they mean for the table is `build.rs`.
 
 use crate::game::Player;
+use crate::game::action::EndReason;
 
 /// Who a sentence is about: the importing player (`You`, player 0) or the opponent.
 pub const YOU: Player = 0;
@@ -110,9 +111,11 @@ pub enum Event {
         who: Player,
     },
     /// "All Prize cards taken. Player wins." / "Opponent took all of their Prize cards.
-    /// Opponent wins." ("Opponent" there is Live's word, not a username).
+    /// Opponent wins." ("Opponent" there is Live's word, not a username), or "Knocked Out
+    /// with no Benched Pokémon. Opponent wins."
     Won {
         who: Player,
+        reason: EndReason,
     },
     /// "Player didn't take an action in time.": the turn ends.
     TimedOut {
@@ -498,7 +501,16 @@ impl Reader<'_> {
                 return Some(Event::Conceded { who: 1 - who });
             }
             if how.contains("Prize cards") {
-                return Some(Event::Won { who });
+                return Some(Event::Won {
+                    who,
+                    reason: EndReason::Prizes,
+                });
+            }
+            if how == "Knocked Out with no Benched Pokémon" {
+                return Some(Event::Won {
+                    who,
+                    reason: EndReason::NoPokemon,
+                });
             }
             return None;
         }

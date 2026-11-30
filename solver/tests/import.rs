@@ -328,3 +328,31 @@ fn the_opponents_prints_are_asked_once_up_front() {
         "the keys don't move"
     );
 }
+
+#[test]
+fn a_win_by_no_benched_pokemon_ends_the_game() {
+    // ptcgl-game: Dragapult ex Knocks Out the player's Dipplin, then their Rellor, with
+    // nothing on the Bench: "Knocked Out with no Benched Pokémon. Opponent wins."
+    let log = read("tests/fixtures/live/ptcgl-game.txt");
+    let cards = cards();
+    let mut input = ImportInput {
+        decklist: decklist(&read("tests/fixtures/live/ptcgl-game.deck.txt")),
+        ..Default::default()
+    };
+    let r = import::import(&log, &cards, &input);
+    input.answers = answer_all(&r);
+    let r = import::import(&log, &cards, &input);
+    assert_eq!(r.stop, None);
+    let last = &r.record.nodes.last().unwrap().action.kind;
+    assert!(
+        matches!(
+            last,
+            ActionKind::EndGame {
+                winner: Some(1),
+                reason: EndReason::NoPokemon
+            }
+        ),
+        "{last:?}"
+    );
+    assert_eq!(game::check(&r.record), vec![]);
+}

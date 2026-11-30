@@ -1,0 +1,99 @@
+Setup
+Opponent chose tails for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Poké Pad, Lillie's Determination, Dipplin, Rellor, Switch, Brave Bangle, Dipplin
+Opponent played Budew to the Active Spot.
+Player played Rellor to the Active Spot.
+
+Player's Turn
+Player drew Basic Grass Energy.
+Player played Poké Pad.
+- Player drew Applin.
+- Player shuffled their deck.
+Player played Applin to the Bench.
+Player attached Basic Grass Energy to Applin on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dreepy, Dreepy
+- Opponent shuffled their deck.
+Opponent played Poké Pad.
+- Opponent drew Dunsparce.
+- Opponent shuffled their deck.
+Opponent played Dunsparce to the Bench.
+Opponent attached Basic Fire Energy to Dreepy on the Bench.
+Opponent's Budew used Itchy Pollen on Player’s Rellor for 10 damage.
+
+Player's Turn
+Player drew Festival Grounds.
+Player evolved Applin to Dipplin on the Bench.
+Player played Festival Grounds to the Stadium spot.
+Player played Lillie's Determination.
+- Player shuffled 3 cards into their deck.
+   • Dipplin, Switch, Brave Bangle
+- Player drew 8 cards.
+   • Dipplin, Poké Pad, Festival Grounds, Gladion's Final Battle, Boss's Orders, Buddy-Buddy Poffin, Buddy-Buddy Poffin, Switch
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved Dunsparce to Dudunsparce on the Bench.
+Opponent played Dudunsparce.
+- Opponent drew 3 cards.
+- Opponent shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew 2 cards and played them to the Bench.
+   • Dreepy, Dunsparce
+- Opponent shuffled their deck.
+Opponent played Poké Pad.
+- Opponent drew Drakloak.
+- Opponent shuffled their deck.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent attached Basic Psychic Energy to Drakloak on the Bench.
+Opponent's Budew used Itchy Pollen on Player’s Rellor for 10 damage.
+
+Player's Turn
+Player drew Boss's Orders.
+Player played Boss's Orders.
+- Opponent's Dreepy was switched with Opponent's Budew to become the Active Pokémon.
+Opponent's Dreepy is now in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent evolved Dreepy to Drakloak on the Bench.
+Opponent's Drakloak used Recon Directive.
+- Opponent drew a card.
+Opponent attached Basic Psychic Energy to Dreepy in the Active Spot.
+Opponent retreated Dreepy to the Bench.
+- Basic Psychic Energy was discarded from Opponent's Dreepy.
+Opponent's Drakloak is now in the Active Spot.
+Opponent evolved Drakloak to Dragapult ex in the Active Spot.
+Opponent played Boss's Orders.
+- Player's Dipplin was switched with Player's Rellor to become the Active Pokémon.
+Player's Dipplin is now in the Active Spot.
+Opponent played Risky Ruins to the Stadium spot.
+- Player discarded Festival Grounds.
+Opponent's Dragapult ex used Phantom Dive on Player’s Dipplin for 200 damage.
+- Opponent put 6 damage counters on Opponent's Rellor.
+Player's Dipplin was Knocked Out!
+- 2 cards were discarded from Player's Dipplin.
+   • Basic Grass Energy, Applin
+Player's Rellor was Knocked Out!
+Opponent took 2 Prize cards.
+A card was added to Opponent's hand.
+A card was added to Opponent's hand.
+Knocked Out with no Benched Pokémon. Opponent wins.
