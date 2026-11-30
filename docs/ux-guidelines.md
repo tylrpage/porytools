@@ -138,6 +138,15 @@ with the reason.
   lays out a selected card; below it only where there's no room (narrow phones).
 - **Large tinted areas use opaque colours** (the tint mixed with the colour beneath), not
   transparency: Chrome can draw low-alpha backgrounds as faint uneven tiles.
+- **A pile whose contents are partly known shows them in groups** (owner, 2026-11-30). The
+  deck and the prizes list "Known in your deck" / "Known in your prizes" (cards the player
+  knows are there) and "Not seen yet" (the unseen cards: in the deck or prizes). When only
+  one group has cards, its heading is the only title. Known top and bottom cards come first
+  ("Top", "Bottom"), a known top card shows face up on the pile, and every pile says "Order
+  not known" where it isn't. Show what the player could know, labelled as such; never more.
+- **Support marks show with analysis, never on the plain board** (owner, 2026-11-30).
+  Analysis results list "Unsupported cards" and mark them inside the line tree; a replay
+  without analysis stays clean.
 
 ## General
 
@@ -170,7 +179,7 @@ with the reason.
   what they do, and the tip teaches the shortcuts. Hover only on mouse screens, since a
   tap would leave it stuck open; screen readers get `aria-label` and `aria-keyshortcuts`.
 - **A page loads only what it shows** (owner, 2026-11-29). The replay viewer doesn't load
-  card support (`card-support.json`) until Explore or the solver needs it, and the image
+  card support (`card-support.json`) until analysis needs it, and the image
   prefetch fetches the pokemontcg.io backup only after the TCGdex image fails. Users don't
   download what they won't see, and a missing extra file never breaks a page that doesn't
   need it.

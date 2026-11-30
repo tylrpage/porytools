@@ -559,9 +559,8 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     return look_at_deck(s, player, effect.clone(), Some(unseen.clone()), unseen);
                 }
                 // The player has seen their deck, but the record doesn't hold it (a Live log
-                // that didn't list a search, or an assumption): assume the unknown cards
-                // outside it aren't the ones searched for, as `Session::assume` does (owner,
-                // 2026-11-29). Before the first search the chance stays: the solver needs it.
+                // that didn't list a search): assume the unknown cards outside it aren't the
+                // ones searched for (owner, 2026-11-29). Before the first search the chance stays: the solver needs it.
                 if has_seen_deck(&s.state, player, s.state.turn) {
                     return look_at_deck(s, player, effect.clone(), None, unseen);
                 }
@@ -894,7 +893,6 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                     deck.retain(|(_, n)| *n > 0);
                     look_at_deck(s, *player, effect.clone(), Some(deck.clone()), deck)
                 }
-                Input::Assume => look_at_deck(s, *player, effect.clone(), None, unseen),
                 input => unreachable!("a search got {input:?}"),
             }
             .map(|_| ());

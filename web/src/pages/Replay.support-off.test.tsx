@@ -1,4 +1,4 @@
-// The replay viewer with support info off, as it is until Explore (M5) turns it on
+// The replay viewer with support info off, as it is until analysis (M6) turns it on
 // (docs/engine.md, "Status: support and review"): it doesn't load card-support.json, so it
 // says nothing about support or review, and works when that file can't load (owner,
 // 2026-11-29). The marks themselves are tested in Replay.support.test.tsx. A file of its own,
@@ -55,7 +55,7 @@ function closeUpText(button: HTMLElement, name: string): string {
   return text
 }
 
-describe('support info on the replay viewer outside Explore', () => {
+describe('support info on the replay viewer without analysis', () => {
   it('marks no card as unsupported on the board or in the log', async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)

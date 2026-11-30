@@ -1,9 +1,11 @@
 # Game engine
 
 The rules of the Pokémon TCG as code: which commands are legal in a state, and what they
-do. One engine serves Explore (playing on from any point of a record in the replay viewer),
-the solver, and later the importer's card knowledge. Designed with the owner on 2026-11-25/26
-(`/grill-with-docs`); terms are in `GLOSSARY.md`. The record format it writes is
+do. Its purpose is to let the solver enumerate every legal line of a turn and price its
+chance steps, for analysis in the replay view ([ADR 0003](adr/0003-analysis-not-explore.md));
+rules work follows what analysis of real turns needs. Card tests and later the importer's
+card knowledge use it too. Designed with the owner on 2026-11-25/26 (`/grill-with-docs`);
+terms are in `GLOSSARY.md`. The record format it writes is
 `docs/game-format.md`; the solver on top of it is `docs/solver.md`.
 
 ## Decisions
@@ -13,7 +15,7 @@ the solver, and later the importer's card knowledge. Designed with the owner on 
 | Scope | The **full two-player rules** from the start, built in layers: (1) setup and mulligans, (2) your turn (play, attach, evolve, retreat, once-per-turn, evolution timing, attack costs), (3) attacks, damage, Weakness/Resistance, KOs, prizes, (4) Checkup, Special Conditions, win and lose. The solver needs only 1–2 plus attack costs. |
 | Rules authority | The official rulebook and rulings. Where PTCG Live behaves differently, the engine follows the official rules and the difference goes in `docs/live-differences.md` (the importer still reads Live's behaviour). The owner rules on anything unclear. |
 | One mutation path | The engine never changes state itself. It turns a command into record **actions with changes**, and the fold (`solver/src/game/fold.rs`) applies them. Engine output is therefore always a valid, viewable record. |
-| One implementation | Explore and the solver run the same engine over the fold's state + history. No second, compact rules implementation. Solver-specific caches (per-turn summaries, transposition keys) live in the solver, not in the engine; the engine's queries stay plain. |
+| One implementation | The solver, card tests and the test board run the same engine over the fold's state + history. No second, compact rules implementation. Solver-specific caches (per-turn summaries, transposition keys) live in the solver, not in the engine; the engine's queries stay plain. |
 | Hidden information | The engine runs on any viewpoint. Chance outcomes come from what the acting player could get (decklist minus every known card, prizes unknown). Unknown opponent cards stay unknown until a cheat names them. |
 | Opponent | No special goldfish mode: the engine always plays the real rules. A solver run from a decklist alone uses a **passive opponent** (below). |
 | Effects | A Rust DSL, one file per card ([ADR 0002](adr/0002-card-effects-as-rust.md)). |
@@ -29,11 +31,11 @@ the solver, and later the importer's card knowledge. Designed with the owner on 
   discard", "choose a Benched Pokémon", "you may…", the order of simultaneous triggers.
 - A **chance** step has a random outcome: a draw, a coin flip, a prize taken, a reveal or
   look (Metang's Metal Maker looks at the top 4). Every chance step lists its possible
-  outcomes, so it can be resolved **randomly** or **called** (the driver names the outcome)
-  with one mechanism. New cards add outcomes, not new mechanisms.
+  outcomes, so it can be resolved **randomly** or **called** (the driver names the outcome:
+  a line tree's branch, a card test; never a word in the UI) with one mechanism. New cards add outcomes, not new mechanisms.
 
-Whoever drives the engine answers choices and chance: the player in Explore, the solver's
-policy or search, a test, or (later) the importer. A called outcome is stored as an ordinary
+Whoever drives the engine answers choices and chance: the solver's policy or search, a
+test, the test board, or (later) the importer. A called outcome is stored as an ordinary
 change on a node marked `called`; its probability is a query over what the player knew,
 never stored. Only outcomes that are still possible can be called.
 
@@ -43,12 +45,12 @@ After Pichu's resolver (the owner's earlier C# engine, `tylrpage/ptcg-pichu`):
 
 1. **Legal commands: generate, then check.** Candidate commands are built from the state
    and filtered through the same check that runs on submit. Every rejected candidate has a
-   **reason** (`SupporterAlreadyPlayed`, `BenchFull`, `FirstTurnGoingFirst`, …), which
-   Explore shows when a player taps a card whose action isn't offered.
+   **reason** (`SupporterAlreadyPlayed`, `BenchFull`, `FirstTurnGoingFirst`, …), for tests
+   and debugging.
 2. **Step queue.** A command queues steps; a step produces changes (applied by the fold)
    and may queue more steps at the front, so complex effects build on simple ones. Steps
    are **plain data**, so an in-progress effect can be cloned (the solver branches at a
-   choice) and held between clicks (Explore). Card effects compile to steps, not closures.
+   choice) and held between clicks (the test board). Card effects compile to steps, not closures.
 3. **Pause** at a choice or chance step until the driver answers.
 4. **Check ladder** when the queue is empty, rerun until nothing fires (the rulebook's
    checks between actions):
@@ -84,8 +86,8 @@ main line from its end, or start a branch anywhere else). The session runs steps
 has to wait, and `pause()` says for what:
 - `Choice` (who, what kind, options, min–max): `answer(picks)`.
 - `Chance` (a coin flip, N cards from a deck with the pool they could be, or which unseen
-  cards are a search's unknown prizes): `roll()` (seeded) or `call(outcome)`, and for the
-  prizes also `assume()` (Explore's assumption, below); `Chance::probability(outcome)`. Cards the viewer can't know (the passive opponent's)
+  cards are a search's unknown prizes): `roll()` (seeded) or `call(outcome)`;
+  `Chance::probability(outcome)`. Cards the viewer can't know (the passive opponent's)
   are drawn as unknown instances without a pause.
 - `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
   check's verdict; `submit(command)` runs one.
@@ -153,7 +155,7 @@ worked out from the history like the setup:
     its type; Special Energy provides nothing yet. The damage is one `damage` change onto
     the opponent's Active: the printed base damage, ×2 when the Defending Pokémon's top card
     has Weakness to one of the attacker's types, then −30 for Resistance, not below 0 (0
-    writes no change). The other steps of the damage order (Modifiers, below) come in M6,
+    writes no change). The other steps of the damage order (Modifiers, below) come in M8,
     as do Knock Outs (the placeholder, with no Weakness or Resistance, is never Knocked Out).
     Attacking ends the turn: the engine writes the `endTurn`.
   - `PlayCard(card)`: a Trainer from the hand. An Item or Supporter is one `playCard`
@@ -215,7 +217,7 @@ worked out from the history like the setup:
   Weakness or Resistance); each flip is a chance, rolled or called, written as a `coinFlip`
   and, on heads, a `condition` removal. All of it is one `checkup` action, written only when
   the block does something (a Confused Active alone writes none, like Live's log). No
-  Knock Outs yet (M6): damage from Checkup piles up. "At the end of your turn" effects (before
+  Knock Outs yet (M8): damage from Checkup piles up. "At the end of your turn" effects (before
   Checkup) and "during Pokémon Checkup" effects (ordered around the block by the player whose
   turn is next) come with their cards.
 - Not yet: the rest of the check ladder after an attack or Checkup (Knock Outs, prizes).
@@ -453,22 +455,21 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   search starts with a `Prizes` chance: which `count` of the player's **unseen** cards (the
   `unseen` query: the decklist less every known card of theirs, in any zone) aren't in the
   deck. They are the unknown prizes (and any other unknown card of theirs outside the deck,
-  such as a hand the Live log never listed). The driver answers it one of two ways:
-  - **Rolled or called** (the solver): the rest of the unseen cards are the deck, the
+  such as a hand the Live log never listed). It is rolled or called like any chance:
+  - **Before the first search**: the rest of the unseen cards are the deck, the
     `lookAtDeck` carries those `contents`, and the choice is among them. From then on the
     pool is known, so later searches are plain choices. `Chance::probability(outcome)` is
     the outcome's chance over the unseen cards (hypergeometric: the ways to pick each
     print's copies over C(unseen, count)); an outcome the unseen cards can't give is
     `NotPossible`. The solver plays from what the player knew: before their first search
     (`has_seen_deck`) that is no prize at all, even ones filled in later, so it runs on a
-    record whose prizes are unknown there; after it, as Explore does.
-  - **`assume()`** (Explore): the unknown prizes are assumed not to be the cards searched
-    for. The choice is among every unseen card that passes the filter, the `lookAtDeck`
-    has no `contents`, and the pool stays unknown. Analysis shows the asterisk ("Assumes
-    your 2 unknown prizes aren't the cards you need", `docs/live-import.md`).
+    record whose prizes are unknown there. Explore's `assume()`, which skipped this chance
+    by assuming the prizes weren't the cards searched for, was removed with Explore
+    (owner, 2026-11-30): before the first search the player didn't know their prizes, so
+    assuming would overstate the odds.
   - **After the first search** (owner, 2026-11-29): once the player has seen their deck
     (`has_seen_deck`) but the record still doesn't know its pool (a Live import whose log
-    didn't list the search's contents, or after an `assume()`), the engine itself makes
+    didn't list the search's contents), the engine itself makes
     that assumption: no `Prizes` chance, the choice is among every unseen card that passes
     the filter, and the `lookAtDeck` has no `contents`. Before the first search the chance
     stays, since the solver needs it.
@@ -521,18 +522,19 @@ wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Ee
 its card file but not Look-Alike Show, is unsupported as a card while Eerie Wave works.
 In `cards.json` today: 307 vanilla Pokémon, 27 Pokémon by the template, and the 8 Basic
 Energy are supported and verified with no card file.
-- **Support** (shown to users in Explore only): *supported*, or *unsupported* (treated as
-  blank, marked on the board, in the log and in results). A partly supported Pokémon is
-  still unsupported, but the marks show only in Explore, where they matter to the user; the
-  replay viewer shows none (owner, 2026-11-29; `SHOW_SUPPORT` in the site, M5 turns it on).
+- **Support** (shown to users with analysis only): *supported*, or *unsupported* (treated as
+  blank). Analysis results list "Unsupported cards" and mark them inside the line tree; the
+  plain replay board shows none (owner, 2026-11-29/30; `SHOW_SUPPORT` in the site). A partly
+  supported Pokémon is still unsupported.
 - **Review** (shown to users, lightly): *verified* (vanilla, an approved template, or
   reviewed by the owner) or *draft* (live, with Claude's confidence, on the owner's review
-  list). A draft card's close-up says "Not yet reviewed" in Explore (the replay viewer loads
-  no support data); solver results note how many cards in the deck aren't reviewed yet. No
+  list). A draft card's close-up says "Not yet reviewed" on the test board (the replay viewer
+  loads no support data); solver results note how many cards in the deck aren't reviewed yet. No
   warning on the board.
 
 The owner reviews drafts in batches on a **test board**: the card's text, its effect, and
-its tests running on a board (part of Explore, M5).
+its tests running on a board: an internal page, not in the site's nav (Card coverage in
+`ROADMAP.md`).
 
 ### Unsupported cards
 
@@ -549,19 +551,21 @@ card, and the site names the parts without an effect. Built in M4 16; the tests 
 
 The goal is every card supported; unsupported is the fallback, not a plan.
 
-## Explore extras
+## Cheats and the passive opponent
 
-- **Cheats**: a toolbox to change the table outside the rules: add or remove damage
+- **Cheats** (M9, after the solver): a toolbox to change the table outside the rules: add or remove damage
   counters, put a card in a hand, move or remove cards, name an unknown card (the
   opponent's hand card is "Boss's Orders"). Each use is an action of its own (`cheat`) with
   free changes. Analysis after a cheat still runs, with an asterisk: "position includes
   cheats".
-- **Passive opponent**: when a solver run (or Explore) starts from a decklist alone, the
+- **Passive opponent**: when a solver run starts from a decklist alone, the
   opponent has a 60-card deck: 59 unknown cards (7 in hand, 6 prized, 46 in the deck) and a
   **placeholder Pokémon** in the Active Spot, and takes every turn as draw then end turn. The
   placeholder is a made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's
   Pokémon" (the one card not from `cards.json`). Cheats can replace it or add Benched Pokémon (so Boss's Orders has a
-  target). From a real record, the opponent is whatever the record holds.
+  target). From a real record, the opponent is whatever the record holds; analysis past the
+  end of your turn plays their turns as draw then end turn, keeping their real board
+  (`docs/solver.md`).
 
 ## Format additions
 
@@ -569,4 +573,4 @@ Added with the code that first writes them:
 - `called` on a node whose chance outcome was named (M4 02, the setup).
 - The placeholder Pokémon's print, `"placeholder"`, and the passive opponent's 60-card start
   deck it comes out of (M4 02; `docs/game-format.md`, "State").
-- `cheat` action with free changes (planned, M5, with the cheats toolbox).
+- `cheat` action with free changes (planned, M9, with the cheats toolbox).

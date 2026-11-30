@@ -317,7 +317,7 @@ pub enum ChanceKind {
     /// A search of a deck whose contents the session doesn't know: which `count` of the
     /// player's unseen cards (the pool) aren't in the deck, the rest being the deck. These
     /// are their unknown prizes (and any other unknown card of theirs outside the deck).
-    /// Rolled or called, as any chance, or answered with `Session::assume`.
+    /// Rolled or called, as any chance.
     Prizes {
         player: Player,
         count: u32,
@@ -774,22 +774,6 @@ impl<'c> Session<'c> {
         Ok(())
     }
 
-    /// Answers a `Prizes` chance as Explore does: the unknown cards are assumed not to be
-    /// the cards searched for, so the search finds among all the player's unseen cards and
-    /// the deck's contents stay unknown.
-    pub fn assume(&mut self) -> Result<(), Reason> {
-        let Pause::Chance(Chance {
-            kind: ChanceKind::Prizes { .. },
-            ..
-        }) = &self.pause
-        else {
-            return Err(Reason::NotNow);
-        };
-        let step = self.waiting.take().expect("a chance has its step");
-        self.resume(step, Input::Assume);
-        Ok(())
-    }
-
     /// Runs steps until the session has to wait (or stops).
     fn run(&mut self) {
         loop {
@@ -954,8 +938,6 @@ impl<'c> Session<'c> {
 enum Input {
     Picks(Vec<Pick>),
     Outcome(Outcome),
-    /// A `Prizes` chance, answered with Explore's assumption.
-    Assume,
 }
 
 fn record_error(e: game::RecordError) -> EngineError {

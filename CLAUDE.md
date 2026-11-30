@@ -2,9 +2,16 @@
 
 A free, non-commercial suite of Pokémon TCG deck-analysis tools at **porytools.com**
 (GitHub: `tylrpage/porytools`, public). Scope is tools that need **no strong TCG-playing
-bot**: probability calculators, solo "goldfish" setup simulation, a solver that reads a
-decklist and finds the lines that reach a user-chosen goal by turn 1–2 (with probabilities
-and example lines), and later mid-game analysis from a recorded game state.
+bot**.
+
+**Mission:** help players review their own games. At any node of a replay (imported from
+PTCG Live, later recorded), the replay view shows everything the player could have known:
+the public board, what can be inferred (unseen cards, known deck top and bottom, the
+opponent's known cards), and **analysis**: odds and a **line tree** toward a goal they
+choose, from that node, within their turn. Later: their play vs. the best play, and the
+opponent's odds of a combo from an assumed list. Setup odds from a decklist are the same
+flow from node 0 of a new record; the odds page stays as the quick calculator. No free-play
+"Explore" mode ([ADR 0003](docs/adr/0003-analysis-not-explore.md)).
 
 Out of scope for now (needs strong bots; revisit later): matchup tables, practice opponents,
 full win-probability game review.
@@ -111,8 +118,8 @@ One format serves the solver, the opening analysis, and the future replay record
 - A **game record** is an initial state plus an ordered **event log** (draw, play card,
   attach, evolve, search → result, shuffle, prize taken, attack…). The state at any point
   is a fold over the events, which is what makes scrubbing a replay possible.
-- Solver example lines are emitted as event logs, so the replay viewer renders them.
-  Mid-game analysis starts from any state in a record. Records always start from a new
+- Solver lines are emitted as event logs, so the replay viewer renders them.
+  Analysis starts from any node in a record. Records always start from a new
   game (full history), never from a mid-game snapshot.
 - States must represent **hidden information** explicitly: deck = known multiset with
   unknown order (or known order after a reveal), prizes = unknown / partially known,
@@ -133,25 +140,35 @@ One format serves the solver, the opening analysis, and the future replay record
 ## Engine
 Spec: `docs/engine.md` (designed with the owner, 2026-11-25/26).
 - A full two-player rules engine, built in layers (setup → your turn → attacks, damage, KOs
-  → Checkup and win/lose). Explore (playing on from any record node with only legal
-  commands) and the solver share it; there is no second rules implementation.
+  → Checkup and win/lose). Its purpose is to let the solver enumerate every legal line of a
+  turn and price its chance steps; rules work follows what analysis of real turns needs.
+  There is no second rules implementation.
 - Official rules and rulings win; PTCG Live differences go in `docs/live-differences.md`.
 - The engine never mutates state: commands become record actions with changes, applied by
   the fold. Commands come from generate-then-check, each rejection with a reason. Effects
   are a step queue of plain data that pauses at **choices** and **chance** (random or
-  **called**). A check ladder (KO → prizes → win/lose → promote) runs when the queue empties.
+  **called**, an internal word the UI never shows). A check ladder (KO → prizes → win/lose
+  → promote) runs when the queue empties.
 - No special goldfish mode. From a decklist alone the opponent is a **passive opponent**
-  with a **placeholder Pokémon**; **cheats** change the table outside the rules.
+  with a **placeholder Pokémon**; from a real record, analysis past your turn plays the
+  opponent as passive on their real board. **Cheats** (after the solver) change the table
+  outside the rules.
 - Solver-specific caches live in the solver, never in the engine.
 
 ## Goals (solver targets)
 Spec: `docs/solver.md`. A small, composable goal language rather than hardcoded checks.
-All parts hold at the same moment, at any point up to the end of your turn N:
-- "At least N of a card name or group in play / Active / Bench" (top card only).
+All parts hold at the same moment, by the end of this turn (default) or a later turn against
+a passive opponent; analysis uses only the turn player's knowledge (their projection).
+In order of work:
+- "At least N of a card name or group in hand".
+- "At least N of a card name or group in play / Active / Bench" (top card only); a Stadium
+  in play.
 - "Pokémon X can attack with Y": Active, cost payable, nothing stops it, ignoring only the
   going-first turn 1 rule.
-- `and` / `or` combinators, going first/second. Next: in hand, Energy attached, in discard;
-  later prizes, KOs, damage, multi-turn goals (never call those "sequences").
+- "N Energy attached to Pokémon X".
+- With the full rules: "Knock Out the opponent's X"; "opponent's hand at most N".
+- `and` / `or` combinators, going first/second; later prizes, damage, multi-turn goals
+  (never call those "sequences").
 
 ## Card data
 - Source: PokemonTCG/pokemon-tcg-data JSON (backs pokemontcg.io), with TCGdex as an
@@ -191,5 +208,5 @@ All parts hold at the same moment, at any point up to the end of your turn N:
 - Rules to get right from day one: both players draw on their first turn; going first
   can't play a Supporter or attack on T1;
   mulligans; prizes are set aside after the opening hand; once-per-turn limits.
-- Show sample lines alongside odds.
+- Show the line tree alongside odds.
 - Validate Monte Carlo against exact hypergeometric results on simple decks.

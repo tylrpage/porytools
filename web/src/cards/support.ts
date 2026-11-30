@@ -1,7 +1,7 @@
 // What the site says about a card's support and review (docs/engine.md, "Status: support and
 // review"): unsupported cards are marked on the board, in the log and in results, only where
-// `SHOW_SUPPORT` is on (Explore); a draft only says "Not yet reviewed" in its close-up.
-// Nothing at all without the support data, which only Explore and the solver load.
+// `SHOW_SUPPORT` is on (analysis); a draft only says "Not yet reviewed" in its close-up.
+// Nothing at all without the support data, which only analysis loads.
 import type { CardDb } from './db.ts'
 import { SHOW_SUPPORT } from './showSupport.ts'
 

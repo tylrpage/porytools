@@ -80,7 +80,7 @@ function useSolver(): Loaded {
 }
 
 export default function Replay() {
-  // Support and review matter only where cards are played (Explore, M5), so the plain
+  // Support and review matter only with analysis (M6), so the plain
   // viewer never loads them.
   const cards = useCardDb({ support: SHOW_SUPPORT })
   const solver = useSolver()

@@ -180,6 +180,25 @@ pub fn as_you_saw_it(s: &Session, filled: usize) -> Session<'static> {
     for (prize, card) in shown.iter_mut().zip(dealt).take(filled) {
         prize.card = card.card.clone();
     }
+    at_the_end(s, seen)
+}
+
+/// As `as_you_saw_it`, but every look at your deck so far lost its contents, as a Live log
+/// that doesn't list a search's cards leaves them: you saw your deck, the record doesn't
+/// hold it.
+pub fn as_a_log_saw_it(s: &Session, filled: usize) -> Session<'static> {
+    let mut seen = as_you_saw_it(s, filled).record().clone();
+    for node in &mut seen.nodes {
+        for change in &mut node.action.changes {
+            if let ChangeKind::LookAtDeck { contents, .. } = &mut change.kind {
+                *contents = None;
+            }
+        }
+    }
+    at_the_end(s, seen)
+}
+
+fn at_the_end(s: &Session, seen: crate::game::record::Record) -> Session<'static> {
     let last = seen.nodes.len() - 1;
     let s = Session::at(cards(), seen, Some(last), s.passive(), 1).unwrap();
     assert_eq!(s.pause(), &Pause::Commands(0));

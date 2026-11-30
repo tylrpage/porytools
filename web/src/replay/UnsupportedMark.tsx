@@ -5,7 +5,7 @@ import { showsUnsupported } from '../cards/support.ts'
  * Marks an unsupported card on the board and in the log: a circle with a slash in the card's
  * top left corner, drawn as SVG (docs/ux-guidelines.md, Icons). The button around the card
  * says "unsupported" in its label, and the close-up says which parts have no effect. Only
- * while support is shown (`SHOW_SUPPORT`, Explore).
+ * while support is shown (`SHOW_SUPPORT`, analysis).
  */
 export default function UnsupportedMark({ db, print }: { db: CardDb; print: string | null }) {
   if (!showsUnsupported(db, print)) return null

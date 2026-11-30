@@ -183,7 +183,7 @@ export const loadCardDb = once(() => get<CardData>('cards.json').then((data) => 
 
 /**
  * The card data plus each card's support and review (`card-support.json`), for what plays
- * cards: Explore and the solver. Pages that only show cards never load it (owner, 2026-11-29).
+ * cards: the solver (analysis) and the test board. Pages that only show cards never load it (owner, 2026-11-29).
  */
 export const loadCardDbWithSupport = once(() =>
   Promise.all([get<CardData>('cards.json'), get<CardSupportData>('card-support.json')]).then(

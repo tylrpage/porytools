@@ -6,7 +6,7 @@ export type CardDbState =
 
 /**
  * Load the card database (fetched once and shared by every page). `support`: with each card's
- * support and review, for Explore and the solver.
+ * support and review, for analysis and the test board.
  */
 export function useCardDb({ support = false }: { support?: boolean } = {}): CardDbState {
   const [state, setState] = useState<CardDbState>({ status: 'loading' })

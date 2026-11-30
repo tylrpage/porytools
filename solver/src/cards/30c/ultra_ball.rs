@@ -247,56 +247,18 @@ mod tests {
     }
 
     #[test]
-    fn with_some_prizes_unknown_explore_offers_every_unseen_copy_of_each_pokemon() {
-        let s = your_turn_1(deck(), &HAND, 0, &SOME_POKEMON_PRIZED, FIGHTING);
-        // The last 2 prizes (a Mega Lucario ex and a Hariyama) aren't filled in.
-        let mut s = as_you_saw_it(&s, 4);
-        play_discarding_energy(&mut s);
-        let Pause::Chance(chance) = s.pause().clone() else {
-            panic!("{:?}", s.pause());
-        };
-        assert_eq!(chance.kind, ChanceKind::Prizes { player: 0, count: 2 });
-        // Explore assumes the 2 unknown prizes aren't the cards searched for.
-        s.assume().unwrap();
-        let Pause::Choice(search) = s.pause().clone() else {
-            panic!("{:?}", s.pause());
-        };
-        assert_eq!(search.kind, ChoiceKind::Search);
-        // 4 of each Pokémon, less the hand's and the filled-in prize.
-        assert_eq!(
-            offered(&search),
-            copies(&[(MAKUHITA, 3), (HARIYAMA, 2), (RIOLU, 3), (MEGA_LUCARIO_EX, 3)])
-        );
-        s.answer(&[Pick::Print(HARIYAMA.into())]).unwrap();
-        assert_eq!(s.pause(), &Pause::Commands(0));
-        // You saw your deck, but the record doesn't know all of it.
-        let changes = last_changes(&s);
-        assert_eq!(
-            changes[2],
-            ChangeKind::LookAtDeck {
-                player: 0,
-                contents: None
-            }
-        );
-        assert!(!s.record().nodes.last().unwrap().called);
-        assert_eq!(in_hand(&s, HARIYAMA).len(), 3);
-        assert_checks(&s);
-    }
-
-    #[test]
     fn after_your_first_search_with_prizes_still_unknown_the_next_search_assumes_them_without_a_chance() {
         // Owner, 2026-11-29: once you've seen your deck, the engine itself assumes the prizes
-        // not filled in aren't the cards searched for, as Explore's assume() does.
+        // not filled in aren't the cards searched for. A Live log that didn't list your first
+        // search leaves the record without your deck.
         let hand = [
             MAKUHITA, ULTRA_BALL, ULTRA_BALL, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
         ];
-        let s = your_turn_1(deck(), &hand, 0, &SOME_POKEMON_PRIZED, FIGHTING);
-        let mut s = as_you_saw_it(&s, 4);
+        let mut s = your_turn_1(deck(), &hand, 0, &SOME_POKEMON_PRIZED, FIGHTING);
         play_discarding_energy(&mut s);
-        assert!(matches!(s.pause(), Pause::Chance(_)), "{:?}", s.pause());
-        s.assume().unwrap();
         s.answer(&[]).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
+        let mut s = as_a_log_saw_it(&s, 4);
 
         play_discarding_energy(&mut s);
         let Pause::Choice(search) = s.pause().clone() else {

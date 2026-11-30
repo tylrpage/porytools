@@ -1,4 +1,4 @@
-// The replay viewer's support and review marks with support info on, as Explore (M5) will
+// The replay viewer's support and review marks with support info on, as analysis (M6) will
 // show them (docs/engine.md, "Status: support and review"), with the real card data and card
 // status data. Off, as the replay viewer is today: Replay.support-off.test.tsx. A file of
 // its own, since the card data loads once per file.

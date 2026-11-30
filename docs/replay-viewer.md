@@ -91,10 +91,10 @@ with none of Live's art, mat, badge shapes or colours.
   no effect yet." for a whole Trainer (a Special Energy also "provides no Energy"). A
   draft's close-up says "Not yet reviewed"; drafts get nothing on the board or in the log.
   Support info (the badge, "unsupported" in labels, the close-up's "Unsupported: …") shows
-  only in Explore, where it matters to the user (owner, 2026-11-29): one switch,
-  `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`), off until Explore (M5) turns it on, so
+  only with analysis, where it matters to the user (owner, 2026-11-29/30): one switch,
+  `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`), off until analysis (M6) turns it on, so
   the replay viewer shows none of it today. The switch also decides whether the viewer loads
-  the support data at all: replays don't need it until you explore or solve (owner,
+  the support data at all: replays don't need it until you analyse (owner,
   2026-11-29), so today drafts don't say "Not yet reviewed" either, and the viewer works when
   the file can't load.
   The site reads each card's support and review from `web/public/data/card-support.json`, which

@@ -174,7 +174,7 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   coin flips, Tool-granted attacks, a self-KO (Cursed Blast), a Tool's "+100 HP" in the KO
   check, prize wins. Still to come: unlogged changes (Recon Directive's bottom card), a
   known deck bottom (Special Red Card's cards go back to the pool for now: the fold can't
-  draw known bottom cards once the pool is empty; see M7, "Known deck top and bottom"),
+  draw known bottom cards once the pool is empty; see M5, "Known deck top and bottom"),
   what can change a clue
 - ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, a Sample
   dropdown filling both) and a Game record zone (its samples), file open, detection; question banner
@@ -212,6 +212,9 @@ support/review, cheats, passive opponent), `docs/solver.md` (goals, odds range, 
 search), card effects as Rust: `docs/adr/0002-card-effects-as-rust.md`, Live vs official
 rules: `docs/live-differences.md`. Replaces the old M4 (goldfish simulator), M5 (meta deck
 coverage) and M6 (proper solver).
+Re-aimed with the owner (grill, 2026-11-30): analysis in the replay view, not Explore
+(`docs/adr/0003-analysis-not-explore.md`). The engine exists so the solver can enumerate
+every legal line of a turn and price its chance steps.
 
 ## M4 — Engine core ☑
 - ☑ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
@@ -253,24 +256,73 @@ coverage) and M6 (proper solver).
   when it's played again, and evolving makes a new Pokémon), attachments named by the
   bottom card, an attack's switch with an empty Bench (Abra MEG-54 as its test), the backup
   image prefetched only after TCGdex fails. A draw from a deck with known top cards stops
-  as unsupported until M7. Owner accepted M4 (2026-11-29); the log-text audit moved to M6
+  as unsupported until M5. Owner accepted M4 (2026-11-29); the log-text audit moved to M6 (now M8)
 
-## M5 — Explore ☐
-Play on from any point of a record with only legal commands.
-- ☐ **[owner + me]** UX session (`/grill-me`): Explore in the unified replay view
-- ☐ "Explore from here": tap a card → its legal commands in the close-up, why a command is
-  missing, choices in the board question banner and board picks, End turn
-- ☐ Chance: random or called (draws, prizes, flips, reveals), with the called outcome's
-  chance shown
-- ☐ Cheats toolbox (damage counters, cards to and from hands and zones, name an unknown
-  card); asterisk downstream; the format's `cheat` action (Rust + TS types), moved from M4
-- ☐ Test board for card review: card text, effect and its tests on a board; draft cards'
-  "Not yet reviewed"
-- ☐ Show unsupported marks in Explore: turn on `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`)
-  there; the replay viewer keeps it off (owner, 2026-11-29)
-- ☐ **[owner]** Review Explore; start reviewing draft cards in batches
+## M5 — Replay knowledge ☐
+Direction (owner, 2026-11-30, `docs/adr/0003-analysis-not-explore.md`): the replay view
+shows everything the player could have known at a node. This milestone covers what can be
+inferred without the solver. Replaces the old M5 (Explore).
+- ☐ **[owner + me]** UX session: where analysis lives in the unified replay view
+- ☐ Deck and prize views: groups "Known in your deck" / "Known in your prizes" and "Not seen
+  yet" (one title when only one group has cards), "Order not known" under each; the rule is
+  in `docs/ux-guidelines.md`
+- ☐ Prizes face down until the player's first full deck search (`has_seen_deck`), then face
+  up as a set ("Order not known"); no prize odds on the board
+- ☐ Known deck top and bottom: listed first in the deck view ("Top" / "Bottom"), a known top
+  card face up on the deck pile, until the next shuffle. Cards put on the bottom (Special
+  Red Card's hand, Recon Directive's other card, Ruler's Roar's rest) aren't drawn until the
+  pool above them runs out, and cards put on top (Ciphermaniac's Codebreaking, a look that
+  puts cards back) are drawn first. Needs the fold to draw known bottom cards once the pool
+  is empty, and the importer to record bottoms and tops as such again (Special Red Card goes
+  to the pool for now, M3.5). The engine's draw (`Step::Cards` in `engine/setup.rs`) stops
+  as unsupported on a deck with known top cards, or a pool smaller than the draw, until this
+  lands (M4 review, 2026-11-29). Moved from the old M7
+- ☐ Opponent's known cards: in their hand (searched and revealed, returned to hand), every
+  card of theirs seen this game, their deck and discard counts
+- ☐ **[owner]** Review
 
-## M6 — Full rules ☐
+## M6 — Solver: Odds from here ☐
+Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works and which
+cards to support next (owner, 2026-11-30). Unsupported cards are treated as blank and
+listed.
+- ☐ **[owner + me]** UX session: "Odds from here" in the unified view (setup odds = node 0
+  of a new record from the decklist), goal builder, line tree
+- ☐ **[owner + me]** `/grill-with-docs` first: draws from an unknown deck as chance. From a
+  player's view, a draw from a deck whose contents aren't known still deals unknown cards;
+  the solver needs it to be a chance over the unseen cards (`queries::unseen`, M4 18) to
+  play turns from a player's view. Then a ticket to build it
+- ☑ `Session::assume()` removed (Explore's way to skip the prize chance; the solver prices
+  it), 2026-11-30
+- ☐ Solver in Web Workers (one per core)
+- ☐ From the node you're on during your turn, with the turn player's knowledge only (their
+  projection, even of an all-seeing record). Default horizon: the end of this turn. Later
+  turns ("by your turn N") play the opponent's turns as a passive opponent who keeps their
+  real board, labelled "if your opponent does nothing on their turn"
+- ☐ Goal parts 1–4: in hand; in play / Active / Bench and Stadium in play (at least N of a
+  name or group, top card only); can attack (ignoring only the turn 1 rule); N Energy
+  attached to a given Pokémon in play. `and` / `or`, all parts at one moment
+- ☐ Hint policy (lower bound) and clairvoyant search (upper bound) over the same sampled
+  games, shown as "X–Y%" with margins
+- ☐ Validation: on decks with no search cards, sampled odds match the odds page's exact
+  numbers
+- ☐ Line tree: best commands, branching at each chance step with its chance and odds; each
+  path opens as a record branch in the replay viewer; "Unsupported cards" listed and marked
+  in the line tree; asterisk after cheats (once M9 lands)
+- ☐ Expectimax (no clairvoyance): decisions max, chance average over what the player knows;
+  must land inside the range. Then the headline is the optimal-play number with its line
+  tree
+- ☐ Copies collapsed, order pruning, hints order the search, multiset hands, transposition
+  tables, dominance pruning, early exit (caches in the solver, not the engine)
+- ☐ Performance budget: a typical turn's query in seconds in the browser across workers
+- ☐ **[owner]** Review
+
+## M7 — Your play vs. best play ☐
+- ☐ For each decision the player made in a turn: the odds after their choice beside the best
+  alternative's ("You played Nest Ball first: 58%. Best: Ultra Ball first, 66%"), on request
+- ☐ **[owner]** Review
+
+## M8 — Full rules ☐
+Prioritised by what analysis of real turns needs (the M6 unsupported lists show which).
 - ☐ Rules layer 3: damage pipeline modifiers (attacker's and defender's effects;
   Weakness and Resistance are M4 ticket 12), Knock Outs (the check ladder), prizes (ex,
   Mega ex), promote
@@ -288,48 +340,26 @@ Play on from any point of a record with only legal commands.
   each card from a real log; real logs stay as the tests that check it. Unblocked
   (2026-11-28): Live writes its log from generic match actions, one line template per
   kind, not per card (moved from M4, owner, 2026-11-29)
-- ☐ Explore both sides of a real record
+- ☐ Goal parts 5–6: Knock Out a chosen opponent's Pokémon; opponent's hand at most N cards
+  at the end of your turn ("disrupt their hand": Iono, Unfair Stamp, Judge…)
 
-## M7 — Solver ☐
-- ☐ **[owner + me]** UX session: "Odds from here" in the unified view (setup odds = a new
-  record from the decklist)
-- ☐ **[owner + me]** `/grill-with-docs` first: draws from an unknown deck as chance. From a
-  player's view, a draw from a deck whose contents aren't known still deals unknown cards;
-  the solver needs it to be a chance over the unseen cards (`queries::unseen`, M4 18) to
-  play turns from a player's view. Then a ticket (M4 19 or M7's first) to build it
-- ☐ Solver in Web Workers (one per core)
-- ☐ Goal language v0: in play (at least N of a name or group; in play / Active / Bench, top
-  card only), can attack (ignoring only the turn 1 rule), and/or, by your turn N, going
-  first or second; all parts at one moment
-- ☐ Hint policy (lower bound) and clairvoyant search (upper bound) over the same sampled
-  games, shown as "X–Y%" with margins
-- ☐ Validation: on decks with no search cards, sampled odds match the odds page's exact
-  numbers
-- ☐ Lines as records, opened in the replay viewer; unsupported and draft cards listed;
-  asterisk after cheats
-- ☐ Expectimax (no clairvoyance): decisions max, chance average over what the player knows;
-  must land inside the range. Then the headline is the optimal-play number with a best line
-  and alternatives
-- ☐ Copies collapsed, order pruning, hints order the search, multiset hands, transposition
-  tables, dominance pruning, early exit (caches in the solver, not the engine)
-- ☐ Performance budget: typical deck T2 query in seconds in the browser across workers
-- ☐ Goals v1: in hand, Energy attached, in discard
-- ☐ Known deck top and bottom in analysis: odds and lines from a state use what the player
-  knows about where cards are in the deck, not just the pool. Cards put on the bottom
-  (Special Red Card's hand, Recon Directive's other card, Ruler's Roar's rest) aren't
-  drawn until the pool above them runs out, and cards put on top (Ciphermaniac's
-  Codebreaking, a look that puts cards back) are drawn first. Needs the fold to draw known
-  bottom cards once the pool is empty, and the importer to record bottoms and tops as such
-  again (Special Red Card goes to the pool for now, M3.5). A shuffle makes the order
-  unknown again. The engine's draw (`Step::Cards` in `engine/setup.rs`) stops as unsupported
-  on a deck with known top cards, or a pool smaller than the draw, until this lands (M4
-  review, 2026-11-29)
+## M9 — Cheats toolbox ☐
+- ☐ Cheats (damage counters, cards to and from hands and zones, name an unknown card);
+  asterisk downstream; the format's `cheat` action (Rust + TS types). Kept from the old
+  Explore milestone, after the solver (owner, 2026-11-30); its uses scoped when we get here
+
+## M10 — Opponent analysis ☐
+- ☐ Assumed opponent list: built from the cards they showed plus the player's fills; an
+  input to the analysis, never stored in the record (`docs/adr/0001-no-guesses-in-records.md`)
+- ☐ Opponent combo odds ("Boss's Orders + 2 Energy next turn"), marked "based on an assumed
+  list"
+- ☐ Guessing the opponent's list from meta data: see Open questions
 
 ## Card coverage (continuous, from M4) ☐
 - ☐ Meta ranking: a build step ranks card names by play in `data/test-decklists.json`, ships
   only the order (no counts or shares); runs once a day (scheduled, with a fresh fetch of
   the test decklists). Also orders card options in the UI (guess options, card pickers).
-  Planned for M8 (with the real-deck suite, which reads the same test decklists). When it
+  Planned for M11 (with the real-deck suite, which reads the same test decklists). When it
   lands, fold the existing orders into it (owner, 2026-11-29): the card-file skill's local
   ranking script (`.claude/skills/card-file/SKILL.md`, step 1), and the card orders the UI
   works out on its own today (check the import's guess and print options, card pickers,
@@ -337,10 +367,13 @@ Play on from any point of a record with only legal commands.
 - ☐ Cards in ranking order: vanilla and templates generated, the rest written as drafts with
   tests; owner reviews in batches
 - ☐ Every card supported (2,176 in `cards.json` today; the 50 test lists use 176 names)
+- ☐ Test board for card review (internal page, not in the site's nav): card text, effect and
+  its tests on a board; draft cards' "Not yet reviewed". **[owner]** reviews drafts in
+  batches there. Moved from the old Explore milestone (owner, 2026-11-30)
 - ☐ Live differences recorded in `docs/live-differences.md` as they turn up
 - ☐ The M3.5 importer's per-card table moves into the card files
 
-## M8 — Real-deck regression suite (internal) ☐
+## M11 — Real-deck regression suite (internal) ☐
 The site never shows meta data or decklists: users import their own lists. Real tournament
 lists are only a test set.
 - ☑ Fetch decklists from Limitless for tests (done in M1)
@@ -351,23 +384,19 @@ lists are only a test set.
 - ☐ Meta ranking build step (from "Card coverage"; owner, 2026-11-29), folding in the
   existing card orders listed there
 
-## M9 — Mid-game analysis ☐
-Analysis always runs on a state inside a full game record (from the start of the game), so
-every query has its history. No standalone "current board + extra facts" states.
-- ☐ Tools that help build a record reaching a wanted position (e.g. set up a board, then
-  fill in a plausible history), scoped when we get here
-- ☐ Goals v2: prizes taken, KOs, damage dealt; goals spanning several turns
-- ☐ Opponent tools beyond cheats, scoped when we get here
-
-## M10 — Game recorder & replays ☐
-- ☐ Tool to record a real game into the M3 format (manual entry UI first; Explore may cover
-  much of it)
-- PTCG Live log import moved up to M3.5; "Odds from here" is in M7
+## M12 — Game recorder & replays ☐
+- ☐ Tool to record a real game into the M3 format (manual entry UI first)
+- PTCG Live log import moved up to M3.5; "Odds from here" is M6. The old M9 (mid-game
+  analysis) is now M6–M8: analysis always runs on a node of a full record
 - ☐ Shareable replay links
 
 ---
 
 ## Open questions
+- Guessing an opponent's list from meta data (M10): conflicts with "no meta information or
+  other people's decklists" in `CLAUDE.md`. Likely shape: data on how card counts relate,
+  without players, placements or shares, used only to suggest fills. Needs its own planning
+  session (owner, 2026-11-30).
 - Basic Energy spellings seen: PTCG Live `Basic {G} Energy SVE 1`, Limitless
   `Psychic Energy MEE`.
 - Does pokemon-tcg-data add the next set (likely January)? If not, switch new sets to

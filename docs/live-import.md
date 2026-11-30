@@ -11,7 +11,7 @@ Settle, Session).
 
 | Topic | Decision |
 |---|---|
-| Milestone | M3.5, before the M4 solver: importer, import flow in the viewer, real Live logs as fixtures. The recorder and share links stay in M10; "Odds from here" is M7. |
+| Milestone | M3.5, before the M4 solver: importer, import flow in the viewer, real Live logs as fixtures. The recorder and share links are M12; "Odds from here" is M6. |
 | Where it runs | Rust (`solver/`, via WASM), so it shares constraint checks with fold/check and the M4 engine, and `cargo test` runs it over many logs. |
 | Input | A Live log **and the player's decklist (required)**. The decklist cuts the number of guesses and lets analysis know what's left in the deck. The opponent's list is never asked for. |
 | Who's who | "You" is the player whose draws are named in the log (the opponent's are "drew a card"). Certain, so never asked. Usernames are never stored: the record and UI say You / Opponent. |
@@ -148,8 +148,8 @@ last step). A filled-in prize's close-up has **Make unknown**. The board shows t
   - after it, with some unknown, analysis assumes the unknown prizes aren't any card you're
     looking for, with an asterisk: "Assumes your 2 unknown prizes aren't the cards you
     need."
-  The engine does this at each search (M4 18, `docs/engine.md`, "Unknown prizes"): Explore
-  answers the search's prize chance with the assumption; the solver rolls or calls it.
+  The engine does this at each search (M4 18, `docs/engine.md`, "Unknown prizes"): before
+  your first search the solver rolls or calls the search's prize chance.
   After your first search the engine assumes it itself, with no chance asked, when the
   record still doesn't know your deck (owner, 2026-11-29).
 - The opponent's prizes stay unknown except as they're taken; nothing is asked about them.
@@ -337,5 +337,5 @@ real logs happen to hit them:
 ## Later
 
 - Several saved sessions to switch between.
-- A fuller record capture (the M10 recorder), which fills in what a Live log can't (prizes).
-- Share links (M10); a site feedback feature in place of copying a bug report.
+- A fuller record capture (the M12 recorder), which fills in what a Live log can't (prizes).
+- Share links (M12); a site feedback feature in place of copying a bug report.

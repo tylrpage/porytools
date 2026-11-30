@@ -45,7 +45,7 @@ unsupported there; that's expected.
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
-built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M6), damage
+built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M8), damage
 modifiers, Special Energy, Tool or Stadium effects. The only exceptions are Zeraora (TEF-57),
 Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
 attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has

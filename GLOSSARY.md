@@ -95,7 +95,7 @@ To pick one of a guess's options. An import isn't finished until every guess is 
 What the replay page has open: an import in progress or a finished record. Saved in the
 browser and reopened automatically; "Start over" begins a new one.
 
-## Engine and Explore
+## Engine
 
 **Engine**:
 The rules of the game as code: which commands are legal in a position, and what they do.
@@ -122,8 +122,9 @@ is a choice as it fires; several at once give their controller a choice of order
 _Avoid_: passive, auto-ability
 
 **Called**:
-A chance outcome the player named instead of leaving it to luck ("I draw Rare Candy"), to
-explore a line. Its chance is shown beside it.
+A chance outcome chosen by whoever drives the engine (a line tree's branch, a card test)
+instead of left to luck. Internal only: the UI never uses the word; a line tree shows "if you
+draw Rare Candy (34%)".
 _Avoid_: forced, rigged
 
 **Modifier**:
@@ -152,22 +153,23 @@ Where cards in the middle of an effect sit in the engine session (looked at, rev
 about to be chosen) until the effect puts them somewhere.
 _Avoid_: limbo
 
-**Explore**:
-Playing on with the engine from any point of a record, as a new branch, with only legal
-commands.
-_Avoid_: sandbox, what-if, simulate
-
 **Unseen cards**:
 A player's cards they can't name where they are: their decklist less every card of theirs
 they've seen, in any zone. Their deck and their unknown prizes are among them. A search with
-unknown prizes asks which unseen cards are prized (a chance), or Explore assumes the prizes
-aren't the cards searched for.
+unknown prizes asks which unseen cards are prized (a chance).
 _Avoid_: remaining cards, outs (for these)
 
 **Cheat**:
-A change to the table outside the rules, from Explore's toolbox: add damage counters, put a
+A change to the table outside the rules, from the cheats toolbox: add damage counters, put a
 card in a hand, name an unknown card. Odds after a cheat carry an asterisk.
 _Avoid_: edit, adjustment
+
+**Analysis**:
+What the replay view shows of a node beyond the public board: what can be inferred (unseen
+cards, known deck top and bottom, the opponent's known cards) and the odds and lines toward a
+goal from that node. Its purpose is to show everything the player could have known at that
+moment.
+_Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
 ## Solver
 
@@ -179,6 +181,12 @@ _Avoid_: target, condition, win condition
 **Line**:
 One sequence of play that reaches (or tries to reach) a goal, shown as a game record.
 _Avoid_: path, combo, sequence
+
+**Line tree**:
+The solver's answer from a node: the best command at each of the player's decisions,
+branching at each chance step into every outcome with its chance and its best continuation,
+each with its odds of reaching the goal. Each path through it is a line.
+_Avoid_: plan, strategy, game tree
 
 **Goldfish**:
 Playing a deck with no opponent interaction, to see how it sets up. From a decklist alone the
