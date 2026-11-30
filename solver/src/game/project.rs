@@ -92,14 +92,12 @@ fn project_action(
 fn project_change(progress: &mut Progress, change: &Change, viewer: Player) -> Option<Change> {
     let kind = match &change.kind {
         ChangeKind::Draw { player, cards } => {
-            let top = progress.state.players[*player as usize].deck.top.clone();
             let cards = cards
                 .iter()
-                .enumerate()
-                .map(|(n, card)| {
-                    // A drawn card that was a known top card keeps its identity if the viewer
-                    // knew it.
-                    let knew = top.get(n).is_some_and(|id| progress.known.contains(id));
+                .map(|card| {
+                    // A drawn card that was a known top or bottom card keeps its identity if
+                    // the viewer knew it.
+                    let knew = progress.known.contains(&card.id);
                     learn(progress, card, *player == viewer || knew)
                 })
                 .collect();

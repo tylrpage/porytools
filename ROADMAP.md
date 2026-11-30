@@ -271,9 +271,10 @@ inferred without the solver. Replaces the old M5 (Explore).
 - ☐ [02 Your deck and prize lists: Known in your deck / Not seen yet](docs/tickets/m5/02-deck-and-prize-lists.md) · blocked by 01
 - ☐ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md) · blocked by 01
 - ☐ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01
-- ☐ [05 Known deck top and bottom in the fold and engine](docs/tickets/m5/05-known-top-and-bottom-draws.md)
-  · blocked by none. The engine's draw stops as unsupported on a deck with known top cards,
-  or a pool smaller than the draw, until this lands (M4 review, 2026-11-29)
+- ☑ [05 Known deck top and bottom in the fold and engine](docs/tickets/m5/05-known-top-and-bottom-draws.md)
+  · blocked by none. A draw takes the known top cards, then the pool (the only chance: a
+  `Cards` chance for the pool's part), then the known bottom cards from the top down, in the
+  fold and the engine; no more unsupported stop for known tops or a short pool
 - ☐ [06 The importer records tops and bottoms again](docs/tickets/m5/06-importer-tops-and-bottoms.md)
   · blocked by 05
 - ☐ **[owner]** [07 Review](docs/tickets/m5/07-review.md) · blocked by 01–06

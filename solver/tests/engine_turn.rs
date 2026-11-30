@@ -6,9 +6,7 @@
 mod common;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{
-    ChanceKind, Command, EngineError, Opponent, Outcome, Pause, Pick, Reason, Session,
-};
+use porytools_solver::engine::{ChanceKind, Command, Opponent, Outcome, Pause, Pick, Reason, Session};
 use porytools_solver::game::action::{ActionKind, ChangeKind, Coin, EndReason};
 use porytools_solver::game::queries::energy_attached_this_turn;
 use porytools_solver::game::record::Contents;
@@ -474,12 +472,11 @@ fn actions_recorded_after_a_checkup_still_start_the_next_turn() {
     );
 }
 
-/// Draws from a deck with known top or bottom cards come in M7 ("Known deck top and bottom in
-/// analysis"); until then the session stops as unsupported instead of writing a wrong draw.
+/// A known top card isn't random (M5 05): the draw for turn takes it, with no chance.
 #[test]
-fn a_draw_from_a_deck_with_a_known_top_card_stops_as_unsupported_for_now() {
+fn the_draw_for_turn_takes_a_known_top_card_with_no_chance() {
     let cards = common::cards();
-    let mut s = your_turn_1_going_second(&cards, &HAND, LUNATONE);
+    let s = your_turn_1_going_second(&cards, &HAND, LUNATONE);
     let card = in_hand(&s, ULTRA_BALL)[0];
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
@@ -490,16 +487,18 @@ fn a_draw_from_a_deck_with_a_known_top_card_stops_as_unsupported_for_now() {
         },
         note: Default::default(),
     });
-    s = Session::at(&cards, record, Some(last), Some(1), 1).unwrap();
+    let mut s = Session::at(&cards, record, Some(last), Some(1), 1).unwrap();
     s.submit(Command::EndTurn).unwrap();
-    assert!(
-        matches!(s.pause(), Pause::Stopped(EngineError::Unsupported(_))),
-        "{:?}",
-        s.pause()
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    let draw = s.record().nodes.len() - 1;
+    assert_eq!(
+        s.record().nodes[draw].action.kind,
+        ActionKind::StartTurn { player: 0 }
     );
-    // The draw for turn it stopped in isn't half applied: the state is the record's.
-    let last = s.record().nodes.len() - 1;
-    assert_eq!(s.state(), &game::fold(s.record(), Some(last)).unwrap());
+    assert_eq!(drawn(&s, draw), vec![Some(ULTRA_BALL.to_string())]);
+    assert!(s.state().players[0].hand.contains(&card));
+    assert!(s.state().players[0].deck.top.is_empty());
+    assert_checks(s.record());
 }
 
 #[test]

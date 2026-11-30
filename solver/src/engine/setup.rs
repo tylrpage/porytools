@@ -15,6 +15,7 @@
 use crate::game::action::{ActionKind, ChangeKind, Coin, DeckPos, Loc, NewCard, Zone};
 use crate::game::queries::bench_limit;
 use crate::game::record::PLACEHOLDER;
+use crate::game::state::Deck;
 use crate::game::{Id, Player, Viewer};
 
 use super::{
@@ -211,26 +212,33 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Cards { player, count, to } => {
             let deck = &s.state.players[player as usize].deck;
-            // M7 ("Known deck top and bottom in analysis"): draw the known top cards first,
-            // then a chance over the pool for the rest. A pool-only chance would write a draw
-            // the fold rejects, or roll from an empty pool.
-            if !deck.top.is_empty() || deck.count < count {
+            let from_pool = from_pool(deck, count);
+            if to != Zone::Hand && from_pool < count {
+                // Only draws take known deck cards; setup deals prizes from a shuffled deck.
                 return Err(EngineError::Unsupported(
-                    "a draw from a deck with known top or bottom cards",
+                    "cards from a known deck top or bottom, but not to the hand",
                 ));
             }
             match &deck.contents {
-                Some(pool) => {
+                // Known top and bottom cards aren't random: the chance is for the pool's part.
+                Some(pool) if from_pool > 0 => {
                     let chance = Chance {
-                        kind: ChanceKind::Cards { player, count },
+                        kind: ChanceKind::Cards {
+                            player,
+                            count: from_pool,
+                        },
                         pool: pool.clone(),
                     };
                     s.wait(step, Pause::Chance(chance))
                 }
+                Some(_) => {
+                    put_cards(s, player, to, count, Vec::new())?;
+                    Ok(None)
+                }
                 // Cards the viewer can't know (the passive opponent's): unknown instances.
                 None => {
-                    let new = (0..count).map(|_| (None::<String>, s.new_id())).collect();
-                    put_cards(s, player, to, new)?;
+                    let new = (0..from_pool).map(|_| (None::<String>, s.new_id())).collect();
+                    put_cards(s, player, to, count, new)?;
                     Ok(None)
                 }
             }
@@ -277,22 +285,43 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 queue(s, [cards(player, count, Zone::Hand), Step::Finish]);
             }
         }
-        (Step::Cards { player, to, .. }, Input::Outcome(Outcome::Cards(prints))) => {
+        (Step::Cards { player, count, to }, Input::Outcome(Outcome::Cards(prints))) => {
             let new = prints.into_iter().map(|p| (Some(p), s.new_id())).collect();
-            put_cards(s, player, to, new)?;
+            put_cards(s, player, to, count, new)?;
         }
         (step, _) => unreachable!("{step:?} got an answer it didn't ask for"),
     }
     Ok(())
 }
 
+/// How many of `count` cards from the top of a deck come from its pool: none until the known
+/// top cards run out, and the known bottom cards only once the pool has.
+fn from_pool(deck: &Deck, count: u32) -> u32 {
+    count.saturating_sub(deck.top.len() as u32).min(deck.count)
+}
+
+/// `count` cards from the top of the player's deck: its known top cards, then `new` (the
+/// pool's part, as new instances), then its known bottom cards from the top down.
 fn put_cards(
     s: &mut Session,
     player: Player,
     to: Zone,
+    count: u32,
     new: Vec<(Option<String>, Id)>,
 ) -> Result<(), EngineError> {
-    let cards = new.into_iter().map(|(card, id)| NewCard { id, card }).collect();
+    let deck = &s.state.players[player as usize].deck;
+    let from_top = (count as usize).min(deck.top.len());
+    let from_bottom = (count as usize - from_top - new.len()).min(deck.bottom.len());
+    let known = |id: &Id| NewCard {
+        id: *id,
+        card: s.state.print_of(*id).map(str::to_string),
+    };
+    let cards = deck.top[..from_top]
+        .iter()
+        .map(known)
+        .chain(new.into_iter().map(|(card, id)| NewCard { id, card }))
+        .chain(deck.bottom[..from_bottom].iter().map(known))
+        .collect();
     match to {
         Zone::Hand => s.change(ChangeKind::Draw { player, cards }),
         zone => s.change(ChangeKind::FromDeck {

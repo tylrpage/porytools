@@ -403,8 +403,9 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
     Ok(())
 }
 
-/// Takes one card from a player's deck: the known top card if there is one and `top_first`
-/// (draws), else a new instance from the pool.
+/// Takes one card from a player's deck. A draw (`top_first`) takes the known top card if
+/// there is one, else a new instance from the pool, else the upper known bottom card; a
+/// search or look takes a new instance from the pool.
 fn take_from_deck(state: &mut State, player: Player, card: &NewCard, top_first: bool) -> Result<Id, String> {
     let deck = &mut state.players[player as usize].deck;
     if top_first && let Some(&top) = deck.top.first() {
@@ -412,16 +413,18 @@ fn take_from_deck(state: &mut State, player: Player, card: &NewCard, top_first: 
             return Err(format!("drew {}, but the known top card is {top}", card.id));
         }
         deck.top.remove(0);
-        if let Some(print) = &card.card {
-            let info = state.cards.get_mut(&top).expect("deck cards are live");
-            match &info.card {
-                Some(known) if known != print => {
-                    return Err(format!("card {top} is {known}, drawn as {print}"));
-                }
-                _ => info.card = Some(print.clone()),
-            }
+        return known_as(state, top, card).map(|()| top);
+    }
+    // A draw past the pool takes the known bottom cards, from the top down.
+    if top_first
+        && deck.count == 0
+        && let Some(&bottom) = deck.bottom.first()
+    {
+        if card.id != bottom {
+            return Err(format!("drew {}, but the next card is {bottom}", card.id));
         }
-        return Ok(top);
+        deck.bottom.remove(0);
+        return known_as(state, bottom, card).map(|()| bottom);
     }
     if state.cards.contains_key(&card.id) {
         return Err(format!("card ID {} is already in use", card.id));
@@ -440,6 +443,20 @@ fn take_from_deck(state: &mut State, player: Player, card: &NewCard, top_first: 
         },
     );
     Ok(card.id)
+}
+
+/// A tracked deck card drawn as `card`: the print it was drawn as, if any, must be its own.
+fn known_as(state: &mut State, id: Id, card: &NewCard) -> Result<(), String> {
+    if let Some(print) = &card.card {
+        let info = state.cards.get_mut(&id).expect("deck cards are live");
+        match &info.card {
+            Some(known) if known != print => {
+                return Err(format!("card {id} is {known}, drawn as {print}"));
+            }
+            _ => info.card = Some(print.clone()),
+        }
+    }
+    Ok(())
 }
 
 /// Updates known deck contents for a card leaving the pool.

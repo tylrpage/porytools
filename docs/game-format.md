@@ -112,7 +112,7 @@ when its identity is unknown to the viewer.
 
 | Change | Fields | Effect |
 |---|---|---|
-| `draw` | `player`, `cards: NewCard[]` | From the top of the deck (known top cards first) to hand. |
+| `draw` | `player`, `cards: NewCard[]` | From the top of the deck to hand: known top cards first, then the pool, then known bottom cards. |
 | `fromDeck` | `player`, `cards: NewCard[]`, `to: Loc`, `seen`? | Search or look: takes cards from the pool. |
 | `move` | `cards: id[]`, `to: Loc` | Moves exactly those instances. |
 | `toDeck` | `cards: id[]`, `pos` (`pool`/`top`/`bottom`) | Into the pool ends the instances. |
@@ -217,8 +217,9 @@ The fold applies these rulebook facts itself, because no card changes them:
 - `startTurn` advances `turn`; `mulligan` counts toward `mulligans`; `chooseFirst` sets
   `firstPlayer`; `endGame` sets `result`.
 - `toDeck` with `top` lists cards top first (the first listed ends on top); `bottom` lists
-  them top to bottom. Drawing takes known top cards first: the drawn `NewCard` must name
-  that instance.
+  them top to bottom. Drawing takes known top cards first, then new instances
+  from the pool, and only once the pool is empty the known bottom cards, from the top down
+  (M5 05): a drawn `NewCard` must name the instance it takes.
 - Healing more than a Pokémon's damage heals it to 0. Damage must be a multiple of 10.
 
 Effects of attacks also end when a Pokémon evolves or goes to the Bench. Those effects

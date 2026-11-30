@@ -88,7 +88,11 @@ has to wait, and `pause()` says for what:
 - `Chance` (a coin flip, N cards from a deck with the pool they could be, or which unseen
   cards are a search's unknown prizes): `roll()` (seeded) or `call(outcome)`;
   `Chance::probability(outcome)`. Cards the viewer can't know (the passive opponent's)
-  are drawn as unknown instances without a pause.
+  are drawn as unknown instances without a pause. A draw from a deck with known top or
+  bottom cards (M5 05) takes the known top cards first, then the pool, then the known
+  bottom cards from the top down; only the pool's part is a chance (N is the cards it
+  gives), and a draw of known cards alone doesn't pause. A shuffle returns them all to the
+  pool.
 - `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
   check's verdict; `submit(command)` runs one.
 - `Ended` (the game is over: `State::result`), or `Stopped(error)`, e.g. the step limit.

@@ -9,6 +9,8 @@
 //! files (`effect.rs`), against the passive opponent or a second decklist.
 
 mod effect;
+#[cfg(test)]
+mod known_deck_order;
 mod rng;
 mod setup;
 mod trigger;
