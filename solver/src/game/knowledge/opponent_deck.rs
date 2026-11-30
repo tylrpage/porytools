@@ -1,6 +1,8 @@
 //! The opponent's deck list (`docs/replay-viewer.md`, "Knowledge"): In their deck or hand,
 //! and Seen this game. Both come from walking the viewer's record change by change, since
 //! a card that goes into the deck pool stops being an instance the state can point at.
+//! Both go by print: a record holds settled prints (an import settles them by inference and
+//! questions), so two prints of one name are two different cards.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -13,32 +15,25 @@ use crate::game::project::project;
 use crate::game::record::{Contents, Id, Player, Print, Record, RecordError, Viewer};
 use crate::game::state::State;
 
-/// Card names by print, for the prints a record holds. The groups go by name: a Live
-/// import may name two copies of a card by different prints.
-pub type CardNames = BTreeMap<Print, String>;
-
 /// What the viewer knew of their opponent's deck and hand.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct OpponentDeck {
     /// Cards that went into their deck or hand while the viewer knew them (their face-up
-    /// hand cards included, known top and bottom cards not), less one per card of that name
-    /// seen coming out of either since. Their draws don't clear it. One print per name (the
-    /// last shown), by name.
+    /// hand cards included, known top and bottom cards not), less one per card of that print
+    /// seen coming out of either since. Their draws don't clear it.
     pub in_deck_or_hand: Contents,
-    /// Per name, the most of their cards the viewer knew at one node, In their deck or hand
-    /// included. One print per name (the last shown), by name.
+    /// Per print, the most of their cards the viewer knew at one node, In their deck or hand
+    /// included.
     pub seen_this_game: Contents,
 }
 
-/// The opponent's deck list as `viewer` knew it at `node` (`None`: the start). A print
-/// missing from `names` is its own name.
+/// The opponent's deck list as `viewer` knew it at `node` (`None`: the start).
 pub fn opponent_deck(
     record: &Record,
     node: Option<usize>,
     viewer: Player,
-    names: &CardNames,
 ) -> Result<OpponentDeck, RecordError> {
     if viewer > 1 {
         return Err(RecordError::record(format!("no player {viewer}")));
@@ -52,18 +47,15 @@ pub fn opponent_deck(
             ));
         }
     };
-    let name = |print: &str| names.get(print).map_or(print, String::as_str).to_string();
-    // The print each name last showed as.
-    let mut face: BTreeMap<String, Print> = BTreeMap::new();
     let them = 1 - viewer;
     let mut state = State::new_game(&seen.start);
     // A clock of changes: when each of their live cards left the pool (`born`), and when
-    // each known card went into it (`pool`, by name). A card seen coming out can only be a
+    // each known card went into it (`pool`). A card seen coming out can only be a
     // pool card that went in before it left the pool.
     let mut clock = 0u64;
     let mut born: BTreeMap<Id, u64> = BTreeMap::new();
-    let mut pool: Vec<(String, u64)> = Vec::new();
-    let mut most: BTreeMap<String, u32> = BTreeMap::new();
+    let mut pool: Vec<(Print, u64)> = Vec::new();
+    let mut most: BTreeMap<Print, u32> = BTreeMap::new();
     let path = node.map(|n| seen.path_to(n)).unwrap_or_default();
     for i in path {
         let action = &seen.nodes[i].action;
@@ -98,7 +90,7 @@ pub fn opponent_deck(
                 if !state.cards.contains_key(id) {
                     born.remove(id);
                     if let Some(print) = print {
-                        pool.push((name(print), clock));
+                        pool.push((print.clone(), clock));
                     }
                 }
             }
@@ -108,51 +100,43 @@ pub fn opponent_deck(
                     born.insert(id, clock);
                 }
                 // A card turning known (out of their deck, their hand or face down): one
-                // pool card of that name may have been it, so it leaves.
+                // pool card of that print may have been it, so it leaves.
                 if let Some(print) = &info.card
                     && was.is_none_or(Option::is_none)
                 {
-                    let n = name(print);
-                    face.insert(n.clone(), print.clone());
                     let mut left = born.get(&id).copied().unwrap_or(0);
                     if was_in_hand.contains(&id) {
                         left = left.max(newest_in_hand.unwrap_or(0));
                     }
-                    if let Some(k) = pool.iter().position(|(p, at)| *p == n && *at < left) {
+                    if let Some(k) = pool.iter().position(|(p, at)| p == print && *at < left) {
                         pool.remove(k);
                     }
                 }
             }
         }
         finish_action(&mut state, i, action)?;
-        let mut now: BTreeMap<String, u32> = BTreeMap::new();
+        let mut now: BTreeMap<&str, u32> = BTreeMap::new();
         let known = state.cards.values().filter(|info| info.owner == them);
-        let known = known.filter_map(|info| info.card.as_deref()).map(name);
-        for n in known.chain(pool.iter().map(|(n, _)| n.clone())) {
-            *now.entry(n).or_default() += 1;
+        let known = known.filter_map(|info| info.card.as_deref());
+        for print in known.chain(pool.iter().map(|(p, _)| p.as_str())) {
+            *now.entry(print).or_default() += 1;
         }
-        for (n, count) in now {
-            let m = most.entry(n).or_default();
+        for (print, count) in now {
+            let m = most.entry(print.to_string()).or_default();
             *m = (*m).max(count);
         }
     }
-    let mut in_deck_or_hand: BTreeMap<String, u32> = BTreeMap::new();
+    let mut in_deck_or_hand: BTreeMap<Print, u32> = BTreeMap::new();
     let hand = state.players[them as usize]
         .hand
         .iter()
         .filter_map(|&id| state.print_of(id))
-        .map(name);
-    for n in hand.chain(pool.into_iter().map(|(n, _)| n)) {
-        *in_deck_or_hand.entry(n).or_default() += 1;
+        .map(str::to_string);
+    for print in hand.chain(pool.into_iter().map(|(p, _)| p)) {
+        *in_deck_or_hand.entry(print).or_default() += 1;
     }
-    let shown = |counts: BTreeMap<String, u32>| -> Contents {
-        counts
-            .into_iter()
-            .map(|(n, count)| (face.get(&n).cloned().unwrap_or(n), count))
-            .collect()
-    };
     Ok(OpponentDeck {
-        in_deck_or_hand: shown(in_deck_or_hand),
-        seen_this_game: shown(most),
+        in_deck_or_hand: in_deck_or_hand.into_iter().collect(),
+        seen_this_game: most.into_iter().collect(),
     })
 }

@@ -194,11 +194,11 @@ the rest of a Ruler's Roar).
 
 **In their deck or hand**:
 The opponent's cards that went into their deck or hand while the player knew them, less one
-per card of that name seen coming out. A rough picture of their known resources, not
+per copy of that card seen coming out. A rough picture of their known resources, not
 cleared by their draws.
 
 **Seen this game**:
-Per card name, the most copies of the opponent's known at one moment. A certain lower
+Per card, the most copies of the opponent's known at one moment. A certain lower
 bound, shown as a plain number.
 
 ## Solver

@@ -176,14 +176,17 @@ at the node, by the viewpoint's player or players, during either player's turn
   pile, until the next shuffle.
 - **The opponent's deck list:** Top, Bottom (when known), **In their deck or hand** (every
   card of theirs that went into their deck or hand while you knew it, including the face-up
-  cards in their hand strip; one copy leaves when a card of that name is seen coming out of
+  cards in their hand strip; one copy leaves when that card is seen coming out of
   their deck or hand: played, discarded, revealed by a search, prized; it isn't cleared by
-  their draws), then **Seen this game** (per name, the most copies of theirs known at one
+  their draws), then **Seen this game** (per card, the most copies of theirs known at one
   moment, as a plain number). Their prizes stay face down unless revealed. Deck and discard
   counts are on the piles.
   Built (M5 03): `Knowledge.players[p].opponentDeck` on a single viewer's opponent's side
-  (none under Both players: both hands are known there). Groups go by card name, shown with
-  the print last seen. In their deck or hand says "Order not known"; with nothing known, the
+  (none under Both players: both hands are known there). Groups go by print: a record holds
+  settled prints (the import settles them by inference and questions, and a print that would
+  give the opponent more than 4 of a name doesn't fit), so two prints of a name are two cards
+  (owner, 2026-11-30; it went by name at first because an import gave the alakazam-mirror
+  opponent 5 Alakazam). In their deck or hand says "Order not known"; with nothing known, the
   list is "Deck (n)" and that line. Every pile with no known order now says "Order not
   known" (was "Any order"), except prizes, whose order never matters (owner, 2026-11-30).
 - **Analysis** (M6) goes in the log's place: on wide screens the right column gets tabs

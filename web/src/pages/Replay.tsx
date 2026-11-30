@@ -797,7 +797,6 @@ function Viewer({
         record,
         at > 0 ? line[at - 1] : undefined,
         view === 'all' ? 'both' : view,
-        db,
       )
     } catch (e) {
       console.error('Replay knowledge failed; showing every prize face down', e)
@@ -805,7 +804,7 @@ function Viewer({
       const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
       return { players: [side(0), side(1)] } satisfies Knowledge
     }
-  }, [record, line, at, view, state, solver, db])
+  }, [record, line, at, view, state, solver])
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
   const bottom = shown.viewpoint === 'all' ? 0 : shown.viewpoint
 

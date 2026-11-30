@@ -6,13 +6,12 @@
 export type OpponentDeck = { 
 /**
  * Cards that went into their deck or hand while the viewer knew them (their face-up
- * hand cards included, known top and bottom cards not), less one per card of that name
- * seen coming out of either since. Their draws don't clear it. One print per name (the
- * last shown), by name.
+ * hand cards included, known top and bottom cards not), less one per card of that print
+ * seen coming out of either since. Their draws don't clear it.
  */
 inDeckOrHand: Array<[string, number]>, 
 /**
- * Per name, the most of their cards the viewer knew at one node, In their deck or hand
- * included. One print per name (the last shown), by name.
+ * Per print, the most of their cards the viewer knew at one node, In their deck or hand
+ * included.
  */
 seenThisGame: Array<[string, number]>, };

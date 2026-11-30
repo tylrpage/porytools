@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::game::knowledge::{CardNames, OpponentDeck, opponent_deck};
+use porytools_solver::game::knowledge::{OpponentDeck, opponent_deck};
 use porytools_solver::game::{self, ActionKind, ChangeKind, Record, Zone};
 use porytools_solver::import::{self, ImportInput};
 use serde_json::{Value, json};
@@ -87,20 +87,9 @@ fn mulligan(record: &Record, player: u8) -> usize {
 /// The opponent's two groups by card name: (In their deck or hand, Seen this game).
 type Groups = (BTreeMap<String, u32>, BTreeMap<String, u32>);
 
-/// Every print's card name.
-fn names(cards: &Cards) -> CardNames {
-    let mut names = CardNames::new();
-    for card in cards.iter() {
-        for print in std::iter::once(&card.id).chain(&card.prints) {
-            names.insert(print.clone(), card.name.clone());
-        }
-    }
-    names
-}
-
 /// The opponent's deck list as `viewer` knew it at `node`.
-fn deck_at(record: &Record, cards: &Cards, node: Option<usize>, viewer: u8) -> OpponentDeck {
-    opponent_deck(record, node, viewer, &names(cards)).unwrap()
+fn deck_at(record: &Record, node: Option<usize>, viewer: u8) -> OpponentDeck {
+    opponent_deck(record, node, viewer).unwrap()
 }
 
 fn their_deck(deck: &OpponentDeck, cards: &Cards) -> Groups {
@@ -127,7 +116,7 @@ fn their_mulligan_hand_goes_into_their_deck_known() {
     let record = import_log("flead-nszoro");
     let cards = cards();
     let node = mulligan(&record, 1);
-    let k = deck_at(&record, &cards, Some(node), 0);
+    let k = deck_at(&record, Some(node), 0);
     let seven = counts(&[
         ("Lillie's Determination", 1),
         ("Buddy-Buddy Poffin", 3),
@@ -137,7 +126,7 @@ fn their_mulligan_hand_goes_into_their_deck_known() {
     ]);
     assert_eq!(their_deck(&k, &cards), (seven.clone(), seven));
     // Before it, nothing is known.
-    let k = deck_at(&record, &cards, Some(node - 1), 0);
+    let k = deck_at(&record, Some(node - 1), 0);
     assert_eq!(their_deck(&k, &cards), Default::default());
 }
 
@@ -148,13 +137,13 @@ fn a_card_they_searched_into_their_hand_is_known_until_played() {
     let record = import_log("flead-nszoro");
     let cards = cards();
     let lillie = played(&record, &cards, 1, "Lillie's Determination")[0];
-    let k = deck_at(&record, &cards, Some(lillie), 0);
+    let k = deck_at(&record, Some(lillie), 0);
     let (in_deck, seen) = their_deck(&k, &cards);
     assert_eq!(in_deck.get("Lillie's Determination"), None);
     assert_eq!(seen["Lillie's Determination"], 1);
 
     let pad = searched(&record, &cards, 1, "N's Zorua")[0];
-    let k = deck_at(&record, &cards, Some(pad), 0);
+    let k = deck_at(&record, Some(pad), 0);
     let (in_deck, _) = their_deck(&k, &cards);
     assert_eq!(in_deck.get("N's Zorua"), Some(&1));
     assert_eq!(in_deck.get("Poké Pad"), None, "played");
@@ -167,7 +156,7 @@ fn a_card_they_searched_into_their_hand_is_known_until_played() {
     }));
 
     let zorua = played(&record, &cards, 1, "N's Zorua")[0];
-    let k = deck_at(&record, &cards, Some(zorua), 0);
+    let k = deck_at(&record, Some(zorua), 0);
     let (in_deck, seen) = their_deck(&k, &cards);
     assert_eq!(in_deck.get("N's Zorua"), None);
     assert_eq!(seen["N's Zorua"], 1);
@@ -188,13 +177,13 @@ fn their_hand_shuffled_into_their_deck_stays_known_through_their_draws() {
     let xerosic = played(&record, &cards, 1, "Xerosic's Machinations")[0];
     assert!(found < lillie && lillie < xerosic);
     for node in found..xerosic {
-        let k = deck_at(&record, &cards, Some(node), 0);
+        let k = deck_at(&record, Some(node), 0);
         let (in_deck, seen) = their_deck(&k, &cards);
         assert_eq!(in_deck.get("Xerosic's Machinations"), Some(&1), "node {node}");
         assert_eq!(seen["Xerosic's Machinations"], 1, "node {node}");
     }
     for node in xerosic..record.nodes.len() {
-        let k = deck_at(&record, &cards, Some(node), 0);
+        let k = deck_at(&record, Some(node), 0);
         let (in_deck, seen) = their_deck(&k, &cards);
         assert_eq!(in_deck.get("Xerosic's Machinations"), None, "node {node}");
         assert_eq!(seen["Xerosic's Machinations"], 1, "node {node}");
@@ -215,11 +204,11 @@ fn their_hand_put_on_the_bottom_stays_in_their_deck_or_hand() {
         .unwrap();
     assert!(red_card < boss);
     for node in found..boss {
-        let k = deck_at(&record, &cards, Some(node), 0);
+        let k = deck_at(&record, Some(node), 0);
         let (in_deck, _) = their_deck(&k, &cards);
         assert_eq!(in_deck.get("Boss's Orders"), Some(&1), "node {node}");
     }
-    let k = deck_at(&record, &cards, Some(boss), 0);
+    let k = deck_at(&record, Some(boss), 0);
     let (in_deck, seen) = their_deck(&k, &cards);
     assert_eq!(in_deck.get("Boss's Orders"), None);
     assert_eq!(seen["Boss's Orders"], 1);
@@ -241,6 +230,11 @@ fn their_prizes_stay_face_down() {
 
 /// Both players set 1 prize, then the given actions. Each deck: 6 PRE-9 and 4 MEE-1.
 fn all_seeing(more: Value) -> Record {
+    all_seeing_with(json!([["PRE-9", 6], ["MEE-1", 4]]), more)
+}
+
+/// The same with each deck holding `contents` (PRE-9 among them, for the prizes).
+fn all_seeing_with(contents: Value, more: Value) -> Record {
     let mut nodes = vec![
         json!({ "type": "chooseFirst", "player": 0, "first": 0, "changes": [] }),
         json!({ "type": "setPrizes", "player": 0, "changes": [{ "type": "fromDeck", "player": 0,
@@ -253,8 +247,8 @@ fn all_seeing(more: Value) -> Record {
         "format": "porytools-game", "version": 1, "viewpoint": "all", "source": "handwritten",
         "players": [{}, {}],
         "start": { "players": [
-            { "deck": { "count": 10, "contents": [["PRE-9", 6], ["MEE-1", 4]] } },
-            { "deck": { "count": 10, "contents": [["PRE-9", 6], ["MEE-1", 4]] } }
+            { "deck": { "count": 10, "contents": contents.clone() } },
+            { "deck": { "count": 10, "contents": contents } }
         ] },
         "nodes": nodes.into_iter().map(|a| json!({ "action": a })).collect::<Vec<_>>(),
     });
@@ -295,9 +289,8 @@ fn iono_keeps_their_known_cards_in_their_deck_or_hand() {
         search(105),
         search(106)
     ]));
-    let cards = cards();
     let at = |node: usize| {
-        let deck = deck_at(&record, &cards, Some(node), 0);
+        let deck = deck_at(&record, Some(node), 0);
         (deck.in_deck_or_hand, deck.seen_this_game)
     };
     let one = vec![("MEE-1", 1)];
@@ -329,7 +322,33 @@ fn iono_keeps_their_known_cards_in_their_deck_or_hand() {
         "two at once"
     );
     // Player 2 saw none of Player 1's hand go into their deck.
-    assert!(deck_at(&record, &cards, Some(8), 1).in_deck_or_hand.is_empty());
+    assert!(deck_at(&record, Some(8), 1).in_deck_or_hand.is_empty());
+}
+
+#[test]
+fn two_prints_of_a_name_are_listed_apart() {
+    // A record holds settled prints. Player 2 searches an Alakazam TWM-82 into their hand,
+    // shuffles it back into their deck, then searches an Alakazam MEG-56: a different card,
+    // so the TWM-82 is still in their deck or hand, and each print was seen once.
+    let search = |id: u32, print: &str| {
+        json!({ "type": "trigger", "player": 1, "card": 101, "changes": [
+            { "type": "fromDeck", "player": 1, "cards": [{ "id": id, "card": print }],
+              "to": { "zone": "hand" }, "seen": "all" }] })
+    };
+    let record = all_seeing_with(
+        json!([["PRE-9", 6], ["TWM-82", 2], ["MEG-56", 2]]),
+        json!([
+            search(102, "TWM-82"),
+            { "type": "trigger", "player": 1, "card": 101, "changes": [
+                { "type": "toDeck", "cards": [102], "pos": "pool" },
+                { "type": "shuffle", "player": 1 }] },
+            search(103, "MEG-56")
+        ]),
+    );
+    let deck = deck_at(&record, Some(5), 0);
+    let both = vec![("MEG-56", 1), ("TWM-82", 1)];
+    assert_eq!(prints(&deck.in_deck_or_hand), both);
+    assert_eq!(prints(&deck.seen_this_game), both);
 }
 
 #[test]
@@ -345,7 +364,7 @@ fn seen_this_game_never_passes_the_four_copy_rule() {
     logs.sort();
     for name in logs {
         let record = import_log(&name);
-        let k = deck_at(&record, &cards, record.main_line_end(), 0);
+        let k = deck_at(&record, record.main_line_end(), 0);
         let (in_deck, seen) = their_deck(&k, &cards);
         for (card, &n) in &seen {
             assert!(n <= 4 || card.starts_with("Basic "), "{name}: {n} × {card}");

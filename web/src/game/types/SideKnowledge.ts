@@ -18,7 +18,7 @@ prizes: Array<KnownCard>,
  */
 ownDeck?: OwnDeck, 
 /**
- * The opponent's deck list groups (`opponent_deck`, which needs the card names): set
+ * The opponent's deck list groups (`opponent_deck`): set
  * on a single viewer's opponent's side by the WASM `knowledge`, else absent.
  */
 opponentDeck?: OpponentDeck, };

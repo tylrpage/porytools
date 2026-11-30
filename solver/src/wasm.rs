@@ -25,23 +25,17 @@ pub fn fold(record: &str, node: Option<u32>) -> Result<String, JsError> {
 }
 
 /// What `viewer` knew at `node` (`undefined`: the start), as a `Knowledge` JSON
-/// (`docs/replay-viewer.md`, "Knowledge"). `viewer` `undefined`: Both players. `names`: a
-/// JSON object of card names by print, for the opponent's deck list (one viewer only).
+/// (`docs/replay-viewer.md`, "Knowledge"). `viewer` `undefined`: Both players. One viewer:
+/// their opponent's side has the opponent's deck list.
 #[wasm_bindgen]
-pub fn knowledge(
-    record: &str,
-    node: Option<u32>,
-    viewer: Option<u8>,
-    names: &str,
-) -> Result<String, JsError> {
+pub fn knowledge(record: &str, node: Option<u32>, viewer: Option<u8>) -> Result<String, JsError> {
     let record = parse(record)?;
     let node = node.map(|n| n as usize);
     let viewpoint = viewer.map_or(game::Viewpoint::Both, game::Viewpoint::Player);
     let err = |e: game::RecordError| JsError::new(&e.to_string());
     let mut known = game::knowledge_for(&record, node, viewpoint).map_err(err)?;
     if let Some(viewer) = viewer {
-        let names: game::knowledge::CardNames = serde_json::from_str(names)?;
-        let deck = game::knowledge::opponent_deck(&record, node, viewer, &names).map_err(err)?;
+        let deck = game::knowledge::opponent_deck(&record, node, viewer).map_err(err)?;
         known.players[1 - viewer as usize].opponent_deck = Some(deck);
     }
     Ok(serde_json::to_string(&known)?)
