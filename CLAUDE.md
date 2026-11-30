@@ -29,7 +29,11 @@ The main session can't change its own model; the owner switches it with `/model`
   docs touch-ups), say in one line that Sonnet is enough and suggest `/model sonnet`.
 - Opus stays for design and grilling, engine rules, solver search, tricky debugging, and
   code review.
-- When spawning a subagent, pass `model: "sonnet"` for searches, file sweeps and routine
+- Card files go to the `card-writer` agent (`.claude/agents/card-writer.md`, Sonnet) in
+  batches. It skips cards that need a new DSL word, Effect, query or ruling and reports
+  them back. The Opus session handles those itself, or asks the owner, then hands the
+  card back.
+- When spawning any other subagent, pass `model: "sonnet"` for searches, file sweeps and routine
   edits; leave it unset only for work that needs Opus judgment. Spawn subagents sparingly.
 
 ## Dev workflow
