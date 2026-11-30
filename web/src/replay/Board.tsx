@@ -11,6 +11,7 @@ import {
   confirmFor,
   energyKind,
   group,
+  groupPrints,
   isTool,
   itemsText,
   optionIn,
@@ -171,6 +172,11 @@ function Prizes({ player }: { player: number }) {
   const v = useViewer()
   const { db, state } = v
   const prizes = state.players[player].prizes
+  // Face up only where the viewpoint's player knew them (docs/replay-viewer.md, Knowledge).
+  const known = v.knowledge?.players[player].prizes
+  const printOf = (id: number) =>
+    known ? (known.find((c) => c.id === id)?.card ?? null) : (state.cards[id]?.card ?? null)
+  const items = groupPrints(prizes.map(printOf))
   const hit = touched(v, prizes)
   // The highlight goes on each changed card, not the whole column, like every other card.
   return (
@@ -182,7 +188,13 @@ function Prizes({ player }: { player: number }) {
         v.show({
           kind: 'list',
           title: `Prizes (${prizes.length})`,
-          sections: [{ items: group(state, prizes) }],
+          // Prizes have no order, even face up.
+          sections: [
+            {
+              label: items.some((i) => i.print !== null) ? 'Order not known' : undefined,
+              items,
+            },
+          ],
         })
       }
     >
@@ -199,7 +211,7 @@ function Prizes({ player }: { player: number }) {
             className={cls('fan-card', touched(v, [id]) && 'hit')}
             style={vars({ '--i': i })}
           >
-            <CardFace db={db} print={state.cards[id]?.card ?? null} />
+            <CardFace db={db} print={printOf(id)} />
           </span>
         ))}
       </span>

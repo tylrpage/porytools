@@ -223,4 +223,58 @@ describe('Live log import', () => {
     expect(next()).toBeEnabled()
     expect(panel()).not.toHaveTextContent("The game doesn't fit")
   })
+
+  it('shows your prizes face down until your first deck search', async () => {
+    // Festival Lead: the log shows you taking five prizes; fill in the sixth as Switch. Your
+    // first deck search is the Ultra Ball on your turn 1.
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    pickSample(live, /Festival Lead/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    const banner = await screen.findByRole('region', { name: 'Import question' })
+    fireEvent.click(screen.getByRole('button', { name: 'Unknown prize. Fill it in' }))
+    const choose = screen.getByRole('region', { name: 'What was this prize?' })
+    fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
+    await screen.findByRole('button', { name: 'Copy record' })
+
+    const caption = () => document.querySelector('.caption')!.textContent!
+    const you = () => screen.getByRole('region', { name: 'You' })
+    const opponent = () => screen.getByRole('region', { name: 'Opponent' })
+    /** The names in a player's prize list, and whether it says the order isn't known. */
+    const prizeList = (area: HTMLElement) => {
+      fireEvent.click(within(area).getByRole('button', { name: /^Prizes: / }))
+      const list = screen.getByRole('dialog', { name: /^Prizes/ })
+      const names = within(list)
+        .getAllByRole('button', { name: /^(\d+ × )?\w/ })
+        .map((b) => b.getAttribute('aria-label'))
+        .filter((n) => n !== 'Close')
+      const orderNotKnown = within(list).queryByText('Order not known') !== null
+      fireEvent.click(within(list).getByRole('button', { name: 'Close' }))
+      return { names, orderNotKnown }
+    }
+
+    // Setting them out names none, in the log either.
+    fireEvent.keyDown(window, { key: 'Home' })
+    while (!caption().includes('Set out Prize cards'))
+      fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    expect(log).toHaveTextContent('Prizes: 6 unknown cards')
+    expect(log).not.toHaveTextContent(/Prizes: (Dipplin|Thwackey|Switch|Sacred Ash|Lillie)/)
+    fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
+
+    while (!caption().includes('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    expect(prizeList(you())).toEqual({ names: ['6 × Unknown'], orderNotKnown: false })
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    const after = prizeList(you())
+    expect(after.orderNotKnown).toBe(true)
+    expect([...after.names].sort()).toEqual(
+      ['Dipplin', "Lillie's Determination", 'Sacred Ash', 'Switch', '2 × Thwackey'].sort(),
+    )
+    expect(prizeList(opponent())).toEqual({ names: ['6 × Unknown'], orderNotKnown: false })
+  })
 })

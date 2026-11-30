@@ -2212,7 +2212,23 @@ impl<'a> Builder<'a> {
                 }
                 Ok(())
             }
-            SubEvent::Shuffled { who } => self.change(ChangeKind::Shuffle { player: *who }),
+            SubEvent::Shuffled { who } => {
+                // A search that found nothing logs only the shuffle: you still saw your deck.
+                let search = self
+                    .effect
+                    .as_ref()
+                    .map(|(c, part)| table::fetch(c, part.as_deref()))
+                    == Some(Fetch::Search { whole_deck: true });
+                let looked = self.cur.as_ref().is_some_and(|a| {
+                    a.changes
+                        .iter()
+                        .any(|c| matches!(c.kind, ChangeKind::LookAtDeck { player, .. } if player == *who))
+                });
+                if search && !looked {
+                    self.look_at_deck(*who)?;
+                }
+                self.change(ChangeKind::Shuffle { player: *who })
+            }
             SubEvent::ShuffledInto { who, card, count } => {
                 let names = card.clone().map(|c| vec![c]).unwrap_or_else(|| sub.names());
                 self.shuffle_into(*who, &names, *count)

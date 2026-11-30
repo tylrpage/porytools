@@ -3,6 +3,7 @@
 
 pub mod action;
 pub mod fold;
+pub mod knowledge;
 pub mod project;
 pub mod queries;
 pub mod record;
@@ -10,6 +11,7 @@ pub mod state;
 
 pub use action::{Action, ActionKind, Change, ChangeKind, Loc, NewCard, Zone};
 pub use fold::{check, fold};
+pub use knowledge::{Knowledge, knowledge};
 pub use project::project;
 pub use record::{Id, Player, Print, Record, RecordError, Viewer};
 pub use state::State;

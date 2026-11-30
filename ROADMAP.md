@@ -266,8 +266,13 @@ inferred without the solver. Replaces the old M5 (Explore).
   Analysis (M6) is a Log | Analysis tab in the log's place; knowledge stays on the board
 - ☑ **[owner + me]** `/to-tickets` for M5 (2026-11-30): 7 tickets in `docs/tickets/m5/`.
   Owner call: Both players shows each side as its owner knew it
-- ☐ [01 Prizes face down until your first deck search](docs/tickets/m5/01-prizes-face-down.md)
-  (the replay knowledge query's first slice) · blocked by none
+- ☑ [01 Prizes face down until your first deck search](docs/tickets/m5/01-prizes-face-down.md)
+  (the replay knowledge query's first slice) · blocked by none. `solver/src/game/knowledge.rs`:
+  `knowledge(record, node, viewer)` → `Knowledge` (per player; `prizes` face up with their
+  print only where the viewer knew them), WASM `knowledge`, read by the replay viewer for the
+  prize stack and list ("Order not known"); Player 1 / Player 2 of all-seeing records too
+  (Everyone unchanged until 04); a Live search that finds nothing now records its
+  `lookAtDeck`; the log no longer names prizes as they're set out
 - ☐ [02 Your deck and prize lists: Known in your deck / Not seen yet](docs/tickets/m5/02-deck-and-prize-lists.md) · blocked by 01
 - ☐ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md) · blocked by 01
 - ☐ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01

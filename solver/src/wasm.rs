@@ -24,6 +24,16 @@ pub fn fold(record: &str, node: Option<u32>) -> Result<String, JsError> {
     Ok(serde_json::to_string(&state)?)
 }
 
+/// What `viewer` knew at `node` (`undefined`: the start), as a `Knowledge` JSON
+/// (`docs/replay-viewer.md`, "Knowledge").
+#[wasm_bindgen]
+pub fn knowledge(record: &str, node: Option<u32>, viewer: u8) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let known = game::knowledge(&record, node.map(|n| n as usize), viewer)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&known)?)
+}
+
 /// The Pokémon in play (by bottom card) that used their Ability this turn, in a state from
 /// `fold`, as a JSON array.
 #[wasm_bindgen]

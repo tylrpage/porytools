@@ -19,6 +19,7 @@ import {
   loadSolver,
   type GameRecord,
   type ImportResult,
+  type Knowledge,
   type RecordError,
   type Solver,
   type State,
@@ -775,6 +776,18 @@ function Viewer({
     [state, solver],
   )
   const current = at > 0 ? steps[at - 1] : null
+  // What the viewpoint's player knew here, from the record as recorded (an all-seeing one
+  // knows the prizes a player saw at their first deck search). Everyone: the state as is.
+  const knowledge = useMemo(() => {
+    if (view === 'all' || !state) return null
+    try {
+      return solver.knowledge(record, at > 0 ? line[at - 1] : undefined, view)
+    } catch {
+      // Never more than they knew: every prize face down.
+      const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
+      return { players: [side(0), side(1)] } satisfies Knowledge
+    }
+  }, [record, line, at, view, state, solver])
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
   const bottom = shown.viewpoint === 'all' ? 0 : shown.viewpoint
 
@@ -887,6 +900,7 @@ function Viewer({
     ? {
         db,
         state,
+        knowledge,
         abilityUsed,
         // The options' outlines are the only highlight while picking; at a question answered
         // off the board, the cards in question.

@@ -140,7 +140,9 @@ last step). A filled-in prize's close-up has **Make unknown**. The board shows t
   Catching Set, which looks at the top 7) the importer adds a `lookAtDeck`: with `contents`
   if all six prizes are known, without them if any is unknown (you saw your deck, the record
   doesn't know all of it). The log can't tell a search from a top-of-deck look (both read
-  "drew …, shuffled their deck"), so this comes from card knowledge.
+  "drew …, shuffled their deck"), so this comes from card knowledge. A search that finds
+  nothing logs only "- Player shuffled their deck." (an empty Poké Pad in
+  `alakazam-igglybuff`); it gets its `lookAtDeck` at the shuffle.
 - Analysis (later milestones):
   - before your first search, every prize, known or not, could be any unseen card, and odds
     account for the chance a card is prized;

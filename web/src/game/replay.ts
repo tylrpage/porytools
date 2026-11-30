@@ -266,7 +266,18 @@ export class Describer {
           ...this.newCards(c.cards),
         ]
       case 'fromDeck':
-        return ['From the deck to ', ...this.loc(c.to, c.player), ': ', ...this.newCards(c.cards)]
+        return [
+          'From the deck to ',
+          ...this.loc(c.to, c.player),
+          ': ',
+          // Prizes are set face down: no player knew them then, even if the record does (a
+          // Live import's filled-in prizes). An all-seeing view shows the record as it is.
+          ...this.newCards(
+            c.to.zone === 'prizes' && this.viewpoint !== 'all'
+              ? c.cards.map((n) => ({ id: n.id }))
+              : c.cards,
+          ),
+        ]
       case 'move': {
         const owner = this.owner(c.cards[0])
         return [...this.list(c.cards.map(this.card)), ' → ', ...this.loc(c.to, owner)]

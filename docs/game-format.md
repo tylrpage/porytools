@@ -310,7 +310,8 @@ on the table). The card-effect authoring skill (M4) points here.
 | Tool limit (`tool_limit`) | 1 by the rules (effects that change it come with their cards) | Playing a Tool (M4 16) |
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
 | Unseen cards (`unseen(state, deck, player)`) | The player's deck at the start less every known instance of theirs | A search with unknown prizes: the `Prizes` chance's pool (M4 18, `docs/engine.md`) |
-| Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05) | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
+| Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05; the importer for every whole-deck search, one that finds nothing included, M5 01). Not a look at the top N, nor the opponent looking at their deck (no `lookAtDeck` is written for either) | Analysis: from then on the player knows their prizes (`docs/live-import.md`); replay knowledge |
+| Replay knowledge (`knowledge(record, node, viewer)`, `knowledge.rs`, M5 01) | The record folded at the node (what it holds) and the viewer's projection folded there (what they saw), plus `hasSeenDeck` | The replay view's board (`docs/replay-viewer.md`, Knowledge): `Knowledge.players[p].prizes`, each prize with its print where the viewer knew it: their own all face up from their first deck search (as far as the record knows them), the opponent's only where revealed. A player record answers only for its own player. Tickets M5 02–04 add the deck groups and Both players as fields |
 | Prize candidates (M5) | The player's deck at the start, less what they've seen leave the deck or prizes; a card can't be a prize once it's been seen anywhere since the prizes were set | Analysis: "Not seen yet" (could be prizes) and "Known in your deck" (unseen-by-identity cards that can't be prizes) |
 | In their deck or hand (M5) | Opponent's cards known while going into their deck or hand, less one per name seen coming out of either | Replay knowledge: the opponent's deck view |
 | Seen this game (M5) | Per name, the most known instances of the opponent's at any one node (known-in-deck cards included) | Replay knowledge: the opponent's deck view |
@@ -483,6 +484,7 @@ Moved to `docs/live-import.md` (M3.5).
   internally tagged enums (`"type"`, `"zone"`) and camelCase; TS types generated with
   ts-rs into `web/src/game/types/` on `cargo test`.
 - WASM exports `fold(record, node?)` (default: the end of the main line), `check(record)`,
+  `knowledge(record, node?, viewer)` (default: the start; M5),
   `project(record, player)`, JSON in and out; `web/src/game/solver.ts` wraps them.
 - Fixtures (`solver/tests/fixtures/`): examples 1–2 as one record (`solver-opening.json`),
   the owner's full Live game (`ptcgl-game.json`), and the engine against the passive

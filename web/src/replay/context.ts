@@ -5,7 +5,7 @@ import type { CardDb } from '../cards/db.ts'
 import { unsupportedLabel } from '../cards/support.ts'
 import type { EnergyType } from '../cards/types.ts'
 import { CONDITIONS, type Focus } from '../game/replay.ts'
-import type { State } from '../game/solver.ts'
+import type { Knowledge, State } from '../game/solver.ts'
 import type { Pokemon } from '../game/types/Pokemon'
 import { cardName } from './steps.ts'
 
@@ -46,6 +46,9 @@ export interface BoardPick {
 export interface Viewer {
   db: CardDb
   state: State
+  /** What the viewpoint's player knew at this node (docs/replay-viewer.md, Knowledge); null
+   *  shows the state as it is (the Everyone view of an all-seeing record). */
+  knowledge: Knowledge | null
   /** Pokémon in play (by bottom card) that used their Ability this turn. */
   abilityUsed: Set<number>
   focus: Focus | null
@@ -70,10 +73,14 @@ export function useViewer(): Viewer {
 
 /** Groups cards by print, in order of first appearance, unknown cards last. */
 export function group(state: State, ids: number[]): ListItem[] {
+  return groupPrints(ids.map((id) => state.cards[id]?.card ?? null))
+}
+
+/** The same, for prints (null: an unknown card). */
+export function groupPrints(prints: (string | null)[]): ListItem[] {
   const counts = new Map<string, number>()
   let unknown = 0
-  for (const id of ids) {
-    const print = state.cards[id]?.card
+  for (const print of prints) {
     if (print) counts.set(print, (counts.get(print) ?? 0) + 1)
     else unknown++
   }

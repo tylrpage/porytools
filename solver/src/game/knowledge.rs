@@ -1,0 +1,80 @@
+//! Replay knowledge: what a viewpoint's player knew at a node (`docs/replay-viewer.md`,
+//! "Knowledge"). Computed from the record, the node and the viewer, never read straight off
+//! the folded state: a Live import holds your filled-in prizes, which you didn't know until
+//! your first deck search.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use super::fold::fold;
+use super::project::project;
+use super::queries::has_seen_deck;
+use super::record::{Id, Player, Print, Record, RecordError, Viewer};
+
+/// What the viewer knew at a node, per player (index = player).
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Knowledge {
+    pub players: [SideKnowledge; 2],
+}
+
+/// What the viewer knew of one player's cards.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SideKnowledge {
+    /// The player's prizes, in the state's order: face up (with `card`) where the viewer
+    /// knew them, else face down. Prizes have no order, even face up.
+    pub prizes: Vec<KnownCard>,
+}
+
+/// A card instance as the viewer knew it: `card` when they knew its identity.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct KnownCard {
+    pub id: Id,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub card: Option<Print>,
+}
+
+/// What `viewer` knew at `node` (`None`: the start). A player record holds only its own
+/// player's knowledge.
+pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result<Knowledge, RecordError> {
+    // `truth`: everything the record holds. `seen`: the viewer's projection, what they saw
+    // happen. A Live import from your viewpoint is both: it holds your filled-in prizes.
+    let truth = fold(record, node)?;
+    let seen = match record.viewpoint {
+        Viewer::All => fold(&project(record, viewer)?, node)?,
+        Viewer::Player(p) if p == viewer => truth.clone(),
+        Viewer::Player(_) => {
+            return Err(RecordError::record(
+                "a player record holds only its player's knowledge",
+            ));
+        }
+    };
+    let searched = has_seen_deck(&seen, viewer, seen.turn);
+    let side = |player: Player| {
+        let prizes = truth.players[player as usize]
+            .prizes
+            .iter()
+            .map(|&id| KnownCard {
+                id,
+                // Your own prizes: face down until your first deck search, then all known
+                // (as far as the record knows them). The opponent's: only where revealed.
+                card: if player == viewer {
+                    searched.then(|| truth.print_of(id)).flatten()
+                } else {
+                    seen.print_of(id)
+                }
+                .map(str::to_string),
+            })
+            .collect();
+        SideKnowledge { prizes }
+    };
+    Ok(Knowledge {
+        players: [side(0), side(1)],
+    })
+}
