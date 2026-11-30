@@ -212,7 +212,8 @@ function Prizes({ player }: { player: number }) {
             <span className="slot" />
           </span>
         )}
-        {prizes.map((id, i) => (
+        {/* Reversed: the next prize taken (the first) is lowest, drawn on top of the rest. */}
+        {[...prizes].reverse().map((id, i) => (
           <span
             key={id}
             className={cls('fan-card', touched(v, [id]) && 'hit')}
