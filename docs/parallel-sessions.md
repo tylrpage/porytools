@@ -23,7 +23,9 @@ commits can sweep them in. So parallel work that edits files goes in a git workt
   the checks on the rebased branch, then fast-forward `main` from the main folder. If the
   rebase conflicts in `ROADMAP.md` or `CLAUDE.md`, resolve it by keeping both sides' edits,
   unless the two sides' rules contradict each other; on that, or any other conflict, stop
-  and ask the owner. Then remove the worktree and branch. Never push from a worktree
+  and ask the owner. Then remove the worktree and branch, and if the branch changed Rust,
+  run `npm run wasm` in the main folder's `web/` (the WASM build isn't committed, so the
+  owner's dev server would otherwise run the old one). Never push from a worktree
   branch, because pushing `main` deploys.
 - Hooks always run the main folder's copy of `.claude/hooks/` (`$CLAUDE_PROJECT_DIR`), even
   after EnterWorktree, so hook scripts must find the repo root with git from the session
