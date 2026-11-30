@@ -38,7 +38,9 @@ _Avoid_: event log, battle log, history
 
 **Viewpoint**:
 Whose knowledge a record holds: one player's, or `all` (everything, as solver output has).
-The replay viewer's Viewpoint menu shows an all-seeing record as one player saw it.
+The replay viewer's Viewpoint menu shows an all-seeing record as one player saw it, or as
+**Both players** (every fact either player knew, never more). The replay view never shows a
+record's full truth.
 _Avoid_: perspective, POV
 
 **Projection**:
@@ -170,6 +172,26 @@ cards, known deck top and bottom, the opponent's known cards) and the odds and l
 goal from that node. Its purpose is to show everything the player could have known at that
 moment.
 _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
+
+## Replay knowledge
+
+**Not seen yet**:
+A player's own cards that could still be prizes: in their deck or their prizes, they can't
+tell which. Shown in both their deck and prize views until their first deck search.
+_Avoid_: unknown cards, remaining
+
+**Known in your deck**:
+Cards that must be in the player's deck and can't be prizes (shuffled back from their hand,
+the rest of a Ruler's Roar).
+
+**In their deck or hand**:
+The opponent's cards that went into their deck or hand while the player knew them, less one
+per card of that name seen coming out. A rough picture of their known resources, not
+cleared by their draws.
+
+**Seen this game**:
+Per card name, the most copies of the opponent's known at one moment. A certain lower
+bound, shown as a plain number.
 
 ## Solver
 

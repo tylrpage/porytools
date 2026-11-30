@@ -144,6 +144,9 @@ with the reason.
   one group has cards, its heading is the only title. Known top and bottom cards come first
   ("Top", "Bottom"), a known top card shows face up on the pile, and every pile says "Order
   not known" where it isn't. Show what the player could know, labelled as such; never more.
+  The opponent's deck lists "In their deck or hand" and "Seen this game" instead
+  (`docs/replay-viewer.md`, Knowledge). Every number is what's certain, as a plain number
+  ("2", never "at least 2" or a likely guess): players read it as known for sure.
 - **Support marks show with analysis, never on the plain board** (owner, 2026-11-30).
   Analysis results list "Unsupported cards" and mark them inside the line tree; a replay
   without analysis stays clean.

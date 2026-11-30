@@ -9,7 +9,8 @@ Terms follow `GLOSSARY.md` (action, change, log, viewpoint, branch).
 - Full width, filling the window height under the site header, so the board never scrolls
   the page. The disclaimer footer stays below it.
 - **Toolbar** above the board: sample buttons; "Paste a record" (opens a dialog); a
-  **Viewpoint** menu (Everyone / Player 1 / Player 2), shown only for all-seeing records;
+  **Viewpoint** menu (Both players / Player 1 / Player 2), shown only for all-seeing records
+  (see Knowledge below);
   `check` problems as a warning count that expands into the list.
 - **Two views, picked automatically** from the window's shape and width, no toggle:
   - **Horizontal** (landscape and wide enough for board plus log): the log is a column on
@@ -130,6 +131,41 @@ with none of Live's art, mat, badge shapes or colours.
   icons (`replay/Icons.tsx`: bar and two arrows for turns, one arrow for actions). No
   first/last buttons (owner feedback); Home / End still jump there.
 - **Keys:** ← / → step, Shift+← / → jump turns, Home / End.
+
+## Knowledge (M5)
+Settled with the owner on 2026-11-30 (`/grilling`). The board shows only what could be known
+at the node, by the viewpoint's player or players, during either player's turn
+(ADR 0003). Numbers are what's certain, never a likely guess.
+
+- **Viewpoint is whose knowledge is available.** Player 1 / Player 2: that player's
+  projection. **Both players** (was "Everyone"): every fact either player knows at that
+  point, both hands included, but not what neither knows (prizes stay face down until
+  their owner's first deck search, unsearched deck contents stay unknown). The record's
+  full truth never shows in the replay view; it stays on the internal test board.
+- **Your prizes** are face down until your first full deck search (`hasSeenDeck`: any
+  look at your whole deck, even finding nothing; not a look at the top N, nor the
+  opponent looking at your deck). Then they show face up as a set, "Order not known". No
+  prize odds on the board.
+- **Your deck list:** Top, Bottom (when known), **Known in your deck** (cards that must be
+  in the deck and can't be prizes: a card shuffled back from your hand, the rest of a
+  Ruler's Roar), **Not seen yet** (every card that could still be a prize; before your
+  first search they're in your deck or prizes). Your prize list shows the same Not seen
+  yet group, with a line under its heading: "47 cards: 41 in your deck, 6 in your
+  prizes". No per-card odds. When only one group has cards, its heading is the only
+  title; "Order not known" under each pile's own sections.
+- **Known top and bottom** come first in the list; a known top card shows face up on the
+  pile, until the next shuffle.
+- **The opponent's deck list:** Top, Bottom (when known), **In their deck or hand** (every
+  card of theirs that went into their deck or hand while you knew it, including the face-up
+  cards in their hand strip; one copy leaves when a card of that name is seen coming out of
+  their deck or hand: played, discarded, revealed by a search, prized; it isn't cleared by
+  their draws), then **Seen this game** (per name, the most copies of theirs known at one
+  moment, as a plain number). Their prizes stay face down unless revealed. Deck and discard
+  counts are on the piles.
+- **Analysis** (M6) goes in the log's place: on wide screens the right column gets tabs
+  **Log | Analysis**, so the board stays beside the line tree; on narrow screens a second
+  bottom button opens it as a sheet like the log. The knowledge above stays on the board,
+  not in the Analysis tab.
 
 ## Built (choices made while building)
 - Player colours go by seat, not by player number: the bottom player is blue, the top one

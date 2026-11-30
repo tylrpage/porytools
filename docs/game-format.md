@@ -262,6 +262,10 @@ seen enters a public zone or their own hand or pending zone (a prize taken, the 
 played card), projection adds a `reveal` (to `all` or to the player), so the projected
 record still folds. The opponent's decklist is dropped.
 
+**Both players** (M5): the replay viewer's union of the two projections: every identity
+either player saw, nothing neither saw (prizes before their owner's first deck search, an
+unsearched deck's contents).
+
 ## State and query registry
 
 **Every fact the state stores, and every query, with what needs it.** When a new card
@@ -306,6 +310,9 @@ on the table). The card-effect authoring skill (M4) points here.
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
 | Unseen cards (`unseen(state, deck, player)`) | The player's deck at the start less every known instance of theirs | A search with unknown prizes: the `Prizes` chance's pool (M4 18, `docs/engine.md`) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05) | Analysis: from then on the player knows their prizes (`docs/live-import.md`) |
+| Prize candidates (M5) | The player's deck at the start, less what they've seen leave the deck or prizes; a card can't be a prize once it's been seen anywhere since the prizes were set | Analysis: "Not seen yet" (could be prizes) and "Known in your deck" (unseen-by-identity cards that can't be prizes) |
+| In their deck or hand (M5) | Opponent's cards known while going into their deck or hand, less one per name seen coming out of either | Replay knowledge: the opponent's deck view |
+| Seen this game (M5) | Per name, the most known instances of the opponent's at any one node (known-in-deck cards included) | Replay knowledge: the opponent's deck view |
 | Rule Box (`Card::rule_box`, card data) | The card's tags (ex, Mega ex) | Poké Pad's filter (M4 05), Prize cards given up |
 
 ## Worked examples

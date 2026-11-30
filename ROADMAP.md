@@ -262,7 +262,11 @@ every legal line of a turn and price its chance steps.
 Direction (owner, 2026-11-30, `docs/adr/0003-analysis-not-explore.md`): the replay view
 shows everything the player could have known at a node. This milestone covers what can be
 inferred without the solver. Replaces the old M5 (Explore).
-- ☐ **[owner + me]** UX session: where analysis lives in the unified replay view
+- ☑ **[owner + me]** UX session (2026-11-30): `docs/replay-viewer.md`, "Knowledge".
+  Analysis (M6) is a Log | Analysis tab in the log's place; knowledge stays on the board
+- ☐ Viewpoint **Both players** (was Everyone): the union of both projections, never the
+  record's full truth
+- ☐ Prize candidates query: "Known in your deck" is only cards that can't be prizes
 - ☐ Deck and prize views: groups "Known in your deck" / "Known in your prizes" and "Not seen
   yet" (one title when only one group has cards), "Order not known" under each; the rule is
   in `docs/ux-guidelines.md`
@@ -277,8 +281,8 @@ inferred without the solver. Replaces the old M5 (Explore).
   to the pool for now, M3.5). The engine's draw (`Step::Cards` in `engine/setup.rs`) stops
   as unsupported on a deck with known top cards, or a pool smaller than the draw, until this
   lands (M4 review, 2026-11-29). Moved from the old M7
-- ☐ Opponent's known cards: in their hand (searched and revealed, returned to hand), every
-  card of theirs seen this game, their deck and discard counts
+- ☐ Opponent's known cards: their deck list groups "In their deck or hand" (not cleared by
+  draws) and "Seen this game" (most copies known at once, plain number)
 - ☐ **[owner]** Review
 
 ## M6 — Solver: Odds from here ☐
