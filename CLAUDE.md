@@ -42,8 +42,9 @@ The main session can't change its own model; the owner switches it with `/model`
   in `web/` runs `tsc -b` + `oxlint --deny-warnings` (incl. `jsx-a11y`); uncommitted Rust in
   `solver/` runs `cargo clippy --all-targets -D warnings`. Failures block the stop.
 - Rust is in `~/.cargo/bin`: prefix `export PATH="$HOME/.cargo/bin:$PATH"` in Bash. After
-  changing Rust types, run `cargo test` (regenerates the committed `web/src/game/types/`;
-  CI checks it) and `npm run wasm` (rebuilds `web/src/game/wasm/`, not committed).
+  changing Rust types, run `cargo test` from `solver/` (regenerates the committed
+  `web/src/game/types/`; CI checks it; from the repo root with `--manifest-path` it misses
+  `solver/.cargo/config.toml` and writes a stray `solver/bindings/`) and `npm run wasm` (rebuilds `web/src/game/wasm/`, not committed).
 - Commit to `main` at coherent checkpoints (checks passing); the owner decides when to
   push, since pushing deploys.
 - `/code-review` only after the owner accepts a milestone, not per change.
