@@ -25,8 +25,9 @@ pub use build::{ChoiceKey, Pick, Stop};
 use build::{Input, Run, Search};
 
 /// The search gives up after this many passes over the log (each pass is fast; this only
-/// guards against a log with very many independent guesses).
-const MAX_PASSES: usize = 20_000;
+/// guards against a log with very many independent guesses). A whole real import uses up to
+/// about 13,000 (alakazam-mirror, about 0.1 s in the browser), so this leaves headroom.
+const MAX_PASSES: usize = 200_000;
 
 /// The stop message when the search runs out of passes.
 const GAVE_UP: &str = "The importer gave up: this game has too many possibilities for it to check. That's a limit on our end, not a problem with your log: please use Report a problem.";
