@@ -55,15 +55,15 @@ fn live_game_ends_as_logged() {
     assert_eq!(them.prizes.len(), 4);
     // Dragapult ex on the Fire Dreepy's stack, holding Fire + Psychic.
     let active = them.active.as_ref().unwrap();
-    assert_eq!(active.stack, vec![115, 124, 120]);
-    assert_eq!(active.attached, vec![104, 114]);
-    assert_eq!(s.print_of(120), Some("ASC-160"));
+    assert_eq!(active.stack, vec![1015, 1024, 1020]);
+    assert_eq!(active.attached, vec![1004, 1014]);
+    assert_eq!(s.print_of(1020), Some("ASC-160"));
     // Risky Ruins replaced Festival Grounds.
-    assert_eq!(s.stadium, vec![125]);
+    assert_eq!(s.stadium, vec![1025]);
     assert!(me.discard.contains(&16));
     // Recon Directive put two unknown cards on the bottom.
-    assert_eq!(them.deck.bottom, vec![126, 129, 131]);
-    assert_eq!(s.print_of(126), None);
+    assert_eq!(them.deck.bottom, vec![1026, 1029, 1031]);
+    assert_eq!(s.print_of(1026), None);
     // Total cards are conserved: 60 each.
     for (p, ps) in s.players.iter().enumerate() {
         let in_play: usize = ps

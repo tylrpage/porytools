@@ -27,7 +27,7 @@ describe('solver (WASM)', () => {
     const end = solver.fold(record)
     expect(end.result).toEqual({ winner: 1, reason: 'noPokemon' })
     expect(end.turn).toBe(6)
-    expect(end.players[1].active?.stack).toEqual([115, 124, 120])
+    expect(end.players[1].active?.stack).toEqual([1015, 1024, 1020])
     // Mid-game: after your turn 1.
     expect(solver.fold(record, 13).players[0].bench[0].attached).toEqual([14])
   })
