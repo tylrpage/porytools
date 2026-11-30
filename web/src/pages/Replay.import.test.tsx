@@ -246,7 +246,7 @@ describe('Live log import', () => {
     const caption = () => document.querySelector('.caption')!.textContent!
     const you = () => screen.getByRole('region', { name: 'You' })
     const opponent = () => screen.getByRole('region', { name: 'Opponent' })
-    /** The names in a player's prize list, and whether it says the order isn't known. */
+    /** The names in a player's prize list, and whether it mentions order (prizes have none). */
     const prizeList = (area: HTMLElement) => {
       fireEvent.click(within(area).getByRole('button', { name: /^Prizes: / }))
       const list = screen.getByRole('dialog')
@@ -276,7 +276,7 @@ describe('Live log import', () => {
 
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     const after = prizeList(you())
-    expect(after.orderNotKnown).toBe(true)
+    expect(after.orderNotKnown).toBe(false)
     expect([...after.names].sort()).toEqual(
       ['Dipplin', "Lillie's Determination", 'Sacred Ash', 'Switch', '2 × Thwackey'].sort(),
     )
@@ -318,8 +318,9 @@ describe('Live log import', () => {
     // Your opening hand had 1 of 4 Lillie's Determination; the Switch is a prize, unseen.
     expect(deck.names).toContain("3 × Lillie's Determination")
     expect(deck.names).toContain('Switch')
+    // The prize list shows the same group; prizes have no order, so it doesn't mention one.
     const prizes = list(/^Prizes: /)
-    expect(prizes).toEqual(deck)
+    expect(prizes).toEqual({ ...deck, lines: ['51 cards: 45 in your deck, 6 in your prizes'] })
 
     // From the search on, the deck and the prizes are known, each under one title.
     fireEvent.keyDown(window, { key: 'ArrowRight' })
@@ -330,8 +331,102 @@ describe('Live log import', () => {
     expect(known.names).not.toContain('Switch')
     const prized = list(/^Prizes: /)
     expect(prized.title).toBe('Known in your prizes (6)')
-    expect(prized.lines).toEqual(['Order not known'])
+    expect(prized.lines).toEqual([])
     expect(prized.names).toContain('Switch')
+  })
+
+  it('after your first deck search, lists prizes the log never names as In your deck or prizes', async () => {
+    // Mega Lucario vs Ceruledge, the prize question skipped: the log names the 4 prizes you
+    // took (Hariyama, Riolu, Ultra Ball, Basic Fighting Energy), never the other 2.
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    pickSample(live, /Mega Lucario/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await screen.findByRole('region', { name: 'Import question' })
+    const banner = () => screen.getByRole('region', { name: 'Import question' })
+    const charcadet = 'Which Charcadet prints did the opponent play?'
+    expect(banner()).toHaveTextContent(charcadet)
+    fireEvent.click(
+      within(screen.getByRole('region', { name: charcadet })).getByRole('button', {
+        name: /^Charcadet \(SSP 32\)/,
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
+    // The rest happen after your turn 2: any option that fits.
+    while (!banner().textContent!.includes('What were your prize cards?')) {
+      const panel = screen
+        .getAllByRole('region')
+        .find((r) => r.getAttribute('aria-label')?.startsWith('Which'))
+      const option = panel
+        ? within(panel)
+            .getAllByRole('button')
+            .find((b) => !/report a problem|^Back/i.test(b.textContent ?? ''))!
+        : screen.getAllByRole('button', { name: /, an option to pick$/ })[0]
+      fireEvent.click(option)
+      fireEvent.click(screen.getByRole('button', { name: /^(Confirm|Add)$/ }))
+      fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
+    }
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
+    await screen.findByRole('button', { name: 'Copy record' })
+
+    const caption = () => document.querySelector('.caption')!.textContent!
+    const you = () => screen.getByRole('region', { name: 'You' })
+    /** A pile's list: its title, each section's heading and lines, and card names. */
+    const list = (button: RegExp) => {
+      fireEvent.click(within(you()).getByRole('button', { name: button }))
+      const dialog = screen.getByRole('dialog')
+      const out = {
+        title: within(dialog).getByRole('heading', { level: 2 }).textContent,
+        sections: [...dialog.querySelectorAll('.list-section')].map((s) => ({
+          heading: s.querySelector('h3')?.textContent,
+          lines: [...s.querySelectorAll('.list-line')].map((l) => l.textContent),
+          names: within(s as HTMLElement)
+            .queryAllByRole('button')
+            .map((b) => b.getAttribute('aria-label')),
+        })),
+      }
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      return out
+    }
+    const yours = (text: string) => !caption().startsWith('Opponent') && caption().includes(text)
+
+    // Your turn 2: the second Ultra Ball, then Cosmic Beam.
+    fireEvent.keyDown(window, { key: 'Home' })
+    while (!yours('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    while (!yours('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    while (!yours('Cosmic Beam')) fireEvent.keyDown(window, { key: 'ArrowRight' })
+
+    // 27 cards in your deck: Boss's Orders, Fighting Gong and Hariyama shuffled in and not
+    // drawn since; 26 more that are in your deck or your 2 unnamed prizes.
+    const deck = list(/^Deck: /)
+    expect(deck.title).toBe('Deck (27)')
+    expect(deck.sections.map((s) => s.heading)).toEqual([
+      'Known in your deck',
+      'In your deck or prizes',
+    ])
+    expect([...deck.sections[0].names].sort()).toEqual(
+      ["Boss's Orders", 'Fighting Gong', 'Hariyama'].sort(),
+    )
+    const either = deck.sections[1]
+    expect(either.lines).toEqual([
+      '26 cards: 24 in your deck, 2 in your prizes',
+      "The log doesn't say which are prizes",
+      'Order not known',
+    ])
+    expect(either.names).toContain('5 × Basic Fighting Energy')
+    expect(either.names).toContain('2 × Mega Lucario ex')
+    expect(JSON.stringify(deck)).not.toContain('Not seen yet')
+
+    // Your prizes: one group, the 4 the log names face up and 2 face down.
+    const prizes = list(/^Prizes: /)
+    expect(prizes.title).toBe('Known in your prizes (6)')
+    expect(prizes.sections).toHaveLength(1)
+    expect(prizes.sections[0].lines).toEqual([])
+    expect([...prizes.sections[0].names].sort()).toEqual(
+      ['2 × Unknown', 'Basic Fighting Energy', 'Hariyama', 'Riolu', 'Ultra Ball'].sort(),
+    )
   })
 
   it("lists what you knew of the opponent's deck: In their deck or hand, Seen this game", async () => {

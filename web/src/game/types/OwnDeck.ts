@@ -11,16 +11,22 @@ export type OwnDeck = {
  */
 knownInDeck: Array<[string, number]>, 
 /**
- * Cards in the deck pool or the prizes, the player can't tell which. From their first
- * deck search, only around prizes the record doesn't know (left unknown in a Live
- * import); else empty.
+ * Before their first deck search: cards in the deck pool or the prizes, the player
+ * can't tell which. Empty from the search on.
  */
 notSeenYet: Array<[string, number]>, 
 /**
- * How many of Not seen yet are in the deck pool ("41 in your deck").
+ * From their first deck search: cards in the deck pool or among the prizes the record
+ * doesn't know (left unknown in a Live import). The player saw them; the record can't
+ * say which are which. Empty when the record knows every prize.
  */
-notSeenInDeck: number, 
+inDeckOrPrizes: Array<[string, number]>, 
 /**
- * How many of Not seen yet are prizes ("6 in your prizes").
+ * How many of Not seen yet / In your deck or prizes are in the deck pool ("41 in your
+ * deck").
  */
-notSeenInPrizes: number, };
+splitDeck: number, 
+/**
+ * How many of them are prizes ("6 in your prizes").
+ */
+splitPrizes: number, };

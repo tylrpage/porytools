@@ -94,7 +94,7 @@ fn at_the_start_your_deck_is_all_not_seen_yet() {
     let d = own(&k, 0);
     assert!(d.known_in_deck.is_empty());
     assert_eq!(total(&d.not_seen_yet), 53);
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (47, 6));
+    assert_eq!((d.split_deck, d.split_prizes), (47, 6));
     let nsy = names(&cards, &d.not_seen_yet);
     assert_eq!(nsy.get("Meowth ex"), None, "the only Meowth ex is in your hand");
     assert_eq!(nsy["Solrock"], 2);
@@ -112,14 +112,16 @@ fn at_the_start_your_deck_is_all_not_seen_yet() {
 }
 
 #[test]
-fn after_your_first_deck_search_unknown_prizes_stay_not_seen_yet() {
-    // Two prizes never taken and not filled in: the record doesn't know which two of the
-    // other cards they are, so those stay Not seen yet beside the cards known in the deck.
+fn after_your_first_deck_search_unknown_prizes_are_in_your_deck_or_prizes() {
+    // Two prizes never taken and not filled in: you saw them, but the record doesn't know
+    // which two of the other cards they are. Nothing is Not seen yet any more; those cards
+    // are In your deck or prizes, beside the cards known in the deck.
     let record = import_log("mlucario-ceruledge", &[]);
     let cards = cards();
     let search = nth_played(&record, &cards, "Ultra Ball", 0);
     let k = game::knowledge(&record, Some(search), 0).unwrap();
     let d = own(&k, 0);
+    assert!(d.not_seen_yet.is_empty());
     // Lunar Cycle (Basic Fighting Energy, Solrock, Boss's Orders) and the Ultra Ball (Riolu)
     // drew none of the cards Lillie's Determination shuffled in.
     assert_eq!(
@@ -131,8 +133,52 @@ fn after_your_first_deck_search_unknown_prizes_stay_not_seen_yet() {
         ])
     );
     // 38 in the deck and 2 unknown prizes.
-    assert_eq!(total(&d.not_seen_yet), 37);
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (35, 2));
+    assert_eq!(total(&d.in_deck_or_prizes), 37);
+    assert_eq!((d.split_deck, d.split_prizes), (35, 2));
+}
+
+#[test]
+fn your_turn_2_attack_with_unknown_prizes_lists_your_deck_or_prizes() {
+    // Turn 2, at Cosmic Beam: Meowth ex found Lillie's Determination, the second Ultra Ball
+    // Riolu; Lillie's Determination shuffled in Mega Lucario ex, Boss's Orders, Hariyama and
+    // Boss's Orders and drew 8 (a Boss's Orders and Air Balloon, Gravity Mountain among
+    // them); Lunar Cycle drew Poké Pad, Mega Lucario ex, Judge; Poké Pad found Makuhita.
+    // 27 cards are out of your deck and prizes: 33 left. The log names 4 prizes (taken
+    // later: Hariyama, Riolu, Ultra Ball, Basic Fighting Energy), never the other 2.
+    let record = import_log("mlucario-ceruledge", &[]);
+    let cards = cards();
+    let second_ball = nth_played(&record, &cards, "Ultra Ball", 1);
+    let attack = (second_ball..record.nodes.len())
+        .find(|&i| matches!(record.nodes[i].action.kind, ActionKind::Attack { player: 0, .. }))
+        .unwrap();
+    let k = game::knowledge(&record, Some(attack), 0).unwrap();
+    let d = own(&k, 0);
+    assert!(d.not_seen_yet.is_empty());
+    // Shuffled in and not drawn since (one Boss's Orders was drawn: it may have been either).
+    assert_eq!(
+        names(&cards, &d.known_in_deck),
+        BTreeMap::from([
+            ("Boss's Orders".to_string(), 1),
+            ("Fighting Gong".to_string(), 1),
+            ("Hariyama".to_string(), 1),
+        ])
+    );
+    assert_eq!(total(&d.in_deck_or_prizes), 26);
+    assert_eq!((d.split_deck, d.split_prizes), (24, 2));
+    let either = names(&cards, &d.in_deck_or_prizes);
+    assert_eq!(either["Basic Fighting Energy"], 5);
+    assert_eq!(either["Mega Lucario ex"], 2);
+    assert_eq!(either.get("Solrock"), None);
+    // Your prizes: 4 face up, 2 the log never names.
+    let prizes = &k.players[0].prizes;
+    assert_eq!(prizes.len(), 6);
+    let mut up: Vec<&str> = prizes
+        .iter()
+        .filter_map(|c| c.card.as_deref())
+        .map(|p| cards.of_print(p).unwrap().name.as_str())
+        .collect();
+    up.sort();
+    assert_eq!(up, ["Basic Fighting Energy", "Hariyama", "Riolu", "Ultra Ball"]);
 }
 
 #[test]
@@ -153,7 +199,7 @@ fn cards_shuffled_back_from_your_hand_are_known_in_your_deck() {
     );
     // 60 - 8 (opening hand, Lunatone) + 4 - 8 = 48 in the deck or prizes; 3 known.
     assert_eq!(total(&d.not_seen_yet), 45);
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (39, 6));
+    assert_eq!((d.split_deck, d.split_prizes), (39, 6));
 }
 
 #[test]
@@ -166,7 +212,7 @@ fn after_your_first_deck_search_the_deck_is_known() {
     let k = game::knowledge(&record, Some(search), 0).unwrap();
     let d = own(&k, 0);
     assert!(d.not_seen_yet.is_empty());
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (0, 0));
+    assert_eq!((d.split_deck, d.split_prizes), (0, 0));
     // 48 - 3 (Lunar Cycle) - 1 (Riolu) - 6 prizes = 38 in the deck.
     assert_eq!(total(&d.known_in_deck), 38);
     // The deck and the face-up prizes together are the cards not seen elsewhere.
@@ -247,14 +293,14 @@ fn drawing_a_card_known_in_your_deck_may_have_drawn_the_unseen_copy() {
     assert_eq!(group(&d.known_in_deck), BTreeMap::from([(BOSS, 1)]));
     assert_eq!(group(&d.not_seen_yet)[BOSS], 1);
     assert_eq!(total(&d.not_seen_yet), 9);
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (7, 2));
+    assert_eq!((d.split_deck, d.split_prizes), (7, 2));
 
     let k = game::knowledge(&record, Some(5), 0).unwrap();
     let d = own(&k, 0);
     assert!(d.known_in_deck.is_empty());
     assert_eq!(group(&d.not_seen_yet)[BOSS], 1);
     assert_eq!(total(&d.not_seen_yet), 9);
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (7, 2));
+    assert_eq!((d.split_deck, d.split_prizes), (7, 2));
 }
 
 #[test]
@@ -294,14 +340,14 @@ fn taking_a_prize_leaves_not_seen_yet_and_updates_the_split() {
         group(&d.not_seen_yet),
         BTreeMap::from([("PRE-9", 4), (BOSS, 2), ("MEE-1", 4)])
     );
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (8, 2));
+    assert_eq!((d.split_deck, d.split_prizes), (8, 2));
     let after = game::knowledge(&record, Some(3), 0).unwrap();
     let d = own(&after, 0);
     assert_eq!(
         group(&d.not_seen_yet),
         BTreeMap::from([("PRE-9", 3), (BOSS, 2), ("MEE-1", 4)])
     );
-    assert_eq!((d.not_seen_in_deck, d.not_seen_in_prizes), (8, 1));
+    assert_eq!((d.split_deck, d.split_prizes), (8, 1));
 }
 
 #[test]

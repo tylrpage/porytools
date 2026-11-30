@@ -280,6 +280,13 @@ inferred without the solver. Replaces the old M5 (Explore).
   deck, Not seen yet ("51 cards: 45 in your deck, 6 in your prizes"), Bottom, Known in your
   prizes, "Order not known", one group as the only title; the deck list never reads the
   folded state's contents (a Live import's filled-in prizes no longer show by subtraction)
+  - Owner feedback (2026-11-30): "Not seen yet" mixed two unknowns (prizes not seen yet, and
+    prizes a Live log never names). After your first deck search nothing is Not seen yet:
+    the prize list is one group, Known in your prizes, the unnamed ones face down in it; the
+    deck list's cards around them are **In your deck or prizes** ("26 cards: 24 in your
+    deck, 2 in your prizes", "The log doesn't say which are prizes"; `OwnDeck.in_deck_or_prizes`,
+    split now `split_deck` / `split_prizes`). Prize lists no longer say "Order not known"
+    (prizes have no order that matters). Tested at mlucario-ceruledge's turn-2 Cosmic Beam
 - ☑ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md)
   · blocked by 01. `SideKnowledge.opponent_deck` (`OpponentDeck`: `in_deck_or_hand`,
   `seen_this_game`) on a single viewer's opponent's side, from `game/knowledge/opponent_deck.rs`

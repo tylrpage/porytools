@@ -148,8 +148,8 @@ at the node, by the viewpoint's player or players, during either player's turn
   each side of its owner's projection, each card as its owner knew it.
 - **Your prizes** are face down until your first full deck search (`hasSeenDeck`: any
   look at your whole deck, even finding nothing; not a look at the top N, nor the
-  opponent looking at your deck). Then they show face up as a set, "Order not known". No
-  prize odds on the board.
+  opponent looking at your deck). Then they show face up as a set (no "Order not known":
+  prizes have no order that matters). No prize odds on the board.
   Built (M5 01): `knowledge(record, node, viewer)` in Rust (`game/knowledge.rs`, WASM
   `knowledge`) returns a `Knowledge` per node; the viewer asks for the current node only.
   Setting the prizes out names none in the log either, under any viewpoint.
@@ -159,13 +159,19 @@ at the node, by the viewpoint's player or players, during either player's turn
   first search they're in your deck or prizes). Your prize list shows the same Not seen
   yet group, with a line under its heading: "47 cards: 41 in your deck, 6 in your
   prizes". No per-card odds. When only one group has cards, its heading is the only
-  title; "Order not known" under each pile's own sections.
+  title; "Order not known" under the deck's own sections, never in a prize list.
   Built (M5 02): `Knowledge.players[p].ownDeck` for the viewer's side (both under Both
   players). The one group's heading becomes the list's title ("Not seen yet", "Known in
   your deck (44)"), its lines under it; after the first search the prize list is "Known in
-  your prizes". Before any prizes are set, the whole deck is Known in your deck. A Live
-  import with prizes left unknown keeps those among Not seen yet after the search (the
-  record can't say which cards they are). The split line shows in the deck list too.
+  your prizes". Before any prizes are set, the whole deck is Known in your deck. The split
+  line shows in the deck list too.
+  Owner feedback (2026-11-30): Not seen yet is only for before your first deck search.
+  After it, a Live import with prizes the log never names (the prize question skipped)
+  lists the prizes as one group, Known in your prizes (6), those ones face down in it; the
+  deck list shows Known in your deck and **In your deck or prizes** (`OwnDeck.
+  in_deck_or_prizes`): "26 cards: 24 in your deck, 2 in your prizes", "The log doesn't say
+  which are prizes". The record holds no guess about which cards they are. No counting
+  argument (4 copies unseen, 3 prizes left, so 1 must be in the deck) for now.
 - **Known top and bottom** come first in the list; a known top card shows face up on the
   pile, until the next shuffle.
 - **The opponent's deck list:** Top, Bottom (when known), **In their deck or hand** (every
@@ -179,7 +185,7 @@ at the node, by the viewpoint's player or players, during either player's turn
   (none under Both players: both hands are known there). Groups go by card name, shown with
   the print last seen. In their deck or hand says "Order not known"; with nothing known, the
   list is "Deck (n)" and that line. Every pile with no known order now says "Order not
-  known" (was "Any order").
+  known" (was "Any order"), except prizes, whose order never matters (owner, 2026-11-30).
 - **Analysis** (M6) goes in the log's place: on wide screens the right column gets tabs
   **Log | Analysis**, so the board stays beside the line tree; on narrow screens a second
   bottom button opens it as a sheet like the log. The knowledge above stays on the board,

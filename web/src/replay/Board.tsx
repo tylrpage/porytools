@@ -194,13 +194,8 @@ function Prizes({ player }: { player: number }) {
             ? ownPrizeList(own, known)
             : {
                 title: `Prizes (${prizes.length})`,
-                // Prizes have no order, even face up.
-                sections: [
-                  {
-                    label: items.some((i) => i.print !== null) ? 'Order not known' : undefined,
-                    items,
-                  },
-                ],
+                // Prizes have no order that matters, so the list doesn't mention one.
+                sections: [{ items }],
               }),
         })
       }

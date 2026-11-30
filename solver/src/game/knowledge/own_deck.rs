@@ -1,7 +1,10 @@
 //! A player's own deck and prize lists (M5 02): the prize candidates query
-//! (`docs/game-format.md`, registry). **Not seen yet**: every card that could still be a
-//! prize, in the deck or the prizes. **Known in your deck**: cards that must be in the deck
-//! pool and can't be prizes, since the player saw them go in after the prizes were set.
+//! (`docs/game-format.md`, registry). **Not seen yet**: before the player's first deck
+//! search, every card that could still be a prize, in the deck or the prizes. **In your deck
+//! or prizes**: after it, the cards around prizes the record doesn't know (a Live import that
+//! never names them): the player saw them, the record can't say which. **Known in your
+//! deck**: cards that must be in the deck pool and can't be prizes, since the player saw them
+//! go in after the prizes were set.
 
 use std::collections::BTreeMap;
 
@@ -24,14 +27,18 @@ pub struct OwnDeck {
     /// Cards that must be in the deck pool. From the first deck search: the whole pool,
     /// when the record knows every prize.
     pub known_in_deck: Contents,
-    /// Cards in the deck pool or the prizes, the player can't tell which. From their first
-    /// deck search, only around prizes the record doesn't know (left unknown in a Live
-    /// import); else empty.
+    /// Before their first deck search: cards in the deck pool or the prizes, the player
+    /// can't tell which. Empty from the search on.
     pub not_seen_yet: Contents,
-    /// How many of Not seen yet are in the deck pool ("41 in your deck").
-    pub not_seen_in_deck: u32,
-    /// How many of Not seen yet are prizes ("6 in your prizes").
-    pub not_seen_in_prizes: u32,
+    /// From their first deck search: cards in the deck pool or among the prizes the record
+    /// doesn't know (left unknown in a Live import). The player saw them; the record can't
+    /// say which are which. Empty when the record knows every prize.
+    pub in_deck_or_prizes: Contents,
+    /// How many of Not seen yet / In your deck or prizes are in the deck pool ("41 in your
+    /// deck").
+    pub split_deck: u32,
+    /// How many of them are prizes ("6 in your prizes").
+    pub split_prizes: u32,
 }
 
 /// `player`'s own deck as they knew it at `node`; `None` when the record doesn't know
@@ -86,9 +93,10 @@ pub(super) fn own_deck(
 
     // From their first deck search they knew their prizes, as far as the record knows them:
     // those leave the pool-or-prizes cards. Prizes the record doesn't know (a Live import with
-    // prizes left unknown) stay among them, as before the search.
+    // prizes left unknown) stay among them: seen, but the record can't say which they are.
     let mut unknown_prizes = me.prizes.len() as u32;
-    if has_seen_deck(&seen, player, seen.turn) {
+    let searched = has_seen_deck(&seen, player, seen.turn);
+    if searched {
         for &id in &me.prizes {
             if let Some(n) = truth.print_of(id).and_then(|p| unseen.get_mut(p)) {
                 *n = n.saturating_sub(1);
@@ -108,13 +116,20 @@ pub(super) fn own_deck(
         let k = known.get(*print).copied().unwrap_or(0).min(*n);
         in_deck.insert(print, k);
     }
-    let not_seen: BTreeMap<&str, u32> = unseen.iter().map(|(p, n)| (*p, n - in_deck[p])).collect();
+    let either: BTreeMap<&str, u32> = unseen.iter().map(|(p, n)| (*p, n - in_deck[p])).collect();
     let known_count: u32 = in_deck.values().sum();
+    let either = in_order(&either);
+    let (not_seen_yet, in_deck_or_prizes) = if searched {
+        (Vec::new(), either)
+    } else {
+        (either, Vec::new())
+    };
     Ok(Some(OwnDeck {
         known_in_deck: in_order(&in_deck),
-        not_seen_yet: in_order(&not_seen),
-        not_seen_in_deck: me.deck.count.saturating_sub(known_count),
-        not_seen_in_prizes: unknown_prizes,
+        not_seen_yet,
+        in_deck_or_prizes,
+        split_deck: me.deck.count.saturating_sub(known_count),
+        split_prizes: unknown_prizes,
     }))
 }
 

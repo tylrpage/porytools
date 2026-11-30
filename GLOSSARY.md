@@ -177,8 +177,16 @@ _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
 **Not seen yet**:
 A player's own cards that could still be prizes: in their deck or their prizes, they can't
-tell which. Shown in both their deck and prize views until their first deck search.
+tell which. Shown in both their deck and prize views until their first deck search, never
+after it.
 _Avoid_: unknown cards, remaining
+
+**In your deck or prizes**:
+After a player's first deck search, their own cards that are in their deck or among prizes
+the record never names (a Live log that doesn't show them, the prize question skipped). The
+player saw them; the record can't say which are which, so it doesn't guess. Shown in their
+deck list; those prizes show face down in Known in your prizes.
+_Avoid_: Not seen yet (for these), unknown prizes
 
 **Known in your deck**:
 Cards that must be in the player's deck and can't be prizes (shuffled back from their hand,
