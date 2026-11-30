@@ -16,6 +16,8 @@ export interface ListItem {
 }
 export interface ListSection {
   label?: string
+  /** Lines under the heading, e.g. "Order not known". */
+  lines?: string[]
   items: ListItem[]
   /** Shown instead of (or after) the items, e.g. "40 cards in unknown order". */
   note?: string

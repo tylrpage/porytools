@@ -35,6 +35,22 @@ const pickSample = (zone: HTMLElement, name: RegExp) => {
   fireEvent.change(select, { target: { value: option.value } })
 }
 
+/** Festival Lead: the log shows you taking five prizes; fill in the sixth as Switch. Your
+ *  first deck search is the Ultra Ball on your turn 1. */
+async function importFestivalLead() {
+  renderReplay()
+  const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+  pickSample(live, /Festival Lead/)
+  fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+  const banner = await screen.findByRole('region', { name: 'Import question' })
+  fireEvent.click(screen.getByRole('button', { name: 'Unknown prize. Fill it in' }))
+  const choose = screen.getByRole('region', { name: 'What was this prize?' })
+  fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+  fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
+  await screen.findByRole('button', { name: 'Copy record' })
+}
+
 describe('Live log import', () => {
   it('imports the sample as played: only the prize question, then the record', async () => {
     renderReplay()
@@ -225,19 +241,7 @@ describe('Live log import', () => {
   })
 
   it('shows your prizes face down until your first deck search', async () => {
-    // Festival Lead: the log shows you taking five prizes; fill in the sixth as Switch. Your
-    // first deck search is the Ultra Ball on your turn 1.
-    renderReplay()
-    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
-    pickSample(live, /Festival Lead/)
-    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
-    const banner = await screen.findByRole('region', { name: 'Import question' })
-    fireEvent.click(screen.getByRole('button', { name: 'Unknown prize. Fill it in' }))
-    const choose = screen.getByRole('region', { name: 'What was this prize?' })
-    fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
-    fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
-    await screen.findByRole('button', { name: 'Copy record' })
+    await importFestivalLead()
 
     const caption = () => document.querySelector('.caption')!.textContent!
     const you = () => screen.getByRole('region', { name: 'You' })
@@ -245,7 +249,7 @@ describe('Live log import', () => {
     /** The names in a player's prize list, and whether it says the order isn't known. */
     const prizeList = (area: HTMLElement) => {
       fireEvent.click(within(area).getByRole('button', { name: /^Prizes: / }))
-      const list = screen.getByRole('dialog', { name: /^Prizes/ })
+      const list = screen.getByRole('dialog')
       const names = within(list)
         .getAllByRole('button', { name: /^(\d+ × )?\w/ })
         .map((b) => b.getAttribute('aria-label'))
@@ -267,7 +271,8 @@ describe('Live log import', () => {
 
     while (!caption().includes('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
-    expect(prizeList(you())).toEqual({ names: ['6 × Unknown'], orderNotKnown: false })
+    // Before it, your prize list is Not seen yet: no prize face up.
+    expect(prizeList(you()).names).not.toContain('6 × Unknown')
 
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     const after = prizeList(you())
@@ -276,5 +281,56 @@ describe('Live log import', () => {
       ['Dipplin', "Lillie's Determination", 'Sacred Ash', 'Switch', '2 × Thwackey'].sort(),
     )
     expect(prizeList(opponent())).toEqual({ names: ['6 × Unknown'], orderNotKnown: false })
+  })
+
+  it('lists your deck and prizes as Not seen yet until your first deck search', async () => {
+    await importFestivalLead()
+    const caption = () => document.querySelector('.caption')!.textContent!
+    const you = () => screen.getByRole('region', { name: 'You' })
+    /** A pile's list: its title, section headings and lines, and card names. */
+    const list = (button: RegExp) => {
+      fireEvent.click(within(you()).getByRole('button', { name: button }))
+      const dialog = screen.getByRole('dialog')
+      const out = {
+        title: within(dialog).getByRole('heading', { level: 2 }).textContent,
+        headings: within(dialog)
+          .queryAllByRole('heading', { level: 3 })
+          .map((h) => h.textContent),
+        lines: [...dialog.querySelectorAll('.list-line')].map((p) => p.textContent),
+        names: within(dialog)
+          .getAllByRole('button', { name: /^(\d+ × )?\w/ })
+          .map((b) => b.getAttribute('aria-label'))
+          .filter((n) => n !== 'Close'),
+      }
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      return out
+    }
+
+    // Just before the Ultra Ball: 8 cards in your opening hand (one for the opponent's
+    // mulligan) and Grookey drawn: 51 cards in your deck or prizes.
+    fireEvent.keyDown(window, { key: 'Home' })
+    while (!caption().includes('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
+    fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    const deck = list(/^Deck: /)
+    expect(deck.title).toBe('Not seen yet')
+    expect(deck.headings).toEqual([])
+    expect(deck.lines).toEqual(['51 cards: 45 in your deck, 6 in your prizes', 'Order not known'])
+    // Your opening hand had 1 of 4 Lillie's Determination; the Switch is a prize, unseen.
+    expect(deck.names).toContain("3 × Lillie's Determination")
+    expect(deck.names).toContain('Switch')
+    const prizes = list(/^Prizes: /)
+    expect(prizes).toEqual(deck)
+
+    // From the search on, the deck and the prizes are known, each under one title.
+    fireEvent.keyDown(window, { key: 'ArrowRight' })
+    const known = list(/^Deck: /)
+    expect(known.title).toBe('Known in your deck (44)')
+    expect(known.headings).toEqual([])
+    expect(known.lines).toEqual(['Order not known'])
+    expect(known.names).not.toContain('Switch')
+    const prized = list(/^Prizes: /)
+    expect(prized.title).toBe('Known in your prizes (6)')
+    expect(prized.lines).toEqual(['Order not known'])
+    expect(prized.names).toContain('Switch')
   })
 })

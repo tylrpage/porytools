@@ -54,6 +54,11 @@ function Sections({ sections }: { sections: ListSection[] }) {
   return sections.map((s, i) => (
     <section key={i} className="list-section">
       {s.label && <h3>{s.label}</h3>}
+      {s.lines?.map((line) => (
+        <p key={line} className="list-line muted">
+          {line}
+        </p>
+      ))}
       {s.items.length > 0 && (
         <ul className="list-cards">
           {s.items.map((item, j) => {

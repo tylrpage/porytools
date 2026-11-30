@@ -21,6 +21,7 @@ import {
   useViewer,
   type ListSection,
 } from './context.ts'
+import { ownDeckList, ownPrizeList } from './ownPiles.ts'
 import { cardName } from './steps.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
@@ -174,6 +175,7 @@ function Prizes({ player }: { player: number }) {
   const prizes = state.players[player].prizes
   // Face up only where the viewpoint's player knew them (docs/replay-viewer.md, Knowledge).
   const known = v.knowledge?.players[player].prizes
+  const own = v.knowledge?.players[player].ownDeck
   const printOf = (id: number) =>
     known ? (known.find((c) => c.id === id)?.card ?? null) : (state.cards[id]?.card ?? null)
   const items = groupPrints(prizes.map(printOf))
@@ -187,14 +189,18 @@ function Prizes({ player }: { player: number }) {
       onClick={() =>
         v.show({
           kind: 'list',
-          title: `Prizes (${prizes.length})`,
-          // Prizes have no order, even face up.
-          sections: [
-            {
-              label: items.some((i) => i.print !== null) ? 'Order not known' : undefined,
-              items,
-            },
-          ],
+          ...(own && known
+            ? ownPrizeList(own, known)
+            : {
+                title: `Prizes (${prizes.length})`,
+                // Prizes have no order, even face up.
+                sections: [
+                  {
+                    label: items.some((i) => i.print !== null) ? 'Order not known' : undefined,
+                    items,
+                  },
+                ],
+              }),
         })
       }
     >
@@ -223,6 +229,7 @@ function Prizes({ player }: { player: number }) {
 function Deck({ player }: { player: number }) {
   const v = useViewer()
   const { db, state } = v
+  const own = v.knowledge?.players[player].ownDeck
   const deck = state.players[player].deck
   const count = deck.count + deck.top.length + deck.bottom.length
   const topPrint = deck.top.length ? (state.cards[deck.top[0]]?.card ?? null) : null
@@ -232,7 +239,9 @@ function Deck({ player }: { player: number }) {
   const sections: ListSection[] = []
   if (deck.top.length) sections.push({ label: 'Top (top first)', items: group(state, deck.top) })
   sections.push(
-    deck.contents
+    // With knowledge, the pool's contents come only from it: a Live import's state knows
+    // your filled-in prizes, so its contents would give them away.
+    deck.contents && !v.knowledge
       ? {
           label: deck.top.length || deck.bottom.length ? 'In between, any order' : 'Any order',
           items: deck.contents.map(([print, n]) => ({ print, count: n })),
@@ -256,7 +265,12 @@ function Deck({ player }: { player: number }) {
       type="button"
       className={cls('pile', hit && 'hit')}
       aria-label={`Deck: ${plural(count, 'card')}${known ? `, ${known}` : ''}${hit ? `, ${v.hitText}` : ''}`}
-      onClick={() => v.show({ kind: 'list', title: `Deck (${count})`, sections })}
+      onClick={() =>
+        v.show({
+          kind: 'list',
+          ...(own ? ownDeckList(state, player, own) : { title: `Deck (${count})`, sections }),
+        })
+      }
     >
       {count === 0 ? (
         <span className="slot" />

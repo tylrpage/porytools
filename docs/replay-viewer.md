@@ -160,6 +160,12 @@ at the node, by the viewpoint's player or players, during either player's turn
   yet group, with a line under its heading: "47 cards: 41 in your deck, 6 in your
   prizes". No per-card odds. When only one group has cards, its heading is the only
   title; "Order not known" under each pile's own sections.
+  Built (M5 02): `Knowledge.players[p].ownDeck` for the viewer's side (both under Both
+  players). The one group's heading becomes the list's title ("Not seen yet", "Known in
+  your deck (44)"), its lines under it; after the first search the prize list is "Known in
+  your prizes". Before any prizes are set, the whole deck is Known in your deck. A Live
+  import with prizes left unknown keeps those among Not seen yet after the search (the
+  record can't say which cards they are). The split line shows in the deck list too.
 - **Known top and bottom** come first in the list; a known top card shows face up on the
   pile, until the next shuffle.
 - **The opponent's deck list:** Top, Bottom (when known), **In their deck or hand** (every

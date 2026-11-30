@@ -11,6 +11,9 @@ use super::project::project;
 use super::queries::has_seen_deck;
 use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 
+mod own_deck;
+pub use own_deck::OwnDeck;
+
 /// What the viewer knew at a node, per player (index = player).
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +30,11 @@ pub struct SideKnowledge {
     /// The player's prizes, in the state's order: face up (with `card`) where the viewer
     /// knew them, else face down. Prizes have no order, even face up.
     pub prizes: Vec<KnownCard>,
+    /// The player's own deck pool and prizes split by what they knew (M5 02): only for the
+    /// viewer's own side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub own_deck: Option<OwnDeck>,
 }
 
 /// A card instance as the viewer knew it: `card` when they knew its identity.
@@ -72,11 +80,14 @@ pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result
                 .map(str::to_string),
             })
             .collect();
-        SideKnowledge { prizes }
+        SideKnowledge {
+            prizes,
+            ..SideKnowledge::default()
+        }
     };
-    Ok(Knowledge {
-        players: [side(0), side(1)],
-    })
+    let mut players = [side(0), side(1)];
+    players[viewer as usize].own_deck = own_deck::own_deck(record, &truth, node, viewer)?;
+    Ok(Knowledge { players })
 }
 
 /// Whose knowledge the replay view shows (`GLOSSARY.md`, Viewpoint): one player's, or Both

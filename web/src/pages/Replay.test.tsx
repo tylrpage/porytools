@@ -132,8 +132,11 @@ describe('replay page', () => {
     expect(hand).toHaveLength(7)
     expect(hand.filter((c) => /unknown card/.test(c.getAttribute('aria-label')!))).toEqual([])
     fireEvent.click(within(p1).getByRole('button', { name: 'Prizes: 6 cards' }))
-    const prizes = screen.getByRole('dialog', { name: 'Prizes (6)' })
-    expect(within(prizes).queryByText('Order not known')).not.toBeInTheDocument()
+    // Before their first search, the prize list is Not seen yet (7 opening cards and the draw
+    // seen): none known in the prizes.
+    const prizes = screen.getByRole('dialog', { name: 'Not seen yet' })
+    expect(prizes).toHaveTextContent('52 cards: 46 in your deck, 6 in your prizes')
+    expect(within(prizes).queryByText(/Known in your prizes/)).not.toBeInTheDocument()
     fireEvent.click(within(prizes).getByRole('button', { name: 'Close' }))
     // Nor does the log name them when they're set out (action 4).
     fireEvent.change(slider, { target: { value: '4' } })

@@ -272,7 +272,14 @@ inferred without the solver. Replaces the old M5 (Explore).
   prize stack and list ("Order not known"); Player 1 / Player 2 of all-seeing records too
   (Everyone unchanged until 04); a Live search that finds nothing now records its
   `lookAtDeck`; the log no longer names prizes as they're set out
-- ☐ [02 Your deck and prize lists: Known in your deck / Not seen yet](docs/tickets/m5/02-deck-and-prize-lists.md) · blocked by 01
+- ☑ [02 Your deck and prize lists: Known in your deck / Not seen yet](docs/tickets/m5/02-deck-and-prize-lists.md)
+  · blocked by 01. `SideKnowledge.own_deck` (`OwnDeck`: `known_in_deck`, `not_seen_yet`, the
+  deck / prize split) from the prize candidates query (`game/knowledge/own_deck.rs`, a walk
+  of the owner's projection: cards seen going into the pool after the prizes were set, less
+  one per card of that print drawn from it); the deck and prize lists show Top, Known in your
+  deck, Not seen yet ("51 cards: 45 in your deck, 6 in your prizes"), Bottom, Known in your
+  prizes, "Order not known", one group as the only title; the deck list never reads the
+  folded state's contents (a Live import's filled-in prizes no longer show by subtraction)
 - ☐ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md) · blocked by 01
 - ☑ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01.
   The menu's Everyone is now Both players; `knowledge_for(record, node, Viewpoint)`
