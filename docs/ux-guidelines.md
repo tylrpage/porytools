@@ -143,17 +143,23 @@ with the reason.
   knows are there) and "Not seen yet" (the unseen cards: in the deck or prizes). When only
   one group has cards, its heading is the only title. After the first deck search nothing
   is "Not seen yet": prizes a Live log never names show face down in "Known in your
-  prizes", and the deck's cards around them are "In your deck or prizes" with a line saying
-  the log doesn't say which. Known top and bottom cards come first ("Top", "Bottom"), a
+  prizes", and the deck doesn't split around them: they count in "Known in your deck",
+  with one line ("Includes 2 prizes the log doesn't name"), as the solver counts them
+  available (owner, 2026-11-30). Known top and bottom cards come first ("Top", "Bottom"), a
   known top card shows face up on the pile. Show what the player could know, labelled as
   such; never more.
   The opponent's deck lists "In their deck or hand" and "Seen this game" instead
   (`docs/replay-viewer.md`, Knowledge). Every number is what's certain, as a plain number
   ("2", never "at least 2" or a likely guess): players read it as known for sure.
 - **Only piles whose order matters say "Order not known"** (owner, 2026-11-30). A deck's
-  order matters, so its groups say it where the order isn't known. Prizes never do, face up
+  order matters, so its groups say it, but only beside a known Top or Bottom: otherwise
+  it goes without saying. A deck with nothing known says "Cards not known". Prizes never do, face up
   or down, yours or the opponent's, nor a group shown in the prize list: their order never
   matters, so the line is noise.
+- **A pile's card list is one size** (owner, 2026-11-30): wide on a desktop (many columns)
+  and a minimum height, so it doesn't jump between a 1-card and a 40-card pile.
+- **Import questions offer Skip** (owner, 2026-11-30): the first options that make a valid
+  game, explained on hover, for players who don't need the game recreated exactly.
 - **Support marks show with analysis, never on the plain board** (owner, 2026-11-30).
   Analysis results list "Unsupported cards" and mark them inside the line tree; a replay
   without analysis stays clean.

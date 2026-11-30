@@ -1126,6 +1126,13 @@
   margin: -0.25rem -0.25rem 0 0.5rem;
 }
 
+/* A pile's card list: one size whatever it holds, wide enough on a desktop for many columns. */
+.dialog.card-list {
+  width: min(64rem, calc(100vw - 2rem));
+  max-width: none;
+  min-height: min(28rem, calc(100dvh - 2rem));
+}
+
 .closeup-card {
   width: min(22rem, calc(100vw - 5rem), calc((100dvh - 9rem) * 245 / 337));
   margin: 0 auto;
@@ -1261,6 +1268,35 @@
   border-radius: 0.5rem;
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   font-size: 0.9rem;
+}
+
+/* Skip's explanation, below it on hover or keyboard focus. */
+.banner-tip-wrap {
+  position: relative;
+}
+
+.banner-tip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 10;
+  width: 16rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+@media (hover: hover) {
+  .banner-tip-wrap:hover .banner-tip {
+    display: block;
+  }
+}
+.banner-tip-wrap:has(:focus-visible) .banner-tip {
+  display: block;
 }
 
 .question-text {

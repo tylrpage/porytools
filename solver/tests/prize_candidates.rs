@@ -112,29 +112,19 @@ fn at_the_start_your_deck_is_all_not_seen_yet() {
 }
 
 #[test]
-fn after_your_first_deck_search_unknown_prizes_are_in_your_deck_or_prizes() {
+fn after_your_first_deck_search_unknown_prizes_are_known_in_your_deck() {
     // Two prizes never taken and not filled in: you saw them, but the record doesn't know
-    // which two of the other cards they are. Nothing is Not seen yet any more; those cards
-    // are In your deck or prizes, beside the cards known in the deck.
+    // which two of the other cards they are. Nothing is Not seen yet any more; like the
+    // solver, the deck counts them as available: one group, Known in your deck.
     let record = import_log("mlucario-ceruledge", &[]);
     let cards = cards();
     let search = nth_played(&record, &cards, "Ultra Ball", 0);
     let k = game::knowledge(&record, Some(search), 0).unwrap();
     let d = own(&k, 0);
     assert!(d.not_seen_yet.is_empty());
-    // Lunar Cycle (Basic Fighting Energy, Solrock, Boss's Orders) and the Ultra Ball (Riolu)
-    // drew none of the cards Lillie's Determination shuffled in.
-    assert_eq!(
-        names(&cards, &d.known_in_deck),
-        BTreeMap::from([
-            ("Air Balloon".to_string(), 1),
-            ("Fighting Gong".to_string(), 1),
-            ("Gravity Mountain".to_string(), 1),
-        ])
-    );
     // 38 in the deck and 2 unknown prizes.
-    assert_eq!(total(&d.in_deck_or_prizes), 37);
-    assert_eq!((d.split_deck, d.split_prizes), (35, 2));
+    assert_eq!(total(&d.known_in_deck), 40);
+    assert_eq!(d.unnamed_prizes, 2);
 }
 
 #[test]
@@ -154,21 +144,14 @@ fn your_turn_2_attack_with_unknown_prizes_lists_your_deck_or_prizes() {
     let k = game::knowledge(&record, Some(attack), 0).unwrap();
     let d = own(&k, 0);
     assert!(d.not_seen_yet.is_empty());
-    // Shuffled in and not drawn since (one Boss's Orders was drawn: it may have been either).
-    assert_eq!(
-        names(&cards, &d.known_in_deck),
-        BTreeMap::from([
-            ("Boss's Orders".to_string(), 1),
-            ("Fighting Gong".to_string(), 1),
-            ("Hariyama".to_string(), 1),
-        ])
-    );
-    assert_eq!(total(&d.in_deck_or_prizes), 26);
-    assert_eq!((d.split_deck, d.split_prizes), (24, 2));
-    let either = names(&cards, &d.in_deck_or_prizes);
-    assert_eq!(either["Basic Fighting Energy"], 5);
-    assert_eq!(either["Mega Lucario ex"], 2);
-    assert_eq!(either.get("Solrock"), None);
+    // 27 in the deck and the 2 unnamed prizes.
+    assert_eq!(total(&d.known_in_deck), 29);
+    assert_eq!(d.unnamed_prizes, 2);
+    let known = names(&cards, &d.known_in_deck);
+    assert_eq!(known["Basic Fighting Energy"], 5);
+    assert_eq!(known["Mega Lucario ex"], 2);
+    assert_eq!(known["Hariyama"], 1);
+    assert_eq!(known.get("Solrock"), None);
     // Your prizes: 4 face up, 2 the log never names.
     let prizes = &k.players[0].prizes;
     assert_eq!(prizes.len(), 6);

@@ -181,16 +181,13 @@ tell which. Shown in both their deck and prize views until their first deck sear
 after it.
 _Avoid_: unknown cards, remaining
 
-**In your deck or prizes**:
-After a player's first deck search, their own cards that are in their deck or among prizes
-the record never names (a Live log that doesn't show them, the prize question skipped). The
-player saw them; the record can't say which are which, so it doesn't guess. Shown in their
-deck list; those prizes show face down in Known in your prizes.
-_Avoid_: Not seen yet (for these), unknown prizes
-
 **Known in your deck**:
 Cards that must be in the player's deck and can't be prizes (shuffled back from their hand,
-the rest of a Ruler's Roar).
+the rest of a Ruler's Roar). From their first deck search, the whole deck, plus any prizes
+the record never names (a Live log that doesn't show them, the prize question skipped):
+the player saw them, the record can't say which they are, so like the solver the deck
+list counts them as available, with a line saying how many.
+_Avoid_: In your deck or prizes (the old split around unnamed prizes)
 
 **In their deck or hand**:
 The opponent's cards that went into their deck or hand while the player knew them, less one

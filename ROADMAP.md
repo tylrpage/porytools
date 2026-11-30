@@ -287,6 +287,12 @@ inferred without the solver. Replaces the old M5 (Explore).
     deck, 2 in your prizes", "The log doesn't say which are prizes"; `OwnDeck.in_deck_or_prizes`,
     split now `split_deck` / `split_prizes`). Prize lists no longer say "Order not known"
     (prizes have no order that matters). Tested at mlucario-ceruledge's turn-2 Cosmic Beam
+  - Owner feedback (2026-11-30, later): the deck doesn't split around unnamed prizes; they
+    count in Known in your deck (`OwnDeck.unnamed_prizes`, "Includes 2 prizes the log
+    doesn't name"; `in_deck_or_prizes` is gone), as the solver counts them available.
+    "Order not known" only beside a known Top or Bottom. Pile lists are one size (wide on a
+    desktop, a minimum height). Import questions have **Skip** (first options that make a
+    valid game, explained on hover)
 - ☑ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md)
   · blocked by 01. `SideKnowledge.opponent_deck` (`OpponentDeck`: `in_deck_or_hand`,
   `seen_this_game`) on a single viewer's opponent's side, from `game/knowledge/opponent_deck.rs`

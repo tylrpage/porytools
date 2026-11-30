@@ -376,6 +376,7 @@ function ImportSteps({
         ? { ...session, stage: 'prints', at: played.length - 1 }
         : null
   const go = (next: ImportState | null) => {
+    setSkipping(null)
     if (next) onChange(next)
   }
 
@@ -405,9 +406,38 @@ function ImportSteps({
     </div>
   )
   const banner = {
-    startOver: onStartOver,
+    startOver: () => {
+      setSkipping(null)
+      onStartOver()
+    },
     report: () => setReporting(true),
   }
+
+  // Skip on a prints question: the first print shown, then the next ones until the game fits.
+  // `skipping` is the step it was pressed on; any other change of step or picks clears it.
+  const [skipping, setSkipping] = useState<number | null>(null)
+  const savedPrints = played[at] as PlayedPrints | undefined
+  const skipPicks =
+    printsQuestion && savedPrints?.name === printsQuestion.name ? savedPrints.prints : []
+  const skipActive =
+    skipping === at &&
+    !!printsQuestion &&
+    !(skipPicks.length === printsQuestion.options.length && !check.busy && !picksFit)
+  const setPrints = (name: string, prints: string[]) =>
+    onChange({
+      ...session,
+      played: [...played.slice(0, at), { name, prints }, ...played.slice(at + 1)],
+    })
+  useEffect(() => {
+    if (!skipActive || busy || !printsQuestion || skipPicks.length === 0 || check.busy) return
+    if (picksFit) return onChange({ ...session, at: at + 1 })
+    const more = db.newestFirst(printsQuestion.options).find((p) => !skipPicks.includes(p))
+    if (more)
+      setPrints(
+        printsQuestion.name,
+        printsQuestion.options.filter((o) => o === more || skipPicks.includes(o)),
+      )
+  })
 
   if (moveOn) return null
 
@@ -425,6 +455,11 @@ function ImportSteps({
       ready: picked.length > 0 && picksFit,
       back: () => go({ ...session, at: at - 1 }),
       next: () => go({ ...session, at: at + 1 }),
+      skip: () => {
+        setSkipping(at)
+        setPrints(printsQuestion.name, [db.newestFirst(printsQuestion.options)[0]])
+      },
+      skipping: skipActive,
     }
     // The board stops just before the first copy in question.
     const nodes = result.questions.filter((q) => covered(q.key)).map((q) => q.node)
@@ -450,16 +485,10 @@ function ImportSteps({
                     ? `The game doesn't fit with only these: pick more of the ${printsQuestion.name} prints you saw.`
                     : null
                 }
-                onChange={(prints) =>
-                  onChange({
-                    ...session,
-                    played: [
-                      ...played.slice(0, at),
-                      { name: printsQuestion.name, prints },
-                      ...played.slice(at + 1),
-                    ],
-                  })
-                }
+                onChange={(prints) => {
+                  setSkipping(null)
+                  setPrints(printsQuestion.name, prints)
+                }}
                 onReport={() => setReporting(true)}
               />
             ),
@@ -495,6 +524,21 @@ function ImportSteps({
       back: () => go(at === 0 ? lastBefore('questions') : { ...session, at: at - 1 }),
       // After the last one, the prize question (moveOn).
       next: () => go({ ...session, at: at + 1 }),
+      // The first option as the panel shows it: every option fits the game.
+      skip: () => {
+        const [first] = question.options.every((o) => typeof o === 'string')
+          ? db.newestFirst(question.options)
+          : question.options
+        onChange({
+          ...session,
+          answers: [
+            ...answers.slice(0, at),
+            { key: question.key, pick: first },
+            ...answers.slice(at + 1),
+          ],
+          at: at + 1,
+        })
+      },
     }
     return (
       <>

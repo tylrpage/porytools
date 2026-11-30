@@ -167,10 +167,11 @@ at the node, by the viewpoint's player or players, during either player's turn
   line shows in the deck list too.
   Owner feedback (2026-11-30): Not seen yet is only for before your first deck search.
   After it, a Live import with prizes the log never names (the prize question skipped)
-  lists the prizes as one group, Known in your prizes (6), those ones face down in it; the
-  deck list shows Known in your deck and **In your deck or prizes** (`OwnDeck.
-  in_deck_or_prizes`): "26 cards: 24 in your deck, 2 in your prizes", "The log doesn't say
-  which are prizes". The record holds no guess about which cards they are. No counting
+  lists the prizes as one group, Known in your prizes (6), those ones face down in it. The
+  deck list doesn't split around them (owner, 2026-11-30): they count in Known in your
+  deck (`OwnDeck.unnamed_prizes`), "Includes 2 prizes the log doesn't name", as the
+  solver counts them available. The record holds no guess about which cards they are.
+  "Order not known" shows only beside a known Top or Bottom; otherwise it's implied. No counting
   argument (4 copies unseen, 3 prizes left, so 1 must be in the deck) for now.
 - **Known top and bottom** come first in the list; a known top card shows face up on the
   pile, until the next shuffle.

@@ -240,6 +240,38 @@ describe('Live log import', () => {
     expect(panel()).not.toHaveTextContent("The game doesn't fit")
   })
 
+  it('skips a question with the first options that make a valid game', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    pickSample(live, /dialogs/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    const prompt = 'Which Charcadet prints did the opponent play?'
+    await screen.findByRole('region', { name: 'Import question' })
+    const banner = () => screen.getByRole('region', { name: 'Import question' })
+    const skip = () => within(banner()).getByRole('button', { name: 'Skip' })
+    expect(skip()).toHaveAccessibleDescription(/first options that make a valid game/)
+    const shown = within(screen.getByRole('region', { name: prompt }))
+      .getAllByRole('button', { name: /^Charcadet/ })
+      .map((b) => b.getAttribute('aria-label')!)
+
+    // Prints: the first one shown, then the next ones until the game fits; then on.
+    fireEvent.click(skip())
+    expect(banner()).toHaveTextContent(/2 of \d/)
+    expect(banner()).not.toHaveTextContent('Charcadet')
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Back' }))
+    const picked = within(screen.getByRole('region', { name: prompt }))
+      .getAllByRole('button', { name: /, picked$/ })
+      .map((b) => b.getAttribute('aria-label')!.replace(', picked', ''))
+    expect(picked).toEqual(shown.slice(0, picked.length))
+    expect(within(banner()).getByRole('button', { name: 'Next' })).toBeEnabled()
+
+    // A card question: its first option, then on.
+    fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
+    const at = Number(/(\d+) of \d+/.exec(banner().textContent!)![1])
+    fireEvent.click(skip())
+    expect(banner()).toHaveTextContent(new RegExp(`${at + 1} of \\d+|What were your prize cards`))
+  })
+
   it('shows your prizes face down until your first deck search', async () => {
     await importFestivalLead()
 
@@ -314,20 +346,20 @@ describe('Live log import', () => {
     const deck = list(/^Deck: /)
     expect(deck.title).toBe('Not seen yet')
     expect(deck.headings).toEqual([])
-    expect(deck.lines).toEqual(['51 cards: 45 in your deck, 6 in your prizes', 'Order not known'])
+    // No known top or bottom: the order not being known goes without saying.
+    expect(deck.lines).toEqual(['51 cards: 45 in your deck, 6 in your prizes'])
     // Your opening hand had 1 of 4 Lillie's Determination; the Switch is a prize, unseen.
     expect(deck.names).toContain("3 × Lillie's Determination")
     expect(deck.names).toContain('Switch')
-    // The prize list shows the same group; prizes have no order, so it doesn't mention one.
-    const prizes = list(/^Prizes: /)
-    expect(prizes).toEqual({ ...deck, lines: ['51 cards: 45 in your deck, 6 in your prizes'] })
+    // The prize list shows the same group.
+    expect(list(/^Prizes: /)).toEqual(deck)
 
     // From the search on, the deck and the prizes are known, each under one title.
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     const known = list(/^Deck: /)
     expect(known.title).toBe('Known in your deck (44)')
     expect(known.headings).toEqual([])
-    expect(known.lines).toEqual(['Order not known'])
+    expect(known.lines).toEqual([])
     expect(known.names).not.toContain('Switch')
     const prized = list(/^Prizes: /)
     expect(prized.title).toBe('Known in your prizes (6)')
@@ -335,7 +367,7 @@ describe('Live log import', () => {
     expect(prized.names).toContain('Switch')
   })
 
-  it('after your first deck search, lists prizes the log never names as In your deck or prizes', async () => {
+  it('after your first deck search, counts prizes the log never names as Known in your deck', async () => {
     // Mega Lucario vs Ceruledge, the prize question skipped: the log names the 4 prizes you
     // took (Hariyama, Riolu, Ultra Ball, Basic Fighting Energy), never the other 2.
     renderReplay()
@@ -354,19 +386,8 @@ describe('Live log import', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
     // The rest happen after your turn 2: any option that fits.
-    while (!banner().textContent!.includes('What were your prize cards?')) {
-      const panel = screen
-        .getAllByRole('region')
-        .find((r) => r.getAttribute('aria-label')?.startsWith('Which'))
-      const option = panel
-        ? within(panel)
-            .getAllByRole('button')
-            .find((b) => !/report a problem|^Back/i.test(b.textContent ?? ''))!
-        : screen.getAllByRole('button', { name: /, an option to pick$/ })[0]
-      fireEvent.click(option)
-      fireEvent.click(screen.getByRole('button', { name: /^(Confirm|Add)$/ }))
-      fireEvent.click(within(banner()).getByRole('button', { name: 'Next' }))
-    }
+    while (!banner().textContent!.includes('What were your prize cards?'))
+      fireEvent.click(within(banner()).getByRole('button', { name: 'Skip' }))
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
     await screen.findByRole('button', { name: 'Copy record' })
 
@@ -398,26 +419,18 @@ describe('Live log import', () => {
     while (!yours('Play Ultra Ball')) fireEvent.keyDown(window, { key: 'ArrowRight' })
     while (!yours('Cosmic Beam')) fireEvent.keyDown(window, { key: 'ArrowRight' })
 
-    // 27 cards in your deck: Boss's Orders, Fighting Gong and Hariyama shuffled in and not
-    // drawn since; 26 more that are in your deck or your 2 unnamed prizes.
+    // 27 cards in your deck and your 2 unnamed prizes, one group: like the solver, the deck
+    // counts the prizes the log never names as available.
     const deck = list(/^Deck: /)
-    expect(deck.title).toBe('Deck (27)')
-    expect(deck.sections.map((s) => s.heading)).toEqual([
-      'Known in your deck',
-      'In your deck or prizes',
-    ])
-    expect([...deck.sections[0].names].sort()).toEqual(
-      ["Boss's Orders", 'Fighting Gong', 'Hariyama'].sort(),
-    )
-    const either = deck.sections[1]
-    expect(either.lines).toEqual([
-      '26 cards: 24 in your deck, 2 in your prizes',
-      "The log doesn't say which are prizes",
-      'Order not known',
-    ])
-    expect(either.names).toContain('5 × Basic Fighting Energy')
-    expect(either.names).toContain('2 × Mega Lucario ex')
-    expect(JSON.stringify(deck)).not.toContain('Not seen yet')
+    expect(deck.title).toBe('Known in your deck (29)')
+    expect(deck.sections).toHaveLength(1)
+    const [pool] = deck.sections
+    expect(pool.heading).toBeUndefined()
+    expect(pool.lines).toEqual(["Includes 2 prizes the log doesn't name"])
+    expect(pool.names).toContain('5 × Basic Fighting Energy')
+    expect(pool.names).toContain('2 × Mega Lucario ex')
+    expect(pool.names).toContain('Hariyama')
+    expect(JSON.stringify(deck)).not.toMatch(/Not seen yet|deck or prizes/)
 
     // Your prizes: one group, the 4 the log names face up and 2 face down.
     const prizes = list(/^Prizes: /)
@@ -458,11 +471,11 @@ describe('Live log import', () => {
     const group = (list: ReturnType<typeof deckList>, heading: string) =>
       list.sections.find((s) => s.heading === heading)?.names ?? []
 
-    // Nothing known yet: only the count, order not known.
+    // Nothing known yet: only the count.
     fireEvent.keyDown(window, { key: 'Home' })
     expect(deckList()).toEqual({
       title: 'Deck (60)',
-      sections: [{ heading: undefined, lines: ['Order not known'], names: [] }],
+      sections: [{ heading: undefined, lines: [], names: [] }],
     })
 
     stepTo('Mulligan')
@@ -476,7 +489,7 @@ describe('Live log import', () => {
     const mulligan = deckList()
     expect(mulligan.title).toMatch(/^Deck \(\d+\)$/)
     expect(mulligan.sections).toEqual([
-      { heading: 'In their deck or hand', lines: ['Order not known'], names: seven },
+      { heading: 'In their deck or hand', lines: [], names: seven },
       { heading: 'Seen this game', lines: [], names: seven },
     ])
 

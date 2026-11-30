@@ -7,7 +7,7 @@
 export type OwnDeck = { 
 /**
  * Cards that must be in the deck pool. From the first deck search: the whole pool,
- * when the record knows every prize.
+ * plus the prizes the record doesn't know (`unnamed_prizes` of them).
  */
 knownInDeck: Array<[string, number]>, 
 /**
@@ -16,14 +16,12 @@ knownInDeck: Array<[string, number]>,
  */
 notSeenYet: Array<[string, number]>, 
 /**
- * From their first deck search: cards in the deck pool or among the prizes the record
- * doesn't know (left unknown in a Live import). The player saw them; the record can't
- * say which are which. Empty when the record knows every prize.
+ * From their first deck search: how many prizes the record doesn't know (left unknown
+ * in a Live import), counted in `known_in_deck`.
  */
-inDeckOrPrizes: Array<[string, number]>, 
+unnamedPrizes: number, 
 /**
- * How many of Not seen yet / In your deck or prizes are in the deck pool ("41 in your
- * deck").
+ * How many of Not seen yet are in the deck pool ("41 in your deck").
  */
 splitDeck: number, 
 /**

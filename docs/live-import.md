@@ -57,7 +57,12 @@ for now. Later: several saved sessions to switch between.
 - A **question banner** replaces the toolbar at the very top (where Sample and Paste sit),
   in one style for every kind of question: Back, the question ("Which N's Zorua evolved?")
   with its Live log line in smaller text, the count ("2 of 5"), **Show board** / **Show
-  question** (panel questions only), Next, and Start over at the end. The samples return when the import is
+  question** (panel questions only), **Skip** (card and prints questions), Next, and Start
+  over at the end. Skip picks the first option as the panel shows it and moves on; on a
+  prints question, the first print and then the next ones until the game fits. Its
+  explanation shows on hover or keyboard focus: for players who don't care about recreating
+  the game exactly (owner, 2026-11-30). A skipped pick is the player's answer like any
+  other, so the record still holds no guess the player didn't make. The samples return when the import is
   started over. The caption row above the board keeps captioning actions.
 - The board shows the game just before the action in question. You can scrub back, never
   past the question (later picks may still change). The Log column / Log sheet works as

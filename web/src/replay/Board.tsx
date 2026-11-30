@@ -22,7 +22,7 @@ import {
   type ListSection,
 } from './context.ts'
 import { opponentDeckList } from './opponentPiles.ts'
-import { ORDER_NOT_KNOWN, ownDeckList, ownPrizeList } from './ownPiles.ts'
+import { CARDS_NOT_KNOWN, orderLines, ownDeckList, ownPrizeList } from './ownPiles.ts'
 import { cardName } from './steps.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
@@ -242,12 +242,13 @@ function Deck({ player }: { player: number }) {
     deck.contents && !v.knowledge
       ? {
           label: deck.top.length || deck.bottom.length ? 'In between' : undefined,
-          lines: [ORDER_NOT_KNOWN],
+          lines: orderLines(deck),
           items: deck.contents.map(([print, n]) => ({ print, count: n })),
         }
       : {
-          lines: deck.count ? [ORDER_NOT_KNOWN] : undefined,
+          lines: deck.count ? orderLines(deck) : undefined,
           items: [],
+          note: deck.count ? CARDS_NOT_KNOWN : undefined,
         },
   )
   if (deck.bottom.length)

@@ -4,7 +4,7 @@
 import type { OpponentDeck } from '../game/types/OpponentDeck'
 import type { State } from '../game/solver.ts'
 import { group, type ListItem, type ListSection } from './context.ts'
-import { ORDER_NOT_KNOWN, titled } from './ownPiles.ts'
+import { CARDS_NOT_KNOWN, orderLines, titled } from './ownPiles.ts'
 
 const items = (contents: [string, number][]): ListItem[] =>
   contents.map(([print, count]) => ({ print, count }))
@@ -19,13 +19,13 @@ export function opponentDeckList(state: State, player: number, theirs: OpponentD
   if (theirs.inDeckOrHand.length)
     sections.push({
       label: 'In their deck or hand',
-      lines: [ORDER_NOT_KNOWN],
+      lines: orderLines(deck),
       items: items(theirs.inDeckOrHand),
     })
   if (theirs.seenThisGame.length)
     sections.push({ label: 'Seen this game', items: items(theirs.seenThisGame) })
   // Nothing known of the pool: just its count, on the title.
   if (sections.length === 0 && count > 0)
-    return { title: `Deck (${count})`, sections: [{ lines: [ORDER_NOT_KNOWN], items: [] }] }
+    return { title: `Deck (${count})`, sections: [{ items: [], note: CARDS_NOT_KNOWN }] }
   return titled('Deck', count, sections)
 }

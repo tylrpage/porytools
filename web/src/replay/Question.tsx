@@ -1,7 +1,7 @@
 // An import question (docs/live-import.md, Question screen): the banner that replaces the
 // toolbar, and the panel that takes the board's place for options that aren't cards on the
 // board (a print).
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useBalancedGrid } from '../components/useBalancedGrid.ts'
 import type { Pick } from '../game/types/Pick'
 import type { PrintsQuestion } from '../game/types/PrintsQuestion'
@@ -22,6 +22,11 @@ export interface BannerStep {
   ready: boolean
   back(): void
   next(): void
+  /** Picks the first options that fit the game and moves on; absent where nothing needs
+   *  picking. */
+  skip?(): void
+  /** A skip is still finding options that fit. */
+  skipping?: boolean
   startOver(): void
   report(): void
 }
@@ -42,6 +47,7 @@ export interface PanelToggle {
 
 export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelToggle }) {
   const last = step.index === step.count - 1
+  const tip = useId()
   return (
     <section className="question-banner" aria-label="Import question">
       <button type="button" onClick={step.back} disabled={step.index === 0}>
@@ -58,6 +64,25 @@ export function QuestionBanner({ step, view }: { step: BannerStep; view?: PanelT
         <button type="button" aria-pressed={view.board} onClick={view.toggle}>
           {view.board ? 'Show question' : 'Show board'}
         </button>
+      )}
+      {step.skip && (
+        <span className="banner-tip-wrap">
+          <button
+            type="button"
+            aria-describedby={tip}
+            disabled={step.skipping}
+            onClick={step.skip}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') e.currentTarget.blur()
+            }}
+          >
+            {step.skipping ? 'Skipping…' : 'Skip'}
+          </button>
+          <span role="tooltip" id={tip} className="banner-tip">
+            Picks the first options that make a valid game, and moves on. Use it if you don&apos;t
+            care about recreating the game perfectly.
+          </span>
+        </span>
       )}
       <button
         type="button"
