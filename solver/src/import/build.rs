@@ -54,6 +54,10 @@ pub struct Point {
     /// Never asked, even when several options fit the log: they differ only in ways that
     /// don't matter (which of two Pokémon is marked as having used its Ability).
     pub quiet: bool,
+    /// The card names whose game texts differ between its options (`names_told_apart`):
+    /// only these choices can change how many cards of each text of a name a player is
+    /// known to have.
+    pub names: BTreeSet<String>,
 }
 
 /// Why a pass ended early.
@@ -189,6 +193,8 @@ impl<'a> Search<'a> {
             kept_shown: BTreeMap::new(),
             kept_closed: false,
             looked: 0,
+            most: [BTreeMap::new(), BTreeMap::new()],
+            blame: None,
         };
         Search {
             start,
@@ -284,6 +290,12 @@ impl<'a> Search<'a> {
         self.failed.as_ref()
     }
 
+    /// For a last pass that ended with more than 4 cards of one name, that name: only a
+    /// choice whose options are about it (`Point::names`) can fix it.
+    pub fn blame(&self) -> Option<&str> {
+        self.last.blame.as_deref()
+    }
+
     /// How many actions the last pass built.
     pub fn actions(&self) -> usize {
         self.last.actions.len()
@@ -355,6 +367,12 @@ struct Builder<'a> {
     /// Cards the current effect took from a look at the top of the deck, so the rest of
     /// the look can be put back (`put_back`).
     looked: u32,
+    /// Per player, the most of their cards of each game text (by its card id) known at once
+    /// so far: the fewest copies of it their deck can have had (`check_copies`).
+    most: [BTreeMap<Print, u32>; 2],
+    /// The card name of a pass that ended with more than 4 of it (`check_copies`): only a
+    /// choice about that name can fix it.
+    blame: Option<String>,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -456,6 +474,7 @@ impl<'a> Builder<'a> {
         };
         let face_down = face_down_now(&self.state);
         apply_change(&mut self.state, &change, face_down).map_err(Failure::Contradiction)?;
+        self.check_copies(&change.kind)?;
         if let ChangeKind::Reveal { cards, to } = &change.kind
             && to.includes(YOU)
             && !self.kept_closed
@@ -467,6 +486,59 @@ impl<'a> Builder<'a> {
             }
         }
         self.cur.as_mut().expect("an action is open").changes.push(change);
+        Ok(())
+    }
+
+    /// A deck has at most 4 cards of one name, Basic Energy aside. Copies with different game
+    /// text are different cards, and so are copies known at once, so a player's deck had, per
+    /// name, at least the sum over its texts of the most of that text known at once. A change
+    /// that names cards makes that sum more than 4: the picks so far can't be right (an
+    /// opponent's mulligan card one print, the four they played later another).
+    fn check_copies(&mut self, kind: &ChangeKind) -> R<()> {
+        let named: Vec<Id> = match kind {
+            ChangeKind::Draw { cards, .. } | ChangeKind::FromDeck { cards, .. } => {
+                cards.iter().filter(|c| c.card.is_some()).map(|c| c.id).collect()
+            }
+            ChangeKind::Reveal { cards, .. } => cards.keys().copied().collect(),
+            _ => return Ok(()),
+        };
+        let cards = self.input.cards;
+        for id in named {
+            let (Some(info), Some(card)) = (self.state.cards.get(&id), self.card(id)) else {
+                continue;
+            };
+            if card.kind == Kind::Energy && card.basic {
+                continue;
+            }
+            let owner = info.owner;
+            let now = self
+                .state
+                .cards
+                .values()
+                .filter(|c| c.owner == owner)
+                .filter_map(|c| cards.of_print(c.card.as_deref()?))
+                .filter(|c| c.id == card.id)
+                .count() as u32;
+            let most = &mut self.most[owner as usize];
+            let m = most.entry(card.id.clone()).or_default();
+            if now <= *m {
+                continue;
+            }
+            *m = now;
+            let copies: u32 = most
+                .iter()
+                .filter(|(text, _)| cards.of_print(text).is_some_and(|c| c.name == card.name))
+                .map(|(_, n)| n)
+                .sum();
+            if copies > 4 {
+                self.blame = Some(card.name.clone());
+                return contra(format!(
+                    "{} had {copies} {}, but a deck has at most 4",
+                    player_name(owner),
+                    card.name
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -636,6 +708,7 @@ impl<'a> Builder<'a> {
                 .unwrap_or(0)
                 .min(options.len() - 1),
         };
+        let names = self.names_told_apart(&options);
         self.points.push(Point {
             key,
             node: self.actions.len(),
@@ -645,8 +718,48 @@ impl<'a> Builder<'a> {
             forced: answered.is_some(),
             opponent_print: opponent_print.map(str::to_string),
             quiet,
+            names,
         });
         picked
+    }
+
+    /// The card names whose game texts differ between these options: a print choice's
+    /// name, and for a choice of instances (a Pokémon with its stack and attachments) each
+    /// name the options hold different texts of. Picking between copies with the same texts
+    /// of a name can't change how many of each text a player is known to have.
+    fn names_told_apart(&self, options: &[Pick]) -> BTreeSet<String> {
+        let mut texts: Vec<BTreeMap<&str, Vec<&str>>> = Vec::new();
+        for option in options {
+            let ids: Vec<Id> = match option {
+                Pick::Print(p) => {
+                    let card = self.input.cards.of_print(p);
+                    texts.push(
+                        card.map(|c| (c.name.as_str(), vec![c.id.as_str()]))
+                            .into_iter()
+                            .collect(),
+                    );
+                    continue;
+                }
+                Pick::Instance(id) => match self.pokemon_of(*id) {
+                    Some(pk) => pk.stack.iter().chain(&pk.attached).copied().collect(),
+                    None => vec![*id],
+                },
+            };
+            let mut by_name: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+            for card in ids.into_iter().filter_map(|c| self.card(c)) {
+                by_name
+                    .entry(card.name.as_str())
+                    .or_default()
+                    .push(card.id.as_str());
+            }
+            by_name.values_mut().for_each(|v| v.sort());
+            texts.push(by_name);
+        }
+        let all: BTreeSet<&str> = texts.iter().flat_map(|t| t.keys().copied()).collect();
+        all.into_iter()
+            .filter(|name| texts.iter().any(|t| t.get(name) != texts[0].get(name)))
+            .map(String::from)
+            .collect()
     }
 
     fn choose_instance(&mut self, ids: Vec<Id>, prompt: String) -> Id {

@@ -17,7 +17,7 @@ Settle, Session).
 | Who's who | "You" is the player whose draws are named in the log (the opponent's are "drew a card"). Certain, so never asked. Usernames are never stored: the record and UI say You / Opponent. |
 | Inference | Over the **whole log first**, forwards and backwards (a later KO discard list can settle an earlier evolve). Then only the remaining guesses are asked, in game order, and inference re-runs after every answer. The player is never asked what the log proves. |
 | What's a guess | Only options that lead to different tables now or later. Two copies are the same only with the same attachments, damage, stack and conditions. Skipping a question is only fine if the pick can be marked certain. |
-| Clues | Anything that rules options out for certain: costs payable, legal targets, HP vs damage taken before a KO, Weakness, Resistance, damage type, Retreat cost, attack and Ability names. A clue only counts when nothing in the game could have changed it (a Float Stone or Air Balloon in play means Retreat cost proves nothing). Wrongly ruling out the right option makes a wrong record, so an extra question is the safer error. |
+| Clues | Anything that rules options out for certain: costs payable, legal targets, HP vs damage taken before a KO, Weakness, Resistance, damage type, Retreat cost, attack and Ability names, the deck rules (no more than 4 cards of one name, Basic Energy aside: an opponent's mulligan Alakazam is one of the four MEG-56 they played later, not a fifth of another print). A clue only counts when nothing in the game could have changed it (a Float Stone or Air Balloon in play means Retreat cost proves nothing). Wrongly ruling out the right option makes a wrong record, so an extra question is the safer error. |
 | Prints | Opponent: asked only when the possible prints differ in game text (`cards.json` already merges identical reprints). Yours: from your decklist; asked only when your list has two prints of one name with different text and the log doesn't say which copy went where. Options only include what the list's counts still allow. |
 | No guesses | A finished import has none: every guess is settled by the player. `guessed` and `alternatives` leave the format (see `docs/game-format.md`). `inferred` stays. |
 | Your prizes | Hidden information, not a guess. Optional, skippable last question (below). Prizes left unknown stay unknown in the record. |
@@ -92,7 +92,8 @@ and the picks fit. "Pick every one you saw" means the opponent played only those
 (owner, 2026-11-27).
 One print settles every copy; with several, a copy is asked about only where the log can't
 tell, offering just the picked prints. A name with a print question for one copy only gets
-the normal question. Picks are checked as you make them (owner, 2026-11-27): the page imports
+the normal question. A print that would give them more than 4 cards of the name (counting,
+per print, the most known at once) doesn't fit, so it's never an option. Picks are checked as you make them (owner, 2026-11-27): the page imports
 with them in the background (the next step's import, ~0.1s), and if the game doesn't fit
 (only an 80 HP Charcadet print, when 70 damage Knocked one Out) Next stays off and the panel
 says "The game doesn't fit with only these: pick more of the Charcadet prints you saw." The
@@ -282,7 +283,7 @@ real logs happen to hit them:
   Basic Energy discarded; Weakness and Resistance lines (and their absence, on the Active)
   agree with the target's card and the attacker's type; enough damage for a Knock Out; the
   Knock Out discards; a Pokémon put into play or evolved this turn can't evolve; one Tool
-  per Pokémon. Each is skipped when a card in play has text about it (`could_change`: "cost",
+  per Pokémon; no more than 4 cards of one name (`check_copies`, below). Each is skipped when a card in play has text about it (`could_change`: "cost",
   "retreat", "weakness" / "resistance" / "type", " hp", "evolve", "pokémon tools"), so it
   errs towards an extra question. The Resistance wording is assumed until a real log shows it
   (Tests, "Live wording still needed").
@@ -291,6 +292,18 @@ real logs happen to hit them:
   other pick also fits the whole log. If not, it's settled; if so, it's a question, with
   every option that fits. Answers are keyed by log line and slot, fixed for the next run,
   and dropped if they no longer fit.
+- The 4-copy rule (owner, 2026-11-30; the rulebook's deck rules: at most 4 copies of a card
+  by name, Basic Energy aside): copies with different game text are different cards,
+  and so are copies known at once, so per name a player's deck had at least the sum, over
+  its texts, of the most of that text known at once. `build::check_copies` keeps that per
+  player after every change that names cards, and a sum over 4 is a contradiction. For you
+  it never fires on a legal list (your prints already count against the list); for the
+  opponent it settles prints: in alakazam-mirror their mulligan reveal's Alakazam was asked
+  (TWM-82 or MEG-56) though their four later Alakazam all used Psychic Draw (MEG-56), so the
+  record held 5. That contradiction comes long after the pick that caused it, so the search
+  backtracks from it only to choices that can change it: a print of that name, or copies
+  that hold different texts of it (`Point.names`); the choices in between are skipped. The
+  one ACE SPEC per deck rule settles nothing yet: no name has both ACE SPEC and other prints.
 - Speed (round 5, #17): the search makes thousands of passes on a long log, and most change
   only a late pick, so `build::Search` keeps the last pass and the builder as it was before
   each entry where a pass made a choice; a pass picks up from the latest saved builder whose

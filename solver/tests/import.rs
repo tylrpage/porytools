@@ -1,5 +1,7 @@
 //! Live log import over the real logs in `tests/fixtures/live/`.
 
+use std::collections::BTreeMap;
+
 use porytools_solver::game::{self, ActionKind, ChangeKind, action::EndReason};
 use porytools_solver::import::{self, Answer, ImportInput, Pick, PlayedPrints};
 
@@ -355,4 +357,62 @@ fn a_win_by_no_benched_pokemon_ends_the_game() {
         "{last:?}"
     );
     assert_eq!(game::check(&r.record), vec![]);
+}
+
+#[test]
+fn no_real_log_gives_a_player_more_than_4_of_a_name() {
+    // A deck has at most 4 cards of one name, Basic Energy aside. Copies of different prints
+    // are different cards, and so are copies known at once, so per name a player had at
+    // least the sum, over its prints, of the most of that print known at once (after any
+    // change: a mulligan shows a hand and shuffles it back in one action). Every real log,
+    // every question answered with the record's pick.
+    let cards = cards();
+    let mut logs: Vec<String> = std::fs::read_dir("tests/fixtures/live")
+        .unwrap()
+        .filter_map(|e| e.unwrap().file_name().into_string().ok())
+        .filter_map(|f| f.strip_suffix(".deck.txt").map(str::to_string))
+        .collect();
+    logs.sort();
+    for name in logs {
+        let log = read(&format!("tests/fixtures/live/{name}.txt"));
+        let mut input = ImportInput {
+            decklist: decklist(&read(&format!("tests/fixtures/live/{name}.deck.txt"))),
+            ..Default::default()
+        };
+        let r = import::import(&log, &cards, &input);
+        input.answers = answer_all(&r);
+        let record = import::import(&log, &cards, &input).record;
+        let mut most: BTreeMap<(u8, String), usize> = BTreeMap::new();
+        let mut state = game::fold(&record, None).unwrap();
+        for (node, n) in record.nodes.iter().enumerate() {
+            for c in 1..=n.action.changes.len() {
+                let mut part = n.action.clone();
+                part.changes.truncate(c);
+                let mut s = state.clone();
+                // A part of an action can leave the table between steps: only its cards count.
+                let _ = game::fold::apply_action(&mut s, node, &part);
+                let mut now: BTreeMap<(u8, String), usize> = BTreeMap::new();
+                for info in s.cards.values() {
+                    if let Some(print) = &info.card {
+                        *now.entry((info.owner, print.clone())).or_default() += 1;
+                    }
+                }
+                for (k, n) in now {
+                    let m = most.entry(k).or_default();
+                    *m = (*m).max(n);
+                }
+            }
+            game::fold::apply_action(&mut state, node, &n.action).unwrap();
+        }
+        let mut by_name: BTreeMap<(u8, String), usize> = BTreeMap::new();
+        for ((player, print), n) in most {
+            let card = cards.of_print(&print).unwrap();
+            if !card.basic {
+                *by_name.entry((player, card.name.clone())).or_default() += n;
+            }
+        }
+        for ((player, card), n) in by_name {
+            assert!(n <= 4, "{name}: player {player} had {n} {card}");
+        }
+    }
 }

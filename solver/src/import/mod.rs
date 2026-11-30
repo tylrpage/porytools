@@ -479,10 +479,14 @@ fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Resul
             return Ok(search.run());
         };
         let points = search.points();
-        // Backtrack: the last choice past the prefix with an untried option.
+        // Backtrack: the last choice past the prefix with an untried option. Too many cards
+        // of a name: only a choice about that name can help, so the others in between are
+        // skipped (a 4-copy contradiction often comes long after the pick that caused it).
+        let blame = search.blame();
         let next = (prefix.len()..points.len()).rev().find_map(|j| {
             let p = &points[j];
-            (!p.forced && p.picked + 1 < p.options.len()).then(|| {
+            let can_help = blame.is_none_or(|name| p.names.contains(name));
+            (can_help && !p.forced && p.picked + 1 < p.options.len()).then(|| {
                 let mut d: Vec<usize> = points[..j].iter().map(|p| p.picked).collect();
                 d.push(p.picked + 1);
                 d

@@ -172,3 +172,44 @@ fn two_mulligans_on_one_line() {
         .count();
     assert_eq!(mulligans, 2);
 }
+
+#[test]
+fn their_mulligan_alakazam_is_one_of_the_four_they_played() {
+    // alakazam-mirror: the opponent's mulligan reveals an Alakazam (TWM-82 or MEG-56 by
+    // name). Later four of theirs evolve and use Psychic Draw, which only MEG-56 has. A deck
+    // holds at most 4 cards of one name, so the revealed one was one of those four: MEG-56,
+    // and nothing to ask.
+    let name = "alakazam-mirror";
+    let log = read(&format!("tests/fixtures/live/{name}.txt"));
+    let cards = cards();
+    let input = ImportInput {
+        decklist: decklist(&read(&format!("tests/fixtures/live/{name}.deck.txt"))),
+        ..Default::default()
+    };
+    let r = import::import(&log, &cards, &input);
+    assert_eq!(r.stop, None);
+    let line = common::line_of(&log, "Opponent took a mulligan.", 0);
+    let asked: Vec<_> = r.questions.iter().filter(|q| q.key.line == line).collect();
+    assert!(asked.is_empty(), "{asked:?}");
+    assert!(r.prints.iter().all(|p| p.name != "Alakazam"), "{:?}", r.prints);
+    let mulligan = r
+        .record
+        .nodes
+        .iter()
+        .find(|n| matches!(n.action.kind, game::ActionKind::Mulligan { player: 1 }))
+        .unwrap();
+    let shown: Vec<&str> = mulligan
+        .action
+        .changes
+        .iter()
+        .flat_map(|c| match &c.kind {
+            game::ChangeKind::Reveal { cards: shown, .. } => shown.values().map(String::as_str).collect(),
+            game::ChangeKind::Draw { cards: drawn, .. } => {
+                drawn.iter().filter_map(|c| c.card.as_deref()).collect()
+            }
+            _ => Vec::new(),
+        })
+        .filter(|p| cards.of_print(p).is_some_and(|c| c.name == "Alakazam"))
+        .collect();
+    assert_eq!(shown, ["MEG-56"]);
+}
