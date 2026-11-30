@@ -188,6 +188,7 @@ impl<'a> Search<'a> {
             kept: BTreeSet::new(),
             kept_shown: BTreeMap::new(),
             kept_closed: false,
+            looked: 0,
         };
         Search {
             start,
@@ -351,6 +352,9 @@ struct Builder<'a> {
     /// Another unknown card reached your hand, so a card shown from it may not be one of
     /// `kept`: nothing more is learned about the kept hand.
     kept_closed: bool,
+    /// Cards the current effect took from a look at the top of the deck, so the rest of
+    /// the look can be put back (`put_back`).
+    looked: u32,
 }
 
 fn player_name(p: Player) -> &'static str {
@@ -392,6 +396,12 @@ fn tool_hp_bonus(text: &str) -> Option<u32> {
 fn sorted(mut v: Vec<String>) -> Vec<String> {
     v.sort();
     v
+}
+
+/// The number just after `prefix` in `text` ("look at the top 4 cards" → 4).
+fn number_after(text: &str, prefix: &str) -> Option<u32> {
+    let rest = &text[text.find(prefix)? + prefix.len()..];
+    rest.split(' ').next()?.parse().ok()
 }
 
 impl<'a> Builder<'a> {
@@ -493,6 +503,7 @@ impl<'a> Builder<'a> {
         self.user = None;
         self.devolved.clear();
         self.attached_to = None;
+        self.looked = 0;
         Ok(())
     }
 
@@ -1429,7 +1440,7 @@ impl<'a> Builder<'a> {
             };
             let names: Vec<String> = card.iter().cloned().collect();
             let cards = self.new_cards(who, &names, 1)?;
-            self.change(ChangeKind::Draw { player: who, cards })?;
+            self.draw(who, cards)?;
         }
         self.turn_open = Some(who);
         self.end()
@@ -1582,6 +1593,7 @@ impl<'a> Builder<'a> {
             for sub in &e.subs {
                 self.effect_sub(sub)?;
             }
+            self.put_back(who)?;
             return self.end();
         }
         let (id, print) = self.hand_pick(who, card, format!("Which {card} was played?"))?;
@@ -1602,6 +1614,7 @@ impl<'a> Builder<'a> {
         for sub in &e.subs {
             self.effect_sub(sub)?;
         }
+        self.put_back(who)?;
         self.change(ChangeKind::Move {
             cards: vec![id],
             to: to(Zone::Discard),
@@ -1727,6 +1740,7 @@ impl<'a> Builder<'a> {
             for sub in subs {
                 self.effect_sub(sub)?;
             }
+            self.put_back(u.who)?;
             return self.end();
         }
         let id = self.pick_pokemon_active_first(
@@ -1763,6 +1777,7 @@ impl<'a> Builder<'a> {
             for sub in subs {
                 self.effect_sub(sub)?;
             }
+            self.put_back(u.who)?;
             return self.end();
         }
         self.attack(id, data, u, subs)
@@ -2136,11 +2151,10 @@ impl<'a> Builder<'a> {
                 };
                 let cards = self.new_cards(*who, &names, *count)?;
                 match fetch {
-                    Fetch::Draw => self.change(ChangeKind::Draw { player: *who, cards }),
-                    Fetch::Search { whole_deck } => {
-                        if whole_deck {
-                            self.look_at_deck(*who)?;
-                        }
+                    Fetch::Draw => self.draw(*who, cards),
+                    Fetch::Search { whole_deck: false } => self.take_looked(*who, cards, hand(*who)),
+                    Fetch::Search { whole_deck: true } => {
+                        self.look_at_deck(*who)?;
                         self.change(ChangeKind::FromDeck {
                             player: *who,
                             cards,
@@ -2195,12 +2209,7 @@ impl<'a> Builder<'a> {
                     .map(|(c, part)| table::fetch(c, part.as_deref()));
                 if fetch == Some(Fetch::Search { whole_deck: false }) {
                     let cards = self.new_cards(*who, &names, *count)?;
-                    return self.change(ChangeKind::FromDeck {
-                        player: *who,
-                        cards,
-                        to: to(Zone::Discard),
-                        seen: None,
-                    });
+                    return self.take_looked(*who, cards, to(Zone::Discard));
                 }
                 for name in names {
                     let (id, print) = self.hand_pick(*who, &name, format!("Which {name} was discarded?"))?;
@@ -2483,8 +2492,7 @@ impl<'a> Builder<'a> {
                     ));
                 }
                 self.reveal_hand(*who, &sub.names())?;
-                // To the pool, not the known bottom: the fold can't yet draw known bottom
-                // cards once the pool runs out (a hand of 27 put under a deck of 3).
+                // To the pool, not the known bottom, for now (ROADMAP M3.5).
                 self.change(ChangeKind::ToDeck {
                     cards: hand_ids,
                     pos: DeckPos::Pool,
@@ -2739,6 +2747,9 @@ impl<'a> Builder<'a> {
                 self.look_at_deck(who)?;
             }
             let cards = self.new_cards(who, &[card.to_string()], 1)?;
+            if source.contains("look at the top") {
+                return self.take_looked(who, cards, dest);
+            }
             return self.change(ChangeKind::FromDeck {
                 player: who,
                 cards,
@@ -2853,6 +2864,113 @@ impl<'a> Builder<'a> {
         if text.to_lowercase().contains("this pokémon is knocked out") {
             self.self_ko = Some(id);
         }
+    }
+
+    /// `cards` as they come off the top of `who`'s deck, in the fold's order (M5 05): the
+    /// known top cards, then new instances from the pool, then the known bottom cards once
+    /// the pool is empty. Each keeps the print it's named as.
+    fn off_the_top(&self, who: Player, cards: Vec<NewCard>) -> Vec<NewCard> {
+        let deck = &self.state.players[who as usize].deck;
+        let mut tops = deck.top.iter().copied();
+        let mut pool = deck.count;
+        let mut bottoms = deck.bottom.iter().copied();
+        cards
+            .into_iter()
+            .map(|c| match tops.next() {
+                Some(id) => NewCard { id, ..c },
+                None if pool > 0 => {
+                    pool -= 1;
+                    c
+                }
+                None => match bottoms.next() {
+                    Some(id) => NewCard { id, ..c },
+                    None => c,
+                },
+            })
+            .collect()
+    }
+
+    fn draw(&mut self, who: Player, cards: Vec<NewCard>) -> R<()> {
+        let cards = self.off_the_top(who, cards);
+        self.change(ChangeKind::Draw { player: who, cards })
+    }
+
+    /// Cards off the top of the deck to `dest`, not drawn: new ones from the pool, the known
+    /// ones moved (and shown to `who` as named).
+    fn off_the_top_to(&mut self, who: Player, cards: Vec<NewCard>, dest: Loc) -> R<()> {
+        let cards = self.off_the_top(who, cards);
+        let (known, new): (Vec<NewCard>, Vec<NewCard>) = cards
+            .into_iter()
+            .partition(|c| self.state.cards.contains_key(&c.id));
+        if !new.is_empty() {
+            self.change(ChangeKind::FromDeck {
+                player: who,
+                cards: new,
+                to: dest.clone(),
+                seen: None,
+            })?;
+        }
+        for c in known {
+            if let Some(print) = c.card {
+                self.change(ChangeKind::Reveal {
+                    cards: BTreeMap::from([(c.id, print)]),
+                    to: Viewer::Player(who),
+                })?;
+            }
+            self.change(ChangeKind::Move {
+                cards: vec![c.id],
+                to: dest.clone(),
+            })?;
+        }
+        Ok(())
+    }
+
+    /// Cards a look at the top of the deck took (Recon Directive's card to the hand, Ruler's
+    /// Roar's Energy, Explorer's Guidance's discards), counted for `put_back`.
+    fn take_looked(&mut self, who: Player, cards: Vec<NewCard>, dest: Loc) -> R<()> {
+        self.looked += cards.len() as u32;
+        self.off_the_top_to(who, cards, dest)
+    }
+
+    /// What the current effect puts back on `who`'s deck, which Live doesn't log: the rest of
+    /// a look at the top N on the bottom (Recon Directive, Ruler's Roar), or a search's cards
+    /// on top after its shuffle (Ciphermaniac's Codebreaking). Unknown cards, in the fold's
+    /// order; the next shuffle returns them to the pool.
+    fn put_back(&mut self, who: Player) -> R<()> {
+        let looked = std::mem::take(&mut self.looked);
+        let Some((card, part)) = &self.effect else {
+            return Ok(());
+        };
+        let text = card.effect_text(part.as_deref()).to_lowercase();
+        let deck = &self.state.players[who as usize].deck;
+        let (count, pos) = if text.contains("on the bottom of your deck")
+            && let Some(n) = number_after(&text, "look at the top ")
+        {
+            let left = deck.top.len() as u32 + deck.count + deck.bottom.len() as u32;
+            (n.saturating_sub(looked).min(left), Zone::DeckBottom)
+        } else if text.contains("put those cards on top")
+            && let Some(n) = number_after(&text, "search your deck for ")
+        {
+            (n.min(deck.count), Zone::DeckTop)
+        } else {
+            return Ok(());
+        };
+        let cards: Vec<NewCard> = (0..count)
+            .map(|_| NewCard {
+                id: self.new_id(who),
+                card: None,
+            })
+            .collect();
+        if pos == Zone::DeckTop {
+            // Searched from the pool (the search shuffled the deck first).
+            return self.change(ChangeKind::FromDeck {
+                player: who,
+                cards,
+                to: to(pos),
+                seen: None,
+            });
+        }
+        self.off_the_top_to(who, cards, to(pos))
     }
 
     /// Your whole-deck searches: you saw your deck. The record knows what you saw only if

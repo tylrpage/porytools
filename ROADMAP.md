@@ -172,10 +172,9 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   evolved, Rare Candy, Strange Timepiece, Sacred Ash, Special Red Card, effect attaches from
   hand / discard / deck / another Pokémon, counters put and moved (Live's wrong-owner text),
   coin flips, Tool-granted attacks, a self-KO (Cursed Blast), a Tool's "+100 HP" in the KO
-  check, prize wins. Still to come: unlogged changes (Recon Directive's bottom card), a
-  known deck bottom (Special Red Card's cards go back to the pool for now: the fold can't
-  draw known bottom cards once the pool is empty; see M5, "Known deck top and bottom"),
-  what can change a clue
+  check, prize wins. Recon Directive's other card, Ruler's Roar's rest and Ciphermaniac's
+  Codebreaking go on the deck's bottom or top (M5 06). Still to come: Special Red Card's
+  hand on a known deck bottom (it goes back to the pool for now), what can change a clue
 - ◐ `/replay` import flow: empty state with a Live log zone (log + decklist, a Sample
   dropdown filling both) and a Game record zone (its samples), file open, detection; question banner
   (Back, count, Show board / Show question, Next/Finish, Start over); options panel in the
@@ -280,8 +279,11 @@ inferred without the solver. Replaces the old M5 (Explore).
   · blocked by none. A draw takes the known top cards, then the pool (the only chance: a
   `Cards` chance for the pool's part), then the known bottom cards from the top down, in the
   fold and the engine; no more unsupported stop for known tops or a short pool
-- ☐ [06 The importer records tops and bottoms again](docs/tickets/m5/06-importer-tops-and-bottoms.md)
-  · blocked by 05
+- ☑ [06 The importer records tops and bottoms again](docs/tickets/m5/06-importer-tops-and-bottoms.md)
+  · blocked by 05. From the effect's text: a look's rest on the bottom (Recon Directive,
+  Ruler's Roar), a search's cards on top (Ciphermaniac's Codebreaking), unknown until the
+  next shuffle; draws and looks take known tops, then the pool, then known bottoms, as the
+  fold does. Special Red Card's hand still goes to the pool
 - ☐ **[owner]** [07 Review](docs/tickets/m5/07-review.md) · blocked by 01–06
 
 ## M6 — Solver: Odds from here ☐
