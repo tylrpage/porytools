@@ -51,8 +51,7 @@ with none of Live's art, mat, badge shapes or colours.
   stacks starting clear of it. Vertical view: three quarters of a card, just right of the
   prize column.
 - **Prizes:** a stack straight down the left side with a count; face up where the
-  viewpoint's player knew them (Knowledge, below); the Everyone view of an all-seeing
-  record shows them as recorded until Both players (M5 04).
+  viewpoint's player knew them (Knowledge, below).
 - **Deck:** a back with its count; a known top or bottom card shows face up on the pile.
 - **Discard:** the top card face up with its count. **Lost Zone:** only when not empty,
   next to the discard.
@@ -143,13 +142,17 @@ at the node, by the viewpoint's player or players, during either player's turn
   point, both hands included, but not what neither knows (prizes stay face down until
   their owner's first deck search, unsearched deck contents stay unknown). The record's
   full truth never shows in the replay view; it stays on the internal test board.
+  Built (M5 04): each side is taken whole from its owner's viewpoint (owner call: a player
+  knows at least as much about their own cards as the opponent does; the rare opposite
+  case is ignored). Rust `knowledge_for(record, node, Viewpoint::Both)`; the board state is
+  each side of its owner's projection, each card as its owner knew it.
 - **Your prizes** are face down until your first full deck search (`hasSeenDeck`: any
   look at your whole deck, even finding nothing; not a look at the top N, nor the
   opponent looking at your deck). Then they show face up as a set, "Order not known". No
   prize odds on the board.
   Built (M5 01): `knowledge(record, node, viewer)` in Rust (`game/knowledge.rs`, WASM
   `knowledge`) returns a `Knowledge` per node; the viewer asks for the current node only.
-  Setting the prizes out names none in the log either, for a player's record.
+  Setting the prizes out names none in the log either, under any viewpoint.
 - **Your deck list:** Top, Bottom (when known), **Known in your deck** (cards that must be
   in the deck and can't be prizes: a card shuffled back from your hand, the rest of a
   Ruler's Roar), **Not seen yet** (every card that could still be a prize; before your

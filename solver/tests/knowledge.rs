@@ -249,3 +249,36 @@ fn a_revealed_opponents_prize_is_face_up() {
     let k = game::knowledge(&record, Some(3), 0).unwrap();
     assert_eq!(prints(&k, 1), [Some("PRE-10"), None]);
 }
+
+// --- Both players ---
+
+#[test]
+fn both_players_shows_each_side_as_its_owner_knew_it() {
+    // Player 1 searches their deck; Player 2 never does. Both players: Player 1's prizes face
+    // up, Player 2's still face down (no one knew them), and each side whole as its owner's.
+    let record = all_seeing(json!([
+        { "type": "trigger", "player": 0, "card": 1, "changes": [
+            { "type": "lookAtDeck", "player": 0 },
+            { "type": "shuffle", "player": 0 }] }
+    ]));
+    let both = |node| game::knowledge_for(&record, Some(node), game::Viewpoint::Both).unwrap();
+    assert_eq!(prints(&both(2), 0), [None, None], "before the search");
+    assert_eq!(prints(&both(2), 1), [None, None]);
+    assert_eq!(prints(&both(3), 0), [Some("PRE-9"), Some("MEE-1")]);
+    assert_eq!(prints(&both(3), 1), [None, None], "Player 2 never searched");
+    for node in 0..record.nodes.len() {
+        let [p1, _] = game::knowledge(&record, Some(node), 0).unwrap().players;
+        let [_, p2] = game::knowledge(&record, Some(node), 1).unwrap().players;
+        assert_eq!(both(node).players, [p1, p2], "node {node}");
+    }
+}
+
+#[test]
+fn both_players_needs_an_all_seeing_record() {
+    let record = import_log("flead-nszoro", &["MEG-130"]);
+    assert!(game::knowledge_for(&record, Some(0), game::Viewpoint::Both).is_err());
+    assert_eq!(
+        game::knowledge_for(&record, Some(0), game::Viewpoint::Player(0)).unwrap(),
+        game::knowledge(&record, Some(0), 0).unwrap()
+    );
+}

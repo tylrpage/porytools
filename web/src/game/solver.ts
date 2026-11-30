@@ -18,8 +18,9 @@ export interface Solver {
   /** The state at `node` (default: the end of the main line). Throws on a bad record. */
   fold(record: GameRecord, node?: number): State
   /** What `viewer` knew at `node` (default: the start): replay knowledge
-   *  (docs/replay-viewer.md, Knowledge). Throws for another player's record. */
-  knowledge(record: GameRecord, node: number | undefined, viewer: 0 | 1): Knowledge
+   *  (docs/replay-viewer.md, Knowledge). `'both'`: Both players, each side as its owner knew
+   *  it (an all-seeing record only). Throws for another player's record. */
+  knowledge(record: GameRecord, node: number | undefined, viewer: 0 | 1 | 'both'): Knowledge
   /** The Pokémon in play (by bottom card) that used their Ability this turn. */
   abilitiesUsed(state: State): number[]
   /** Every consistency error, on all branches. */
@@ -71,7 +72,9 @@ export function cardDataFor(
 const solver: Solver = {
   fold: (record, node) => JSON.parse(wasm.fold(JSON.stringify(record), node)) as State,
   knowledge: (record, node, viewer) =>
-    JSON.parse(wasm.knowledge(JSON.stringify(record), node, viewer)) as Knowledge,
+    JSON.parse(
+      wasm.knowledge(JSON.stringify(record), node, viewer === 'both' ? undefined : viewer),
+    ) as Knowledge,
   abilitiesUsed: (state) => JSON.parse(wasm.abilities_used(JSON.stringify(state))) as number[],
   check: (record) => JSON.parse(wasm.check(JSON.stringify(record))) as RecordError[],
   project: (record, player) =>

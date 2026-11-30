@@ -114,6 +114,55 @@ describe('replay page', () => {
     expect(screen.getByRole('region', { name: 'You' })).toBeInTheDocument()
   })
 
+  it('shows an all-seeing record as Both players: hands face up, each side as its owner knew it', async () => {
+    renderReplay()
+    await openSample(/Solver turn 1/)
+    const slider = await screen.findByRole('slider', { name: 'Action' })
+    const menu = screen.getByLabelText('Viewpoint')
+    expect(
+      within(menu)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['Both players', 'Player 1', 'Player 2'])
+    // After Player 1's first draw (action 6). No one has searched a deck: Player 1's six
+    // prizes are face down although the record names them, and the hand is face up.
+    fireEvent.change(slider, { target: { value: '6' } })
+    const p1 = screen.getByRole('region', { name: 'Player 1' })
+    const hand = within(within(p1).getByRole('list', { name: 'Hand' })).getAllByRole('button')
+    expect(hand).toHaveLength(7)
+    expect(hand.filter((c) => /unknown card/.test(c.getAttribute('aria-label')!))).toEqual([])
+    fireEvent.click(within(p1).getByRole('button', { name: 'Prizes: 6 cards' }))
+    const prizes = screen.getByRole('dialog', { name: 'Prizes (6)' })
+    expect(within(prizes).queryByText('Order not known')).not.toBeInTheDocument()
+    fireEvent.click(within(prizes).getByRole('button', { name: 'Close' }))
+    // Nor does the log name them when they're set out (action 4).
+    fireEvent.change(slider, { target: { value: '4' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    expect(log.querySelector('[aria-current="step"] .log-changes')!.textContent).toMatch(
+      /^From the deck to Prizes: [^A-Z]*$/,
+    )
+    fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
+    fireEvent.change(slider, { target: { value: '6' } })
+
+    // Each side's deck and prize lists match that side's own viewpoint.
+    const lists = (side: string) => {
+      const area = screen.getByRole('region', { name: side })
+      return [/^Deck:/, /^Prizes:/].map((pile) => {
+        fireEvent.click(within(area).getByRole('button', { name: pile }))
+        const dialog = screen.getByRole('dialog')
+        const text = dialog.textContent
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+        return text
+      })
+    }
+    const both = [lists('Player 1'), lists('Player 2')]
+    fireEvent.change(menu, { target: { value: '0' } })
+    expect(lists('You')).toEqual(both[0])
+    fireEvent.change(menu, { target: { value: '1' } })
+    expect(lists('You')).toEqual(both[1])
+  })
+
   it('opens the engine sample: setup against the placeholder, evolving, retreating, attacking', async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)

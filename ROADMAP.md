@@ -274,7 +274,12 @@ inferred without the solver. Replaces the old M5 (Explore).
   `lookAtDeck`; the log no longer names prizes as they're set out
 - ☐ [02 Your deck and prize lists: Known in your deck / Not seen yet](docs/tickets/m5/02-deck-and-prize-lists.md) · blocked by 01
 - ☐ [03 The opponent's deck list: In their deck or hand / Seen this game](docs/tickets/m5/03-opponent-deck-list.md) · blocked by 01
-- ☐ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01
+- ☑ [04 Viewpoint "Both players"](docs/tickets/m5/04-both-players-viewpoint.md) · blocked by 01.
+  The menu's Everyone is now Both players; `knowledge_for(record, node, Viewpoint)`
+  (`Player(p) | Both`, WASM `viewer` `undefined` = Both) takes each side's `SideKnowledge`
+  whole from its owner's knowledge; the board composes each side of its owner's projection
+  (`bothPlayers`), so hands are face up, prizes and unsearched decks as their owner knew them;
+  the log never names prizes as they're set out
 - ☑ [05 Known deck top and bottom in the fold and engine](docs/tickets/m5/05-known-top-and-bottom-draws.md)
   · blocked by none. A draw takes the known top cards, then the pool (the only chance: a
   `Cards` chance for the pool's part), then the known bottom cards from the top down, in the

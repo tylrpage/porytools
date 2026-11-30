@@ -12,7 +12,7 @@ import {
 import type { CardDb } from '../cards/db.ts'
 import { SHOW_SUPPORT } from '../cards/showSupport.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
-import { focusOf, lineThrough, playerName, type Focus } from '../game/replay.ts'
+import { bothPlayers, focusOf, lineThrough, playerName, type Focus } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import {
   importRunner,
@@ -747,6 +747,13 @@ function Viewer({
     () => (view === record.viewpoint || view === 'all' ? record : solver.project(record, view)),
     [record, view, solver],
   )
+  // Both players (view 'all'): each player's projection, to show each side as its owner
+  // knew it. The record's full truth never shows here.
+  const owners = useMemo(
+    () =>
+      view === 'all' ? ([solver.project(record, 0), solver.project(record, 1)] as const) : null,
+    [record, view, solver],
+  )
   const line = useMemo(() => {
     const full = lineThrough(shown, tip)
     const end = stopAt === undefined ? -1 : full.indexOf(stopAt)
@@ -756,14 +763,18 @@ function Viewer({
   // The state before any action, then after each one; stops at the first action that fails.
   const { states, foldError } = useMemo(() => {
     const states: State[] = []
+    const foldOf = (r: GameRecord, node?: number) =>
+      node === undefined ? solver.fold({ ...r, nodes: [] }) : solver.fold(r, node)
+    const stateAt = (node?: number) =>
+      owners ? bothPlayers(foldOf(owners[0], node), foldOf(owners[1], node)) : foldOf(shown, node)
     try {
-      states.push(solver.fold({ ...shown, nodes: [] }))
-      for (const node of line) states.push(solver.fold(shown, node))
+      states.push(stateAt())
+      for (const node of line) states.push(stateAt(node))
       return { states, foldError: null }
     } catch (e) {
       return { states, foldError: (e as Error).message }
     }
-  }, [shown, line, solver])
+  }, [shown, owners, line, solver])
 
   const steps = useMemo(() => buildSteps(db, shown, line, states), [db, shown, line, states])
   const spans = useMemo(() => turnSpans(steps), [steps])
@@ -777,11 +788,16 @@ function Viewer({
   )
   const current = at > 0 ? steps[at - 1] : null
   // What the viewpoint's player knew here, from the record as recorded (an all-seeing one
-  // knows the prizes a player saw at their first deck search). Everyone: the state as is.
+  // knows the prizes a player saw at their first deck search). Both players: each side as
+  // its owner knew it.
   const knowledge = useMemo(() => {
-    if (view === 'all' || !state) return null
+    if (!state) return null
     try {
-      return solver.knowledge(record, at > 0 ? line[at - 1] : undefined, view)
+      return solver.knowledge(
+        record,
+        at > 0 ? line[at - 1] : undefined,
+        view === 'all' ? 'both' : view,
+      )
     } catch {
       // Never more than they knew: every prize face down.
       const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
@@ -927,7 +943,7 @@ function Viewer({
           setView(e.target.value === 'all' ? 'all' : (Number(e.target.value) as 0 | 1))
         }
       >
-        <option value="all">Everyone</option>
+        <option value="all">Both players</option>
         <option value="0">Player 1</option>
         <option value="1">Player 2</option>
       </select>

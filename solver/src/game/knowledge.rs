@@ -78,3 +78,31 @@ pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result
         players: [side(0), side(1)],
     })
 }
+
+/// Whose knowledge the replay view shows (`GLOSSARY.md`, Viewpoint): one player's, or Both
+/// players, each side as its owner knew it. Never the record's full truth.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Viewpoint {
+    Player(Player),
+    Both,
+}
+
+/// What `viewpoint` knew at `node`. Both players (an all-seeing record only): each side whole
+/// from its owner's knowledge. A player knows at least as much about their own cards as
+/// their opponent does (owner call, 2026-11-30); the rare opposite case is ignored.
+pub fn knowledge_for(
+    record: &Record,
+    node: Option<usize>,
+    viewpoint: Viewpoint,
+) -> Result<Knowledge, RecordError> {
+    match viewpoint {
+        Viewpoint::Player(p) => knowledge(record, node, p),
+        Viewpoint::Both => {
+            let [first, _] = knowledge(record, node, 0)?.players;
+            let [_, second] = knowledge(record, node, 1)?.players;
+            Ok(Knowledge {
+                players: [first, second],
+            })
+        }
+    }
+}

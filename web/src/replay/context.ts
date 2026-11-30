@@ -46,8 +46,8 @@ export interface BoardPick {
 export interface Viewer {
   db: CardDb
   state: State
-  /** What the viewpoint's player knew at this node (docs/replay-viewer.md, Knowledge); null
-   *  shows the state as it is (the Everyone view of an all-seeing record). */
+  /** What the viewpoint's player or players knew at this node (docs/replay-viewer.md,
+   *  Knowledge); null shows the state as it is (no state to know about yet). */
   knowledge: Knowledge | null
   /** Pokémon in play (by bottom card) that used their Ability this turn. */
   abilityUsed: Set<number>

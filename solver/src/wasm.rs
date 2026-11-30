@@ -25,11 +25,12 @@ pub fn fold(record: &str, node: Option<u32>) -> Result<String, JsError> {
 }
 
 /// What `viewer` knew at `node` (`undefined`: the start), as a `Knowledge` JSON
-/// (`docs/replay-viewer.md`, "Knowledge").
+/// (`docs/replay-viewer.md`, "Knowledge"). `viewer` `undefined`: Both players.
 #[wasm_bindgen]
-pub fn knowledge(record: &str, node: Option<u32>, viewer: u8) -> Result<String, JsError> {
+pub fn knowledge(record: &str, node: Option<u32>, viewer: Option<u8>) -> Result<String, JsError> {
     let record = parse(record)?;
-    let known = game::knowledge(&record, node.map(|n| n as usize), viewer)
+    let viewpoint = viewer.map_or(game::Viewpoint::Both, game::Viewpoint::Player);
+    let known = game::knowledge_for(&record, node.map(|n| n as usize), viewpoint)
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&known)?)
 }

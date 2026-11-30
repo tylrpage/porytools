@@ -81,6 +81,20 @@ export interface CardLookup {
   abilityName(print: string): string | undefined
 }
 
+/** The board under Both players (docs/replay-viewer.md, Knowledge): each side whole from its
+ *  owner's projection (`first`: Player 1's, `second`: Player 2's), each card as its owner
+ *  knew it, so the record's full truth never shows. */
+export function bothPlayers(first: State, second: State): State {
+  const views = [first, second]
+  const cards: State['cards'] = {}
+  for (const id of new Set([...Object.keys(first.cards), ...Object.keys(second.cards)])) {
+    const n = Number(id)
+    const info = first.cards[n] ?? second.cards[n]
+    cards[n] = views[info.owner].cards[n] ?? info
+  }
+  return { ...first, cards, players: [first.players[0], second.players[1]] }
+}
+
 /** The Pokémon in play that has `id` in its stack (any card of it names the Pokémon). */
 export function findPokemon(state: State, id: number): Pokemon | undefined {
   for (const p of state.players) {
@@ -271,12 +285,8 @@ export class Describer {
           ...this.loc(c.to, c.player),
           ': ',
           // Prizes are set face down: no player knew them then, even if the record does (a
-          // Live import's filled-in prizes). An all-seeing view shows the record as it is.
-          ...this.newCards(
-            c.to.zone === 'prizes' && this.viewpoint !== 'all'
-              ? c.cards.map((n) => ({ id: n.id }))
-              : c.cards,
-          ),
+          // Live import's filled-in prizes, an all-seeing record under Both players).
+          ...this.newCards(c.to.zone === 'prizes' ? c.cards.map((n) => ({ id: n.id })) : c.cards),
         ]
       case 'move': {
         const owner = this.owner(c.cards[0])
