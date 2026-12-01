@@ -613,9 +613,12 @@ listed.
   and phone still to write down after 16 and 20
 - ☐ [19 Cards that don't matter to the goal as one class](docs/tickets/m6/19-goal-relevant-classes.md) · blocked by 11
 - ☐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
-- ☐ Owner calls (2026-12-01) to build: Start over asks first during an import in progress;
-  after Change answers, a note moves to the node of the same action, and when one can't,
-  finishing the questions warns that it deletes that note
+- ☐ Owner calls (2026-12-01) to build:
+  - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
+    still opens, shows and edits as Next turn (solver, codec and runs untouched)
+  - ☐ Start over asks first during an import in progress
+  - ☐ After Change answers, a note (and a goal) moves to the node of the same action, and
+    when one can't, finishing the questions warns that it deletes it
 - Owner calls (2026-12-01): a game that ends before the goal's check is not reached;
   Energy attached of a type counts Basic Energy only (Special Energy provides nothing yet);
   Can attack counts an attack whose text isn't supported yet; the shuffle-back

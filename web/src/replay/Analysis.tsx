@@ -225,7 +225,9 @@ function GoalBuilder({
   onFind(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
   onCancel?: () => void
 }) {
-  const [horizon, setHorizon] = useState<GoalHorizon>(initial?.horizon ?? 'thisTurn')
+  // Next turn is shelved (owner, 2026-12-01): the builder no longer offers it, but a stored
+  // Next turn goal keeps its horizon when edited.
+  const [horizon] = useState<GoalHorizon>(initial?.horizon ?? 'thisTurn')
   const [groups, setGroups] = useState<NamedGroup[]>(() =>
     namedGroups(entries, initial?.groups ?? []),
   )
@@ -259,16 +261,6 @@ function GoalBuilder({
       <button type="button" onClick={() => setGroups([...groups, newGroup(groups)])}>
         New group
       </button>
-      <div className="condition">
-        <select
-          aria-label="By when"
-          value={horizon}
-          onChange={(e) => setHorizon(e.target.value as GoalHorizon)}
-        >
-          <option value="thisTurn">This turn</option>
-          <option value="nextTurn">Next turn</option>
-        </select>
-      </div>
       <HorizonLine horizon={horizon} />
       <div className="goal-actions">
         {onCancel && (

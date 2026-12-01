@@ -72,41 +72,29 @@ const openAnalysis = () => {
 const cards = (sheet: HTMLElement) => within(sheet).queryAllByRole('article')
 const click = (scope: HTMLElement, name: string) =>
   fireEvent.click(within(scope).getByRole('button', { name }))
-const byWhen = (scope: HTMLElement) =>
-  within(scope).getByRole('combobox', { name: 'By when' }) as HTMLSelectElement
-
 describe('the builder horizon', () => {
-  it('is This turn by default, with no line about the opponent', async () => {
+  it('offers no horizon choice, and runs a new goal for this turn', async () => {
     seed([])
     await renderReplay()
     const sheet = openAnalysis()
-    expect(byWhen(sheet).value).toBe('thisTurn')
+    expect(within(sheet).queryByRole('combobox', { name: 'By when' })).toBeNull()
     expect(sheet).not.toHaveTextContent(PASSIVE)
-  })
-
-  it('Next turn adds the line, and runs and saves the goal by next turn', async () => {
-    seed([])
-    await renderReplay()
-    const sheet = openAnalysis()
-    fireEvent.change(byWhen(sheet), { target: { value: 'nextTurn' } })
-    expect(sheet).toHaveTextContent(PASSIVE)
     click(sheet, 'Find odds')
-    expect(running()).toHaveLength(1)
-    expect(running()[0].job.horizon).toBe('nextTurn')
-    expect(saved().goals).toMatchObject([{ node: 9, horizon: 'nextTurn' }])
+    expect(running()[0].job.horizon).toBe('thisTurn')
+    expect(saved().goals).toMatchObject([{ node: 9, horizon: 'thisTurn' }])
   })
 
-  it('Edit reopens a Next turn goal at Next turn, and can change it back', async () => {
+  it('Edit reopens a stored Next turn goal and keeps its Next turn', async () => {
     seed([goalAt(0, 'nextTurn')])
     await renderReplay()
     answer({ kind: 'odds', odds: 0.5 })
     const sheet = openAnalysis()
     click(cards(sheet)[0], 'Edit')
-    expect(byWhen(sheet).value).toBe('nextTurn')
-    fireEvent.change(byWhen(sheet), { target: { value: 'thisTurn' } })
+    expect(within(sheet).queryByRole('combobox', { name: 'By when' })).toBeNull()
+    expect(sheet).toHaveTextContent(PASSIVE)
     click(sheet, 'Find odds')
-    expect(running()[0].job.horizon).toBe('thisTurn')
-    expect(saved().goals[0].horizon).toBe('thisTurn')
+    expect(running()[0].job.horizon).toBe('nextTurn')
+    expect(saved().goals[0].horizon).toBe('nextTurn')
   })
 })
 

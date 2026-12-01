@@ -93,12 +93,7 @@ describe('the Analysis tab', () => {
     const sheet = openAnalysis()
     expect(sheet).toHaveTextContent('Ask how likely you were to reach a goal from here, and how.')
     expect(within(sheet).getByRole('combobox', { name: 'Card or group' })).toBeInTheDocument()
-    const horizon = within(sheet).getByRole('combobox', { name: 'By when' })
-    expect(
-      within(horizon)
-        .getAllByRole('option')
-        .map((o) => o.textContent),
-    ).toEqual(['This turn', 'Next turn'])
+    expect(within(sheet).queryByRole('combobox', { name: 'By when' })).toBeNull()
     expect(within(sheet).getByRole('button', { name: 'Find odds' })).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
