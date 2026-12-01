@@ -1,0 +1,37 @@
+// For page tests: a stand-in for the analysis Worker (analysisWorker.ts). Install it with
+// `vi.stubGlobal('Worker', FakeWorker)`; it keeps the runs it's sent and the test answers them.
+import { act } from '@testing-library/react'
+import type { AnalysisMessage, AnalysisReply } from './analysis.ts'
+import type { GoalOdds } from './types/GoalOdds'
+
+export class FakeWorker {
+  static all: FakeWorker[] = []
+  posted: AnalysisMessage[] = []
+  answered = 0
+  terminated = false
+  onmessage: ((e: { data: AnalysisReply }) => void) | null = null
+  onerror: ((e: { message?: string }) => void) | null = null
+  constructor() {
+    FakeWorker.all.push(this)
+  }
+  postMessage(m: AnalysisMessage) {
+    this.posted.push(m)
+  }
+  terminate() {
+    this.terminated = true
+  }
+}
+
+/** The runs sent and not yet answered, on live workers, oldest first. */
+export const running = () =>
+  FakeWorker.all.flatMap((w) =>
+    w.terminated ? [] : w.posted.slice(w.answered).map((job) => ({ worker: w, job })),
+  )
+
+/** Answers the oldest run still going. */
+export function answer(odds: GoalOdds) {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  run.worker.answered++
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, json: JSON.stringify(odds) } }))
+}

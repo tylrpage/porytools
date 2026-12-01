@@ -10,9 +10,9 @@ import {
   type ReactNode,
 } from 'react'
 import { useSearchParams } from 'react-router'
-import type { CardDb } from '../cards/db.ts'
-import { SHOW_SUPPORT } from '../cards/showSupport.ts'
+import { loadCardDbWithSupport, type CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
+import { analysisCards, analysisRunner } from '../game/analysis.ts'
 import {
   bothPlayers,
   focusOf,
@@ -20,6 +20,7 @@ import {
   lineThrough,
   passiveOpponent,
   playerName,
+  turnPlayer,
   type Focus,
 } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -38,6 +39,8 @@ import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
+import Analysis, { type AnalysisPlace } from '../replay/Analysis.tsx'
+import { useGoalRuns } from '../replay/useGoalRuns.ts'
 import Board from '../replay/Board.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
@@ -71,11 +74,13 @@ import {
   type StudyNote,
 } from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
-import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.ts'
+import { buildSteps, cardName, turnSpans, type LogStep, type TurnSpan } from '../replay/steps.ts'
+import type { Resolved } from '../components/conditions.ts'
 import { Player, Text } from '../replay/Text.tsx'
 import Timeline from '../replay/Timeline.tsx'
 import { useLatest, useWide } from '../replay/hooks.ts'
 import { useImport, type Imported } from '../replay/useImport.ts'
+import { goalOf, goalWords, playerEntries } from '../replay/goals.ts'
 import '../replay/replay.css'
 
 type Loaded =
@@ -97,9 +102,9 @@ function useSolver(): Loaded {
 }
 
 export default function Replay() {
-  // Support and review matter only with analysis (M6), so the plain
-  // viewer never loads them.
-  const cards = useCardDb({ support: SHOW_SUPPORT })
+  // Support and review matter only with analysis: the Analysis tab loads them the first time
+  // it opens.
+  const cards = useCardDb()
   const solver = useSolver()
   const failed = cards.status === 'error' ? cards : solver.status === 'error' ? solver : null
   return (
@@ -859,6 +864,21 @@ function Viewer({
   const [pos, setPos] = useState(stopAt === undefined && !openAtEnd ? 0 : Number.MAX_SAFE_INTEGER)
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
+  // Analysis: a tab beside the log in the wide view, a sheet like the log's on a phone.
+  const [tab, setTabState] = useState<Tab>(
+    () => savedTab() ?? (isNewGameFromYourDecklist(record) ? 'analysis' : 'log'),
+  )
+  const setTab = (t: Tab) => {
+    setTabState(t)
+    saveTab(t)
+  }
+  const [analysisSheet, setAnalysisSheet] = useState(false)
+  const analysisOpen = wide ? tab === 'analysis' : analysisSheet
+  const supportDb = useSupportDb(analysisOpen)
+  const [runner] = useState(analysisRunner)
+  useEffect(() => () => runner.dispose(), [runner])
+  const goals = useGoalRuns(runner)
+  const runCards = useMemo(() => analysisCards(db, record), [db, record])
   // A question answered off the board shows its panel first; the banner switches.
   const [boardShown, setBoardShown] = useState(false)
 
@@ -957,6 +977,63 @@ function Viewer({
   }
   const nextTurn = () => setPos(spans[spanIndex + 1]?.from ?? last)
 
+  // Analysis at the node shown (docs/replay-viewer.md, The Analysis tab): always the turn
+  // player's knowledge; at "Ended your turn", from just before the turn ended.
+  const nodeShown: NoteAt = at > 0 ? line[at - 1] : null
+  const endedTurn = nodeShown !== null && shown.nodes[nodeShown].action.type === 'endTurn'
+  const from = endedTurn ? at - 1 : at
+  const fromState = states[from] as State | undefined
+  const mover =
+    fromState?.phase === 'play' && fromState.firstPlayer !== null
+      ? turnPlayer(fromState.turn, fromState.firstPlayer)
+      : null
+  const yourTurn = mover !== null && (record.viewpoint === 'all' || record.viewpoint === mover)
+  const entries = useMemo(
+    () => (fromState && yourTurn ? playerEntries(db, record, fromState, mover) : []),
+    [db, record, fromState, yourTurn, mover],
+  )
+  const findOdds = (parts: Resolved[][]) => {
+    if (mover === null) return
+    const node = from > 0 ? line[from - 1] : undefined
+    let unnamedPrizes = 0
+    try {
+      const known = solver.knowledge(record, node, mover as 0 | 1)
+      unnamedPrizes = known.players[mover].ownDeck?.unnamedPrizes ?? 0
+    } catch {
+      // No line about unnamed prizes.
+    }
+    goals.add({
+      at: nodeShown,
+      words: goalWords(parts),
+      job: {
+        record: JSON.stringify(record),
+        node,
+        goal: JSON.stringify(goalOf(db, parts)),
+        cards: runCards,
+      },
+      cards: entries.map((e) => e.card),
+      unnamedPrizes,
+    })
+  }
+  // On a player's record, the other player's turns: a jump to your nearest turn.
+  const ownTurns =
+    record.viewpoint === 'all' ? [] : spans.filter((s) => s.owner === record.viewpoint)
+  const distance = (s: TurnSpan) => (at < s.from ? s.from - at : at > s.to ? at - s.to : 0)
+  const nearest = ownTurns.reduce<TurnSpan | null>(
+    (best, s) => (best === null || distance(s) < distance(best) ? s : best),
+    null,
+  )
+  const place: AnalysisPlace =
+    yourTurn && entries.length > 0
+      ? { kind: 'turn', entries, onFind: findOdds }
+      : {
+          kind: 'notYourTurn',
+          jump: nearest && {
+            label: `Go to ${nearest.text.replace(/^Your/, 'your')}`,
+            go: () => setPos(nearest.from),
+          },
+        }
+
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
     const key = e.key
@@ -1052,7 +1129,8 @@ function Viewer({
       : null
   const ctx: ViewerValue | null = state
     ? {
-        db,
+        // Support marks show while Analysis is open, and only then.
+        db: analysisOpen && supportDb ? supportDb : db,
         state,
         knowledge,
         abilityUsed,
@@ -1138,6 +1216,16 @@ function Viewer({
       noteBook={noteBook}
     />
   )
+  const analysis = (
+    <Analysis
+      key={String(nodeShown)}
+      place={place}
+      runs={goals.runs.filter((r) => r.at === nodeShown)}
+      supportDb={supportDb}
+      onCancel={goals.cancel}
+      onRerun={goals.rerun}
+    />
+  )
 
   return (
     <ViewerContext.Provider value={ctx}>
@@ -1215,16 +1303,43 @@ function Viewer({
                 </span>
               </span>
               {!wide && (
-                <button type="button" className="log-button" onClick={() => setLogOpen(true)}>
-                  Log
-                </button>
+                <span className="sheet-buttons">
+                  <button type="button" onClick={() => setLogOpen(true)}>
+                    Log
+                  </button>
+                  <button type="button" onClick={() => setAnalysisSheet(true)}>
+                    Analysis
+                  </button>
+                </span>
               )}
             </div>
           </div>
         </div>
         {wide && (
-          <section className="replay-log" aria-label="Log">
-            {log}
+          <section className="replay-log" aria-label="Log and analysis">
+            <div className="replay-tabs" role="tablist" aria-label="Log or analysis">
+              {(['log', 'analysis'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="tab"
+                  id={`replay-tab-${t}`}
+                  aria-selected={tab === t}
+                  aria-controls="replay-tab-panel"
+                  onClick={() => setTab(t)}
+                >
+                  {t === 'log' ? 'Log' : 'Analysis'}
+                </button>
+              ))}
+            </div>
+            <div
+              className="replay-tab-panel"
+              role="tabpanel"
+              id="replay-tab-panel"
+              aria-labelledby={`replay-tab-${tab}`}
+            >
+              {tab === 'log' ? log : analysis}
+            </div>
           </section>
         )}
       </div>
@@ -1244,11 +1359,59 @@ function Viewer({
           />
         </Dialog>
       )}
+      {!wide && analysisSheet && (
+        <Dialog
+          label="Analysis"
+          className="log-sheet analysis-sheet"
+          onClose={() => setAnalysisSheet(false)}
+        >
+          <h2>Analysis</h2>
+          {analysis}
+        </Dialog>
+      )}
       {shownStack.map((s, i) => (
         <ShownDialog key={i} shown={s} onClose={() => setShownStack((st) => st.slice(0, i))} />
       ))}
     </ViewerContext.Provider>
   )
+}
+
+type Tab = 'log' | 'analysis'
+const TAB_KEY = 'porytools.replay.tab'
+
+/** The wide view's last tab pick (a convenience: storage can be unavailable). */
+function savedTab(): Tab | null {
+  try {
+    const t = localStorage.getItem(TAB_KEY)
+    return t === 'log' || t === 'analysis' ? t : null
+  } catch {
+    return null
+  }
+}
+
+function saveTab(tab: Tab) {
+  try {
+    localStorage.setItem(TAB_KEY, tab)
+  } catch {
+    // Not remembered.
+  }
+}
+
+/** The card data with support and review, loaded the first time `open` turns true. */
+function useSupportDb(open: boolean): CardDb | null {
+  const [db, setDb] = useState<CardDb | null>(null)
+  useEffect(() => {
+    if (!open || db) return
+    let live = true
+    loadCardDbWithSupport().then(
+      (d) => live && setDb(d),
+      (e: unknown) => console.error('Card support data failed to load; no support marks', e),
+    )
+    return () => {
+      live = false
+    }
+  }, [open, db])
+  return db
 }
 
 interface QuestionPanelSpec {

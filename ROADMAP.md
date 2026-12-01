@@ -409,7 +409,24 @@ listed.
     deck (before its draw: 1.0–1.4 s, 140,000–190,000 positions a goal). The blow-up is
     Lillie's 8-card draw (hundreds of thousands of sets of prints) times every order of the
     turn's other commands, copies not collapsed: what tickets 10 and 11 are for
-- ☐ [06 The Analysis tab](docs/tickets/m6/06-analysis-tab.md) · blocked by 02, 05
+- ☑ [06 The Analysis tab](docs/tickets/m6/06-analysis-tab.md) · blocked by 02, 05. Done
+  (2026-11-30): **Log | Analysis** tabs in the wide view's log column (Log first, Analysis
+  for New from a decklist, then the pick remembered), a second bottom button **Analysis**
+  opening a full-height sheet on a phone; `replay/Analysis.tsx` (this node's goal cards,
+  **Add a goal**, the builder open when there are none), the builder sharing the odds page's
+  rows (`components/ConditionRows.tsx`) with only In hand and This turn
+  (`replay/goals.ts`: rows → `Goal`, prints of every reprint, and the goal in words);
+  `game/analysis.ts`, a queue over workers (`analysisWorker.ts`, one for now; Cancel
+  terminates the running one's worker, the next run gets a fresh one; on the main thread
+  where there's no Worker) and `analysisCards` (the record's cards for the run); "Finding
+  odds… 3s" with Cancel, "Waiting", runs survive moving between nodes; whole percents
+  (`wholePercent`); the support and drafts lines from the turn player's decklist, the
+  unnamed-prizes line from `Knowledge.ownDeck.unnamedPrizes`, both in TS; the opponent's
+  turn on a player's record says "Analysis runs on your turns" with a jump to your nearest
+  turn, and "End turn" analyses from the node before. `SHOW_SUPPORT` is gone: the support
+  data loads the first time Analysis opens and reaches the board only while it's open.
+  End to end through the WASM on the solver's tiny-deck game (fixture
+  `solver-tiny-deck.json`): 13/28 → 46%, 0% and Already true, by hand
 - ☐ [07 Goals kept in the Study](docs/tickets/m6/07-goals-in-the-study.md) · blocked by 03, 06
 - ☐ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05
 - ☐ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08

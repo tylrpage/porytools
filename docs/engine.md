@@ -563,7 +563,7 @@ In `cards.json` today: 307 vanilla Pokémon, 27 Pokémon by the template, and th
 Energy are supported and verified with no card file.
 - **Support** (shown to users with analysis only): *supported*, or *unsupported* (treated as
   blank). Analysis results list "Unsupported cards" and mark them inside the line tree; the
-  plain replay board shows none (owner, 2026-11-29/30; `SHOW_SUPPORT` in the site). A partly
+  plain replay board shows none (owner, 2026-11-29/30): the site hands the board the support data only while the Analysis tab or sheet is open. A partly
   supported Pokémon is still unsupported.
 - **Review** (shown to users, lightly): *verified* (vanilla, an approved template, or
   reviewed by the owner) or *draft* (live, with Claude's confidence, on the owner's review

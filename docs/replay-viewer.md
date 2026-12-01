@@ -92,12 +92,10 @@ with none of Live's art, mat, badge shapes or colours.
   no effect yet." for a whole Trainer (a Special Energy also "provides no Energy"). A
   draft's close-up says "Not yet reviewed"; drafts get nothing on the board or in the log.
   Support info (the badge, "unsupported" in labels, the close-up's "Unsupported: …") shows
-  only with analysis, where it matters to the user (owner, 2026-11-29/30): one switch,
-  `SHOW_SUPPORT` (`web/src/cards/showSupport.ts`), off until analysis (M6) turns it on, so
-  the replay viewer shows none of it today. The switch also decides whether the viewer loads
-  the support data at all: replays don't need it until you analyse (owner,
-  2026-11-29), so today drafts don't say "Not yet reviewed" either, and the viewer works when
-  the file can't load.
+  only with analysis, where it matters to the user (owner, 2026-11-29/30). Built (M6 06): the
+  viewer loads the support data the first time the Analysis tab or sheet opens, and the
+  board gets it only while one is open (the marks come from the data, so drafts say "Not yet
+  reviewed" only then too); the viewer works when the file can't load.
   The site reads each card's support and review from `web/public/data/card-support.json`, which
   `cargo test` writes from `cards.json` and the card files (`cards::support_data`); CI
   checks it's current, and a cards.json test checks every card has one.
@@ -241,8 +239,8 @@ a single point and the scrub buttons are disabled.
   nearest turn. Setup nodes of an import use the node 0 form (below), with who goes first
   fixed by the record.
 - **Support marks** (the unsupported badge, "unsupported" in labels, the close-up's
-  "Unsupported: …") show while the Analysis tab or sheet is open, and only then:
-  `SHOW_SUPPORT` becomes that. The support data loads the first time it opens.
+  "Unsupported: …") show while the Analysis tab or sheet is open, and only then. The support
+  data loads the first time it opens.
 - UI text says goal, line, odds; never "question" (the import's word), "solver", "Study
   analysis" or "called".
 
@@ -326,6 +324,13 @@ Top to bottom:
   slider for keyboard and screen readers.
 - Damage badges are neutral (text colour), so they never read as a player's colour.
 - Special Energy is a ringed neutral circle; its name is in the label and the close-up.
+- The Analysis tab (M6 06): until setup goals (ticket 15), setup nodes and the end of the
+  game say "Analysis runs on your turns" like the opponent's turns (with the jump on a
+  player's record). A cancelled goal says "Cancelled" with **Find odds** to run it again
+  (Edit and Delete come with 07). The builder has **Cancel** when the node already has
+  goals. "Unsupported cards" and the drafts count cover the turn player's whole decklist
+  (what a run could draw), not only the cards a run touched. A run that fails says
+  "Couldn't find the odds:" and why (the opponent has a choice, a card the engine can't run).
 
 ## Later
 - Sharper close-ups would need a second, large image URL per card (CLAUDE.md allows one

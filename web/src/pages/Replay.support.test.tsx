@@ -2,7 +2,7 @@
 // show them (docs/engine.md, "Status: support and review"), with the real card data and card
 // status data. Off, as the replay viewer is today: Replay.support-off.test.tsx. A file of
 // its own, since the card data loads once per file.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
@@ -10,8 +10,6 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
-
-vi.mock('../cards/showSupport.ts', () => ({ SHOW_SUPPORT: true }))
 
 /** The cards these tests look at, by display print. */
 const support: CardSupportData = {
@@ -59,6 +57,13 @@ async function openSample(name: RegExp) {
   await screen.findByRole('slider', { name: 'Action' })
 }
 
+/** Opens the Analysis sheet and waits for the support data to reach the board. */
+async function openAnalysis() {
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  await waitFor(() => expect(document.querySelector('.unsupported-mark')).not.toBeNull())
+  return screen.getByRole('dialog', { name: 'Analysis' })
+}
+
 /** Opens a card's close-up from its button and returns the dialog's text, then closes it. */
 function closeUpText(button: HTMLElement, name: string): string {
   fireEvent.click(button)
@@ -68,11 +73,34 @@ function closeUpText(button: HTMLElement, name: string): string {
   return text
 }
 
-describe('support and review on the replay viewer with support info on', () => {
+describe('support and review on the replay viewer while Analysis is open', () => {
+  it('loads the support data the first time Analysis opens, and marks cards only while it is open', async () => {
+    renderReplay()
+    await openSample(/Passive opponent: evolve, retreat, attack/)
+    fireEvent.keyDown(window, { key: 'End' })
+    const supportFetches = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('card-support.json'))
+    const hand = () =>
+      within(screen.getByRole('region', { name: 'Player 1' })).getByRole('list', { name: 'Hand' })
+    expect(within(hand()).getByRole('button', { name: 'Air Balloon' })).toBeInTheDocument()
+    expect(supportFetches()).toEqual([])
+
+    const sheet = await openAnalysis()
+    expect(supportFetches()).toHaveLength(1)
+    expect(
+      within(hand()).getByRole('button', { name: 'Air Balloon, unsupported' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
+    expect(within(hand()).getByRole('button', { name: 'Air Balloon' })).toBeInTheDocument()
+    expect(document.querySelector('.unsupported-mark')).toBeNull()
+  })
+
   it('marks unsupported cards on the board and in the log', async () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)
     fireEvent.keyDown(window, { key: 'End' })
+    await openAnalysis()
     const you = screen.getByRole('region', { name: 'Player 1' })
     // Makuhita (vanilla) is supported; Mega Lucario ex (Aura Jab, Mega Brave) isn't.
     expect(
@@ -102,6 +130,7 @@ describe('support and review on the replay viewer with support info on', () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)
     fireEvent.keyDown(window, { key: 'End' })
+    await openAnalysis()
     const you = screen.getByRole('region', { name: 'Player 1' })
     // Mega Lucario ex evolved from Riolu (unsupported).
     fireEvent.click(within(you).getByRole('button', { name: /^Bench: Mega Lucario ex/ }))
@@ -114,6 +143,7 @@ describe('support and review on the replay viewer with support info on', () => {
     renderReplay()
     await openSample(/Passive opponent: evolve, retreat, attack/)
     fireEvent.keyDown(window, { key: 'End' })
+    await openAnalysis()
     const you = screen.getByRole('region', { name: 'Player 1' })
     const hand = within(you).getByRole('list', { name: 'Hand' })
 

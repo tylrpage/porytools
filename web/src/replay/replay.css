@@ -1625,3 +1625,89 @@
   text-align: center;
   color: var(--muted);
 }
+
+/* Analysis (docs/replay-viewer.md, The Analysis tab): tabs over the log column in the wide
+   view, a sheet like the log's on a phone. */
+
+.replay-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.replay-tabs [role='tab'] {
+  flex: 1;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.replay-tabs [role='tab'][aria-selected='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.replay-tab-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.analysis {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.analysis > p {
+  margin: 0;
+}
+
+.goal-card {
+  align-self: stretch;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.goal-card p {
+  margin: 0.15rem 0;
+}
+
+.goal-words {
+  font-weight: 600;
+}
+
+.goal-odds {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.goal-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.sheet-buttons {
+  display: flex;
+  gap: 0.3rem;
+}
