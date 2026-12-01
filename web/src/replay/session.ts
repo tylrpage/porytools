@@ -31,6 +31,9 @@ export type Session =
       /** Set by Change answers: where each note and goal (in the same order) sat in the
        *  record then, so finishing moves them to the same actions of the rebuilt record. */
       anchors?: { notes: (Anchor | null)[]; goals: (Anchor | null)[] }
+      /** What finishing was last warned would be deleted: finishing again with the same
+       *  loss goes ahead. */
+      held?: { notes: string[]; goals: string[] }
       /** The prints or card question shown: answers before it are fixed for the importer. */
       at: number
     }

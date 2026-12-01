@@ -170,6 +170,21 @@ describe('Live log import', () => {
       expect(saved().notes).toEqual([])
     })
 
+    it('goes back with the warning when the final record loses what was not warned about', async () => {
+      await noteThenChange()
+      // Finished straight from a record that kept the note, but the final one doesn't.
+      reopen((s) => {
+        s.anchors.notes[0] = { turn: 99, sig: 'nothing', nth: 0, same: 0 }
+        s.stage = 'done'
+      })
+      await screen.findByRole('region', { name: 'Import question' })
+      expect(screen.getByText(/Finishing will delete 1 note: .Last prize./)).toBeInTheDocument()
+      expect(saved().notes).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+      await screen.findByRole('button', { name: 'Copy Study' })
+      expect(saved().notes).toEqual([])
+    })
+
     it('has no warning when every note finds its action', async () => {
       await noteThenChange()
       expect(screen.queryByText(/Finishing will delete/)).toBeNull()

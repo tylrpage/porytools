@@ -18,8 +18,27 @@ export interface Anchor {
 }
 
 /** Each main-line node's anchor, by node number. */
+/** The prints the record names for its card ids (drawn, taken from the deck, revealed). */
+function printsOf(record: GameRecord): Map<number, string> {
+  const prints = new Map<number, string>()
+  for (const { action } of record.nodes)
+    for (const change of action.changes) {
+      if (change.type === 'draw' || change.type === 'fromDeck')
+        for (const c of change.cards) if (c.card) prints.set(c.id, c.card)
+      if (change.type === 'reveal')
+        for (const [id, print] of Object.entries(change.cards)) prints.set(Number(id), print)
+    }
+  return prints
+}
+
+/** Fields of an action that name a card instance. Instance ids can be renumbered when an
+ *  answer changes, so the signature names the card by its print (or by nothing). */
+const ID_FIELDS = ['card', 'onto', 'pokemon', 'to', 'from']
+
+/** Each main-line node's anchor, by node number. */
 export function anchorsOf(record: GameRecord): Record<number, Anchor> {
   const anchors: Record<number, Anchor> = {}
+  const prints = printsOf(record)
   let turn = 0
   let nth = 0
   let seen = new Map<string, number>()
@@ -32,7 +51,9 @@ export function anchorsOf(record: GameRecord): Record<number, Anchor> {
       changes: unknown
       flag?: unknown
       type: string
-    }
+    } & Record<string, unknown>
+    for (const field of ID_FIELDS)
+      if (typeof content[field] === 'number') content[field] = prints.get(content[field]) ?? '?'
     // A turn starts with its startTurn action, which is its first.
     if (content.type === 'startTurn') {
       turn += 1

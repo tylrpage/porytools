@@ -297,6 +297,8 @@ function StudySession({
 
 type ImportState = Extract<Session, { kind: 'import' }>
 
+type Loss = NonNullable<ImportState['held']>
+
 /** The session's notes and goals moved to the same actions of `record` (Change answers). */
 function moveStudyItems(session: ImportState, record: GameRecord) {
   const anchors = session.anchors ?? { notes: [], goals: [] }
@@ -306,17 +308,21 @@ function moveStudyItems(session: ImportState, record: GameRecord) {
   }
 }
 
-/** "Finishing will delete 2 notes: ..." for what couldn't move; nothing when all did. */
-function lossWarning(db: CardDb, moved: ReturnType<typeof moveStudyItems>): ReactNode {
-  const { notes, goals } = moved
-  if (notes.lost.length === 0 && goals.lost.length === 0) return null
-  const quote = (text: string) => `“${text.length > 40 ? `${text.slice(0, 40)}…` : text}”`
+/** What finishing would delete, in words (notes quoted, goals as stored), or null. */
+function lossSummary(db: CardDb, moved: ReturnType<typeof moveStudyItems>): Loss | null {
+  const quote = (text: string) =>
+    `\u201c${text.length > 40 ? `${text.slice(0, 40)}\u2026` : text}\u201d`
+  const notes = moved.notes.lost.map((n) => quote(n.text))
+  const goals = moved.goals.lost.map((g) => storedWords(db, g.rows, g.groups))
+  return notes.length === 0 && goals.length === 0 ? null : { notes, goals }
+}
+
+/** "Finishing will delete 2 notes: ..." for what couldn't move. */
+function LossWarning({ loss }: { loss: Loss }) {
   const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const parts = [
-    notes.lost.length > 0 &&
-      `${count(notes.lost.length, 'note')}: ${notes.lost.map((n) => quote(n.text)).join(', ')}`,
-    goals.lost.length > 0 &&
-      `${count(goals.lost.length, 'goal')}: ${goals.lost.map((g) => storedWords(db, g.rows, g.groups)).join('; ')}`,
+    loss.notes.length > 0 && `${count(loss.notes.length, 'note')}: ${loss.notes.join(', ')}`,
+    loss.goals.length > 0 && `${count(loss.goals.length, 'goal')}: ${loss.goals.join('; ')}`,
   ].filter(Boolean)
   return (
     <div className="import-note problem warning">
@@ -539,7 +545,10 @@ function ImportSteps({
     session.anchors && (stage === 'done' || lastStep)
       ? moveStudyItems(session, result.record)
       : null
-  const finishWarning = rebuilt && stage !== 'done' && lossWarning(db, rebuilt)
+  const loss = rebuilt && lossSummary(db, rebuilt)
+  // What the user was last warned about (set when finishing sent them back) is what shows.
+  const warned = lastStep && session.held ? session.held : loss
+  const finishWarning = stage !== 'done' && warned && <LossWarning loss={warned} />
   const stopNote = (
     <>
       {importStop}
@@ -548,13 +557,24 @@ function ImportSteps({
   )
   // Done after Change answers: the notes and goals settle on the rebuilt record's nodes.
   useEffect(() => {
-    if (rebuilt && stage === 'done' && !busy)
-      onChange({
+    if (!rebuilt || stage !== 'done' || busy) return
+    // The last pick changed the record: if that loses something the user wasn't warned
+    // about, back to the last step with the warning instead of finishing.
+    if (loss && JSON.stringify(loss) !== JSON.stringify(session.held))
+      return onChange({
         ...session,
-        notes: rebuilt.notes.moved,
-        goals: rebuilt.goals.moved,
-        anchors: undefined,
+        ...(asksPrizes
+          ? { stage: 'prizes' as const }
+          : { stage: 'questions' as const, at: answers.length - 1 }),
+        held: loss,
       })
+    onChange({
+      ...session,
+      notes: rebuilt.notes.moved,
+      goals: rebuilt.goals.moved,
+      anchors: undefined,
+      held: undefined,
+    })
   })
   const banner = {
     startOver: () => {
@@ -717,7 +737,8 @@ function ImportSteps({
       count,
       ready: true,
       back: () => go(lastBefore('prizes')),
-      next: () => go({ ...session, stage: 'done' }),
+      // Finishing from here was warned about (the whole game is shown).
+      next: () => go({ ...session, stage: 'done', held: loss ?? undefined }),
     }
     // The whole game: you fill in prizes knowing what happened.
     return (

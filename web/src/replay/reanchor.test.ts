@@ -6,7 +6,12 @@ import { anchorsOf, moveToRebuilt, type Anchor } from './reanchor.ts'
 
 type A = Record<string, unknown>
 const turn = (player: number): A => ({ type: 'startTurn', player, changes: [] })
-const play = (card: number): A => ({ type: 'playCard', player: 0, card, changes: [] })
+const play = (card: number): A => ({
+  type: 'playCard',
+  player: 0,
+  card,
+  changes: [{ type: 'reveal', cards: { [card]: `P-${card}` }, to: 'all' }],
+})
 const end: A = { type: 'endTurn', player: 0, changes: [] }
 const reveal: A = { type: 'revealStart', changes: [] }
 const recordOf = (...actions: A[]) =>
@@ -64,8 +69,26 @@ describe('moving notes to a rebuilt record', () => {
   })
 
   it('goes by what the action was, not what it changed', () => {
-    const rebuilt = recordOf(reveal, turn(0), { ...play(10), changes: [{ type: 'other' }] })
+    const rebuilt = recordOf(reveal, turn(0), {
+      ...play(10),
+      changes: [...(play(10).changes as unknown[]), { type: 'other' }],
+    })
     const out = moveToRebuilt([note(2)], anchored([2]), rebuilt)
     expect(out.moved.map((n) => n.node)).toEqual([2])
+  })
+
+  it('follows an action whose card ids were renumbered, by its print', () => {
+    const drew = (id: number, card: string): A => ({
+      type: 'startTurn',
+      player: 0,
+      changes: [{ type: 'draw', player: 0, cards: [{ id, card }] }],
+    })
+    const bare = (card: number): A => ({ type: 'playCard', player: 0, card, changes: [] })
+    const before = recordOf(reveal, drew(30, 'MEG-77'), bare(30), bare(31), end)
+    const after = recordOf(reveal, drew(44, 'MEG-77'), bare(44), bare(45), end)
+    const at = anchorsOf(before)
+    const out = moveToRebuilt([note(2)], [at[2]], after)
+    expect(out.moved.map((n) => n.node)).toEqual([2])
+    expect(out.lost).toEqual([])
   })
 })
