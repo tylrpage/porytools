@@ -878,6 +878,15 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
+/* Note: a small square above the bar, in the accent colour. */
+.tl-mark.note {
+  top: -0.45rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid var(--surface);
+  background: var(--accent);
+}
+
 .tl-handle {
   position: absolute;
   z-index: 2;
@@ -1085,6 +1094,47 @@
   margin: 0;
   padding-left: 1rem;
   color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.log-note-icon {
+  position: relative;
+  z-index: 1;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.log-add-note,
+.note,
+.note-edit {
+  position: relative;
+  z-index: 1;
+  grid-column: 2 / -1;
+}
+
+.log .log-add-note {
+  justify-self: start;
+  font-size: 0.82rem;
+}
+
+.note p {
+  margin: 0.1rem 0;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.note-edit textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
   font-size: 0.82rem;
 }
 

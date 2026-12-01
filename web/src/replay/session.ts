@@ -5,7 +5,7 @@
 import type { Answer } from '../game/types/Answer'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { GameRecord } from '../game/solver.ts'
-import type { Study } from './study.ts'
+import type { Study, StudyNote } from './study.ts'
 
 export type Session =
   | { kind: 'study'; study: Study }
@@ -23,6 +23,8 @@ export type Session =
       /** Where the import is: the opponent's prints questions, the card questions, the prize
        *  question (last), or done (the record opens in the normal viewer). */
       stage: ImportStage
+      /** The Study's notes, once the import is done. */
+      notes?: StudyNote[]
       /** The prints or card question shown: answers before it are fixed for the importer. */
       at: number
     }
@@ -55,8 +57,12 @@ export function migrate(session: Session): Session {
   // Before Studies, a record was kept as its JSON text.
   const saved = session as Session | { kind: 'record'; json: string }
   if (saved.kind === 'record')
-    return { kind: 'study', study: { record: JSON.parse(saved.json) as GameRecord } }
-  if (session.kind !== 'import') return session
+    return { kind: 'study', study: { record: JSON.parse(saved.json) as GameRecord, notes: [] } }
+  if (session.kind === 'study') {
+    // Saved before notes.
+    session.study.notes ??= []
+    return session
+  }
   const old = session as Session & OldImport
   session.prizes ??= []
   session.played ??= []

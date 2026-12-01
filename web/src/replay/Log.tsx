@@ -6,23 +6,45 @@ import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import { cardName, partsText, type LogStep } from './steps.ts'
 import { Player, Text } from './Text.tsx'
+import Icon from './Icons.tsx'
+import { NoteEditor, NoteView } from './NoteBox.tsx'
+import type { StudyNote } from './study.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
+
+export interface NoteBook {
+  notes: StudyNote[]
+  /** Nodes of the record's main line. */
+  mainLine: Set<number>
+  onChange(notes: StudyNote[]): void
+}
 
 export default function Log({
   steps,
   at,
   onJump,
   onBranch,
+  noteBook,
 }: {
   steps: LogStep[]
   /** Current position: 0 is the start, k is after steps[k - 1]. */
   at: number
   onJump: (pos: number) => void
   onBranch: (node: number) => void
+  /** The Study's notes: main-line entries can take one (branches never do). */
+  noteBook?: NoteBook
 }) {
   const v = useViewer()
   // Entries opened or closed by hand; the rest follow "open when current".
   const [toggled, setToggled] = useState<Map<number, boolean>>(new Map())
+  // The node whose note is being written.
+  const [writing, setWriting] = useState<number | null>(null)
+  const noteOf = (node: number) => noteBook?.notes.find((n) => n.node === node)
+  const setNote = (node: number, text: string | null) => {
+    if (!noteBook) return
+    const rest = noteBook.notes.filter((n) => n.node !== node)
+    noteBook.onChange(text === null ? rest : [...rest, { node, text }])
+    setWriting(null)
+  }
 
   // Keep the current action in view (scrolling the log, not the page).
   const list = useRef<HTMLOListElement>(null)
@@ -51,6 +73,8 @@ export default function Log({
         const current = pos === at
         const open = toggled.get(s.node) ?? current
         const header = i === 0 || steps[i - 1].turnText !== s.turnText
+        const canNote = noteBook?.mainLine.has(s.node) ?? false
+        const note = noteOf(s.node)
         const side = s.turnOwner === null ? 'none' : v.side(s.turnOwner)
         return (
           <li key={s.node} className="log-item">
@@ -97,7 +121,12 @@ export default function Log({
                 )}
                 <Text parts={s.text} />
               </span>
-              {s.changes.length > 0 && (
+              {note && (
+                <span className="log-note-icon">
+                  <Icon name="note" label="Has a note" />
+                </span>
+              )}
+              {(s.changes.length > 0 || canNote) && (
                 <button
                   type="button"
                   className="log-chevron"
@@ -116,6 +145,25 @@ export default function Log({
                     </li>
                   ))}
                 </ul>
+              )}
+              {open && canNote && !note && writing !== s.node && (
+                <button type="button" className="log-add-note" onClick={() => setWriting(s.node)}>
+                  Add note
+                </button>
+              )}
+              {writing === s.node && (
+                <NoteEditor
+                  initial={note?.text ?? ''}
+                  onSave={(text) => setNote(s.node, text)}
+                  onCancel={() => setWriting(null)}
+                />
+              )}
+              {note && writing !== s.node && (
+                <NoteView
+                  text={note.text}
+                  onEdit={() => setWriting(s.node)}
+                  onDelete={() => setNote(s.node, null)}
+                />
               )}
             </div>
           </li>

@@ -13,6 +13,7 @@ export default function Timeline({
   label,
   onSeek,
   onKey,
+  notes,
 }: {
   steps: LogStep[]
   spans: TurnSpan[]
@@ -21,6 +22,8 @@ export default function Timeline({
   label: string
   onSeek: (pos: number) => void
   onKey: (e: KeyboardEvent) => void
+  /** Main-line nodes that have a note, with its text. */
+  notes?: Map<number, string>
 }) {
   const v = useViewer()
   const bar = useRef<HTMLDivElement>(null)
@@ -39,6 +42,8 @@ export default function Timeline({
   const markers: { pos: number; text: string; kind: string; side?: string }[] = []
   steps.forEach((s, i) => {
     if (s.ko) markers.push({ pos: i + 1, text: s.ko.text, kind: 'ko', side: v.side(s.ko.owner) })
+    const note = notes?.get(s.node)
+    if (note !== undefined) markers.push({ pos: i + 1, text: `Note: ${note}`, kind: 'note' })
     if (s.branches.length)
       markers.push({ pos: i + 1, text: s.branches.map((b) => b.label).join(', '), kind: 'branch' })
   })

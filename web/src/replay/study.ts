@@ -4,9 +4,19 @@
 import LZString from 'lz-string'
 import type { GameRecord } from '../game/solver.ts'
 
+/** A player's text on a main-line node (the record's node number); never in the record. */
+export interface StudyNote {
+  node: number
+  text: string
+}
+
 export interface Study {
   record: GameRecord
+  notes: StudyNote[]
 }
+
+/** About 500 characters (docs/replay-viewer.md, Goals and notes). */
+export const MAX_NOTE = 500
 
 const FORMAT = 'porytools-study'
 const VERSION = 1
@@ -14,14 +24,13 @@ const VERSION = 1
 export type Decoded = { study: Study } | { error: string }
 
 export function encodeStudy(study: Study): string {
-  const body = { format: FORMAT, version: VERSION, record: study.record }
+  const body = { format: FORMAT, version: VERSION, record: study.record, notes: study.notes }
   return LZString.compressToEncodedURIComponent(JSON.stringify(body))
 }
 
-/** Whether the Study holds work that closing it would lose (goals or notes: tickets 03, 07). */
+/** Whether the Study holds work that closing it would lose (notes now, goals with ticket 07). */
 export function studyHasWork(study: Study): boolean {
-  void study
-  return false
+  return study.notes.length > 0
 }
 
 const notStudy = (why: string): Decoded => ({ error: `Not a Study: ${why}` })
@@ -32,17 +41,29 @@ export function decodeStudy(text: string): Decoded {
   if (code === '') return { error: 'Paste a Study first.' }
   const json = code.startsWith('{') ? code : LZString.decompressFromEncodedURIComponent(code)
   if (!json) return notStudy(NEITHER)
-  let value: { format?: unknown; version?: unknown; record?: unknown } | null
+  let value: { format?: unknown; version?: unknown; record?: unknown; notes?: unknown } | null
   try {
     value = JSON.parse(json)
   } catch {
     return notStudy(NEITHER)
   }
-  if (value?.format === 'porytools-game') return { study: { record: value as GameRecord } }
+  if (value?.format === 'porytools-game')
+    return { study: { record: value as GameRecord, notes: [] } }
   if (value?.format !== FORMAT) return notStudy(NEITHER)
   if (value.version !== VERSION)
     return { error: 'This Study is from a newer version of porytools and can’t be opened here.' }
   const record = value.record as GameRecord | undefined
   if (record?.format !== 'porytools-game') return notStudy('it holds no game record.')
-  return { study: { record } }
+  return { study: { record, notes: readNotes(value.notes) } }
+}
+
+/** The well-formed notes of a code; a code written before notes has none. */
+function readNotes(value: unknown): StudyNote[] {
+  if (!Array.isArray(value)) return []
+  const notes: StudyNote[] = []
+  for (const n of value as Partial<StudyNote>[]) {
+    if (typeof n?.node === 'number' && typeof n.text === 'string' && n.text !== '')
+      notes.push({ node: n.node, text: n.text.slice(0, MAX_NOTE) })
+  }
+  return notes
 }

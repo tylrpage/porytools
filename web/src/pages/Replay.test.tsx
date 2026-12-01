@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import LZString from 'lz-string'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -271,5 +271,130 @@ describe('replay page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
     expect(screen.getByRole('region', { name: 'Paste a Study' })).toBeInTheDocument()
     expect(localStorage.getItem('porytools.replay.session')).toBeNull()
+  })
+})
+
+describe('notes', () => {
+  const stubClipboard = () => {
+    const box = { text: '' }
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText: (t: string) => {
+          box.text = t
+          return Promise.resolve()
+        },
+      },
+    })
+    return box
+  }
+
+  /** The log is a sheet over the board in the narrow test window. */
+  const openLog = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    return screen.getByRole('dialog', { name: 'Log' })
+  }
+  const closeLog = () =>
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Log' })).getByRole('button', { name: 'Close' }),
+    )
+
+  /** Opens the Live sample at action 1 and writes a note there, leaving the log open. */
+  async function addNote(text: string) {
+    renderReplay()
+    await openSample(/PTCG Live game/)
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    openLog()
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+  }
+
+  it('adds a note under its log entry, edits it and deletes it', async () => {
+    await addNote('Should have gone second')
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    expect(within(log).getByText('Should have gone second')).toBeInTheDocument()
+    expect(within(log).getByRole('img', { name: 'Has a note' })).toBeInTheDocument()
+    expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(1)
+
+    // Always visible, even when the entry is not the current one.
+    fireEvent.keyDown(window, { key: 'Home' })
+    expect(within(log).getByText('Should have gone second')).toBeInTheDocument()
+
+    fireEvent.click(within(log).getByRole('button', { name: 'Edit note' }))
+    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Fine to go first' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+    expect(within(log).queryByText('Should have gone second')).toBeNull()
+    expect(within(log).getByText('Fine to go first')).toBeInTheDocument()
+
+    fireEvent.click(within(log).getByRole('button', { name: 'Delete note' }))
+    expect(within(log).queryByText('Fine to go first')).toBeNull()
+    expect(document.querySelectorAll('.tl-mark.note')).toHaveLength(0)
+    expect(within(log).queryByRole('img', { name: 'Has a note' })).toBeNull()
+  })
+
+  it('takes no more than the limit and shows the count near it', async () => {
+    renderReplay()
+    await openSample(/PTCG Live game/)
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.click(screen.getByRole('button', { name: 'Next action' }))
+    openLog()
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }))
+    const box = screen.getByLabelText('Note')
+    expect(box).toHaveAttribute('maxlength', '500')
+    expect(screen.queryByText(/\/500/)).toBeNull()
+    fireEvent.change(box, { target: { value: 'x'.repeat(460) } })
+    expect(screen.getByText('460/500')).toBeInTheDocument()
+  })
+
+  it('survives Copy Study then paste, and a reload', async () => {
+    const copied = stubClipboard()
+    await addNote('Keep this')
+    closeLog()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    const code = copied.text
+
+    // A reload keeps it.
+    cleanup()
+    renderReplay()
+    await screen.findByRole('slider', { name: 'Action' })
+    openLog()
+    expect(screen.getByText('Keep this')).toBeInTheDocument()
+    closeLog()
+
+    // Start over asks first now, with the wording, and Cancel keeps the Study.
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    const dialog = screen.getByRole('dialog', { name: 'Start over' })
+    expect(
+      within(dialog).getByText('This closes the Study. Copy it first to keep it.'),
+    ).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Start over' })).getByRole('button', {
+        name: 'Start over',
+      }),
+    )
+
+    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
+    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    await screen.findByRole('slider', { name: 'Action' })
+    openLog()
+    expect(screen.getByText('Keep this')).toBeInTheDocument()
+  })
+
+  it('offers no Add note on a branch', async () => {
+    renderReplay()
+    await openSample(/Solver turn 1/)
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+    const log = screen.getByRole('dialog', { name: 'Log' })
+    fireEvent.click(within(log).getByRole('button', { name: /Lillie/ }))
+    // Every entry after the branch point is off the main line; none can take a note.
+    const entries = Array.from(log.querySelectorAll('.log-entry'))
+    const onBranch = entries.filter((e) => e.closest('li')?.querySelector('.log-branch'))
+    expect(onBranch.length).toBeGreaterThan(0)
+    for (const e of onBranch) expect(within(e as HTMLElement).queryByText('Add note')).toBeNull()
   })
 })

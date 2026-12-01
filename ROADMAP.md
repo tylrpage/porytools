@@ -371,7 +371,13 @@ listed.
   **Paste a Study** replaces Game record; toolbar **Copy Study** and **Start over** (a
   finished import copies a Study too); Start over asks only when `studyHasWork`, so an import
   in progress closes at once
-- ☐ [03 Notes on main-line nodes](docs/tickets/m6/03-notes.md) · blocked by 02
+- ☑ [03 Notes on main-line nodes](docs/tickets/m6/03-notes.md) · blocked by 02. Done
+  (2026-11-30): `Study.notes` (`StudyNote`: record node and text, 500 characters, read back
+  well-formed and cut to the limit; still version 1, a code with no notes opens as before);
+  `NoteBox.tsx` (editor with the count from 450, text with Edit and Delete); the log's
+  chevron holds **Add note** on main-line entries only (`Log`'s `noteBook`), the note shows
+  under the entry with a labelled note icon, the timeline has a note marker; a finished
+  import keeps its notes on the session; `studyHasWork` counts notes, so Start over asks first
 - ☐ [04 New from a decklist: the node 0 board](docs/tickets/m6/04-new-from-a-decklist.md) · blocked by 02
 - ☐ [05 First odds: "In hand" goals by the end of this turn](docs/tickets/m6/05-first-odds-in-hand.md) · blocked by none
 - ☐ [06 The Analysis tab](docs/tickets/m6/06-analysis-tab.md) · blocked by 02, 05

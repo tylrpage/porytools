@@ -54,7 +54,7 @@ import {
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
-import { encodeStudy, studyHasWork, type Study } from '../replay/study.ts'
+import { encodeStudy, studyHasWork, type Study, type StudyNote } from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.ts'
 import { Player, Text } from '../replay/Text.tsx'
@@ -120,20 +120,21 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
     saveSession(s)
   }, [])
   // Asks first only when closing loses work (goals or notes); an import in progress has none.
-  const startOver = () =>
-    session?.kind === 'study' && studyHasWork(session.study)
-      ? setConfirming(true)
-      : setSession(null)
+  const hasWork =
+    session?.kind === 'study'
+      ? studyHasWork(session.study)
+      : session?.kind === 'import' && (session.notes ?? []).length > 0
+  const startOver = () => (hasWork ? setConfirming(true) : setSession(null))
 
   let body: ReactNode
   if (!session) body = <ImportStart db={db} solver={solver} onOpen={setSession} />
   else if (session.kind === 'study')
     body = (
       <StudySession
-        key={encodeStudy(session.study)}
         db={db}
         solver={solver}
         study={session.study}
+        onChange={(study) => setSession({ kind: 'study', study })}
         onStartOver={startOver}
       />
     )
@@ -181,11 +182,13 @@ function StudySession({
   db,
   solver,
   study,
+  onChange,
   onStartOver,
 }: {
   db: CardDb
   solver: Solver
   study: Study
+  onChange(study: Study): void
   onStartOver(): void
 }) {
   const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
@@ -210,7 +213,15 @@ function StudySession({
       {parsed.errors.length > 0 && <Problems errors={parsed.errors} />}
     </>
   )
-  return <Viewer db={db} solver={solver} record={study.record} tools={tools} />
+  return (
+    <Viewer
+      db={db}
+      solver={solver}
+      record={study.record}
+      tools={tools}
+      studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
+    />
+  )
 }
 
 type ImportState = Extract<Session, { kind: 'import' }>
@@ -618,7 +629,10 @@ function ImportSteps({
       : lastBefore('questions')
   const tools = (
     <>
-      <CopyButton label="Copy Study" text={() => encodeStudy({ record: result.record })} />
+      <CopyButton
+        label="Copy Study"
+        text={() => encodeStudy({ record: result.record, notes: session.notes ?? [] })}
+      />
       {change && (
         <button type="button" onClick={() => go(change)}>
           Change answers
@@ -651,6 +665,10 @@ function ImportSteps({
         record={result.record}
         tools={tools}
         notes={notes}
+        studyNotes={{
+          notes: session.notes ?? [],
+          onChange: (n) => onChange({ ...session, notes: n }),
+        }}
       />
       {report}
     </>
@@ -765,6 +783,7 @@ function Viewer({
   stopAt,
   openAtEnd,
   notes,
+  studyNotes,
   panel,
 }: {
   db: CardDb
@@ -781,6 +800,8 @@ function Viewer({
   openAtEnd?: boolean
   /** Shown above the board. */
   notes?: ReactNode
+  /** The Study's notes (Study.notes), written in the log; none without this. */
+  studyNotes?: { notes: StudyNote[]; onChange(notes: StudyNote[]): void }
   /** A question answered off the board (the prints and prize questions): it takes the
    *  board's place, and the banner switches between the two. `highlight` is what the board
    *  outlines at the question: the copies of these prints the action in question moves, or
@@ -833,6 +854,15 @@ function Viewer({
     }
   }, [shown, owners, line, solver])
 
+  // Notes sit on the record's main line only.
+  const mainLine = useMemo(() => new Set(lineThrough(record)), [record])
+  const noteMarks = useMemo(
+    () =>
+      new Map(
+        (studyNotes?.notes ?? []).filter((n) => mainLine.has(n.node)).map((n) => [n.node, n.text]),
+      ),
+    [studyNotes?.notes, mainLine],
+  )
   const steps = useMemo(() => buildSteps(db, shown, line, states), [db, shown, line, states])
   const spans = useMemo(() => turnSpans(steps), [steps])
 
@@ -1043,7 +1073,12 @@ function Viewer({
   const result =
     state.result && (state.result.winner === null ? 'Tie' : `${name(state.result.winner)} won`)
 
-  const log = <Log steps={steps} at={at} onJump={setPos} onBranch={goToNode} />
+  const noteBook = studyNotes && {
+    notes: studyNotes.notes,
+    mainLine,
+    onChange: studyNotes.onChange,
+  }
+  const log = <Log steps={steps} at={at} onJump={setPos} onBranch={goToNode} noteBook={noteBook} />
 
   return (
     <ViewerContext.Provider value={ctx}>
@@ -1069,6 +1104,7 @@ function Viewer({
               label={positionText}
               onSeek={setPos}
               onKey={onKey}
+              notes={noteMarks}
             />
             <div className="replay-buttons">
               <ScrubButton
@@ -1140,6 +1176,7 @@ function Viewer({
               setLogOpen(false)
             }}
             onBranch={goToNode}
+            noteBook={noteBook}
           />
         </Dialog>
       )}
