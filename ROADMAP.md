@@ -477,7 +477,43 @@ listed.
     scan the whole history). Turn 4 is still out of reach: Lillie's Determination's 8-card
     draw has hundreds of thousands of outcomes, each searched to the end of the turn; that is
     ticket 11's (early exit, dominance), and maybe cards that act alike as one class
-- ☐ [11 Search speed-ups II: hints order the search, dominance pruning, early exit](docs/tickets/m6/11-search-speed-ups-2.md) · blocked by 10
+- ☑ [11 Search speed-ups II: hints order the search, dominance pruning, early exit](docs/tickets/m6/11-search-speed-ups-2.md)
+  · blocked by 10. Done (2026-12-01): first the engine fix above (its own commit). Four more
+  `SpeedUps`, each exact with its reason in the code (`docs/solver.md`, "Speed-ups II"):
+  **alike cards** (`solver/key.rs`: blank Items, blank Supporters, and in the horizon's turn
+  every Supporter once one is played, as one class each in keys, commands, picks and a
+  chance's outcomes; only from your first deck search, since what you knew of your deck
+  before it is kept per print), **early exit** (`solver/reach.rs`: in the horizon's turn, an
+  In hand part with too few copies left or no card left that can bring one to the hand is
+  impossible; other parts answer "possible"), **dominance pruning** (for a hand-only goal,
+  with nothing left that shuffles the hand in: a command that only moves an unnamed card out
+  of the hand with no effect is skipped), **hints** (commands that may bring cards to the
+  hand first; order only). Tests: every oracle with all on and each alone; a small deck with
+  Lillie's Determination, blank Items and Supporters (odds strictly between 0 and 1) and a
+  Next turn case where a Supporter played this turn is live again next turn, plain vs all,
+  all without hints, and each alone; the real-node test now includes nodes before your
+  first deck search
+  - Timing beside 10's (release, one core, same machine, mlucario-ceruledge, "Solrock,
+    Riolu" unless named):
+
+    | Node | 10's speed-ups | 11's speed-ups |
+    |---|---|---|
+    | Turn 16 (node 137), This turn | 0.04 s, 890 positions | **0.015 s**, 327 positions (plain: 0.12 s, 8,546) |
+    | Turn 16 (node 137), Next turn | — | not finished in 5 min (> 2M positions, 17k/s) |
+    | Turn 8 (node 89), "Mega Lucario ex" or the default | 3.8 s, 100,635 positions | **0.4 ms**, 1 position: no card left can bring one to the hand (odds 0) |
+    | Turn 4 (node 44) | not finished in 5 min | not finished in 5 min (31k positions/s) |
+
+    How far turn 4 is: its search reaches Lillie's Determination's 8-card draw from an empty
+    hand, 386,488 outcomes, 69,028 with alike cards; each outcome takes about 740 positions
+    to search to the end of the turn (Ultra Ball's discard pairs and Poké Pad's and Ultra
+    Ball's picks dominate: about one choice per 4 positions), so about 50M positions (≈ 27
+    min) per Lillie's draw, and the turn reaches that draw from many lines (Ultra Ball's
+    discards and picks, Meowth ex before or after). It needs about 100× more: what to discard
+    or which non-goal Pokémon to take merged by what the goal can still use (a provable
+    "inert card" class), bounds that end a position's search below 1 (only 0 and 1 cut now),
+    a transposition table at chance nodes (lines reaching the same Lillie's draw), and a key
+    that doesn't rescan the history (about 10 µs a position). Else the sampled fallback in
+    `docs/solver.md`
 - ☑ [12 Goal part: In play / Active / Bench, Stadium in play, custom groups](docs/tickets/m6/12-goal-in-play.md) · blocked by 07.
   Done (2026-11-30): `Goal::InPlay { cards, at_least, place }` (`Place`: in play, Active,
   Bench) counts the top cards of your Pokémon there and, in play, the Stadium (whoever played

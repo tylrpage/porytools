@@ -349,6 +349,19 @@ fn each_speed_up_alone_gives_the_plain_searchs_odds() {
             transpositions: true,
             ..none
         },
+        SpeedUps {
+            alike_cards: true,
+            ..none
+        },
+        SpeedUps {
+            early_exit: true,
+            ..none
+        },
+        SpeedUps {
+            dominance: true,
+            ..none
+        },
+        SpeedUps { hints: true, ..none },
     ];
     for (goal, _) in tiny_goals() {
         let plain = solved(record, record.main_line_end(), &goal, none);
@@ -509,4 +522,142 @@ fn a_group_of_prints_counts_together() {
     };
     let solved = odds_at(record, Some(record.nodes.len() - 2), &goal);
     assert!(close(solved, 6.0 / 52.0), "{solved}");
+}
+
+// A small deck with Lillie's Determination and Trainers that have no card file (M6 11): the
+// speed-ups of ticket 11 (alike cards, early exit, hints) against the plain search, which
+// is the reference.
+const LILLIES_DETERMINATION: &str = "MEG-119"; // Supporter: shuffle your hand in, draw 6 (8 with 6 prizes)
+const JUDGE: &str = "POR-76"; // Supporter with no card file
+const BOSSS_ORDERS: &str = "MEG-114"; // Supporter: needs an opponent's Benched Pokémon
+const FIGHTING_GONG: &str = "MEG-116"; // Item with no card file
+
+const TRAINER_DECK: [(&str, u32); 8] = [
+    (RIOLU, 2),
+    (MAKUHITA, 2),
+    (FIGHTING, 2),
+    (LILLIES_DETERMINATION, 2),
+    (JUDGE, 2),
+    (BOSSS_ORDERS, 1),
+    (FIGHTING_GONG, 2),
+    (POKE_PAD, 2),
+];
+
+/// Riolu Active; in hand Lillie's Determination, Judge, Fighting Gong, Boss's Orders,
+/// Fighting, Makuhita.
+const TRAINER_HAND: [&str; 7] = [
+    RIOLU,
+    LILLIES_DETERMINATION,
+    JUDGE,
+    FIGHTING_GONG,
+    BOSSS_ORDERS,
+    FIGHTING,
+    MAKUHITA,
+];
+
+const TRAINER_PRIZES: [&str; 6] = [RIOLU, JUDGE, FIGHTING_GONG, POKE_PAD, MAKUHITA, FIGHTING];
+
+fn trainer_goals() -> Vec<Goal> {
+    vec![
+        in_hand(POKE_PAD, 1),
+        in_hand(MAKUHITA, 2),
+        in_hand(RIOLU, 1),
+        Goal::And {
+            parts: vec![in_hand(RIOLU, 1), in_hand(POKE_PAD, 1)],
+        },
+        Goal::Or {
+            parts: vec![in_hand(JUDGE, 2), in_hand(POKE_PAD, 1)],
+        },
+    ]
+}
+
+#[test]
+fn with_supporters_and_blank_trainers_the_speed_ups_give_the_plain_searchs_odds() {
+    // Going second, so Lillie's Determination can be played; you drew Lillie's Determination.
+    let deck: Contents = TRAINER_DECK.iter().map(|(p, n)| (p.to_string(), *n)).collect();
+    let s = your_turn_1_going_second(deck, &TRAINER_HAND, 0, &TRAINER_PRIZES, LILLIES_DETERMINATION);
+    let record = s.record();
+    let node = record.main_line_end();
+    let none = SpeedUps::NONE;
+    let all = SpeedUps::ALL;
+    let settings = [
+        all,
+        SpeedUps { hints: false, ..all },
+        SpeedUps {
+            alike_cards: true,
+            ..none
+        },
+        SpeedUps {
+            early_exit: true,
+            ..none
+        },
+        SpeedUps {
+            dominance: true,
+            ..none
+        },
+        SpeedUps { hints: true, ..none },
+    ];
+    let mut between = 0;
+    for goal in trainer_goals() {
+        let plain = solved(record, node, &goal, none);
+        between += (plain > 0.0 && plain < 1.0) as usize;
+        for speed_ups in settings {
+            let fast = solved(record, node, &goal, speed_ups);
+            assert!(
+                close(fast, plain),
+                "{goal:?} with {speed_ups:?}: {fast} vs {plain}"
+            );
+        }
+    }
+    assert!(between >= 3, "{between} goals strictly between 0 and 1");
+}
+
+#[test]
+fn by_your_next_turn_supporters_played_this_turn_dont_make_them_alike_next_turn() {
+    // Judge (no card file) played this turn leaves Lillie's Determination unplayable until
+    // the turn ends, but next turn it draws again: this turn's Prizes chance must keep it
+    // apart from Judge. And before your first deck search, drawing Judge or Lillie's
+    // Determination changes what you know of your deck differently, so they stay apart then
+    // too.
+    let deck: Contents = [
+        (RIOLU, 2),
+        (MAKUHITA, 3),
+        (FIGHTING, 7),
+        (JUDGE, 2),
+        (LILLIES_DETERMINATION, 2),
+        (POKE_PAD, 1),
+    ]
+    .iter()
+    .map(|(p, n)| (p.to_string(), *n))
+    .collect();
+    let hand = [RIOLU, JUDGE, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let prizes = [RIOLU, MAKUHITA, MAKUHITA, MAKUHITA, JUDGE, LILLIES_DETERMINATION];
+    let s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    let record = s.record();
+    let node = record.main_line_end();
+    let goal = in_hand(MAKUHITA, 2);
+    let by = |speed_ups| {
+        let (answer, _) = odds_with(cards(), record, node, &goal, Horizon::NextTurn, speed_ups).unwrap();
+        number(answer)
+    };
+    let plain = by(SpeedUps::NONE);
+    assert!(plain > 0.0 && plain < 1.0, "{plain}");
+    let none = SpeedUps::NONE;
+    for speed_ups in [
+        SpeedUps::ALL,
+        SpeedUps {
+            hints: false,
+            ..SpeedUps::ALL
+        },
+        SpeedUps {
+            alike_cards: true,
+            ..none
+        },
+    ] {
+        let fast = by(speed_ups);
+        assert!(
+            close(fast, plain),
+            "{goal:?} with {speed_ups:?}: {fast} vs {plain}"
+        );
+    }
 }

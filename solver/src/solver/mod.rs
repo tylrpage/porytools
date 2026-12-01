@@ -17,16 +17,18 @@ use ts_rs::TS;
 
 use crate::card_data::{Cards, Kind};
 use crate::cards;
-use crate::engine::{Command, EngineError, Pause, Pick, Session};
+use crate::engine::{Chance, ChanceKind, Command, EngineError, Outcome, Pause, Pick, Session};
 use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
 mod key;
+mod reach;
 #[cfg(test)]
 mod tests;
 
 use key::{Key, Keys};
+use reach::Reacher;
 
 /// Cards counted together: every print of these names, and these prints.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
@@ -157,6 +159,20 @@ pub struct SpeedUps {
     pub order_pruning: bool,
     /// A position reached again by another line (a transposition) is looked up, not searched.
     pub transpositions: bool,
+    /// Alike cards (`key.rs`): Trainers that can't be told apart for the rest of the turn
+    /// (blank Items, blank Supporters, every Supporter once one is played) are one class, in
+    /// commands, picks, keys, and a chance's outcomes (searched once per set of classes).
+    pub alike_cards: bool,
+    /// Early exit (`reach.rs`): a position from which the goal can no longer be reached is
+    /// worth 0 without searching it.
+    pub early_exit: bool,
+    /// Dominance pruning (`reach.rs`): for a goal that reads only the hand, a command that only
+    /// moves a card the goal doesn't name out of the hand, with no effect of its own, can't do
+    /// better than the others, so it's skipped.
+    pub dominance: bool,
+    /// Hints: commands that may bring the goal closer are tried first (only the order: a
+    /// line reaching the goal for sure ends the search of a position sooner).
+    pub hints: bool,
 }
 
 impl SpeedUps {
@@ -164,11 +180,19 @@ impl SpeedUps {
         copies_collapse: false,
         order_pruning: false,
         transpositions: false,
+        alike_cards: false,
+        early_exit: false,
+        dominance: false,
+        hints: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
         order_pruning: true,
         transpositions: true,
+        alike_cards: true,
+        early_exit: true,
+        dominance: true,
+        hints: true,
     };
 }
 
@@ -253,17 +277,27 @@ pub fn odds_within(
         passive,
     )?;
     let turn = s.state().turn;
+    let last_turn = match horizon {
+        Horizon::ThisTurn => turn,
+        Horizon::NextTurn => turn + 2,
+    };
     let search = Search {
         cards,
         goal,
         player,
-        last_turn: match horizon {
-            Horizon::ThisTurn => turn,
-            Horizon::NextTurn => turn + 2,
-        },
+        last_turn,
         speed_ups,
         max_positions,
-        keys: Keys::new(cards),
+        keys: if speed_ups.alike_cards {
+            Keys::alike(cards, goal, player, last_turn)
+        } else {
+            Keys::new(cards)
+        },
+        reacher: Reacher::new(
+            cards,
+            player,
+            s.record().start.players[player as usize].deck.contents.clone(),
+        ),
         table: RefCell::new(HashMap::new()),
         positions: Cell::new(0),
         lookups: Cell::new(0),
@@ -289,6 +323,7 @@ struct Search<'a> {
     speed_ups: SpeedUps,
     max_positions: u64,
     keys: Keys<'a>,
+    reacher: Reacher<'a>,
     /// The transposition table: the odds from each position of the player's commands
     /// searched with nothing pruned by order.
     table: RefCell<HashMap<Key, f64>>,
@@ -400,6 +435,16 @@ impl Search<'_> {
         }
         match s.pause() {
             Pause::Commands(player) if *player == self.player => {
+                // Only in the horizon's turn: before it, what holds now may not hold at its
+                // end, and the next turn's draw brings a card.
+                if self.speed_ups.early_exit && s.state().turn == self.last_turn {
+                    if self.holds(s) {
+                        return Ok(1.0);
+                    }
+                    if !self.reacher.possible(self.goal, s.state()) {
+                        return Ok(0.0);
+                    }
+                }
                 let key = if self.speed_ups.transpositions {
                     let key = self.keys.position(s, self.player);
                     if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
@@ -452,7 +497,8 @@ impl Search<'_> {
             Pause::Choice(_) => Err(SolveError::OpponentsChoice),
             Pause::Chance(chance) => {
                 let mut sum = 0.0;
-                for (outcome, p) in chance.outcomes() {
+                let outcomes = self.outcomes(s, chance);
+                for (outcome, p) in outcomes {
                     let mut next = s.clone();
                     next.call(outcome).expect("a possible outcome");
                     sum += p * self.value(&next, &[])?;
@@ -461,6 +507,46 @@ impl Search<'_> {
             }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
         }
+    }
+
+    /// A chance's outcomes, each with its chance. With alike cards, a draw or a Prizes chance
+    /// of the player's has one outcome per set of classes, with the sum of their chances: the
+    /// positions they lead to differ only by which alike cards are where, so they're worth the
+    /// same (`key.rs`, "Alike cards").
+    fn outcomes(&self, s: &Session, chance: &Chance) -> Vec<(Outcome, f64)> {
+        let all = chance.outcomes();
+        let mine = match chance.kind {
+            ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player == self.player,
+            ChanceKind::CoinFlip => false,
+        };
+        if !self.speed_ups.alike_cards || !mine {
+            return all;
+        }
+        let mode = self.keys.mode(s.state());
+        if mode == key::Mode::Off {
+            return all;
+        }
+        let mut groups: HashMap<Vec<u32>, usize> = HashMap::new();
+        let mut out: Vec<(Outcome, f64)> = Vec::new();
+        for (outcome, p) in all {
+            let Outcome::Cards(prints) = &outcome else {
+                out.push((outcome, p));
+                continue;
+            };
+            let mut classes: Vec<u32> = prints
+                .iter()
+                .map(|print| self.keys.print_class(print, mode))
+                .collect();
+            classes.sort_unstable();
+            match groups.get(&classes) {
+                Some(&i) => out[i].1 += p,
+                None => {
+                    groups.insert(classes, out.len());
+                    out.push((outcome, p));
+                }
+            }
+        }
+        out
     }
 
     /// In the horizon's turn, the best of checking the goal now (attacking or ending the turn
@@ -485,13 +571,21 @@ impl Search<'_> {
         // Commands tried here that were one action leaving the player at their next command:
         // the ones order pruning may put to sleep.
         let mut plain: Vec<Command> = Vec::new();
-        for (command, verdict) in s.legal_commands() {
+        let mut legal = s.legal_commands();
+        if self.speed_ups.hints {
+            // Only the order commands are tried in: the best of them is the same.
+            legal.sort_by_key(|(command, _)| std::cmp::Reverse(self.reacher.hint(state, command)));
+        }
+        for (command, verdict) in legal {
             let checked_instead =
                 matches!(command, Command::Attack { .. }) || (last && command == Command::EndTurn);
             if verdict.is_err() || checked_instead {
                 continue;
             }
             if !tried.insert(class(&command)) {
+                continue;
+            }
+            if self.speed_ups.dominance && last && self.reacher.dominated(self.goal, state, &command) {
                 continue;
             }
             let mut next = s.clone();

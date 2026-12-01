@@ -122,6 +122,26 @@ gives up with `TooBig`.
   may answer any position with that key (it is between the pruned and the true value, so the
   answer stays exact).
 
+Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver/reach.rs`):
+- **Alike cards**: from the player's first deck search on, Items and Supporters with no card
+  file are one class each, and in the horizon's turn, once a Supporter is played, every
+  Supporter is one class (none can be played, nothing reads their names), unless the goal
+  names them: in keys, commands, picks, and a draw's or Prizes chance's outcomes (searched
+  once per set of classes). Not before the first deck search: what the player knows of their
+  deck is kept per print then, so drawing one card or another changes it differently.
+- **Early exit**: in the horizon's turn, a position from which a part of the goal can no
+  longer hold is worth 0 without searching. In hand: too few copies left outside the
+  prizes, or no card the player can still use that draws, searches a card of the group into
+  the hand, or brings Pokémon into play from the deck. Other parts answer "possible" until
+  they get a check of their own.
+- **Dominance pruning**: in the horizon's turn, for a goal that reads only the hand, while
+  no card the player may still use can shuffle the hand into the deck, a command that only
+  moves a card the goal doesn't name out of the hand with no effect of its own (a blank Item
+  or Tool, a Basic or evolution without an Ability, an Energy) is skipped: leaving it out of
+  any line ends with the same goal check.
+- **Hints**: commands whose card can bring cards to the hand are tried first. Only the
+  order: turning them off changes the time, never the odds.
+
 ## The line tree
 
 The answer from a node is a **line tree**: the best command at each of the player's

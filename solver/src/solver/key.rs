@@ -10,11 +10,24 @@
 //! first deck search, what they knew of their deck (draws and searches are chances from it).
 //! The history before the node the search starts from is the same for every position of the
 //! search, so its other facts are left out.
+//!
+//! **Alike cards** (M6 11, `Keys::alike`): some of the turn player's Trainers can't be told
+//! apart for the rest of the turn, so they share one class wherever they are (hand, discard
+//! pile, deck, prizes): Items with no card file (blank: playing one only moves it to the
+//! discard pile), Supporters with no card file, and, once the player has played their
+//! Supporter in the horizon's turn, every Supporter (none can be played any more). Never a card the
+//! goal may name. Why that's exact: the engine reads a Trainer that isn't a Tool or Stadium
+//! only through whether it can be played and what its script does, its kind (Item,
+//! Supporter), and search filters, which read only kinds and Pokémon properties (`Filter`);
+//! never its name. So two positions that differ only by which cards of a class are where
+//! play out alike: the same commands up to those cards, the same chances once copies are
+//! counted by class (a draw takes each copy alike), and the same goal checks. The classes
+//! only merge further during the turn (a Supporter played stays played).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use crate::card_data::Cards;
+use crate::card_data::{Cards, Kind};
 use crate::engine::{Command, Pick, Session};
 use crate::game::action::ConditionKind;
 use crate::game::queries::{
@@ -24,12 +37,39 @@ use crate::game::queries::{
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Id, Player, State};
 
+use super::Goal;
+
 /// A position's key, or a card's or command's class: plain numbers, prints interned.
 pub(super) type Key = Vec<u32>;
 
 const NONE: u32 = u32::MAX;
 const UNKNOWN: u32 = u32::MAX - 1;
 const END: u32 = u32::MAX - 2;
+/// Alike cards' classes.
+const BLANK_ITEMS: u32 = u32::MAX - 3;
+const BLANK_SUPPORTERS: u32 = u32::MAX - 4;
+const SUPPORTERS: u32 = u32::MAX - 5;
+
+/// Which of the turn player's cards are alike now.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Mode {
+    Off,
+    /// Blank Items and blank Supporters; with `supporters`, every Supporter.
+    On {
+        supporters: bool,
+    },
+}
+
+/// What a print can be alike with.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Alike {
+    /// Only its own copies.
+    Itself,
+    BlankItem,
+    BlankSupporter,
+    /// A Supporter with a card file: alike with every Supporter once one has been played.
+    Supporter,
+}
 
 /// Where a card is, for its class.
 #[derive(Clone, Copy)]
@@ -45,6 +85,13 @@ enum Place {
 pub(super) struct Keys<'a> {
     cards: &'a Cards,
     prints: RefCell<HashMap<String, u32>>,
+    /// Alike cards: the goal and the turn player, when their classes merge.
+    alike: Option<(&'a Goal, Player)>,
+    /// What each interned print can be alike with.
+    kinds: RefCell<HashMap<u32, Alike>>,
+    /// The horizon's turn: only in it are all Supporters alike once one is played (in a
+    /// turn before it, the next turn plays them again).
+    last_turn: u32,
 }
 
 /// One Pokémon in play, described by print and by what the rules read about it.
@@ -58,6 +105,8 @@ struct Described {
 pub(super) struct Table {
     /// Per player: Active, then the Bench (sorted by description).
     pokemon: [Vec<(Place, Described)>; 2],
+    /// The turn player's alike cards now (`Keys::mode`).
+    mode: Mode,
 }
 
 impl<'a> Keys<'a> {
@@ -65,7 +114,123 @@ impl<'a> Keys<'a> {
         Keys {
             cards,
             prints: RefCell::new(HashMap::new()),
+            alike: None,
+            kinds: RefCell::new(HashMap::new()),
+            last_turn: 0,
         }
+    }
+
+    /// As `new`, with `player`'s alike cards (for this goal) as one class each.
+    pub(super) fn alike(cards: &'a Cards, goal: &'a Goal, player: Player, last_turn: u32) -> Keys<'a> {
+        Keys {
+            alike: Some((goal, player)),
+            last_turn,
+            ..Keys::new(cards)
+        }
+    }
+
+    /// Which of the turn player's cards are alike now. None before their first deck search:
+    /// then what they knew of their deck is kept per print (a card seen going into the deck
+    /// is known to be there until a card of that print leaves it), and drawing one alike card
+    /// or another changes it differently.
+    pub(super) fn mode(&self, state: &State) -> Mode {
+        let Some((_, player)) = self.alike else {
+            return Mode::Off;
+        };
+        if !has_seen_deck(state, player, state.turn) {
+            return Mode::Off;
+        }
+        Mode::On {
+            supporters: self.supporters_dead(state, player),
+        }
+    }
+
+    /// Whether the turn player's Supporters are all alike now: in the horizon's turn, they've
+    /// played their Supporter, or are playing it (it's pending while its effect runs).
+    fn supporters_dead(&self, state: &State, player: Player) -> bool {
+        if state.turn != self.last_turn {
+            return false;
+        }
+        let playing = state.players[player as usize].pending.iter().any(|&id| {
+            state
+                .print_of(id)
+                .and_then(|print| self.cards.of_print(print))
+                .is_some_and(|card| card.is_supporter())
+        });
+        playing || supporter_played_this_turn(state, self.cards, player)
+    }
+
+    /// The class of an interned print of the turn player's: its alike class, or itself.
+    fn class(&self, print: u32, mode: Mode) -> u32 {
+        let Some((goal, _)) = self.alike else {
+            return print;
+        };
+        let Mode::On { supporters: dead } = mode else {
+            return print;
+        };
+        if print >= SUPPORTERS {
+            return print;
+        }
+        let kind = *self.kinds.borrow_mut().entry(print).or_insert_with(|| {
+            let prints = self.prints.borrow();
+            let Some((name, _)) = prints.iter().find(|(_, t)| **t == print) else {
+                return Alike::Itself;
+            };
+            let Some(card) = self.cards.of_print(name) else {
+                return Alike::Itself;
+            };
+            if card.kind != Kind::Trainer || goal.may_tell_apart(name, card) {
+                return Alike::Itself;
+            }
+            let blank = crate::cards::of(&card.id).is_none();
+            match (card.trainer.as_deref(), blank) {
+                (Some("Item"), true) => Alike::BlankItem,
+                (Some("Supporter"), true) => Alike::BlankSupporter,
+                (Some("Supporter"), false) => Alike::Supporter,
+                _ => Alike::Itself,
+            }
+        });
+        match (kind, dead) {
+            (Alike::BlankItem, _) => BLANK_ITEMS,
+            (Alike::BlankSupporter | Alike::Supporter, true) => SUPPORTERS,
+            (Alike::BlankSupporter, false) => BLANK_SUPPORTERS,
+            _ => print,
+        }
+    }
+
+    /// A print's class as one of the turn player's cards, in the `mode` from `Keys::mode`.
+    pub(super) fn print_class(&self, print: &str, mode: Mode) -> u32 {
+        self.class(self.named(print), mode)
+    }
+
+    /// A pile of the player's, by class, sorted: alike cards by class when `mine`.
+    fn pile(&self, state: &State, ids: &[Id], mine: bool, mode: Mode) -> Key {
+        let mut out: Key = ids
+            .iter()
+            .map(|&id| {
+                let print = self.print(state, id);
+                if mine { self.class(print, mode) } else { print }
+            })
+            .collect();
+        out.sort_unstable();
+        out
+    }
+
+    /// Deck contents (`[print, count]`) by class, sorted, counts of a class added up.
+    fn contents(&self, list: &[(String, u32)], mine: bool, mode: Mode) -> Vec<(u32, u32)> {
+        let mut pool: Vec<(u32, u32)> = Vec::new();
+        for (print, n) in list.iter().filter(|(_, n)| *n > 0) {
+            let mut c = self.named(print);
+            if mine {
+                c = self.class(c, mode);
+            }
+            match pool.iter_mut().find(|(p, _)| *p == c) {
+                Some(entry) => entry.1 += n,
+                None => pool.push((c, *n)),
+            }
+        }
+        pool.sort_unstable();
+        pool
     }
 
     fn print(&self, state: &State, id: Id) -> u32 {
@@ -135,6 +300,7 @@ impl<'a> Keys<'a> {
         };
         Table {
             pokemon: [side(0), side(1)],
+            mode: self.mode(state),
         }
     }
 
@@ -162,31 +328,32 @@ impl<'a> Keys<'a> {
         uses.sort_unstable();
         key.extend(uses.into_iter().flat_map(|(p, c)| [p, c]));
         key.push(END);
+        let mode = table.mode;
         for p in 0..2u8 {
             let me = &state.players[p as usize];
-            key.extend(me.deck.top.iter().map(|&id| self.print(state, id)));
+            let mine = self.alike.is_some_and(|(_, player)| player == p);
+            let class = |id: Id| {
+                let print = self.print(state, id);
+                if mine { self.class(print, mode) } else { print }
+            };
+            key.extend(me.deck.top.iter().map(|&id| class(id)));
             key.push(END);
-            key.extend(me.deck.bottom.iter().map(|&id| self.print(state, id)));
+            key.extend(me.deck.bottom.iter().map(|&id| class(id)));
             key.push(END);
             key.push(me.deck.count);
             match &me.deck.contents {
                 None => key.push(NONE),
                 Some(contents) => {
-                    let mut pool: Vec<(u32, u32)> = contents
-                        .iter()
-                        .filter(|(_, n)| *n > 0)
-                        .map(|(print, n)| (self.named(print), *n))
-                        .collect();
-                    pool.sort_unstable();
+                    let pool = self.contents(contents, mine, mode);
                     key.extend(pool.into_iter().flat_map(|(c, n)| [c, n]));
                 }
             }
             key.push(END);
             for pile in [&me.hand, &me.discard, &me.prizes, &me.lost_zone] {
-                key.extend(self.prints_sorted(state, pile));
+                key.extend(self.pile(state, pile, mine, mode));
                 key.push(END);
             }
-            key.extend(me.pending.iter().map(|&id| self.print(state, id)));
+            key.extend(me.pending.iter().map(|&id| class(id)));
             key.push(END);
             key.extend([
                 me.mulligans,
@@ -208,10 +375,9 @@ impl<'a> Keys<'a> {
             let node = state.history.last().map(|step| step.node);
             let known = game::knowledge(s.record(), node, player).ok()?;
             if let Some(own) = &known.players[player as usize].own_deck {
+                let mine = self.alike.is_some();
                 for list in [&own.known_in_deck, &own.not_seen_yet] {
-                    let mut pool: Vec<(u32, u32)> =
-                        list.iter().map(|(print, n)| (self.named(print), *n)).collect();
-                    pool.sort_unstable();
+                    let pool = self.contents(list, mine, mode);
                     key.extend(pool.into_iter().flat_map(|(c, n)| [c, n]));
                     key.push(END);
                 }
@@ -233,7 +399,14 @@ impl<'a> Keys<'a> {
             } else {
                 continue;
             };
-            return vec![place as u32, p as u32, self.print(state, id)];
+            let print = self.print(state, id);
+            let mine = self.alike.is_some_and(|(_, player)| player as usize == p);
+            let class = if mine {
+                self.class(print, table.mode)
+            } else {
+                print
+            };
+            return vec![place as u32, p as u32, class];
         }
         for (p, side) in table.pokemon.iter().enumerate() {
             for (place, d) in side {
@@ -339,7 +512,7 @@ impl<'a> Keys<'a> {
                     vec![Place::Other as u32, *id]
                 }
             }
-            Pick::Print(print) => vec![1, self.named(print)],
+            Pick::Print(print) => vec![1, self.class(self.named(print), table.mode)],
             Pick::Coin(coin) => vec![2, *coin as u32],
             Pick::Player(p) => vec![3, *p as u32],
             Pick::Count(n) => vec![4, *n],
