@@ -6,8 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use super::action::{Action, Change, ChangeKind, NewCard, Note, Seen, Zone};
+use super::action::{Action, ActionKind, Change, ChangeKind, NewCard, Note, Seen, Zone};
 use super::fold::{apply_change, begin_action, face_down_now, finish_action};
+use super::queries::has_seen_deck;
 use super::record::{Id, Player, PlayerInfo, Print, Record, RecordError, StartDeck, Viewer};
 use super::state::State;
 
@@ -53,6 +54,37 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
         };
         out.nodes[i].action = Arc::new(project_action(&mut progress, i, &node.action, viewer)?);
         after.push(progress);
+    }
+    Ok(out)
+}
+
+/// A record from `player`'s view as they knew it at `node`: the nodes after it are dropped,
+/// and before their first deck search, the prizes still face down there are dealt with no
+/// identity. A Live import names the prizes taken later (and any you filled in), which you
+/// didn't know until you looked through your deck; on the record as it is, your deck's
+/// contents would follow from them.
+pub fn as_they_knew_it(record: &Record, node: Option<usize>, player: Player) -> Result<Record, RecordError> {
+    let mut out = record.clone();
+    out.nodes.truncate(node.map_or(0, |n| n + 1));
+    if record.viewpoint != Viewer::Player(player) {
+        return Ok(out);
+    }
+    let state = super::fold(&out, node)?;
+    if has_seen_deck(&state, player, state.turn) {
+        return Ok(out);
+    }
+    let face_down: BTreeSet<Id> = state.players[player as usize].prizes.iter().copied().collect();
+    for i in node.map(|n| out.path_to(n)).unwrap_or_default() {
+        if !matches!(out.nodes[i].action.kind, ActionKind::SetPrizes { player: p } if p == player) {
+            continue;
+        }
+        for change in &mut Arc::make_mut(&mut out.nodes[i].action).changes {
+            if let ChangeKind::FromDeck { cards, .. } = &mut change.kind {
+                for card in cards.iter_mut().filter(|c| face_down.contains(&c.id)) {
+                    card.card = None;
+                }
+            }
+        }
     }
     Ok(out)
 }

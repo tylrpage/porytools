@@ -12,6 +12,6 @@ pub mod state;
 pub use action::{Action, ActionKind, Change, ChangeKind, Loc, NewCard, Zone};
 pub use fold::{check, fold};
 pub use knowledge::{Knowledge, Viewpoint, knowledge, knowledge_for};
-pub use project::project;
+pub use project::{as_they_knew_it, project};
 pub use record::{Id, Player, Print, Record, RecordError, Viewer};
 pub use state::State;

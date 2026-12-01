@@ -1,6 +1,6 @@
 //! The search's speed-ups (ticket M6 10) give the plain search's odds on real mid-turn nodes
-//! of real Live games: nodes of your turns where you have a command, from your first deck
-//! search on, each with goals for cards still in your deck.
+//! of real Live games: nodes of your turns where you have a command, each with goals for
+//! cards still in your deck (or prizes, before your first deck search).
 
 use std::time::Instant;
 
@@ -13,10 +13,9 @@ mod common;
 use common::cards;
 use common::solver::{import_log, in_hand_all};
 
-/// Goals for cards in your deck at the node (each of up to 4 names, and each pair of them), if it's a node of your turn where you
-/// have a command, from your first deck search on. (Before it, a search's Prizes chance on a
-/// Live import with filled-in prizes stops the engine: its pool is Not seen yet, which counts
-/// the filled-in prizes, while the deck it settles is from the cards the record knows.)
+/// Goals for cards in your deck at the node (each of up to 4 names, and each pair of them), if
+/// it's a node of your turn where you have a command. Before your first deck search, the
+/// cards Known in your deck and then Not seen yet.
 fn goals(cards: &Cards, record: &Record, node: usize) -> Vec<Vec<String>> {
     let Ok(s) = Session::at(cards, record.clone(), Some(node), None, 1) else {
         return Vec::new();
@@ -27,16 +26,13 @@ fn goals(cards: &Cards, record: &Record, node: usize) -> Vec<Vec<String>> {
     let Ok(known) = game::knowledge(record, Some(node), 0) else {
         return Vec::new();
     };
-    let Some(own) = known.players[0]
-        .own_deck
-        .as_ref()
-        .filter(|own| own.not_seen_yet.is_empty())
-    else {
+    let Some(own) = known.players[0].own_deck.as_ref() else {
         return Vec::new();
     };
     let mut names: Vec<String> = own
         .known_in_deck
         .iter()
+        .chain(&own.not_seen_yet)
         .filter_map(|(print, _)| cards.of_print(print).map(|c| c.name.clone()))
         .collect();
     names.dedup();

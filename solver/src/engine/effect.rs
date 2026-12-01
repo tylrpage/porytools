@@ -564,9 +564,21 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if has_seen_deck(&s.state, player, s.state.turn) {
                     return look_at_deck(s, player, effect.clone(), None, unseen);
                 }
-                // Only Not seen yet can be prizes: cards known to be in the deck can't.
+                // Cards known to be in the deck can't be prizes: the unknown prizes are among
+                // the unseen cards less those. (Not seen yet also holds the prizes a Live import
+                // fills in, which the record knows and `unseen` leaves out; the solver deals
+                // them face down, `game::as_they_knew_it`.)
                 let pool = match s.own_deck_now(player)? {
-                    Some(own) if !own.not_seen_yet.is_empty() => own.not_seen_yet,
+                    Some(own) if !own.not_seen_yet.is_empty() => {
+                        let mut pool = unseen;
+                        for (print, n) in &own.known_in_deck {
+                            if let Some(entry) = pool.iter_mut().find(|(p, _)| p == print) {
+                                entry.1 = entry.1.saturating_sub(*n);
+                            }
+                        }
+                        pool.retain(|(_, n)| *n > 0);
+                        pool
+                    }
                     _ => unseen,
                 };
                 let chance = Chance {

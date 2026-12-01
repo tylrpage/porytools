@@ -240,15 +240,18 @@ pub fn odds_within(
         Horizon::ThisTurn => None,
         Horizon::NextTurn => Some(1 - player),
     };
-    let s = match record.viewpoint {
-        Viewer::Player(viewer) if viewer == player && passive.is_none() => s,
-        Viewer::Player(viewer) if viewer == player => open(record.clone(), passive)?,
+    // Searched on the record as the player knew it at the node: before their first deck
+    // search, their prizes face down, whatever the record learns of them later.
+    let seen = match record.viewpoint {
+        Viewer::Player(viewer) if viewer == player => record.clone(),
         Viewer::Player(_) => return Err(SolveError::NotYourTurn),
-        Viewer::All => open(
-            game::project(record, player).map_err(SolveError::Record)?,
-            passive,
-        )?,
+        Viewer::All => game::project(record, player).map_err(SolveError::Record)?,
     };
+    drop(s);
+    let s = open(
+        game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?,
+        passive,
+    )?;
     let turn = s.state().turn;
     let search = Search {
         cards,

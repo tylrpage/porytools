@@ -457,10 +457,14 @@ listed.
   goal pairs of two games in release within 20,000 positions, all 0 or 1 since few of these
   decks' cards have effects yet; odds strictly between come from the oracles). New:
   `odds_within(…, max_positions)` gives up with `SolveError::TooBig`
-  - Found, not fixed: before your first deck search, a search's `Prizes` chance on a Live
-    import with filled-in prizes panics in `effect.rs` (its pool is Not seen yet, which
-    counts the filled-in prizes; the deck it settles is from `unseen`, which doesn't). The
-    real-node tests start from your first deck search
+  - Found, fixed in 11 (2026-11-30): before your first deck search, a search's `Prizes`
+    chance on a Live import with filled-in prizes panicked in `effect.rs` (its pool was Not
+    seen yet, which counts the filled-in prizes; the deck it settles is from `unseen`, which
+    doesn't). Its pool is now `unseen` less Known in your deck. And the solver searches
+    `game::as_they_knew_it` (the record cut at the node, your prizes face down before your
+    first deck search): with all six filled in, the record knew your deck's contents, so
+    draws and the search had no chance at all (clairvoyance). The real-node tests now
+    include nodes before your first deck search
   - Timing beside 05's (release, one core, same machine, the mlucario-ceruledge import):
 
     | Node | 05 | Plain now | Speed-ups |
