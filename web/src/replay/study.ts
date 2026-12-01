@@ -14,12 +14,13 @@ export interface StudyNote {
   text: string
 }
 
-/** One row of a goal's builder: its part, and what the part needs. Only In hand so far; later
- *  parts (In play, Can attack, Energy attached) join this union. `key` is a card picker key. */
-export type GoalPart = { part: 'inHand'; key: string; atLeast: number }
-
-/** Whether a stored part is one this version can read whole. */
-const PART_KINDS: ReadonlySet<string> = new Set<GoalPart['part']>(['inHand'])
+/** One row of a goal's builder: its part, and what the part needs. `key` is a card picker
+ *  key; Pokémon are named (`pokemon`), never a card on the board. `energy: null` is any
+ *  Energy. */
+export type GoalPart =
+  | { part: 'inHand'; key: string; atLeast: number }
+  | { part: 'canAttack'; pokemon: string; attack: string }
+  | { part: 'energyAttached'; atLeast: number; energy: string | null; pokemon: string }
 
 /** The goal builder's horizon: This turn so far; Next turn and setup horizons join later. */
 export type GoalHorizon = 'thisTurn'
@@ -98,16 +99,25 @@ export function decodeStudy(text: string): Decoded {
 }
 
 function readPart(value: unknown): GoalPart | null {
-  const p = value as Partial<GoalPart> | null
-  if (!p || typeof p.part !== 'string' || !PART_KINDS.has(p.part)) return null
-  if (
-    p.part === 'inHand' &&
-    typeof p.key === 'string' &&
-    Number.isInteger(p.atLeast) &&
-    p.atLeast! >= 1
-  )
-    return { part: 'inHand', key: p.key, atLeast: p.atLeast! }
-  return null
+  const p = value as Record<string, unknown> | null
+  const text = (v: unknown): v is string => typeof v === 'string'
+  const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1
+  switch (p?.part) {
+    case 'inHand':
+      return text(p.key) && count(p.atLeast)
+        ? { part: 'inHand', key: p.key, atLeast: p.atLeast }
+        : null
+    case 'canAttack':
+      return text(p.pokemon) && text(p.attack)
+        ? { part: 'canAttack', pokemon: p.pokemon, attack: p.attack }
+        : null
+    case 'energyAttached':
+      return count(p.atLeast) && (p.energy === null || text(p.energy)) && text(p.pokemon)
+        ? { part: 'energyAttached', atLeast: p.atLeast, energy: p.energy, pokemon: p.pokemon }
+        : null
+    default:
+      return null
+  }
 }
 
 /** The goals of a code, numbered in order; a code written before goals has none. A goal that

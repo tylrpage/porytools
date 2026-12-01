@@ -77,7 +77,6 @@ import {
 } from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep, type TurnSpan } from '../replay/steps.ts'
-import type { Resolved } from '../components/conditions.ts'
 import { Player, Text } from '../replay/Text.tsx'
 import Timeline from '../replay/Timeline.tsx'
 import { useLatest, useWide } from '../replay/hooks.ts'
@@ -89,6 +88,7 @@ import {
   resolveStored,
   storedRows,
   storedWords,
+  type ResolvedPart,
 } from '../replay/goals.ts'
 import '../replay/replay.css'
 
@@ -1062,14 +1062,14 @@ function Viewer({
       if (spec) goals.start(g.id, spec)
     }
   })
-  const addGoal = (parts: Resolved[][]) => {
+  const addGoal = (parts: ResolvedPart[][]) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
     goalBook.onChange([
       ...allGoals,
       { id, node: nodeShown, rows: storedRows(parts), horizon: 'thisTurn' },
     ])
   }
-  const editGoal = (id: number, parts: Resolved[][]) => {
+  const editGoal = (id: number, parts: ResolvedPart[][]) => {
     goalBook.onChange(allGoals.map((g) => (g.id === id ? { ...g, rows: storedRows(parts) } : g)))
     goals.forget(id)
   }

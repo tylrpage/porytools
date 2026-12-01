@@ -523,6 +523,15 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
     }
 }
 
+/// The checks of an attack that a player's board decides, leaving out the going-first turn 1
+/// rule and whether the engine can run the attack's text.
+pub(super) fn attack_ready(s: &Session, player: Player, attack: u8) -> bool {
+    let Some(a) = active_attack(s, player, attack) else {
+        return false;
+    };
+    stopped_by_condition(s, player).is_ok() && cost_met(s, player, &a.cost)
+}
+
 /// Asleep and Paralyzed stop the Active from attacking and retreating.
 fn stopped_by_condition(s: &Session, player: Player) -> Result<(), Reason> {
     let rotation = s.state.players[player as usize]

@@ -11,6 +11,7 @@ use crate::game::{Record, project};
 
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
+mod goals;
 mod keys;
 
 const RIOLU: &str = "MEG-76"; // Basic

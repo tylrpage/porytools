@@ -115,6 +115,39 @@ describe('Study code', () => {
     expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
   })
 
+  it('carries Can attack and Energy attached rows, Pokémon by name', () => {
+    const goals: StudyGoal[] = [
+      {
+        id: 0,
+        node: 3,
+        rows: [
+          [{ part: 'canAttack', pokemon: 'Dragapult ex', attack: 'Phantom Dive' }],
+          [
+            { part: 'energyAttached', atLeast: 2, energy: 'Fire', pokemon: 'Dragapult ex' },
+            { part: 'energyAttached', atLeast: 1, energy: null, pokemon: 'Drakloak' },
+          ],
+        ],
+        horizon: 'thisTurn',
+      },
+    ]
+    const withGoals: Study = { record, notes: [], goals }
+    expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
+  })
+
+  it('refuses Can attack and Energy attached rows that are missing what they need', () => {
+    const bad = [
+      { part: 'canAttack', pokemon: 'Dragapult ex' },
+      { part: 'canAttack', pokemon: 3, attack: 'Phantom Dive' },
+      { part: 'energyAttached', atLeast: 0, energy: null, pokemon: 'Dreepy' },
+      { part: 'energyAttached', atLeast: 1, energy: 7, pokemon: 'Dreepy' },
+      { part: 'energyAttached', atLeast: 1, energy: 'Fire' },
+    ]
+    for (const part of bad)
+      expect(
+        decodeStudy(codeOf({ goals: [{ node: 1, rows: [[part]], horizon: 'thisTurn' }] })),
+      ).toEqual({ error: expect.stringMatching(/goals/) })
+  })
+
   it('numbers the goals it reads, and never saves those numbers', () => {
     const code = encodeStudy({ record, notes: [], goals: [goal(5, 1), goal(9, 2)] })
     const decoded = decodeStudy(code)
@@ -125,7 +158,7 @@ describe('Study code', () => {
   })
 
   it('refuses a Study whose goals it cannot read whole, rather than half-reading them', () => {
-    const unknownPart = { node: 1, rows: [[{ part: 'canAttack', name: 'X' }]], horizon: 'thisTurn' }
+    const unknownPart = { node: 1, rows: [[{ part: 'knockOut', name: 'X' }]], horizon: 'thisTurn' }
     const unknownHorizon = { ...goal(0, 1), horizon: 'nextTurn' }
     const noRows = { node: 1, horizon: 'thisTurn' }
     for (const bad of [unknownPart, unknownHorizon, noRows])

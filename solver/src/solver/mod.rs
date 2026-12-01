@@ -4,8 +4,10 @@
 //! each chance step the average over its outcomes (a draw as one outcome per set of prints).
 //! Exact, not sampled.
 //!
-//! So far: In hand goals by the end of this turn (M6 05), with the speed-ups of M6 10:
-//! copies collapsed, order pruning and a transposition table (`SpeedUps`).
+//! So far: In hand goals by the end of this turn (M6 05), Can attack and Energy attached
+//! (M6 13), with the speed-ups of M6 10: copies collapsed, order pruning and a transposition
+//! table (`SpeedUps`). Every part reads only the turn player's hand and Pokémon in play, which
+//! the transposition key covers.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -13,7 +15,8 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::card_data::Cards;
+use crate::card_data::{Cards, Kind};
+use crate::cards;
 use crate::engine::{Command, EngineError, Pause, Pick, Session};
 use crate::game::queries::bench_limit;
 use crate::game::state::Phase;
@@ -46,6 +49,23 @@ pub enum Goal {
     #[serde(rename_all = "camelCase")]
     InHand {
         cards: CardGroup,
+        at_least: u32,
+    },
+    /// The player's Active Pokémon is `pokemon` (its top card's name) and could use its attack
+    /// `attack`: the cost paid from its attached Energy and nothing stopping it, ignoring only
+    /// the going-first turn 1 rule.
+    CanAttack {
+        pokemon: String,
+        attack: String,
+    },
+    /// At least `at_least` Energy attached to one of the player's Pokémon in play named
+    /// `pokemon` (by its top card): Basic Energy that provides `energy`, or with none, any
+    /// Energy card.
+    #[serde(rename_all = "camelCase")]
+    EnergyAttached {
+        pokemon: String,
+        #[serde(default)]
+        energy: Option<String>,
         at_least: u32,
     },
     And {
@@ -208,7 +228,7 @@ pub fn odds_within(
         positions: Cell::new(0),
         lookups: Cell::new(0),
     };
-    if search.holds(s.state()) {
+    if search.holds(&s) {
         return Ok((GoalOdds::AlreadyTrue, SearchStats::default()));
     }
     let odds = search.value(&s, &[])?;
@@ -235,19 +255,56 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    fn holds(&self, state: &State) -> bool {
-        self.holds_part(self.goal, state)
+    fn holds(&self, s: &Session) -> bool {
+        self.holds_part(self.goal, s)
     }
 
-    fn holds_part(&self, goal: &Goal, state: &State) -> bool {
+    fn holds_part(&self, goal: &Goal, s: &Session) -> bool {
+        let state = s.state();
+        let me = &state.players[self.player as usize];
         match goal {
             Goal::InHand { cards, at_least } => {
-                let hand = &state.players[self.player as usize].hand;
-                let n = hand.iter().filter(|&&id| self.in_group(cards, state, id)).count();
+                let n = me
+                    .hand
+                    .iter()
+                    .filter(|&&id| self.in_group(cards, state, id))
+                    .count();
                 n as u32 >= *at_least
             }
-            Goal::And { parts } => parts.iter().all(|g| self.holds_part(g, state)),
-            Goal::Or { parts } => parts.iter().any(|g| self.holds_part(g, state)),
+            Goal::CanAttack { pokemon, attack } => {
+                let Some(card) = me.active.as_ref().and_then(|pk| s.card(*pk.stack.last()?)) else {
+                    return false;
+                };
+                card.name == *pokemon
+                    && card
+                        .attacks
+                        .iter()
+                        .position(|a| a.name == *attack)
+                        .is_some_and(|position| s.attack_ready(self.player, position as u8))
+            }
+            Goal::EnergyAttached {
+                pokemon,
+                energy,
+                at_least,
+            } => me.active.iter().chain(&me.bench).any(|pk| {
+                let named = pk
+                    .stack
+                    .last()
+                    .and_then(|&id| s.card(id))
+                    .is_some_and(|c| c.name == *pokemon);
+                let counted = pk
+                    .attached
+                    .iter()
+                    .filter_map(|&id| s.card(id))
+                    .filter(|c| match energy {
+                        None => c.kind == Kind::Energy,
+                        Some(t) => cards::energy_provided(c) == Some(t.as_str()),
+                    })
+                    .count();
+                named && counted as u32 >= *at_least
+            }),
+            Goal::And { parts } => parts.iter().all(|g| self.holds_part(g, s)),
+            Goal::Or { parts } => parts.iter().any(|g| self.holds_part(g, s)),
         }
     }
 
@@ -263,7 +320,7 @@ impl Search<'_> {
     }
 
     fn checked(&self, s: &Session) -> f64 {
-        if self.holds(s.state()) { 1.0 } else { 0.0 }
+        if self.holds(s) { 1.0 } else { 0.0 }
     }
 
     /// The odds from this point of the turn, playing the best line. `asleep`: commands that

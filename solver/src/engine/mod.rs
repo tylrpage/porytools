@@ -855,6 +855,14 @@ impl<'c> Session<'c> {
             .collect()
     }
 
+    /// Whether the player's Active could use its attack at `position` but for the going-first
+    /// turn 1 rule: the attack is on its top card, nothing stops it (Asleep, Paralyzed) and
+    /// its attached Energy pays the cost. Whether the engine can run the attack's text doesn't
+    /// matter (the Can attack goal part, `docs/solver.md`).
+    pub fn attack_ready(&self, player: Player, position: u8) -> bool {
+        turn::attack_ready(self, player, position)
+    }
+
     /// Runs a command, or rejects it with the reason (writing nothing).
     pub fn submit(&mut self, command: Command) -> Result<(), Reason> {
         self.check(&command)?;

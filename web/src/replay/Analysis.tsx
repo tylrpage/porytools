@@ -4,21 +4,18 @@ import { useEffect, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { isUnsupported } from '../cards/support.ts'
-import { cardOptions } from '../components/cardOptions.ts'
-import ConditionRows from '../components/ConditionRows.tsx'
-import { resolveConditions, type Conditions, type Resolved } from '../components/conditions.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
-import { builtInGroups, copiesIn } from '../odds/groups.ts'
 import Dialog from './Dialog.tsx'
-import { builderRows } from './goals.ts'
+import { freshPart, partChoices, resolvePart, type ResolvedPart } from './goals.ts'
+import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { StudyGoal } from './study.ts'
+import type { GoalPart, StudyGoal } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 
 /** Where analysis stands at the node shown. */
 export type AnalysisPlace =
-  | { kind: 'turn'; entries: DeckEntry[]; onFind(parts: Resolved[][]): void }
+  | { kind: 'turn'; entries: DeckEntry[]; onFind(parts: ResolvedPart[][]): void }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   | { kind: 'notMainLine' }
 
@@ -58,7 +55,7 @@ export default function Analysis({
   onCancel(id: number): void
   onRerun(id: number): void
   /** Find odds on an edited goal: replaces it in place and reruns. */
-  onEdit(id: number, parts: Resolved[][]): void
+  onEdit(id: number, parts: ResolvedPart[][]): void
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
@@ -173,7 +170,7 @@ export default function Analysis({
   )
 }
 
-/** The odds page's condition rows, with only the In hand part and the This turn horizon. */
+/** The goal builder: the odds page's form of rows, each row a goal part, and the horizon. */
 function GoalBuilder({
   entries,
   initial,
@@ -182,33 +179,24 @@ function GoalBuilder({
 }: {
   entries: DeckEntry[]
   /** The rows to reopen (Edit); a new goal starts with one row. */
-  initial?: Conditions
-  onFind(parts: Resolved[][]): void
+  initial?: GoalPart[][]
+  onFind(parts: ResolvedPart[][]): void
   onCancel?: () => void
 }) {
-  const groups = builtInGroups(entries)
-  const options = cardOptions(entries, groups)
-  const [parts, setParts] = useState<Conditions>(
-    () => initial ?? [[{ key: options[0].key, atLeast: 1 }]],
+  const choices = partChoices(entries)
+  const [rows, setRows] = useState<GoalPart[][]>(
+    () => initial ?? [[freshPart('inHand', choices)]],
   )
-  const maxAtLeast = (ids: ReadonlySet<string>) => copiesIn(entries, ids)
   return (
     <form
       className="question goal-builder"
       aria-label={initial ? 'Edit goal' : 'New goal'}
       onSubmit={(e) => {
         e.preventDefault()
-        onFind(resolveConditions(parts, options, maxAtLeast))
+        onFind(rows.map((row) => row.map((p) => resolvePart(p, choices))))
       }}
     >
-      <ConditionRows
-        entries={entries}
-        groups={groups}
-        parts={parts}
-        onChange={setParts}
-        maxAtLeast={maxAtLeast}
-        after="in hand"
-      />
+      <GoalRows entries={entries} choices={choices} rows={rows} onChange={setRows} />
       <div className="condition">
         <select aria-label="By when" defaultValue="thisTurn">
           <option value="thisTurn">This turn</option>
@@ -275,7 +263,7 @@ function GoalCard({
   onCancel(): void
   onRerun(): void
   onEdit(): void
-  onEdited(parts: Resolved[][]): void
+  onEdited(parts: ResolvedPart[][]): void
   onEditCancel(): void
   onDelete(): void
   onNoting(on: boolean): void
@@ -288,7 +276,7 @@ function GoalCard({
       <article className="goal-card" aria-label={words}>
         <GoalBuilder
           entries={entries}
-          initial={builderRows(goal.rows)}
+          initial={goal.rows}
           onFind={onEdited}
           onCancel={onEditCancel}
         />

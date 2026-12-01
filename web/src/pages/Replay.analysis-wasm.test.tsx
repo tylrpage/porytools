@@ -39,6 +39,12 @@ function findOdds(sheet: HTMLElement, card: string, n: number) {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
 }
 
+function choose(sheet: HTMLElement, name: string, label: string) {
+  const select = within(sheet).getAllByRole('combobox', { name }).at(-1)!
+  const option = within(select).getByRole('option', { name: label }) as HTMLOptionElement
+  fireEvent.change(select, { target: { value: option.value } })
+}
+
 describe('the Analysis tab through the WASM solver', () => {
   it('shows the odds the solver finds', async () => {
     render(
@@ -69,5 +75,23 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
     findOdds(sheet, 'Hariyama', 2)
     expect(await within(cards()[2]).findByText('Already true here')).toBeVisible()
+
+    // Riolu Active, going first on turn 1: attaching the Fighting in hand pays Accelerating
+    // Stab {F}, and Can attack ignores the going-first rule.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
+    choose(sheet, 'Part', 'Can attack')
+    choose(sheet, 'Pokémon', 'Riolu')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
+    expect(await within(cards()[3]).findByText('100%')).toBeVisible()
+
+    // One Energy a turn: never 2 on Riolu.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
+    choose(sheet, 'Part', 'Energy attached')
+    fireEvent.change(within(sheet).getAllByRole('combobox', { name: 'How many' }).at(-1)!, {
+      target: { value: '2' },
+    })
+    choose(sheet, 'Pokémon', 'Riolu')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
+    expect(await within(cards()[4]).findByText('0%')).toBeVisible()
   })
 })
