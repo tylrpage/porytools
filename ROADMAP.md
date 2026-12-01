@@ -475,7 +475,20 @@ listed.
     ticket 11's (early exit, dominance), and maybe cards that act alike as one class
 - ☐ [11 Search speed-ups II: hints order the search, dominance pruning, early exit](docs/tickets/m6/11-search-speed-ups-2.md) · blocked by 10
 - ☐ [12 Goal part: In play / Active / Bench, Stadium in play, custom groups](docs/tickets/m6/12-goal-in-play.md) · blocked by 07
-- ☐ [13 Goal parts: Can attack, Energy attached](docs/tickets/m6/13-goal-can-attack-energy.md) · blocked by 06
+- ☑ [13 Goal parts: Can attack, Energy attached](docs/tickets/m6/13-goal-can-attack-energy.md) · blocked by 06.
+  Done (2026-11-30): `Goal::CanAttack { pokemon, attack }` and `Goal::EnergyAttached
+  { pokemon, energy, at_least }`, Pokémon by their top card's name. Can attack runs the
+  engine's own checks (`Session::attack_ready`: Asleep, Paralyzed, the cost), skipping only
+  the going-first turn 1 rule and whether the engine can run the attack's text; Energy
+  attached counts Basic Energy of the type, or every Energy card for Any. Both read only what
+  the transposition key already covers. Builder rows start with a **Part** dropdown
+  (`replay/GoalRows.tsx`); the Study keeps the parts. Tests: hand-made boards (going first on
+  turn 1, Paralyzed / Asleep / Confused, a cost one short, a retreat into Makuhita that then
+  attaches, a retreat that spends the Energy needed), Energy attached against a tiny-deck
+  brute force, the rows on the page and end to end through the WASM
+  - Not testable yet: "can't attack during your next turn" (no card has it in the engine;
+    Riolu's and Mega Lucario ex's attacks with it are unsupported). Can attack follows the
+    engine's attack check (`attack_ready`): the effect goes there when a card needs it
 - ☐ [14 Next turn](docs/tickets/m6/14-next-turn.md) · blocked by 06
 - ☐ [15 Setup goals from node 0](docs/tickets/m6/15-setup-goals.md) · blocked by 04, 06, 10
 - ☐ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
