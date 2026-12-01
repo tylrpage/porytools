@@ -1,14 +1,15 @@
-// The log: every action of the line shown, oldest first under turn headers. Tapping an entry
-// jumps there; its changes open behind a chevron (automatically for the current action).
-import { useLayoutEffect, useRef, useState } from 'react'
+// The log: every action of the line shown, oldest first under turn headers, after the start
+// entry. Tapping an entry jumps there; its changes open behind a chevron (automatically for
+// the current action).
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { unsupportedLabel } from '../cards/support.ts'
 import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
-import { cardName, partsText, type LogStep } from './steps.ts'
+import { cardName, partsText, type Described, type LogStep } from './steps.ts'
 import { Player, Text } from './Text.tsx'
 import Icon from './Icons.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { StudyNote } from './study.ts'
+import type { NoteAt, StudyNote } from './study.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
 export interface NoteBook {
@@ -18,9 +19,22 @@ export interface NoteBook {
   onChange(notes: StudyNote[]): void
 }
 
+interface Entry {
+  /** The note's place: the node, or null for the start. */
+  node: NoteAt
+  /** Its position: 0 is the start, k is after steps[k - 1]. */
+  pos: number
+  jumpLabel: string
+  thumb: ReactNode
+  text: ReactNode
+  changes: Described[]
+  canNote: boolean
+}
+
 export default function Log({
   steps,
   at,
+  start,
   onJump,
   onBranch,
   noteBook,
@@ -28,22 +42,24 @@ export default function Log({
   steps: LogStep[]
   /** Current position: 0 is the start, k is after steps[k - 1]. */
   at: number
+  /** The start entry: "Start of the game", or "New game from your decklist". */
+  start: string
   onJump: (pos: number) => void
   onBranch: (node: number) => void
-  /** The Study's notes: main-line entries can take one (branches never do). */
+  /** The Study's notes: the start and main-line entries can take one (branches never do). */
   noteBook?: NoteBook
 }) {
   const v = useViewer()
   // Entries opened or closed by hand; the rest follow "open when current".
-  const [toggled, setToggled] = useState<Map<number, boolean>>(new Map())
-  // The node whose note is being written.
-  const [writing, setWriting] = useState<number | null>(null)
-  const noteOf = (node: number) => noteBook?.notes.find((n) => n.node === node)
-  const setNote = (node: number, text: string | null) => {
+  const [toggled, setToggled] = useState<Map<NoteAt, boolean>>(new Map())
+  // The entry whose note is being written (undefined: none).
+  const [writing, setWriting] = useState<NoteAt | undefined>(undefined)
+  const noteOf = (node: NoteAt) => noteBook?.notes.find((n) => n.node === node)
+  const setNote = (node: NoteAt, text: string | null) => {
     if (!noteBook) return
     const rest = noteBook.notes.filter((n) => n.node !== node)
     noteBook.onChange(text === null ? rest : [...rest, { node, text }])
-    setWriting(null)
+    setWriting(undefined)
   }
 
   // Keep the current action in view (scrolling the log, not the page).
@@ -58,23 +74,92 @@ export default function Log({
     else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top)
   }, [at, steps])
 
+  /** One entry: the jump button over it all, the thumbnail and text, then the chevron with
+   *  the changes and the note inside. */
+  const entry = ({ node, pos, jumpLabel, thumb, text, changes, canNote }: Entry) => {
+    const current = pos === at
+    const open = toggled.get(node) ?? current
+    const note = noteOf(node)
+    return (
+      <div
+        className={`log-entry${current ? ' current' : ''}${pos > at ? ' later' : ''}`}
+        aria-current={current ? 'step' : undefined}
+      >
+        {/* Covers the whole entry; the card names and buttons sit above it. */}
+        <button
+          type="button"
+          className="log-jump"
+          aria-label={jumpLabel}
+          onClick={() => onJump(pos)}
+        />
+        {thumb}
+        <span className="log-text">{text}</span>
+        {note && (
+          <span className="log-note-icon">
+            <Icon name="note" label="Has a note" />
+          </span>
+        )}
+        {(changes.length > 0 || canNote) && (
+          <button
+            type="button"
+            className="log-chevron"
+            aria-expanded={open}
+            aria-label={open ? 'Hide the changes' : 'Show the changes'}
+            onClick={() => setToggled((m) => new Map(m).set(node, !open))}
+          >
+            {open ? '▾' : '▸'}
+          </button>
+        )}
+        {open && changes.length > 0 && (
+          <ul className="log-changes">
+            {changes.map((c, j) => (
+              <li key={j}>
+                <Text parts={c.text} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {open && canNote && !note && writing !== node && (
+          <button type="button" className="log-add-note" onClick={() => setWriting(node)}>
+            Add note
+          </button>
+        )}
+        {writing === node && (
+          <NoteEditor
+            initial={note?.text ?? ''}
+            onSave={(t) => setNote(node, t)}
+            onCancel={() => setWriting(undefined)}
+          />
+        )}
+        {note && writing !== node && (
+          <NoteView
+            text={note.text}
+            onEdit={() => setWriting(node)}
+            onDelete={() => setNote(node, null)}
+          />
+        )}
+      </div>
+    )
+  }
+
   return (
     <ol className="log" ref={list}>
-      <li
-        className={at === 0 ? 'log-entry current' : 'log-entry'}
-        aria-current={at === 0 ? 'step' : undefined}
-      >
-        <button type="button" className="log-jump" onClick={() => onJump(0)}>
-          Start of the game
-        </button>
+      {/* The start is part of setup. */}
+      <li className="log-item">
+        <h3 className="log-turn turn-none">Setup</h3>
+        {entry({
+          node: null,
+          pos: 0,
+          jumpLabel: start,
+          thumb: <span className="log-thumb none" />,
+          text: start,
+          changes: [],
+          canNote: noteBook !== undefined,
+        })}
       </li>
       {steps.map((s, i) => {
         const pos = i + 1
-        const current = pos === at
-        const open = toggled.get(s.node) ?? current
-        const header = i === 0 || steps[i - 1].turnText !== s.turnText
-        const canNote = noteBook?.mainLine.has(s.node) ?? false
-        const note = noteOf(s.node)
+        const header = i === 0 ? s.turn !== 0 : steps[i - 1].turnText !== s.turnText
         const side = s.turnOwner === null ? 'none' : v.side(s.turnOwner)
         return (
           <li key={s.node} className="log-item">
@@ -89,18 +174,11 @@ export default function Log({
                 ↳ {b.label}
               </button>
             ))}
-            <div
-              className={`log-entry${current ? ' current' : ''}${pos > at ? ' later' : ''}`}
-              aria-current={current ? 'step' : undefined}
-            >
-              {/* Covers the whole entry; the card names and buttons sit above it. */}
-              <button
-                type="button"
-                className="log-jump"
-                aria-label={`Go to action ${pos}: ${s.actor !== null ? `${v.name(s.actor)}: ` : ''}${partsText(v.db, s.text)}`}
-                onClick={() => onJump(pos)}
-              />
-              {s.main ? (
+            {entry({
+              node: s.node,
+              pos,
+              jumpLabel: `Go to action ${pos}: ${s.actor !== null ? `${v.name(s.actor)}: ` : ''}${partsText(v.db, s.text)}`,
+              thumb: s.main ? (
                 <button
                   type="button"
                   className="log-thumb"
@@ -112,60 +190,20 @@ export default function Log({
                 </button>
               ) : (
                 <span className="log-thumb none" />
-              )}
-              <span className="log-text">
-                {s.actor !== null && (
-                  <>
-                    <Player player={s.actor} />:{' '}
-                  </>
-                )}
-                <Text parts={s.text} />
-              </span>
-              {note && (
-                <span className="log-note-icon">
-                  <Icon name="note" label="Has a note" />
-                </span>
-              )}
-              {(s.changes.length > 0 || canNote) && (
-                <button
-                  type="button"
-                  className="log-chevron"
-                  aria-expanded={open}
-                  aria-label={open ? 'Hide the changes' : 'Show the changes'}
-                  onClick={() => setToggled((m) => new Map(m).set(s.node, !open))}
-                >
-                  {open ? '▾' : '▸'}
-                </button>
-              )}
-              {open && s.changes.length > 0 && (
-                <ul className="log-changes">
-                  {s.changes.map((c, j) => (
-                    <li key={j}>
-                      <Text parts={c.text} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {open && canNote && !note && writing !== s.node && (
-                <button type="button" className="log-add-note" onClick={() => setWriting(s.node)}>
-                  Add note
-                </button>
-              )}
-              {writing === s.node && (
-                <NoteEditor
-                  initial={note?.text ?? ''}
-                  onSave={(text) => setNote(s.node, text)}
-                  onCancel={() => setWriting(null)}
-                />
-              )}
-              {note && writing !== s.node && (
-                <NoteView
-                  text={note.text}
-                  onEdit={() => setWriting(s.node)}
-                  onDelete={() => setNote(s.node, null)}
-                />
-              )}
-            </div>
+              ),
+              text: (
+                <>
+                  {s.actor !== null && (
+                    <>
+                      <Player player={s.actor} />:{' '}
+                    </>
+                  )}
+                  <Text parts={s.text} />
+                </>
+              ),
+              changes: s.changes,
+              canNote: noteBook?.mainLine.has(s.node) ?? false,
+            })}
           </li>
         )
       })}

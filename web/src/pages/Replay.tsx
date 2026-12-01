@@ -9,10 +9,19 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
+import { useSearchParams } from 'react-router'
 import type { CardDb } from '../cards/db.ts'
 import { SHOW_SUPPORT } from '../cards/showSupport.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
-import { bothPlayers, focusOf, lineThrough, playerName, type Focus } from '../game/replay.ts'
+import {
+  bothPlayers,
+  focusOf,
+  isNewGameFromYourDecklist,
+  lineThrough,
+  passiveOpponent,
+  playerName,
+  type Focus,
+} from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
 import {
   importRunner,
@@ -54,7 +63,13 @@ import {
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
-import { encodeStudy, studyHasWork, type Study, type StudyNote } from '../replay/study.ts'
+import {
+  encodeStudy,
+  studyHasWork,
+  type NoteAt,
+  type Study,
+  type StudyNote,
+} from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.ts'
 import { Player, Text } from '../replay/Text.tsx'
@@ -111,23 +126,49 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
   }
 }
 
+/** Whether closing the session loses work (goals or notes); an import in progress has none. */
+function hasWork(session: Session): boolean {
+  return session.kind === 'study'
+    ? studyHasWork(session.study)
+    : session.kind === 'import' && (session.notes ?? []).length > 0
+}
+
 /** The session (docs/live-import.md): nothing open, a Study, or an import. */
 function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
-  const [session, setSessionState] = useState<Session | null>(loadSession)
-  const [confirming, setConfirming] = useState(false)
+  // The odds page's Odds from here (`?new`): New from a decklist, through Start over.
+  const [params, setParams] = useSearchParams()
+  const [fromOdds, setFromOdds] = useState(() => params.has('new'))
+  const [arrival] = useState(() => {
+    const saved = loadSession()
+    if (!fromOdds || !saved) return { session: saved, confirming: false }
+    return hasWork(saved)
+      ? { session: saved, confirming: true }
+      : { session: null, confirming: false }
+  })
+  const [session, setSessionState] = useState<Session | null>(arrival.session)
+  const [confirming, setConfirming] = useState(arrival.confirming)
   const setSession = useCallback((s: Session | null) => {
     setSessionState(s)
     saveSession(s)
   }, [])
-  // Asks first only when closing loses work (goals or notes); an import in progress has none.
-  const hasWork =
-    session?.kind === 'study'
-      ? studyHasWork(session.study)
-      : session?.kind === 'import' && (session.notes ?? []).length > 0
-  const startOver = () => (hasWork ? setConfirming(true) : setSession(null))
+  const startOver = () => (session && hasWork(session) ? setConfirming(true) : setSession(null))
+  // Arriving from the odds page: the address loses `?new`, and a Study with nothing to lose
+  // is closed for good.
+  const arrivedNew = params.has('new')
+  useEffect(() => {
+    if (!arrivedNew) return
+    setParams({}, { replace: true })
+    if (!arrival.session) saveSession(null)
+  }, [arrivedNew, arrival, setParams])
+
+  const cancel = () => {
+    setConfirming(false)
+    setFromOdds(false)
+  }
 
   let body: ReactNode
-  if (!session) body = <ImportStart db={db} solver={solver} onOpen={setSession} />
+  if (!session)
+    body = <ImportStart db={db} solver={solver} onOpen={setSession} fromOdds={fromOdds} />
   else if (session.kind === 'study')
     body = (
       <StudySession
@@ -154,11 +195,11 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
     <>
       {body}
       {confirming && (
-        <Dialog label="Start over" className="confirm" onClose={() => setConfirming(false)}>
+        <Dialog label="Start over" className="confirm" onClose={cancel}>
           <h2>Start over?</h2>
           <p>This closes the Study. Copy it first to keep it.</p>
           <div className="paste-actions">
-            <button type="button" onClick={() => setConfirming(false)}>
+            <button type="button" onClick={cancel}>
               Cancel
             </button>
             <button
@@ -854,15 +895,20 @@ function Viewer({
     }
   }, [shown, owners, line, solver])
 
-  // Notes sit on the record's main line only.
+  // Notes sit on the start and the record's main line only.
   const mainLine = useMemo(() => new Set(lineThrough(record)), [record])
   const noteMarks = useMemo(
     () =>
-      new Map(
-        (studyNotes?.notes ?? []).filter((n) => mainLine.has(n.node)).map((n) => [n.node, n.text]),
+      new Map<NoteAt, string>(
+        (studyNotes?.notes ?? [])
+          .filter((n) => n.node === null || mainLine.has(n.node))
+          .map((n) => [n.node, n.text]),
       ),
     [studyNotes?.notes, mainLine],
   )
+  // Node 0 of a new game from your decklist (docs/replay-viewer.md, The node 0 board).
+  const newGame = isNewGameFromYourDecklist(record)
+  const start = newGame ? 'New game from your decklist' : 'Start of the game'
   const steps = useMemo(() => buildSteps(db, shown, line, states), [db, shown, line, states])
   const spans = useMemo(() => turnSpans(steps), [steps])
 
@@ -894,6 +940,10 @@ function Viewer({
   }, [record, line, at, view, state, solver])
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
   const bottom = shown.viewpoint === 'all' ? 0 : shown.viewpoint
+  // In a new game from your decklist the passive opponent's cards are unknown: before any
+  // are dealt, their area is only their name.
+  const passive = newGame ? passiveOpponent(record) : null
+  const onlyNamed = passive !== null && state && nothingDealt(state, passive) ? passive : null
 
   const goToNode = (node: number) => {
     setTip(node)
@@ -1078,7 +1128,16 @@ function Viewer({
     mainLine,
     onChange: studyNotes.onChange,
   }
-  const log = <Log steps={steps} at={at} onJump={setPos} onBranch={goToNode} noteBook={noteBook} />
+  const log = (
+    <Log
+      steps={steps}
+      at={at}
+      start={start}
+      onJump={setPos}
+      onBranch={goToNode}
+      noteBook={noteBook}
+    />
+  )
 
   return (
     <ViewerContext.Provider value={ctx}>
@@ -1094,7 +1153,11 @@ function Viewer({
           {questionPanel && !boardShown ? (
             questionPanel.content
           ) : (
-            <Board bottom={bottom} caption={<Caption step={current} />} />
+            <Board
+              bottom={bottom}
+              onlyNamed={onlyNamed}
+              caption={<Caption step={current} newGame={newGame} />}
+            />
           )}
           <div className="replay-controls">
             <Timeline
@@ -1171,6 +1234,7 @@ function Viewer({
           <Log
             steps={steps}
             at={at}
+            start={start}
             onJump={(p) => {
               setPos(p)
               setLogOpen(false)
@@ -1193,9 +1257,14 @@ interface QuestionPanelSpec {
 }
 
 /** The current action over the Stadium line, with any cards it only looked at or revealed. */
-function Caption({ step }: { step: LogStep | null }) {
+function Caption({ step, newGame }: { step: LogStep | null; newGame: boolean }) {
   const { db, show, focus } = useViewer()
-  if (!step) return <p className="caption-line muted">Start of the game: both decks shuffled.</p>
+  if (!step)
+    return (
+      <p className="caption-line muted">
+        {newGame ? 'New game from your decklist.' : 'Start of the game: both decks shuffled.'}
+      </p>
+    )
   return (
     <>
       <p className="caption-line">
@@ -1227,6 +1296,15 @@ function Caption({ step }: { step: LogStep | null }) {
         </ul>
       )}
     </>
+  )
+}
+
+/** Whether all of a player's cards are still in their deck. */
+function nothingDealt(state: State, player: number): boolean {
+  const p = state.players[player]
+  return (
+    !p.active &&
+    [p.hand, p.bench, p.prizes, p.discard, p.lostZone, p.pending].every((zone) => zone.length === 0)
   )
 }
 

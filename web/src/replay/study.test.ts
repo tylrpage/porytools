@@ -32,7 +32,13 @@ describe('Study code', () => {
   })
 
   it('carries notes, and opens a version 1 code written before notes', () => {
-    const noted: Study = { record, notes: [{ node: 3, text: 'Should have kept the Switch' }] }
+    const noted: Study = {
+      record,
+      notes: [
+        { node: null, text: 'Going second' },
+        { node: 3, text: 'Should have kept the Switch' },
+      ],
+    }
     expect(decodeStudy(encodeStudy(noted))).toEqual({ study: noted })
     const before = LZString.compressToEncodedURIComponent(
       JSON.stringify({ format: 'porytools-study', version: 1, record }),
@@ -46,7 +52,12 @@ describe('Study code', () => {
         format: 'porytools-study',
         version: 1,
         record,
-        notes: [{ node: 1, text: 'x'.repeat(MAX_NOTE + 50) }, { node: 'a', text: 'bad' }, 7],
+        notes: [
+          { node: 1, text: 'x'.repeat(MAX_NOTE + 50) },
+          { node: 'a', text: 'bad' },
+          { text: 'nowhere' },
+          7,
+        ],
       }),
     )
     expect(decodeStudy(code)).toEqual({

@@ -109,6 +109,10 @@ function OddsTool({ db }: { db: CardDb }) {
               The list isn&apos;t a legal Standard deck; the odds use it as listed ({total} cards).
             </p>
           )}
+          <p>
+            <Link to="/replay?new">Odds from here →</Link>{' '}
+            <span className="muted">A new game from this deck in the replay view.</span>
+          </p>
           <Summary entries={entries} />
           <OddsTable entries={entries} groups={[...groups.builtIn, ...groups.custom]} />
           <CustomGroups entries={entries} groups={customGroups} onChange={setCustomGroups} />

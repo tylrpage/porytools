@@ -66,6 +66,17 @@ pub fn project(record: &str, player: u8) -> Result<String, JsError> {
     Ok(projected.to_json())
 }
 
+/// Node 0 of a new game from your decklist against the passive opponent, as you see it
+/// (setup odds start here: `docs/solver.md`, "One flow"). `cards`: the card data for every
+/// card in the decklist; `decklist`: `[print, count][]`. Returns the record as JSON.
+#[wasm_bindgen]
+pub fn new_game(cards: &str, decklist: &str) -> Result<String, JsError> {
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let decklist: game::record::Contents = serde_json::from_str(decklist)?;
+    let session = crate::engine::Session::new_game_from_your_view(&cards, decklist, 0);
+    Ok(session.record().to_json())
+}
+
 /// Whether pasted text looks like a PTCG Live log (rather than a record or anything else).
 #[wasm_bindgen]
 pub fn is_live_log(text: &str) -> bool {

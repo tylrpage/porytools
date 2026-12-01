@@ -29,8 +29,11 @@ export default defineConfig({
     // can empty the file before writing it, and an edit plus the Prettier hook save twice in
     // a row; reading in that gap once cached a blank module and broke every page until restart.
     watch: { awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 25 } },
-    // The default (this folder) plus the Rust test fixtures, which the solver tests import.
-    fs: { allow: [searchForWorkspaceRoot(process.cwd()), '../solver/tests/fixtures'] },
+    // The default (this folder) plus the Rust test fixtures and the test decklists, which the
+    // solver tests import (never bundled into the site).
+    fs: {
+      allow: [searchForWorkspaceRoot(process.cwd()), '../solver/tests/fixtures', '../data'],
+    },
   },
   preview: { host: true },
   test: {

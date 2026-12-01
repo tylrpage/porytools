@@ -9,6 +9,7 @@ import solverOpening from '../../../solver/tests/fixtures/solver-opening.json?ra
 import liveLog from '../../../solver/tests/fixtures/live/flead-nszoro.txt?raw'
 import liveDeck from '../../../solver/tests/fixtures/live/flead-nszoro.deck.txt?raw'
 import cardsJson from '../../public/data/cards.json?raw'
+import testDecklists from '../../../data/test-decklists.json?raw'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -100,6 +101,35 @@ describe('Live log import (WASM)', () => {
     })
     expect(settled.questions).toEqual([])
     expect(solver.check(settled.record)).toEqual([])
+  })
+})
+
+describe('new game from your decklist (WASM)', () => {
+  it('makes node 0 of a new game from your view, which passes check', async () => {
+    const solver = await loadSolver(wasmBytes())
+    const db = new CardDb(JSON.parse(cardsJson) as CardData)
+    // A real tournament list (internal test set; nothing from it is published).
+    const lists = (JSON.parse(testDecklists) as { lists: Record<string, string[]> }).lists
+    const decklist = parseDecklist(Object.values(lists)[0].join('\n'), db).lines.map(
+      (l) => [l.printId, l.count] as [string, number],
+    )
+    const record = solver.newGame(db, decklist)
+    expect(record.viewpoint).toBe(0)
+    expect(record.nodes).toEqual([])
+    expect(record.players[0].decklist).toEqual(decklist)
+    expect(record.players[1].decklist).toBeFalsy()
+    expect(solver.check(record)).toEqual([])
+    const start = solver.fold(record)
+    // Your 60 cards on your deck's pile; the passive opponent's 60 unknown.
+    expect(start.players[0].deck.count).toBe(60)
+    expect(start.players[0].deck.contents).toEqual(decklist)
+    expect(start.players[1].deck.count).toBe(60)
+    expect(start.players[1].deck.contents).toBeFalsy()
+    for (const p of start.players) {
+      expect(p.hand).toEqual([])
+      expect(p.prizes).toEqual([])
+      expect(p.active).toBeFalsy()
+    }
   })
 })
 

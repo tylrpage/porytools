@@ -4,9 +4,13 @@
 import LZString from 'lz-string'
 import type { GameRecord } from '../game/solver.ts'
 
-/** A player's text on a main-line node (the record's node number); never in the record. */
+/** Where a note sits: a main-line node (the record's node number), or null for the start
+ *  (node 0 of a new game). */
+export type NoteAt = number | null
+
+/** A player's text on the start or a main-line node; never in the record. */
 export interface StudyNote {
-  node: number
+  node: NoteAt
   text: string
 }
 
@@ -62,8 +66,9 @@ function readNotes(value: unknown): StudyNote[] {
   if (!Array.isArray(value)) return []
   const notes: StudyNote[] = []
   for (const n of value as Partial<StudyNote>[]) {
-    if (typeof n?.node === 'number' && typeof n.text === 'string' && n.text !== '')
-      notes.push({ node: n.node, text: n.text.slice(0, MAX_NOTE) })
+    const at = n?.node
+    if ((typeof at === 'number' || at === null) && typeof n.text === 'string' && n.text !== '')
+      notes.push({ node: at, text: n.text.slice(0, MAX_NOTE) })
   }
   return notes
 }

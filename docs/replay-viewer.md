@@ -307,7 +307,8 @@ Top to bottom:
   replaces it in place and reruns, keeping its note) and **Delete** (at once; asks first
   only if it has a note). More goals at a node: Add a goal again.
 - **Notes:** plain text, about 500 characters, with a count near the limit. A main-line
-  node's note: **Add note** inside its log entry's chevron; once written it shows under the
+  node's note (the start entry, under Setup, included: node 0 of a new game takes one):
+  **Add note** inside its log entry's chevron; once written it shows under the
   entry, always visible, with Edit and Delete. A goal's note: a text box on its card.
 - **Markers:** the timeline gets a note marker and a goal marker where a node has
   them; log entries get a small note icon and goal icon (our own SVG, labelled). The

@@ -44,6 +44,22 @@ export function lineThrough(record: GameRecord, node?: number): number[] {
   }
 }
 
+/** The passive opponent of a game from a decklist alone (`docs/engine.md`): in a solver
+ *  record, the player with no decklist when the other has one. Otherwise null. */
+export function passiveOpponent(record: GameRecord): number | null {
+  if (record.source !== 'solver') return null
+  const listed = record.players.map((p) => p.decklist !== undefined && p.decklist !== null)
+  if (listed[0] === listed[1]) return null
+  return listed[0] ? 1 : 0
+}
+
+/** A new game from your decklist: a player-view game against the passive opponent, the
+ *  record New from a decklist starts (`docs/replay-viewer.md`, The node 0 board). */
+export function isNewGameFromYourDecklist(record: GameRecord): boolean {
+  const passive = passiveOpponent(record)
+  return passive !== null && record.viewpoint === 1 - passive
+}
+
 /** "You" / "Opponent" for a player record, "Player 1" / "Player 2" for an all-seeing one. */
 export function playerName(viewpoint: Viewer, player: number): string {
   if (viewpoint === 'all') return `Player ${player + 1}`

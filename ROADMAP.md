@@ -378,7 +378,18 @@ listed.
   chevron holds **Add note** on main-line entries only (`Log`'s `noteBook`), the note shows
   under the entry with a labelled note icon, the timeline has a note marker; a finished
   import keeps its notes on the session; `studyHasWork` counts notes, so Start over asks first
-- ☐ [04 New from a decklist: the node 0 board](docs/tickets/m6/04-new-from-a-decklist.md) · blocked by 02
+- ☑ [04 New from a decklist: the node 0 board](docs/tickets/m6/04-new-from-a-decklist.md) · blocked by 02. Done
+  (2026-11-30): WASM `new_game(cards, decklist)` (`Session::new_game_from_your_view`, a
+  record with no nodes that passes `check`; `solver.newGame` in TS); the start screen's
+  **New from a decklist** zone between the other two (filled from the deck last typed on the
+  deck or odds page; parse problems say why, and a list that isn't 60 cards with a Basic
+  doesn't open; other deck rules show but the game uses the list as written); the node 0
+  board (`isNewGameFromYourDecklist`: the passive opponent's area is only their name, laid
+  out hidden so the board keeps its size; caption and log entry "New game from your
+  decklist"); the log's start entry now sits under Setup and takes a note (`StudyNote.node`
+  `null` is the start, with its timeline marker); the odds page's **Odds from here →**
+  (`/replay?new`) opens the start screen with Open focused, through Start over's confirm when
+  the Study has work
 - ☐ [05 First odds: "In hand" goals by the end of this turn](docs/tickets/m6/05-first-odds-in-hand.md) · blocked by none
 - ☐ [06 The Analysis tab](docs/tickets/m6/06-analysis-tab.md) · blocked by 02, 05
 - ☐ [07 Goals kept in the Study](docs/tickets/m6/07-goals-in-the-study.md) · blocked by 03, 06

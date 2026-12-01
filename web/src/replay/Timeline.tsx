@@ -3,6 +3,7 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { useViewer } from './context.ts'
 import type { LogStep, TurnSpan } from './steps.ts'
+import type { NoteAt } from './study.ts'
 
 const LONG_PRESS = 450
 
@@ -22,8 +23,8 @@ export default function Timeline({
   label: string
   onSeek: (pos: number) => void
   onKey: (e: KeyboardEvent) => void
-  /** Main-line nodes that have a note, with its text. */
-  notes?: Map<number, string>
+  /** The start (null) and main-line nodes that have a note, with its text. */
+  notes?: Map<NoteAt, string>
 }) {
   const v = useViewer()
   const bar = useRef<HTMLDivElement>(null)
@@ -40,6 +41,8 @@ export default function Timeline({
   }
 
   const markers: { pos: number; text: string; kind: string; side?: string }[] = []
+  const startNote = notes?.get(null)
+  if (startNote !== undefined) markers.push({ pos: 0, text: `Note: ${startNote}`, kind: 'note' })
   steps.forEach((s, i) => {
     if (s.ko) markers.push({ pos: i + 1, text: s.ko.text, kind: 'ko', side: v.side(s.ko.owner) })
     const note = notes?.get(s.node)

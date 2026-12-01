@@ -194,6 +194,13 @@
   bottom: calc(var(--cw) * 0.1);
 }
 
+/* A player whose cards are all unknown (the passive opponent at node 0): only the name shows,
+   while the hidden mat keeps the area's size. */
+.area-unknown {
+  display: contents;
+  visibility: hidden;
+}
+
 /* Spare height is split evenly either side of the mat: the gap from the area's edge to the
    mat matches the gap from the mat to the hand. */
 .area .mat {

@@ -28,6 +28,9 @@ export interface Solver {
   check(record: GameRecord): RecordError[]
   /** An all-seeing record as `player` sees it. */
   project(record: GameRecord, player: 0 | 1): GameRecord
+  /** Node 0 of a new game from your decklist (`[print, count][]`) against the passive
+   *  opponent, as you see it (docs/solver.md, One flow). */
+  newGame(db: CardDb, decklist: readonly (readonly [string, number])[]): GameRecord
   /** Whether pasted text looks like a PTCG Live log. */
   isLiveLog(text: string): boolean
   /** Imports a PTCG Live log with your decklist and answers (docs/live-import.md). */
@@ -80,6 +83,10 @@ const solver: Solver = {
   check: (record) => JSON.parse(wasm.check(JSON.stringify(record))) as RecordError[],
   project: (record, player) =>
     JSON.parse(wasm.project(JSON.stringify(record), player)) as GameRecord,
+  newGame: (db, decklist) =>
+    JSON.parse(
+      wasm.new_game(JSON.stringify(cardDataFor(db, decklist, '')), JSON.stringify(decklist)),
+    ) as GameRecord,
   isLiveLog: (text) => wasm.is_live_log(text),
   importLive: (log, db, input) =>
     JSON.parse(

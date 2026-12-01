@@ -30,7 +30,17 @@ const vars = (v: Record<string, number>) => v as CSSProperties
 
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
-export default function Board({ bottom, caption }: { bottom: number; caption: ReactNode }) {
+export default function Board({
+  bottom,
+  onlyNamed = null,
+  caption,
+}: {
+  bottom: number
+  /** A player whose cards are all unknown (the passive opponent at node 0): their area shows
+   *  only their name. */
+  onlyNamed?: number | null
+  caption: ReactNode
+}) {
   const { state } = useViewer()
   const top = 1 - bottom
   // Cards are only pending inside an action; if a record leaves some there, show them.
@@ -38,7 +48,7 @@ export default function Board({ bottom, caption }: { bottom: number; caption: Re
   return (
     <div className="board-box">
       <div className="board">
-        <PlayerArea player={top} at="top" />
+        <PlayerArea player={top} at="top" onlyName={onlyNamed === top} />
         <div className="mid">
           <Stadium />
           <div className="caption" aria-live="polite">
@@ -46,18 +56,25 @@ export default function Board({ bottom, caption }: { bottom: number; caption: Re
           </div>
           {pending.length > 0 && <Pending ids={pending} />}
         </div>
-        <PlayerArea player={bottom} at="bottom" />
+        <PlayerArea player={bottom} at="bottom" onlyName={onlyNamed === bottom} />
       </div>
     </div>
   )
 }
 
-function PlayerArea({ player, at }: { player: number; at: 'top' | 'bottom' }) {
+function PlayerArea({
+  player,
+  at,
+  onlyName,
+}: {
+  player: number
+  at: 'top' | 'bottom'
+  onlyName: boolean
+}) {
   const v = useViewer()
   const p = v.state.players[player]
-  return (
-    <section className={`area ${at} side-${v.side(player)}`} aria-label={v.name(player)}>
-      <PlayerName player={player} />
+  const content = (
+    <>
       {at === 'top' && <HandStrip player={player} />}
       <div className="mat">
         <Prizes player={player} />
@@ -84,6 +101,19 @@ function PlayerArea({ player, at }: { player: number; at: 'top' | 'bottom' }) {
         </div>
       </div>
       {at === 'bottom' && <Hand player={player} />}
+    </>
+  )
+  return (
+    <section className={`area ${at} side-${v.side(player)}`} aria-label={v.name(player)}>
+      <PlayerName player={player} />
+      {/* Laid out but not shown, so the area keeps its size (the board never shifts). */}
+      {onlyName ? (
+        <div className="area-unknown" aria-hidden="true" inert>
+          {content}
+        </div>
+      ) : (
+        content
+      )}
     </section>
   )
 }
