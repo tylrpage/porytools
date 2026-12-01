@@ -10,7 +10,7 @@ Runs on the game engine (`docs/engine.md`) in Web Workers. Designed with the own
 ## One flow
 
 The solver always answers "odds of reaching this goal from this node". Setup odds are the
-same question from node 0 of a **new record** made from the player's decklist (records
+same thing asked from node 0 of a **new record** made from the player's decklist (records
 always start from a new game); there the opening hand and mulligans are chance too. So the
 site has one flow, **Odds from here**, in the unified replay view, for a fresh game or any
 node of a record. Record-free deck stats stay on the odds page (to be overhauled), which
@@ -83,7 +83,7 @@ through it is a line, and opens as a branch of the record in the replay viewer (
 chance nodes are marked `called` in the record; the UI never says "called", it says "if you
 draw Rare Candy (34%)").
 
-A **Study** (owner, 2026-11-30) saves the questions asked of a record (node, goal, horizon)
+A **Study** (owner, 2026-11-30) saves the goals set at a record's nodes (each with its horizon)
 with the player's notes, never the results or trees: whoever opens it reruns them, and the
 seeded solver gives the same answer as long as card support hasn't changed since.
 

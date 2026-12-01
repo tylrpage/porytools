@@ -181,14 +181,14 @@ Studies and notes".
 
 - **One way to replace what's open: Start over.** No paste or new-game buttons while a
   Study is open; they live on the start screen. Start over warns only when there's work to
-  lose (questions or notes) and says how to keep it ("Copy it first to keep it").
-- **Answers are about where you are.** The Analysis tab shows the current node's questions;
+  lose (goals or notes) and says how to keep it ("Copy it first to keep it").
+- **Answers are about where you are.** The Analysis tab shows the current node's goals;
   the rest of the Study is a short list of jump links, and markers on the timeline and in
   the log. Never a wall of every result.
-- **A form that's empty opens ready to fill.** Where there's nothing yet (no questions at
+- **A form that's empty opens ready to fill.** Where there's nothing yet (no goals at
   this node), show one line saying what it's for and the form itself, not a button that
   opens it.
-- **Pick cards by name when the question is about the future.** Goals name Pokémon
+- **Pick cards by name when the goal is about the future.** Goals name Pokémon
   ("Dragapult ex"), never a card instance on the board: the next copy counts as much as the
   one in play.
 - **Words that go without saying are left out.** The horizon is "This turn" / "Next turn",
@@ -205,7 +205,7 @@ Studies and notes".
   goal into "Anything else". A row is one action in its log sentence, never an engine
   command.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
-  **Back to the main line**; only questions and notes are kept, and only on the main line.
+  **Back to the main line**; only goals and notes are kept, and only on the main line.
 - **The replay view never sends you to another page's tool.** The odds page links into
   `/replay` ("Odds from here"), not the other way.
 

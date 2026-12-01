@@ -359,11 +359,11 @@ listed.
   face down); tests in `solver/src/engine/unknown_deck.rs` and
   `solver/tests/engine_unknown_deck_import.rs`
 - ☐ **Studies and notes** (owner, 2026-11-30), first after the UX session, no solver needed:
-  a Study is a record + questions (node, goal, horizon) + notes, with no results (opening it
+  a Study is a record + goals (each at a node, with its horizon) + notes, with no results (opening it
   reruns them; support changes since sharing are accepted). Shared as a copy-and-paste code
   (versioned JSON, lz-string); **Paste a Study** replaces Paste a record in `/replay` (a bare
   record opens as an empty Study); a Study in progress is kept in browser storage, Copy
-  Study shares or keeps it. Notes: plain text, one per main-line node or question, about 500
+  Study shares or keeps it. Notes: plain text, one per main-line node or goal, about 500
   characters, never in the record
 - ☑ `Session::assume()` removed (Explore's way to skip the prize chance; the solver prices
   it), 2026-11-30

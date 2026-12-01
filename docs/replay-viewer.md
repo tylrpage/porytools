@@ -198,19 +198,20 @@ at the node, by the viewpoint's player or players, during either player's turn
 ## Analysis, Studies and notes (M6)
 Settled with the owner on 2026-11-30 (`/grilling`). The solver's side is `docs/solver.md`;
 terms (Study, Note, Goal, Line, Line tree) are in `GLOSSARY.md`. Whatever is open in
-`/replay` is a **Study**: a record, the questions asked of it and notes.
+`/replay` is a **Study**: a record, the goals set at its nodes and notes. (Not
+"questions": those are the import's.)
 
 ### Getting in and out
 - **Start screen** (nothing open): **PTCG Live log** (as now; a finished import is a Study
-  with no questions or notes), **New from a decklist**, **Paste a Study** (replaces Game
-  record; a bare record opens as a Study with no questions), and the samples.
+  with no goals or notes), **New from a decklist**, **Paste a Study** (replaces Game
+  record; a bare record opens as a Study with no goals), and the samples.
 - **New from a decklist:** a decklist box, filled in from the deck last typed on the deck
   and odds pages, and **Open**. It makes a Study whose record is node 0 of a new game: setup
-  odds are questions from there (`docs/solver.md`, One flow).
+  odds are goals set there (`docs/solver.md`, One flow).
 - **Toolbar while a Study is open:** **Copy Study** (copies the code; a "Copied" tip
   confirms) and **Start over**. No paste while a Study is open: Start over, then paste.
   Start over's confirm says "This closes the Study. Copy it first to keep it." when the
-  Study has questions or notes.
+  Study has goals or notes.
 - The one Study open is saved in browser storage after every change, as the session is now.
 - The **odds page** links here ("Odds from here": New from a decklist with its deck filled
   in, through Start over's confirm when a Study is open). The replay view never links to
@@ -223,13 +224,13 @@ unknown. The log has one entry, "New game from your decklist", under Setup; the 
 a single point and the scrub buttons are disabled.
 
 ### The Analysis tab
-- **This node's questions**, each a card: the goal in words, the horizon, the result and
-  its line tree (folded). Under them **Ask a question**. With no questions here, the tab
+- **This node's goals**, each a card: the goal in words, the horizon, the result and
+  its line tree (folded). Under them **Add a goal**. With no goals here, the tab
   says "Ask how likely you were to reach a goal from here, and how." and the builder is
-  already open. At the bottom, "3 more questions in this Study": links that jump to their
+  already open. At the bottom, "3 more goals in this Study": links that jump to their
   nodes.
-- **Which tab first** (wide view): Log for an import or a Study with no questions;
-  Analysis for New from a decklist or a Study with questions at its first node. After that
+- **Which tab first** (wide view): Log for an import or a Study with no goals;
+  Analysis for New from a decklist or a Study with goals at its first node. After that
   the user's pick is remembered (browser storage, a convenience).
 - **Phone:** a second bottom button, **Analysis**, opens it as a full-height sheet like the
   log. Tapping a line tree row closes the sheet and shows the board there; reopening comes
@@ -242,7 +243,8 @@ a single point and the scrub buttons are disabled.
 - **Support marks** (the unsupported badge, "unsupported" in labels, the close-up's
   "Unsupported: …") show while the Analysis tab or sheet is open, and only then:
   `SHOW_SUPPORT` becomes that. The support data loads the first time it opens.
-- UI text says question, goal, line, odds; never "solver", "Study analysis" or "called".
+- UI text says goal, line, odds; never "question" (the import's word), "solver", "Study
+  analysis" or "called".
 
 ### The goal builder
 - The odds page's form: rows of conditions, "or" within a group, "and" between groups
@@ -255,20 +257,20 @@ a single point and the scrub buttons are disabled.
 - Pokémon are picked **by name**, never as a card on the board: a goal is about the next
   Dragapult ex as much as the one in play, and node 0 has no cards in play.
 - **Groups:** the built-ins (Pokémon, Basic Pokémon…) and custom groups made in the
-  builder (**New group**), saved in the Study with the question.
+  builder (**New group**), saved in the Study with the goal.
 - **Horizon:** **This turn** (default) or **Next turn**; "by the end of" goes without
   saying. Next turn adds a small line: "If your opponent does nothing on their turn". At
   the "Ended your turn" node, This turn analyses from just before the turn ended ("what
   could I still have done"). At node 0 and an import's setup nodes: **By your turn 1** /
-  **By your turn 2**, and **Going first** / **Going second** per question, so one setup
+  **By your turn 2**, and **Going first** / **Going second** per goal, so one setup
   record compares both (an import fixes it).
 - **Find odds** runs it.
 
 ### Running
-- A question runs when asked (Find odds). Opening a Study reruns its questions only when
+- A goal runs when set (Find odds). Opening a Study reruns its goals only when
   you reach their node; results are kept until you leave the page, never saved.
 - While it runs, its card says "Finding odds…" with the seconds so far and **Cancel**.
-  Other questions wait behind it ("Waiting"). No partial number: a half-searched
+  Other goals wait behind it ("Waiting"). No partial number: a half-searched
   expectimax number misleads. Moving to another node doesn't cancel it.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
 
@@ -297,19 +299,19 @@ Top to bottom:
 - **Clicking a row** puts the board there: the line opens as a branch of the record, shown
   in the log as branches are ("↳ If you draw Rare Candy (34%)") and as a branch marker on
   the timeline; the row shown is highlighted in the tree. **Back to the main line** (or
-  Esc) returns to the question's node. Lines are temporary: never in the Study, gone on
+  Esc) returns to the goal's node. Lines are temporary: never in the Study, gone on
   reload or Start over, and they take no notes.
 
-### Questions and notes
-- A question card has **Edit** (reopens the builder with its goal and horizon; Find odds
+### Goals and notes
+- A goal card has **Edit** (reopens the builder with its goal and horizon; Find odds
   replaces it in place and reruns, keeping its note) and **Delete** (at once; asks first
-  only if it has a note). More questions at a node: Ask a question again.
+  only if it has a note). More goals at a node: Add a goal again.
 - **Notes:** plain text, about 500 characters, with a count near the limit. A main-line
   node's note: **Add note** inside its log entry's chevron; once written it shows under the
-  entry, always visible, with Edit and Delete. A question's note: a text box on its card.
-- **Markers:** the timeline gets a note marker and a question marker where a node has
-  them; log entries get a small note icon and question icon (our own SVG, labelled). The
-  log's question icon jumps there and opens Analysis.
+  entry, always visible, with Edit and Delete. A goal's note: a text box on its card.
+- **Markers:** the timeline gets a note marker and a goal marker where a node has
+  them; log entries get a small note icon and goal icon (our own SVG, labelled). The
+  log's goal icon jumps there and opens Analysis.
 
 ## Built (choices made while building)
 - Player colours go by seat, not by player number: the bottom player is blue, the top one

@@ -174,12 +174,12 @@ moment.
 _Avoid_: Explore, what-if, sandbox (playing on freely is not a feature)
 
 **Study**:
-A shareable bundle: a record, the questions asked of it (node, goal, horizon) and notes. It
+A shareable bundle: a record, the goals set at its nodes (each with its horizon) and notes. It
 holds no results: whoever opens it reruns them. Shared as a copy-and-paste code.
 _Avoid_: review, analysis, annotation (for the bundle)
 
 **Note**:
-A player's plain text on a main-line node or a question in a Study, never in the record.
+A player's plain text on a main-line node or a goal in a Study, never in the record.
 
 **Horizon**:
 When a goal must hold by: **This turn** or **Next turn** (the end of it goes without saying;
@@ -216,8 +216,9 @@ bound, shown as a plain number.
 
 **Goal**:
 What the user wants the deck to reach, written in the goal language (Pokémon in play, attack
-payable, combined with and/or) with a turn bound and going first or second.
-_Avoid_: target, condition, win condition
+payable, combined with and/or) with a horizon. In a Study each goal is set at a node and
+reruns when opened.
+_Avoid_: target, condition, win condition, question (that's the import's)
 
 **Line**:
 One sequence of play that reaches (or tries to reach) a goal, shown as a game record.
