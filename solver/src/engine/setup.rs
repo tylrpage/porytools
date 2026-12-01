@@ -105,6 +105,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             let chance = Chance {
                 kind: ChanceKind::CoinFlip,
                 pool: Vec::new(),
+                unknown: None,
             };
             s.wait(step, Pause::Chance(chance))
         }
@@ -219,24 +220,35 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     "cards from a known deck top or bottom, but not to the hand",
                 ));
             }
+            // In a record from the player's view, their prizes are dealt face down.
+            let face_down = to == Zone::Prizes && s.record.viewpoint == Viewer::Player(player);
             match &deck.contents {
+                _ if from_pool == 0 => {
+                    put_cards(s, player, to, count, Vec::new())?;
+                    Ok(None)
+                }
                 // Known top and bottom cards aren't random: the chance is for the pool's part.
-                Some(pool) if from_pool > 0 => {
+                Some(pool) if !face_down => {
                     let chance = Chance {
                         kind: ChanceKind::Cards {
                             player,
                             count: from_pool,
                         },
                         pool: pool.clone(),
+                        unknown: None,
                     };
                     s.wait(step, Pause::Chance(chance))
                 }
-                Some(_) => {
-                    put_cards(s, player, to, count, Vec::new())?;
-                    Ok(None)
+                // A draw from your own deck whose contents you don't know: a chance from what
+                // you knew.
+                None if to == Zone::Hand
+                    && let Some(chance) = s.unknown_draw(player, from_pool)? =>
+                {
+                    s.wait(step, Pause::Chance(chance))
                 }
-                // Cards the viewer can't know (the passive opponent's): unknown instances.
-                None => {
+                // Cards the viewer can't know (the passive opponent's, your face-down prizes):
+                // unknown instances.
+                _ => {
                     let new = (0..from_pool).map(|_| (None::<String>, s.new_id())).collect();
                     put_cards(s, player, to, count, new)?;
                     Ok(None)

@@ -197,6 +197,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 let chance = Chance {
                     kind: ChanceKind::CoinFlip,
                     pool: Vec::new(),
+                    unknown: None,
                 };
                 return s.wait(Step::ConfusionFlip { player, attack }, Pause::Chance(chance));
             }
@@ -258,6 +259,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             let chance = Chance {
                 kind: ChanceKind::CoinFlip,
                 pool: Vec::new(),
+                unknown: None,
             };
             s.wait(step, Pause::Chance(chance))
         }

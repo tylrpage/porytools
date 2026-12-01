@@ -564,12 +564,18 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if has_seen_deck(&s.state, player, s.state.turn) {
                     return look_at_deck(s, player, effect.clone(), None, unseen);
                 }
+                // Only Not seen yet can be prizes: cards known to be in the deck can't.
+                let pool = match s.own_deck_now(player)? {
+                    Some(own) if !own.not_seen_yet.is_empty() => own.not_seen_yet,
+                    _ => unseen,
+                };
                 let chance = Chance {
                     kind: ChanceKind::Prizes {
                         player,
                         count: outside,
                     },
-                    pool: unseen,
+                    pool,
+                    unknown: None,
                 };
                 s.wait(step, Pause::Chance(chance))
             }
@@ -723,6 +729,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 let chance = Chance {
                     kind: ChanceKind::CoinFlip,
                     pool: Vec::new(),
+                    unknown: None,
                 };
                 s.wait(step, Pause::Chance(chance))
             }

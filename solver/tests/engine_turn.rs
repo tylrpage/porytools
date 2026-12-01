@@ -98,6 +98,7 @@ fn going_first_you_draw_for_your_first_turn() {
         &Pause::Chance(porytools_solver::engine::Chance {
             kind: ChanceKind::Cards { player: 0, count: 1 },
             pool: s.state().players[0].deck.contents.clone().unwrap(),
+            unknown: None,
         })
     );
     let before = s.record().nodes.len();

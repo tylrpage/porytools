@@ -51,6 +51,7 @@ mod tests {
         let Pause::Chance(Chance {
             kind: ChanceKind::Cards { player: 0, count },
             pool,
+            ..
         }) = s.pause()
         else {
             panic!("{:?}", s.pause());

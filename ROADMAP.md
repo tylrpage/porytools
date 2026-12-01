@@ -346,11 +346,18 @@ listed.
 - ☑ **[owner + me]** Grill (2026-11-30): draws from an unknown deck as a chance, no range,
   Studies and notes (`docs/solver.md`, `docs/engine.md` "Draws from an unknown deck",
   `GLOSSARY.md` Study and Note)
-- ☐ [01 Draws from your unknown deck as a chance](docs/tickets/m6/01-draws-from-an-unknown-deck.md)
+- ☑ [01 Draws from your unknown deck as a chance](docs/tickets/m6/01-draws-from-an-unknown-deck.md)
   · blocked by none. A `Cards` chance over only the cards drawn, odds from `own_deck` (Known
-  in your deck certain, the rest out of Not seen yet); unnamed prizes count as in the deck (UX grill: they never lower a line's odds); the search's
-  `Prizes` chance only from Not seen yet; setup from your view. Can run alongside the
-  Studies work
+  in your deck certain, the rest out of Not seen yet); unnamed prizes count as in the deck
+  (UX grill: they never lower a line's odds; a search finds any unseen card; deck-out still
+  goes by the real deck count, owner 2026-11-30); the search's `Prizes` chance only from
+  Not seen yet; setup from your view. Done (2026-11-30):
+  `Chance.unknown` (`UnknownDeck`: Known in your deck and the deck's size; `probability`,
+  `call` and `roll` weigh known copies 1/D and Not seen yet copies (D − known)/U of that),
+  `own_deck` read with the action in progress included (Lillie's shuffle-back counts before
+  its draw), `Session::new_game_from_your_view` (opening hand and mulligans as chances, prizes
+  face down); tests in `solver/src/engine/unknown_deck.rs` and
+  `solver/tests/engine_unknown_deck_import.rs`
 - ☐ **Studies and notes** (owner, 2026-11-30), first after the UX session, no solver needed:
   a Study is a record + questions (node, goal, horizon) + notes, with no results (opening it
   reruns them; support changes since sharing are accepted). Shared as a copy-and-paste code

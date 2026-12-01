@@ -344,6 +344,7 @@ fn coin_flip() -> Pause {
     Pause::Chance(Chance {
         kind: ChanceKind::CoinFlip,
         pool: Vec::new(),
+        unknown: None,
     })
 }
 

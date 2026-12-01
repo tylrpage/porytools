@@ -28,7 +28,8 @@ mod tests {
             s.pause(),
             &Pause::Chance(Chance {
                 kind: ChanceKind::CoinFlip,
-                pool: vec![]
+                pool: vec![],
+                unknown: None,
             })
         );
         s.call(Outcome::Coin(coin)).unwrap();

@@ -72,6 +72,7 @@ fn with_two_known_top_cards_a_draw_of_3_takes_both_then_one_from_the_pool_as_a_c
         &Pause::Chance(Chance {
             kind: ChanceKind::Cards { player: 0, count: 1 },
             pool,
+            unknown: None,
         })
     );
     s.call(Outcome::Cards(prints(&[DUNSPARCE]))).unwrap();
@@ -109,6 +110,7 @@ fn past_a_1_card_pool_a_draw_takes_the_upper_bottom_cards_with_no_chance_for_the
         &Pause::Chance(Chance {
             kind: ChanceKind::Cards { player: 0, count: 1 },
             pool: vec![(PSYCHIC.into(), 1)],
+            unknown: None,
         })
     );
     s.call(Outcome::Cards(prints(&[PSYCHIC]))).unwrap();

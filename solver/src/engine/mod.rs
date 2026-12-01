@@ -15,6 +15,8 @@ mod rng;
 mod setup;
 mod trigger;
 mod turn;
+#[cfg(test)]
+mod unknown_deck;
 
 use std::collections::VecDeque;
 
@@ -22,6 +24,7 @@ use crate::card_data::{Card, Cards};
 use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
+use crate::game::knowledge::OwnDeck;
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
 };
@@ -306,6 +309,109 @@ pub struct Chance {
     pub kind: ChanceKind,
     /// For cards: what the player's deck could give, `[print, count]`.
     pub pool: Contents,
+    /// For a draw from a deck whose contents the player doesn't know: what they knew of it.
+    /// `None`: the pool is the deck.
+    pub unknown: Option<UnknownDeck>,
+}
+
+/// A deck whose contents the player doesn't know (`docs/engine.md`, "Draws from an unknown
+/// deck"): `known` (part of the chance's pool) is certainly in it, and the rest of the pool
+/// fills its other places, each copy equally likely.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnknownDeck {
+    /// Known in your deck.
+    pub known: Contents,
+    /// The cards in the deck's pool.
+    pub deck: u32,
+}
+
+/// A draw's pool split into the cards certainly in the deck and the ones that may be, with
+/// the deck's size: the next card is each known copy 1/deck of the time, and each maybe
+/// copy (deck − known)/maybe of that.
+#[derive(Clone)]
+struct Split {
+    known: Contents,
+    maybe: Contents,
+    deck: u32,
+}
+
+impl Split {
+    fn of(chance: &Chance) -> Split {
+        match &chance.unknown {
+            None => Split {
+                known: chance.pool.clone(),
+                maybe: Vec::new(),
+                deck: total(&chance.pool),
+            },
+            Some(unknown) => Split {
+                known: unknown.known.clone(),
+                maybe: minus(&chance.pool, &unknown.known),
+                deck: unknown.deck,
+            },
+        }
+    }
+
+    /// The deck's places the maybe cards fill.
+    fn open(&self) -> u32 {
+        self.deck - total(&self.known)
+    }
+
+    /// The chance of drawing `prints` in this order.
+    fn probability(&self, prints: &[Print]) -> f64 {
+        let Some((first, rest)) = prints.split_first() else {
+            return 1.0;
+        };
+        if self.deck == 0 {
+            return 0.0;
+        }
+        let deck = self.deck as f64;
+        let mut p = 0.0;
+        if let Some(known) = take(&self.known, first) {
+            let n = count_of(&self.known, first) as f64;
+            let next = Split {
+                known,
+                deck: self.deck - 1,
+                ..self.clone()
+            };
+            p += n / deck * next.probability(rest);
+        }
+        let open = self.open();
+        if let Some(maybe) = take(&self.maybe, first).filter(|_| open > 0) {
+            let n = count_of(&self.maybe, first) as f64;
+            let share = open as f64 / total(&self.maybe) as f64;
+            let next = Split {
+                maybe,
+                deck: self.deck - 1,
+                ..self.clone()
+            };
+            p += n * share / deck * next.probability(rest);
+        }
+        p
+    }
+}
+
+fn total(pool: &Contents) -> u32 {
+    pool.iter().map(|(_, n)| n).sum()
+}
+
+fn count_of(pool: &Contents, print: &str) -> u32 {
+    pool.iter().filter(|(p, _)| p == print).map(|(_, n)| n).sum()
+}
+
+/// The pool less one copy of `print`, or `None` when it has none.
+fn take(pool: &Contents, print: &str) -> Option<Contents> {
+    let mut left = pool.clone();
+    let entry = left.iter_mut().find(|(p, n)| p == print && *n > 0)?;
+    entry.1 -= 1;
+    Some(left)
+}
+
+/// `pool` less `less`, copy by copy.
+fn minus(pool: &Contents, less: &Contents) -> Contents {
+    pool.iter()
+        .map(|(p, n)| (p.clone(), n.saturating_sub(count_of(less, p))))
+        .filter(|(_, n)| *n > 0)
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -330,22 +436,11 @@ impl Chance {
     /// The chance of an outcome, over what the pool says the player could get: 0 for one
     /// that isn't possible.
     pub fn probability(&self, outcome: &Outcome) -> f64 {
-        let total = |pool: &Contents| pool.iter().map(|(_, n)| n).sum::<u32>();
         match (&self.kind, outcome) {
             (ChanceKind::CoinFlip, Outcome::Coin(_)) => 0.5,
             // The cards in order, one after another.
             (ChanceKind::Cards { count, .. }, Outcome::Cards(prints)) if prints.len() as u32 == *count => {
-                let mut left = self.pool.clone();
-                let mut p = 1.0;
-                for print in prints {
-                    let size = total(&left);
-                    let Some(entry) = left.iter_mut().find(|(q, n)| q == print && *n > 0) else {
-                        return 0.0;
-                    };
-                    p *= entry.1 as f64 / size as f64;
-                    entry.1 -= 1;
-                }
-                p
+                Split::of(self).probability(prints)
             }
             // A set of cards, in any order: the ways to choose each print's copies over the
             // ways to choose `count` of the pool.
@@ -578,6 +673,16 @@ impl<'c> Session<'c> {
         Session::at(cards, record, None, passive, seed).expect("a new record folds")
     }
 
+    /// A new game from a decklist (player 0) against the passive opponent, with a record
+    /// from player 0's view: their draws are chances from what they knew, and their prizes
+    /// are dealt face down (setup odds are node 0 of a new record).
+    pub fn new_game_from_your_view(cards: &'c Cards, decklist: Contents, seed: u64) -> Session<'c> {
+        let mut record = Session::new_game(cards, decklist, Opponent::Passive, seed).record;
+        record.viewpoint = Viewer::Player(0);
+        record.nodes.clear();
+        Session::at(cards, record, None, Some(1), seed).expect("a new record folds")
+    }
+
     /// A session at a node of a record (`None`: its start). New actions go after that node:
     /// at the end of the main line they extend it, anywhere else they start a branch.
     /// `passive` is the passive opponent, if the record has one.
@@ -733,8 +838,8 @@ impl<'c> Session<'c> {
         };
         match (&chance.kind, &outcome) {
             (ChanceKind::CoinFlip, Outcome::Coin(_)) => {}
-            (ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. }, Outcome::Cards(prints)) => {
-                if prints.len() as u32 != *count || !within(prints, &chance.pool) {
+            (ChanceKind::Cards { .. } | ChanceKind::Prizes { .. }, Outcome::Cards(_)) => {
+                if chance.probability(&outcome) == 0.0 {
                     return Err(Reason::NotPossible);
                 }
             }
@@ -757,6 +862,25 @@ impl<'c> Session<'c> {
             } else {
                 Coin::Tails
             }),
+            ChanceKind::Cards { count, .. } if chance.unknown.is_some() => {
+                // One card at a time: a known copy, or one of the maybe cards.
+                let mut split = Split::of(chance);
+                let mut drawn = Vec::new();
+                for _ in 0..*count {
+                    let known = total(&split.known);
+                    let (from, i) = if self.rng.below(split.deck as usize) < known as usize {
+                        (&mut split.known, self.rng.below(known as usize))
+                    } else {
+                        let maybe = total(&split.maybe);
+                        (&mut split.maybe, self.rng.below(maybe as usize))
+                    };
+                    let print = nth(from, i);
+                    *from = take(from, &print).expect("the nth copy is there");
+                    split.deck -= 1;
+                    drawn.push(print);
+                }
+                Outcome::Cards(drawn)
+            }
             ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => {
                 let mut deck: Vec<&Print> = chance
                     .pool
@@ -881,6 +1005,79 @@ impl<'c> Session<'c> {
         id
     }
 
+    /// What the player knew of their own deck now, the action being built included: `None`
+    /// unless the record is from their view and knows their decklist.
+    fn own_deck_now(&self, player: Player) -> Result<Option<OwnDeck>, EngineError> {
+        if self.record.viewpoint != Viewer::Player(player) {
+            return Ok(None);
+        }
+        let mut record = self.record.clone();
+        let node = match &self.building {
+            Some(Building { action }) => {
+                let index = self.node_index();
+                record.nodes.push(Node {
+                    parent: self.parent_for(index),
+                    label: None,
+                    called: false,
+                    action: action.clone(),
+                });
+                Some(index)
+            }
+            None => self.at,
+        };
+        let mut knowledge = game::knowledge(&record, node, player).map_err(record_error)?;
+        Ok(knowledge.players[player as usize].own_deck.take())
+    }
+
+    /// The chance of `count` cards from the pool of the player's deck when the session
+    /// doesn't know its contents but knows their decklist (a record from their view): over
+    /// only the cards drawn, from what they knew (`docs/engine.md`, "Draws from an unknown
+    /// deck"). `None` for a deck whose decklist the session doesn't know.
+    fn unknown_draw(&self, player: Player, count: u32) -> Result<Option<Chance>, EngineError> {
+        let Some(own) = self.own_deck_now(player)? else {
+            return Ok(None);
+        };
+        let deck = self.state.players[player as usize].deck.count;
+        let kind = ChanceKind::Cards { player, count };
+        // With nothing Not seen yet, the cards known in the deck pool are the pool, each copy
+        // equally likely. From the first search that includes the prizes the record doesn't
+        // name: they count as in the deck (each unseen copy 1/(D + k)); deck-out still goes
+        // by the real deck count.
+        let chance = if own.not_seen_yet.is_empty() {
+            Chance {
+                kind,
+                pool: own.known_in_deck,
+                unknown: None,
+            }
+        } else {
+            let mut pool = own.known_in_deck.clone();
+            for (print, n) in &own.not_seen_yet {
+                match pool.iter_mut().find(|(p, _)| p == print) {
+                    Some(entry) => entry.1 += n,
+                    None => pool.push((print.clone(), *n)),
+                }
+            }
+            Chance {
+                kind,
+                pool,
+                unknown: Some(UnknownDeck {
+                    known: own.known_in_deck,
+                    deck,
+                }),
+            }
+        };
+        Ok(Some(chance))
+    }
+
+    /// A new node's parent: `None` for the default, the previous node.
+    fn parent_for(&self, index: usize) -> Option<Option<usize>> {
+        if self.at == index.checked_sub(1) {
+            None
+        } else {
+            Some(self.at)
+        }
+    }
+
     /// The index the next node gets.
     fn node_index(&self) -> usize {
         self.record.nodes.len()
@@ -919,11 +1116,7 @@ impl<'c> Session<'c> {
         let index = self.node_index();
         finish_action(&mut self.state, index, &action).map_err(record_error)?;
         // The default parent is the previous node (or the start, for the first node).
-        let parent = if self.at == index.checked_sub(1) {
-            None
-        } else {
-            Some(self.at)
-        };
+        let parent = self.parent_for(index);
         self.record.nodes.push(Node {
             parent,
             label: None,
@@ -944,6 +1137,17 @@ enum Input {
 
 fn record_error(e: game::RecordError) -> EngineError {
     EngineError::Record(e.to_string())
+}
+
+/// The print of the pool's `i`th copy, in pool order.
+fn nth(pool: &Contents, mut i: usize) -> Print {
+    for (print, n) in pool {
+        if i < *n as usize {
+            return print.clone();
+        }
+        i -= *n as usize;
+    }
+    unreachable!("i is below the pool's size")
 }
 
 /// Whether the prints can all come from the pool (as a multiset).

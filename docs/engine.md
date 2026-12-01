@@ -81,6 +81,8 @@ solver samples.
 
 `solver/src/engine/` (M4 02, turns in 03). `Session::new_game(cards, decklist, opponent, seed)` starts an
 all-seeing record from a decklist against the passive opponent (or a second decklist);
+`Session::new_game_from_your_view(cards, decklist, seed)` starts one from player 0's view
+against the passive opponent (setup odds: node 0 of a new record);
 `Session::at(cards, record, node, passive, seed)` opens any node (new actions extend the
 main line from its end, or start a branch anywhere else). The session runs steps until it
 has to wait, and `pause()` says for what:
@@ -93,7 +95,10 @@ has to wait, and `pause()` says for what:
   bottom cards from the top down; only the pool's part is a chance (N is the cards it
   gives), and a draw of known cards alone doesn't pause. A shuffle returns them all to the
   pool. A draw from the player's own deck when its contents aren't known is a chance too
-  ("Draws from an unknown deck" below; M6 ticket 01).
+  ("Draws from an unknown deck" below; M6 ticket 01): its `unknown` (`UnknownDeck`) holds
+  Known in your deck and the deck's size, the rest of the pool being Not seen yet. The
+  session reads `own_deck` with the action in progress included, so cards an effect just
+  shuffled back count before its draw.
 - `Commands(player)`: `legal_commands()` lists the generated candidates, each with its
   check's verdict; `submit(command)` runs one.
 - `Ended` (the game is over: `State::result`), or `Stopped(error)`, e.g. the step limit.
@@ -502,7 +507,8 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
     player knew them, so they never lower the odds of a line. The solver's deck is every
     unseen card (decklist − cards seen, D + k cards for k unnamed prizes), the k prizes are
     blanks that match nothing, a search can find any unseen card, and a draw takes each
-    unseen copy at 1/(D + k). The results say so: "Includes 2 prizes the log doesn't name:
+    unseen copy at 1/(D + k). Deck-out still goes by the real deck count D: the k prizes
+    count for odds only (owner, 2026-11-30). The results say so: "Includes 2 prizes the log doesn't name:
     the odds count them as in your deck." Before the first search nothing changes: the
     player really didn't know their prizes, so the search's `Prizes` chance stays.
   - Known top and bottom cards come first and last as above; only the pool's part is the
