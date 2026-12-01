@@ -6,6 +6,7 @@
 import type { CardDb } from '../cards/db.ts'
 import { cardDataFor, type GameRecord } from './solver.ts'
 import type { GoalOdds } from './types/GoalOdds'
+import type { Horizon } from './types/Horizon'
 import * as wasm from './wasm/porytools_solver.js'
 
 /** One run's arguments, as the WASM `odds` takes them. */
@@ -16,6 +17,8 @@ export interface OddsJob {
   node: number | undefined
   /** A `Goal`, as JSON. */
   goal: string
+  /** When the goal must hold by. */
+  horizon: Horizon
   /** The card data the run needs, as JSON (`analysisCards`). */
   cards: string
 }
@@ -144,7 +147,7 @@ function inThread(): WorkerLike {
         if (stopped) return
         let reply: AnalysisReply
         try {
-          reply = { id: m.id, json: wasm.odds(m.record, m.node, m.goal, m.cards) }
+          reply = { id: m.id, json: wasm.odds(m.record, m.node, m.goal, m.horizon, m.cards) }
         } catch (e) {
           reply = { id: m.id, error: (e as Error).message ?? String(e) }
         }

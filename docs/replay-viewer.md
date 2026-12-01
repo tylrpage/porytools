@@ -257,7 +257,8 @@ a single point and the scrub buttons are disabled.
 - **Groups:** the built-ins (Pokémon, Basic Pokémon…) and custom groups made in the
   builder (**New group**), saved in the Study with the goal.
 - **Horizon:** **This turn** (default) or **Next turn**; "by the end of" goes without
-  saying. Next turn adds a small line: "If your opponent does nothing on their turn". At
+  saying. Next turn adds a small line: "If your opponent does nothing on their turn" (built
+  M6 14). At
   the "Ended your turn" node, This turn analyses from just before the turn ended ("what
   could I still have done"). At node 0 and an import's setup nodes: **By your turn 1** /
   **By your turn 2**, and **Going first** / **Going second** per goal, so one setup

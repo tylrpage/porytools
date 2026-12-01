@@ -500,7 +500,26 @@ listed.
   - Not testable yet: "can't attack during your next turn" (no card has it in the engine;
     Riolu's and Mega Lucario ex's attacks with it are unsupported). Can attack follows the
     engine's attack check (`attack_ready`): the effect goes there when a card needs it
-- ☐ [14 Next turn](docs/tickets/m6/14-next-turn.md) · blocked by 06
+- ☑ [14 Next turn](docs/tickets/m6/14-next-turn.md) · blocked by 06
+  Done (2026-12-01): `Horizon::NextTurn`: the search opens the session with the opponent as
+  the passive opponent (their real board, draw then end turn) and plays this turn's commands
+  with ending the turn as one of them, Checkup, their turn, your draw as a chance, then next
+  turn up to the goal check, so this turn's plays are chosen before the draw is known. The
+  transposition key already holds the global turn, so this turn's and next turn's positions
+  never share a value. The engine now knocks out Pokémon at Checkup (damage at least printed
+  HP), the opponent takes unseen prizes, the last prize wins, then promote or no Pokémon.
+  Builder: **By when** This turn / Next turn, with "If your opponent does nothing on their
+  turn" under it and on the result; the Study keeps the horizon; WASM `odds` takes it.
+  Tests: a draw needed next turn (4/52), two Energy attachments, a bench-now-or-keep choice
+  worth 4/52 and not the clairvoyant 7/52, a Poisoned Riolu Knocked Out (and with no Bench,
+  lost), an opponent with a real deck playing nothing; engine Checkup Knock Outs; the page.
+  Timing (`solver_timing`, release, `NEXT=1`): mlucario-ceruledge turn 16 (node 137), "Mega
+  Lucario ex in hand", takes 42 ms and 890 positions by This turn, and doesn't finish in 5
+  minutes by Next turn (turn 18, node 147, the same): every way to end this turn times each
+  draw times next turn's search. Left for 11 and 17.
+  - Narrow until M8 (marked in `docs/solver.md`): no attacking this turn; a game ended before
+    the check fails the goal; taking prizes whose cards are known stops the engine, so your
+    Prize cards for an opponent's Pokémon Knocked Out at Checkup end the run with an error.
 - ☐ [15 Setup goals from node 0](docs/tickets/m6/15-setup-goals.md) · blocked by 04, 06, 10
 - ☐ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
 - ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16

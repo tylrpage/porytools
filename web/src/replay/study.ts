@@ -35,8 +35,8 @@ export interface StudyGroup {
   cards: string[]
 }
 
-/** The goal builder's horizon: This turn so far; Next turn and setup horizons join later. */
-export type GoalHorizon = 'thisTurn'
+/** The goal builder's horizon: This turn or Next turn; setup horizons join later. */
+export type GoalHorizon = 'thisTurn' | 'nextTurn'
 
 /** A goal set at a node, kept as the builder's rows so Edit reopens it exactly. Never its
  *  results. */
@@ -148,7 +148,9 @@ function readGoals(value: unknown): StudyGoal[] | null {
   const goals: StudyGoal[] = []
   for (const g of value as Partial<StudyGoal>[]) {
     const at = g?.node
-    if (!(typeof at === 'number' || at === null) || g.horizon !== 'thisTurn') return null
+    const horizon = g.horizon
+    if (!(typeof at === 'number' || at === null)) return null
+    if (horizon !== 'thisTurn' && horizon !== 'nextTurn') return null
     if (!Array.isArray(g.rows) || g.rows.length === 0) return null
     const rows: GoalPart[][] = []
     for (const row of g.rows as unknown[]) {
@@ -157,7 +159,7 @@ function readGoals(value: unknown): StudyGoal[] | null {
       if (parts.some((p) => p === null)) return null
       rows.push(parts as GoalPart[])
     }
-    const goal: StudyGoal = { id: goals.length, node: at, rows, horizon: 'thisTurn' }
+    const goal: StudyGoal = { id: goals.length, node: at, rows, horizon }
     if (g.groups !== undefined) {
       const groups = readGroups(g.groups)
       if (groups === null) return null

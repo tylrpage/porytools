@@ -31,6 +31,15 @@ notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11
   their real board (draw, then end turn), and the result says so: "if your opponent does
   nothing on their turn". From a decklist alone (setup odds) the horizon is "by your turn N",
   N ≤ 2, against the passive opponent as before.
+- Built (M6 14): **Next turn** (`Horizon::NextTurn`). The search plays this turn's commands,
+  ending the turn included, then the engine's turn change (Checkup, with Knock Outs from it;
+  the passive opponent's draw and end turn; Checkup again), then your draw for turn as a
+  chance, then next turn's commands up to the goal check. Expectimax over that whole tree is
+  what keeps it free of clairvoyance: this turn's plays, and when to end it, are a decision
+  taken before the draw's chance node, so they can't depend on what you draw. Narrow for now
+  (until M8's damage rules): attacking isn't tried this turn, only ending it; a game that
+  ends before the goal check (no Pokémon left, the opponent's last prize) doesn't reach the
+  goal; a goal true at the node isn't "Already true" by next turn (Checkup can undo it).
 - **Prizes.** Before the player's first full deck search they know none of their prizes, so
   a search starts with a `Prizes` chance (`docs/engine.md`, "Unknown prizes"); the line tree
   shows its branch ("Dragapult ex prized, 13%"). After it the player knew their prizes, and

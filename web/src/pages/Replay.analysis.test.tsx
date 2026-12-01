@@ -98,7 +98,7 @@ describe('the Analysis tab', () => {
       within(horizon)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['This turn'])
+    ).toEqual(['This turn', 'Next turn'])
     expect(within(sheet).getByRole('button', { name: 'Find odds' })).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()

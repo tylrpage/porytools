@@ -8,6 +8,8 @@
 //! attacks (`turn.rs`), and Items, Supporters, Abilities and attack effects from their card
 //! files (`effect.rs`), against the passive opponent or a second decklist.
 
+#[cfg(test)]
+mod checkup_knock_outs;
 mod effect;
 #[cfg(test)]
 mod known_deck_order;
@@ -160,6 +162,9 @@ enum Step {
         pokemon: Id,
         condition: ConditionKind,
     },
+    /// After Checkup, every Pokémon with damage at least its HP is Knocked Out, the prizes
+    /// owed are taken, then the win check.
+    KnockOuts,
     /// The player has no Active: a Benched Pokémon of their choice becomes it.
     Promote {
         player: Player,
@@ -1079,6 +1084,7 @@ impl<'c> Session<'c> {
             | Step::CheckupCounters { .. }
             | Step::CheckupFlip { .. }
             | Step::Recover { .. }
+            | Step::KnockOuts
             | Step::Promote { .. }
             | Step::NoPokemon { .. } => turn::exec(self, step),
             Step::PlayTrainer { .. }

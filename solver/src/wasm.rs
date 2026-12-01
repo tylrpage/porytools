@@ -77,16 +77,24 @@ pub fn new_game(cards: &str, decklist: &str) -> Result<String, JsError> {
     Ok(session.record().to_json())
 }
 
-/// The odds of reaching a goal from `node` (`undefined`: the start) by the end of this turn,
-/// from what the turn player knew (`docs/solver.md`). `goal`: a `Goal` as JSON; `cards`: the
+/// The odds of reaching a goal from `node` (`undefined`: the start) by `horizon` (a `Horizon`,
+/// `thisTurn` or `nextTurn`), from what the turn player knew (`docs/solver.md`). `goal`: a
+/// `Goal` as JSON; `cards`: the
 /// card data (`cards.json`). Returns a `GoalOdds` as JSON.
 #[wasm_bindgen]
-pub fn odds(record: &str, node: Option<u32>, goal: &str, cards: &str) -> Result<String, JsError> {
+pub fn odds(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+) -> Result<String, JsError> {
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
+    let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
     let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
     let node = node.map(|n| n as usize);
-    let odds = crate::solver::odds(&cards, &record, node, &goal, crate::solver::Horizon::ThisTurn)
+    let odds = crate::solver::odds(&cards, &record, node, &goal, horizon)
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&odds)?)
 }

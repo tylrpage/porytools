@@ -8,17 +8,17 @@
 //! As in the setup, what comes next is worked out from the history (`next`), so a session
 //! opened at any node of a turn goes on from there.
 
-use crate::card_data::{Attack, Card, Damage, Kind};
+use crate::card_data::{Attack, Card, Damage, Kind, RuleBox};
 use std::borrow::Cow;
 
 use crate::cards::{self, Script};
-use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Zone};
+use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
 use crate::game::queries::{
     bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, paralysis_ends,
     retreated_this_turn,
 };
 use crate::game::state::Conditions;
-use crate::game::{Id, Player};
+use crate::game::{Id, Player, Viewer};
 
 use super::setup::{at, cards, queue};
 use super::{
@@ -35,9 +35,6 @@ pub(super) fn next(s: &Session) -> Option<Step> {
     if let Some(step) = super::trigger::next(s) {
         return Some(step);
     }
-    if let Some(step) = missing_active(s) {
-        return Some(step);
-    }
     // The phase comes from the latest action that changes it. Actions after it (a Knock Out,
     // prizes, a promote) don't: an imported record writes those apart from the attack or
     // Checkup that caused them.
@@ -50,7 +47,16 @@ pub(super) fn next(s: &Session) -> Option<Step> {
                 | ActionKind::EndTurn { .. }
                 | ActionKind::Checkup
         )
-    })?;
+    });
+    // Knock Outs are checked after Checkup only so far: after an attack they wait for the
+    // rest of the damage rules (M8).
+    if latest.is_some_and(|e| e.action.kind == ActionKind::Checkup) && !knocked_out(s).is_empty() {
+        return Some(Step::KnockOuts);
+    }
+    if let Some(step) = missing_active(s) {
+        return Some(step);
+    }
+    let latest = latest?;
     Some(match &latest.action.kind {
         ActionKind::RevealStart => Step::StartTurn {
             player: state.first_player?,
@@ -265,6 +271,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Recover { pokemon, condition } => {
             s.change(recovers(pokemon, condition))?;
+            Ok(None)
+        }
+        Step::KnockOuts => {
+            knock_out(s)?;
             Ok(None)
         }
         Step::Promote { player } => {
@@ -605,6 +615,102 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         (step, _) => unreachable!("{step:?} got an answer it didn't ask for"),
     }
     Ok(())
+}
+
+/// The Pokémon in play (by bottom card, with their owner) whose damage is at least their HP,
+/// the turn player's first. The top card's printed HP: nothing changes HP yet.
+fn knocked_out(s: &Session) -> Vec<(Player, Id)> {
+    let Some(turn_player) = s.state.turn_player() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for player in [turn_player, 1 - turn_player] {
+        let me = &s.state.players[player as usize];
+        for pk in me.active.iter().chain(&me.bench) {
+            let hp = pk.stack.last().and_then(|&id| s.card(id)).and_then(|c| c.hp);
+            if hp.is_some_and(|hp| pk.counters * 10 >= hp) {
+                out.push((player, pk.stack[0]));
+            }
+        }
+    }
+    out
+}
+
+/// The check ladder after Checkup (`docs/engine.md`, "The loop"): every Pokémon with damage at
+/// least its HP is Knocked Out (`knockOut`: it and its attached cards to the discard pile),
+/// each player takes the Prize cards owed (`takePrizes`: 1, 2 for a Pokémon ex, 3 for a Mega
+/// Pokémon ex), then a player who took their last wins. Promoting, and losing with no
+/// Pokémon, come after (`missing_active`).
+///
+/// Prize cards are face down, so which ones are taken is chance, not a choice. Only prizes no
+/// one sees are taken so far (the opponent's in a record from your view, or the passive
+/// opponent's), where any is as good as another. Taking prizes whose cards are known stops the
+/// engine (`Unsupported`).
+fn knock_out(s: &mut Session) -> Result<(), EngineError> {
+    let mut owed = [0u32; 2];
+    for (owner, pokemon) in knocked_out(s) {
+        let me = &s.state.players[owner as usize];
+        let pk = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .find(|pk| pk.stack[0] == pokemon)
+            .expect("in play");
+        let top = s.card(*pk.stack.last().expect("a Pokémon has cards"));
+        owed[1 - owner as usize] += match top.and_then(|c| c.rule_box()) {
+            None => 1,
+            Some(RuleBox::Ex) => 2,
+            Some(RuleBox::MegaEx) => 3,
+        };
+        let cards: Vec<Id> = pk.attached.iter().chain(&pk.stack).copied().collect();
+        s.begin(ActionKind::KnockOut { pokemon })?;
+        s.change(ChangeKind::Move {
+            cards,
+            to: at(Zone::Discard),
+        })?;
+        s.finish()?;
+    }
+    let mut took_last = [false; 2];
+    for taker in [0u8, 1] {
+        let prizes = s.state.players[taker as usize].prizes.clone();
+        let count = owed[taker as usize].min(prizes.len() as u32);
+        if count == 0 {
+            continue;
+        }
+        let unseen = prizes.iter().all(|&id| s.state.print_of(id).is_none());
+        if !unseen || s.record.viewpoint == Viewer::Player(taker) {
+            return Err(EngineError::Unsupported(
+                "taking Prize cards whose cards are known",
+            ));
+        }
+        s.begin(ActionKind::TakePrizes { player: taker, count })?;
+        s.change(ChangeKind::Move {
+            cards: prizes[..count as usize].to_vec(),
+            to: Loc {
+                zone: Zone::Hand,
+                player: Some(taker),
+            },
+        })?;
+        s.finish()?;
+        took_last[taker as usize] = s.state.players[taker as usize].prizes.is_empty();
+    }
+    if !took_last.contains(&true) {
+        return Ok(());
+    }
+    // A player wins by taking their last Prize card, or when the opponent has no Pokémon in
+    // play. If both win, the one who wins both ways wins; else it's a tie.
+    let no_pokemon = |p: usize| s.state.players[p].active.is_none() && s.state.players[p].bench.is_empty();
+    let ways = |p: usize| took_last[p] as u32 + no_pokemon(1 - p) as u32;
+    let winner = match (ways(0), ways(1)) {
+        (a, b) if a > b => Some(0),
+        (a, b) if b > a => Some(1),
+        _ => None,
+    };
+    s.begin(ActionKind::EndGame {
+        winner,
+        reason: EndReason::Prizes,
+    })?;
+    s.finish()
 }
 
 /// Pokémon Checkup's Special Conditions block, in the rulebook's order: Poisoned (1 damage

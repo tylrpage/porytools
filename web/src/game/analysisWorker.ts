@@ -14,7 +14,7 @@ const ready = init()
 scope.onmessage = async ({ data: m }) => {
   try {
     await ready
-    scope.postMessage({ id: m.id, json: wasm.odds(m.record, m.node, m.goal, m.cards) })
+    scope.postMessage({ id: m.id, json: wasm.odds(m.record, m.node, m.goal, m.horizon, m.cards) })
   } catch (e) {
     scope.postMessage({ id: m.id, error: (e as Error).message ?? String(e) })
   }

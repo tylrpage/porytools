@@ -115,6 +115,12 @@ describe('Study code', () => {
     expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
   })
 
+  it('carries a goal by next turn', () => {
+    const goals: StudyGoal[] = [{ ...goal(0, 4), horizon: 'nextTurn' }]
+    const withGoals: Study = { record, notes: [], goals }
+    expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
+  })
+
   it('carries Can attack and Energy attached rows, Pokémon by name', () => {
     const goals: StudyGoal[] = [
       {
@@ -191,7 +197,7 @@ describe('Study code', () => {
 
   it('refuses a Study whose goals it cannot read whole, rather than half-reading them', () => {
     const unknownPart = { node: 1, rows: [[{ part: 'knockOut', name: 'X' }]], horizon: 'thisTurn' }
-    const unknownHorizon = { ...goal(0, 1), horizon: 'nextTurn' }
+    const unknownHorizon = { ...goal(0, 1), horizon: 'turn3' }
     const noRows = { node: 1, horizon: 'thisTurn' }
     for (const bad of [unknownPart, unknownHorizon, noRows])
       expect(decodeStudy(codeOf({ goals: [goal(0, 1), bad] }))).toEqual({

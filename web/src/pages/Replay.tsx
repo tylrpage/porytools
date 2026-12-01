@@ -72,6 +72,7 @@ import {
   type NoteAt,
   type Study,
   type StudyGoal,
+  type GoalHorizon,
   type StudyGroup,
   type StudyNote,
 } from '../replay/study.ts'
@@ -1044,6 +1045,7 @@ function Viewer({
         record: JSON.stringify(record),
         node,
         goal: JSON.stringify(goalOf(db, parts)),
+        horizon: goal.horizon,
         cards: runCards,
       },
       cards: entries.map((e) => e.card),
@@ -1067,19 +1069,21 @@ function Viewer({
     rows: storedRows(parts),
     ...(groups.length > 0 ? { groups } : {}),
   })
-  const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[]) => {
+  const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
-    goalBook.onChange([
-      ...allGoals,
-      { id, node: nodeShown, ...goalBody(parts, groups), horizon: 'thisTurn' },
-    ])
+    goalBook.onChange([...allGoals, { id, node: nodeShown, ...goalBody(parts, groups), horizon }])
   }
-  const editGoal = (id: number, parts: ResolvedPart[][], groups: StudyGroup[]) => {
+  const editGoal = (
+    id: number,
+    parts: ResolvedPart[][],
+    groups: StudyGroup[],
+    horizon: GoalHorizon,
+  ) => {
     goalBook.onChange(
       allGoals.map((g) => {
         if (g.id !== id) return g
         const { groups: _, ...rest } = g
-        return { ...rest, ...goalBody(parts, groups) }
+        return { ...rest, ...goalBody(parts, groups), horizon }
       }),
     )
     goals.forget(id)

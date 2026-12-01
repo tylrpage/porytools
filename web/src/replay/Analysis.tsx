@@ -19,7 +19,7 @@ import {
 } from './goals.ts'
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { GoalPart, StudyGoal, StudyGroup } from './study.ts'
+import type { GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 
 /** Where analysis stands at the node shown. */
@@ -27,7 +27,7 @@ export type AnalysisPlace =
   | {
       kind: 'turn'
       entries: DeckEntry[]
-      onFind(parts: ResolvedPart[][], groups: StudyGroup[]): void
+      onFind(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   | { kind: 'notMainLine' }
@@ -68,7 +68,7 @@ export default function Analysis({
   onCancel(id: number): void
   onRerun(id: number): void
   /** Find odds on an edited goal: replaces it in place and reruns. */
-  onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[]): void
+  onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
@@ -129,9 +129,9 @@ export default function Analysis({
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
-            onEdited={(parts, groups) => {
+            onEdited={(parts, groups, horizon) => {
               setEditing(null)
-              onEdit(id, parts, groups)
+              onEdit(id, parts, groups, horizon)
             }}
             onEditCancel={() => setEditing(null)}
             onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
@@ -146,9 +146,9 @@ export default function Analysis({
       {building ? (
         <GoalBuilder
           entries={place.entries}
-          onFind={(parts, groups) => {
+          onFind={(parts, groups, horizon) => {
             setAdding(false)
-            place.onFind(parts, groups)
+            place.onFind(parts, groups, horizon)
           }}
           onCancel={goals.length > 0 ? () => setAdding(false) : undefined}
         />
@@ -193,9 +193,10 @@ function GoalBuilder({
   entries: DeckEntry[]
   /** The rows to reopen (Edit); a new goal starts with one row. */
   initial?: StudyGoal
-  onFind(parts: ResolvedPart[][], groups: StudyGroup[]): void
+  onFind(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
   onCancel?: () => void
 }) {
+  const [horizon, setHorizon] = useState<GoalHorizon>(initial?.horizon ?? 'thisTurn')
   const [groups, setGroups] = useState<NamedGroup[]>(() =>
     namedGroups(entries, initial?.groups ?? []),
   )
@@ -212,6 +213,7 @@ function GoalBuilder({
         onFind(
           rows.map((row) => row.map((p) => resolvePart(p, choices))),
           studyGroups(groups),
+          horizon,
         )
       }}
     >
@@ -229,10 +231,16 @@ function GoalBuilder({
         New group
       </button>
       <div className="condition">
-        <select aria-label="By when" defaultValue="thisTurn">
+        <select
+          aria-label="By when"
+          value={horizon}
+          onChange={(e) => setHorizon(e.target.value as GoalHorizon)}
+        >
           <option value="thisTurn">This turn</option>
+          <option value="nextTurn">Next turn</option>
         </select>
       </div>
+      <HorizonLine horizon={horizon} />
       <div className="goal-actions">
         {onCancel && (
           <button type="button" onClick={onCancel}>
@@ -245,6 +253,12 @@ function GoalBuilder({
       </div>
     </form>
   )
+}
+
+/** Next turn's small line: the turn in between is played by the passive opponent. */
+function HorizonLine({ horizon }: { horizon: GoalHorizon }) {
+  if (horizon !== 'nextTurn') return null
+  return <p className="muted small">If your opponent does nothing on their turn</p>
 }
 
 /** Seconds since `since`, ticking once a second. */
@@ -294,7 +308,7 @@ function GoalCard({
   onCancel(): void
   onRerun(): void
   onEdit(): void
-  onEdited(parts: ResolvedPart[][], groups: StudyGroup[]): void
+  onEdited(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
   onEditCancel(): void
   onDelete(): void
   onNoting(on: boolean): void
@@ -311,7 +325,8 @@ function GoalCard({
   return (
     <article className="goal-card" aria-label={words}>
       <p className="goal-words">{words}</p>
-      <p className="muted small">This turn</p>
+      <p className="muted small">{goal.horizon === 'nextTurn' ? 'Next turn' : 'This turn'}</p>
+      <HorizonLine horizon={goal.horizon} />
       {status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
       {status.kind === 'running' && <Running since={status.since} onCancel={onCancel} />}
       {status.kind === 'cancelled' && (

@@ -2,7 +2,8 @@
 //! Live log, after the draw, with a search card in hand. No budget yet; the figures go in the
 //! roadmap. Run with `cargo test --release --test solver_timing -- --ignored --nocapture`.
 //! NODE and GOAL (names, comma-separated, all of them) pick the node and goal; PLAIN=1 also
-//! runs the plain search (no speed-ups) and checks it gives the same odds.
+//! runs the plain search (no speed-ups) and checks it gives the same odds; NEXT=1 asks by next
+//! turn instead of this turn.
 
 use std::time::Instant;
 
@@ -54,6 +55,10 @@ fn timing_on_a_real_mid_turn_node() {
         .unwrap_or(44);
     let names = std::env::var("GOAL").unwrap_or("Solrock,Riolu".into());
     let goal = in_hand_all(&names.split(',').collect::<Vec<_>>());
+    let horizon = match std::env::var("NEXT") {
+        Ok(_) => Horizon::NextTurn,
+        Err(_) => Horizon::ThisTurn,
+    };
     let mut runs = vec![("speed-ups", SpeedUps::ALL)];
     if std::env::var("PLAIN").is_ok() {
         runs.push(("plain", SpeedUps::NONE));
@@ -61,13 +66,15 @@ fn timing_on_a_real_mid_turn_node() {
     let mut answers = Vec::new();
     for (label, speed_ups) in runs {
         let start = Instant::now();
-        let result = odds_with(&cards, &record, Some(node), &goal, Horizon::ThisTurn, speed_ups);
+        let result = odds_with(&cards, &record, Some(node), &goal, horizon, speed_ups);
         let took = start.elapsed();
         let per_second = match &result {
             Ok((_, stats)) => stats.positions as f64 / took.as_secs_f64(),
             Err(_) => 0.0,
         };
-        eprintln!("node {node}, {names}, {label}: {result:?} in {took:?}, {per_second:.0} positions/s");
+        eprintln!(
+            "node {node}, {names}, {horizon:?}, {label}: {result:?} in {took:?}, {per_second:.0} positions/s"
+        );
         answers.push(result.map(|(odds, _)| odds));
     }
     if let [fast, plain] = &answers[..] {

@@ -3,4 +3,4 @@
 /**
  * When the goal must hold by.
  */
-export type Horizon = "thisTurn";
+export type Horizon = "thisTurn" | "nextTurn";

@@ -102,6 +102,9 @@ pub enum Place {
 pub enum Horizon {
     /// The end of the turn the node is in.
     ThisTurn,
+    /// The end of the player's next turn, after the opponent's turn in between played by the
+    /// passive opponent (draw, then end turn), with Pokémon Checkup after each turn.
+    NextTurn,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq)]
@@ -218,10 +221,11 @@ pub fn odds_within(
     speed_ups: SpeedUps,
     max_positions: u64,
 ) -> Result<(GoalOdds, SearchStats), SolveError> {
-    let Horizon::ThisTurn = horizon;
     let seed = seed(record, node, goal);
-    let open = |record: Record| Session::at(cards, record, node, None, seed).map_err(SolveError::Record);
-    let s = open(record.clone())?;
+    let open = |record: Record, passive: Option<Player>| {
+        Session::at(cards, record, node, passive, seed).map_err(SolveError::Record)
+    };
+    let s = open(record.clone(), None)?;
     if let Pause::Stopped(e) = s.pause() {
         return Err(SolveError::Engine(e.clone()));
     }
@@ -230,16 +234,30 @@ pub fn odds_within(
         Some(player) if state.phase == Phase::Play => player,
         _ => return Err(SolveError::NotATurn),
     };
-    let s = match record.viewpoint {
-        Viewer::Player(viewer) if viewer == player => s,
-        Viewer::Player(_) => return Err(SolveError::NotYourTurn),
-        Viewer::All => open(game::project(record, player).map_err(SolveError::Record)?)?,
+    // Past the end of this turn the opponent is the passive opponent: they draw and end
+    // their turn, keeping their real board.
+    let passive = match horizon {
+        Horizon::ThisTurn => None,
+        Horizon::NextTurn => Some(1 - player),
     };
+    let s = match record.viewpoint {
+        Viewer::Player(viewer) if viewer == player && passive.is_none() => s,
+        Viewer::Player(viewer) if viewer == player => open(record.clone(), passive)?,
+        Viewer::Player(_) => return Err(SolveError::NotYourTurn),
+        Viewer::All => open(
+            game::project(record, player).map_err(SolveError::Record)?,
+            passive,
+        )?,
+    };
+    let turn = s.state().turn;
     let search = Search {
         cards,
         goal,
         player,
-        turn: s.state().turn,
+        last_turn: match horizon {
+            Horizon::ThisTurn => turn,
+            Horizon::NextTurn => turn + 2,
+        },
         speed_ups,
         max_positions,
         keys: Keys::new(cards),
@@ -247,7 +265,8 @@ pub fn odds_within(
         positions: Cell::new(0),
         lookups: Cell::new(0),
     };
-    if search.holds(&s) {
+    // Only this turn's goal can be already true: by next turn, Checkup can change it.
+    if horizon == Horizon::ThisTurn && search.holds(&s) {
         return Ok((GoalOdds::AlreadyTrue, SearchStats::default()));
     }
     let odds = search.value(&s, &[])?;
@@ -262,7 +281,8 @@ struct Search<'a> {
     cards: &'a Cards,
     goal: &'a Goal,
     player: Player,
-    turn: u32,
+    /// The horizon's turn, at whose end the goal is checked.
+    last_turn: u32,
     speed_ups: SpeedUps,
     max_positions: u64,
     keys: Keys<'a>,
@@ -371,8 +391,8 @@ impl Search<'_> {
         if self.positions.get() > self.max_positions {
             return Err(SolveError::TooBig);
         }
-        if s.state().turn != self.turn {
-            // The turn ended on the way (an effect that ends it).
+        if s.state().turn > self.last_turn {
+            // The horizon's turn ended on the way (an effect that ends it).
             return Ok(self.checked(s));
         }
         match s.pause() {
@@ -398,7 +418,10 @@ impl Search<'_> {
                 }
                 Ok(best)
             }
-            Pause::Commands(_) | Pause::Ended => Ok(self.checked(s)),
+            Pause::Commands(_) => Ok(self.checked(s)),
+            // The game ended before the end of the horizon's turn (no Pokémon left, the
+            // opponent's last prize): the goal isn't reached.
+            Pause::Ended => Ok(0.0),
             Pause::Choice(choice) if choice.player == self.player => {
                 let mut best: f64 = 0.0;
                 let picks = if self.speed_ups.copies_collapse {
@@ -437,10 +460,13 @@ impl Search<'_> {
         }
     }
 
-    /// The best of checking the goal now (attacking or ending the turn is where it's
-    /// checked) and every other legal command.
+    /// In the horizon's turn, the best of checking the goal now (attacking or ending the turn
+    /// is where it's checked) and every other legal command. In a turn before it, the best of
+    /// every legal command, ending the turn included; attacking isn't tried (its damage and
+    /// Knock Outs wait for the rest of the damage rules, M8).
     fn best_command(&self, s: &Session, asleep: &[Command]) -> Result<f64, SolveError> {
-        let mut best = self.checked(s);
+        let last = s.state().turn == self.last_turn;
+        let mut best = if last { self.checked(s) } else { 0.0 };
         if best == 1.0 {
             return Ok(best);
         }
@@ -457,7 +483,9 @@ impl Search<'_> {
         // the ones order pruning may put to sleep.
         let mut plain: Vec<Command> = Vec::new();
         for (command, verdict) in s.legal_commands() {
-            if verdict.is_err() || matches!(command, Command::EndTurn | Command::Attack { .. }) {
+            let checked_instead =
+                matches!(command, Command::Attack { .. }) || (last && command == Command::EndTurn);
+            if verdict.is_err() || checked_instead {
                 continue;
             }
             if !tried.insert(class(&command)) {

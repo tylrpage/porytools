@@ -227,10 +227,18 @@ worked out from the history like the setup:
   Weakness or Resistance); each flip is a chance, rolled or called, written as a `coinFlip`
   and, on heads, a `condition` removal. All of it is one `checkup` action, written only when
   the block does something (a Confused Active alone writes none, like Live's log). No
-  Knock Outs yet (M8): damage from Checkup piles up. "At the end of your turn" effects (before
+  Knock Outs from Checkup (M6 14): after the block, every Pokémon with damage at least its
+  printed HP is Knocked Out (`knockOut`: it and its attached cards to the discard pile), its
+  owner's opponent takes the Prize cards owed (`takePrizes`: 1, 2 for a Pokémon ex, 3 for a
+  Mega Pokémon ex), a player who took their last wins (`endGame`, both ways counted as in the
+  check ladder), then promoting and "no Pokémon" as before. Prize cards are face down, so
+  which are taken is chance; only prizes nobody at the table can see are taken so far (the
+  opponent's in a record from your view, the passive opponent's), and taking known ones stops
+  the engine (`Unsupported`). "At the end of your turn" effects (before
   Checkup) and "during Pokémon Checkup" effects (ordered around the block by the player whose
   turn is next) come with their cards.
-- Not yet: the rest of the check ladder after an attack or Checkup (Knock Outs, prizes).
+- Not yet: the check ladder after an attack (Knock Outs, prizes), "before Knock Out"
+  effects, HP changes, and taking prizes the taker knows (M8).
 
 ## Effect kinds
 
