@@ -7,15 +7,28 @@ import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
 import Dialog from './Dialog.tsx'
-import { freshPart, partChoices, resolvePart, type ResolvedPart } from './goals.ts'
+import GroupEditor from '../components/GroupEditor.tsx'
+import { newGroup, type NamedGroup } from '../odds/groups.ts'
+import {
+  freshPart,
+  namedGroups,
+  partChoices,
+  resolvePart,
+  studyGroups,
+  type ResolvedPart,
+} from './goals.ts'
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { GoalPart, StudyGoal } from './study.ts'
+import type { GoalPart, StudyGoal, StudyGroup } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 
 /** Where analysis stands at the node shown. */
 export type AnalysisPlace =
-  | { kind: 'turn'; entries: DeckEntry[]; onFind(parts: ResolvedPart[][]): void }
+  | {
+      kind: 'turn'
+      entries: DeckEntry[]
+      onFind(parts: ResolvedPart[][], groups: StudyGroup[]): void
+    }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   | { kind: 'notMainLine' }
 
@@ -55,7 +68,7 @@ export default function Analysis({
   onCancel(id: number): void
   onRerun(id: number): void
   /** Find odds on an edited goal: replaces it in place and reruns. */
-  onEdit(id: number, parts: ResolvedPart[][]): void
+  onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[]): void
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
@@ -116,9 +129,9 @@ export default function Analysis({
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
-            onEdited={(parts) => {
+            onEdited={(parts, groups) => {
               setEditing(null)
-              onEdit(id, parts)
+              onEdit(id, parts, groups)
             }}
             onEditCancel={() => setEditing(null)}
             onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
@@ -133,9 +146,9 @@ export default function Analysis({
       {building ? (
         <GoalBuilder
           entries={place.entries}
-          onFind={(parts) => {
+          onFind={(parts, groups) => {
             setAdding(false)
-            place.onFind(parts)
+            place.onFind(parts, groups)
           }}
           onCancel={goals.length > 0 ? () => setAdding(false) : undefined}
         />
@@ -179,13 +192,16 @@ function GoalBuilder({
 }: {
   entries: DeckEntry[]
   /** The rows to reopen (Edit); a new goal starts with one row. */
-  initial?: GoalPart[][]
-  onFind(parts: ResolvedPart[][]): void
+  initial?: StudyGoal
+  onFind(parts: ResolvedPart[][], groups: StudyGroup[]): void
   onCancel?: () => void
 }) {
-  const choices = partChoices(entries)
+  const [groups, setGroups] = useState<NamedGroup[]>(() =>
+    namedGroups(entries, initial?.groups ?? []),
+  )
+  const choices = partChoices(entries, groups)
   const [rows, setRows] = useState<GoalPart[][]>(
-    () => initial ?? [[freshPart('inHand', choices)]],
+    () => initial?.rows ?? [[freshPart('inHand', choices)]],
   )
   return (
     <form
@@ -193,10 +209,25 @@ function GoalBuilder({
       aria-label={initial ? 'Edit goal' : 'New goal'}
       onSubmit={(e) => {
         e.preventDefault()
-        onFind(rows.map((row) => row.map((p) => resolvePart(p, choices))))
+        onFind(
+          rows.map((row) => row.map((p) => resolvePart(p, choices))),
+          studyGroups(groups),
+        )
       }}
     >
       <GoalRows entries={entries} choices={choices} rows={rows} onChange={setRows} />
+      {groups.map((g, i) => (
+        <GroupEditor
+          key={g.key}
+          entries={entries}
+          group={g}
+          onChange={(group) => setGroups(groups.map((old, j) => (j === i ? group : old)))}
+          onRemove={() => setGroups(groups.filter((_, j) => j !== i))}
+        />
+      ))}
+      <button type="button" onClick={() => setGroups([...groups, newGroup(groups)])}>
+        New group
+      </button>
       <div className="condition">
         <select aria-label="By when" defaultValue="thisTurn">
           <option value="thisTurn">This turn</option>
@@ -263,7 +294,7 @@ function GoalCard({
   onCancel(): void
   onRerun(): void
   onEdit(): void
-  onEdited(parts: ResolvedPart[][]): void
+  onEdited(parts: ResolvedPart[][], groups: StudyGroup[]): void
   onEditCancel(): void
   onDelete(): void
   onNoting(on: boolean): void
@@ -274,12 +305,7 @@ function GoalCard({
   if (editing)
     return (
       <article className="goal-card" aria-label={words}>
-        <GoalBuilder
-          entries={entries}
-          initial={goal.rows}
-          onFind={onEdited}
-          onCancel={onEditCancel}
-        />
+        <GoalBuilder entries={entries} initial={goal} onFind={onEdited} onCancel={onEditCancel} />
       </article>
     )
   return (

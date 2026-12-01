@@ -3,8 +3,8 @@
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { cardOptions, type CardOption } from '../components/cardOptions.ts'
-import { builtInGroups, copiesIn } from '../odds/groups.ts'
-import type { GoalPart } from './study.ts'
+import { BUILT_IN_GROUPS, builtInGroups, copiesIn, type NamedGroup } from '../odds/groups.ts'
+import type { GoalPart, InPlayWhere, StudyGroup } from './study.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { sortEntries } from '../deck/order.ts'
 import type { GameRecord, State } from '../game/solver.ts'
@@ -12,11 +12,16 @@ import type { Goal } from '../game/types/Goal'
 
 /** A row against the cards a player can name: a card or group as its picker option. */
 export type ResolvedPart =
-  { part: 'inHand'; option: CardOption; atLeast: number } | Exclude<GoalPart, { part: 'inHand' }>
+  | { part: 'inHand'; option: CardOption; atLeast: number }
+  | { part: 'inPlay'; option: CardOption; atLeast: number; where: InPlayWhere }
+  | Exclude<GoalPart, { part: 'inHand' | 'inPlay' }>
 
 /** What the builder can offer for a player's cards. */
 export interface PartChoices {
+  /** The deck's cards and groups, the custom groups included. */
   options: CardOption[]
+  /** The groups for the card picker: built-in, then custom. */
+  groups: NamedGroup[]
   /** Pokémon names in the site's card order, each with its attacks (every print's, by name). */
   pokemon: { name: string; attacks: string[] }[]
   /** The types of the Basic Energy in the deck. */
@@ -25,9 +30,28 @@ export interface PartChoices {
   copies(ids: ReadonlySet<string>): number
   /** How many Energy cards of the deck provide this type (any, with null). */
   energyCards(energy: string | null): number
+  /** Whether these cards are all Stadiums (In play only, never Active or Bench). */
+  stadiums(ids: ReadonlySet<string>): boolean
 }
 
-export function partChoices(entries: DeckEntry[]): PartChoices {
+/** A goal's custom groups as picker groups, over the cards the player can name. */
+export function namedGroups(entries: DeckEntry[], groups: readonly StudyGroup[]): NamedGroup[] {
+  const ids = new Set(entries.map((e) => e.card.id))
+  return groups.map((g) => ({
+    key: g.key,
+    name: g.name,
+    ids: new Set(g.cards.filter((id) => ids.has(id))),
+  }))
+}
+
+/** Custom groups as the Study keeps them: only those with cards. */
+export function studyGroups(groups: readonly NamedGroup[]): StudyGroup[] {
+  return groups
+    .filter((g) => g.ids.size > 0)
+    .map((g) => ({ key: g.key, name: g.name, cards: [...g.ids] }))
+}
+
+export function partChoices(entries: DeckEntry[], custom: NamedGroup[] = []): PartChoices {
   const pokemon: PartChoices['pokemon'] = []
   for (const { card } of entries) {
     if (card.kind !== 'pokemon') continue
@@ -41,13 +65,20 @@ export function partChoices(entries: DeckEntry[]): PartChoices {
       energyTypes.push(card.provides)
   const provides = (card: Card, energy: string | null) =>
     card.kind === 'energy' && (energy === null || (card.basic && card.provides === energy))
+  const groups = [...builtInGroups(entries), ...custom]
+  const isStadium = (id: string) => {
+    const card = entries.find((e) => e.card.id === id)?.card
+    return card?.kind === 'trainer' && card.trainer === 'Stadium'
+  }
   return {
-    options: cardOptions(entries, builtInGroups(entries)),
+    options: cardOptions(entries, groups),
+    groups,
     pokemon,
     energyTypes,
     copies: (ids) => copiesIn(entries, ids),
     energyCards: (energy) =>
       entries.reduce((n, e) => n + (provides(e.card, energy) ? e.count : 0), 0),
+    stadiums: (ids) => ids.size > 0 && [...ids].every(isStadium),
   }
 }
 
@@ -57,6 +88,8 @@ export function freshPart(part: GoalPart['part'], choices: PartChoices): GoalPar
   switch (part) {
     case 'inHand':
       return { part, key: choices.options[0].key, atLeast: 1 }
+    case 'inPlay':
+      return { part, key: choices.options[0].key, atLeast: 1, where: 'inPlay' }
     case 'canAttack':
       return { part, pokemon: first?.name ?? '', attack: first?.attacks[0] ?? '' }
     case 'energyAttached':
@@ -73,6 +106,12 @@ export function resolvePart(p: GoalPart, choices: PartChoices): ResolvedPart {
     case 'inHand': {
       const option = choices.options.find((o) => o.key === p.key) ?? choices.options[0]
       return { part: 'inHand', option, atLeast: clamp(p.atLeast, choices.copies(option.ids)) }
+    }
+    case 'inPlay': {
+      const option = choices.options.find((o) => o.key === p.key) ?? choices.options[0]
+      const atLeast = clamp(p.atLeast, choices.copies(option.ids))
+      const where = choices.stadiums(option.ids) ? 'inPlay' : p.where
+      return { part: 'inPlay', option, atLeast, where }
     }
     case 'canAttack': {
       const able = choices.pokemon.filter((x) => x.attacks.length > 0)
@@ -93,24 +132,27 @@ export function resolvePart(p: GoalPart, choices: PartChoices): ResolvedPart {
 }
 
 /** Stored rows against the cards a player can name at its node. */
-export function resolveStored(entries: DeckEntry[], rows: GoalPart[][]): ResolvedPart[][] {
-  const choices = partChoices(entries)
+export function resolveStored(
+  entries: DeckEntry[],
+  rows: GoalPart[][],
+  groups: readonly StudyGroup[] = [],
+): ResolvedPart[][] {
+  const choices = partChoices(entries, namedGroups(entries, groups))
   return rows.map((row) => row.map((p) => resolvePart(p, choices)))
 }
 
 /** The solver's goal for the rows: a card or group as every print of its cards. */
 export function goalOf(db: CardDb, parts: ResolvedPart[][]): Goal {
+  const cards = (option: CardOption) => ({
+    names: [],
+    prints: [...option.ids].flatMap((id) => db.card(id)?.prints ?? [id]),
+  })
   const one = (p: ResolvedPart): Goal => {
     switch (p.part) {
       case 'inHand':
-        return {
-          part: 'inHand',
-          cards: {
-            names: [],
-            prints: [...p.option.ids].flatMap((id) => db.card(id)?.prints ?? [id]),
-          },
-          atLeast: p.atLeast,
-        }
+        return { part: 'inHand', cards: cards(p.option), atLeast: p.atLeast }
+      case 'inPlay':
+        return { part: 'inPlay', cards: cards(p.option), atLeast: p.atLeast, place: p.where }
       case 'canAttack':
         return { part: 'canAttack', pokemon: p.pokemon, attack: p.attack }
       case 'energyAttached':
@@ -122,12 +164,20 @@ export function goalOf(db: CardDb, parts: ResolvedPart[][]): Goal {
   return parts.length === 1 ? any(parts[0]) : { part: 'and', parts: parts.map(any) }
 }
 
+const WHERE_WORDS: Record<InPlayWhere, string> = {
+  inPlay: 'in play',
+  active: 'Active',
+  bench: 'on the Bench',
+}
+
 /** One row in words: "at least 1 Rare Candy in hand", "Dragapult ex can attack with Phantom
  *  Dive", "at least 2 Fire Energy on Dragapult ex". */
 function partWords(p: ResolvedPart): string {
   switch (p.part) {
     case 'inHand':
       return `at least ${p.atLeast} ${p.option.label} in hand`
+    case 'inPlay':
+      return `at least ${p.atLeast} ${p.option.label} ${WHERE_WORDS[p.where]}`
     case 'canAttack':
       return `${p.pokemon} can attack with ${p.attack}`
     case 'energyAttached':
@@ -173,27 +223,47 @@ export function playerEntries(
 /** Resolved rows as the Study keeps them. */
 export function storedRows(parts: ResolvedPart[][]): GoalPart[][] {
   return parts.map((part) =>
-    part.map((p) =>
-      p.part === 'inHand' ? { part: 'inHand', key: p.option.key, atLeast: p.atLeast } : p,
-    ),
+    part.map((p): GoalPart => {
+      switch (p.part) {
+        case 'inHand':
+          return { part: 'inHand', key: p.option.key, atLeast: p.atLeast }
+        case 'inPlay':
+          return { part: 'inPlay', key: p.option.key, atLeast: p.atLeast, where: p.where }
+        default:
+          return p
+      }
+    }),
   )
 }
 
 /** A stored goal in words without the node's cards (for links to goals elsewhere): cards
- *  by name, so two prints of one name read alike. */
-export function storedWords(db: CardDb, rows: GoalPart[][]): string {
+ *  by name, so two prints of one name read alike; groups by their names. */
+export function storedWords(
+  db: CardDb,
+  rows: GoalPart[][],
+  groups: readonly StudyGroup[] = [],
+): string {
+  const option = (key: string): CardOption => {
+    const id = key.replace(/^card:/, '')
+    const label =
+      groups.find((g) => g.key === key)?.name ??
+      BUILT_IN_GROUPS.find((g) => g.key === key)?.name ??
+      db.card(id)?.name ??
+      id
+    return { key, label, ids: new Set([id]) }
+  }
   return goalWords(
     rows.map((row) =>
       row.map((p): ResolvedPart => {
-        if (p.part !== 'inHand') return p
-        const id = p.key.replace(/^card:/, '')
-        return {
-          part: 'inHand',
-          option: { key: p.key, label: db.card(id)?.name ?? id, ids: new Set([id]) },
-          atLeast: p.atLeast,
+        switch (p.part) {
+          case 'inHand':
+            return { part: 'inHand', option: option(p.key), atLeast: p.atLeast }
+          case 'inPlay':
+            return { part: 'inPlay', option: option(p.key), atLeast: p.atLeast, where: p.where }
+          default:
+            return p
         }
       }),
     ),
   )
 }
-

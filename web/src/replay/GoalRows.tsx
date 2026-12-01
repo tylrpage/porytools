@@ -1,11 +1,12 @@
 import type { DeckEntry } from '../deck/parse.ts'
 import CardSelect from '../components/CardSelect.tsx'
-import { builtInGroups } from '../odds/groups.ts'
+import type { NamedGroup } from '../odds/groups.ts'
 import { freshPart, resolvePart, type PartChoices, type ResolvedPart } from './goals.ts'
-import type { GoalPart } from './study.ts'
+import type { GoalPart, InPlayWhere } from './study.ts'
 
 const PARTS: { part: GoalPart['part']; label: string }[] = [
   { part: 'inHand', label: 'In hand' },
+  { part: 'inPlay', label: 'In play' },
   { part: 'canAttack', label: 'Can attack' },
   { part: 'energyAttached', label: 'Energy attached' },
 ]
@@ -26,7 +27,7 @@ export default function GoalRows({
   rows: GoalPart[][]
   onChange(rows: GoalPart[][]): void
 }) {
-  const groups = builtInGroups(entries)
+  const groups = choices.groups
   const count = rows.reduce((n, row) => n + row.length, 0)
   const parts = PARTS.filter(
     (p) => p.part !== 'canAttack' || choices.pokemon.some((x) => x.attacks.length > 0),
@@ -147,7 +148,7 @@ function PartFields({
 }: {
   part: ResolvedPart
   entries: DeckEntry[]
-  groups: ReturnType<typeof builtInGroups>
+  groups: NamedGroup[]
   choices: PartChoices
   onChange(p: GoalPart): void
 }) {
@@ -167,6 +168,35 @@ function PartFields({
             value={p.option.key}
             onChange={(key) => onChange({ part: 'inHand', key, atLeast: 1 })}
           />
+        </>
+      )
+    case 'inPlay':
+      return (
+        <>
+          <HowMany
+            value={p.atLeast}
+            max={choices.copies(p.option.ids)}
+            onChange={(atLeast) => onChange({ ...stored(p), atLeast })}
+          />
+          <CardSelect
+            aria-label="Card or group"
+            entries={entries}
+            groups={groups}
+            value={p.option.key}
+            onChange={(key) => onChange({ part: 'inPlay', key, atLeast: 1, where: p.where })}
+          />
+          {/* A Stadium is in play only. */}
+          {!choices.stadiums(p.option.ids) && (
+            <select
+              aria-label="Where"
+              value={p.where}
+              onChange={(e) => onChange({ ...stored(p), where: e.target.value as InPlayWhere })}
+            >
+              <option value="inPlay">In play</option>
+              <option value="active">Active</option>
+              <option value="bench">On the Bench</option>
+            </select>
+          )}
         </>
       )
     case 'canAttack': {
@@ -224,4 +254,11 @@ function PartFields({
         </>
       )
   }
+}
+
+/** An In play row as stored. */
+function stored(
+  p: Extract<ResolvedPart, { part: 'inPlay' }>,
+): Extract<GoalPart, { part: 'inPlay' }> {
+  return { part: 'inPlay', key: p.option.key, atLeast: p.atLeast, where: p.where }
 }

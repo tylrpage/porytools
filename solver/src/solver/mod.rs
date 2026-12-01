@@ -4,9 +4,9 @@
 //! each chance step the average over its outcomes (a draw as one outcome per set of prints).
 //! Exact, not sampled.
 //!
-//! So far: In hand goals by the end of this turn (M6 05), Can attack and Energy attached
-//! (M6 13), with the speed-ups of M6 10: copies collapsed, order pruning and a transposition
-//! table (`SpeedUps`). Every part reads only the turn player's hand and Pokémon in play, which
+//! So far: In hand goals by the end of this turn (M6 05), In play (M6 12), Can attack and
+//! Energy attached (M6 13), with the speed-ups of M6 10: copies collapsed, order pruning and a transposition
+//! table (`SpeedUps`). Every part reads only the turn player's hand, Pokémon in play and the Stadium, which
 //! the transposition key covers.
 
 use std::cell::{Cell, RefCell};
@@ -19,7 +19,7 @@ use crate::card_data::{Cards, Kind};
 use crate::cards;
 use crate::engine::{Command, EngineError, Pause, Pick, Session};
 use crate::game::queries::bench_limit;
-use crate::game::state::Phase;
+use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
 mod key;
@@ -51,6 +51,14 @@ pub enum Goal {
         cards: CardGroup,
         at_least: u32,
     },
+    /// At least `at_least` cards of the group in play at `place`: the player's Pokémon by
+    /// their top cards, and for `Place::InPlay` the Stadium in play too.
+    #[serde(rename_all = "camelCase")]
+    InPlay {
+        cards: CardGroup,
+        at_least: u32,
+        place: Place,
+    },
     /// The player's Active Pokémon is `pokemon` (its top card's name) and could use its attack
     /// `attack`: the cost paid from its attached Energy and nothing stopping it, ignoring only
     /// the going-first turn 1 rule.
@@ -74,6 +82,17 @@ pub enum Goal {
     Or {
         parts: Vec<Goal>,
     },
+}
+
+/// Where an In play part counts.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Place {
+    /// The Active Spot, the Bench and the Stadium.
+    InPlay,
+    Active,
+    Bench,
 }
 
 /// When the goal must hold by.
@@ -266,6 +285,28 @@ impl Search<'_> {
             Goal::InHand { cards, at_least } => {
                 let n = me
                     .hand
+                    .iter()
+                    .filter(|&&id| self.in_group(cards, state, id))
+                    .count();
+                n as u32 >= *at_least
+            }
+            Goal::InPlay {
+                cards,
+                at_least,
+                place,
+            } => {
+                let pokemon: Vec<&Pokemon> = match place {
+                    Place::InPlay => me.active.iter().chain(&me.bench).collect(),
+                    Place::Active => me.active.iter().collect(),
+                    Place::Bench => me.bench.iter().collect(),
+                };
+                // A Pokémon counts by its top card only.
+                let mut counted: Vec<game::Id> =
+                    pokemon.iter().filter_map(|pk| pk.stack.last().copied()).collect();
+                if *place == Place::InPlay {
+                    counted.extend(&state.stadium);
+                }
+                let n = counted
                     .iter()
                     .filter(|&&id| self.in_group(cards, state, id))
                     .count();

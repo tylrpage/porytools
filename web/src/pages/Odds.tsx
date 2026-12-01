@@ -5,6 +5,7 @@ import type { Card } from '../cards/types.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import CardName from '../components/CardName.tsx'
 import CardSelect from '../components/CardSelect.tsx'
+import GroupEditor from '../components/GroupEditor.tsx'
 import { cardLabeler, cardOptions } from '../components/cardOptions.ts'
 import ConditionRows from '../components/ConditionRows.tsx'
 import { resolveConditions, type Conditions } from '../components/conditions.ts'
@@ -17,7 +18,7 @@ import { SAMPLE_DECKLIST } from '../deck/sample.ts'
 import { groupBySection } from '../deck/share.ts'
 import { useDeckText } from '../deck/useDeckText.ts'
 import { percent } from '../odds/format.ts'
-import { builtInGroups, copiesIn, type NamedGroup } from '../odds/groups.ts'
+import { builtInGroups, copiesIn, newGroup, type NamedGroup } from '../odds/groups.ts'
 import {
   chance,
   drawsBy,
@@ -261,51 +262,20 @@ function CustomGroups({
   groups: NamedGroup[]
   onChange: (groups: NamedGroup[]) => void
 }) {
-  const label = cardLabeler(entries)
-  const update = (i: number, group: NamedGroup) =>
-    onChange(groups.map((g, j) => (j === i ? group : g)))
-  const add = () => {
-    const n = groups.reduce((max, g) => Math.max(max, Number(g.key.split('-')[1])), 0) + 1
-    onChange([...groups, { key: `custom-${n}`, name: `Group ${n}`, ids: new Set() }])
-  }
   return (
     <section>
       <h2>Custom groups</h2>
       <p className="muted small">Count several cards as one, e.g. all your Pokémon search items.</p>
       {groups.map((g, i) => (
-        <fieldset key={g.key} className="group-editor">
-          <legend>
-            <input
-              aria-label="Group name"
-              value={g.name}
-              onChange={(e) => update(i, { ...g, name: e.target.value })}
-            />
-            <button type="button" onClick={() => onChange(groups.filter((_, j) => j !== i))}>
-              Remove
-            </button>
-          </legend>
-          <div className="group-cards">
-            {entries.map((e) => (
-              <label key={e.card.id}>
-                <input
-                  type="checkbox"
-                  checked={g.ids.has(e.card.id)}
-                  onChange={(ev) => {
-                    const ids = new Set(g.ids)
-                    if (ev.target.checked) ids.add(e.card.id)
-                    else ids.delete(e.card.id)
-                    update(i, { ...g, ids })
-                  }}
-                />{' '}
-                {e.count}{' '}
-                {/* The name opens the preview; the checkbox and count toggle the card. */}
-                <CardName card={e.card} label={label(e.card)} />
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <GroupEditor
+          key={g.key}
+          entries={entries}
+          group={g}
+          onChange={(group) => onChange(groups.map((old, j) => (j === i ? group : old)))}
+          onRemove={() => onChange(groups.filter((_, j) => j !== i))}
+        />
       ))}
-      <button type="button" onClick={add}>
+      <button type="button" onClick={() => onChange([...groups, newGroup(groups)])}>
         New group
       </button>
     </section>

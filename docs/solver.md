@@ -53,6 +53,9 @@ end; a goal about using it names what it gets into play instead.
 | Knock Out | A chosen opponent's Pokémon is Knocked Out (needs the full rules: damage pipeline and KO ladder). |
 | Opponent's hand | The opponent has at most N cards in hand at the end of your turn: "disrupt their hand" (Iono, Unfair Stamp, Judge…). |
 
+- Built (M6 12): In play counts the top cards of the player's Pokémon (Active, Bench, or
+  both) and, for In play, the Stadium in play whoever played it; cards attached to Pokémon
+  (Energy, Tools) don't count (Energy attached is their part).
 - Built (M6 13): Can attack and Energy attached name the Pokémon by its top card's name, and
   hold if any one Pokémon of that name does. Can attack uses the engine's own attack checks
   (Asleep, Paralyzed, the cost from attached Energy), except the going-first turn 1 rule and

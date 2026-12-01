@@ -93,5 +93,13 @@ describe('the Analysis tab through the WASM solver', () => {
     choose(sheet, 'Pokémon', 'Riolu')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
     expect(await within(cards()[4]).findByText('0%')).toBeVisible()
+
+    // Makuhita from your hand onto the Bench.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
+    choose(sheet, 'Part', 'In play')
+    choose(sheet, 'Card or group', 'Makuhita')
+    choose(sheet, 'Where', 'On the Bench')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
+    expect(await within(cards()[5]).findByText('100%')).toBeVisible()
   })
 })

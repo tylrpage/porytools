@@ -19,8 +19,21 @@ export interface StudyNote {
  *  Energy. */
 export type GoalPart =
   | { part: 'inHand'; key: string; atLeast: number }
+  | { part: 'inPlay'; key: string; atLeast: number; where: InPlayWhere }
   | { part: 'canAttack'; pokemon: string; attack: string }
   | { part: 'energyAttached'; atLeast: number; energy: string | null; pokemon: string }
+
+/** Where an In play row counts: in play (the Stadium too), Active, or on the Bench. */
+export type InPlayWhere = 'inPlay' | 'active' | 'bench'
+const WHERE: readonly string[] = ['inPlay', 'active', 'bench']
+
+/** A custom group made in the goal builder, saved with its goal: card ids, as picker keys
+ *  name them (`card:<id>`). */
+export interface StudyGroup {
+  key: string
+  name: string
+  cards: string[]
+}
 
 /** The goal builder's horizon: This turn so far; Next turn and setup horizons join later. */
 export type GoalHorizon = 'thisTurn'
@@ -34,6 +47,8 @@ export interface StudyGoal {
   /** The builder's rows: every group must hold; within a group, any one part. */
   rows: GoalPart[][]
   horizon: GoalHorizon
+  /** The custom groups its rows can name; none when it has none. */
+  groups?: StudyGroup[]
   note?: string
 }
 
@@ -107,6 +122,10 @@ function readPart(value: unknown): GoalPart | null {
       return text(p.key) && count(p.atLeast)
         ? { part: 'inHand', key: p.key, atLeast: p.atLeast }
         : null
+    case 'inPlay':
+      return text(p.key) && count(p.atLeast) && text(p.where) && WHERE.includes(p.where)
+        ? { part: 'inPlay', key: p.key, atLeast: p.atLeast, where: p.where as InPlayWhere }
+        : null
     case 'canAttack':
       return text(p.pokemon) && text(p.attack)
         ? { part: 'canAttack', pokemon: p.pokemon, attack: p.attack }
@@ -139,10 +158,27 @@ function readGoals(value: unknown): StudyGoal[] | null {
       rows.push(parts as GoalPart[])
     }
     const goal: StudyGoal = { id: goals.length, node: at, rows, horizon: 'thisTurn' }
+    if (g.groups !== undefined) {
+      const groups = readGroups(g.groups)
+      if (groups === null) return null
+      goal.groups = groups
+    }
     if (typeof g.note === 'string' && g.note !== '') goal.note = g.note.slice(0, MAX_NOTE)
     goals.push(goal)
   }
   return goals
+}
+
+function readGroups(value: unknown): StudyGroup[] | null {
+  if (!Array.isArray(value)) return null
+  const groups: StudyGroup[] = []
+  for (const g of value as Partial<StudyGroup>[]) {
+    if (typeof g?.key !== 'string' || typeof g.name !== 'string' || !Array.isArray(g.cards))
+      return null
+    if (!g.cards.every((c) => typeof c === 'string')) return null
+    groups.push({ key: g.key, name: g.name, cards: [...g.cards] })
+  }
+  return groups
 }
 
 /** The well-formed notes of a code; a code written before notes has none. */

@@ -51,3 +51,9 @@ export function builtInGroups(deck: readonly DeckEntry[]): NamedGroup[] {
 export function copiesIn(deck: readonly DeckEntry[], ids: ReadonlySet<string>): number {
   return deck.reduce((n, e) => n + (ids.has(e.card.id) ? e.count : 0), 0)
 }
+
+/** A new custom group, numbered after the others (`custom-3`, "Group 3"). */
+export function newGroup(groups: readonly NamedGroup[]): NamedGroup {
+  const n = groups.reduce((max, g) => Math.max(max, Number(g.key.split('-')[1]) || 0), 0) + 1
+  return { key: `custom-${n}`, name: `Group ${n}`, ids: new Set() }
+}

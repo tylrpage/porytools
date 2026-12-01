@@ -71,8 +71,8 @@ import {
   studyHasWork,
   type NoteAt,
   type Study,
-  type GoalPart,
   type StudyGoal,
+  type StudyGroup,
   type StudyNote,
 } from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
@@ -1028,7 +1028,7 @@ function Viewer({
   // Goals live in the Study on the main line (the start and the record's own nodes).
   const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
-  const specOf = (rows: GoalPart[][]): RunSpec | null => {
+  const specOf = (goal: StudyGoal): RunSpec | null => {
     if (mover === null) return null
     const node = from > 0 ? line[from - 1] : undefined
     let unnamedPrizes = 0
@@ -1038,7 +1038,7 @@ function Viewer({
     } catch {
       // No line about unnamed prizes.
     }
-    const parts = resolveStored(entries, rows)
+    const parts = resolveStored(entries, goal.rows, goal.groups)
     return {
       job: {
         record: JSON.stringify(record),
@@ -1058,19 +1058,30 @@ function Viewer({
     if (!canRun) return
     for (const g of goalsHere) {
       if (goals.has(g.id)) continue
-      const spec = specOf(g.rows)
+      const spec = specOf(g)
       if (spec) goals.start(g.id, spec)
     }
   })
-  const addGoal = (parts: ResolvedPart[][]) => {
+  /** A goal's rows and its custom groups (none kept when it has none). */
+  const goalBody = (parts: ResolvedPart[][], groups: StudyGroup[]) => ({
+    rows: storedRows(parts),
+    ...(groups.length > 0 ? { groups } : {}),
+  })
+  const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[]) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
     goalBook.onChange([
       ...allGoals,
-      { id, node: nodeShown, rows: storedRows(parts), horizon: 'thisTurn' },
+      { id, node: nodeShown, ...goalBody(parts, groups), horizon: 'thisTurn' },
     ])
   }
-  const editGoal = (id: number, parts: ResolvedPart[][]) => {
-    goalBook.onChange(allGoals.map((g) => (g.id === id ? { ...g, rows: storedRows(parts) } : g)))
+  const editGoal = (id: number, parts: ResolvedPart[][], groups: StudyGroup[]) => {
+    goalBook.onChange(
+      allGoals.map((g) => {
+        if (g.id !== id) return g
+        const { groups: _, ...rest } = g
+        return { ...rest, ...goalBody(parts, groups) }
+      }),
+    )
     goals.forget(id)
   }
   const deleteGoal = (id: number) => {
@@ -1087,18 +1098,20 @@ function Viewer({
     )
   const goalViews: GoalView[] = goalsHere.map((goal) => ({
     goal,
-    words: canRun ? goalWords(resolveStored(entries, goal.rows)) : storedWords(db, goal.rows),
+    words: canRun
+      ? goalWords(resolveStored(entries, goal.rows, goal.groups))
+      : storedWords(db, goal.rows, goal.groups),
     run: goals.runs.get(goal.id),
   }))
   const otherGoals: OtherGoal[] = allGoals
     .filter((g) => g.node !== nodeShown && (g.node === null || mainLine.has(g.node)))
     .map((goal) => ({
       goal,
-      label: `${steps.find((s) => s.node === goal.node)?.turnText ?? 'Start'}: ${storedWords(db, goal.rows)}`,
+      label: `${steps.find((s) => s.node === goal.node)?.turnText ?? 'Start'}: ${storedWords(db, goal.rows, goal.groups)}`,
     }))
   // Goal markers and log icons: the nodes with goals.
   const goalNodes = useMemo(
-    () => new Map<NoteAt, string>(allGoals.map((g) => [g.node, storedWords(db, g.rows)])),
+    () => new Map<NoteAt, string>(allGoals.map((g) => [g.node, storedWords(db, g.rows, g.groups)])),
     [allGoals, db],
   )
   const jumpToGoal = (node: NoteAt) => {

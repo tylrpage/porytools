@@ -337,12 +337,16 @@ Top to bottom:
   part or horizon this version can't read refuses to open, with a message. Goals are set on the
   main line only (a branch says so). On a branch line the Analysis tab shows "Goals are kept on
   the main line." A goal's link under "n more goals" reads "Turn: goal in words".
-- Goal parts (M6 13): each builder row starts with a **Part** dropdown (In hand, Can attack,
-  Energy attached); changing it starts the row afresh. Can attack lists the deck's Pokémon
+- Goal parts (M6 12, 13): each builder row starts with a **Part** dropdown (In hand, In play,
+  Can attack, Energy attached); changing it starts the row afresh. Can attack lists the deck's Pokémon
   names that have attacks, then that name's attacks (every print's, by name). Energy attached
   offers **Any** and the types of the deck's Basic Energy, at least 1 up to the deck's
   matching Energy cards. Each part reads whole in words ("At least 1 Ultra Ball in hand and
   Riolu can attack with Accelerating Stab", "At least 2 Fire Energy on Dragapult ex").
+  In play's **Where** (In play, Active, On the Bench) is left out when the card or group is
+  only Stadiums. **New group** under the rows opens the odds page's group editor (shared,
+  `components/GroupEditor.tsx`); the goal's groups with cards are saved with it in the Study
+  (`StudyGoal.groups`), and Edit reopens them.
 
 ## Later
 - Sharper close-ups would need a second, large image URL per card (CLAUDE.md allows one

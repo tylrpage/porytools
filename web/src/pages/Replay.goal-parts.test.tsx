@@ -2,12 +2,13 @@
 // the solver's runs stubbed like Replay.analysis.test.tsx. The record is the solver's
 // tiny-deck game at your turn 1 after the draw: Riolu, Makuhita, Mega Lucario ex, Hariyama,
 // Basic Fighting Energy, Ultra Ball and Poké Pad.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
+import { decodeStudy, encodeStudy, type Study } from '../replay/study.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
@@ -73,7 +74,12 @@ describe('the Can attack part', () => {
   it('picks a Pokémon name from your deck, then one of its attacks', async () => {
     await renderReplay()
     const sheet = openAnalysis()
-    expect(optionsOf(last(sheet, 'Part'))).toEqual(['In hand', 'Can attack', 'Energy attached'])
+    expect(optionsOf(last(sheet, 'Part'))).toEqual([
+      'In hand',
+      'In play',
+      'Can attack',
+      'Energy attached',
+    ])
     choose(sheet, 'Part', 'Can attack')
     const pokemon = optionsOf(last(sheet, 'Pokémon'))
     expect(pokemon).toEqual(
@@ -160,5 +166,69 @@ describe('parts together', () => {
     expect(goalCards(sheet)[0]).toHaveTextContent(
       'At least 1 Ultra Ball in hand and Riolu can attack with Accelerating Stab',
     )
+  })
+})
+
+describe('the In play part', () => {
+  it('picks N of a card or group, and where: in play, Active or on the Bench', async () => {
+    await renderReplay()
+    const sheet = openAnalysis()
+    choose(sheet, 'Part', 'In play')
+    expect(optionsOf(last(sheet, 'Where'))).toEqual(['In play', 'Active', 'On the Bench'])
+    choose(sheet, 'Card or group', 'Mega Lucario ex')
+    choose(sheet, 'Where', 'Active')
+    find(sheet)
+    const goal = sentGoal()
+    expect(goal).toMatchObject({ part: 'inPlay', atLeast: 1, place: 'active' })
+    expect(goal.cards.prints).toContain('MEG-77')
+    expect(goalCards(sheet)[0]).toHaveTextContent('At least 1 Mega Lucario ex Active')
+  })
+
+  it('counts a group made with New group, and a goal with it survives Copy Study', async () => {
+    await renderReplay()
+    const sheet = openAnalysis()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'New group' }))
+    const name = within(sheet).getByRole('textbox', { name: 'Group name' })
+    fireEvent.change(name, { target: { value: 'Basics' } })
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: /Riolu/ }))
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: /Makuhita/ }))
+    choose(sheet, 'Part', 'In play')
+    choose(sheet, 'Card or group', 'Basics')
+    fireEvent.change(last(sheet, 'How many'), { target: { value: '2' } })
+    choose(sheet, 'Where', 'On the Bench')
+    find(sheet)
+    const goal = sentGoal()
+    expect(goal).toMatchObject({ part: 'inPlay', atLeast: 2, place: 'bench' })
+    expect(goal.cards.prints).toEqual(expect.arrayContaining(['MEG-76', 'MEG-72']))
+    expect(goal.cards.prints).not.toContain('MEG-77')
+    expect(goalCards(sheet)[0]).toHaveTextContent('At least 2 Basics on the Bench')
+
+    // Copy Study, then paste it: the goal reads and reruns the same.
+    const saved = JSON.parse(localStorage.getItem('porytools.replay.session')!).study as Study
+    const decoded = decodeStudy(encodeStudy(saved))
+    if (!('study' in decoded)) throw new Error(decoded.error)
+    expect(decoded.study.goals).toEqual(saved.goals)
+    cleanup()
+    FakeWorker.all = []
+    localStorage.setItem(
+      'porytools.replay.session',
+      JSON.stringify({ kind: 'study', study: decoded.study }),
+    )
+    await renderReplay()
+    expect(JSON.parse(running()[0].job.goal)).toEqual(goal)
+    expect(goalCards(openAnalysis())[0]).toHaveTextContent('At least 2 Basics on the Bench')
+  })
+
+  it('Edit reopens the goal with its group', async () => {
+    await renderReplay()
+    const sheet = openAnalysis()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'New group' }))
+    fireEvent.click(within(sheet).getByRole('checkbox', { name: /Riolu/ }))
+    choose(sheet, 'Card or group', 'Group 1')
+    find(sheet)
+    fireEvent.click(within(goalCards(sheet)[0]).getByRole('button', { name: 'Edit' }))
+    const form = within(sheet).getByRole('form', { name: 'Edit goal' })
+    expect(last(form, 'Card or group').selectedOptions[0].textContent).toBe('Group 1')
+    expect(within(form).getByRole('textbox', { name: 'Group name' })).toHaveValue('Group 1')
   })
 })

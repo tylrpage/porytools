@@ -134,6 +134,38 @@ describe('Study code', () => {
     expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
   })
 
+  it('carries In play rows and the custom groups saved with the goal', () => {
+    const goals: StudyGoal[] = [
+      {
+        id: 0,
+        node: 3,
+        rows: [
+          [{ part: 'inPlay', key: 'custom-1', atLeast: 2, where: 'bench' }],
+          [{ part: 'inPlay', key: 'card:sv1-9', atLeast: 1, where: 'inPlay' }],
+        ],
+        horizon: 'thisTurn',
+        groups: [{ key: 'custom-1', name: 'Attackers', cards: ['sv1-1', 'sv1-2'] }],
+      },
+    ]
+    const withGoals: Study = { record, notes: [], goals }
+    expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
+  })
+
+  it('refuses In play rows and groups it cannot read whole', () => {
+    const row = (part: object) => ({ node: 1, rows: [[part]], horizon: 'thisTurn' })
+    const inPlay = { part: 'inPlay', key: 'card:a', atLeast: 1, where: 'inPlay' }
+    const bad = [
+      row({ ...inPlay, where: 'discard' }),
+      row({ ...inPlay, atLeast: 0 }),
+      row({ ...inPlay, key: undefined }),
+      { ...row(inPlay), groups: [{ key: 'custom-1', name: 'G' }] },
+      { ...row(inPlay), groups: [{ key: 'custom-1', name: 'G', cards: [3] }] },
+      { ...row(inPlay), groups: 'none' },
+    ]
+    for (const g of bad)
+      expect(decodeStudy(codeOf({ goals: [g] }))).toEqual({ error: expect.stringMatching(/goals/) })
+  })
+
   it('refuses Can attack and Energy attached rows that are missing what they need', () => {
     const bad = [
       { part: 'canAttack', pokemon: 'Dragapult ex' },
