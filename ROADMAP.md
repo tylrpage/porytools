@@ -289,7 +289,7 @@ inferred without the solver. Replaces the old M5 (Explore).
     (prizes have no order that matters). Tested at mlucario-ceruledge's turn-2 Cosmic Beam
   - Owner feedback (2026-11-30, later): the deck doesn't split around unnamed prizes; they
     count in Known in your deck (`OwnDeck.unnamed_prizes`, "Includes 2 prizes the log
-    doesn't name"; `in_deck_or_prizes` is gone), as the solver counts them available.
+    doesn't name"; `in_deck_or_prizes` is gone), as the solver counts them in the deck.
     "Order not known" only beside a known Top or Bottom. Pile lists are one size (wide on a
     desktop, a minimum height). Import questions have **Skip** (first options that make a
     valid game, explained on hover)
@@ -336,15 +336,19 @@ inferred without the solver. Replaces the old M5 (Explore).
 Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works and which
 cards to support next (owner, 2026-11-30). Unsupported cards are treated as blank and
 listed.
-- ☐ **[owner + me]** UX session: "Odds from here" in the unified view (setup odds = node 0
-  of a new record from the decklist), goal builder, line tree; how Studies and notes show
-  (log, timeline, editing, Copy Study). Then `/to-tickets` for the rest of M6
+- ☑ **[owner + me]** UX session (2026-11-30): "Odds from here" (New from a decklist on the
+  start screen, node 0 of a new record), the Analysis tab, goal builder, line tree, Studies
+  and notes (Copy Study and Start over in the toolbar, Paste a Study only on the start
+  screen). `docs/replay-viewer.md` "Analysis, Studies and notes", `docs/ux-guidelines.md`
+  "Analysis and Studies". Unnamed prizes count as in the deck (they never lower a line's
+  odds; `docs/engine.md`)
+- ☐ **[owner]** `/to-tickets` for the rest of M6
 - ☑ **[owner + me]** Grill (2026-11-30): draws from an unknown deck as a chance, no range,
   Studies and notes (`docs/solver.md`, `docs/engine.md` "Draws from an unknown deck",
   `GLOSSARY.md` Study and Note)
 - ☐ [01 Draws from your unknown deck as a chance](docs/tickets/m6/01-draws-from-an-unknown-deck.md)
   · blocked by none. A `Cards` chance over only the cards drawn, odds from `own_deck` (Known
-  in your deck certain, the rest out of Not seen yet); unnamed prizes as random; the search's
+  in your deck certain, the rest out of Not seen yet); unnamed prizes count as in the deck (UX grill: they never lower a line's odds); the search's
   `Prizes` chance only from Not seen yet; setup from your view. Can run alongside the
   Studies work
 - ☐ **Studies and notes** (owner, 2026-11-30), first after the UX session, no solver needed:

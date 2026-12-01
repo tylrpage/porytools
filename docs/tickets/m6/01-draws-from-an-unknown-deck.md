@@ -20,9 +20,12 @@ Its odds come from what the player knew at that node, from the same query as the
 - With nothing known in the deck, that's every unseen card equally likely: 4 unseen copies
   in 41 deck + 6 prizes is 4/47.
 - After the first deck search with prizes the log never names (`OwnDeck.unnamed_prizes`),
-  the deck is decklist − cards seen, each equally likely: the k unnamed prizes count as
-  random among them. Results will say "Includes k prizes the log doesn't name: the odds
-  treat them as random" (the line is the solver UI's, not this ticket's).
+  the k unnamed prizes count as **in the deck** (owner, UX grill 2026-11-30: they never
+  lower a line's odds): the solver's deck is decklist − cards seen (D + k cards), each
+  equally likely to be drawn (1/(D + k)), the k prizes are blanks that match nothing, and a
+  search can find any unseen card. Results will say "Includes k prizes the log doesn't
+  name: the odds count them as in your deck" (the line is the solver UI's, not this
+  ticket's).
 - Known top and bottom cards (M5 05) still come first and last; only the pool's part is
   the chance.
 
@@ -55,7 +58,8 @@ Also in this ticket:
       above (hand-made record, numbers worked out by hand).
 - [ ] The first search's `Prizes` chance never prizes a shuffled-back card (`NotPossible`).
 - [ ] After the first search with unnamed prizes (a real Live import with the prize
-      question skipped), the draw's pool is decklist − cards seen, each equally likely.
+      question skipped), the draw's pool is decklist − cards seen, each equally likely, and
+      a search can find the last unseen copy of a card (the unnamed prizes are blanks).
 - [ ] `Session::new_game` from a decklist in player view: the opening 7 and a mulligan's
       redraw are chances; the prizes are face down and the deck's contents unknown.
 - [ ] The passive opponent's draws stay unknown instances with no pause.

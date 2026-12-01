@@ -498,8 +498,13 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
     known in the deck that's every unseen card equally likely (4 unseen copies, 41 in deck
     and 6 prizes: 4/47), so cards seen going back in come out slightly likelier.
   - After the first search with prizes the record never names (a Live import with the prize
-    question skipped), the deck is decklist − cards seen, each equally likely: the unnamed
-    prizes count as random among them, and the solver's results say so.
+    question skipped), the unnamed prizes count as **in the deck** (owner, 2026-11-30): the
+    player knew them, so they never lower the odds of a line. The solver's deck is every
+    unseen card (decklist − cards seen, D + k cards for k unnamed prizes), the k prizes are
+    blanks that match nothing, a search can find any unseen card, and a draw takes each
+    unseen copy at 1/(D + k). The results say so: "Includes 2 prizes the log doesn't name:
+    the odds count them as in your deck." Before the first search nothing changes: the
+    player really didn't know their prizes, so the search's `Prizes` chance stays.
   - Known top and bottom cards come first and last as above; only the pool's part is the
     chance. The opponent's draws (no decklist) stay unknown instances with no pause.
   - A new game from a decklist alone can start in the player's view: the opening hand and

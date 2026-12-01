@@ -170,8 +170,44 @@ with the reason.
 - **Import questions offer Skip** (owner, 2026-11-30): the first options that make a valid
   game, explained on hover, for players who don't need the game recreated exactly.
 - **Support marks show with analysis, never on the plain board** (owner, 2026-11-30).
-  Analysis results list "Unsupported cards" and mark them inside the line tree; a replay
-  without analysis stays clean.
+  Analysis results list "Unsupported cards" and mark them inside the line tree, and the
+  board's marks show while the Analysis tab or sheet is open; a replay without analysis
+  stays clean.
+
+## Analysis and Studies
+
+Settled with the owner on 2026-11-30; the design is `docs/replay-viewer.md`, "Analysis,
+Studies and notes".
+
+- **One way to replace what's open: Start over.** No paste or new-game buttons while a
+  Study is open; they live on the start screen. Start over warns only when there's work to
+  lose (questions or notes) and says how to keep it ("Copy it first to keep it").
+- **Answers are about where you are.** The Analysis tab shows the current node's questions;
+  the rest of the Study is a short list of jump links, and markers on the timeline and in
+  the log. Never a wall of every result.
+- **A form that's empty opens ready to fill.** Where there's nothing yet (no questions at
+  this node), show one line saying what it's for and the form itself, not a button that
+  opens it.
+- **Pick cards by name when the question is about the future.** Goals name Pokémon
+  ("Dragapult ex"), never a card instance on the board: the next copy counts as much as the
+  one in play.
+- **Words that go without saying are left out.** The horizon is "This turn" / "Next turn",
+  not "By the end of this turn"; a passive opponent gets a small line ("If your opponent
+  does nothing on their turn"), not a longer label.
+- **Numbers never claim more than they are.** Whole percents, with "<1%" and ">99%"; 0% and
+  100% only when exact. No partial number while a search runs: show the seconds so far and
+  Cancel instead.
+- **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
+  survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
+  what you look at.
+- **Trees open along the likeliest path.** A line tree unfolds each chance step's likeliest
+  outcome, shows the top 4 outcomes with "n more", and merges outcomes that can't reach the
+  goal into "Anything else". A row is one action in its log sentence, never an engine
+  command.
+- **Looking at a line never changes the Study.** Lines open as temporary branches with
+  **Back to the main line**; only questions and notes are kept, and only on the main line.
+- **The replay view never sends you to another page's tool.** The odds page links into
+  `/replay` ("Odds from here"), not the other way.
 
 ## General
 

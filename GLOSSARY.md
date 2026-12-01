@@ -181,6 +181,12 @@ _Avoid_: review, analysis, annotation (for the bundle)
 **Note**:
 A player's plain text on a main-line node or a question in a Study, never in the record.
 
+**Horizon**:
+When a goal must hold by: **This turn** or **Next turn** (the end of it goes without saying;
+next turn plays a passive opponent's turn in between); from node 0, by your turn 1 or 2,
+going first or second.
+_Avoid_: deadline, depth
+
 ## Replay knowledge
 
 **Not seen yet**:
@@ -194,7 +200,7 @@ Cards that must be in the player's deck and can't be prizes (shuffled back from 
 the rest of a Ruler's Roar). From their first deck search, the whole deck, plus any prizes
 the record never names (a Live log that doesn't show them, the prize question skipped):
 the player saw them, the record can't say which they are, so like the solver the deck
-list counts them as available, with a line saying how many.
+list counts them in the deck, with a line saying how many.
 _Avoid_: In your deck or prizes (the old split around unnamed prizes)
 
 **In their deck or hand**:
