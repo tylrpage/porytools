@@ -342,7 +342,10 @@ listed.
   screen). `docs/replay-viewer.md` "Analysis, Studies and notes", `docs/ux-guidelines.md`
   "Analysis and Studies". Unnamed prizes count as in the deck (they never lower a line's
   odds; `docs/engine.md`)
-- ☐ **[owner]** `/to-tickets` for the rest of M6
+- ☑ **[owner + me]** `/to-tickets` for the rest of M6 (2026-11-30): tickets 02–18 in
+  `docs/tickets/m6/`. Owner call: a goal is checked once, at the end of the horizon's turn
+  (when the player would attack or end it); "Rare Candy in hand" doesn't count a played
+  Rare Candy
 - ☑ **[owner + me]** Grill (2026-11-30): draws from an unknown deck as a chance, no range,
   Studies and notes (`docs/solver.md`, `docs/engine.md` "Draws from an unknown deck",
   `GLOSSARY.md` Study and Note)
@@ -358,39 +361,26 @@ listed.
   its draw), `Session::new_game_from_your_view` (opening hand and mulligans as chances, prizes
   face down); tests in `solver/src/engine/unknown_deck.rs` and
   `solver/tests/engine_unknown_deck_import.rs`
-- ☐ **Studies and notes** (owner, 2026-11-30), first after the UX session, no solver needed:
-  a Study is a record + goals (each at a node, with its horizon) + notes, with no results (opening it
-  reruns them; support changes since sharing are accepted). Shared as a copy-and-paste code
-  (versioned JSON, lz-string); **Paste a Study** replaces Paste a record in `/replay` (a bare
-  record opens as an empty Study); a Study in progress is kept in browser storage, Copy
-  Study shares or keeps it. Notes: plain text, one per main-line node or goal, about 500
-  characters, never in the record
 - ☑ `Session::assume()` removed (Explore's way to skip the prize chance; the solver prices
   it), 2026-11-30
-- ☐ Solver in Web Workers (one per core)
-- ☐ From the node you're on during your turn, with the turn player's knowledge only (their
-  projection, even of an all-seeing record). Default horizon: the end of this turn. Later
-  turns ("by your turn N") play the opponent's turns as a passive opponent who keeps their
-  real board, labelled "if your opponent does nothing on their turn"
-- ☐ Goal parts 1–4: in hand; in play / Active / Bench and Stadium in play (at least N of a
-  name or group, top card only); can attack (ignoring only the turn 1 rule); N Energy
-  attached to a given Pokémon in play. `and` / `or`, all parts at one moment
-- ☐ Validation: sampled play of the line tree agrees with its number; on decks with no
-  search cards it matches the odds page's exact numbers; brute force on tiny decks
-- ☐ Line tree: best commands, branching at each chance step with its chance and odds; each
-  path opens as a record branch in the replay viewer; "Unsupported cards" listed and marked
-  in the line tree; asterisk after cheats (once M9 lands)
-- ☐ Expectimax (no clairvoyance, exact): decisions max, chance average over what the player
-  knows; the headline is its number with its line tree. No range (owner, 2026-11-30): no
-  lower-bound policy or clairvoyant search. Seeded from its inputs, so a rerun gives the
-  same answer
-- ☐ Copies collapsed, order pruning, hints order the search, multiset hands, transposition
-  tables, dominance pruning, early exit (caches in the solver, not the engine)
-- ☐ Performance budget: a typical turn's query in seconds in the browser across workers. If
-  it fails, decide the fallback then (sampled chance outcomes; cards that act alike as one
-  class, with a with-and-without test)
-- ☐ Later: short share links for Studies (a code in the URL, Workers + KV)
-- ☐ **[owner]** Review
+- ☐ [02 Whatever is open in /replay is a Study](docs/tickets/m6/02-study-is-whats-open.md) · blocked by none
+- ☐ [03 Notes on main-line nodes](docs/tickets/m6/03-notes.md) · blocked by 02
+- ☐ [04 New from a decklist: the node 0 board](docs/tickets/m6/04-new-from-a-decklist.md) · blocked by 02
+- ☐ [05 First odds: "In hand" goals by the end of this turn](docs/tickets/m6/05-first-odds-in-hand.md) · blocked by none
+- ☐ [06 The Analysis tab](docs/tickets/m6/06-analysis-tab.md) · blocked by 02, 05
+- ☐ [07 Goals kept in the Study](docs/tickets/m6/07-goals-in-the-study.md) · blocked by 03, 06
+- ☐ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05
+- ☐ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08
+- ☐ [10 Search speed-ups I: copies collapsed, order pruning, transposition tables](docs/tickets/m6/10-search-speed-ups-1.md) · blocked by 05
+- ☐ [11 Search speed-ups II: hints order the search, dominance pruning, early exit](docs/tickets/m6/11-search-speed-ups-2.md) · blocked by 10
+- ☐ [12 Goal part: In play / Active / Bench, Stadium in play, custom groups](docs/tickets/m6/12-goal-in-play.md) · blocked by 07
+- ☐ [13 Goal parts: Can attack, Energy attached](docs/tickets/m6/13-goal-can-attack-energy.md) · blocked by 06
+- ☐ [14 Next turn](docs/tickets/m6/14-next-turn.md) · blocked by 06
+- ☐ [15 Setup goals from node 0](docs/tickets/m6/15-setup-goals.md) · blocked by 04, 06, 10
+- ☐ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
+- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16
+- ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–17
+- Later: short share links for Studies (a code in the URL, Workers + KV)
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their choice beside the best

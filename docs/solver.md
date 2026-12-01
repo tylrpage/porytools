@@ -38,9 +38,11 @@ notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11
 
 ## Goals
 
-A goal is a combination of parts that must all hold **at the same moment**, at any point
-up to the horizon (the end of this turn by default; "by your turn N" from a decklist, going
-first or second).
+A goal is a combination of parts that must all hold **at the end of the horizon's turn**
+(the end of this turn by default; "by your turn N" from a decklist, going first or second),
+checked once, when the player would attack or end the turn (owner, 2026-11-30). A card
+played on the way doesn't count as in hand: "Rare Candy in hand" means still in hand at the
+end; a goal about using it names what it gets into play instead.
 
 | Part | Meaning |
 |---|---|

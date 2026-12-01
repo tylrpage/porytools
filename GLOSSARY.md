@@ -216,8 +216,9 @@ bound, shown as a plain number.
 
 **Goal**:
 What the user wants the deck to reach, written in the goal language (Pokémon in play, attack
-payable, combined with and/or) with a horizon. In a Study each goal is set at a node and
-reruns when opened.
+payable, combined with and/or) with a horizon, and checked at the end of the horizon's turn
+(when the player would attack or end it). In a Study each goal is set at a node and reruns
+when opened.
 _Avoid_: target, condition, win condition, question (that's the import's)
 
 **Line**:
