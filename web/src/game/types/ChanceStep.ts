@@ -3,4 +3,4 @@
 /**
  * What a chance step is.
  */
-export type ChanceStep = "draw" | "prizes" | "coinFlip";
+export type ChanceStep = "draw" | "prizes" | "coinFlip" | "opponentsChoice";

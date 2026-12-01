@@ -27,6 +27,7 @@ export interface LineShown {
 /** The cards of an outcome by name ("Rare Candy, 2 Riolu"), or the coin. */
 export function outcomeWords(db: CardDb, outcome: Outcome): string {
   if (outcome.kind === 'coin') return outcome.value === 'heads' ? 'Heads' : 'Tails'
+  if (outcome.value.length === 0) return 'Nothing'
   const counts = new Map<string, number>()
   for (const print of outcome.value) {
     const name = db.cardOfPrint(print)?.name ?? db.printLabel(print)
@@ -37,12 +38,20 @@ export function outcomeWords(db: CardDb, outcome: Outcome): string {
 
 /** The chance row's title. */
 export function chanceTitle(kind: ChanceStep): string {
+  if (kind === 'opponentsChoice') return "Your opponent's choice (each as likely)"
   return kind === 'draw' ? 'Draw' : kind === 'prizes' ? 'Your prizes' : 'Coin flip'
 }
 
 /** "draws", "prize sets" or "flips": what "n more" counts. */
 export function chanceMore(kind: ChanceStep, n: number): string {
-  const word = kind === 'draw' ? 'draw' : kind === 'prizes' ? 'prize set' : 'flip'
+  const word =
+    kind === 'draw'
+      ? 'draw'
+      : kind === 'prizes'
+        ? 'prize set'
+        : kind === 'opponentsChoice'
+          ? 'choice'
+          : 'flip'
   return `${n} more ${n === 1 ? word : `${word}s`}`
 }
 
@@ -52,6 +61,7 @@ export function ifWords(db: CardDb, kind: ChanceStep, outcome: Outcome, chance: 
   const p = wholePercent(chance)
   if (kind === 'draw') return `If you draw ${what} (${p})`
   if (kind === 'prizes') return `If your prizes are ${what} (${p})`
+  if (kind === 'opponentsChoice') return `If your opponent chooses ${what} (${p})`
   return `If it's ${what.toLowerCase()} (${p})`
 }
 

@@ -132,7 +132,7 @@ pub enum SolveError {
     NotATurn,
     /// The record is one player's view and the node is in the other player's turn.
     NotYourTurn,
-    /// The opponent has a choice to make during the turn: the solver doesn't play them yet.
+    /// The opponent has a choice to make with no allowed answer.
     OpponentsChoice,
     /// The engine stopped on a line (a card effect it can't run yet, the step limit).
     Engine(EngineError),
@@ -148,7 +148,7 @@ impl std::fmt::Display for SolveError {
             SolveError::Record(e) => write!(f, "{e}"),
             SolveError::NotATurn => write!(f, "the node isn't in a player's turn"),
             SolveError::NotYourTurn => write!(f, "the node is in the other player's turn"),
-            SolveError::OpponentsChoice => write!(f, "the opponent has a choice during the turn"),
+            SolveError::OpponentsChoice => write!(f, "the opponent has a choice with no answer"),
             SolveError::Engine(e) => write!(f, "the engine stopped: {e:?}"),
             SolveError::TooBig => write!(f, "the search is bigger than allowed"),
             SolveError::NotALine => write!(f, "the line doesn't play from the node"),
@@ -515,7 +515,16 @@ impl Search<'_> {
             Pause::Choice(choice) if choice.player == self.player => {
                 self.best_picks(s, choice).map(|(best, _)| best)
             }
-            Pause::Choice(_) => Err(SolveError::OpponentsChoice),
+            Pause::Choice(choice) => {
+                // The opponent's choice: each answer a chance outcome, all equally likely.
+                let mut sum = 0.0;
+                for (picks, p) in their_answers(choice)? {
+                    let mut next = s.clone();
+                    next.answer(&picks).expect("an allowed answer");
+                    sum += p * self.value(&next, &[])?;
+                }
+                Ok(sum.min(1.0))
+            }
             Pause::Chance(chance) => {
                 let key = self.chance_key(s, chance);
                 if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
@@ -823,6 +832,17 @@ fn independent(s: &Session, a: &Command, b: &Command) -> bool {
         | (Evolve { .. }, Evolve { .. }) => true,
         _ => false,
     }
+}
+
+/// The answers to the opponent's choice, each with its chance: the player doesn't choose for
+/// them (no clairvoyance either way), so every answer is equally likely (owner, 2026-12-01).
+fn their_answers(choice: &Choice) -> Result<Vec<(Vec<Pick>, f64)>, SolveError> {
+    let answers = pick_sets(&choice.options, choice.min, choice.max);
+    if answers.is_empty() {
+        return Err(SolveError::OpponentsChoice);
+    }
+    let p = 1.0 / answers.len() as f64;
+    Ok(answers.into_iter().map(|picks| (picks, p)).collect())
 }
 
 /// Every answer to a choice: each set of between `min` and `max` picks, a pick as many times

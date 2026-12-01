@@ -8,7 +8,7 @@ use super::*;
 use crate::cards::testing::{Side, against, with_conditions, with_damage};
 use crate::engine::Session;
 use crate::game::Id;
-use crate::game::action::ConditionKind;
+use crate::game::action::{ChangeKind, ConditionKind, Loc, Zone};
 use crate::solver::Place;
 
 fn odds_by(record: &Record, goal: &Goal, horizon: Horizon, speed_ups: SpeedUps) -> f64 {
@@ -178,4 +178,114 @@ fn an_opponent_with_a_real_deck_plays_nothing_on_their_turn() {
         next_turn_odds(seen.record(), &in_hand(RIOLU, 1)),
         4.0 / 52.0
     ));
+}
+
+// When the opponent has a choice during the search (owner, 2026-12-01), the player doesn't
+// make it for them: each answer is a chance outcome, all equally likely. No supported card
+// asks the opponent to choose during your turn yet; the one choice of theirs the engine has
+// is promoting a Benched Pokémon after a Knock Out at Pokémon Checkup, by your next turn.
+
+/// You: Makuhita Active, Fighting in hand, your 6 Prize cards (Fighting) already taken (so
+/// the Knock Out owes you none: taking your own prizes waits for M8). The opponent: Makuhita
+/// Active, Poisoned with 10 damage less than its HP (Knocked Out at the Checkup after your
+/// turn), Riolu and Makuhita on their Bench. As you saw it.
+fn their_active_knocked_out_at_checkup() -> Session<'static> {
+    let s = against(
+        0,
+        Side {
+            deck: vec![(RIOLU.into(), 4), (MAKUHITA.into(), 4), (FIGHTING.into(), 52)],
+            hand: &[
+                MAKUHITA, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+            ],
+            bench: 0,
+            prizes: &[FIGHTING; 6],
+            draw: FIGHTING,
+        },
+        Side {
+            deck: vec![(RIOLU.into(), 4), (MAKUHITA.into(), 4), (FIGHTING.into(), 52)],
+            hand: &[MAKUHITA, RIOLU, MAKUHITA, FIGHTING, FIGHTING, FIGHTING, FIGHTING],
+            bench: 2,
+            prizes: &[FIGHTING; 6],
+            draw: FIGHTING,
+        },
+    );
+    let theirs = crate::cards::testing::opponents_active(&s);
+    let hp = cards().of_print(MAKUHITA).unwrap().hp.unwrap();
+    let s = with_damage(&s, theirs, hp - 10);
+    let s = with_conditions(&s, theirs, &[ConditionKind::Poisoned]);
+    let prizes = s.state().players[0].prizes.clone();
+    let s = crate::cards::testing::with_changes(
+        &s,
+        vec![ChangeKind::Move {
+            cards: prizes,
+            to: Loc {
+                zone: Zone::Hand,
+                player: None,
+            },
+        }],
+    );
+    crate::cards::testing::as_you_saw_it(&s, 0)
+}
+
+#[test]
+fn the_opponents_choice_is_a_chance_with_each_answer_equally_likely() {
+    // Their Makuhita is Knocked Out at Checkup and they promote Riolu or Makuhita; next turn
+    // you draw one of the 46 cards of your deck, 4 of them Riolu. Before, their choice
+    // stopped the search with an error.
+    let s = their_active_knocked_out_at_checkup();
+    let odds = next_turn_odds(s.record(), &in_hand(RIOLU, 1));
+    assert!(close(odds, 4.0 / 46.0), "{odds}");
+}
+
+#[test]
+fn the_line_tree_shows_the_opponents_choice_as_a_chance_step() {
+    use crate::engine::{Outcome, Pick};
+    use crate::solver::{ChanceStep, Expand, GoalAnswer, LineStep, line_tree_with};
+
+    let s = their_active_knocked_out_at_checkup();
+    let record = s.record();
+    let goal = in_hand(RIOLU, 1);
+    let (answer, _) = line_tree_with(
+        cards(),
+        record,
+        record.main_line_end(),
+        &goal,
+        Horizon::NextTurn,
+        SpeedUps::ALL,
+        Expand::ALL,
+    )
+    .unwrap();
+    let GoalAnswer::Odds { tree, .. } = answer else {
+        panic!("already true");
+    };
+    // The first opponent's choice along the likeliest line.
+    let mut step = &tree.root;
+    let (outcomes, odds) = loop {
+        step = match step {
+            LineStep::Command { next, .. } | LineStep::Choice { next, .. } => next,
+            LineStep::Chance {
+                kind: ChanceStep::OpponentsChoice,
+                outcomes,
+                odds,
+                ..
+            } => break (outcomes, *odds),
+            LineStep::Chance { outcomes, .. } => outcomes[0].next.as_ref().unwrap(),
+            LineStep::End { .. } => panic!("no opponent's choice"),
+        };
+    };
+    let mut named: Vec<(&Outcome, f64)> = outcomes.iter().map(|o| (&o.outcome, o.chance)).collect();
+    named.sort_by_key(|(outcome, _)| format!("{outcome:?}"));
+    assert_eq!(
+        named,
+        vec![
+            (&Outcome::Cards(vec![MAKUHITA.into()]), 0.5),
+            (&Outcome::Cards(vec![RIOLU.into()]), 0.5),
+        ]
+    );
+    for o in outcomes {
+        assert!(matches!(o.picks.as_deref(), Some([Pick::Card(_)])));
+        assert!(o.next.is_some());
+    }
+    let average: f64 = outcomes.iter().map(|o| o.chance * o.odds).sum();
+    assert!(close(average, odds));
 }

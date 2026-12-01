@@ -22,7 +22,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Goal, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, open};
+use super::{Goal, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, open, their_answers};
 use crate::card_data::Cards;
 use crate::engine::{ChanceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::Record;
@@ -96,6 +96,9 @@ pub enum ChanceStep {
     /// Which of the player's unseen cards are their prizes, at their first deck search.
     Prizes,
     CoinFlip,
+    /// The opponent's choice: the player doesn't make it for them, so each answer is equally
+    /// likely.
+    OpponentsChoice,
 }
 
 /// One outcome of a chance step.
@@ -103,8 +106,13 @@ pub enum ChanceStep {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct ChanceBranch {
-    /// The outcome as called: cards by print in the order they're dealt, or a coin.
+    /// The outcome as called: cards by print in the order they're dealt, or a coin. For the
+    /// opponent's choice, the cards they picked, by print.
     pub outcome: Outcome,
+    /// For the opponent's choice: their answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub picks: Option<Vec<Pick>>,
     pub chance: f64,
     /// The odds after it.
     pub odds: f64,
@@ -276,61 +284,105 @@ impl Search<'_> {
                     None => end(false),
                 }
             }
-            Pause::Choice(_) => Err(SolveError::OpponentsChoice),
+            Pause::Choice(choice) => {
+                let mut branches = Vec::new();
+                for (picks, p) in their_answers(choice)? {
+                    // The cards they picked, named by print.
+                    let prints = picks
+                        .iter()
+                        .filter_map(|pick| match pick {
+                            Pick::Card(id) => s.state().print_of(*id).map(str::to_string),
+                            Pick::Print(print) => Some(print.clone()),
+                            _ => None,
+                        })
+                        .collect();
+                    branches.push((Outcome::Cards(prints), Some(picks), p));
+                }
+                self.chance_step(s, ChanceStep::OpponentsChoice, branches, &nodes, expand)
+            }
             Pause::Chance(chance) => {
                 let kind = match chance.kind {
                     ChanceKind::Cards { .. } => ChanceStep::Draw,
                     ChanceKind::Prizes { .. } => ChanceStep::Prizes,
                     ChanceKind::CoinFlip => ChanceStep::CoinFlip,
                 };
-                let after = |outcome: &Outcome| {
-                    let mut next = s.clone();
-                    next.call(outcome.clone()).expect("a possible outcome");
-                    next
-                };
-                let mut all = Vec::new();
-                for (outcome, chance) in self.outcomes(s, chance) {
-                    let odds = self.value(&after(&outcome), &[])?;
-                    all.push((outcome, chance, odds));
-                }
-                let odds: f64 = all.iter().map(|(_, p, v)| p * v).sum::<f64>().min(1.0);
-                if odds == 0.0 {
-                    return end(false);
-                }
-                // Likeliest first; between equally likely ones, the better first.
-                all.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.2.total_cmp(&a.2)));
-                let (some_way, no_way): (Vec<_>, Vec<_>) = all.into_iter().partition(|(_, _, v)| *v > 0.0);
-                let mut outcomes = Vec::new();
-                let mut others = Vec::new();
-                for (i, (outcome, chance, odds)) in some_way.into_iter().enumerate() {
-                    if i >= expand.listed {
-                        others.push((outcome, chance, odds));
-                        continue;
-                    }
-                    let next = after(&outcome);
-                    let line = if i < expand.lines {
-                        Some(Box::new(self.line(&next, &[], expand)?))
-                    } else {
-                        None
-                    };
-                    outcomes.push(ChanceBranch {
-                        nodes: nodes(&next),
-                        outcome,
-                        chance,
-                        odds,
-                        next: line,
-                    });
-                }
-                Ok(LineStep::Chance {
-                    odds,
-                    kind,
-                    outcomes,
-                    others: summed(&others),
-                    no_way: summed(&no_way),
-                })
+                let branches = self
+                    .outcomes(s, chance)
+                    .into_iter()
+                    .map(|(outcome, p)| (outcome, None, p))
+                    .collect();
+                self.chance_step(s, kind, branches, &nodes, expand)
             }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
         }
+    }
+}
+
+/// A chance step's branch before it's written: the outcome, the opponent's answer if it's
+/// their choice (then it's answered, else the outcome is called), and its chance.
+type Branch = (Outcome, Option<Vec<Pick>>, f64);
+
+impl Search<'_> {
+    /// A chance step (or the opponent's choice) from its branches: outcomes likeliest first,
+    /// the first ones with their lines, the rest summed.
+    fn chance_step(
+        &self,
+        s: &Session,
+        kind: ChanceStep,
+        branches: Vec<Branch>,
+        nodes: &dyn Fn(&Session) -> Vec<Node>,
+        expand: Expand,
+    ) -> Result<LineStep, SolveError> {
+        let after = |outcome: &Outcome, picks: &Option<Vec<Pick>>| {
+            let mut next = s.clone();
+            match picks {
+                Some(picks) => next.answer(picks).expect("an allowed answer"),
+                None => next.call(outcome.clone()).expect("a possible outcome"),
+            }
+            next
+        };
+        let mut all = Vec::new();
+        for (outcome, picks, chance) in branches {
+            let odds = self.value(&after(&outcome, &picks), &[])?;
+            all.push((outcome, picks, chance, odds));
+        }
+        let odds: f64 = all.iter().map(|(_, _, p, v)| p * v).sum::<f64>().min(1.0);
+        if odds == 0.0 {
+            return Ok(LineStep::End { reached: false });
+        }
+        // Likeliest first; between equally likely ones, the better first.
+        all.sort_by(|a, b| b.2.total_cmp(&a.2).then(b.3.total_cmp(&a.3)));
+        let (some_way, no_way): (Vec<_>, Vec<_>) = all.into_iter().partition(|(_, _, _, v)| *v > 0.0);
+        let mut outcomes = Vec::new();
+        let mut others = Vec::new();
+        for (i, (outcome, picks, chance, odds)) in some_way.into_iter().enumerate() {
+            if i >= expand.listed {
+                others.push((outcome, chance, odds));
+                continue;
+            }
+            let next = after(&outcome, &picks);
+            let line = if i < expand.lines {
+                Some(Box::new(self.line(&next, &[], expand)?))
+            } else {
+                None
+            };
+            outcomes.push(ChanceBranch {
+                nodes: nodes(&next),
+                outcome,
+                picks,
+                chance,
+                odds,
+                next: line,
+            });
+        }
+        let no_way: Vec<_> = no_way.into_iter().map(|(o, _, p, v)| (o, p, v)).collect();
+        Ok(LineStep::Chance {
+            odds,
+            kind,
+            outcomes,
+            others: summed(&others),
+            no_way: summed(&no_way),
+        })
     }
 }
 

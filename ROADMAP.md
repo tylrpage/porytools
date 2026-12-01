@@ -660,9 +660,15 @@ listed.
   Energy attached of a type counts Basic Energy only (Special Energy provides nothing yet);
   Can attack counts an attack whose text isn't supported yet; the shuffle-back
   approximation of Not seen yet stays (ticket 01's rule).
-- ☐ Owner call (2026-12-01) to build: when a card asks the passive opponent to choose
+- ☑ Owner call (2026-12-01) to build: when a card asks the passive opponent to choose
   during your turn, the solver treats each of their options as a chance outcome, equally
-  likely (today it stops with an error)
+  likely (today it stops with an error). Done: every answer to an opponent's choice is an
+  equally likely outcome (`their_answers`); the line tree shows it as a chance step
+  (`ChanceStep::OpponentsChoice`, "Your opponent's choice (each as likely)", "If your
+  opponent chooses Riolu (50%)"), each branch naming the cards picked by print with the
+  answer in `picks`. No supported card asks the opponent to choose yet, so the test uses the
+  engine's one such choice: their promote after a Knock Out at Checkup, by Next turn (with
+  your prizes already taken, since taking your own known prizes waits for M8)
 - ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–20
 - Later: short share links for Studies (a code in the URL, Workers + KV)
 

@@ -31,6 +31,10 @@ notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11
   their real board (draw, then end turn), and the result says so: "if your opponent does
   nothing on their turn". From a decklist alone (setup odds) the horizon is "by your turn N",
   N ≤ 2, against the passive opponent as before.
+- **The opponent's choices** (owner, 2026-12-01): when the engine asks the opponent to choose
+  during the search (a card's effect, or promoting after a Knock Out at Checkup), the player
+  doesn't choose for them: each allowed answer is a chance outcome, all equally likely, and
+  the line tree shows it as a chance step ("Your opponent's choice").
 - Built (M6 14): **Next turn** (`Horizon::NextTurn`). The search plays this turn's commands,
   ending the turn included, then the engine's turn change (Checkup, with Knock Outs from it;
   the passive opponent's draw and end turn; Checkup again), then your draw for turn as a
