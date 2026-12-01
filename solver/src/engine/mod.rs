@@ -457,6 +457,97 @@ impl Chance {
             _ => 0.0,
         }
     }
+
+    /// Every outcome that can happen, each with its chance (the chances sum to 1). Cards come
+    /// as one outcome per set of prints, in pool order: every `Cards` chance puts them where
+    /// their order doesn't matter (the hand, or the prizes), so a draw's orders are one
+    /// outcome, with the sum of their chances.
+    pub fn outcomes(&self) -> Vec<(Outcome, f64)> {
+        match self.kind {
+            ChanceKind::CoinFlip => vec![
+                (Outcome::Coin(Coin::Heads), 0.5),
+                (Outcome::Coin(Coin::Tails), 0.5),
+            ],
+            ChanceKind::Cards { count, .. } => {
+                let split = Split::of(self);
+                sets(&self.pool, count)
+                    .into_iter()
+                    .map(|set| {
+                        let p = split.set_probability(&set);
+                        (Outcome::Cards(expand(&set)), p)
+                    })
+                    .filter(|(_, p)| *p > 0.0)
+                    .collect()
+            }
+            ChanceKind::Prizes { count, .. } => sets(&self.pool, count)
+                .into_iter()
+                .map(|set| {
+                    let outcome = Outcome::Cards(expand(&set));
+                    let p = self.probability(&outcome);
+                    (outcome, p)
+                })
+                .filter(|(_, p)| *p > 0.0)
+                .collect(),
+        }
+    }
+}
+
+impl Split {
+    /// The chance of drawing exactly this set of prints, in any order. The deck is the known
+    /// copies plus `open` copies taken at random from the maybe ones, so `j` known copies
+    /// drawn and the rest from the maybe ones: summed over each print's split between the two.
+    fn set_probability(&self, set: &Contents) -> f64 {
+        let count = total(set) as usize;
+        // ways[j]: the ways to draw the set with j copies from the known ones.
+        let mut ways = vec![0.0; count + 1];
+        ways[0] = 1.0;
+        for (print, k) in set {
+            let (known, maybe) = (count_of(&self.known, print), count_of(&self.maybe, print));
+            let mut next = vec![0.0; count + 1];
+            for (j, w) in ways.iter().enumerate().filter(|(_, w)| **w > 0.0) {
+                for a in 0..=*k {
+                    let both = choose(known, a) * choose(maybe, k - a);
+                    if both > 0.0 {
+                        next[j + a as usize] += w * both;
+                    }
+                }
+            }
+            ways = next;
+        }
+        let maybe = total(&self.maybe);
+        let all = choose(self.deck, count as u32);
+        ways.iter()
+            .enumerate()
+            .filter(|(_, w)| **w > 0.0)
+            .map(|(j, w)| {
+                let rest = (count - j) as u32;
+                w * choose(self.open(), rest) / (all * choose(maybe, rest))
+            })
+            .sum()
+    }
+}
+
+/// Every set of `count` copies from the pool, as `[print, count]` in pool order.
+fn sets(pool: &Contents, count: u32) -> Vec<Contents> {
+    let Some(((print, n), rest)) = pool.split_first() else {
+        return if count == 0 { vec![Vec::new()] } else { Vec::new() };
+    };
+    let mut out = Vec::new();
+    for k in (0..=(*n).min(count)).rev() {
+        for mut set in sets(&rest.to_vec(), count - k) {
+            if k > 0 {
+                set.insert(0, (print.clone(), k));
+            }
+            out.push(set);
+        }
+    }
+    out
+}
+
+fn expand(set: &Contents) -> Vec<Print> {
+    set.iter()
+        .flat_map(|(p, n)| std::iter::repeat_n(p.clone(), *n as usize))
+        .collect()
 }
 
 /// n choose k.

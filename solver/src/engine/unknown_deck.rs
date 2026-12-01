@@ -7,6 +7,7 @@
 
 use crate::cards::testing::*;
 use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Pick, Reason, Session, UnknownDeck};
+use crate::game::Print;
 use crate::game::action::{ChangeKind, Coin};
 use crate::game::record::Contents;
 
@@ -319,4 +320,107 @@ fn after_the_first_search_unnamed_prizes_are_blanks_so_a_search_finds_the_last_u
     let bench = &s.state().players[0].bench;
     assert_eq!(s.state().print_of(bench[0].stack[0]), Some(BUDEW));
     assert_checks(&s);
+}
+
+/// Every order of a multiset of prints, each once.
+fn orders(prints: &[Print]) -> Vec<Vec<Print>> {
+    if prints.is_empty() {
+        return vec![Vec::new()];
+    }
+    let mut out = Vec::new();
+    let mut tried: Vec<&Print> = Vec::new();
+    for (i, first) in prints.iter().enumerate() {
+        if tried.contains(&first) {
+            continue;
+        }
+        tried.push(first);
+        let mut rest = prints.to_vec();
+        rest.remove(i);
+        for mut order in orders(&rest) {
+            order.insert(0, first.clone());
+            out.push(order);
+        }
+    }
+    out
+}
+
+/// A chance's outcomes as sets: each set's chance is the sum of its orders' chances
+/// (`probability`, in order for a draw), and the sets' chances sum to 1.
+fn assert_set_outcomes(chance: &Chance) {
+    let ordered = matches!(chance.kind, ChanceKind::Cards { .. });
+    let mut seen: Vec<Vec<Print>> = Vec::new();
+    let mut sum = 0.0;
+    for (outcome, p) in chance.outcomes() {
+        let Outcome::Cards(prints) = &outcome else {
+            panic!("{outcome:?}");
+        };
+        let mut sorted = prints.clone();
+        sorted.sort();
+        assert!(!seen.contains(&sorted), "{sorted:?} twice");
+        seen.push(sorted);
+        let expected: f64 = if ordered {
+            orders(prints)
+                .into_iter()
+                .map(|o| chance.probability(&Outcome::Cards(o)))
+                .sum()
+        } else {
+            chance.probability(&outcome)
+        };
+        assert!(close(p, expected), "{prints:?}: {p} vs {expected}");
+        assert!(p > 0.0);
+        sum += p;
+    }
+    assert!(close(sum, 1.0), "{sum}");
+}
+
+#[test]
+fn a_draw_from_an_unknown_deck_has_one_outcome_per_set_of_prints() {
+    // Lillie's draw of 8 with 6 cards Known in your deck and the rest Not seen yet.
+    let s = lillies_draw();
+    assert!(chance(&s).unknown.is_some());
+    assert_set_outcomes(chance(&s));
+}
+
+#[test]
+fn a_draw_from_a_known_deck_has_one_outcome_per_set_of_prints() {
+    // All-seeing: Lillie's draw of 8 from a deck whose contents are known.
+    let mut s = your_turn_1_going_second(deck(), &LILLIE_HAND, 0, &[FIGHTING; 6], RIOLU);
+    let lillie = in_hand(&s, LILLIES_DETERMINATION)[0];
+    s.submit(Command::PlayCard { card: lillie }).unwrap();
+    assert!(chance(&s).unknown.is_none());
+    assert_set_outcomes(chance(&s));
+}
+
+#[test]
+fn the_first_searchs_prizes_chance_has_one_outcome_per_set_of_prints() {
+    let deck = vec![
+        (MAKUHITA.into(), 4),
+        (RIOLU.into(), 4),
+        (FIGHTING.into(), 44),
+        (POFFIN.into(), 4),
+        (LILLIES_DETERMINATION.into(), 4),
+    ];
+    let hand = [MAKUHITA, POFFIN, RIOLU, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let s = your_turn_1(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let mut s = as_you_saw_it(&s, 0);
+    let poffin = in_hand(&s, POFFIN)[0];
+    s.submit(Command::PlayCard { card: poffin }).unwrap();
+    assert!(matches!(chance(&s).kind, ChanceKind::Prizes { .. }));
+    assert_set_outcomes(chance(&s));
+}
+
+#[test]
+fn a_coin_flip_has_two_outcomes_at_one_half() {
+    let chance = Chance {
+        kind: ChanceKind::CoinFlip,
+        pool: Vec::new(),
+        unknown: None,
+    };
+    assert_eq!(
+        chance.outcomes(),
+        vec![
+            (Outcome::Coin(Coin::Heads), 0.5),
+            (Outcome::Coin(Coin::Tails), 0.5)
+        ]
+    );
 }

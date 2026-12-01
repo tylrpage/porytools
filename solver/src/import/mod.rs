@@ -681,19 +681,13 @@ mod tests {
     #[test]
     fn a_contradiction_tries_the_last_choice_with_an_untried_option() {
         let points = [point("Abra", 0), point("Dunsparce", 0), point("Alakazam", 1)];
-        assert_eq!(
-            Backtrack.next(&points, 0, Blame::All),
-            Some(vec![0, 1])
-        );
+        assert_eq!(Backtrack.next(&points, 0, Blame::All), Some(vec![0, 1]));
     }
 
     #[test]
     fn too_many_of_a_name_skips_choices_about_other_names() {
         let points = [point("Alakazam", 0), point("Dunsparce", 0), point("Alakazam", 1)];
-        assert_eq!(
-            Backtrack.next(&points, 0, about("Alakazam")),
-            Some(vec![1])
-        );
+        assert_eq!(Backtrack.next(&points, 0, about("Alakazam")), Some(vec![1]));
     }
 
     #[test]

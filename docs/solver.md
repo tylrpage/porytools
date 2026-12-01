@@ -76,6 +76,14 @@ on tiny decks. If a typical turn is too slow, the fallback is decided then (samp
 outcomes keep no clairvoyance; cards that act alike as one class, guarded by a
 with-and-without test).
 
+In code (M6 05): `solver/src/solver/`, `odds(cards, record, node, goal, horizon)` →
+`Answer` (`AlreadyTrue`, or `Odds`); WASM `odds`. It opens an engine session at the node of
+the record projected to the turn player, then: at their commands the best of checking the
+goal now (what attacking or ending the turn does) and every other legal command; at their
+choices the best answer (every set of picks); at a chance the average over
+`Chance::outcomes()`, a draw or the `Prizes` chance as one outcome per set of prints. An
+opponent's choice during the turn, or an engine stop, is an error for now.
+
 ## The line tree
 
 The answer from a node is a **line tree**: the best command at each of the player's

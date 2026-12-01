@@ -390,7 +390,25 @@ listed.
   `null` is the start, with its timeline marker); the odds page's **Odds from here →**
   (`/replay?new`) opens the start screen with Open focused, through Start over's confirm when
   the Study has work
-- ☐ [05 First odds: "In hand" goals by the end of this turn](docs/tickets/m6/05-first-odds-in-hand.md) · blocked by none
+- ☑ [05 First odds: "In hand" goals by the end of this turn](docs/tickets/m6/05-first-odds-in-hand.md)
+  · blocked by none. Done (2026-11-30): `solver/src/solver/`, `odds(cards, record, node, goal,
+  horizon)` → `GoalOdds` (`AlreadyTrue` | `Odds`), WASM `odds`; `Goal` (`InHand` of a
+  `CardGroup`, names and prints, `And`, `Or`), `Horizon::ThisTurn`. Expectimax on the record
+  projected to the turn player: at their commands the best of checking the goal now (attack
+  or end the turn) and every other legal command, at choices every set of picks, at chances
+  `Chance::outcomes()` (new: a draw or the `Prizes` chance as one outcome per set of prints).
+  Oracles in `solver/src/solver/tests.rs`: a brute force over a 16-card deck that knows the
+  cards from their text (before and after the draw, five goals with `and` / `or`), and the
+  closed form on a deck with no search or draw cards
+  - Timing (release, one core, no budget yet; `solver/tests/solver_timing.rs`, the
+    mlucario-ceruledge import): your turn 4 after the draw (Ultra Ball, Meowth ex to find
+    Lillie's Determination; 32 cards in the deck), "Solrock and Riolu in hand": **not
+    finished after 25 minutes**. Turn 8 (Fighting Gong, 20 cards in the deck), "Mega Lucario
+    ex": not finished after 3 minutes. Turn 16 (Poké Pad, 11 cards in the deck): 0.45 s,
+    8,546 positions. About 20,000 positions a second on a real record, 120,000 on the tiny
+    deck (before its draw: 1.0–1.4 s, 140,000–190,000 positions a goal). The blow-up is
+    Lillie's 8-card draw (hundreds of thousands of sets of prints) times every order of the
+    turn's other commands, copies not collapsed: what tickets 10 and 11 are for
 - ☐ [06 The Analysis tab](docs/tickets/m6/06-analysis-tab.md) · blocked by 02, 05
 - ☐ [07 Goals kept in the Study](docs/tickets/m6/07-goals-in-the-study.md) · blocked by 03, 06
 - ☐ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05
