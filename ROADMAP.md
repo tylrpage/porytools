@@ -439,7 +439,35 @@ listed.
   without changing the remembered tab), "n more goals in this Study" jump links; the first
   tab is Analysis for a new game or goals at the start, else Log, then the remembered pick.
   Goals are set on the main line only
-- ☐ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05
+- ☑ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05. Done
+  (2026-12-01): `line_tree(…)` → `GoalAnswer` (`AlreadyTrue`, or the odds with a `LineTree`;
+  WASM `line_tree`), `solver/src/solver/line.rs` (`docs/solver.md`, "The line tree"). Read
+  off the search itself with every speed-up on: `best_command` / `best_picks` now return the
+  option they found best, and the tree follows it, each odds the search's own value from the
+  same table (exact along the tree even where order pruning left values low). Merged classes
+  keep their first concrete command, answer or outcome (alike outcomes with the summed
+  chance); a transposed position is expanded in place, so each step names its own line's
+  cards. Shape: `Command` / `Choice` steps (odds, the command or picks, the record `nodes` it
+  finished, next), `Chance` steps (outcomes likeliest first, each with chance, odds, nodes;
+  the first 4 with a way to the goal carry their line, up to 20 listed, the rest summed in
+  `others`, no-way ones in `noWay`) and `End { reached }` (the goal's check, or odds 0);
+  `LineTree.record` is the record as the player knew it, cut at the node, so a line is that
+  record plus its steps' nodes. `line_tree_from(…, moves)` (WASM too) expands a listed
+  outcome on its own. Engine `Command`, `Pick` (TS `ChoicePick`) and `Outcome` now serialize.
+  Tests: tiny and Lillie's decks, every outcome expanded, walked beside a session: each
+  decision's option is the best of the legal ones by the plain search, each step's nodes are
+  the session's, chances sum to 1 with the odds their average, every line passes `check` with
+  its chance nodes `called` and ends with the goal's check from the board; real nodes of the
+  mlucario-ceruledge import pass the same; seeded sampled play following the tree (its own
+  sampler from what the player knew; alike cards off so outcomes match by print) agrees with
+  the number on those real nodes and on the tiny-deck fixture (13/28)
+  - Cost (release, mlucario-ceruledge, This turn): the tree adds the re-evaluation of each
+    decision's options along the expanded lines, mostly table lookups. Node 28 "Solrock,
+    Riolu": 2.8 ms, 229 positions alone; 3.0 ms, 279 positions with the tree. Node 44 "Mega
+    Lucario ex, Riolu": 0.4 → 0.5 ms. Nodes 29 and 137 (odds 0): the same. On these decks'
+    few supported cards the real trees are one line each (under 1 KB; the record they're
+    written on is 6–26 KB); bushy trees come from draws and searches with real choices, as
+    on the Lillie's test deck
 - ☐ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08
 - ☑ [10 Search speed-ups I: copies collapsed, order pruning, transposition tables](docs/tickets/m6/10-search-speed-ups-1.md)
   · blocked by 05. Done (2026-11-30): `odds_with(…, SpeedUps)` → `(GoalOdds, SearchStats)`,

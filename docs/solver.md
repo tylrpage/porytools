@@ -151,6 +151,27 @@ through it is a line, and opens as a branch of the record in the replay viewer (
 chance nodes are marked `called` in the record; the UI never says "called", it says "if you
 draw Rare Candy (34%)").
 
+Built (M6 08): `line_tree(…)` → `GoalAnswer` (`AlreadyTrue`, or the odds with a `LineTree`;
+WASM `line_tree`), in `solver/src/solver/line.rs`.
+- **Read off the search itself**, with every speed-up on: at each decision the command or
+  answer the search found best (`best_command`, `best_picks`), and each odds the search's own
+  value, same table. Exact even where order pruning left a value low: the root is exact, a
+  value is never above the true odds, and the best option's value equals its parent's.
+- **Merged options are concrete**: copies collapsed and alike cards keep the first command or
+  answer of their class, and alike outcomes of a chance are its first, with the sum of their
+  chances. A position reached again by transposition is expanded in place, so each step names
+  its own line's cards. `LineTree.record` is the record as the player knew it, cut at the
+  node; each step carries the record `nodes` it finished, so a path is that record with its
+  steps' nodes after it, chance nodes `called`.
+- **Size**: a chance step lists outcomes likeliest first; the first 4 with a way to the goal
+  carry their line, up to 20 are listed with chance and odds, the rest are summed in
+  `others`, and those with no way in `noWay`. `line_tree_from(…, moves)` (WASM too) expands a
+  listed outcome on its own. A position with odds 0 ends its line ("can't reach").
+- Tests: on the tiny and Lillie's decks every line passes `check`, chances sum to 1 with the
+  step's odds their average, and each decision's option is the best by the plain search; on
+  real nodes every line passes `check`, and seeded sampled play following the tree (alike
+  cards off, so outcomes match by print) agrees with its number.
+
 A **Study** (owner, 2026-11-30) saves the goals set at a record's nodes (each with its horizon)
 with the player's notes, never the results or trees: whoever opens it reruns them, and the
 seeded solver gives the same answer as long as card support hasn't changed since.

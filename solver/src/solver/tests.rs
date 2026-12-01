@@ -13,6 +13,7 @@ use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
 mod goals;
 mod keys;
+mod line_tree;
 mod next_turn;
 
 const RIOLU: &str = "MEG-76"; // Basic

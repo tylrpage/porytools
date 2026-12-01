@@ -23,6 +23,9 @@ mod unknown_deck;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
 use crate::card_data::{Card, Cards};
 use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
@@ -300,7 +303,11 @@ pub enum ChoiceKind {
     TriggerOrder,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One pick of a choice's answer. Crosses to the web in a line tree (as `ChoicePick`: the
+/// import has its own `Pick`).
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", tag = "kind", content = "value")]
+#[ts(export, rename = "ChoicePick")]
 pub enum Pick {
     Card(Id),
     /// A card in the deck's pool, which has no instance until it leaves the deck.
@@ -566,7 +573,9 @@ fn choose(n: u32, k: u32) -> f64 {
 }
 
 /// A chance's outcome, as called.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", tag = "kind", content = "value")]
+#[ts(export)]
 pub enum Outcome {
     Coin(Coin),
     /// The cards, by print, in the order they come off the deck.
@@ -574,7 +583,9 @@ pub enum Outcome {
 }
 
 /// What a player asks the engine to do.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", tag = "command")]
+#[ts(export)]
 pub enum Command {
     /// Setup: the face-down Active and Bench, from the hand.
     PlaceStart {

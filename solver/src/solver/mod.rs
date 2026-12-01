@@ -17,17 +17,22 @@ use ts_rs::TS;
 
 use crate::card_data::{Cards, Kind};
 use crate::cards;
-use crate::engine::{Chance, ChanceKind, Command, EngineError, Outcome, Pause, Pick, Session};
+use crate::engine::{Chance, ChanceKind, Choice, Command, EngineError, Outcome, Pause, Pick, Session};
 use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
 mod key;
+mod line;
 mod reach;
 #[cfg(test)]
 mod tests;
 
 use key::{Key, Keys};
+pub use line::{
+    ChanceBranch, ChanceStep, Expand, GoalAnswer, LineStep, LineTree, Move, Others, line_tree,
+    line_tree_from, line_tree_with,
+};
 use reach::Reacher;
 
 /// Cards counted together: every print of these names, and these prints.
@@ -132,6 +137,8 @@ pub enum SolveError {
     Engine(EngineError),
     /// The search would visit more positions than it was allowed.
     TooBig,
+    /// A line's moves don't play from the node (`line_tree_from`).
+    NotALine,
 }
 
 impl std::fmt::Display for SolveError {
@@ -143,6 +150,7 @@ impl std::fmt::Display for SolveError {
             SolveError::OpponentsChoice => write!(f, "the opponent has a choice during the turn"),
             SolveError::Engine(e) => write!(f, "the engine stopped: {e:?}"),
             SolveError::TooBig => write!(f, "the search is bigger than allowed"),
+            SolveError::NotALine => write!(f, "the line doesn't play from the node"),
         }
     }
 }
@@ -245,6 +253,32 @@ pub fn odds_within(
     speed_ups: SpeedUps,
     max_positions: u64,
 ) -> Result<(GoalOdds, SearchStats), SolveError> {
+    let (search, s) = match open(cards, record, node, goal, horizon, speed_ups, max_positions)? {
+        Opened::AlreadyTrue => return Ok((GoalOdds::AlreadyTrue, SearchStats::default())),
+        Opened::Search(search, s) => (search, s),
+    };
+    let odds = search.value(&s, &[])?;
+    Ok((GoalOdds::Odds { odds }, search.stats()))
+}
+
+/// Where a search starts: the session at the node of the record as the player knew it, and
+/// the search over it. Made once per answer, so its size doesn't matter.
+#[allow(clippy::large_enum_variant)]
+enum Opened<'a> {
+    /// The goal holds at the node.
+    AlreadyTrue,
+    Search(Search<'a>, Session<'a>),
+}
+
+fn open<'a>(
+    cards: &'a Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &'a Goal,
+    horizon: Horizon,
+    speed_ups: SpeedUps,
+    max_positions: u64,
+) -> Result<Opened<'a>, SolveError> {
     let seed = seed(record, node, goal);
     let open = |record: Record, passive: Option<Player>| {
         Session::at(cards, record, node, passive, seed).map_err(SolveError::Record)
@@ -304,14 +338,9 @@ pub fn odds_within(
     };
     // Only this turn's goal can be already true: by next turn, Checkup can change it.
     if horizon == Horizon::ThisTurn && search.holds(&s) {
-        return Ok((GoalOdds::AlreadyTrue, SearchStats::default()));
+        return Ok(Opened::AlreadyTrue);
     }
-    let odds = search.value(&s, &[])?;
-    let stats = SearchStats {
-        positions: search.positions.get(),
-        lookups: search.lookups.get(),
-    };
-    Ok((GoalOdds::Odds { odds }, stats))
+    Ok(Opened::Search(search, s))
 }
 
 struct Search<'a> {
@@ -458,7 +487,7 @@ impl Search<'_> {
                 } else {
                     None
                 };
-                let best = self.best_command(s, asleep)?;
+                let (best, _) = self.best_command(s, asleep)?;
                 if let Some(key) = key
                     && asleep.is_empty()
                 {
@@ -471,28 +500,7 @@ impl Search<'_> {
             // opponent's last prize): the goal isn't reached.
             Pause::Ended => Ok(0.0),
             Pause::Choice(choice) if choice.player == self.player => {
-                let mut best: f64 = 0.0;
-                let picks = if self.speed_ups.copies_collapse {
-                    let state = s.state();
-                    let table = self.keys.table(state);
-                    let classes: Vec<Key> = choice
-                        .options
-                        .iter()
-                        .map(|pick| self.keys.pick(state, &table, pick))
-                        .collect();
-                    pick_sets_by_class(&choice.options, &classes, choice.min, choice.max)
-                } else {
-                    pick_sets(&choice.options, choice.min, choice.max)
-                };
-                for picks in picks {
-                    if best == 1.0 {
-                        break;
-                    }
-                    let mut next = s.clone();
-                    next.answer(&picks).expect("an allowed answer");
-                    best = best.max(self.value(&next, &[])?);
-                }
-                Ok(best)
+                self.best_picks(s, choice).map(|(best, _)| best)
             }
             Pause::Choice(_) => Err(SolveError::OpponentsChoice),
             Pause::Chance(chance) => {
@@ -553,11 +561,18 @@ impl Search<'_> {
     /// is where it's checked) and every other legal command. In a turn before it, the best of
     /// every legal command, ending the turn included; attacking isn't tried (its damage and
     /// Knock Outs wait for the rest of the damage rules, M8).
-    fn best_command(&self, s: &Session, asleep: &[Command]) -> Result<f64, SolveError> {
+    /// With the best command, when one does better than checking the goal now: the command,
+    /// the session after it and what sleeps there (the line tree follows it).
+    fn best_command<'s>(
+        &self,
+        s: &Session<'s>,
+        asleep: &[Command],
+    ) -> Result<(f64, Option<Chosen<'s>>), SolveError> {
         let last = s.state().turn == self.last_turn;
         let mut best = if last { self.checked(s) } else { 0.0 };
+        let mut chosen = None;
         if best == 1.0 {
-            return Ok(best);
+            return Ok((best, chosen));
         }
         let state = s.state();
         let table = self.speed_ups.copies_collapse.then(|| self.keys.table(state));
@@ -602,7 +617,15 @@ impl Search<'_> {
             } else {
                 Vec::new()
             };
-            best = best.max(self.value(&next, &sleeping)?);
+            let odds = self.value(&next, &sleeping)?;
+            if odds > best {
+                best = odds;
+                chosen = Some(Chosen {
+                    command: command.clone(),
+                    next,
+                    asleep: sleeping,
+                });
+            }
             if best == 1.0 {
                 break;
             }
@@ -610,8 +633,61 @@ impl Search<'_> {
                 plain.push(command);
             }
         }
-        Ok(best)
+        Ok((best, chosen))
     }
+
+    /// The best answer to the player's choice, with it and the session after it (none when
+    /// no answer gets anywhere).
+    fn best_picks<'s>(
+        &self,
+        s: &Session<'s>,
+        choice: &Choice,
+    ) -> Result<(f64, Option<Picked<'s>>), SolveError> {
+        let mut best: f64 = 0.0;
+        let mut chosen = None;
+        let picks = if self.speed_ups.copies_collapse {
+            let state = s.state();
+            let table = self.keys.table(state);
+            let classes: Vec<Key> = choice
+                .options
+                .iter()
+                .map(|pick| self.keys.pick(state, &table, pick))
+                .collect();
+            pick_sets_by_class(&choice.options, &classes, choice.min, choice.max)
+        } else {
+            pick_sets(&choice.options, choice.min, choice.max)
+        };
+        for picks in picks {
+            if best == 1.0 {
+                break;
+            }
+            let mut next = s.clone();
+            next.answer(&picks).expect("an allowed answer");
+            let odds = self.value(&next, &[])?;
+            if odds > best {
+                best = odds;
+                chosen = Some((picks, next));
+            }
+        }
+        Ok((best, chosen))
+    }
+
+    fn stats(&self) -> SearchStats {
+        SearchStats {
+            positions: self.positions.get(),
+            lookups: self.lookups.get(),
+        }
+    }
+}
+
+/// The best answer to a choice and the session after it, as the line tree follows it.
+type Picked<'s> = (Vec<Pick>, Session<'s>);
+
+/// The best command at a position, as the line tree follows it.
+struct Chosen<'s> {
+    command: Command,
+    next: Session<'s>,
+    asleep: Vec<Command>,
 }
 
 /// Whether two legal commands, each one action that leaves the player at their next command,

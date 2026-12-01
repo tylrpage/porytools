@@ -99,6 +99,55 @@ pub fn odds(
     Ok(serde_json::to_string(&odds)?)
 }
 
+/// As `odds`, with the line tree (`docs/solver.md`, "The line tree"): a `GoalAnswer` as JSON.
+#[wasm_bindgen]
+pub fn line_tree(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let goal: crate::solver::Goal = serde_json::from_str(goal)?;
+    let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let node = node.map(|n| n as usize);
+    let answer = crate::solver::line_tree(&cards, &record, node, &goal, horizon)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&answer)?)
+}
+
+/// The line tree from where a line's moves (`Move[]` as JSON) reach, for a chance outcome the
+/// tree listed without its line: a `LineStep` as JSON. Other arguments as for `line_tree`.
+#[wasm_bindgen]
+pub fn line_tree_from(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+    moves: &str,
+) -> Result<String, JsError> {
+    let record = parse(record)?;
+    let goal: crate::solver::Goal = serde_json::from_str(goal)?;
+    let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
+    let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
+    let moves: Vec<crate::solver::Move> = serde_json::from_str(moves)?;
+    let node = node.map(|n| n as usize);
+    let step = crate::solver::line_tree_from(
+        &cards,
+        &record,
+        node,
+        &goal,
+        horizon,
+        &moves,
+        crate::solver::Expand::SHOWN,
+    )
+    .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&step)?)
+}
+
 /// Whether pasted text looks like a PTCG Live log (rather than a record or anything else).
 #[wasm_bindgen]
 pub fn is_live_log(text: &str) -> bool {
