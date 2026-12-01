@@ -616,7 +616,8 @@ listed.
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)
-  - ☐ Start over asks first during an import in progress
+  - ☑ Start over asks first during an import in progress. Done: same confirm dialog, "This
+    closes the import. Your answers so far will be lost." (the old wording didn't fit)
   - ☐ After Change answers, a note (and a goal) moves to the node of the same action, and
     when one can't, finishing the questions warns that it deletes it
 - Owner calls (2026-12-01): a game that ends before the goal's check is not reached;

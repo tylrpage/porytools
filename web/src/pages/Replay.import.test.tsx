@@ -94,6 +94,30 @@ describe('Live log import', () => {
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
 
+  it('asks before Start over closes an import in progress', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    pickSample(live, /Festival Lead/)
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+    await screen.findByRole('region', { name: 'Import question' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    const dialog = screen.getByRole('dialog', { name: 'Start over' })
+    expect(dialog).toHaveTextContent('This closes the import. Your answers so far will be lost.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Start over' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Import question' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Start over' })).getByRole('button', {
+        name: 'Start over',
+      }),
+    )
+    expect(await screen.findByRole('region', { name: 'PTCG Live log' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+  })
+
   it('loads each Live sample from the dropdown', async () => {
     renderReplay()
     const live = await screen.findByRole('region', { name: 'PTCG Live log' })

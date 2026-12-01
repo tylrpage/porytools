@@ -149,12 +149,14 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
   }
 }
 
-/** Whether closing the session loses work (goals or notes); an import in progress has none. */
+/** Whether closing the session loses work: goals or notes, or an import still being answered. */
 function hasWork(session: Session): boolean {
-  return session.kind === 'study'
-    ? studyHasWork(session.study)
-    : session.kind === 'import' &&
-        ((session.notes ?? []).length > 0 || (session.goals ?? []).length > 0)
+  if (session.kind === 'study') return studyHasWork(session.study)
+  return (
+    session.stage !== 'done' ||
+    (session.notes ?? []).length > 0 ||
+    (session.goals ?? []).length > 0
+  )
 }
 
 /** The session (docs/live-import.md): nothing open, a Study, or an import. */
@@ -221,7 +223,11 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
       {confirming && (
         <Dialog label="Start over" className="confirm" onClose={cancel}>
           <h2>Start over?</h2>
-          <p>This closes the Study. Copy it first to keep it.</p>
+          {session?.kind === 'import' && session.stage !== 'done' ? (
+            <p>This closes the import. Your answers so far will be lost.</p>
+          ) : (
+            <p>This closes the Study. Copy it first to keep it.</p>
+          )}
           <div className="paste-actions">
             <button type="button" onClick={cancel}>
               Cancel
