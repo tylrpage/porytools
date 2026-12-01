@@ -1,12 +1,13 @@
 // The replay page with nothing open: a PTCG Live log (with your decklist) to import, or a
-// game record to open, side by side, each with its own sample (docs/live-import.md, The flow).
+// Study (or game record) to open, side by side, each with its own sample (docs/live-import.md, The flow).
 import { useId, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import Problems from '../components/Problems.tsx'
 import { parseDecklist, type Problem } from '../deck/parse.ts'
 import { LIVE_SAMPLES, SAMPLES } from '../game/samples.ts'
-import type { GameRecord, Solver } from '../game/solver.ts'
+import type { Solver } from '../game/solver.ts'
 import type { Session } from './session.ts'
+import { decodeStudy } from './study.ts'
 
 const isRecordText = (text: string) => /"format"\s*:\s*"porytools-game"/.test(text)
 
@@ -22,7 +23,7 @@ export default function ImportStart({
   return (
     <div className="import-start">
       <LiveZone db={db} solver={solver} onOpen={onOpen} />
-      <RecordZone solver={solver} onOpen={onOpen} />
+      <StudyZone solver={solver} onOpen={onOpen} />
     </div>
   )
 }
@@ -45,7 +46,7 @@ function LiveZone({
     const found: Problem[] = []
     if (log.trim() === '') found.push(error('Paste a PTCG Live log first.'))
     else if (isRecordText(log))
-      found.push(error('This is a game record: paste it under Game record.'))
+      found.push(error('This is a game record: paste it under Paste a Study.'))
     else if (!solver.isLiveLog(log)) found.push(error("This doesn't look like a PTCG Live log."))
     const parsed = parseDecklist(deck, db)
     found.push(...parsed.problems.filter((p) => p.severity === 'error'))
@@ -115,45 +116,42 @@ function LiveZone({
   )
 }
 
-function RecordZone({ solver, onOpen }: { solver: Solver; onOpen(session: Session): void }) {
-  const [json, setJson] = useState('')
+function StudyZone({ solver, onOpen }: { solver: Solver; onOpen(session: Session): void }) {
+  const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
   const id = useId()
 
   const open = () => {
-    if (json.trim() === '') return setProblem('Paste a game record first.')
-    if (!isRecordText(json) && solver.isLiveLog(json))
+    if (!isRecordText(text) && text.trim() !== '' && solver.isLiveLog(text))
       return setProblem('This is a PTCG Live log: paste it under PTCG Live log.')
-    // The viewer reports anything wrong past this (a newer version, broken actions).
-    try {
-      if ((JSON.parse(json) as GameRecord).format !== 'porytools-game')
-        return setProblem('Not a game record: no "format": "porytools-game".')
-    } catch (e) {
-      return setProblem(`Not a game record: ${(e as Error).message}`)
-    }
-    onOpen({ kind: 'record', json })
+    const decoded = decodeStudy(text)
+    // The viewer reports anything wrong past this (a newer record version, broken actions).
+    if ('error' in decoded) return setProblem(decoded.error)
+    onOpen({ kind: 'study', study: decoded.study })
   }
 
   return (
     <section className="import-zone" aria-labelledby={`${id}-h`}>
       <div className="zone-head">
-        <h2 id={`${id}-h`}>Game record</h2>
+        <h2 id={`${id}-h`}>Paste a Study</h2>
         <SampleSelect
           samples={SAMPLES}
           onPick={(s) => {
-            setJson(s.json)
+            setText(s.json)
             setProblem(null)
           }}
         />
       </div>
-      <p className="muted small">A porytools game record (JSON), e.g. one you copied earlier.</p>
+      <p className="muted small">
+        A Study code you copied earlier with Copy Study, or a porytools game record (JSON).
+      </p>
       <textarea
         className="decklist-input"
-        aria-label="Game record"
-        placeholder={'{\n  "format": "porytools-game",\n  …\n}'}
-        value={json}
+        aria-label="Study"
+        placeholder="Paste a Study code"
+        value={text}
         onChange={(e) => {
-          setJson(e.target.value)
+          setText(e.target.value)
           setProblem(null)
         }}
         rows={10}

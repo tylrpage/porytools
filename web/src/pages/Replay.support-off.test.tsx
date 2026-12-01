@@ -38,7 +38,7 @@ const renderReplay = () =>
   )
 
 async function openSample(name: RegExp) {
-  const zone = await screen.findByRole('region', { name: 'Game record' })
+  const zone = await screen.findByRole('region', { name: 'Paste a Study' })
   const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
   const option = within(select).getByRole('option', { name }) as HTMLOptionElement
   fireEvent.change(select, { target: { value: option.value } })

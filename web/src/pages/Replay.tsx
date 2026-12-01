@@ -54,6 +54,7 @@ import {
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
+import { encodeStudy, studyHasWork, type Study } from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
 import { buildSteps, cardName, turnSpans, type LogStep } from '../replay/steps.ts'
 import { Player, Text } from '../replay/Text.tsx'
@@ -102,16 +103,15 @@ export default function Replay() {
 
 type Parsed = { record: GameRecord; errors: RecordError[] } | { error: string }
 
-function parseRecord(text: string, solver: Solver): Parsed {
+function checkRecord(record: GameRecord, solver: Solver): Parsed {
   try {
-    const record = JSON.parse(text) as GameRecord
     return { record, errors: solver.check(record) }
   } catch (e) {
     return { error: (e as Error).message }
   }
 }
 
-/** The session (docs/live-import.md): nothing open, a record, or an import. */
+/** The session (docs/live-import.md): nothing open, a Study, or an import. */
 function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
   const [session, setSessionState] = useState<Session | null>(loadSession)
   const [confirming, setConfirming] = useState(false)
@@ -119,17 +119,23 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
     setSessionState(s)
     saveSession(s)
   }, [])
-  const startOver = () => setConfirming(true)
+  // Asks first only when closing loses work (goals or notes); an import in progress has none.
+  const startOver = () =>
+    session?.kind === 'study' && studyHasWork(session.study)
+      ? setConfirming(true)
+      : setSession(null)
 
   let body: ReactNode
   if (!session) body = <ImportStart db={db} solver={solver} onOpen={setSession} />
-  else if (session.kind === 'record')
+  else if (session.kind === 'study')
     body = (
-      <RecordSession key={session.json} db={db} solver={solver} json={session.json}>
-        <button type="button" onClick={startOver}>
-          Start over
-        </button>
-      </RecordSession>
+      <StudySession
+        key={encodeStudy(session.study)}
+        db={db}
+        solver={solver}
+        study={session.study}
+        onStartOver={startOver}
+      />
     )
   else
     body = (
@@ -149,7 +155,7 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
       {confirming && (
         <Dialog label="Start over" className="confirm" onClose={() => setConfirming(false)}>
           <h2>Start over?</h2>
-          <p>This closes the game you have open. Only one is kept for now.</p>
+          <p>This closes the Study. Copy it first to keep it.</p>
           <div className="paste-actions">
             <button type="button" onClick={() => setConfirming(false)}>
               Cancel
@@ -171,33 +177,40 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
   )
 }
 
-function RecordSession({
+function StudySession({
   db,
   solver,
-  json,
-  children,
+  study,
+  onStartOver,
 }: {
   db: CardDb
   solver: Solver
-  json: string
-  /** The session's own buttons (Start over). */
-  children: ReactNode
+  study: Study
+  onStartOver(): void
 }) {
-  const parsed = useMemo(() => parseRecord(json, solver), [json, solver])
+  const parsed = useMemo(() => checkRecord(study.record, solver), [study, solver])
+  const buttons = (
+    <>
+      <CopyButton label="Copy Study" text={() => encodeStudy(study)} />
+      <button type="button" onClick={onStartOver}>
+        Start over
+      </button>
+    </>
+  )
   if ('error' in parsed)
     return (
       <>
-        <div className="replay-toolbar">{children}</div>
+        <div className="replay-toolbar">{buttons}</div>
         <p className="problem error">Not a game record: {parsed.error}</p>
       </>
     )
   const tools = (
     <>
-      {children}
+      {buttons}
       {parsed.errors.length > 0 && <Problems errors={parsed.errors} />}
     </>
   )
-  return <Viewer db={db} solver={solver} record={parsed.record} tools={tools} />
+  return <Viewer db={db} solver={solver} record={study.record} tools={tools} />
 }
 
 type ImportState = Extract<Session, { kind: 'import' }>
@@ -605,7 +618,7 @@ function ImportSteps({
       : lastBefore('questions')
   const tools = (
     <>
-      <CopyButton label="Copy record" text={() => JSON.stringify(result.record, null, 2)} />
+      <CopyButton label="Copy Study" text={() => encodeStudy({ record: result.record })} />
       {change && (
         <button type="button" onClick={() => go(change)}>
           Change answers

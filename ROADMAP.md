@@ -363,7 +363,14 @@ listed.
   `solver/tests/engine_unknown_deck_import.rs`
 - ☑ `Session::assume()` removed (Explore's way to skip the prize chance; the solver prices
   it), 2026-11-30
-- ☐ [02 Whatever is open in /replay is a Study](docs/tickets/m6/02-study-is-whats-open.md) · blocked by none
+- ☑ [02 Whatever is open in /replay is a Study](docs/tickets/m6/02-study-is-whats-open.md) · blocked by none. Done
+  (2026-11-30): `Study` and its code in `web/src/replay/study.ts` (`encodeStudy` /
+  `decodeStudy`: versioned JSON `porytools-study`, lz-string; a bare record opens as an empty
+  Study; an unknown version is refused; `studyHasWork` is false until notes and goals); the
+  session keeps `{ kind: 'study', study }` (old `record` saves migrate); start screen
+  **Paste a Study** replaces Game record; toolbar **Copy Study** and **Start over** (a
+  finished import copies a Study too); Start over asks only when `studyHasWork`, so an import
+  in progress closes at once
 - ☐ [03 Notes on main-line nodes](docs/tickets/m6/03-notes.md) · blocked by 02
 - ☐ [04 New from a decklist: the node 0 board](docs/tickets/m6/04-new-from-a-decklist.md) · blocked by 02
 - ☐ [05 First odds: "In hand" goals by the end of this turn](docs/tickets/m6/05-first-odds-in-hand.md) · blocked by none

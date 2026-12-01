@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import LZString from 'lz-string'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
@@ -30,7 +31,7 @@ const caption = () => document.querySelector('.caption')!.textContent
 
 /** From the empty state: fills the Game record box with a sample and opens it. */
 async function openSample(name: RegExp) {
-  const zone = await screen.findByRole('region', { name: 'Game record' })
+  const zone = await screen.findByRole('region', { name: 'Paste a Study' })
   const select = within(zone).getByRole('combobox', { name: 'Sample' }) as HTMLSelectElement
   const option = within(select).getByRole('option', { name }) as HTMLOptionElement
   fireEvent.change(select, { target: { value: option.value } })
@@ -197,22 +198,69 @@ describe('replay page', () => {
     ).toBeInTheDocument()
   })
 
-  it('reports a pasted record that is not JSON, and a log in the wrong box', async () => {
+  it('reports pasted text that is not a Study, and a log in the wrong box', async () => {
     renderReplay()
-    const zone = await screen.findByRole('region', { name: 'Game record' })
-    fireEvent.change(within(zone).getByLabelText('Game record'), { target: { value: '{' } })
+    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: '{' } })
     fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
-    expect(within(zone).getByText(/Not a game record/)).toBeInTheDocument()
+    expect(within(zone).getByText(/Not a Study/)).toBeInTheDocument()
 
     const live = screen.getByRole('region', { name: 'PTCG Live log' })
     fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
       target: { value: '{"format": "porytools-game"}' },
     })
     fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
-    expect(within(live).getByText(/paste it under Game record/)).toBeInTheDocument()
+    expect(within(live).getByText(/paste it under Paste a Study/)).toBeInTheDocument()
   })
 
-  it('keeps the session across visits until Start over', async () => {
+  it('refuses a Study code of a version it does not know, and opens nothing', async () => {
+    renderReplay()
+    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+    const code = LZString.compressToEncodedURIComponent(
+      JSON.stringify({ format: 'porytools-study', version: 99, record: {} }),
+    )
+    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
+    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    expect(within(zone).getByText(/newer version/)).toBeInTheDocument()
+    expect(screen.queryByRole('slider', { name: 'Action' })).toBeNull()
+    expect(localStorage.getItem('porytools.replay.session')).toBeNull()
+  })
+
+  it('copies the Study, starts over at once, and gets the same Study back by pasting', async () => {
+    let copied = ''
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText: (t: string) => {
+          copied = t
+          return Promise.resolve()
+        },
+      },
+    })
+    renderReplay()
+    await openSample(/PTCG Live game/)
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(screen.queryByRole('button', { name: 'Paste a Study' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    expect(copied).not.toMatch(/^\s*\{/)
+    const first = caption()
+    const code = copied
+
+    // No goals or notes: nothing to lose, so no confirm.
+    fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const zone = await screen.findByRole('region', { name: 'Paste a Study' })
+    fireEvent.change(within(zone).getByLabelText('Study'), { target: { value: code } })
+    fireEvent.click(within(zone).getByRole('button', { name: 'Open' }))
+    await screen.findByRole('slider', { name: 'Action' })
+    expect(caption()).toBe(first)
+    copied = ''
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Study' }))
+    await screen.findByRole('button', { name: 'Copied' })
+    expect(copied).toBe(code)
+  })
+
+  it('keeps the open Study across visits until Start over', async () => {
     const { unmount } = renderReplay()
     await openSample(/PTCG Live game/)
     await screen.findByRole('slider', { name: 'Action' })
@@ -221,9 +269,7 @@ describe('replay page', () => {
     renderReplay()
     await screen.findByRole('slider', { name: 'Action' })
     fireEvent.click(screen.getByRole('button', { name: 'Start over' }))
-    const dialog = screen.getByRole('dialog', { name: 'Start over' })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Start over' }))
-    expect(screen.getByRole('region', { name: 'Game record' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Paste a Study' })).toBeInTheDocument()
     expect(localStorage.getItem('porytools.replay.session')).toBeNull()
   })
 })

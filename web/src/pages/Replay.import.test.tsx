@@ -48,7 +48,7 @@ async function importFestivalLead() {
   fireEvent.click(within(choose).getByRole('button', { name: /^Switch/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
   fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
-  await screen.findByRole('button', { name: 'Copy record' })
+  await screen.findByRole('button', { name: 'Copy Study' })
 }
 
 describe('Live log import', () => {
@@ -90,7 +90,7 @@ describe('Live log import', () => {
     fireEvent.click(within(report).getByRole('button', { name: 'Close' }))
 
     fireEvent.click(within(banner).getByRole('button', { name: 'Finish' }))
-    expect(await screen.findByRole('button', { name: 'Copy record' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
   })
 
@@ -169,9 +169,9 @@ describe('Live log import', () => {
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
 
-    // Finished: the normal viewer, with Copy record.
+    // Finished: the normal viewer, with Copy Study.
     expect(screen.queryByRole('region', { name: 'Import question' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy record' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'End' })
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
   })
@@ -389,7 +389,7 @@ describe('Live log import', () => {
     while (!banner().textContent!.includes('What were your prize cards?'))
       fireEvent.click(within(banner()).getByRole('button', { name: 'Skip' }))
     fireEvent.click(within(banner()).getByRole('button', { name: 'Finish' }))
-    await screen.findByRole('button', { name: 'Copy record' })
+    await screen.findByRole('button', { name: 'Copy Study' })
 
     const caption = () => document.querySelector('.caption')!.textContent!
     const you = () => screen.getByRole('region', { name: 'You' })

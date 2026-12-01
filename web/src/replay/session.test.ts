@@ -27,4 +27,10 @@ describe('migrate', () => {
     expect(migrate(old({ done: true }))).toMatchObject({ stage: 'done' })
     expect(migrate(old({}))).not.toHaveProperty('done')
   })
+
+  it('opens a record saved before Studies as a Study', () => {
+    const record = { format: 'porytools-game', version: 1, nodes: [] }
+    const saved = { kind: 'record', json: JSON.stringify(record) } as unknown as Session
+    expect(migrate(saved)).toEqual({ kind: 'study', study: { record } })
+  })
 })
