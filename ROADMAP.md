@@ -540,7 +540,9 @@ listed.
   - Not testable yet: "can't attack during your next turn" (no card has it in the engine;
     Riolu's and Mega Lucario ex's attacks with it are unsupported). Can attack follows the
     engine's attack check (`attack_ready`): the effect goes there when a card needs it
-- ☑ [14 Next turn](docs/tickets/m6/14-next-turn.md) · blocked by 06
+- ☑ [14 Next turn](docs/tickets/m6/14-next-turn.md) · blocked by 06. **Shelved** (owner,
+  2026-12-01): too slow on real nodes; the builder hides it until it's taken up again (its
+  open points: attacking this turn, "Already true", taking known prizes)
   Done (2026-12-01): `Horizon::NextTurn`: the search opens the session with the opponent as
   the passive opponent (their real board, draw then end turn) and plays this turn's commands
   with ending the turn as one of them, Checkup, their turn, your draw as a chance, then next
@@ -562,8 +564,24 @@ listed.
     Prize cards for an opponent's Pokémon Knocked Out at Checkup end the run with an error.
 - ☐ [15 Setup goals from node 0](docs/tickets/m6/15-setup-goals.md) · blocked by 04, 06, 10
 - ☐ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
-- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16
-- ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–17
+- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16.
+  Decided early with the owner (2026-12-01), since turn 4 with Lillie's (~69k draw outcomes)
+  was ~100× too slow natively: budget about 10 s a goal on the desktop, all workers; cards
+  that can't matter to the goal as one class (19); then a position cap, past which big
+  chance steps are sampled, seeded, shown "About 62% (±2)" (20). Browser timings on desktop
+  and phone still to write down after 16 and 20
+- ☐ [19 Cards that don't matter to the goal as one class](docs/tickets/m6/19-goal-relevant-classes.md) · blocked by 11
+- ☐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
+- ☐ Owner calls (2026-12-01) to build: Start over asks first during an import in progress;
+  after Change answers, a note moves to the node of the same action, and when one can't,
+  finishing the questions warns that it deletes that note
+- Owner calls (2026-12-01): a game that ends before the goal's check is not reached;
+  Energy attached of a type counts Basic Energy only (Special Energy provides nothing yet);
+  Can attack counts an attack whose text isn't supported yet. Open: the shuffle-back
+  approximation of Not seen yet (measure the gap on a tiny deck by brute force; fix only
+  if over ~1 point); how the passive opponent chooses when a card asks them to during your
+  turn (the solver stops with an error)
+- ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–20
 - Later: short share links for Studies (a code in the URL, Workers + KV)
 
 ## M7 — Your play vs. best play ☐
