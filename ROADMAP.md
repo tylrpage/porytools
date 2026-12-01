@@ -468,7 +468,20 @@ listed.
     few supported cards the real trees are one line each (under 1 KB; the record they're
     written on is 6–26 KB); bushy trees come from draws and searches with real choices, as
     on the Lillie's test deck
-- ☐ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08
+- ☑ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08.
+  Done (2026-12-01): runs call WASM `line_tree` and a result shows its tree
+  (`replay/LineTreeView.tsx`, `replay/lineTree.ts`): an indented outline, a decision row per
+  action in its log sentence with its thumbnail, chance rows ("Draw", "Your prizes", "Coin
+  flip") with outcomes likeliest first ("… · 14% · then 100%"), the top 4 then "n more", the
+  no-way ones as "Anything else · 54% · 0%", opened along the likeliest line, ending "Goal
+  reached" or "Can't reach the goal"; unsupported cards marked. A row opens its line on its
+  own record (as you knew it, cut at the node, the line after it) on the board, log and
+  timeline ("Line: …" with **Back to the main line**, or Esc; "↳ If your prizes are … (14%)"
+  in the log, a branch marker); the Study never changes. On a phone the sheet closes, and
+  reopens with the same folding and scroll (kept by the page). Page tests
+  (`Replay.line-tree.test.tsx`) answer the fake worker with the solver's own tree for the
+  tiny-deck game. Not yet: outcomes past the top 4 have no line to click
+  (`line_tree_from` is there for it)
 - ☑ [10 Search speed-ups I: copies collapsed, order pruning, transposition tables](docs/tickets/m6/10-search-speed-ups-1.md)
   · blocked by 05. Done (2026-11-30): `odds_with(…, SpeedUps)` → `(GoalOdds, SearchStats)`,
   `SpeedUps::NONE` the plain search kept as the reference (`docs/solver.md`, "The numbers").

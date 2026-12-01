@@ -1,15 +1,15 @@
-// Runs the solver's odds off the main thread (docs/replay-viewer.md, Running): a search can
+// Runs the solver's odds and line tree off the main thread (docs/replay-viewer.md, Running): a search can
 // take seconds or minutes, so each run goes to a Web Worker (analysisWorker.ts) with its own
 // copy of the WASM solver. Runs queue and start in the order asked, one per worker; Cancel
 // stops the worker running it (a WASM call can't be interrupted) and the next run gets a fresh
 // one. One worker for now; more (one per core) is a matter of `workers`.
 import type { CardDb } from '../cards/db.ts'
 import { cardDataFor, type GameRecord } from './solver.ts'
-import type { GoalOdds } from './types/GoalOdds'
+import type { GoalAnswer } from './types/GoalAnswer'
 import type { Horizon } from './types/Horizon'
 import * as wasm from './wasm/porytools_solver.js'
 
-/** One run's arguments, as the WASM `odds` takes them. */
+/** One run's arguments, as the WASM `line_tree` takes them. */
 export interface OddsJob {
   /** The record, as JSON. */
   record: string
@@ -25,7 +25,7 @@ export interface OddsJob {
 
 /** A run sent to a worker. */
 export type AnalysisMessage = OddsJob & { id: number }
-/** A worker's answer: a `GoalOdds` as JSON, or why the run failed. */
+/** A worker's answer: a `GoalAnswer` as JSON, or why the run failed. */
 export type AnalysisReply = { id: number; json: string } | { id: number; error: string }
 
 /** What the runner needs of a worker (a Web Worker, or a stand-in). */
@@ -39,7 +39,7 @@ export interface WorkerLike {
 export interface RunEvents {
   /** A worker took the run. */
   onStart(): void
-  onDone(odds: GoalOdds): void
+  onDone(answer: GoalAnswer): void
   onError(message: string): void
 }
 
@@ -88,7 +88,7 @@ export function createAnalysisRunner(spawn: () => WorkerLike, workers = 1): Anal
       if (!run || slot.worker !== worker || data.id !== run.id) return
       finish(slot, () =>
         'json' in data
-          ? run.events.onDone(JSON.parse(data.json) as GoalOdds)
+          ? run.events.onDone(JSON.parse(data.json) as GoalAnswer)
           : run.events.onError(data.error),
       )
     }
@@ -147,7 +147,10 @@ function inThread(): WorkerLike {
         if (stopped) return
         let reply: AnalysisReply
         try {
-          reply = { id: m.id, json: wasm.odds(m.record, m.node, m.goal, m.horizon, m.cards) }
+          reply = {
+            id: m.id,
+            json: wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards),
+          }
         } catch (e) {
           reply = { id: m.id, error: (e as Error).message ?? String(e) }
         }

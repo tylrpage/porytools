@@ -333,6 +333,19 @@ Top to bottom:
   (what a run could draw), not only the cards a run touched. A run that fails says
   "Couldn't find the odds:" and why (the opponent has a choice, a card the engine can't run).
 
+- The line tree (M6 09, `replay/LineTreeView.tsx`): a decision row is the log sentence of
+  the action the solver's steps finish (a card whose action waits for a chance, as Ultra
+  Ball's at your first search, shows its row under the outcome, after the chance row). Chance
+  rows are titled "Draw", "Your prizes" or "Coin flip"; prize outcomes list the prized cards
+  by name. Outcomes past the top 4 are listed with their chance and odds but no line of
+  their own (the solver writes out the top 4's; expanding one on request is
+  `line_tree_from`, not wired yet). A line opens on its own record (the record as you knew
+  it, cut at the goal's node, with the line after it), never the Study's: the board, log and
+  timeline show it, with "Line: If your prizes are … (14%)" and **Back to the main line**
+  above the board, "↳" the same label in the log and a branch marker on the timeline. Its
+  label is every outcome on its way ("…, then …"); with none, "The best line". The trees'
+  folding and the tab's scroll are kept by the page, so a phone's sheet reopens there.
+
 - Goals in the Study (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
   reopens it exactly) with its horizon and note; results are never stored. A code with a goal
   part or horizon this version can't read refuses to open, with a message. Goals are set on the

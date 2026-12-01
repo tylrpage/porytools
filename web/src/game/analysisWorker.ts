@@ -1,4 +1,4 @@
-// A Web Worker for the solver's odds (`analysisRunner` in analysis.ts): one run at a time,
+// A Web Worker for the solver's odds and line tree (`analysisRunner` in analysis.ts): one run at a time,
 // with its own copy of the WASM solver. Messages: `AnalysisMessage` in, `AnalysisReply` out.
 import type { AnalysisMessage, AnalysisReply } from './analysis.ts'
 import init, * as wasm from './wasm/porytools_solver.js'
@@ -14,7 +14,10 @@ const ready = init()
 scope.onmessage = async ({ data: m }) => {
   try {
     await ready
-    scope.postMessage({ id: m.id, json: wasm.odds(m.record, m.node, m.goal, m.horizon, m.cards) })
+    scope.postMessage({
+      id: m.id,
+      json: wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards),
+    })
   } catch (e) {
     scope.postMessage({ id: m.id, error: (e as Error).message ?? String(e) })
   }

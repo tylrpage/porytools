@@ -40,6 +40,7 @@ export default function Log({
   noteBook,
   goalNodes,
   onGoals,
+  lineStart,
 }: {
   steps: LogStep[]
   /** Current position: 0 is the start, k is after steps[k - 1]. */
@@ -54,6 +55,8 @@ export default function Log({
   goalNodes?: Map<NoteAt, string>
   /** The goal icon: jump to the node and open Analysis. */
   onGoals?: (node: NoteAt) => void
+  /** A line of a goal's tree shown: where it leaves the record, and its label. */
+  lineStart?: { pos: number; label: string }
 }) {
   const v = useViewer()
   // Entries opened or closed by hand; the rest follow "open when current".
@@ -180,6 +183,7 @@ export default function Log({
         return (
           <li key={s.node} className="log-item">
             {header && <h3 className={`log-turn turn-${side}`}>{s.turnText}</h3>}
+            {lineStart?.pos === pos && <p className="log-branch log-line">↳ {lineStart.label}</p>}
             {s.branches.map((b) => (
               <button
                 key={b.node}

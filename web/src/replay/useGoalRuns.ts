@@ -4,12 +4,12 @@
 import { useCallback, useRef, useState } from 'react'
 import type { Card } from '../cards/types.ts'
 import type { AnalysisRunner, OddsJob } from '../game/analysis.ts'
-import type { GoalOdds } from '../game/types/GoalOdds'
+import type { GoalAnswer } from '../game/types/GoalAnswer'
 
 export type RunStatus =
   | { kind: 'waiting' }
   | { kind: 'running'; since: number }
-  | { kind: 'done'; odds: GoalOdds }
+  | { kind: 'done'; answer: GoalAnswer }
   | { kind: 'cancelled' }
   | { kind: 'failed'; message: string }
 
@@ -50,7 +50,7 @@ export function useGoalRuns(runner: AnalysisRunner) {
         id,
         runner.run(spec.job, {
           onStart: () => set({ kind: 'running', since: Date.now() }),
-          onDone: (odds) => done({ kind: 'done', odds }),
+          onDone: (answer) => done({ kind: 'done', answer }),
           onError: (message) => done({ kind: 'failed', message }),
         }),
       )

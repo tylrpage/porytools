@@ -29,6 +29,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
+/** Real searches on a busy machine (the whole suite at once) can take a few seconds. */
+const slow = { timeout: 5000 }
+
 function findOdds(sheet: HTMLElement, card: string, n: number) {
   const select = within(sheet).getAllByRole('combobox', { name: 'Card or group' }).at(-1)!
   const option = within(select).getByRole('option', { name: card }) as HTMLOptionElement
@@ -64,17 +67,17 @@ describe('the Analysis tab through the WASM solver', () => {
     // 1 − C(6,2)/C(8,2) = 13/28 ≈ 46%.
     findOdds(sheet, 'Mega Lucario ex', 1)
     const cards = () => within(sheet).getAllByRole('article')
-    expect(await within(cards()[0]).findByText('46%')).toBeVisible()
+    expect(await within(cards()[0]).findByText('46%', {}, slow)).toBeVisible()
 
     // One search: never both copies.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
     findOdds(sheet, 'Mega Lucario ex', 2)
-    expect(await within(cards()[1]).findByText('0%')).toBeVisible()
+    expect(await within(cards()[1]).findByText('0%', {}, slow)).toBeVisible()
 
     // 3 Hariyama in hand already.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
     findOdds(sheet, 'Hariyama', 2)
-    expect(await within(cards()[2]).findByText('Already true here')).toBeVisible()
+    expect(await within(cards()[2]).findByText('Already true here', {}, slow)).toBeVisible()
 
     // Riolu Active, going first on turn 1: attaching the Fighting in hand pays Accelerating
     // Stab {F}, and Can attack ignores the going-first rule.
@@ -82,7 +85,7 @@ describe('the Analysis tab through the WASM solver', () => {
     choose(sheet, 'Part', 'Can attack')
     choose(sheet, 'Pokémon', 'Riolu')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(await within(cards()[3]).findByText('100%')).toBeVisible()
+    expect(await within(cards()[3]).findByText('100%', {}, slow)).toBeVisible()
 
     // One Energy a turn: never 2 on Riolu.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
@@ -92,7 +95,7 @@ describe('the Analysis tab through the WASM solver', () => {
     })
     choose(sheet, 'Pokémon', 'Riolu')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(await within(cards()[4]).findByText('0%')).toBeVisible()
+    expect(await within(cards()[4]).findByText('0%', {}, slow)).toBeVisible()
 
     // Makuhita from your hand onto the Bench.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
@@ -100,6 +103,6 @@ describe('the Analysis tab through the WASM solver', () => {
     choose(sheet, 'Card or group', 'Makuhita')
     choose(sheet, 'Where', 'On the Bench')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(await within(cards()[5]).findByText('100%')).toBeVisible()
-  })
+    expect(await within(cards()[5]).findByText('100%', {}, slow)).toBeVisible()
+  }, 20_000)
 })

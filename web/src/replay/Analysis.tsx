@@ -1,6 +1,6 @@
 // The Analysis tab (docs/replay-viewer.md, "The Analysis tab" to "A result"): this node's
 // goals, each a card with its run's state or result, and the goal builder.
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { isUnsupported } from '../cards/support.ts'
@@ -21,6 +21,19 @@ import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
 import type { GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
+import type { Solver } from '../game/solver.ts'
+import type { LineShown } from './lineTree.ts'
+import LineTreeView, { type TreeOpen } from './LineTreeView.tsx'
+
+/** What the goal cards' line trees need: their folding (kept by the page, so a phone's sheet
+ *  reopens where it was), and the line on the board. */
+export interface TreeLines {
+  solver: Solver
+  open(goal: number): TreeOpen
+  toggle(goal: number, key: string, open: boolean): void
+  shown: LineShown | null
+  onShow(line: LineShown): void
+}
 
 /** Where analysis stands at the node shown. */
 export type AnalysisPlace =
@@ -57,6 +70,8 @@ export default function Analysis({
   onDelete,
   onNote,
   onJump,
+  lines,
+  scroll,
 }: {
   place: AnalysisPlace
   /** This node's goals. */
@@ -72,7 +87,16 @@ export default function Analysis({
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
+  lines: TreeLines
+  /** Where the tab was scrolled to, kept by the page (a phone's sheet reopens there). */
+  scroll?: { top(): number; onScroll(top: number): void }
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (box.current && scroll) box.current.scrollTop = scroll.top()
+    // Only when the tab opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
   const [noting, setNoting] = useState<number | null>(null)
@@ -114,7 +138,11 @@ export default function Analysis({
     )
   const building = adding || goals.length === 0
   return (
-    <div className="analysis">
+    <div
+      className="analysis"
+      ref={box}
+      onScroll={scroll && ((e) => scroll.onScroll(e.currentTarget.scrollTop))}
+    >
       {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
       {goals.map((view) => {
         const id = view.goal.id
@@ -126,6 +154,7 @@ export default function Analysis({
             entries={place.entries}
             editing={editing === id}
             noting={noting === id}
+            lines={lines}
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
@@ -291,6 +320,7 @@ function GoalCard({
   entries,
   editing,
   noting,
+  lines,
   onCancel,
   onRerun,
   onEdit,
@@ -305,6 +335,7 @@ function GoalCard({
   entries: DeckEntry[]
   editing: boolean
   noting: boolean
+  lines: TreeLines
   onCancel(): void
   onRerun(): void
   onEdit(): void
@@ -340,18 +371,30 @@ function GoalCard({
       {status.kind === 'failed' && (
         <p className="goal-status problem error">Couldn&apos;t find the odds: {status.message}</p>
       )}
-      {status.kind === 'done' && status.odds.kind === 'alreadyTrue' && (
+      {status.kind === 'done' && status.answer.kind === 'alreadyTrue' && (
         <p className="goal-status">Already true here</p>
       )}
-      {status.kind === 'done' && status.odds.kind === 'odds' && run && (
+      {status.kind === 'done' && status.answer.kind === 'odds' && run && (
         <>
-          <p className="goal-odds">{wholePercent(status.odds.odds)}</p>
+          <p className="goal-odds">{wholePercent(status.answer.odds)}</p>
           <SupportLines cards={run.cards} supportDb={supportDb} />
           {run.unnamedPrizes > 0 && (
             <p className="muted small">
               Includes {run.unnamedPrizes} {plural(run.unnamedPrizes, 'prize', 'prizes')} the log
               doesn&apos;t name: the odds count them as in your deck.
             </p>
+          )}
+          {/* A run answered with the number alone (a test's stand-in) has no tree. */}
+          {'tree' in status.answer && (
+            <LineTreeView
+              goal={goal.id}
+              tree={status.answer.tree}
+              solver={lines.solver}
+              open={lines.open(goal.id)}
+              onToggle={(key, open) => lines.toggle(goal.id, key, open)}
+              shownRow={lines.shown?.goal === goal.id ? lines.shown.row : null}
+              onShow={lines.onShow}
+            />
           )}
         </>
       )}

@@ -16,6 +16,7 @@ export default function Timeline({
   onKey,
   notes,
   goals,
+  lineStart,
 }: {
   steps: LogStep[]
   spans: TurnSpan[]
@@ -28,6 +29,8 @@ export default function Timeline({
   notes?: Map<NoteAt, string>
   /** The start (null) and main-line nodes that have goals, with the goals in words. */
   goals?: Map<NoteAt, string>
+  /** A line of a goal's tree shown: where it leaves the record, and its label. */
+  lineStart?: { pos: number; label: string }
 }) {
   const v = useViewer()
   const bar = useRef<HTMLDivElement>(null)
@@ -54,6 +57,8 @@ export default function Timeline({
     if (note !== undefined) markers.push({ pos: i + 1, text: `Note: ${note}`, kind: 'note' })
     const goal = goals?.get(s.node)
     if (goal !== undefined) markers.push({ pos: i + 1, text: `Goal: ${goal}`, kind: 'goal' })
+    if (lineStart?.pos === i + 1)
+      markers.push({ pos: i + 1, text: lineStart.label, kind: 'branch' })
     if (s.branches.length)
       markers.push({ pos: i + 1, text: s.branches.map((b) => b.label).join(', '), kind: 'branch' })
   })

@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -39,7 +40,14 @@ import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
-import Analysis, { type AnalysisPlace, type GoalView, type OtherGoal } from '../replay/Analysis.tsx'
+import Analysis, {
+  type AnalysisPlace,
+  type GoalView,
+  type OtherGoal,
+  type TreeLines,
+} from '../replay/Analysis.tsx'
+import type { LineShown } from '../replay/lineTree.ts'
+import type { TreeOpen } from '../replay/LineTreeView.tsx'
 import { useGoalRuns, type RunSpec } from '../replay/useGoalRuns.ts'
 import Board from '../replay/Board.tsx'
 import CardFace from '../replay/CardFace.tsx'
@@ -927,27 +935,38 @@ function Viewer({
       view === 'all' ? ([solver.project(record, 0), solver.project(record, 1)] as const) : null,
     [record, view, solver],
   )
-  const line = useMemo(() => {
+  const mLine = useMemo(() => {
     const full = lineThrough(shown, tip)
     const end = stopAt === undefined ? -1 : full.indexOf(stopAt)
     return end < 0 ? full : full.slice(0, end)
   }, [shown, tip, stopAt])
+  // A line of a goal's tree on the board (docs/replay-viewer.md, "The line tree"): its own
+  // record, never the Study's. `linePos` is how many of its actions have happened.
+  const [lineShown, setLineShown] = useState<LineShown | null>(null)
+  const [linePos, setLinePos] = useState(0)
+  // The trees' folding, by goal, and where the Analysis tab was scrolled to: kept here so a
+  // phone's sheet reopens where it was.
+  const [treeOpen, setTreeOpen] = useState<ReadonlyMap<number, TreeOpen>>(new Map())
+  const analysisScroll = useRef(0)
+  const lineView = useMemo(() => {
+    if (!lineShown) return null
+    const { record: r, count } = lineShown
+    const path = lineThrough(r, r.nodes.length - 1)
+    return { record: r, path, from: path.length - count }
+  }, [lineShown])
+  const line = lineView ? lineView.path : mLine
 
   // The state before any action, then after each one; stops at the first action that fails.
-  const { states, foldError } = useMemo(() => {
-    const states: State[] = []
-    const foldOf = (r: GameRecord, node?: number) =>
-      node === undefined ? solver.fold({ ...r, nodes: [] }) : solver.fold(r, node)
-    const stateAt = (node?: number) =>
-      owners ? bothPlayers(foldOf(owners[0], node), foldOf(owners[1], node)) : foldOf(shown, node)
-    try {
-      states.push(stateAt())
-      for (const node of line) states.push(stateAt(node))
-      return { states, foldError: null }
-    } catch (e) {
-      return { states, foldError: (e as Error).message }
-    }
-  }, [shown, owners, line, solver])
+  const mainFolds = useMemo(
+    () => foldLine(solver, shown, mLine, owners),
+    [shown, owners, mLine, solver],
+  )
+  const lineFolds = useMemo(
+    () => lineView && foldLine(solver, lineView.record, lineView.path, null),
+    [lineView, solver],
+  )
+  const { states, foldError } = lineFolds ?? mainFolds
+  const mStates = mainFolds.states
 
   // Notes sit on the start and the record's main line only.
   const mainLine = useMemo(() => new Set(lineThrough(record)), [record])
@@ -963,11 +982,28 @@ function Viewer({
   // Node 0 of a new game from your decklist (docs/replay-viewer.md, The node 0 board).
   const newGame = isNewGameFromYourDecklist(record)
   const start = newGame ? 'New game from your decklist' : 'Start of the game'
-  const steps = useMemo(() => buildSteps(db, shown, line, states), [db, shown, line, states])
+  // What the board, log and timeline show: the line's record while a line is open.
+  const dShown = lineView?.record ?? shown
+  const steps = useMemo(() => buildSteps(db, dShown, line, states), [db, dShown, line, states])
   const spans = useMemo(() => turnSpans(steps), [steps])
+  // The Study's own line, for the analysis at the goal's node.
+  const mSteps = useMemo(
+    () => (lineView ? buildSteps(db, shown, mLine, mStates) : steps),
+    [lineView, db, shown, mLine, mStates, steps],
+  )
+  const mSpans = useMemo(() => (lineView ? turnSpans(mSteps) : spans), [lineView, mSteps, spans])
 
   const last = states.length - 1
-  const at = Math.max(0, Math.min(pos, last))
+  const mAt = Math.max(0, Math.min(pos, mStates.length - 1))
+  const at = lineView ? Math.max(0, Math.min(linePos, last)) : mAt
+  const seek = (p: number) => (lineView ? setLinePos(p) : setPos(p))
+  const showLine = (l: LineShown) => {
+    setLineShown(l)
+    const path = lineThrough(l.record, l.record.nodes.length - 1)
+    setLinePos(path.length - l.count + l.at)
+    // On a phone the sheet closes to show the board.
+    setAnalysisSheet(false)
+  }
   const state = states[at] as State | undefined
   const abilityUsed = useMemo(
     () => new Set(state ? solver.abilitiesUsed(state) : []),
@@ -980,6 +1016,12 @@ function Viewer({
   const knowledge = useMemo(() => {
     if (!state) return null
     try {
+      if (lineView)
+        return solver.knowledge(
+          lineView.record,
+          at > 0 ? line[at - 1] : undefined,
+          lineView.record.viewpoint === 'all' ? 'both' : lineView.record.viewpoint,
+        )
       return solver.knowledge(
         record,
         at > 0 ? line[at - 1] : undefined,
@@ -991,15 +1033,16 @@ function Viewer({
       const side = (p: number) => ({ prizes: state.players[p].prizes.map((id) => ({ id })) })
       return { players: [side(0), side(1)] } satisfies Knowledge
     }
-  }, [record, line, at, view, state, solver])
+  }, [record, lineView, line, at, view, state, solver])
   // The bottom player: the record's viewpoint, or Player 1 for an all-seeing one.
-  const bottom = shown.viewpoint === 'all' ? 0 : shown.viewpoint
+  const bottom = dShown.viewpoint === 'all' ? 0 : dShown.viewpoint
   // In a new game from your decklist the passive opponent's cards are unknown: before any
   // are dealt, their area is only their name.
   const passive = newGame ? passiveOpponent(record) : null
   const onlyNamed = passive !== null && state && nothingDealt(state, passive) ? passive : null
 
   const goToNode = (node: number) => {
+    setLineShown(null)
     setTip(node)
     setPos(lineThrough(shown, node).indexOf(node) + 1)
   }
@@ -1007,16 +1050,16 @@ function Viewer({
   const spanIndex = spans.findIndex((s) => at >= s.from && at <= s.to)
   const prevTurn = () => {
     const s = spans[spanIndex]
-    setPos(at > s.from || spanIndex === 0 ? s.from : spans[spanIndex - 1].from)
+    seek(at > s.from || spanIndex === 0 ? s.from : spans[spanIndex - 1].from)
   }
-  const nextTurn = () => setPos(spans[spanIndex + 1]?.from ?? last)
+  const nextTurn = () => seek(spans[spanIndex + 1]?.from ?? last)
 
   // Analysis at the node shown (docs/replay-viewer.md, The Analysis tab): always the turn
   // player's knowledge; at "Ended your turn", from just before the turn ended.
-  const nodeShown: NoteAt = at > 0 ? line[at - 1] : null
+  const nodeShown: NoteAt = mAt > 0 ? mLine[mAt - 1] : null
   const endedTurn = nodeShown !== null && shown.nodes[nodeShown].action.type === 'endTurn'
-  const from = endedTurn ? at - 1 : at
-  const fromState = states[from] as State | undefined
+  const from = endedTurn ? mAt - 1 : mAt
+  const fromState = mStates[from] as State | undefined
   const mover =
     fromState?.phase === 'play' && fromState.firstPlayer !== null
       ? turnPlayer(fromState.turn, fromState.firstPlayer)
@@ -1031,7 +1074,7 @@ function Viewer({
   /** What a run of these rows needs, at the node shown. */
   const specOf = (goal: StudyGoal): RunSpec | null => {
     if (mover === null) return null
-    const node = from > 0 ? line[from - 1] : undefined
+    const node = from > 0 ? mLine[from - 1] : undefined
     let unnamedPrizes = 0
     try {
       const known = solver.knowledge(record, node, mover as 0 | 1)
@@ -1111,7 +1154,7 @@ function Viewer({
     .filter((g) => g.node !== nodeShown && (g.node === null || mainLine.has(g.node)))
     .map((goal) => ({
       goal,
-      label: `${steps.find((s) => s.node === goal.node)?.turnText ?? 'Start'}: ${storedWords(db, goal.rows, goal.groups)}`,
+      label: `${mSteps.find((s) => s.node === goal.node)?.turnText ?? 'Start'}: ${storedWords(db, goal.rows, goal.groups)}`,
     }))
   // Goal markers and log icons: the nodes with goals.
   const goalNodes = useMemo(
@@ -1119,6 +1162,7 @@ function Viewer({
     [allGoals, db],
   )
   const jumpToGoal = (node: NoteAt) => {
+    setLineShown(null)
     if (node === null) setPos(0)
     else goToNode(node)
   }
@@ -1133,8 +1177,8 @@ function Viewer({
   }
   // On a player's record, the other player's turns: a jump to your nearest turn.
   const ownTurns =
-    record.viewpoint === 'all' ? [] : spans.filter((s) => s.owner === record.viewpoint)
-  const distance = (s: TurnSpan) => (at < s.from ? s.from - at : at > s.to ? at - s.to : 0)
+    record.viewpoint === 'all' ? [] : mSpans.filter((s) => s.owner === record.viewpoint)
+  const distance = (s: TurnSpan) => (mAt < s.from ? s.from - mAt : mAt > s.to ? mAt - s.to : 0)
   const nearest = ownTurns.reduce<TurnSpan | null>(
     (best, s) => (best === null || distance(s) < distance(best) ? s : best),
     null,
@@ -1154,10 +1198,11 @@ function Viewer({
   const onKey = (e: KeyboardEvent | globalThis.KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
     const key = e.key
-    if (key === 'ArrowLeft') (e.shiftKey ? prevTurn : () => setPos(at - 1))()
-    else if (key === 'ArrowRight') (e.shiftKey ? nextTurn : () => setPos(at + 1))()
-    else if (key === 'Home') setPos(0)
-    else if (key === 'End') setPos(last)
+    if (key === 'ArrowLeft') (e.shiftKey ? prevTurn : () => seek(at - 1))()
+    else if (key === 'ArrowRight') (e.shiftKey ? nextTurn : () => seek(at + 1))()
+    else if (key === 'Home') seek(0)
+    else if (key === 'End') seek(last)
+    else if (key === 'Escape' && lineView) setLineShown(null)
     else return
     e.preventDefault()
   }
@@ -1174,7 +1219,7 @@ function Viewer({
   }, [onKeyRef])
 
   const side = useCallback((p: number): Side => (p === bottom ? 'a' : 'b'), [bottom])
-  const name = useCallback((p: number) => playerName(shown.viewpoint, p), [shown.viewpoint])
+  const name = useCallback((p: number) => playerName(dShown.viewpoint, p), [dShown.viewpoint])
   const show = useCallback((s: Shown) => setShownStack((st) => [...st, s]), [])
   const closeShown = useCallback(() => setShownStack([]), [])
 
@@ -1318,23 +1363,36 @@ function Viewer({
   const result =
     state.result && (state.result.winner === null ? 'Tie' : `${name(state.result.winner)} won`)
 
-  const noteBook = studyNotes && {
-    notes: studyNotes.notes,
-    mainLine,
-    onChange: studyNotes.onChange,
-  }
+  // Lines take no notes.
+  const noteBook = !lineView &&
+    studyNotes && {
+      notes: studyNotes.notes,
+      mainLine,
+      onChange: studyNotes.onChange,
+    }
+  const lineStart =
+    lineView && lineShown ? { pos: lineView.from + 1, label: lineShown.label } : undefined
   const log = (
     <Log
       steps={steps}
       at={at}
       start={start}
-      onJump={setPos}
+      onJump={seek}
       onBranch={goToNode}
-      noteBook={noteBook}
-      goalNodes={goalNodes}
+      noteBook={noteBook || undefined}
+      goalNodes={lineView ? undefined : goalNodes}
       onGoals={openGoals}
+      lineStart={lineStart}
     />
   )
+  const treeLines: TreeLines = {
+    solver,
+    open: (goal) => treeOpen.get(goal) ?? new Map(),
+    toggle: (goal, key, open) =>
+      setTreeOpen((m) => new Map(m).set(goal, new Map(m.get(goal)).set(key, open))),
+    shown: lineShown,
+    onShow: showLine,
+  }
   const analysis = (
     <Analysis
       key={String(nodeShown)}
@@ -1348,6 +1406,13 @@ function Viewer({
       onDelete={deleteGoal}
       onNote={noteGoal}
       onJump={jumpToGoal}
+      lines={treeLines}
+      scroll={{
+        top: () => analysisScroll.current,
+        onScroll: (top) => {
+          analysisScroll.current = top
+        },
+      }}
     />
   )
 
@@ -1359,6 +1424,16 @@ function Viewer({
         <p className="problem error">
           Stops at action {line[states.length - 1] + 1}: {foldError}
         </p>
+      )}
+      {lineShown && (
+        <div className="line-bar">
+          <span>
+            Line: <strong>{lineShown.label}</strong>
+          </span>
+          <button type="button" className="primary" onClick={() => setLineShown(null)}>
+            Back to the main line
+          </button>
+        </div>
       )}
       <div className={wide ? 'replay-body horizontal' : 'replay-body vertical'}>
         <div className="replay-stage">
@@ -1377,10 +1452,11 @@ function Viewer({
               spans={spans}
               at={at}
               label={positionText}
-              onSeek={setPos}
+              onSeek={seek}
               onKey={onKey}
-              notes={noteMarks}
-              goals={goalNodes}
+              notes={lineView ? undefined : noteMarks}
+              goals={lineView ? undefined : goalNodes}
+              lineStart={lineStart}
             />
             <div className="replay-buttons">
               <ScrubButton
@@ -1396,7 +1472,7 @@ function Viewer({
                 label="Previous action"
                 keys="←"
                 shortcut="ArrowLeft"
-                onClick={() => setPos(at - 1)}
+                onClick={() => seek(at - 1)}
                 disabled={at === 0}
               >
                 <Icon name="prev" />
@@ -1405,7 +1481,7 @@ function Viewer({
                 label="Next action"
                 keys="→"
                 shortcut="ArrowRight"
-                onClick={() => setPos(at + 1)}
+                onClick={() => seek(at + 1)}
                 disabled={at === last}
               >
                 <Icon name="next" />
@@ -1476,13 +1552,14 @@ function Viewer({
             at={at}
             start={start}
             onJump={(p) => {
-              setPos(p)
+              seek(p)
               setLogOpen(false)
             }}
             onBranch={goToNode}
-            noteBook={noteBook}
-            goalNodes={goalNodes}
+            noteBook={noteBook || undefined}
+            goalNodes={lineView ? undefined : goalNodes}
             onGoals={openGoals}
+            lineStart={lineStart}
           />
         </Dialog>
       )}
@@ -1501,6 +1578,29 @@ function Viewer({
       ))}
     </ViewerContext.Provider>
   )
+}
+
+/** The state before any action of `nodes` (a line of `record`), then after each; stops at
+ *  the first that fails. `both`: each player's projection, to show each side as its owner
+ *  knew it. */
+function foldLine(
+  solver: Solver,
+  record: GameRecord,
+  nodes: number[],
+  both: readonly [GameRecord, GameRecord] | null,
+): { states: State[]; foldError: string | null } {
+  const states: State[] = []
+  const foldOf = (r: GameRecord, node?: number) =>
+    node === undefined ? solver.fold({ ...r, nodes: [] }) : solver.fold(r, node)
+  const stateAt = (node?: number) =>
+    both ? bothPlayers(foldOf(both[0], node), foldOf(both[1], node)) : foldOf(record, node)
+  try {
+    states.push(stateAt())
+    for (const node of nodes) states.push(stateAt(node))
+    return { states, foldError: null }
+  } catch (e) {
+    return { states, foldError: (e as Error).message }
+  }
 }
 
 type Tab = 'log' | 'analysis'

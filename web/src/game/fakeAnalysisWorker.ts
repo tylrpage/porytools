@@ -2,6 +2,7 @@
 // `vi.stubGlobal('Worker', FakeWorker)`; it keeps the runs it's sent and the test answers them.
 import { act } from '@testing-library/react'
 import type { AnalysisMessage, AnalysisReply } from './analysis.ts'
+import type { GoalAnswer } from './types/GoalAnswer'
 import type { GoalOdds } from './types/GoalOdds'
 
 export class FakeWorker {
@@ -28,8 +29,8 @@ export const running = () =>
     w.terminated ? [] : w.posted.slice(w.answered).map((job) => ({ worker: w, job })),
   )
 
-/** Answers the oldest run still going. */
-export function answer(odds: GoalOdds) {
+/** Answers the oldest run still going: with a line tree, or just the number (no tree shows). */
+export function answer(odds: GoalOdds | GoalAnswer) {
   const [run] = running()
   if (!run) throw new Error('No run is going')
   run.worker.answered++
