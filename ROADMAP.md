@@ -441,7 +441,38 @@ listed.
   Goals are set on the main line only
 - ☐ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05
 - ☐ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08
-- ☐ [10 Search speed-ups I: copies collapsed, order pruning, transposition tables](docs/tickets/m6/10-search-speed-ups-1.md) · blocked by 05
+- ☑ [10 Search speed-ups I: copies collapsed, order pruning, transposition tables](docs/tickets/m6/10-search-speed-ups-1.md)
+  · blocked by 05. Done (2026-11-30): `odds_with(…, SpeedUps)` → `(GoalOdds, SearchStats)`,
+  `SpeedUps::NONE` the plain search kept as the reference (`docs/solver.md`, "The numbers").
+  Copies collapse by class (`solver/src/solver/key.rs`), order pruning by sleep sets
+  (benching, attaching, evolving different Pokémon), a transposition table at the player's
+  commands keyed by the table by print plus the history facts the rules read. Engine hot
+  path, same behaviour: actions shared (`Arc<Action>`) between a record's nodes and a state's
+  history, so cloning a session no longer copies every action (cloning was 80% of the time);
+  your own deck after your first deck search read off the state instead of folding the record
+  (300 µs a draw or search); `play_turns` without allocating. Tests: every oracle with the
+  speed-ups on (and each alone on the tiny deck); equal keys give equal legal commands over
+  seeded random lines through your turns of 6 real games and the tiny deck; plain and
+  speed-ups agree on real mid-turn nodes (`solver/tests/solver_speed_ups.rs`: 404 node and
+  goal pairs of two games in release within 20,000 positions, all 0 or 1 since few of these
+  decks' cards have effects yet; odds strictly between come from the oracles). New:
+  `odds_within(…, max_positions)` gives up with `SolveError::TooBig`
+  - Found, not fixed: before your first deck search, a search's `Prizes` chance on a Live
+    import with filled-in prizes panics in `effect.rs` (its pool is Not seen yet, which
+    counts the filled-in prizes; the deck it settles is from `unseen`, which doesn't). The
+    real-node tests start from your first deck search
+  - Timing beside 05's (release, one core, same machine, the mlucario-ceruledge import):
+
+    | Node | 05 | Plain now | Speed-ups |
+    |---|---|---|---|
+    | Turn 16 (Poké Pad) | 0.45 s, 8,546 positions (19k/s) | 0.12 s, 8,546 (70k/s) | 0.04 s, 890 positions, 554 looked up (22k/s) |
+    | Turn 8 (Fighting Gong), "Mega Lucario ex" | not finished in 3 min | not finished in 5.5 min | **3.8 s**, 100,635 positions, 73,236 looked up (26k/s) |
+    | Turn 4 (Ultra Ball, Meowth ex, Lillie's) | not finished in 25 min | — | not finished in 5 min |
+
+    A position with the speed-ups costs about 40 µs, mostly its key (the history queries
+    scan the whole history). Turn 4 is still out of reach: Lillie's Determination's 8-card
+    draw has hundreds of thousands of outcomes, each searched to the end of the turn; that is
+    ticket 11's (early exit, dominance), and maybe cards that act alike as one class
 - ☐ [11 Search speed-ups II: hints order the search, dominance pruning, early exit](docs/tickets/m6/11-search-speed-ups-2.md) · blocked by 10
 - ☐ [12 Goal part: In play / Active / Bench, Stadium in play, custom groups](docs/tickets/m6/12-goal-in-play.md) · blocked by 07
 - ☐ [13 Goal parts: Can attack, Energy attached](docs/tickets/m6/13-goal-can-attack-energy.md) · blocked by 06

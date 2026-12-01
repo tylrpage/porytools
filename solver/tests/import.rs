@@ -386,11 +386,11 @@ fn no_real_log_gives_a_player_more_than_4_of_a_name() {
         let mut state = game::fold(&record, None).unwrap();
         for (node, n) in record.nodes.iter().enumerate() {
             for c in 1..=n.action.changes.len() {
-                let mut part = n.action.clone();
+                let mut part = (*n.action).clone();
                 part.changes.truncate(c);
                 let mut s = state.clone();
                 // A part of an action can leave the table between steps: only its cards count.
-                let _ = game::fold::apply_action(&mut s, node, &part);
+                let _ = game::fold::apply_action(&mut s, node, &std::sync::Arc::new(part));
                 let mut now: BTreeMap<(u8, String), usize> = BTreeMap::new();
                 for info in s.cards.values() {
                     if let Some(print) = &info.card {

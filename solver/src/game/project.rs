@@ -4,6 +4,7 @@
 //! zone, or their hand), a `reveal` is added so the projected record still folds.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use super::action::{Action, Change, ChangeKind, NewCard, Note, Seen, Zone};
 use super::fold::{apply_change, begin_action, face_down_now, finish_action};
@@ -50,7 +51,7 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
             None => start.clone(),
             Some(p) => after[p].clone(),
         };
-        out.nodes[i].action = project_action(&mut progress, i, &node.action, viewer)?;
+        out.nodes[i].action = Arc::new(project_action(&mut progress, i, &node.action, viewer)?);
         after.push(progress);
     }
     Ok(out)
@@ -59,7 +60,7 @@ pub fn project(record: &Record, viewer: Player) -> Result<Record, RecordError> {
 fn project_action(
     progress: &mut Progress,
     node: usize,
-    action: &Action,
+    action: &Arc<Action>,
     viewer: Player,
 ) -> Result<Action, RecordError> {
     let mut changes = Vec::new();

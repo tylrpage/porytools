@@ -550,14 +550,16 @@ fn with_conditions<'c>(cards: &'c Cards, s: &Session, pokemon: Id) -> Session<'c
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
     for add in [ConditionKind::Poisoned, ConditionKind::Confused] {
-        record.nodes[last].action.changes.push(Change {
-            kind: ChangeKind::Condition {
-                pokemon,
-                add: Some(add),
-                remove: None,
-            },
-            note: Note::default(),
-        });
+        std::sync::Arc::make_mut(&mut record.nodes[last].action)
+            .changes
+            .push(Change {
+                kind: ChangeKind::Condition {
+                    pokemon,
+                    add: Some(add),
+                    remove: None,
+                },
+                note: Note::default(),
+            });
     }
     let s = Session::at(cards, record, Some(last), Some(1), 1).unwrap();
     let conditions = &s.state().players[0].active.as_ref().unwrap().conditions;

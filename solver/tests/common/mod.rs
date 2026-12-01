@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub mod engine;
+pub mod solver;
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::import::{Answer, ImportResult, Question};

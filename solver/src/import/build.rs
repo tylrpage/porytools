@@ -7,6 +7,7 @@
 //! have) ends the pass with a contradiction, and the search (`mod.rs`) tries another.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -567,10 +568,10 @@ impl<'a> Builder<'a> {
     }
 
     fn end(&mut self) -> R<()> {
-        let action = self.cur.take().expect("an action is open");
+        let action = Arc::new(self.cur.take().expect("an action is open"));
         finish_action(&mut self.state, self.actions.len(), &action)
             .map_err(|e| Failure::Contradiction(e.message))?;
-        self.actions.push(action);
+        self.actions.push(Arc::unwrap_or_clone(action));
         self.effect = None;
         self.user = None;
         self.devolved.clear();

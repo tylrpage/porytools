@@ -4,20 +4,26 @@
 //! each chance step the average over its outcomes (a draw as one outcome per set of prints).
 //! Exact, not sampled.
 //!
-//! So far: In hand goals by the end of this turn (M6 05).
+//! So far: In hand goals by the end of this turn (M6 05), with the speed-ups of M6 10:
+//! copies collapsed, order pruning and a transposition table (`SpeedUps`).
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::card_data::Cards;
 use crate::engine::{Command, EngineError, Pause, Pick, Session};
+use crate::game::queries::bench_limit;
 use crate::game::state::Phase;
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
+mod key;
 #[cfg(test)]
 mod tests;
+
+use key::{Key, Keys};
 
 /// Cards counted together: every print of these names, and these prints.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
@@ -80,6 +86,8 @@ pub enum SolveError {
     OpponentsChoice,
     /// The engine stopped on a line (a card effect it can't run yet, the step limit).
     Engine(EngineError),
+    /// The search would visit more positions than it was allowed.
+    TooBig,
 }
 
 impl std::fmt::Display for SolveError {
@@ -90,8 +98,51 @@ impl std::fmt::Display for SolveError {
             SolveError::NotYourTurn => write!(f, "the node is in the other player's turn"),
             SolveError::OpponentsChoice => write!(f, "the opponent has a choice during the turn"),
             SolveError::Engine(e) => write!(f, "the engine stopped: {e:?}"),
+            SolveError::TooBig => write!(f, "the search is bigger than allowed"),
         }
     }
+}
+
+/// Ways the search skips work without changing an answer (`docs/solver.md`, "Search").
+/// `NONE` is the plain search, the reference the others are checked against.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpeedUps {
+    /// Copies collapse: commands and picks that differ only by which copy of a card (the
+    /// same print in the same place) are tried once.
+    pub copies_collapse: bool,
+    /// Order pruning: commands that don't affect each other (benching Basics, attaching,
+    /// evolving different Pokémon) are tried in one order only.
+    pub order_pruning: bool,
+    /// A position reached again by another line (a transposition) is looked up, not searched.
+    pub transpositions: bool,
+}
+
+impl SpeedUps {
+    pub const NONE: SpeedUps = SpeedUps {
+        copies_collapse: false,
+        order_pruning: false,
+        transpositions: false,
+    };
+    pub const ALL: SpeedUps = SpeedUps {
+        copies_collapse: true,
+        order_pruning: true,
+        transpositions: true,
+    };
+}
+
+impl Default for SpeedUps {
+    fn default() -> SpeedUps {
+        SpeedUps::ALL
+    }
+}
+
+/// What a search did, for timings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SearchStats {
+    /// Positions searched (each command, choice or chance step visited, lookups included).
+    pub positions: u64,
+    /// Positions answered from the transposition table.
+    pub lookups: u64,
 }
 
 /// The odds of reaching `goal` from `node` of `record` (`None`: its start) by `horizon`,
@@ -103,17 +154,31 @@ pub fn odds(
     goal: &Goal,
     horizon: Horizon,
 ) -> Result<GoalOdds, SolveError> {
-    odds_counted(cards, record, node, goal, horizon).map(|(answer, _)| answer)
+    odds_with(cards, record, node, goal, horizon, SpeedUps::ALL).map(|(answer, _)| answer)
 }
 
-/// As `odds`, with how many positions the search visited (for timings).
-pub fn odds_counted(
+/// As `odds`, with the speed-ups chosen, and what the search did.
+pub fn odds_with(
     cards: &Cards,
     record: &Record,
     node: Option<usize>,
     goal: &Goal,
     horizon: Horizon,
-) -> Result<(GoalOdds, u64), SolveError> {
+    speed_ups: SpeedUps,
+) -> Result<(GoalOdds, SearchStats), SolveError> {
+    odds_within(cards, record, node, goal, horizon, speed_ups, u64::MAX)
+}
+
+/// As `odds_with`, giving up (`TooBig`) past `max_positions` positions.
+pub fn odds_within(
+    cards: &Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+    horizon: Horizon,
+    speed_ups: SpeedUps,
+    max_positions: u64,
+) -> Result<(GoalOdds, SearchStats), SolveError> {
     let Horizon::ThisTurn = horizon;
     let seed = seed(record, node, goal);
     let open = |record: Record| Session::at(cards, record, node, None, seed).map_err(SolveError::Record);
@@ -136,13 +201,22 @@ pub fn odds_counted(
         goal,
         player,
         turn: s.state().turn,
+        speed_ups,
+        max_positions,
+        keys: Keys::new(cards),
+        table: RefCell::new(HashMap::new()),
         positions: Cell::new(0),
+        lookups: Cell::new(0),
     };
     if search.holds(s.state()) {
-        return Ok((GoalOdds::AlreadyTrue, 0));
+        return Ok((GoalOdds::AlreadyTrue, SearchStats::default()));
     }
-    let odds = search.value(&s)?;
-    Ok((GoalOdds::Odds { odds }, search.positions.get()))
+    let odds = search.value(&s, &[])?;
+    let stats = SearchStats {
+        positions: search.positions.get(),
+        lookups: search.lookups.get(),
+    };
+    Ok((GoalOdds::Odds { odds }, stats))
 }
 
 struct Search<'a> {
@@ -150,7 +224,14 @@ struct Search<'a> {
     goal: &'a Goal,
     player: Player,
     turn: u32,
+    speed_ups: SpeedUps,
+    max_positions: u64,
+    keys: Keys<'a>,
+    /// The transposition table: the odds from each position of the player's commands
+    /// searched with nothing pruned by order.
+    table: RefCell<HashMap<Key, f64>>,
     positions: Cell<u64>,
+    lookups: Cell<u64>,
 }
 
 impl Search<'_> {
@@ -185,40 +266,62 @@ impl Search<'_> {
         if self.holds(s.state()) { 1.0 } else { 0.0 }
     }
 
-    /// The odds from this point of the turn, playing the best line.
-    fn value(&self, s: &Session) -> Result<f64, SolveError> {
+    /// The odds from this point of the turn, playing the best line. `asleep`: commands that
+    /// order pruning skips here, since a line already tried plays them in another order.
+    fn value(&self, s: &Session, asleep: &[Command]) -> Result<f64, SolveError> {
         self.positions.set(self.positions.get() + 1);
+        if self.positions.get() > self.max_positions {
+            return Err(SolveError::TooBig);
+        }
         if s.state().turn != self.turn {
             // The turn ended on the way (an effect that ends it).
             return Ok(self.checked(s));
         }
         match s.pause() {
             Pause::Commands(player) if *player == self.player => {
-                // Attacking or ending the turn is where the goal is checked.
-                let mut best = self.checked(s);
-                for (command, verdict) in s.legal_commands() {
-                    if best == 1.0 {
-                        break;
+                let key = if self.speed_ups.transpositions {
+                    let key = self.keys.position(s, self.player);
+                    if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
+                        // Stored from a search with nothing pruned by order: its odds are at
+                        // least what a pruned search would give here, and never more than this
+                        // position's, so the answer stays exact.
+                        self.lookups.set(self.lookups.get() + 1);
+                        return Ok(odds);
                     }
-                    if verdict.is_err() || matches!(command, Command::EndTurn | Command::Attack { .. }) {
-                        continue;
-                    }
-                    let mut next = s.clone();
-                    next.submit(command).expect("a legal command runs");
-                    best = best.max(self.value(&next)?);
+                    key
+                } else {
+                    None
+                };
+                let best = self.best_command(s, asleep)?;
+                if let Some(key) = key
+                    && asleep.is_empty()
+                {
+                    self.table.borrow_mut().insert(key, best);
                 }
                 Ok(best)
             }
             Pause::Commands(_) | Pause::Ended => Ok(self.checked(s)),
             Pause::Choice(choice) if choice.player == self.player => {
                 let mut best: f64 = 0.0;
-                for picks in pick_sets(&choice.options, choice.min, choice.max) {
+                let picks = if self.speed_ups.copies_collapse {
+                    let state = s.state();
+                    let table = self.keys.table(state);
+                    let classes: Vec<Key> = choice
+                        .options
+                        .iter()
+                        .map(|pick| self.keys.pick(state, &table, pick))
+                        .collect();
+                    pick_sets_by_class(&choice.options, &classes, choice.min, choice.max)
+                } else {
+                    pick_sets(&choice.options, choice.min, choice.max)
+                };
+                for picks in picks {
                     if best == 1.0 {
                         break;
                     }
                     let mut next = s.clone();
                     next.answer(&picks).expect("an allowed answer");
-                    best = best.max(self.value(&next)?);
+                    best = best.max(self.value(&next, &[])?);
                 }
                 Ok(best)
             }
@@ -228,12 +331,94 @@ impl Search<'_> {
                 for (outcome, p) in chance.outcomes() {
                     let mut next = s.clone();
                     next.call(outcome).expect("a possible outcome");
-                    sum += p * self.value(&next)?;
+                    sum += p * self.value(&next, &[])?;
                 }
                 Ok(sum)
             }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
         }
+    }
+
+    /// The best of checking the goal now (attacking or ending the turn is where it's
+    /// checked) and every other legal command.
+    fn best_command(&self, s: &Session, asleep: &[Command]) -> Result<f64, SolveError> {
+        let mut best = self.checked(s);
+        if best == 1.0 {
+            return Ok(best);
+        }
+        let state = s.state();
+        let table = self.speed_ups.copies_collapse.then(|| self.keys.table(state));
+        let class = |command: &Command| match &table {
+            Some(table) => self.keys.command(state, table, command),
+            None => self.keys.command_exactly(command),
+        };
+        // Classes tried here, or asleep: a command of one of them leads where another line
+        // already went.
+        let mut tried: HashSet<Key> = asleep.iter().map(class).collect();
+        // Commands tried here that were one action leaving the player at their next command:
+        // the ones order pruning may put to sleep.
+        let mut plain: Vec<Command> = Vec::new();
+        for (command, verdict) in s.legal_commands() {
+            if verdict.is_err() || matches!(command, Command::EndTurn | Command::Attack { .. }) {
+                continue;
+            }
+            if !tried.insert(class(&command)) {
+                continue;
+            }
+            let mut next = s.clone();
+            next.submit(command.clone()).expect("a legal command runs");
+            let one_action = next.record().nodes.len() == s.record().nodes.len() + 1
+                && matches!(next.pause(), Pause::Commands(p) if *p == self.player);
+            let sleeping: Vec<Command> = if self.speed_ups.order_pruning && one_action {
+                asleep
+                    .iter()
+                    .chain(&plain)
+                    .filter(|other| independent(s, other, &command))
+                    .cloned()
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            best = best.max(self.value(&next, &sleeping)?);
+            if best == 1.0 {
+                break;
+            }
+            if one_action {
+                plain.push(command);
+            }
+        }
+        Ok(best)
+    }
+}
+
+/// Whether two legal commands, each one action that leaves the player at their next command,
+/// don't affect each other: either can follow the other, and both orders reach the same
+/// position. Benching Basics while the Bench has room for both, attaching Energy, and evolving
+/// different Pokémon. Anything else (Items, Supporters, Abilities, retreating) is treated as
+/// affecting everything.
+fn independent(s: &Session, a: &Command, b: &Command) -> bool {
+    use Command::*;
+    let cards = |c: &Command| match *c {
+        PlayBasic { card } => vec![card],
+        AttachEnergy { card, onto } | Evolve { card, onto } => vec![card, onto],
+        _ => Vec::new(),
+    };
+    if cards(a).iter().any(|id| cards(b).contains(id)) {
+        return false;
+    }
+    let state = s.state();
+    let Some(player) = state.turn_player() else {
+        return false;
+    };
+    let room = bench_limit(state, player).saturating_sub(state.players[player as usize].bench.len());
+    match (a, b) {
+        (PlayBasic { .. }, PlayBasic { .. }) => room >= 2,
+        (PlayBasic { .. }, AttachEnergy { .. } | Evolve { .. })
+        | (AttachEnergy { .. } | Evolve { .. }, PlayBasic { .. })
+        | (AttachEnergy { .. }, Evolve { .. })
+        | (Evolve { .. }, AttachEnergy { .. })
+        | (Evolve { .. }, Evolve { .. }) => true,
+        _ => false,
     }
 }
 
@@ -263,6 +448,35 @@ fn pick_sets(options: &[Pick], min: u32, max: u32) -> Vec<Vec<Pick>> {
     }
     let mut out = Vec::new();
     go(&distinct, &mut Vec::new(), min, max, &mut out);
+    out
+}
+
+/// As `pick_sets`, with picks of the same class (copies of a card) as one option: each set
+/// takes the first copies of a class.
+fn pick_sets_by_class(options: &[Pick], classes: &[Key], min: u32, max: u32) -> Vec<Vec<Pick>> {
+    let mut groups: Vec<(&Key, Vec<&Pick>)> = Vec::new();
+    for (pick, class) in options.iter().zip(classes) {
+        match groups.iter_mut().find(|(c, _)| *c == class) {
+            Some((_, picks)) => picks.push(pick),
+            None => groups.push((class, vec![pick])),
+        }
+    }
+    fn go(rest: &[(&Key, Vec<&Pick>)], chosen: &mut Vec<Pick>, min: u32, max: u32, out: &mut Vec<Vec<Pick>>) {
+        let Some(((_, picks), rest)) = rest.split_first() else {
+            if chosen.len() as u32 >= min {
+                out.push(chosen.clone());
+            }
+            return;
+        };
+        let room = (max - chosen.len() as u32) as usize;
+        for k in 0..=picks.len().min(room) {
+            chosen.extend(picks[..k].iter().map(|p| (*p).clone()));
+            go(rest, chosen, min, max, out);
+            chosen.truncate(chosen.len() - k);
+        }
+    }
+    let mut out = Vec::new();
+    go(&groups, &mut Vec::new(), min, max, &mut out);
     out
 }
 

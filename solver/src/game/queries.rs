@@ -231,7 +231,8 @@ fn pokemon_of(state: &State, card: Id) -> Option<&Pokemon> {
 /// When the Pokémon that `card` is part of came into play, and last evolved since then:
 /// global turns, from the changes that moved its cards. Its bottom card coming into play from
 /// anywhere outside play starts it; moving within play (a switch, a retreat) doesn't.
-fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
+/// `entered_play_turn` and `last_evolved_turn` in one pass.
+pub fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
     let pk = pokemon_of(state, card)?;
     let bottom = pk.stack[0];
     let ours = |id: &Id| pk.stack.contains(id);
@@ -240,19 +241,24 @@ fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
     let mut evolved = None;
     for step in &state.history {
         for change in &step.action.changes {
-            let (cards, zone) = match &change.kind {
-                ChangeKind::Move { cards, to } => (cards.clone(), Some(to.zone)),
-                ChangeKind::FromDeck { cards, to, .. } => {
-                    (cards.iter().map(|c| c.id).collect(), Some(to.zone))
+            // Whether the change moves any card of the Pokémon, and its bottom card.
+            let (any, has_bottom, zone) = match &change.kind {
+                ChangeKind::Move { cards, to } => {
+                    (cards.iter().any(ours), cards.contains(&bottom), Some(to.zone))
                 }
-                ChangeKind::ToDeck { cards, .. } => (cards.clone(), None),
+                ChangeKind::FromDeck { cards, to, .. } => (
+                    cards.iter().any(|c| ours(&c.id)),
+                    cards.iter().any(|c| c.id == bottom),
+                    Some(to.zone),
+                ),
+                ChangeKind::ToDeck { cards, .. } => (cards.iter().any(ours), cards.contains(&bottom), None),
                 _ => continue,
             };
             match zone {
-                Some(Zone::Stack { on }) if ours(&on) && cards.iter().any(ours) => {
+                Some(Zone::Stack { on }) if ours(&on) && any => {
                     evolved = Some(step.turn);
                 }
-                _ if !cards.contains(&bottom) => {}
+                _ if !has_bottom => {}
                 Some(Zone::Active | Zone::Bench) => {
                     if !in_play {
                         in_play = true;

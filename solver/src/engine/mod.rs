@@ -19,12 +19,14 @@ mod turn;
 mod unknown_deck;
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use crate::card_data::{Card, Cards};
 use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
-use crate::game::knowledge::OwnDeck;
+use crate::game::knowledge::{OwnDeck, after_deck_search};
+use crate::game::queries::has_seen_deck;
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
 };
@@ -1102,6 +1104,14 @@ impl<'c> Session<'c> {
         if self.record.viewpoint != Viewer::Player(player) {
             return Ok(None);
         }
+        // Once they've looked at their deck, it's all on the table: no need to fold the record.
+        if has_seen_deck(&self.state, player, self.state.turn) {
+            return Ok(self.record.start.players[player as usize]
+                .deck
+                .contents
+                .as_ref()
+                .map(|decklist| after_deck_search(decklist, &self.state, &self.state, player)));
+        }
         let mut record = self.record.clone();
         let node = match &self.building {
             Some(Building { action }) => {
@@ -1110,7 +1120,7 @@ impl<'c> Session<'c> {
                     parent: self.parent_for(index),
                     label: None,
                     called: false,
-                    action: action.clone(),
+                    action: Arc::new(action.clone()),
                 });
                 Some(index)
             }
@@ -1204,6 +1214,7 @@ impl<'c> Session<'c> {
 
     fn finish(&mut self) -> Result<(), EngineError> {
         let Building { action } = self.building.take().expect("an action to finish");
+        let action = Arc::new(action);
         let index = self.node_index();
         finish_action(&mut self.state, index, &action).map_err(record_error)?;
         // The default parent is the previous node (or the start, for the first node).

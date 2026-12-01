@@ -9,7 +9,9 @@ use crate::cards::testing::*;
 use crate::game::record::Contents;
 use crate::game::{Record, project};
 
-use super::{CardGroup, Goal, GoalOdds, Horizon, odds};
+use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
+
+mod keys;
 
 const RIOLU: &str = "MEG-76"; // Basic
 const MAKUHITA: &str = "MEG-72"; // Basic
@@ -40,8 +42,20 @@ fn number(answer: GoalOdds) -> f64 {
     }
 }
 
+fn solved(record: &Record, node: Option<usize>, goal: &Goal, speed_ups: SpeedUps) -> f64 {
+    let (answer, _) = odds_with(cards(), record, node, goal, Horizon::ThisTurn, speed_ups).unwrap();
+    number(answer)
+}
+
+/// The odds from the plain search, after checking that the speed-ups give the same.
 fn odds_at(record: &Record, node: Option<usize>, goal: &Goal) -> f64 {
-    number(odds(cards(), record, node, goal, Horizon::ThisTurn).unwrap())
+    let plain = solved(record, node, goal, SpeedUps::NONE);
+    let fast = solved(record, node, goal, SpeedUps::ALL);
+    assert!(
+        close(fast, plain),
+        "{goal:?}: {fast} with the speed-ups vs {plain}"
+    );
+    plain
 }
 
 fn close(a: f64, b: f64) -> bool {
@@ -312,6 +326,37 @@ fn after_the_draw_on_a_tiny_deck_the_odds_match_brute_force() {
         let brute = Brute { goal: &*check }.best(&hand, 0, false, &belief);
         let solved = odds_at(record, record.main_line_end(), &goal);
         assert!(close(solved, brute), "{goal:?}: {solved} vs {brute}");
+    }
+}
+
+#[test]
+fn each_speed_up_alone_gives_the_plain_searchs_odds() {
+    let s = your_turn_1(tiny_deck(), &TINY_HAND, 0, &PRIZES_A, FIGHTING);
+    let record = s.record();
+    let none = SpeedUps::NONE;
+    let alone = [
+        SpeedUps {
+            copies_collapse: true,
+            ..none
+        },
+        SpeedUps {
+            order_pruning: true,
+            ..none
+        },
+        SpeedUps {
+            transpositions: true,
+            ..none
+        },
+    ];
+    for (goal, _) in tiny_goals() {
+        let plain = solved(record, record.main_line_end(), &goal, none);
+        for speed_ups in alone {
+            let fast = solved(record, record.main_line_end(), &goal, speed_ups);
+            assert!(
+                close(fast, plain),
+                "{goal:?} with {speed_ups:?}: {fast} vs {plain}"
+            );
+        }
     }
 }
 

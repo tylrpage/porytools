@@ -59,58 +59,13 @@ pub(super) fn own_deck(
         _ => record,
     };
     let (seen, known) = walk(seen_record, node, player)?;
+    if has_seen_deck(&seen, player, seen.turn) {
+        return Ok(Some(after_deck_search(decklist, &seen, truth, player)));
+    }
     let me = &seen.players[player as usize];
-
-    // The deck pool and prizes together: the decklist less every other card of theirs they
-    // know (a Live import knows the filled-in prizes; they don't count as known here).
-    let mut unseen: BTreeMap<&str, u32> = BTreeMap::new();
-    for (print, n) in decklist {
-        *unseen.entry(print).or_default() += n;
-    }
-    for (id, info) in &seen.cards {
-        if info.owner != player || me.prizes.contains(id) {
-            continue;
-        }
-        if let Some(n) = info.card.as_deref().and_then(|p| unseen.get_mut(p)) {
-            *n = n.saturating_sub(1);
-        }
-    }
-    let in_order = |counts: &BTreeMap<&str, u32>| -> Contents {
-        let mut out: Contents = Vec::new();
-        for (print, _) in decklist {
-            if out.iter().any(|(p, _)| p == print) {
-                continue;
-            }
-            match counts.get(print.as_str()) {
-                Some(&n) if n > 0 => out.push((print.clone(), n)),
-                _ => {}
-            }
-        }
-        out
-    };
-
-    // From their first deck search they knew their prizes, as far as the record knows them:
-    // those leave the pool-or-prizes cards. Prizes the record doesn't know (a Live import with
-    // prizes left unknown) stay among them: seen, but the record can't say which they are.
-    let mut unknown_prizes = me.prizes.len() as u32;
-    let searched = has_seen_deck(&seen, player, seen.turn);
-    if searched {
-        for &id in &me.prizes {
-            if let Some(n) = truth.print_of(id).and_then(|p| unseen.get_mut(p)) {
-                *n = n.saturating_sub(1);
-                unknown_prizes -= 1;
-            }
-        }
-    }
-    if searched {
-        // The pool is known. Prizes the record doesn't name stay in it: the player saw them,
-        // and the record can't say which they are.
-        return Ok(Some(OwnDeck {
-            known_in_deck: in_order(&unseen),
-            unnamed_prizes: unknown_prizes,
-            ..OwnDeck::default()
-        }));
-    }
+    let unseen = pool_and_prizes(decklist, &seen, player);
+    let in_order = |counts: &BTreeMap<&str, u32>| in_decklist_order(decklist, counts);
+    let unknown_prizes = me.prizes.len() as u32;
     if unknown_prizes == 0 {
         // No prizes set yet: the pool is known.
         return Ok(Some(OwnDeck {
@@ -132,6 +87,60 @@ pub(super) fn own_deck(
         split_deck: me.deck.count.saturating_sub(known_count),
         split_prizes: unknown_prizes,
     }))
+}
+
+/// The deck pool and prizes together: the decklist less every other card of theirs they know
+/// (a Live import knows the filled-in prizes; they don't count as known here).
+fn pool_and_prizes<'d>(decklist: &'d Contents, seen: &State, player: Player) -> BTreeMap<&'d str, u32> {
+    let me = &seen.players[player as usize];
+    let mut unseen: BTreeMap<&str, u32> = BTreeMap::new();
+    for (print, n) in decklist {
+        *unseen.entry(print).or_default() += n;
+    }
+    for (id, info) in &seen.cards {
+        if info.owner != player || me.prizes.contains(id) {
+            continue;
+        }
+        if let Some(n) = info.card.as_deref().and_then(|p| unseen.get_mut(p)) {
+            *n = n.saturating_sub(1);
+        }
+    }
+    unseen
+}
+
+fn in_decklist_order(decklist: &Contents, counts: &BTreeMap<&str, u32>) -> Contents {
+    let mut out: Contents = Vec::new();
+    for (print, _) in decklist {
+        if out.iter().any(|(p, _)| p == print) {
+            continue;
+        }
+        match counts.get(print.as_str()) {
+            Some(&n) if n > 0 => out.push((print.clone(), n)),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The player's own deck once they've looked at it (`seen`: the state as they saw it, `truth`:
+/// as the record holds it). They knew their prizes, as far as the record knows them: those
+/// leave the pool-or-prizes cards, and the pool is known. Prizes the record doesn't name (a
+/// Live import with prizes left unknown) stay in it: the player saw them, and the record
+/// can't say which they are. Only the state is read, so the engine can ask without a fold.
+pub(crate) fn after_deck_search(decklist: &Contents, seen: &State, truth: &State, player: Player) -> OwnDeck {
+    let mut unseen = pool_and_prizes(decklist, seen, player);
+    let mut unknown_prizes = 0;
+    for &id in &seen.players[player as usize].prizes {
+        match truth.print_of(id).and_then(|p| unseen.get_mut(p)) {
+            Some(n) => *n = n.saturating_sub(1),
+            None => unknown_prizes += 1,
+        }
+    }
+    OwnDeck {
+        known_in_deck: in_decklist_order(decklist, &unseen),
+        unnamed_prizes: unknown_prizes,
+        ..OwnDeck::default()
+    }
 }
 
 /// Folds the player's view of the record to `node`, counting per print the cards they saw

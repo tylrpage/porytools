@@ -414,11 +414,11 @@ fn with_knock_out_after<'c>(cards: &'c Cards, record: &Record, last: usize, poke
         parent: None,
         label: None,
         called: false,
-        action: game::Action {
+        action: std::sync::Arc::new(game::Action {
             kind: ActionKind::KnockOut { pokemon },
             changes: vec![],
             note: Default::default(),
-        },
+        }),
     });
     Session::at(cards, record, Some(last + 1), Some(1), 1).unwrap()
 }
@@ -457,11 +457,11 @@ fn actions_recorded_after_a_checkup_still_start_the_next_turn() {
         parent: None,
         label: None,
         called: false,
-        action: game::Action {
+        action: std::sync::Arc::new(game::Action {
             kind: ActionKind::Checkup,
             changes: vec![],
             note: Default::default(),
-        },
+        }),
     });
     let s = with_knock_out_after(&cards, &record, checkup + 1, placeholder);
     assert_eq!(
@@ -481,13 +481,15 @@ fn the_draw_for_turn_takes_a_known_top_card_with_no_chance() {
     let card = in_hand(&s, ULTRA_BALL)[0];
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
-    record.nodes[last].action.changes.push(game::Change {
-        kind: ChangeKind::ToDeck {
-            cards: vec![card],
-            pos: game::action::DeckPos::Top,
-        },
-        note: Default::default(),
-    });
+    std::sync::Arc::make_mut(&mut record.nodes[last].action)
+        .changes
+        .push(game::Change {
+            kind: ChangeKind::ToDeck {
+                cards: vec![card],
+                pos: game::action::DeckPos::Top,
+            },
+            note: Default::default(),
+        });
     let mut s = Session::at(&cards, record, Some(last), Some(1), 1).unwrap();
     s.submit(Command::EndTurn).unwrap();
     assert_eq!(s.pause(), &Pause::Commands(0));

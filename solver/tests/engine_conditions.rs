@@ -313,14 +313,16 @@ fn with_conditions_on<'c>(
     let last = record.nodes.len() - 1;
     for &(player, add) in conditions {
         let pokemon = active(s, player);
-        record.nodes[last].action.changes.push(Change {
-            kind: ChangeKind::Condition {
-                pokemon,
-                add: Some(add),
-                remove: None,
-            },
-            note: Note::default(),
-        });
+        std::sync::Arc::make_mut(&mut record.nodes[last].action)
+            .changes
+            .push(Change {
+                kind: ChangeKind::Condition {
+                    pokemon,
+                    add: Some(add),
+                    remove: None,
+                },
+                note: Note::default(),
+            });
     }
     Session::at(cards, record, Some(last), None, 1).unwrap()
 }

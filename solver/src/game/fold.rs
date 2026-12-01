@@ -4,6 +4,8 @@
 //! (every instance in exactly one place, no reused IDs, no negative counts, public cards
 //! known), never legality.
 
+use std::sync::Arc;
+
 use super::action::{Action, ActionKind, Change, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
 use super::record::{Id, Player, Print, Record, RecordError};
 use super::state::{CardInfo, Conditions, Deck, GameResult, Phase, PlayerState, Pokemon, State, Step};
@@ -61,7 +63,7 @@ pub fn check(record: &Record) -> Vec<RecordError> {
 /// `&mut State` is a *mutable* borrow: this function may change the state in place, and
 /// while it holds the borrow nothing else can read or write it. That rule (one writer or
 /// many readers) is how Rust prevents data races and "changed while iterating" bugs.
-pub fn apply_action(state: &mut State, node: usize, action: &Action) -> Result<(), RecordError> {
+pub fn apply_action(state: &mut State, node: usize, action: &Arc<Action>) -> Result<(), RecordError> {
     begin_action(state, node, action)?;
     let face_down = face_down_now(state);
     for (c, change) in action.changes.iter().enumerate() {
@@ -108,7 +110,7 @@ pub(crate) fn begin_action(state: &mut State, node: usize, action: &Action) -> R
 
 /// The bookkeeping after an action's changes: flip the starting Pokémon on `revealStart`,
 /// record the action in the history, check consistency.
-pub(crate) fn finish_action(state: &mut State, node: usize, action: &Action) -> Result<(), RecordError> {
+pub(crate) fn finish_action(state: &mut State, node: usize, action: &Arc<Action>) -> Result<(), RecordError> {
     if matches!(action.kind, ActionKind::RevealStart) {
         for p in &mut state.players {
             for pokemon in p.active.iter_mut().chain(p.bench.iter_mut()) {
@@ -119,7 +121,7 @@ pub(crate) fn finish_action(state: &mut State, node: usize, action: &Action) -> 
     state.history.push(Step {
         node,
         turn: state.turn,
-        action: action.clone(),
+        action: Arc::clone(action),
     });
     check_consistency(state).map_err(|message| RecordError {
         node: Some(node),

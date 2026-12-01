@@ -220,11 +220,11 @@ mod tests {
             parent: None,
             label: None,
             called: false,
-            action: Action {
+            action: std::sync::Arc::new(Action {
                 kind: ActionKind::PlayBasic { player: 0, card: a },
                 changes: vec![to_bench(a), to_bench(b)],
                 note: Note::default(),
-            },
+            }),
         });
         let last = record.nodes.len() - 1;
         let s = Session::at(cards(), record, Some(last), s.passive(), 1).unwrap();

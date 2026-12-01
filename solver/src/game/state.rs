@@ -2,6 +2,7 @@
 //! "State"). Everything else is a query over the two (`queries.rs`).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -57,7 +58,7 @@ pub struct GameResult {
 pub struct Step {
     pub node: usize,
     pub turn: u32,
-    pub action: Action,
+    pub action: Arc<Action>,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Default)]

@@ -122,7 +122,7 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
         parent: None,
         label: None,
         called: false,
-        action: Action {
+        action: std::sync::Arc::new(Action {
             kind: ActionKind::TakePrizes { player: 0, count: 1 },
             changes: vec![Change {
                 kind: ChangeKind::Move {
@@ -135,7 +135,7 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
                 note: Note::default(),
             }],
             note: Note::default(),
-        },
+        }),
     });
     let last = record.nodes.len() - 1;
     let s = Session::at(cards(), record, Some(last), s.passive(), 1).unwrap();
@@ -151,11 +151,11 @@ pub fn with_action(s: &Session, kind: ActionKind) -> Session<'static> {
         parent: None,
         label: None,
         called: false,
-        action: Action {
+        action: std::sync::Arc::new(Action {
             kind,
             changes: Vec::new(),
             note: Note::default(),
-        },
+        }),
     });
     let last = record.nodes.len() - 1;
     Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
@@ -173,7 +173,7 @@ pub fn as_you_saw_it(s: &Session, filled: usize) -> Session<'static> {
         .expect("prizes set");
     let (ChangeKind::FromDeck { cards: dealt, .. }, ChangeKind::FromDeck { cards: shown, .. }) = (
         &record.nodes[node].action.changes[0].kind,
-        &mut seen.nodes[node].action.changes[0].kind,
+        &mut std::sync::Arc::make_mut(&mut seen.nodes[node].action).changes[0].kind,
     ) else {
         panic!("setPrizes deals with a fromDeck");
     };
@@ -189,7 +189,7 @@ pub fn as_you_saw_it(s: &Session, filled: usize) -> Session<'static> {
 pub fn as_a_log_saw_it(s: &Session, filled: usize) -> Session<'static> {
     let mut seen = as_you_saw_it(s, filled).record().clone();
     for node in &mut seen.nodes {
-        for change in &mut node.action.changes {
+        for change in &mut std::sync::Arc::make_mut(&mut node.action).changes {
             if let ChangeKind::LookAtDeck { contents, .. } = &mut change.kind {
                 *contents = None;
             }
@@ -269,10 +269,12 @@ pub fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
     let mut record = s.record().clone();
     let last = record.nodes.len() - 1;
     for kind in changes {
-        record.nodes[last].action.changes.push(Change {
-            kind,
-            note: Note::default(),
-        });
+        std::sync::Arc::make_mut(&mut record.nodes[last].action)
+            .changes
+            .push(Change {
+                kind,
+                note: Note::default(),
+            });
     }
     Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
 }

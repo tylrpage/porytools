@@ -13,6 +13,8 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use ts_rs::TS;
 
+use std::sync::Arc;
+
 use super::action::Action;
 
 /// A player: `0` or `1`. (A type alias: just another name for `u8`, an unsigned byte.)
@@ -159,7 +161,9 @@ pub struct Node {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
     pub called: bool,
-    pub action: Action,
+    // Shared with the history of every state folded through it, so cloning a record or a
+    // state doesn't copy its actions.
+    pub action: Arc<Action>,
 }
 
 /// serde turns a JSON `null` into `None` before it reaches `Option<Option<_>>`; this keeps

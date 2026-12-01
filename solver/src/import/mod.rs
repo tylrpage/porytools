@@ -14,6 +14,7 @@ pub mod log;
 pub mod table;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -606,7 +607,7 @@ fn result(
                 parent: None,
                 label: None,
                 called: false,
-                action: a.clone(),
+                action: Arc::new(a.clone()),
             })
             .collect(),
     };

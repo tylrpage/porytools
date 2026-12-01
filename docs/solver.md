@@ -84,6 +84,26 @@ choices the best answer (every set of picks); at a chance the average over
 `Chance::outcomes()`, a draw or the `Prizes` chance as one outcome per set of prints. An
 opponent's choice during the turn, or an engine stop, is an error for now.
 
+Speed-ups (M6 10): `odds_with(…, SpeedUps)` turns each on or off; `SpeedUps::NONE` is the
+plain search, the reference every test compares against; `odds_within(…, max_positions)`
+gives up with `TooBig`.
+- **Copies collapse**: commands and picks are compared by **class** (`solver/key.rs`): a card
+  in the hand or discard pile is its print and place; a Pokémon in play is its description
+  (prints of its stack and attachments, damage, conditions, when it came into play and last
+  evolved, whether it used its Ability this turn). Picks collapse only for cards in the hand,
+  the discard pile or attached, which no step waiting in the effect names.
+- **Order pruning** (sleep sets): benching Basics while the Bench has room for both,
+  attaching Energy and evolving different Pokémon commute, when each is one action that
+  leaves the player at their next command. After trying one, the others already tried sleep
+  in its line. Anything else is treated as affecting everything.
+- **Transposition table**, at the player's commands only (nothing waiting in an effect). The
+  key holds the whole table by print (unordered places sorted), the history facts the rules
+  read (each player's this-turn flags, Ability uses by print, each Pokémon's play turns,
+  who has seen their deck), and before the first deck search what the player knew of their
+  deck (`knowledge`). Only positions searched with nothing asleep are stored; a stored value
+  may answer any position with that key (it is between the pruned and the true value, so the
+  answer stays exact).
+
 ## The line tree
 
 The answer from a node is a **line tree**: the best command at each of the player's
