@@ -474,7 +474,18 @@ listed.
     draw has hundreds of thousands of outcomes, each searched to the end of the turn; that is
     ticket 11's (early exit, dominance), and maybe cards that act alike as one class
 - ☐ [11 Search speed-ups II: hints order the search, dominance pruning, early exit](docs/tickets/m6/11-search-speed-ups-2.md) · blocked by 10
-- ☐ [12 Goal part: In play / Active / Bench, Stadium in play, custom groups](docs/tickets/m6/12-goal-in-play.md) · blocked by 07
+- ☑ [12 Goal part: In play / Active / Bench, Stadium in play, custom groups](docs/tickets/m6/12-goal-in-play.md) · blocked by 07.
+  Done (2026-11-30): `Goal::InPlay { cards, at_least, place }` (`Place`: in play, Active,
+  Bench) counts the top cards of your Pokémon there and, in play, the Stadium (whoever played
+  it); attached cards don't count. The builder's In play row picks a card or group, N and
+  **Where** (left out for Stadiums); **New group** opens the odds page's group editor (now
+  shared, `components/GroupEditor.tsx`) and the goal's groups are saved with it
+  (`StudyGoal.groups`), reopened by Edit and named in the goal's words. Tests: "Rare Candy in
+  hand" Already true vs "Alakazam in play" 4/52 (and both together 0), an evolved Abra no
+  longer counting as Abra, In play / Active / Bench / Stadium goals mixed with In hand by
+  and / or against a tiny-deck brute force, the row and New group on the page, a goal with a
+  custom group through Copy Study and back rerunning the same goal, and end to end through
+  the WASM
 - ☑ [13 Goal parts: Can attack, Energy attached](docs/tickets/m6/13-goal-can-attack-energy.md) · blocked by 06.
   Done (2026-11-30): `Goal::CanAttack { pokemon, attack }` and `Goal::EnergyAttached
   { pokemon, energy, at_least }`, Pokémon by their top card's name. Can attack runs the
