@@ -28,6 +28,26 @@
 //! can't be shuffled into the deck any more this turn, more of the player's cards share a class
 //! per search signature, wherever they are. Commands that put a card into play (benching,
 //! evolving, attaching, playing a Tool or Stadium) still name its print.
+//!
+//! **In the setup** (M6 15, `Keys::in_the_setup`): before the first deck search alike cards
+//! are off, since a card seen going into the deck is known to be there until a card of its
+//! print leaves it, so drawing one alike card or another would change what the player knows
+//! differently. A setup search where nothing can ever go into the deck has no such cards:
+//! nothing is known in the deck at its node (no mulligan before it), mulligans are averaged
+//! out (the search never takes one), and no card in the decklist shuffles cards into the
+//! deck. Draws then take each unseen card alike, so alike cards are exact there for the same
+//! reason as after a search.
+//!
+//! **Irrelevant cards** (M6 15, also from the setup): when moreover the goal reads only the
+//! hand and no card in the decklist has a card file, every card of the player's that the
+//! goal doesn't name is alike with the others of its kind: Basic Pokémon, or anything else.
+//! Why that's exact: with no card file, playing a card only moves it out of the hand, nothing
+//! puts a card into the hand but the draw for turn, which takes each unseen card alike, and
+//! nothing damages or conditions a Pokémon (the opponent is passive from the start). So, from
+//! any position, some best line keeps in hand every card it can (the dominance argument in
+//! `reach.rs`, in every turn of a setup search), and the only card that must leave is the
+//! setup's Active, a Basic Pokémon. The odds then depend only on how many cards of each goal
+//! group and of these two kinds are in the hand and unseen.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -57,8 +77,11 @@ const BLANK_SUPPORTERS: u32 = u32::MAX - 4;
 const SUPPORTERS: u32 = u32::MAX - 5;
 /// Inert cards' classes: this less their signature (`inert.rs`, at most 16 bits).
 const INERT: u32 = u32::MAX - 6;
+/// Irrelevant cards' classes.
+const IRRELEVANT_BASICS: u32 = INERT - 0x10000;
+const IRRELEVANT_OTHERS: u32 = INERT - 0x10001;
 /// The lowest class number: prints are interned below it.
-const CLASSES: u32 = INERT - 0xFFFF;
+const CLASSES: u32 = IRRELEVANT_OTHERS;
 
 /// Which of the turn player's cards are alike now.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -81,6 +104,9 @@ enum Alike {
     BlankSupporter,
     /// A Supporter with a card file: alike with every Supporter once one has been played.
     Supporter,
+    /// Irrelevant cards: a Basic Pokémon, or any other card.
+    IrrelevantBasic,
+    IrrelevantOther,
 }
 
 /// Where a card is, for its class.
@@ -108,6 +134,11 @@ pub(super) struct Keys<'a> {
     /// The horizon's turn: only in it are all Supporters alike once one is played (in a
     /// turn before it, the next turn plays them again).
     last_turn: u32,
+    /// Alike cards hold before the player's first deck search too (a setup search where
+    /// nothing goes into the deck).
+    before_search: bool,
+    /// Irrelevant cards are alike too.
+    irrelevant: bool,
 }
 
 /// One Pokémon in play, described by print and by what the rules read about it.
@@ -135,6 +166,18 @@ impl<'a> Keys<'a> {
             inert: None,
             kinds: RefCell::new(HashMap::new()),
             last_turn: 0,
+            before_search: false,
+            irrelevant: false,
+        }
+    }
+
+    /// For a setup search where nothing can go into the deck: alike cards from the start, and
+    /// with `irrelevant`, irrelevant cards too (see "In the setup").
+    pub(super) fn in_the_setup(self, irrelevant: bool) -> Keys<'a> {
+        Keys {
+            before_search: true,
+            irrelevant,
+            ..self
         }
     }
 
@@ -166,7 +209,7 @@ impl<'a> Keys<'a> {
         let Some((_, player)) = self.alike else {
             return Mode::Off;
         };
-        if !has_seen_deck(state, player, state.turn) {
+        if !self.before_search && !has_seen_deck(state, player, state.turn) {
             return Mode::Off;
         }
         let inert = state.turn == self.last_turn
@@ -222,6 +265,13 @@ impl<'a> Keys<'a> {
                 .inert
                 .as_ref()
                 .map_or(InertAs::Never, |inert| inert.of(goal, name, card));
+            if self.irrelevant && !goal.may_tell_apart(name, card) {
+                let kind = match card.is_basic_pokemon() {
+                    true => Alike::IrrelevantBasic,
+                    false => Alike::IrrelevantOther,
+                };
+                return (kind, inert_as);
+            }
             if !self.alike_on || card.kind != Kind::Trainer || goal.may_tell_apart(name, card) {
                 return (Alike::Itself, inert_as);
             }
@@ -234,6 +284,11 @@ impl<'a> Keys<'a> {
             };
             (kind, inert_as)
         });
+        match kind {
+            Alike::IrrelevantBasic => return IRRELEVANT_BASICS,
+            Alike::IrrelevantOther => return IRRELEVANT_OTHERS,
+            _ => {}
+        }
         if inert {
             match inert_as {
                 InertAs::Always(sig) => return INERT - sig,

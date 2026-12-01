@@ -17,7 +17,10 @@ use ts_rs::TS;
 
 use crate::card_data::{Cards, Kind};
 use crate::cards;
-use crate::engine::{Chance, ChanceKind, Choice, Command, EngineError, Outcome, Pause, Pick, Session};
+use crate::engine::{
+    Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Outcome, Pause, Pick, Session,
+};
+use crate::game::action::Coin;
 use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
@@ -32,7 +35,7 @@ mod tests;
 use key::{Key, Keys};
 pub use line::{
     ChanceBranch, ChanceStep, Expand, GoalAnswer, LineStep, LineTree, Move, Others, line_tree,
-    line_tree_from, line_tree_with,
+    line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
 };
 use reach::Reacher;
 
@@ -113,6 +116,31 @@ pub enum Horizon {
     /// The end of the player's next turn, after the opponent's turn in between played by the
     /// passive opponent (draw, then end turn), with Pokémon Checkup after each turn.
     NextTurn,
+    /// From the setup (node 0 of a new game, or an import's setup nodes): the end of the
+    /// player's turn 1, against the passive opponent.
+    YourTurn1,
+    /// From the setup: the end of the player's turn 2, against the passive opponent.
+    YourTurn2,
+}
+
+impl Horizon {
+    /// The player's own turn count a setup horizon ends at.
+    fn your_turn(self) -> Option<u32> {
+        match self {
+            Horizon::ThisTurn | Horizon::NextTurn => None,
+            Horizon::YourTurn1 => Some(1),
+            Horizon::YourTurn2 => Some(2),
+        }
+    }
+}
+
+/// Whether the player goes first or second, for a setup horizon where the record doesn't say.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Going {
+    First,
+    Second,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq)]
@@ -140,6 +168,14 @@ pub enum SolveError {
     TooBig,
     /// A line's moves don't play from the node (`line_tree_from`).
     NotALine,
+    /// A setup horizon asked at a node of a player's turn.
+    NotSetup,
+    /// A setup horizon from a record that doesn't say who goes first needs `Going`.
+    GoingFirstOrSecond,
+    /// `Going` was given, but the record says otherwise.
+    GoingFixed,
+    /// No opening hand can have a Basic Pokémon: the mulligans would never end.
+    NoBasicPokemon,
 }
 
 impl std::fmt::Display for SolveError {
@@ -152,6 +188,10 @@ impl std::fmt::Display for SolveError {
             SolveError::Engine(e) => write!(f, "the engine stopped: {e:?}"),
             SolveError::TooBig => write!(f, "the search is bigger than allowed"),
             SolveError::NotALine => write!(f, "the line doesn't play from the node"),
+            SolveError::NotSetup => write!(f, "the node isn't in the setup"),
+            SolveError::GoingFirstOrSecond => write!(f, "say whether you go first or second"),
+            SolveError::GoingFixed => write!(f, "the record says who goes first"),
+            SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
         }
     }
 }
@@ -261,7 +301,45 @@ pub fn odds_within(
     speed_ups: SpeedUps,
     max_positions: u64,
 ) -> Result<(GoalOdds, SearchStats), SolveError> {
-    let (search, s) = match open(cards, record, node, goal, horizon, speed_ups, max_positions)? {
+    odds_going_within(cards, record, node, goal, horizon, None, speed_ups, max_positions)
+}
+
+/// As `odds_with`, going first or second for a setup horizon whose record doesn't say who
+/// goes first (node 0 of a new game).
+pub fn odds_going_with(
+    cards: &Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+    horizon: Horizon,
+    going: Option<Going>,
+    speed_ups: SpeedUps,
+) -> Result<(GoalOdds, SearchStats), SolveError> {
+    odds_going_within(cards, record, node, goal, horizon, going, speed_ups, u64::MAX)
+}
+
+/// As `odds_going_with`, giving up (`TooBig`) past `max_positions` positions.
+#[allow(clippy::too_many_arguments)]
+pub fn odds_going_within(
+    cards: &Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+    horizon: Horizon,
+    going: Option<Going>,
+    speed_ups: SpeedUps,
+    max_positions: u64,
+) -> Result<(GoalOdds, SearchStats), SolveError> {
+    let (search, s) = match open(
+        cards,
+        record,
+        node,
+        goal,
+        horizon,
+        going,
+        speed_ups,
+        max_positions,
+    )? {
         Opened::AlreadyTrue => return Ok((GoalOdds::AlreadyTrue, SearchStats::default())),
         Opened::Search(search, s) => (search, s),
     };
@@ -278,15 +356,20 @@ enum Opened<'a> {
     Search(Search<'a>, Session<'a>),
 }
 
+#[allow(clippy::too_many_arguments)]
 fn open<'a>(
     cards: &'a Cards,
     record: &Record,
     node: Option<usize>,
     goal: &'a Goal,
     horizon: Horizon,
+    going: Option<Going>,
     speed_ups: SpeedUps,
     max_positions: u64,
 ) -> Result<Opened<'a>, SolveError> {
+    if let Some(n) = horizon.your_turn() {
+        return open_setup(cards, record, node, goal, n, going, speed_ups, max_positions);
+    }
     let seed = seed(record, node, goal);
     let open = |record: Record, passive: Option<Player>| {
         Session::at(cards, record, node, passive, seed).map_err(SolveError::Record)
@@ -300,11 +383,14 @@ fn open<'a>(
         Some(player) if state.phase == Phase::Play => player,
         _ => return Err(SolveError::NotATurn),
     };
+    if going.is_some_and(|going| Some(first_player(going, player)) != state.first_player) {
+        return Err(SolveError::GoingFixed);
+    }
     // Past the end of this turn the opponent is the passive opponent: they draw and end
     // their turn, keeping their real board.
     let passive = match horizon {
-        Horizon::ThisTurn => None,
         Horizon::NextTurn => Some(1 - player),
+        _ => None,
     };
     // Searched on the record as the player knew it at the node: before their first deck
     // search, their prizes face down, whatever the record learns of them later.
@@ -320,39 +406,102 @@ fn open<'a>(
     )?;
     let turn = s.state().turn;
     let last_turn = match horizon {
-        Horizon::ThisTurn => turn,
         Horizon::NextTurn => turn + 2,
+        _ => turn,
     };
-    let search = Search {
+    let search = Search::new(
         cards,
         goal,
         player,
         last_turn,
         speed_ups,
         max_positions,
-        keys: if speed_ups.alike_cards || speed_ups.inert_cards {
-            let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
-            let inert = speed_ups
-                .inert_cards
-                .then(|| inert::Inert::new(cards, goal, decklist))
-                .flatten();
-            Keys::classes(cards, goal, player, last_turn, speed_ups.alike_cards, inert)
-        } else {
-            Keys::new(cards)
-        },
-        reacher: Reacher::new(
-            cards,
-            player,
-            s.record().start.players[player as usize].deck.contents.clone(),
-        ),
-        table: RefCell::new(HashMap::new()),
-        positions: Cell::new(0),
-        lookups: Cell::new(0),
-    };
+        &s,
+        false,
+    );
     // Only this turn's goal can be already true: by next turn, Checkup can change it.
     if horizon == Horizon::ThisTurn && search.holds(&s) {
         return Ok(Opened::AlreadyTrue);
     }
+    Ok(Opened::Search(search, s))
+}
+
+/// Who goes first when `player` is going first or second.
+fn first_player(going: Going, player: Player) -> Player {
+    match going {
+        Going::First => player,
+        Going::Second => 1 - player,
+    }
+}
+
+/// A setup horizon (`docs/solver.md`, "From where, knowing what"): from a node of the setup,
+/// by the end of the player's turn `n`, against the passive opponent from the start. The
+/// player is the record's viewer (player 0, whose decklist it is, on an all-seeing record).
+/// Who goes first is the record's (an import's choice, even when it comes after the node), or
+/// else `going`. The coin flip and the choice are played to match it: how it was decided
+/// changes nothing that follows.
+#[allow(clippy::too_many_arguments)]
+fn open_setup<'a>(
+    cards: &'a Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &'a Goal,
+    n: u32,
+    going: Option<Going>,
+    speed_ups: SpeedUps,
+    max_positions: u64,
+) -> Result<Opened<'a>, SolveError> {
+    let state = game::fold(record, node).map_err(SolveError::Record)?;
+    if state.phase != Phase::Setup {
+        return Err(SolveError::NotSetup);
+    }
+    let player = match record.viewpoint {
+        Viewer::Player(viewer) => viewer,
+        Viewer::All => 0,
+    };
+    let fixed = game::fold(record, record.main_line_end())
+        .map_err(SolveError::Record)?
+        .first_player;
+    let first = match (fixed, going) {
+        (Some(fixed), Some(going)) if first_player(going, player) != fixed => {
+            return Err(SolveError::GoingFixed);
+        }
+        (Some(fixed), _) => fixed,
+        (None, Some(going)) => first_player(going, player),
+        (None, None) => return Err(SolveError::GoingFirstOrSecond),
+    };
+    // The mulligans would never end (`Search::outcomes`, "Mulligans").
+    let decklist = record.start.players[player as usize].deck.contents.as_ref();
+    let basic = |list: &game::record::Contents| {
+        list.iter()
+            .any(|(print, n)| *n > 0 && cards.of_print(print).is_some_and(|c| c.is_basic_pokemon()))
+    };
+    if decklist.is_some_and(|list| !basic(list)) {
+        return Err(SolveError::NoBasicPokemon);
+    }
+    let seen = match record.viewpoint {
+        Viewer::All => game::project(record, player).map_err(SolveError::Record)?,
+        Viewer::Player(_) => record.clone(),
+    };
+    let seen = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
+    let mut s = Session::at(cards, seen, node, Some(1 - player), seed(record, node, goal))
+        .map_err(SolveError::Record)?;
+    while s.state().first_player.is_none() {
+        let done = match s.pause().clone() {
+            Pause::Choice(choice) if choice.kind == ChoiceKind::CallCoin => {
+                s.answer(&[Pick::Coin(Coin::Heads)])
+            }
+            Pause::Chance(chance) if chance.kind == ChanceKind::CoinFlip => {
+                s.call(Outcome::Coin(Coin::Heads))
+            }
+            Pause::Choice(choice) if choice.kind == ChoiceKind::GoFirst => s.answer(&[Pick::Player(first)]),
+            Pause::Stopped(e) => return Err(SolveError::Engine(e)),
+            _ => return Err(SolveError::NotSetup),
+        };
+        done.map_err(|_| SolveError::NotSetup)?;
+    }
+    let last_turn = if first == player { 2 * n - 1 } else { 2 * n };
+    let search = Search::new(cards, goal, player, last_turn, speed_ups, max_positions, &s, true);
     Ok(Opened::Search(search, s))
 }
 
@@ -365,6 +514,8 @@ struct Search<'a> {
     speed_ups: SpeedUps,
     max_positions: u64,
     keys: Keys<'a>,
+    /// A search from the setup, against the passive opponent from the start.
+    setup: bool,
     reacher: Reacher<'a>,
     /// The transposition table: the odds from each position of the player's commands
     /// searched with nothing pruned by order, and from each chance step (`chance_key`).
@@ -373,7 +524,50 @@ struct Search<'a> {
     lookups: Cell<u64>,
 }
 
-impl Search<'_> {
+impl<'a> Search<'a> {
+    /// `setup`: a search from the setup (`open_setup`).
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        cards: &'a Cards,
+        goal: &'a Goal,
+        player: Player,
+        last_turn: u32,
+        speed_ups: SpeedUps,
+        max_positions: u64,
+        s: &Session,
+        setup: bool,
+    ) -> Search<'a> {
+        let decklist = s.record().start.players[player as usize].deck.contents.clone();
+        let reacher = Reacher::new(cards, player, decklist.clone());
+        let mut keys = if speed_ups.alike_cards || speed_ups.inert_cards {
+            let inert = speed_ups
+                .inert_cards
+                .then(|| inert::Inert::new(cards, goal, decklist.as_ref()))
+                .flatten();
+            Keys::classes(cards, goal, player, last_turn, speed_ups.alike_cards, inert)
+        } else {
+            Keys::new(cards)
+        };
+        // `key.rs`, "In the setup" and "Irrelevant cards".
+        if setup && speed_ups.alike_cards && !reacher.fills_deck() && nothing_known_in_deck(s, player) {
+            keys = keys.in_the_setup(reach::reads_only_the_hand(goal) && reacher.blank_deck());
+        }
+        Search {
+            cards,
+            goal,
+            player,
+            last_turn,
+            speed_ups,
+            max_positions,
+            keys,
+            setup,
+            reacher,
+            table: RefCell::new(HashMap::new()),
+            positions: Cell::new(0),
+            lookups: Cell::new(0),
+        }
+    }
+
     fn holds(&self, s: &Session) -> bool {
         self.holds_part(self.goal, s)
     }
@@ -569,7 +763,39 @@ impl Search<'_> {
     /// of the player's has one outcome per set of classes, with the sum of their chances: the
     /// positions they lead to differ only by which alike cards are where, so they're worth the
     /// same (`key.rs`, "Alike cards").
+    ///
+    /// **Mulligans.** The player's opening hand (or a mulligan's redraw) has only the hands
+    /// with a Basic Pokémon, each over P(Basic). A hand with none goes back and the whole deck
+    /// is shuffled for the redraw: the same chance again from the same deck, and nothing else
+    /// changes for the player (the passive opponent never mulligans, and their extra draws
+    /// don't touch the player's cards). So the odds v = Σ_basic p·v(hand) + P(no Basic)·v, that
+    /// is v = Σ_basic p·v(hand) / P(Basic), and no line ever takes a mulligan.
     fn outcomes(&self, s: &Session, chance: &Chance) -> Vec<(Outcome, f64)> {
+        let all = self.all_outcomes(s, chance);
+        if !self.opening_hand(s, chance) {
+            return all;
+        }
+        let basic = |outcome: &Outcome| match outcome {
+            Outcome::Cards(prints) => prints
+                .iter()
+                .any(|print| self.cards.of_print(print).is_some_and(|c| c.is_basic_pokemon())),
+            Outcome::Coin(_) => false,
+        };
+        let with_basic: Vec<(Outcome, f64)> = all.into_iter().filter(|(o, _)| basic(o)).collect();
+        let total: f64 = with_basic.iter().map(|(_, p)| p).sum();
+        with_basic.into_iter().map(|(o, p)| (o, p / total)).collect()
+    }
+
+    /// Whether the chance is the player's opening hand or a mulligan's redraw: cards to their
+    /// hand in the setup, before they've placed their Pokémon.
+    fn opening_hand(&self, s: &Session, chance: &Chance) -> bool {
+        let state = s.state();
+        matches!(chance.kind, ChanceKind::Cards { player, .. } if player == self.player)
+            && state.phase == Phase::Setup
+            && state.players[self.player as usize].active.is_none()
+    }
+
+    fn all_outcomes(&self, s: &Session, chance: &Chance) -> Vec<(Outcome, f64)> {
         let mine = match chance.kind {
             ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player == self.player,
             ChanceKind::CoinFlip => false,
@@ -710,7 +936,10 @@ impl Search<'_> {
             if !tried.insert(class(&command)) {
                 continue;
             }
-            if self.speed_ups.dominance && last && self.reacher.dominated(self.goal, state, &command) {
+            // With no card file in the deck, in every turn of a setup search (`reach.rs`):
+            // nothing there damages your Pokémon, so a Benched one never keeps the game going.
+            let dominance = last || (self.setup && self.reacher.blank_deck());
+            if self.speed_ups.dominance && dominance && self.reacher.dominated(self.goal, state, &command) {
                 continue;
             }
             let mut next = s.clone();
@@ -792,6 +1021,20 @@ impl Search<'_> {
 
 /// The first number of a chance step's key: a position's key starts with its phase (0 to 2).
 const CHANCE_KEY: u32 = u32::MAX;
+
+/// Whether no card the player saw went into their deck (before their first search). Before
+/// the prizes are set the whole deck is known, and only a mulligan shows cards going in.
+fn nothing_known_in_deck(s: &Session, player: Player) -> bool {
+    let me = &s.state().players[player as usize];
+    if me.prizes.is_empty() {
+        return me.mulligans == 0;
+    }
+    let node = s.state().history.last().map(|step| step.node);
+    game::knowledge(s.record(), node, player)
+        .ok()
+        .and_then(|known| known.players[player as usize].own_deck.clone())
+        .is_some_and(|own| own.known_in_deck.is_empty())
+}
 
 /// The best answer to a choice and the session after it, as the line tree follows it.
 type Picked<'s> = (Vec<Pick>, Session<'s>);

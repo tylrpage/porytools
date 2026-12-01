@@ -205,6 +205,7 @@ fn check_tree(record: &Record, goal: &Goal, speed_ups: SpeedUps) -> usize {
         node,
         goal,
         Horizon::ThisTurn,
+        None,
         SpeedUps::NONE,
         u64::MAX,
     )
@@ -296,9 +297,17 @@ fn a_chance_step_lists_its_top_outcomes_lines_and_sums_the_rest() {
                             outcome: outcomes[1].outcome.clone(),
                         });
                         let node = record.main_line_end();
-                        let line =
-                            line_tree_from(cards(), record, node, &goal, Horizon::ThisTurn, &to, Expand::ALL)
-                                .unwrap();
+                        let line = line_tree_from(
+                            cards(),
+                            record,
+                            node,
+                            &goal,
+                            Horizon::ThisTurn,
+                            None,
+                            &to,
+                            Expand::ALL,
+                        )
+                        .unwrap();
                         assert!((line.odds() - outcomes[1].odds).abs() < EPS);
                         expanded += 1;
                     }

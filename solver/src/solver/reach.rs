@@ -36,6 +36,13 @@
 //! line that never plays such a card is as good as any other, so the best line is among the
 //! others.
 //!
+//! In the horizon's turn only: in a turn before it, a Basic benched now could evolve later
+//! into a Pokémon with an Ability, or be the one left when Checkup Knocks Out the Active.
+//! Except in a search from the setup when no card in the decklist has a card file (M6 15):
+//! then nothing has an effect and nothing damages a Pokémon (the opponent is passive from the
+//! start), so the argument holds in every turn, for the setup's Bench too (placing the same
+//! Active with nothing on the Bench is always allowed).
+//!
 //! **Hints.** Commands that use a card that can bring a goal card to the hand are tried
 //! first, so a line that reaches the goal for sure (which ends a position's search) tends to
 //! come sooner.
@@ -87,6 +94,10 @@ pub(super) struct Reacher<'a> {
     shufflers: Option<Shufflers>,
     /// Where the decklist's effects can take cards back from (`None`: anywhere).
     returns: Returns,
+    /// The decklist is known and no card in it has a card file.
+    blank: bool,
+    /// A card in the decklist may put cards into the deck (`true` when it isn't known).
+    fills_deck: bool,
 }
 
 /// Whether any of the decklist's effects can take a card out of the discard pile, or a card
@@ -196,13 +207,40 @@ impl<'a> Reacher<'a> {
             },
             |list| Returns::of(cards, list),
         );
+        let effects: Option<Vec<&CardEffect>> = decklist.as_ref().map(|list| {
+            list.iter()
+                .filter_map(|(print, _)| cards::of(&cards.of_print(print)?.id))
+                .map(|def| &def.effect)
+                .collect()
+        });
+        let blank = effects.as_ref().is_some_and(|effects| effects.is_empty());
+        let fills_deck = effects.is_none_or(|effects| {
+            effects.iter().any(|effect| match effect {
+                CardEffect::Item(script) | CardEffect::Supporter(script) => fills_deck(script),
+                CardEffect::Pokemon(pokemon) => {
+                    pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
+                }
+            })
+        });
         Reacher {
             cards,
             player,
             decklist,
             shufflers,
             returns,
+            blank,
+            fills_deck,
         }
+    }
+
+    /// Whether the decklist is known and no card in it has a card file.
+    pub(super) fn blank_deck(&self) -> bool {
+        self.blank
+    }
+
+    /// Whether a card in the decklist may put cards into the deck.
+    pub(super) fn fills_deck(&self) -> bool {
+        self.fills_deck
     }
 
     /// Whether the command can't do better than the player's other commands here (see
@@ -223,8 +261,10 @@ impl<'a> Reacher<'a> {
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::Evolve { card, .. } => card,
             Command::AttachEnergy { card, .. } => card,
-            Command::PlaceStart { .. }
-            | Command::Retreat { .. }
+            // With no card file in the deck, a Benched Pokémon can't do anything a Pokémon
+            // left in the hand couldn't.
+            Command::PlaceStart { ref bench, .. } => return self.blank && !bench.is_empty(),
+            Command::Retreat { .. }
             | Command::UseAbility { .. }
             | Command::Attack { .. }
             | Command::EndTurn => return false,
@@ -441,6 +481,25 @@ pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. } => false,
     }
+}
+
+/// Whether the script puts cards into the deck: shuffling the hand or a Pokémon in.
+fn fills_deck(script: &Script) -> bool {
+    fn effect(e: &Effect) -> bool {
+        match e {
+            Effect::ShuffleHandIntoDeck | Effect::ShuffleThisPokemonIntoDeck => true,
+            Effect::When { then, .. } => effect(then),
+            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
+            Effect::Discard { .. }
+            | Effect::Search { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::SpecialCondition { .. } => false,
+        }
+    }
+    script.costs.iter().chain(&script.steps).any(effect)
 }
 
 /// Whether the script has an effect that draws or searches.

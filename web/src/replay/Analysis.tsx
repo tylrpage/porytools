@@ -19,7 +19,7 @@ import {
 } from './goals.ts'
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './study.ts'
+import type { GoalGoing, GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
@@ -35,12 +35,26 @@ export interface TreeLines {
   onShow(line: LineShown): void
 }
 
+/** A goal's horizon and, for a setup goal at node 0, going first or second. */
+export interface GoalWhen {
+  horizon: GoalHorizon
+  going?: GoalGoing
+}
+
+/** At a setup node: whether the player went first or second, as the record says (null: it
+ *  doesn't, and the builder asks per goal). */
+export interface SetupPlace {
+  going: GoalGoing | null
+}
+
 /** Where analysis stands at the node shown. */
 export type AnalysisPlace =
   | {
       kind: 'turn'
       entries: DeckEntry[]
-      onFind(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
+      /** At node 0 or an import's setup node; null in a turn. */
+      setup: SetupPlace | null
+      onFind(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
     }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
   | { kind: 'notMainLine' }
@@ -83,7 +97,7 @@ export default function Analysis({
   onCancel(id: number): void
   onRerun(id: number): void
   /** Find odds on an edited goal: replaces it in place and reruns. */
-  onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
+  onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
@@ -152,15 +166,16 @@ export default function Analysis({
             view={view}
             supportDb={supportDb}
             entries={place.entries}
+            setup={place.setup}
             editing={editing === id}
             noting={noting === id}
             lines={lines}
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
-            onEdited={(parts, groups, horizon) => {
+            onEdited={(parts, groups, when) => {
               setEditing(null)
-              onEdit(id, parts, groups, horizon)
+              onEdit(id, parts, groups, when)
             }}
             onEditCancel={() => setEditing(null)}
             onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
@@ -175,9 +190,10 @@ export default function Analysis({
       {building ? (
         <GoalBuilder
           entries={place.entries}
-          onFind={(parts, groups, horizon) => {
+          setup={place.setup}
+          onFind={(parts, groups, when) => {
             setAdding(false)
-            place.onFind(parts, groups, horizon)
+            place.onFind(parts, groups, when)
           }}
           onCancel={goals.length > 0 ? () => setAdding(false) : undefined}
         />
@@ -215,19 +231,27 @@ export default function Analysis({
 /** The goal builder: the odds page's form of rows, each row a goal part, and the horizon. */
 function GoalBuilder({
   entries,
+  setup,
   initial,
   onFind,
   onCancel,
 }: {
   entries: DeckEntry[]
+  setup: SetupPlace | null
   /** The rows to reopen (Edit); a new goal starts with one row. */
   initial?: StudyGoal
-  onFind(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
+  onFind(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
   onCancel?: () => void
 }) {
-  // Next turn is shelved (owner, 2026-12-01): the builder no longer offers it, but a stored
-  // Next turn goal keeps its horizon when edited.
-  const [horizon] = useState<GoalHorizon>(initial?.horizon ?? 'thisTurn')
+  // Next turn is shelved (owner, 2026-12-01): in a turn the builder offers no horizon, but a
+  // stored Next turn goal keeps its horizon when edited. The setup's horizons stay.
+  const [horizon, setHorizon] = useState<GoalHorizon>(
+    initial?.horizon ?? (setup ? 'yourTurn1' : 'thisTurn'),
+  )
+  const [going, setGoing] = useState<GoalGoing>(initial?.going ?? 'first')
+  // Going first or second is asked only where the record doesn't say.
+  const asksGoing = setup !== null && setup.going === null
+  const when: GoalWhen = asksGoing ? { horizon, going } : { horizon }
   const [groups, setGroups] = useState<NamedGroup[]>(() =>
     namedGroups(entries, initial?.groups ?? []),
   )
@@ -244,7 +268,7 @@ function GoalBuilder({
         onFind(
           rows.map((row) => row.map((p) => resolvePart(p, choices))),
           studyGroups(groups),
-          horizon,
+          when,
         )
       }}
     >
@@ -261,7 +285,29 @@ function GoalBuilder({
       <button type="button" onClick={() => setGroups([...groups, newGroup(groups)])}>
         New group
       </button>
-      <HorizonLine horizon={horizon} />
+      {setup && (
+        <div className="condition">
+          <select
+            aria-label="By when"
+            value={horizon}
+            onChange={(e) => setHorizon(e.target.value as GoalHorizon)}
+          >
+            <option value="yourTurn1">By your turn 1</option>
+            <option value="yourTurn2">By your turn 2</option>
+          </select>
+          {asksGoing && (
+            <select
+              aria-label="Going"
+              value={going}
+              onChange={(e) => setGoing(e.target.value as GoalGoing)}
+            >
+              <option value="first">Going first</option>
+              <option value="second">Going second</option>
+            </select>
+          )}
+        </div>
+      )}
+      <HorizonLine when={{ horizon, going: asksGoing ? going : (setup?.going ?? undefined) }} />
       <div className="goal-actions">
         {onCancel && (
           <button type="button" onClick={onCancel}>
@@ -276,10 +322,30 @@ function GoalBuilder({
   )
 }
 
-/** Next turn's small line: the turn in between is played by the passive opponent. */
-function HorizonLine({ horizon }: { horizon: GoalHorizon }) {
-  if (horizon !== 'nextTurn') return null
+/** The small line under a horizon with an opponent's turn before its end: the passive
+ *  opponent plays it. */
+function HorizonLine({ when }: { when: GoalWhen }) {
+  const { horizon, going } = when
+  const theirTurnFirst =
+    horizon === 'nextTurn' ||
+    horizon === 'yourTurn2' ||
+    (horizon === 'yourTurn1' && going === 'second')
+  if (!theirTurnFirst) return null
   return <p className="muted small">If your opponent does nothing on their turn</p>
+}
+
+/** A goal's horizon in words: "Next turn", "By your turn 2, going second". */
+function horizonWords({ horizon, going }: GoalWhen): string {
+  switch (horizon) {
+    case 'thisTurn':
+      return 'This turn'
+    case 'nextTurn':
+      return 'Next turn'
+    default: {
+      const by = horizon === 'yourTurn1' ? 'By your turn 1' : 'By your turn 2'
+      return going ? `${by}, going ${going}` : by
+    }
+  }
 }
 
 /** Seconds since `since`, ticking once a second. */
@@ -310,6 +376,7 @@ function GoalCard({
   view,
   supportDb,
   entries,
+  setup,
   editing,
   noting,
   lines,
@@ -325,31 +392,39 @@ function GoalCard({
   view: GoalView
   supportDb: CardDb | null
   entries: DeckEntry[]
+  setup: SetupPlace | null
   editing: boolean
   noting: boolean
   lines: TreeLines
   onCancel(): void
   onRerun(): void
   onEdit(): void
-  onEdited(parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon): void
+  onEdited(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
   onEditCancel(): void
   onDelete(): void
   onNoting(on: boolean): void
   onNote(text: string | null): void
 }) {
   const { goal, words, run } = view
+  const when: GoalWhen = { horizon: goal.horizon, going: goal.going ?? setup?.going ?? undefined }
   const status = run?.status ?? { kind: 'waiting' as const }
   if (editing)
     return (
       <article className="goal-card" aria-label={words}>
-        <GoalBuilder entries={entries} initial={goal} onFind={onEdited} onCancel={onEditCancel} />
+        <GoalBuilder
+          entries={entries}
+          setup={setup}
+          initial={goal}
+          onFind={onEdited}
+          onCancel={onEditCancel}
+        />
       </article>
     )
   return (
     <article className="goal-card" aria-label={words}>
       <p className="goal-words">{words}</p>
-      <p className="muted small">{goal.horizon === 'nextTurn' ? 'Next turn' : 'This turn'}</p>
-      <HorizonLine horizon={goal.horizon} />
+      <p className="muted small">{horizonWords(when)}</p>
+      <HorizonLine when={when} />
       {status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
       {status.kind === 'running' && <Running since={status.since} onCancel={onCancel} />}
       {status.kind === 'cancelled' && (

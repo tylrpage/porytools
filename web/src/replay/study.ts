@@ -35,8 +35,14 @@ export interface StudyGroup {
   cards: string[]
 }
 
-/** The goal builder's horizon: This turn or Next turn; setup horizons join later. */
-export type GoalHorizon = 'thisTurn' | 'nextTurn'
+/** The goal builder's horizon: This turn or Next turn in a turn; By your turn 1 or 2 in the
+ *  setup (node 0 of a new game, an import's setup nodes). */
+export type GoalHorizon = 'thisTurn' | 'nextTurn' | 'yourTurn1' | 'yourTurn2'
+
+const HORIZONS: readonly GoalHorizon[] = ['thisTurn', 'nextTurn', 'yourTurn1', 'yourTurn2']
+
+/** Going first or second, for a setup goal on a record that doesn't say (node 0). */
+export type GoalGoing = 'first' | 'second'
 
 /** A goal set at a node, kept as the builder's rows so Edit reopens it exactly. Never its
  *  results. */
@@ -47,6 +53,8 @@ export interface StudyGoal {
   /** The builder's rows: every group must hold; within a group, any one part. */
   rows: GoalPart[][]
   horizon: GoalHorizon
+  /** A setup goal's going first or second, when the record doesn't say. */
+  going?: GoalGoing
   /** The custom groups its rows can name; none when it has none. */
   groups?: StudyGroup[]
   note?: string
@@ -150,7 +158,9 @@ function readGoals(value: unknown): StudyGoal[] | null {
     const at = g?.node
     const horizon = g.horizon
     if (!(typeof at === 'number' || at === null)) return null
-    if (horizon !== 'thisTurn' && horizon !== 'nextTurn') return null
+    if (horizon === undefined || !HORIZONS.includes(horizon)) return null
+    const going = g.going
+    if (going !== undefined && going !== 'first' && going !== 'second') return null
     if (!Array.isArray(g.rows) || g.rows.length === 0) return null
     const rows: GoalPart[][] = []
     for (const row of g.rows as unknown[]) {
@@ -160,6 +170,7 @@ function readGoals(value: unknown): StudyGoal[] | null {
       rows.push(parts as GoalPart[])
     }
     const goal: StudyGoal = { id: goals.length, node: at, rows, horizon }
+    if (going !== undefined) goal.going = going
     if (g.groups !== undefined) {
       const groups = readGroups(g.groups)
       if (groups === null) return null

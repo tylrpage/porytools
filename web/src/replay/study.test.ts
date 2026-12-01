@@ -121,6 +121,16 @@ describe('Study code', () => {
     expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
   })
 
+  it('carries setup goals: by your turn 1 or 2, going first or second', () => {
+    const goals: StudyGoal[] = [
+      { ...goal(0, null), horizon: 'yourTurn1', going: 'first' },
+      { ...goal(1, null), horizon: 'yourTurn2', going: 'second' },
+      { ...goal(2, 3), horizon: 'yourTurn2' },
+    ]
+    const withGoals: Study = { record, notes: [], goals }
+    expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
+  })
+
   it('carries Can attack and Energy attached rows, Pokémon by name', () => {
     const goals: StudyGoal[] = [
       {
@@ -199,7 +209,8 @@ describe('Study code', () => {
     const unknownPart = { node: 1, rows: [[{ part: 'knockOut', name: 'X' }]], horizon: 'thisTurn' }
     const unknownHorizon = { ...goal(0, 1), horizon: 'turn3' }
     const noRows = { node: 1, horizon: 'thisTurn' }
-    for (const bad of [unknownPart, unknownHorizon, noRows])
+    const oddGoing = { ...goal(0, null), horizon: 'yourTurn1', going: 'third' }
+    for (const bad of [unknownPart, unknownHorizon, noRows, oddGoing])
       expect(decodeStudy(codeOf({ goals: [goal(0, 1), bad] }))).toEqual({
         error: expect.stringMatching(/goals/),
       })

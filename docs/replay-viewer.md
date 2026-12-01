@@ -262,7 +262,10 @@ a single point and the scrub buttons are disabled.
   the "Ended your turn" node, This turn analyses from just before the turn ended ("what
   could I still have done"). At node 0 and an import's setup nodes: **By your turn 1** /
   **By your turn 2**, and **Going first** / **Going second** per goal, so one setup
-  record compares both (an import fixes it).
+  record compares both (an import fixes it: no going choice, and the result names the
+  record's, "By your turn 1, going first"; built M6 15). The small line "If your opponent
+  does nothing on their turn" shows when one of their turns comes first: by your turn 2, or
+  by your turn 1 going second.
 - **Find odds** runs it.
 
 ### Running
@@ -325,8 +328,8 @@ Top to bottom:
   slider for keyboard and screen readers.
 - Damage badges are neutral (text colour), so they never read as a player's colour.
 - Special Energy is a ringed neutral circle; its name is in the label and the close-up.
-- The Analysis tab (M6 06): until setup goals (ticket 15), setup nodes and the end of the
-  game say "Analysis runs on your turns" like the opponent's turns (with the jump on a
+- The Analysis tab (M6 06): setup nodes have setup goals (M6 15); the end of the
+  game says "Analysis runs on your turns" like the opponent's turns (with the jump on a
   player's record). A cancelled goal says "Cancelled" with **Find odds** to run it again
   (Edit and Delete came with 07). The builder has **Cancel** when the node already has
   goals. "Unsupported cards" and the drafts count cover the turn player's whole decklist

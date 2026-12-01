@@ -77,10 +77,11 @@ pub fn new_game(cards: &str, decklist: &str) -> Result<String, JsError> {
     Ok(session.record().to_json())
 }
 
-/// The odds of reaching a goal from `node` (`undefined`: the start) by `horizon` (a `Horizon`,
-/// `thisTurn` or `nextTurn`), from what the turn player knew (`docs/solver.md`). `goal`: a
-/// `Goal` as JSON; `cards`: the
-/// card data (`cards.json`). Returns a `GoalOdds` as JSON.
+/// The odds of reaching a goal from `node` (`undefined`: the start) by `horizon` (a `Horizon`:
+/// `thisTurn` or `nextTurn` in a turn, `yourTurn1` or `yourTurn2` in the setup), from what the
+/// turn player knew (`docs/solver.md`). `goal`: a `Goal` as JSON; `cards`: the card data
+/// (`cards.json`); `going`: a `Going` (`first` or `second`) for a setup horizon on a record
+/// that doesn't say who goes first. Returns a `GoalOdds` as JSON.
 #[wasm_bindgen]
 pub fn odds(
     record: &str,
@@ -88,15 +89,26 @@ pub fn odds(
     goal: &str,
     horizon: &str,
     cards: &str,
+    going: Option<String>,
 ) -> Result<String, JsError> {
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
     let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
+    let going = parse_going(going)?;
     let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
     let node = node.map(|n| n as usize);
-    let odds = crate::solver::odds(&cards, &record, node, &goal, horizon)
+    let speed_ups = crate::solver::SpeedUps::ALL;
+    let odds = crate::solver::odds_going_with(&cards, &record, node, &goal, horizon, going, speed_ups)
+        .map(|(odds, _)| odds)
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&odds)?)
+}
+
+/// A `Going` (`first` or `second`), if given.
+fn parse_going(going: Option<String>) -> Result<Option<crate::solver::Going>, JsError> {
+    Ok(going
+        .map(|g| serde_json::from_value(serde_json::Value::String(g)))
+        .transpose()?)
 }
 
 /// As `odds`, with the line tree (`docs/solver.md`, "The line tree"): a `GoalAnswer` as JSON.
@@ -107,19 +119,22 @@ pub fn line_tree(
     goal: &str,
     horizon: &str,
     cards: &str,
+    going: Option<String>,
 ) -> Result<String, JsError> {
+    let going = parse_going(going)?;
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
     let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
     let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
     let node = node.map(|n| n as usize);
-    let answer = crate::solver::line_tree(&cards, &record, node, &goal, horizon)
+    let answer = crate::solver::line_tree_going(&cards, &record, node, &goal, horizon, going)
         .map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&answer)?)
 }
 
 /// The line tree from where a line's moves (`Move[]` as JSON) reach, for a chance outcome the
-/// tree listed without its line: a `LineStep` as JSON. Other arguments as for `line_tree`.
+/// tree listed without its line: a `LineStep` as JSON. Other arguments as for `line_tree`
+/// (`going` last).
 #[wasm_bindgen]
 pub fn line_tree_from(
     record: &str,
@@ -128,7 +143,9 @@ pub fn line_tree_from(
     horizon: &str,
     cards: &str,
     moves: &str,
+    going: Option<String>,
 ) -> Result<String, JsError> {
+    let going = parse_going(going)?;
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
     let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
@@ -141,6 +158,7 @@ pub fn line_tree_from(
         node,
         &goal,
         horizon,
+        going,
         &moves,
         crate::solver::Expand::SHOWN,
     )

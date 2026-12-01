@@ -22,7 +22,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Goal, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, open, their_answers};
+use super::{Goal, Going, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, open, their_answers};
 use crate::card_data::Cards;
 use crate::engine::{ChanceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::Record;
@@ -170,7 +170,30 @@ pub fn line_tree(
     goal: &Goal,
     horizon: Horizon,
 ) -> Result<GoalAnswer, SolveError> {
-    line_tree_with(cards, record, node, goal, horizon, SpeedUps::ALL, Expand::SHOWN).map(|(a, _)| a)
+    line_tree_going(cards, record, node, goal, horizon, None)
+}
+
+/// As `line_tree`, going first or second for a setup horizon whose record doesn't say who
+/// goes first (node 0 of a new game).
+pub fn line_tree_going(
+    cards: &Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+    horizon: Horizon,
+    going: Option<Going>,
+) -> Result<GoalAnswer, SolveError> {
+    line_tree_going_with(
+        cards,
+        record,
+        node,
+        goal,
+        horizon,
+        going,
+        SpeedUps::ALL,
+        Expand::SHOWN,
+    )
+    .map(|(a, _)| a)
 }
 
 /// As `line_tree`, with the speed-ups and the expansion chosen, and what the search did.
@@ -183,7 +206,22 @@ pub fn line_tree_with(
     speed_ups: SpeedUps,
     expand: Expand,
 ) -> Result<(GoalAnswer, SearchStats), SolveError> {
-    let (search, s) = match open(cards, record, node, goal, horizon, speed_ups, u64::MAX)? {
+    line_tree_going_with(cards, record, node, goal, horizon, None, speed_ups, expand)
+}
+
+/// As `line_tree_with`, going first or second (`line_tree_going`).
+#[allow(clippy::too_many_arguments)]
+pub fn line_tree_going_with(
+    cards: &Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+    horizon: Horizon,
+    going: Option<Going>,
+    speed_ups: SpeedUps,
+    expand: Expand,
+) -> Result<(GoalAnswer, SearchStats), SolveError> {
+    let (search, s) = match open(cards, record, node, goal, horizon, going, speed_ups, u64::MAX)? {
         Opened::AlreadyTrue => return Ok((GoalAnswer::AlreadyTrue, SearchStats::default())),
         Opened::Search(search, s) => (search, s),
     };
@@ -203,17 +241,20 @@ pub fn line_tree_with(
 }
 
 /// The line tree from the position a line's `moves` reach from `node` (a chance outcome the
-/// tree listed without its line). Its `nodes` follow the moves' nodes.
+/// tree listed without its line). Its `nodes` follow the moves' nodes. `going` as for
+/// `line_tree_going`.
+#[allow(clippy::too_many_arguments)]
 pub fn line_tree_from(
     cards: &Cards,
     record: &Record,
     node: Option<usize>,
     goal: &Goal,
     horizon: Horizon,
+    going: Option<Going>,
     moves: &[Move],
     expand: Expand,
 ) -> Result<LineStep, SolveError> {
-    let (search, mut s) = match open(cards, record, node, goal, horizon, SpeedUps::ALL, u64::MAX)? {
+    let (search, mut s) = match open(cards, record, node, goal, horizon, going, SpeedUps::ALL, u64::MAX)? {
         Opened::AlreadyTrue => return Ok(LineStep::End { reached: true }),
         Opened::Search(search, s) => (search, s),
     };

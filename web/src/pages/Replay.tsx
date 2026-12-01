@@ -43,7 +43,9 @@ import type { Viewer as Seen } from '../game/types/Viewer'
 import Analysis, {
   type AnalysisPlace,
   type GoalView,
+  type GoalWhen,
   type OtherGoal,
+  type SetupPlace,
   type TreeLines,
 } from '../replay/Analysis.tsx'
 import type { LineShown } from '../replay/lineTree.ts'
@@ -81,7 +83,6 @@ import {
   type NoteAt,
   type Study,
   type StudyGoal,
-  type GoalHorizon,
   type StudyGroup,
   type StudyNote,
 } from '../replay/study.ts'
@@ -1158,20 +1159,29 @@ function Viewer({
       ? turnPlayer(fromState.turn, fromState.firstPlayer)
       : null
   const yourTurn = mover !== null && (record.viewpoint === 'all' || record.viewpoint === mover)
+  // At node 0 of a new game or an import's setup nodes: setup goals, for the record's player
+  // (Player 1 on an all-seeing record), going first or second as the record says, if it does.
+  const inSetup = fromState?.phase === 'setup'
+  const you = record.viewpoint === 'all' ? 0 : record.viewpoint
+  const analyst = yourTurn ? mover : inSetup ? you : null
+  const firstPlayer = states.at(-1)?.firstPlayer ?? null
+  const setup: SetupPlace | null = inSetup
+    ? { going: firstPlayer === null ? null : firstPlayer === you ? 'first' : 'second' }
+    : null
   const entries = useMemo(
-    () => (fromState && yourTurn ? playerEntries(db, record, fromState, mover) : []),
-    [db, record, fromState, yourTurn, mover],
+    () => (fromState && analyst !== null ? playerEntries(db, record, fromState, analyst) : []),
+    [db, record, fromState, analyst],
   )
   // Goals live in the Study on the main line (the start and the record's own nodes).
   const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
   const specOf = (goal: StudyGoal): RunSpec | null => {
-    if (mover === null) return null
+    if (analyst === null) return null
     const node = from > 0 ? mLine[from - 1] : undefined
     let unnamedPrizes = 0
     try {
-      const known = solver.knowledge(record, node, mover as 0 | 1)
-      unnamedPrizes = known.players[mover].ownDeck?.unnamedPrizes ?? 0
+      const known = solver.knowledge(record, node, analyst as 0 | 1)
+      unnamedPrizes = known.players[analyst].ownDeck?.unnamedPrizes ?? 0
     } catch {
       // No line about unnamed prizes.
     }
@@ -1183,6 +1193,7 @@ function Viewer({
         goal: JSON.stringify(goalOf(db, parts)),
         horizon: goal.horizon,
         cards: runCards,
+        ...(goal.going ? { going: goal.going } : {}),
       },
       cards: entries.map((e) => e.card),
       unnamedPrizes,
@@ -1190,7 +1201,7 @@ function Viewer({
   }
   const allGoals = goalBook.goals
   const goalsHere = onMainLine ? allGoals.filter((g) => g.node === nodeShown) : []
-  const canRun = yourTurn && entries.length > 0
+  const canRun = analyst !== null && entries.length > 0
   // A goal runs when its node is reached, once: moving away and back keeps its result.
   useEffect(() => {
     if (!canRun) return
@@ -1205,21 +1216,16 @@ function Viewer({
     rows: storedRows(parts),
     ...(groups.length > 0 ? { groups } : {}),
   })
-  const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[], horizon: GoalHorizon) => {
+  const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
-    goalBook.onChange([...allGoals, { id, node: nodeShown, ...goalBody(parts, groups), horizon }])
+    goalBook.onChange([...allGoals, { id, node: nodeShown, ...goalBody(parts, groups), ...when }])
   }
-  const editGoal = (
-    id: number,
-    parts: ResolvedPart[][],
-    groups: StudyGroup[],
-    horizon: GoalHorizon,
-  ) => {
+  const editGoal = (id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
     goalBook.onChange(
       allGoals.map((g) => {
         if (g.id !== id) return g
-        const { groups: _, ...rest } = g
-        return { ...rest, ...goalBody(parts, groups), horizon }
+        const { groups: _, going: _going, ...rest } = g
+        return { ...rest, ...goalBody(parts, groups), ...when }
       }),
     )
     goals.forget(id)
@@ -1278,8 +1284,8 @@ function Viewer({
   )
   const place: AnalysisPlace = !onMainLine
     ? { kind: 'notMainLine' }
-    : yourTurn && entries.length > 0
-      ? { kind: 'turn', entries, onFind: addGoal }
+    : canRun
+      ? { kind: 'turn', entries, setup, onFind: addGoal }
       : {
           kind: 'notYourTurn',
           jump: nearest && {

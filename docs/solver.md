@@ -44,6 +44,24 @@ notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11
   (until M8's damage rules): attacking isn't tried this turn, only ending it; a game that
   ends before the goal check (no Pokémon left, the opponent's last prize) doesn't reach the
   goal; a goal true at the node isn't "Already true" by next turn (Checkup can undo it).
+- Built (M6 15): **By your turn 1 / 2** (`Horizon::YourTurn1`, `YourTurn2`) from node 0 of a
+  new game or an import's setup nodes, the player being the record's viewer, against the
+  passive opponent from the start. Who goes first is the record's (an import's choice, even
+  at nodes before it), else `Going` per goal (refused when it contradicts the record); the
+  search plays the coin flip and the choice to match, since how it was decided changes
+  nothing after. The opening hand and mulligan redraws are chances with multiset outcomes;
+  the mulligans are averaged out exactly: a redraw is the same chance from the same deck and
+  nothing else changes for the player, so v = Σ_basic p·v(hand) / P(Basic), with no line
+  ever taking a mulligan (`Search::outcomes`, "Mulligans"), so the line tree starts at the
+  hands with a Basic. Setup goals return a line tree like any goal (`line_tree_going`, WASM
+  `line_tree` with `going`). Narrowest assumptions, marked: the
+  passive opponent never mulligans (so your hand never gets extra draws); both players
+  draw on their first turn (the odds page's rule); a deck with no Basic Pokémon has no odds.
+  Speed-ups for the setup, both exact (`key.rs`, "In the setup" and "Irrelevant cards"):
+  alike cards from the opening hand on when nothing can go into the deck, and, for a goal
+  that reads only the hand on a deck with no card files, every card the goal doesn't name
+  alike by kind (Basic Pokémon or not), with dominance pruning in every turn
+  (`reach.rs`).
 - **Prizes.** Before the player's first full deck search they know none of their prizes, so
   a search starts with a `Prizes` chance (`docs/engine.md`, "Unknown prizes"); the line tree
   shows its branch ("Dragapult ex prized, 13%"). After it the player knew their prizes, and

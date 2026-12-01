@@ -16,6 +16,7 @@ mod inert;
 mod keys;
 mod line_tree;
 mod next_turn;
+mod setup;
 
 const RIOLU: &str = "MEG-76"; // Basic
 const MAKUHITA: &str = "MEG-72"; // Basic

@@ -603,7 +603,29 @@ listed.
   - Narrow until M8 (marked in `docs/solver.md`): no attacking this turn; a game ended before
     the check fails the goal; taking prizes whose cards are known stops the engine, so your
     Prize cards for an opponent's Pokémon Knocked Out at Checkup end the run with an error.
-- ☐ [15 Setup goals from node 0](docs/tickets/m6/15-setup-goals.md) · blocked by 04, 06, 10
+- ☑ [15 Setup goals from node 0](docs/tickets/m6/15-setup-goals.md) · blocked by 04, 06, 10
+  Done (2026-12-01): `Horizon::YourTurn1` / `YourTurn2` and `Going` (first, second) from
+  node 0 of a new game or an import's setup nodes, against the passive opponent from the
+  start; who goes first is the record's when it says (even at nodes before the choice), else
+  the goal's, and a contradicting one is refused. The opening hand and mulligan redraws are
+  chances with multiset outcomes; mulligans are averaged out exactly (only hands with a Basic,
+  each over P(Basic)), so setup goals get a line tree like any goal (`line_tree_going`, WASM
+  `line_tree` / `line_tree_from` with `going`). Exact setup speed-ups (`key.rs`): alike cards
+  from the opening hand when nothing can go into the deck, and for a hand-only goal on a deck
+  with no card files, every card the goal doesn't name as Basic Pokémon or not, with
+  dominance in every turn. Builder at setup nodes: **By your turn 1 / 2** and, where the
+  record doesn't say, **Going first / second**; the result reads "By your turn 2, going
+  second"; the Study keeps `going`. Tests: a tiny deck against the closed form (turn 1 and 2,
+  first and second, mulligans), Lillie's Determination going second beating going first,
+  speed-ups against the plain search, an import's setup nodes following the record, three
+  real lists with every card blanked equal to the odds page's `chance` to 9 digits through
+  the WASM, the page. Assumptions, marked in `docs/solver.md`: the passive opponent never
+  mulligans; both players draw on turn 1; a deck with no Basic has no odds.
+  Timing (`solver_setup_timing`, release, one run): the Dragapult list (29678) blanked,
+  "Dragapult ex in hand" by your turn 2 going second, 10 ms and 217 positions; as listed, it
+  stopped at a 10M-position cap after 125 s (80k positions/s, unfinished): Lillie's
+  Determination can shuffle into the deck, so alike cards stay off and the opening hand is
+  1.3M sets of prints. Left for 20.
 - ☐ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
 - ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16.
   Decided early with the owner (2026-12-01), since turn 4 with Lillie's (~69k draw outcomes)

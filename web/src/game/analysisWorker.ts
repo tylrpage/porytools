@@ -16,7 +16,7 @@ scope.onmessage = async ({ data: m }) => {
     await ready
     scope.postMessage({
       id: m.id,
-      json: wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards),
+      json: wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards, m.going),
     })
   } catch (e) {
     scope.postMessage({ id: m.id, error: (e as Error).message ?? String(e) })

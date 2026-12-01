@@ -193,7 +193,7 @@ describe('the Analysis tab', () => {
     expect(goalCards(sheet)[1]).toHaveTextContent('25%')
   })
 
-  it("keeps each node's goals there; setup nodes have none", async () => {
+  it("keeps each node's goals there; a setup node has its own, by your turn 1 or 2", async () => {
     await renderReplay()
     let sheet = openAnalysis()
     findOdds(sheet, 'Mega Lucario ex')
@@ -202,7 +202,7 @@ describe('the Analysis tab', () => {
     press('ArrowLeft')
     sheet = openAnalysis()
     expect(goalCards(sheet)).toEqual([])
-    expect(sheet).toHaveTextContent('Analysis runs on your turns')
+    expect(within(sheet).getByRole('combobox', { name: 'By when' })).toHaveValue('yourTurn1')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
     press('End')
     sheet = openAnalysis()
