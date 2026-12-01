@@ -1,10 +1,10 @@
-// The page's goals and their runs (docs/replay-viewer.md, Running): kept until the page is
-// left (goals join the Study in ticket 07); runs survive moving between nodes.
+// The page's goal runs (docs/replay-viewer.md, Running): a goal is in the Study, its run is
+// not. Runs start when the goal's node is reached, survive moving between nodes, and are
+// gone when the page is left; results are never saved.
 import { useCallback, useRef, useState } from 'react'
 import type { Card } from '../cards/types.ts'
 import type { AnalysisRunner, OddsJob } from '../game/analysis.ts'
 import type { GoalOdds } from '../game/types/GoalOdds'
-import type { NoteAt } from './study.ts'
 
 export type RunStatus =
   | { kind: 'waiting' }
@@ -13,40 +13,42 @@ export type RunStatus =
   | { kind: 'cancelled' }
   | { kind: 'failed'; message: string }
 
-/** A goal set at a node and its run. Kept until the page is left (goals join the Study in
- *  ticket 07). */
-export interface GoalRun {
-  id: number
-  /** The node it was set at (the one shown, even when it analyses from the one before). */
-  at: NoteAt
-  words: string
+/** What a run needs, worked out at the goal's node. */
+export interface RunSpec {
   job: OddsJob
   /** The turn player's cards, for the result's support lines. */
   cards: Card[]
   /** Prizes the record doesn't name, counted in the deck. */
   unnamedPrizes: number
+}
+
+export interface GoalRun extends RunSpec {
   status: RunStatus
 }
 
-export type NewGoal = Omit<GoalRun, 'id' | 'status'>
-
-/** The page's goals and their runs: runs survive moving between nodes; Cancel stops one. */
+/** The page's runs, by goal id: runs survive moving between nodes; Cancel stops one. */
 export function useGoalRuns(runner: AnalysisRunner) {
-  const [runs, setRuns] = useState<GoalRun[]>([])
+  const [runs, setRuns] = useState<ReadonlyMap<number, GoalRun>>(new Map())
   const cancels = useRef(new Map<number, () => void>())
-  const next = useRef(0)
+  // Goals started this visit, known at once (before the state catches up).
+  const started = useRef(new Set<number>())
 
-  const start = useCallback(
-    (run: GoalRun) => {
-      const set = (status: RunStatus) =>
-        setRuns((rs) => rs.map((r) => (r.id === run.id ? { ...r, status } : r)))
+  const patch = (id: number, change: (r: GoalRun) => GoalRun) =>
+    setRuns((rs) => {
+      const run = rs.get(id)
+      return run ? new Map(rs).set(id, change(run)) : rs
+    })
+
+  const launch = useCallback(
+    (id: number, spec: RunSpec) => {
+      const set = (status: RunStatus) => patch(id, (r) => ({ ...r, status }))
       const done = (status: RunStatus) => {
-        cancels.current.delete(run.id)
+        cancels.current.delete(id)
         set(status)
       }
       cancels.current.set(
-        run.id,
-        runner.run(run.job, {
+        id,
+        runner.run(spec.job, {
           onStart: () => set({ kind: 'running', since: Date.now() }),
           onDone: (odds) => done({ kind: 'done', odds }),
           onError: (message) => done({ kind: 'failed', message }),
@@ -56,20 +58,35 @@ export function useGoalRuns(runner: AnalysisRunner) {
     [runner],
   )
 
-  const add = (goal: NewGoal) => {
-    const run: GoalRun = { ...goal, id: next.current++, status: { kind: 'waiting' } }
-    setRuns((rs) => [...rs, run])
-    start(run)
+  /** Whether the goal has been run (or is running) since the page opened. */
+  const has = (id: number) => started.current.has(id)
+
+  const start = (id: number, spec: RunSpec) => {
+    started.current.add(id)
+    setRuns((rs) => new Map(rs).set(id, { ...spec, status: { kind: 'waiting' } }))
+    launch(id, spec)
   }
   const cancel = (id: number) => {
     cancels.current.get(id)?.()
     cancels.current.delete(id)
-    setRuns((rs) => rs.map((r) => (r.id === id ? { ...r, status: { kind: 'cancelled' } } : r)))
+    patch(id, (r) => ({ ...r, status: { kind: 'cancelled' } }))
   }
-  const rerun = (run: GoalRun) => {
-    const again: GoalRun = { ...run, status: { kind: 'waiting' } }
-    setRuns((rs) => rs.map((r) => (r.id === run.id ? again : r)))
-    start(again)
+  const rerun = (id: number) => {
+    const run = runs.get(id)
+    if (!run) return
+    patch(id, (r) => ({ ...r, status: { kind: 'waiting' } }))
+    launch(id, run)
   }
-  return { runs, add, cancel, rerun }
+  /** The goal changed or is gone: stop its run and drop it, so a changed goal starts afresh. */
+  const forget = (id: number) => {
+    cancels.current.get(id)?.()
+    cancels.current.delete(id)
+    started.current.delete(id)
+    setRuns((rs) => {
+      const next = new Map(rs)
+      next.delete(id)
+      return next
+    })
+  }
+  return { runs, has, start, cancel, rerun, forget }
 }

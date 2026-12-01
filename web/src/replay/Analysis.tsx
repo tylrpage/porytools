@@ -10,29 +10,86 @@ import { resolveConditions, type Conditions, type Resolved } from '../components
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
 import { builtInGroups, copiesIn } from '../odds/groups.ts'
+import Dialog from './Dialog.tsx'
+import { builderRows } from './goals.ts'
+import { NoteEditor, NoteView } from './NoteBox.tsx'
+import type { StudyGoal } from './study.ts'
 import type { GoalRun } from './useGoalRuns.ts'
 
 /** Where analysis stands at the node shown. */
 export type AnalysisPlace =
   | { kind: 'turn'; entries: DeckEntry[]; onFind(parts: Resolved[][]): void }
   | { kind: 'notYourTurn'; jump: { label: string; go(): void } | null }
+  | { kind: 'notMainLine' }
+
+/** A goal at the node shown, with its words and its run (none until the node is reached
+ *  with the goal runnable). */
+export interface GoalView {
+  goal: StudyGoal
+  words: string
+  run: GoalRun | undefined
+}
+
+/** A goal elsewhere in the Study, as a jump link. */
+export interface OtherGoal {
+  goal: StudyGoal
+  label: string
+}
 
 export default function Analysis({
   place,
-  runs,
+  goals,
+  others,
   supportDb,
   onCancel,
   onRerun,
+  onEdit,
+  onDelete,
+  onNote,
+  onJump,
 }: {
   place: AnalysisPlace
   /** This node's goals. */
-  runs: GoalRun[]
+  goals: GoalView[]
+  /** The Study's goals at other nodes. */
+  others: OtherGoal[]
   /** The card data with support and review, once loaded. */
   supportDb: CardDb | null
   onCancel(id: number): void
-  onRerun(run: GoalRun): void
+  onRerun(id: number): void
+  /** Find odds on an edited goal: replaces it in place and reruns. */
+  onEdit(id: number, parts: Resolved[][]): void
+  onDelete(id: number): void
+  onNote(id: number, text: string | null): void
+  onJump(node: StudyGoal['node']): void
 }) {
   const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [noting, setNoting] = useState<number | null>(null)
+  const [deleting, setDeleting] = useState<GoalView | null>(null)
+  const moreGoals = others.length > 0 && (
+    <section className="more-goals" aria-label="More goals in this Study">
+      <p className="muted small">
+        {others.length} more {plural(others.length, 'goal', 'goals')} in this Study
+      </p>
+      <ul>
+        {others.map(({ goal, label }) => (
+          <li key={goal.id}>
+            <button type="button" className="link" onClick={() => onJump(goal.node)}>
+              {label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+  if (place.kind === 'notMainLine')
+    return (
+      <div className="analysis">
+        <p>Goals are kept on the main line.</p>
+        {moreGoals}
+      </div>
+    )
   if (place.kind === 'notYourTurn')
     return (
       <div className="analysis">
@@ -42,21 +99,40 @@ export default function Analysis({
             {place.jump.label}
           </button>
         )}
+        {moreGoals}
       </div>
     )
-  const building = adding || runs.length === 0
+  const building = adding || goals.length === 0
   return (
     <div className="analysis">
-      {runs.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
-      {runs.map((run) => (
-        <GoalCard
-          key={run.id}
-          run={run}
-          supportDb={supportDb}
-          onCancel={() => onCancel(run.id)}
-          onRerun={() => onRerun(run)}
-        />
-      ))}
+      {goals.length === 0 && <p>Ask how likely you were to reach a goal from here, and how.</p>}
+      {goals.map((view) => {
+        const id = view.goal.id
+        return (
+          <GoalCard
+            key={id}
+            view={view}
+            supportDb={supportDb}
+            entries={place.entries}
+            editing={editing === id}
+            noting={noting === id}
+            onCancel={() => onCancel(id)}
+            onRerun={() => onRerun(id)}
+            onEdit={() => setEditing(id)}
+            onEdited={(parts) => {
+              setEditing(null)
+              onEdit(id, parts)
+            }}
+            onEditCancel={() => setEditing(null)}
+            onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
+            onNoting={(on) => setNoting(on ? id : null)}
+            onNote={(text) => {
+              setNoting(null)
+              onNote(id, text)
+            }}
+          />
+        )
+      })}
       {building ? (
         <GoalBuilder
           entries={place.entries}
@@ -64,12 +140,34 @@ export default function Analysis({
             setAdding(false)
             place.onFind(parts)
           }}
-          onCancel={runs.length > 0 ? () => setAdding(false) : undefined}
+          onCancel={goals.length > 0 ? () => setAdding(false) : undefined}
         />
       ) : (
         <button type="button" onClick={() => setAdding(true)}>
           Add a goal
         </button>
+      )}
+      {moreGoals}
+      {deleting && (
+        <Dialog label="Delete goal" className="confirm" onClose={() => setDeleting(null)}>
+          <h2>Delete this goal?</h2>
+          <p>Its note goes with it.</p>
+          <div className="paste-actions">
+            <button type="button" onClick={() => setDeleting(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                onDelete(deleting.goal.id)
+                setDeleting(null)
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </Dialog>
       )}
     </div>
   )
@@ -78,21 +176,26 @@ export default function Analysis({
 /** The odds page's condition rows, with only the In hand part and the This turn horizon. */
 function GoalBuilder({
   entries,
+  initial,
   onFind,
   onCancel,
 }: {
   entries: DeckEntry[]
+  /** The rows to reopen (Edit); a new goal starts with one row. */
+  initial?: Conditions
   onFind(parts: Resolved[][]): void
   onCancel?: () => void
 }) {
   const groups = builtInGroups(entries)
   const options = cardOptions(entries, groups)
-  const [parts, setParts] = useState<Conditions>(() => [[{ key: options[0].key, atLeast: 1 }]])
+  const [parts, setParts] = useState<Conditions>(
+    () => initial ?? [[{ key: options[0].key, atLeast: 1 }]],
+  )
   const maxAtLeast = (ids: ReadonlySet<string>) => copiesIn(entries, ids)
   return (
     <form
       className="question goal-builder"
-      aria-label="New goal"
+      aria-label={initial ? 'Edit goal' : 'New goal'}
       onSubmit={(e) => {
         e.preventDefault()
         onFind(resolveConditions(parts, options, maxAtLeast))
@@ -150,20 +253,50 @@ function Running({ since, onCancel }: { since: number; onCancel(): void }) {
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
 function GoalCard({
-  run,
+  view,
   supportDb,
+  entries,
+  editing,
+  noting,
   onCancel,
   onRerun,
+  onEdit,
+  onEdited,
+  onEditCancel,
+  onDelete,
+  onNoting,
+  onNote,
 }: {
-  run: GoalRun
+  view: GoalView
   supportDb: CardDb | null
+  entries: DeckEntry[]
+  editing: boolean
+  noting: boolean
   onCancel(): void
   onRerun(): void
+  onEdit(): void
+  onEdited(parts: Resolved[][]): void
+  onEditCancel(): void
+  onDelete(): void
+  onNoting(on: boolean): void
+  onNote(text: string | null): void
 }) {
-  const { status } = run
+  const { goal, words, run } = view
+  const status = run?.status ?? { kind: 'waiting' as const }
+  if (editing)
+    return (
+      <article className="goal-card" aria-label={words}>
+        <GoalBuilder
+          entries={entries}
+          initial={builderRows(goal.rows)}
+          onFind={onEdited}
+          onCancel={onEditCancel}
+        />
+      </article>
+    )
   return (
-    <article className="goal-card" aria-label={run.words}>
-      <p className="goal-words">{run.words}</p>
+    <article className="goal-card" aria-label={words}>
+      <p className="goal-words">{words}</p>
       <p className="muted small">This turn</p>
       {status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
       {status.kind === 'running' && <Running since={status.since} onCancel={onCancel} />}
@@ -181,7 +314,7 @@ function GoalCard({
       {status.kind === 'done' && status.odds.kind === 'alreadyTrue' && (
         <p className="goal-status">Already true here</p>
       )}
-      {status.kind === 'done' && status.odds.kind === 'odds' && (
+      {status.kind === 'done' && status.odds.kind === 'odds' && run && (
         <>
           <p className="goal-odds">{wholePercent(status.odds.odds)}</p>
           <SupportLines cards={run.cards} supportDb={supportDb} />
@@ -193,6 +326,24 @@ function GoalCard({
           )}
         </>
       )}
+      {noting ? (
+        <NoteEditor initial={goal.note ?? ''} onSave={onNote} onCancel={() => onNoting(false)} />
+      ) : goal.note ? (
+        <NoteView text={goal.note} onEdit={() => onNoting(true)} onDelete={() => onNote(null)} />
+      ) : null}
+      <div className="goal-actions">
+        <button type="button" onClick={onEdit}>
+          Edit
+        </button>
+        <button type="button" onClick={onDelete}>
+          Delete
+        </button>
+        {!goal.note && !noting && (
+          <button type="button" onClick={() => onNoting(true)}>
+            Add note
+          </button>
+        )}
+      </div>
     </article>
   )
 }

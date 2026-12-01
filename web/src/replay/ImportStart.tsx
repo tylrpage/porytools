@@ -73,7 +73,7 @@ function DecklistZone({
     const unreadable = parsed.problems.some((p) => p.severity === 'error')
     if (unreadable || total !== DECK_SIZE || !hasBasic) return
     const decklist = parsed.lines.map((l) => [l.printId, l.count] as [string, number])
-    onOpen({ kind: 'study', study: { record: solver.newGame(db, decklist), notes: [] } })
+    onOpen({ kind: 'study', study: { record: solver.newGame(db, decklist), notes: [], goals: [] } })
   }
 
   return (

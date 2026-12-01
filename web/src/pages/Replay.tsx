@@ -39,8 +39,8 @@ import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
-import Analysis, { type AnalysisPlace } from '../replay/Analysis.tsx'
-import { useGoalRuns } from '../replay/useGoalRuns.ts'
+import Analysis, { type AnalysisPlace, type GoalView, type OtherGoal } from '../replay/Analysis.tsx'
+import { useGoalRuns, type RunSpec } from '../replay/useGoalRuns.ts'
 import Board from '../replay/Board.tsx'
 import CardFace from '../replay/CardFace.tsx'
 import {
@@ -71,6 +71,8 @@ import {
   studyHasWork,
   type NoteAt,
   type Study,
+  type GoalPart,
+  type StudyGoal,
   type StudyNote,
 } from '../replay/study.ts'
 import ShownDialog from '../replay/ShownDialog.tsx'
@@ -80,7 +82,14 @@ import { Player, Text } from '../replay/Text.tsx'
 import Timeline from '../replay/Timeline.tsx'
 import { useLatest, useWide } from '../replay/hooks.ts'
 import { useImport, type Imported } from '../replay/useImport.ts'
-import { goalOf, goalWords, playerEntries } from '../replay/goals.ts'
+import {
+  goalOf,
+  goalWords,
+  playerEntries,
+  resolveStored,
+  storedRows,
+  storedWords,
+} from '../replay/goals.ts'
 import '../replay/replay.css'
 
 type Loaded =
@@ -135,7 +144,8 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
 function hasWork(session: Session): boolean {
   return session.kind === 'study'
     ? studyHasWork(session.study)
-    : session.kind === 'import' && (session.notes ?? []).length > 0
+    : session.kind === 'import' &&
+        ((session.notes ?? []).length > 0 || (session.goals ?? []).length > 0)
 }
 
 /** The session (docs/live-import.md): nothing open, a Study, or an import. */
@@ -266,6 +276,7 @@ function StudySession({
       record={study.record}
       tools={tools}
       studyNotes={{ notes: study.notes, onChange: (notes) => onChange({ ...study, notes }) }}
+      studyGoals={{ goals: study.goals, onChange: (goals) => onChange({ ...study, goals }) }}
     />
   )
 }
@@ -677,7 +688,13 @@ function ImportSteps({
     <>
       <CopyButton
         label="Copy Study"
-        text={() => encodeStudy({ record: result.record, notes: session.notes ?? [] })}
+        text={() =>
+          encodeStudy({
+            record: result.record,
+            notes: session.notes ?? [],
+            goals: session.goals ?? [],
+          })
+        }
       />
       {change && (
         <button type="button" onClick={() => go(change)}>
@@ -714,6 +731,10 @@ function ImportSteps({
         studyNotes={{
           notes: session.notes ?? [],
           onChange: (n) => onChange({ ...session, notes: n }),
+        }}
+        studyGoals={{
+          goals: session.goals ?? [],
+          onChange: (g) => onChange({ ...session, goals: g }),
         }}
       />
       {report}
@@ -830,6 +851,7 @@ function Viewer({
   openAtEnd,
   notes,
   studyNotes,
+  studyGoals,
   panel,
 }: {
   db: CardDb
@@ -848,6 +870,8 @@ function Viewer({
   notes?: ReactNode
   /** The Study's notes (Study.notes), written in the log; none without this. */
   studyNotes?: { notes: StudyNote[]; onChange(notes: StudyNote[]): void }
+  /** The Study's goals (Study.goals); without this they last only while the page is open. */
+  studyGoals?: { goals: StudyGoal[]; onChange(goals: StudyGoal[]): void }
   /** A question answered off the board (the prints and prize questions): it takes the
    *  board's place, and the banner switches between the two. `highlight` is what the board
    *  outlines at the question: the copies of these prints the action in question moves, or
@@ -865,8 +889,17 @@ function Viewer({
   const [shownStack, setShownStack] = useState<Shown[]>([])
   const [logOpen, setLogOpen] = useState(false)
   // Analysis: a tab beside the log in the wide view, a sheet like the log's on a phone.
+  // The goals: the Study's, or (an import still going) kept while the page is open.
+  const [localGoals, setLocalGoals] = useState<StudyGoal[]>([])
+  const goalBook = studyGoals ?? { goals: localGoals, onChange: setLocalGoals }
+  // Which tab first: Analysis for a new game or a Study with goals at its first node, else
+  // Log; after that the user's pick.
   const [tab, setTabState] = useState<Tab>(
-    () => savedTab() ?? (isNewGameFromYourDecklist(record) ? 'analysis' : 'log'),
+    () =>
+      savedTab() ??
+      (isNewGameFromYourDecklist(record) || goalBook.goals.some((g) => g.node === null)
+        ? 'analysis'
+        : 'log'),
   )
   const setTab = (t: Tab) => {
     setTabState(t)
@@ -992,8 +1025,11 @@ function Viewer({
     () => (fromState && yourTurn ? playerEntries(db, record, fromState, mover) : []),
     [db, record, fromState, yourTurn, mover],
   )
-  const findOdds = (parts: Resolved[][]) => {
-    if (mover === null) return
+  // Goals live in the Study on the main line (the start and the record's own nodes).
+  const onMainLine = nodeShown === null || mainLine.has(nodeShown)
+  /** What a run of these rows needs, at the node shown. */
+  const specOf = (rows: GoalPart[][]): RunSpec | null => {
+    if (mover === null) return null
     const node = from > 0 ? line[from - 1] : undefined
     let unnamedPrizes = 0
     try {
@@ -1002,9 +1038,8 @@ function Viewer({
     } catch {
       // No line about unnamed prizes.
     }
-    goals.add({
-      at: nodeShown,
-      words: goalWords(parts),
+    const parts = resolveStored(entries, rows)
+    return {
       job: {
         record: JSON.stringify(record),
         node,
@@ -1013,7 +1048,71 @@ function Viewer({
       },
       cards: entries.map((e) => e.card),
       unnamedPrizes,
-    })
+    }
+  }
+  const allGoals = goalBook.goals
+  const goalsHere = onMainLine ? allGoals.filter((g) => g.node === nodeShown) : []
+  const canRun = yourTurn && entries.length > 0
+  // A goal runs when its node is reached, once: moving away and back keeps its result.
+  useEffect(() => {
+    if (!canRun) return
+    for (const g of goalsHere) {
+      if (goals.has(g.id)) continue
+      const spec = specOf(g.rows)
+      if (spec) goals.start(g.id, spec)
+    }
+  })
+  const addGoal = (parts: Resolved[][]) => {
+    const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
+    goalBook.onChange([
+      ...allGoals,
+      { id, node: nodeShown, rows: storedRows(parts), horizon: 'thisTurn' },
+    ])
+  }
+  const editGoal = (id: number, parts: Resolved[][]) => {
+    goalBook.onChange(allGoals.map((g) => (g.id === id ? { ...g, rows: storedRows(parts) } : g)))
+    goals.forget(id)
+  }
+  const deleteGoal = (id: number) => {
+    goals.forget(id)
+    goalBook.onChange(allGoals.filter((g) => g.id !== id))
+  }
+  const noteGoal = (id: number, text: string | null) =>
+    goalBook.onChange(
+      allGoals.map((g) => {
+        if (g.id !== id) return g
+        const { note: _, ...rest } = g
+        return text === null ? rest : { ...rest, note: text }
+      }),
+    )
+  const goalViews: GoalView[] = goalsHere.map((goal) => ({
+    goal,
+    words: canRun ? goalWords(resolveStored(entries, goal.rows)) : storedWords(db, goal.rows),
+    run: goals.runs.get(goal.id),
+  }))
+  const otherGoals: OtherGoal[] = allGoals
+    .filter((g) => g.node !== nodeShown && (g.node === null || mainLine.has(g.node)))
+    .map((goal) => ({
+      goal,
+      label: `${steps.find((s) => s.node === goal.node)?.turnText ?? 'Start'}: ${storedWords(db, goal.rows)}`,
+    }))
+  // Goal markers and log icons: the nodes with goals.
+  const goalNodes = useMemo(
+    () => new Map<NoteAt, string>(allGoals.map((g) => [g.node, storedWords(db, g.rows)])),
+    [allGoals, db],
+  )
+  const jumpToGoal = (node: NoteAt) => {
+    if (node === null) setPos(0)
+    else goToNode(node)
+  }
+  /** The log's goal icon: there, with Analysis open. */
+  const openGoals = (node: NoteAt) => {
+    jumpToGoal(node)
+    if (wide) setTabState('analysis')
+    else {
+      setLogOpen(false)
+      setAnalysisSheet(true)
+    }
   }
   // On a player's record, the other player's turns: a jump to your nearest turn.
   const ownTurns =
@@ -1023,9 +1122,10 @@ function Viewer({
     (best, s) => (best === null || distance(s) < distance(best) ? s : best),
     null,
   )
-  const place: AnalysisPlace =
-    yourTurn && entries.length > 0
-      ? { kind: 'turn', entries, onFind: findOdds }
+  const place: AnalysisPlace = !onMainLine
+    ? { kind: 'notMainLine' }
+    : yourTurn && entries.length > 0
+      ? { kind: 'turn', entries, onFind: addGoal }
       : {
           kind: 'notYourTurn',
           jump: nearest && {
@@ -1214,16 +1314,23 @@ function Viewer({
       onJump={setPos}
       onBranch={goToNode}
       noteBook={noteBook}
+      goalNodes={goalNodes}
+      onGoals={openGoals}
     />
   )
   const analysis = (
     <Analysis
       key={String(nodeShown)}
       place={place}
-      runs={goals.runs.filter((r) => r.at === nodeShown)}
+      goals={goalViews}
+      others={otherGoals}
       supportDb={supportDb}
       onCancel={goals.cancel}
       onRerun={goals.rerun}
+      onEdit={editGoal}
+      onDelete={deleteGoal}
+      onNote={noteGoal}
+      onJump={jumpToGoal}
     />
   )
 
@@ -1256,6 +1363,7 @@ function Viewer({
               onSeek={setPos}
               onKey={onKey}
               notes={noteMarks}
+              goals={goalNodes}
             />
             <div className="replay-buttons">
               <ScrubButton
@@ -1356,6 +1464,8 @@ function Viewer({
             }}
             onBranch={goToNode}
             noteBook={noteBook}
+            goalNodes={goalNodes}
+            onGoals={openGoals}
           />
         </Dialog>
       )}

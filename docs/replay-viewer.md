@@ -327,10 +327,16 @@ Top to bottom:
 - The Analysis tab (M6 06): until setup goals (ticket 15), setup nodes and the end of the
   game say "Analysis runs on your turns" like the opponent's turns (with the jump on a
   player's record). A cancelled goal says "Cancelled" with **Find odds** to run it again
-  (Edit and Delete come with 07). The builder has **Cancel** when the node already has
+  (Edit and Delete came with 07). The builder has **Cancel** when the node already has
   goals. "Unsupported cards" and the drafts count cover the turn player's whole decklist
   (what a run could draw), not only the cards a run touched. A run that fails says
   "Couldn't find the odds:" and why (the opponent has a choice, a card the engine can't run).
+
+- Goals in the Study (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
+  reopens it exactly) with its horizon and note; results are never stored. A code with a goal
+  part or horizon this version can't read refuses to open, with a message. Goals are set on the
+  main line only (a branch says so). On a branch line the Analysis tab shows "Goals are kept on
+  the main line." A goal's link under "n more goals" reads "Turn: goal in words".
 
 ## Later
 - Sharper close-ups would need a second, large image URL per card (CLAUDE.md allows one

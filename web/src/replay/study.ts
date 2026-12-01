@@ -14,9 +14,32 @@ export interface StudyNote {
   text: string
 }
 
+/** One row of a goal's builder: its part, and what the part needs. Only In hand so far; later
+ *  parts (In play, Can attack, Energy attached) join this union. `key` is a card picker key. */
+export type GoalPart = { part: 'inHand'; key: string; atLeast: number }
+
+/** Whether a stored part is one this version can read whole. */
+const PART_KINDS: ReadonlySet<string> = new Set<GoalPart['part']>(['inHand'])
+
+/** The goal builder's horizon: This turn so far; Next turn and setup horizons join later. */
+export type GoalHorizon = 'thisTurn'
+
+/** A goal set at a node, kept as the builder's rows so Edit reopens it exactly. Never its
+ *  results. */
+export interface StudyGoal {
+  /** Names the goal while the page is open; not saved in the code (numbered on reading). */
+  id: number
+  node: NoteAt
+  /** The builder's rows: every group must hold; within a group, any one part. */
+  rows: GoalPart[][]
+  horizon: GoalHorizon
+  note?: string
+}
+
 export interface Study {
   record: GameRecord
   notes: StudyNote[]
+  goals: StudyGoal[]
 }
 
 /** About 500 characters (docs/replay-viewer.md, Goals and notes). */
@@ -28,13 +51,14 @@ const VERSION = 1
 export type Decoded = { study: Study } | { error: string }
 
 export function encodeStudy(study: Study): string {
-  const body = { format: FORMAT, version: VERSION, record: study.record, notes: study.notes }
+  const goals = study.goals.map(({ id: _id, ...goal }) => goal)
+  const body = { format: FORMAT, version: VERSION, record: study.record, notes: study.notes, goals }
   return LZString.compressToEncodedURIComponent(JSON.stringify(body))
 }
 
-/** Whether the Study holds work that closing it would lose (notes now, goals with ticket 07). */
+/** Whether the Study holds work that closing it would lose: notes or goals. */
 export function studyHasWork(study: Study): boolean {
-  return study.notes.length > 0
+  return study.notes.length > 0 || study.goals.length > 0
 }
 
 const notStudy = (why: string): Decoded => ({ error: `Not a Study: ${why}` })
@@ -45,20 +69,70 @@ export function decodeStudy(text: string): Decoded {
   if (code === '') return { error: 'Paste a Study first.' }
   const json = code.startsWith('{') ? code : LZString.decompressFromEncodedURIComponent(code)
   if (!json) return notStudy(NEITHER)
-  let value: { format?: unknown; version?: unknown; record?: unknown; notes?: unknown } | null
+  let value: {
+    format?: unknown
+    version?: unknown
+    record?: unknown
+    notes?: unknown
+    goals?: unknown
+  } | null
   try {
     value = JSON.parse(json)
   } catch {
     return notStudy(NEITHER)
   }
   if (value?.format === 'porytools-game')
-    return { study: { record: value as GameRecord, notes: [] } }
+    return { study: { record: value as GameRecord, notes: [], goals: [] } }
   if (value?.format !== FORMAT) return notStudy(NEITHER)
   if (value.version !== VERSION)
     return { error: 'This Study is from a newer version of porytools and can’t be opened here.' }
   const record = value.record as GameRecord | undefined
   if (record?.format !== 'porytools-game') return notStudy('it holds no game record.')
-  return { study: { record, notes: readNotes(value.notes) } }
+  const goals = readGoals(value.goals)
+  if (goals === null)
+    return {
+      error:
+        'This Study has goals this version of porytools can’t read, so it can’t be opened here.',
+    }
+  return { study: { record, notes: readNotes(value.notes), goals } }
+}
+
+function readPart(value: unknown): GoalPart | null {
+  const p = value as Partial<GoalPart> | null
+  if (!p || typeof p.part !== 'string' || !PART_KINDS.has(p.part)) return null
+  if (
+    p.part === 'inHand' &&
+    typeof p.key === 'string' &&
+    Number.isInteger(p.atLeast) &&
+    p.atLeast! >= 1
+  )
+    return { part: 'inHand', key: p.key, atLeast: p.atLeast! }
+  return null
+}
+
+/** The goals of a code, numbered in order; a code written before goals has none. A goal that
+ *  isn't understood whole (a part or horizon from a newer version) makes the code unreadable:
+ *  null, never a goal read in part. */
+function readGoals(value: unknown): StudyGoal[] | null {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) return null
+  const goals: StudyGoal[] = []
+  for (const g of value as Partial<StudyGoal>[]) {
+    const at = g?.node
+    if (!(typeof at === 'number' || at === null) || g.horizon !== 'thisTurn') return null
+    if (!Array.isArray(g.rows) || g.rows.length === 0) return null
+    const rows: GoalPart[][] = []
+    for (const row of g.rows as unknown[]) {
+      if (!Array.isArray(row) || row.length === 0) return null
+      const parts = row.map(readPart)
+      if (parts.some((p) => p === null)) return null
+      rows.push(parts as GoalPart[])
+    }
+    const goal: StudyGoal = { id: goals.length, node: at, rows, horizon: 'thisTurn' }
+    if (typeof g.note === 'string' && g.note !== '') goal.note = g.note.slice(0, MAX_NOTE)
+    goals.push(goal)
+  }
+  return goals
 }
 
 /** The well-formed notes of a code; a code written before notes has none. */

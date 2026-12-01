@@ -1,7 +1,10 @@
 // Goals as the builder makes them (docs/replay-viewer.md, The goal builder): the condition
 // rows become the solver's `Goal` and the goal in words.
 import type { CardDb } from '../cards/db.ts'
-import type { Resolved } from '../components/conditions.ts'
+import { cardOptions } from '../components/cardOptions.ts'
+import { resolveConditions, type Conditions, type Resolved } from '../components/conditions.ts'
+import { builtInGroups, copiesIn } from '../odds/groups.ts'
+import type { GoalPart } from './study.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { sortEntries } from '../deck/order.ts'
 import type { GameRecord, State } from '../game/solver.ts'
@@ -52,4 +55,38 @@ export function playerEntries(
     for (const info of Object.values(state.cards))
       if (info.owner === player && info.card) add(info.card, 1)
   return sortEntries([...counts.values()], db)
+}
+
+/** The rows the builder made, as the Study keeps them. */
+export function storedRows(parts: Resolved[][]): GoalPart[][] {
+  return parts.map((part) =>
+    part.map((c) => ({ part: 'inHand', key: c.option.key, atLeast: c.atLeast })),
+  )
+}
+
+/** A stored goal's rows as the builder's own rows (what Edit reopens). */
+export function builderRows(rows: GoalPart[][]): Conditions {
+  return rows.map((row) => row.map((p) => ({ key: p.key, atLeast: p.atLeast })))
+}
+
+/** A stored goal's rows against the cards a player can name at its node. */
+export function resolveStored(entries: DeckEntry[], rows: GoalPart[][]): Resolved[][] {
+  const options = cardOptions(entries, builtInGroups(entries))
+  return resolveConditions(builderRows(rows), options, (ids) => copiesIn(entries, ids))
+}
+
+/** A stored goal in words without the node's cards (for links to goals elsewhere): cards
+ *  by name, so two prints of one name read alike. */
+export function storedWords(db: CardDb, rows: GoalPart[][]): string {
+  return goalWords(
+    rows.map((row) =>
+      row.map((p) => {
+        const id = p.key.replace(/^card:/, '')
+        return {
+          option: { key: p.key, label: db.card(id)?.name ?? id, ids: new Set([id]) },
+          atLeast: p.atLeast,
+        }
+      }),
+    ),
+  )
 }

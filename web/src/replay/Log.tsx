@@ -38,6 +38,8 @@ export default function Log({
   onJump,
   onBranch,
   noteBook,
+  goalNodes,
+  onGoals,
 }: {
   steps: LogStep[]
   /** Current position: 0 is the start, k is after steps[k - 1]. */
@@ -48,6 +50,10 @@ export default function Log({
   onBranch: (node: number) => void
   /** The Study's notes: the start and main-line entries can take one (branches never do). */
   noteBook?: NoteBook
+  /** The start and main-line nodes that have goals, with the goals in words. */
+  goalNodes?: Map<NoteAt, string>
+  /** The goal icon: jump to the node and open Analysis. */
+  onGoals?: (node: NoteAt) => void
 }) {
   const v = useViewer()
   // Entries opened or closed by hand; the rest follow "open when current".
@@ -94,9 +100,19 @@ export default function Log({
         />
         {thumb}
         <span className="log-text">{text}</span>
-        {note && (
+        {(note || goalNodes?.has(node)) && (
           <span className="log-note-icon">
-            <Icon name="note" label="Has a note" />
+            {note && <Icon name="note" label="Has a note" />}
+            {goalNodes?.has(node) && onGoals && (
+              <button
+                type="button"
+                className="log-goal-icon"
+                aria-label={`Has a goal: ${goalNodes.get(node)}. Show it`}
+                onClick={() => onGoals(node)}
+              >
+                <Icon name="goal" />
+              </button>
+            )}
           </span>
         )}
         {(changes.length > 0 || canNote) && (

@@ -15,6 +15,7 @@ export default function Timeline({
   onSeek,
   onKey,
   notes,
+  goals,
 }: {
   steps: LogStep[]
   spans: TurnSpan[]
@@ -25,6 +26,8 @@ export default function Timeline({
   onKey: (e: KeyboardEvent) => void
   /** The start (null) and main-line nodes that have a note, with its text. */
   notes?: Map<NoteAt, string>
+  /** The start (null) and main-line nodes that have goals, with the goals in words. */
+  goals?: Map<NoteAt, string>
 }) {
   const v = useViewer()
   const bar = useRef<HTMLDivElement>(null)
@@ -43,10 +46,14 @@ export default function Timeline({
   const markers: { pos: number; text: string; kind: string; side?: string }[] = []
   const startNote = notes?.get(null)
   if (startNote !== undefined) markers.push({ pos: 0, text: `Note: ${startNote}`, kind: 'note' })
+  const startGoals = goals?.get(null)
+  if (startGoals !== undefined) markers.push({ pos: 0, text: `Goal: ${startGoals}`, kind: 'goal' })
   steps.forEach((s, i) => {
     if (s.ko) markers.push({ pos: i + 1, text: s.ko.text, kind: 'ko', side: v.side(s.ko.owner) })
     const note = notes?.get(s.node)
     if (note !== undefined) markers.push({ pos: i + 1, text: `Note: ${note}`, kind: 'note' })
+    const goal = goals?.get(s.node)
+    if (goal !== undefined) markers.push({ pos: i + 1, text: `Goal: ${goal}`, kind: 'goal' })
     if (s.branches.length)
       markers.push({ pos: i + 1, text: s.branches.map((b) => b.label).join(', '), kind: 'branch' })
   })

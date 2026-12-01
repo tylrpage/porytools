@@ -894,6 +894,17 @@
   background: var(--accent);
 }
 
+/* Goal: a ring above the bar, a little right of a note's square so both show. */
+.tl-mark.goal {
+  top: -0.45rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+  transform: translateX(calc(-50% + 0.6rem));
+}
+
 .tl-handle {
   position: absolute;
   z-index: 2;
@@ -1107,8 +1118,19 @@
 .log-note-icon {
   position: relative;
   z-index: 1;
+  display: inline-flex;
+  gap: 0.2rem;
   color: var(--accent);
   pointer-events: none;
+}
+
+.log .log-goal-icon {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  pointer-events: auto;
 }
 
 .log-add-note,
@@ -1710,4 +1732,27 @@
 .sheet-buttons {
   display: flex;
   gap: 0.3rem;
+}
+
+.goal-card .note,
+.goal-card .note-edit {
+  grid-column: auto;
+}
+
+.more-goals ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1rem;
+}
+
+.more-goals p {
+  margin: 0;
+}
+
+.more-goals .link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-text);
+  text-align: left;
+  text-decoration: underline;
 }

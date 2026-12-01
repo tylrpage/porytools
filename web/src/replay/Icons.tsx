@@ -7,6 +7,7 @@ const paths = {
   prev: 'M11 3v10L5 8z',
   next: 'M5 3v10l6-5z',
   note: 'M3 2h10v8.5L9.5 14H3zM9 14v-4h4z',
+  goal: 'M3 2h1.5v12H3zM5 2.5h8l-2 3 2 3H5z',
   nextTurn: 'M11.5 3h2v10h-2zM2.5 3v10L7 8zM7 3v10l4.5-5z',
 }
 

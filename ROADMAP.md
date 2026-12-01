@@ -427,7 +427,18 @@ listed.
   data loads the first time Analysis opens and reaches the board only while it's open.
   End to end through the WASM on the solver's tiny-deck game (fixture
   `solver-tiny-deck.json`): 13/28 → 46%, 0% and Already true, by hand
-- ☐ [07 Goals kept in the Study](docs/tickets/m6/07-goals-in-the-study.md) · blocked by 03, 06
+- ☑ [07 Goals kept in the Study](docs/tickets/m6/07-goals-in-the-study.md) · blocked by 03, 06.
+  Done (2026-11-30): `Study.goals`, each a `StudyGoal` (node, the builder's rows as typed
+  `GoalPart`s, horizon, optional note) in the Study code, session and import session; a code
+  without goals still opens (still version 1), and a goal with a part or horizon it can't
+  read whole makes the code refuse with a message, never half-read. Runs are no longer the
+  goals: `useGoalRuns` keeps runs by goal id for the visit, started once when the goal's node
+  is shown (moving away and back keeps the result), restarted by Edit; **Edit** reopens the
+  builder on the stored rows, **Delete** asks only with a note, a goal note on its card
+  (`NoteBox`); timeline goal markers, the log's goal icon (jumps there, opens Analysis
+  without changing the remembered tab), "n more goals in this Study" jump links; the first
+  tab is Analysis for a new game or goals at the start, else Log, then the remembered pick.
+  Goals are set on the main line only
 - ☐ [08 The line tree in Rust](docs/tickets/m6/08-line-tree-rust.md) · blocked by 05
 - ☐ [09 The line tree on the Analysis tab](docs/tickets/m6/09-line-tree-ui.md) · blocked by 06, 08
 - ☐ [10 Search speed-ups I: copies collapsed, order pruning, transposition tables](docs/tickets/m6/10-search-speed-ups-1.md) · blocked by 05

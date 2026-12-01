@@ -1,10 +1,29 @@
 import LZString from 'lz-string'
 import { describe, expect, it } from 'vitest'
 import type { GameRecord } from '../game/solver.ts'
-import { decodeStudy, encodeStudy, studyHasWork, MAX_NOTE, type Study } from './study.ts'
+import {
+  decodeStudy,
+  encodeStudy,
+  studyHasWork,
+  MAX_NOTE,
+  type Study,
+  type StudyGoal,
+} from './study.ts'
 
 const record = { format: 'porytools-game', version: 1, nodes: [] } as unknown as GameRecord
-const study: Study = { record, notes: [] }
+const study: Study = { record, notes: [], goals: [] }
+
+const goal = (id: number, node: number | null, note?: string): StudyGoal => ({
+  id,
+  node,
+  rows: [[{ part: 'inHand', key: 'card:sv1-1', atLeast: 1 }]],
+  horizon: 'thisTurn',
+  ...(note === undefined ? {} : { note }),
+})
+const codeOf = (body: object) =>
+  LZString.compressToEncodedURIComponent(
+    JSON.stringify({ format: 'porytools-study', version: 1, record, ...body }),
+  )
 
 describe('Study code', () => {
   it('decodes what it encoded', () => {
@@ -38,6 +57,7 @@ describe('Study code', () => {
         { node: null, text: 'Going second' },
         { node: 3, text: 'Should have kept the Switch' },
       ],
+      goals: [],
     }
     expect(decodeStudy(encodeStudy(noted))).toEqual({ study: noted })
     const before = LZString.compressToEncodedURIComponent(
@@ -61,12 +81,71 @@ describe('Study code', () => {
       }),
     )
     expect(decodeStudy(code)).toEqual({
-      study: { record, notes: [{ node: 1, text: 'x'.repeat(MAX_NOTE) }] },
+      study: { record, notes: [{ node: 1, text: 'x'.repeat(MAX_NOTE) }], goals: [] },
     })
   })
 
   it('has work to lose once it has a note', () => {
     expect(studyHasWork(study)).toBe(false)
-    expect(studyHasWork({ record, notes: [{ node: 0, text: 'n' }] })).toBe(true)
+    expect(studyHasWork({ record, notes: [{ node: 0, text: 'n' }], goals: [] })).toBe(true)
+  })
+
+  it('has work to lose once it has a goal', () => {
+    expect(studyHasWork({ record, notes: [], goals: [goal(0, 4)] })).toBe(true)
+  })
+
+  it('carries goals: their rows, horizon, node and note, in order', () => {
+    const goals: StudyGoal[] = [
+      goal(0, null),
+      {
+        id: 1,
+        node: 7,
+        rows: [
+          [
+            { part: 'inHand', key: 'card:a', atLeast: 2 },
+            { part: 'inHand', key: 'card:b', atLeast: 1 },
+          ],
+          [{ part: 'inHand', key: 'card:c', atLeast: 1 }],
+        ],
+        horizon: 'thisTurn',
+        note: 'Needs the Ball',
+      },
+    ]
+    const withGoals: Study = { record, notes: [], goals }
+    expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
+  })
+
+  it('numbers the goals it reads, and never saves those numbers', () => {
+    const code = encodeStudy({ record, notes: [], goals: [goal(5, 1), goal(9, 2)] })
+    const decoded = decodeStudy(code)
+    expect('study' in decoded && decoded.study.goals.map((g) => g.id)).toEqual([0, 1])
+    expect(
+      JSON.parse(LZString.decompressFromEncodedURIComponent(code)).goals[0],
+    ).not.toHaveProperty('id')
+  })
+
+  it('refuses a Study whose goals it cannot read whole, rather than half-reading them', () => {
+    const unknownPart = { node: 1, rows: [[{ part: 'canAttack', name: 'X' }]], horizon: 'thisTurn' }
+    const unknownHorizon = { ...goal(0, 1), horizon: 'nextTurn' }
+    const noRows = { node: 1, horizon: 'thisTurn' }
+    for (const bad of [unknownPart, unknownHorizon, noRows])
+      expect(decodeStudy(codeOf({ goals: [goal(0, 1), bad] }))).toEqual({
+        error: expect.stringMatching(/goals/),
+      })
+  })
+
+  it('keeps a goal note within the limit and drops an empty one', () => {
+    const decoded = decodeStudy(
+      codeOf({
+        goals: [
+          { ...goal(0, 1), note: 'y'.repeat(MAX_NOTE + 9) },
+          { ...goal(1, 2), note: '' },
+        ],
+      }),
+    )
+    expect('study' in decoded && decoded.study.goals.map((g) => g.note)).toEqual([
+      'y'.repeat(MAX_NOTE),
+      undefined,
+    ])
   })
 })
