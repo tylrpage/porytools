@@ -5,6 +5,7 @@
 import type { Answer } from '../game/types/Answer'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { GameRecord } from '../game/solver.ts'
+import type { Anchor } from './reanchor.ts'
 import type { Study, StudyGoal, StudyNote } from './study.ts'
 
 export type Session =
@@ -27,6 +28,9 @@ export type Session =
       notes?: StudyNote[]
       /** The Study's goals, once the import is done. */
       goals?: StudyGoal[]
+      /** Set by Change answers: where each note and goal (in the same order) sat in the
+       *  record then, so finishing moves them to the same actions of the rebuilt record. */
+      anchors?: { notes: (Anchor | null)[]; goals: (Anchor | null)[] }
       /** The prints or card question shown: answers before it are fixed for the importer. */
       at: number
     }

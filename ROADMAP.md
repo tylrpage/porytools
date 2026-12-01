@@ -618,8 +618,12 @@ listed.
     still opens, shows and edits as Next turn (solver, codec and runs untouched)
   - ☑ Start over asks first during an import in progress. Done: same confirm dialog, "This
     closes the import. Your answers so far will be lost." (the old wording didn't fit)
-  - ☐ After Change answers, a note (and a goal) moves to the node of the same action, and
-    when one can't, finishing the questions warns that it deletes it
+  - ☑ After Change answers, a note (and a goal) moves to the node of the same action, and
+    when one can't, finishing the questions warns that it deletes it. Done: Change answers
+    saves each one's anchor (turn, the action's content without its changes, its position in
+    the turn); finishing finds the same turn and content at the same position, else the same
+    one among that turn's identical actions (`replay/reanchor.ts`). The last question step
+    shows "Finishing will delete 2 notes: ..." from the rebuilt record so far
 - Owner calls (2026-12-01): a game that ends before the goal's check is not reached;
   Energy attached of a type counts Basic Energy only (Special Energy provides nothing yet);
   Can attack counts an attack whose text isn't supported yet; the shuffle-back

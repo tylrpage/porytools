@@ -74,6 +74,7 @@ import {
 import { sortPrizeOptions } from '../replay/prizeOrder.ts'
 import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
+import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
   encodeStudy,
   studyHasWork,
@@ -153,9 +154,7 @@ function checkRecord(record: GameRecord, solver: Solver): Parsed {
 function hasWork(session: Session): boolean {
   if (session.kind === 'study') return studyHasWork(session.study)
   return (
-    session.stage !== 'done' ||
-    (session.notes ?? []).length > 0 ||
-    (session.goals ?? []).length > 0
+    session.stage !== 'done' || (session.notes ?? []).length > 0 || (session.goals ?? []).length > 0
   )
 }
 
@@ -297,6 +296,37 @@ function StudySession({
 }
 
 type ImportState = Extract<Session, { kind: 'import' }>
+
+/** The session's notes and goals moved to the same actions of `record` (Change answers). */
+function moveStudyItems(session: ImportState, record: GameRecord) {
+  const anchors = session.anchors ?? { notes: [], goals: [] }
+  return {
+    notes: moveToRebuilt(session.notes ?? [], anchors.notes, record),
+    goals: moveToRebuilt(session.goals ?? [], anchors.goals, record),
+  }
+}
+
+/** "Finishing will delete 2 notes: ..." for what couldn't move; nothing when all did. */
+function lossWarning(db: CardDb, moved: ReturnType<typeof moveStudyItems>): ReactNode {
+  const { notes, goals } = moved
+  if (notes.lost.length === 0 && goals.lost.length === 0) return null
+  const quote = (text: string) => `“${text.length > 40 ? `${text.slice(0, 40)}…` : text}”`
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+  const parts = [
+    notes.lost.length > 0 &&
+      `${count(notes.lost.length, 'note')}: ${notes.lost.map((n) => quote(n.text)).join(', ')}`,
+    goals.lost.length > 0 &&
+      `${count(goals.lost.length, 'goal')}: ${goals.lost.map((g) => storedWords(db, g.rows, g.groups)).join('; ')}`,
+  ].filter(Boolean)
+  return (
+    <div className="import-note problem warning">
+      <p>
+        Finishing will delete {parts.join(', and ')}. Their actions aren&apos;t in the game with
+        these answers. Go back to change them.
+      </p>
+    </div>
+  )
+}
 
 const sameKey = (a: ChoiceKey, b: ChoiceKey) => a.line === b.line && a.slot === b.slot
 
@@ -490,7 +520,7 @@ function ImportSteps({
       onClose={() => setReporting(false)}
     />
   )
-  const stopNote = result.stop && (
+  const importStop = result.stop && (
     <div className="import-note problem error">
       <p>
         The import stopped at line {result.stop.line} (&ldquo;{result.stop.text}&rdquo;):{' '}
@@ -501,6 +531,31 @@ function ImportSteps({
       </button>
     </div>
   )
+  // Change answers: the notes and goals follow their actions into the rebuilt record. On the
+  // last step, say which ones can't and will be deleted by finishing.
+  const lastStep =
+    stage === 'prizes' || (stage === 'questions' && !asksPrizes && result.questions.length === 1)
+  const rebuilt =
+    session.anchors && (stage === 'done' || lastStep)
+      ? moveStudyItems(session, result.record)
+      : null
+  const finishWarning = rebuilt && stage !== 'done' && lossWarning(db, rebuilt)
+  const stopNote = (
+    <>
+      {importStop}
+      {finishWarning}
+    </>
+  )
+  // Done after Change answers: the notes and goals settle on the rebuilt record's nodes.
+  useEffect(() => {
+    if (rebuilt && stage === 'done' && !busy)
+      onChange({
+        ...session,
+        notes: rebuilt.notes.moved,
+        goals: rebuilt.goals.moved,
+        anchors: undefined,
+      })
+  })
   const banner = {
     startOver: () => {
       setSkipping(null)
@@ -712,7 +767,18 @@ function ImportSteps({
         }
       />
       {change && (
-        <button type="button" onClick={() => go(change)}>
+        <button
+          type="button"
+          onClick={() =>
+            go({
+              ...change,
+              anchors: {
+                notes: anchorItems(session.notes ?? [], result.record),
+                goals: anchorItems(session.goals ?? [], result.record),
+              },
+            })
+          }
+        >
           Change answers
         </button>
       )}
@@ -744,11 +810,11 @@ function ImportSteps({
         tools={tools}
         notes={notes}
         studyNotes={{
-          notes: session.notes ?? [],
+          notes: rebuilt ? rebuilt.notes.moved : (session.notes ?? []),
           onChange: (n) => onChange({ ...session, notes: n }),
         }}
         studyGoals={{
-          goals: session.goals ?? [],
+          goals: rebuilt ? rebuilt.goals.moved : (session.goals ?? []),
           onChange: (g) => onChange({ ...session, goals: g }),
         }}
       />

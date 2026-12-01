@@ -1,6 +1,6 @@
 // The Live log import flow on /replay, with the real card data (the importer needs every
 // card the sample log names). A file of its own, since the card data loads once per file.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
@@ -116,6 +116,64 @@ describe('Live log import', () => {
     )
     expect(await screen.findByRole('region', { name: 'PTCG Live log' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Import question' })).toBeNull()
+  })
+
+  describe('Change answers keeps notes with their actions', () => {
+    const saved = () => JSON.parse(localStorage.getItem('porytools.replay.session')!)
+    const openLog = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Log' }))
+      return screen.getByRole('dialog', { name: 'Log' })
+    }
+    /** Finishes the import, takes a note at the end of the game, and presses Change answers. */
+    async function noteThenChange() {
+      await importFestivalLead()
+      fireEvent.keyDown(window, { key: 'End' })
+      fireEvent.click(within(openLog()).getByRole('button', { name: 'Add note' }))
+      fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'Last prize' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save note' }))
+      fireEvent.click(
+        within(screen.getByRole('dialog', { name: 'Log' })).getByRole('button', { name: 'Close' }),
+      )
+      const last = saved().notes[0].node as number
+      fireEvent.click(screen.getByRole('button', { name: 'Change answers' }))
+      await screen.findByRole('region', { name: 'Import question' })
+      return last
+    }
+    /** Reopens the page on a changed session, as a reload would. */
+    const reopen = (change: (session: any) => void) => {
+      const session = saved()
+      change(session)
+      localStorage.setItem('porytools.replay.session', JSON.stringify(session))
+      cleanup()
+      renderReplay()
+    }
+
+    it('moves a note to its action, not to its old node number', async () => {
+      const last = await noteThenChange()
+      expect(saved().anchors.notes).toHaveLength(1)
+      // As if the rebuilt record numbered its nodes differently: the note sits at 0 now, and
+      // only its anchor says which action it belongs to.
+      reopen((s) => (s.notes[0].node = 0))
+      fireEvent.click(await screen.findByRole('button', { name: 'Finish' }))
+      await screen.findByRole('button', { name: 'Copy Study' })
+      expect(saved().notes).toEqual([{ node: last, text: 'Last prize' }])
+      expect(saved().anchors).toBeUndefined()
+    })
+
+    it('warns before Finish which notes will be deleted, and Finish deletes them', async () => {
+      await noteThenChange()
+      reopen((s) => (s.anchors.notes[0] = { turn: 99, sig: 'nothing', nth: 0, same: 0 }))
+      await screen.findByRole('region', { name: 'Import question' })
+      expect(screen.getByText(/Finishing will delete 1 note: .Last prize./)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Finish' }))
+      await screen.findByRole('button', { name: 'Copy Study' })
+      expect(saved().notes).toEqual([])
+    })
+
+    it('has no warning when every note finds its action', async () => {
+      await noteThenChange()
+      expect(screen.queryByText(/Finishing will delete/)).toBeNull()
+    })
   })
 
   it('loads each Live sample from the dropdown', async () => {
