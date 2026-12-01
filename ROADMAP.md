@@ -577,10 +577,11 @@ listed.
   finishing the questions warns that it deletes that note
 - Owner calls (2026-12-01): a game that ends before the goal's check is not reached;
   Energy attached of a type counts Basic Energy only (Special Energy provides nothing yet);
-  Can attack counts an attack whose text isn't supported yet. Open: the shuffle-back
-  approximation of Not seen yet (measure the gap on a tiny deck by brute force; fix only
-  if over ~1 point); how the passive opponent chooses when a card asks them to during your
-  turn (the solver stops with an error)
+  Can attack counts an attack whose text isn't supported yet; the shuffle-back
+  approximation of Not seen yet stays (ticket 01's rule).
+- ☐ Owner call (2026-12-01) to build: when a card asks the passive opponent to choose
+  during your turn, the solver treats each of their options as a chance outcome, equally
+  likely (today it stops with an error)
 - ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–20
 - Later: short share links for Studies (a code in the URL, Workers + KV)
 
