@@ -843,6 +843,36 @@ impl<'c> Session<'c> {
         &self.pause
     }
 
+    /// What's left of the action being played, as text: two sessions with the same state and
+    /// the same `work_left` run the same steps from here (the waiting and queued steps, the
+    /// action built so far by kind and whether it drew, the triggers declined).
+    pub fn work_left(&self) -> String {
+        let building = self.building.as_ref().map(|b| {
+            let drew = b
+                .action
+                .changes
+                .iter()
+                .any(|c| matches!(c.kind, ChangeKind::Draw { .. }));
+            (&b.action.kind, drew)
+        });
+        format!(
+            "{:?}|{:?}|{building:?}|{:?}|{:?}",
+            self.waiting, self.queue, self.declined, self.declined_triggers
+        )
+    }
+
+    /// The card effects still to run in the action being played: the one waiting for the
+    /// pause's choice or chance, then the queued ones.
+    pub fn effects_ahead(&self) -> impl Iterator<Item = &Effect> {
+        self.waiting
+            .iter()
+            .chain(&self.queue)
+            .filter_map(|step| match step {
+                Step::Effect { effect, .. } | Step::SearchFound { effect, .. } => Some(effect),
+                _ => None,
+            })
+    }
+
     /// The card data of an instance the viewer knows.
     pub fn card(&self, id: Id) -> Option<&Card> {
         match self.state.print_of(id)? {

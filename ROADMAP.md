@@ -611,7 +611,39 @@ listed.
   that can't matter to the goal as one class (19); then a position cap, past which big
   chance steps are sampled, seeded, shown "About 62% (±2)" (20). Browser timings on desktop
   and phone still to write down after 16 and 20
-- ☐ [19 Cards that don't matter to the goal as one class](docs/tickets/m6/19-goal-relevant-classes.md) · blocked by 11
+- ☑ [19 Cards that don't matter to the goal as one class](docs/tickets/m6/19-goal-relevant-classes.md) · blocked by 11.
+  Done (2026-12-01): `SpeedUps::inert_cards` (`solver/inert.rs`, exactness argument there).
+  For a hand-only goal in the horizon's turn, once nothing left can shuffle the hand into the
+  deck (your Supporter played, or being played with no shuffle left), Energy, blank Items and
+  Tools, Supporters, and Pokémon with no Ability in a card file (unless the decklist can put
+  Pokémon into play or Rare Candy them) that the goal doesn't name are one class per search
+  signature (which of the decklist's search filters they pass), in keys, picks and a draw's
+  outcomes (enumerated by class straight from the class counts). It rests on the dominance
+  argument: commands that only move such a card out of the hand are never needed; commands
+  that put one into play still name its print. Never a Stadium, an Item with a card file, a
+  Pokémon with an Ability (Meowth ex) or a goal card. Also: a transposition table at chance
+  steps (the position's key, the chance, and what's left of the action, `Session::work_left`);
+  early exit no longer counts copies in the discard pile or in play when nothing in the
+  decklist can take them back; and an early-exit bug fixed (a search into the hand for a
+  Pokémon with an Ability, like Meowth ex, can bring any card: it said "impossible"). Tests
+  (plain vs classes, every oracle and the real nodes): a Lillie's deck after a first search
+  (same odds, under half the positions), Meowth ex drawn by Lillie's, and Meowth ex discarded
+  then taken back by Night Stretcher (which caught the early-exit bug)
+  - Timing (release, one core, same machine as 11's; `BUDGET` in `solver_timing` stops a run
+    past that many positions):
+
+    | Node | 11's speed-ups | 19's speed-ups |
+    |---|---|---|
+    | Turn 16 (node 137), "Mega Lucario ex" | 0.015 s, 327 positions | **0.6 ms**, 1 position: the copies left are in the discard pile or in play, and nothing takes them back (odds 0; plain 0.12 s, 8,546) |
+    | Turn 4 (node 44) | not finished in 5 min (31k positions/s) | not finished: 15M positions in 253 s (59k positions/s) |
+
+    How far turn 4 is: a Lillie's Determination draw from it now has about 5,400 to 8,600
+    outcomes by class (of 370k to 840k by print; 69k with 11's alike cards) and takes 35k to
+    455k positions, 3 to 12 s (was ≈ 27 min). It still doesn't finish because the turn reaches
+    Lillie's from many positions that really differ (which cards were discarded before it,
+    so the deck it draws from): 69 different Lillie's draws in the first 5 minutes. Left for
+    20's position cap and sampling; an exact speed-up would need bounds that end a position's
+    search below 1 (only 0 and 1 cut now)
 - ☐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal

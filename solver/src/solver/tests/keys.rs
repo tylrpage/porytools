@@ -68,7 +68,7 @@ impl Seen<'_> {
             return;
         };
         let state = s.state();
-        let table = self.keys.table(state);
+        let table = self.keys.table(s);
         let mut legal: Legal = s
             .legal_commands()
             .iter()

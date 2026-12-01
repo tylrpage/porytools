@@ -12,6 +12,7 @@ use crate::game::{Record, project};
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
 mod goals;
+mod inert;
 mod keys;
 mod line_tree;
 mod next_turn;

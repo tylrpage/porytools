@@ -133,7 +133,18 @@ Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver
   longer hold is worth 0 without searching. In hand: too few copies left outside the
   prizes, or no card the player can still use that draws, searches a card of the group into
   the hand, or brings Pokémon into play from the deck. Other parts answer "possible" until
-  they get a check of their own.
+  they get a check of their own. A search into the hand that can find a Pokémon with an
+  Ability counts as bringing (benched, Meowth ex finds a Supporter).
+- **Inert cards** (M6 19, `solver/inert.rs`): in the horizon's turn, for a goal that reads
+  only the hand, once nothing the player may still use can shuffle the hand into the deck
+  (their Supporter played, or being played with no shuffle left), the cards the goal doesn't
+  name that can only be moved (Energy, blank Items and Tools, Supporters, Pokémon with no
+  Ability in a card file unless the decklist can put Pokémon into play or Rare Candy them)
+  are one class per **search signature** (which of the decklist's search filters they
+  pass), wherever they are out of play. Exact by the dominance argument below: some best
+  line never plays one, and without those plays the engine reads them only by count and
+  through search filters. A command that puts one into play still names its print. Never a
+  Stadium, an Item with a card file, a Pokémon with an Ability, or a card the goal names.
 - **Dominance pruning**: in the horizon's turn, for a goal that reads only the hand, while
   no card the player may still use can shuffle the hand into the deck, a command that only
   moves a card the goal doesn't name out of the hand with no effect of its own (a blank Item

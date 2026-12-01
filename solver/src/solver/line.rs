@@ -293,7 +293,7 @@ impl Search<'_> {
                     let odds = self.value(&after(&outcome), &[])?;
                     all.push((outcome, chance, odds));
                 }
-                let odds: f64 = all.iter().map(|(_, p, v)| p * v).sum();
+                let odds: f64 = all.iter().map(|(_, p, v)| p * v).sum::<f64>().min(1.0);
                 if odds == 0.0 {
                     return end(false);
                 }

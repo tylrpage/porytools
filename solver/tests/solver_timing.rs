@@ -3,12 +3,13 @@
 //! roadmap. Run with `cargo test --release --test solver_timing -- --ignored --nocapture`.
 //! NODE and GOAL (names, comma-separated, all of them) pick the node and goal; PLAIN=1 also
 //! runs the plain search (no speed-ups) and checks it gives the same odds; NEXT=1 asks by next
-//! turn instead of this turn.
+//! turn instead of this turn; BUDGET gives up past that many positions (to time a search
+//! that doesn't finish).
 
 use std::time::Instant;
 
 use porytools_solver::game::{self, ActionKind};
-use porytools_solver::solver::{Horizon, SpeedUps, odds_with};
+use porytools_solver::solver::{Horizon, SpeedUps, odds_within};
 
 mod common;
 use common::cards;
@@ -63,14 +64,18 @@ fn timing_on_a_real_mid_turn_node() {
     if std::env::var("PLAIN").is_ok() {
         runs.push(("plain", SpeedUps::NONE));
     }
+    let budget: u64 = std::env::var("BUDGET")
+        .ok()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(u64::MAX);
     let mut answers = Vec::new();
     for (label, speed_ups) in runs {
         let start = Instant::now();
-        let result = odds_with(&cards, &record, Some(node), &goal, horizon, speed_ups);
+        let result = odds_within(&cards, &record, Some(node), &goal, horizon, speed_ups, budget);
         let took = start.elapsed();
         let per_second = match &result {
             Ok((_, stats)) => stats.positions as f64 / took.as_secs_f64(),
-            Err(_) => 0.0,
+            Err(_) => budget as f64 / took.as_secs_f64(),
         };
         eprintln!(
             "node {node}, {names}, {horizon:?}, {label}: {result:?} in {took:?}, {per_second:.0} positions/s"

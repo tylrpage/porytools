@@ -73,7 +73,12 @@ fn compare(
         Err(SolveError::TooBig) => return None,
         plain => plain.unwrap(),
     };
-    assert_eq!(fast, plain, "node {node}, {names:?}");
+    // The same up to rounding: a chance's outcomes by class sum their chances in another order.
+    let same = match (fast, plain) {
+        (GoalOdds::Odds { odds: a }, GoalOdds::Odds { odds: b }) => (a - b).abs() < 1e-9,
+        (a, b) => a == b,
+    };
+    assert!(same, "node {node}, {names:?}: {fast:?} vs {plain:?}");
     match plain {
         GoalOdds::Odds { odds } => Some((odds, fast_stats.positions, plain_stats.positions)),
         GoalOdds::AlreadyTrue => None,

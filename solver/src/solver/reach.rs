@@ -8,11 +8,14 @@
 //! estimate, so "no" is certain. A part with no check of its own answers "yes", so new goal
 //! parts plug in safely. An In hand part that doesn't hold now needs both:
 //! - enough copies left outside the hand (the decklist's, less known prizes and the Lost
-//!   Zone: before the goal is checked nothing takes a prize or leaves the Lost Zone), and
+//!   Zone: before the goal is checked nothing takes a prize or leaves the Lost Zone; less the
+//!   discard pile when no effect in the decklist takes a card from it, and the cards in play
+//!   when none puts one back in the hand or deck), and
 //! - a way for a card of the group to reach the hand this turn: a card the player can still
 //!   use (an Item in hand, a Supporter in hand while none is played this turn, any Pokémon in
 //!   hand or in play with an Ability) whose effects draw, search a card of the group into the
-//!   hand, or bring Pokémon into play from the deck (which may have an Ability that does).
+//!   hand, search the hand for a Pokémon with an Ability (benched, it may use it), or bring
+//!   Pokémon into play from the deck (which may have an Ability that does).
 //!   Without one, the hand only loses cards for the rest of the turn: only effects of cards
 //!   the player uses move cards, every engine `Effect` that puts a card into the hand is a
 //!   draw or a search into the hand, and attacks don't count (the goal is checked before an
@@ -82,47 +85,123 @@ pub(super) struct Reacher<'a> {
     /// have a trigger other than being benched from the hand (`None`: the decklist isn't
     /// known, so always assume one can).
     shufflers: Option<Shufflers>,
+    /// Where the decklist's effects can take cards back from (`None`: anywhere).
+    returns: Returns,
 }
 
-/// Kinds of the player's cards whose effects shuffle the hand into the deck.
+/// Whether any of the decklist's effects can take a card out of the discard pile, or a card
+/// in play back to the hand or the deck. If not, a card there stays there for the turn.
+#[derive(Clone, Copy)]
+struct Returns {
+    discard: bool,
+    play: bool,
+}
+
+impl Returns {
+    fn of(cards: &Cards, list: &Contents) -> Returns {
+        let mut found = Returns {
+            discard: false,
+            play: false,
+        };
+        for (print, _) in list {
+            let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
+                continue;
+            };
+            let scripts: Vec<&Script> = match &def.effect {
+                CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
+                CardEffect::Pokemon(p) => p
+                    .ability
+                    .iter()
+                    .map(|a| &a.script)
+                    .chain(p.attacks.iter().map(|(_, script)| script))
+                    .collect(),
+            };
+            for effect in scripts.iter().flat_map(|s| s.costs.iter().chain(&s.steps)) {
+                found.read(effect);
+            }
+        }
+        found
+    }
+
+    fn read(&mut self, effect: &Effect) {
+        match effect {
+            Effect::Search { from, .. } => match from {
+                Zone::Deck => {}
+                Zone::Discard => self.discard = true,
+                _ => {
+                    self.discard = true;
+                    self.play = true;
+                }
+            },
+            Effect::ShuffleThisPokemonIntoDeck => self.play = true,
+            Effect::When { then, .. } => self.read(then),
+            Effect::FlipCoin { heads } => {
+                if let Some(e) = heads {
+                    self.read(e);
+                }
+            }
+            Effect::Discard { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::SpecialCondition { .. } => {}
+        }
+    }
+}
+
+/// Kinds of the player's cards whose effects shuffle the hand into the deck (Pokémon: or
+/// have a trigger other than being benched from the hand).
 #[derive(Clone, Copy, Default)]
-struct Shufflers {
-    item: bool,
-    supporter: bool,
-    pokemon: bool,
+pub(super) struct Shufflers {
+    pub(super) item: bool,
+    pub(super) supporter: bool,
+    pub(super) pokemon: bool,
+}
+
+/// Which kinds of the decklist's cards can shuffle the hand into the deck.
+pub(super) fn hand_shufflers(cards: &Cards, list: &Contents) -> Shufflers {
+    let mut found = Shufflers::default();
+    for (print, _) in list {
+        let Some(card) = cards.of_print(print) else {
+            continue;
+        };
+        match cards::of(&card.id).map(|def| &def.effect) {
+            None => {}
+            Some(CardEffect::Item(script)) => found.item |= shuffles_hand(script),
+            Some(CardEffect::Supporter(script)) => found.supporter |= shuffles_hand(script),
+            Some(CardEffect::Pokemon(pokemon)) => {
+                found.pokemon |= pokemon.ability.as_ref().is_some_and(|a| {
+                    // A trigger other than being benched from the hand might fire on a
+                    // card moving from the hand: then the rule doesn't hold.
+                    let other_trigger = match a.trigger {
+                        None | Some(Trigger::PlayedFromHandToBench) => false,
+                    };
+                    other_trigger || shuffles_hand(&a.script)
+                })
+            }
+        }
+    }
+    found
 }
 
 impl<'a> Reacher<'a> {
     pub(super) fn new(cards: &'a Cards, player: Player, decklist: Option<Contents>) -> Reacher<'a> {
-        let shufflers = decklist.as_ref().map(|list| {
-            let mut found = Shufflers::default();
-            for (print, _) in list {
-                let Some(card) = cards.of_print(print) else {
-                    continue;
-                };
-                match cards::of(&card.id).map(|def| &def.effect) {
-                    None => {}
-                    Some(CardEffect::Item(script)) => found.item |= shuffles_hand(script),
-                    Some(CardEffect::Supporter(script)) => found.supporter |= shuffles_hand(script),
-                    Some(CardEffect::Pokemon(pokemon)) => {
-                        found.pokemon |= pokemon.ability.as_ref().is_some_and(|a| {
-                            // A trigger other than being benched from the hand might fire on a
-                            // card moving from the hand: then the rule doesn't hold.
-                            let other_trigger = match a.trigger {
-                                None | Some(Trigger::PlayedFromHandToBench) => false,
-                            };
-                            other_trigger || shuffles_hand(&a.script)
-                        })
-                    }
-                }
-            }
-            found
-        });
+        let shufflers = decklist.as_ref().map(|list| hand_shufflers(cards, list));
+        let returns = decklist.as_ref().map_or(
+            Returns {
+                discard: true,
+                play: true,
+            },
+            |list| Returns::of(cards, list),
+        );
         Reacher {
             cards,
             player,
             decklist,
             shufflers,
+            returns,
         }
     }
 
@@ -209,8 +288,19 @@ impl<'a> Reacher<'a> {
             .filter(|(print, _)| self.cards.of_print(print).is_some_and(|c| names(group, print, c)))
             .map(|(_, n)| n)
             .sum();
-        // The opponent's cards never count for the player's hand.
-        if copies.saturating_sub(count(&me.prizes) + count(&me.lost_zone)) < at_least {
+        // The opponent's cards never count for the player's hand. Nor do the player's cards
+        // that stay where they are for the turn: known prizes, the Lost Zone, and the discard
+        // pile and the cards in play when nothing can take them back.
+        let mut gone = count(&me.prizes) + count(&me.lost_zone);
+        if !self.returns.discard {
+            gone += count(&me.discard);
+        }
+        if !self.returns.play {
+            for pk in me.active.iter().chain(&me.bench) {
+                gone += count(&pk.stack) + count(&pk.attached);
+            }
+        }
+        if copies.saturating_sub(gone) < at_least {
             return false;
         }
         self.can_bring(group, state)
@@ -226,13 +316,27 @@ impl<'a> Reacher<'a> {
             .flatten()
             .filter_map(|(print, _)| self.cards.of_print(print).filter(|c| names(group, print, c)))
             .collect();
+        // The decklist's Pokémon with an Ability: one searched into the hand may be put into
+        // play and use it (Meowth ex's Last-Ditch Catch, benched from the hand).
+        let able: Vec<&Card> = self
+            .decklist
+            .iter()
+            .flatten()
+            .filter_map(|(print, _)| self.cards.of_print(print))
+            .filter(|c| {
+                cards::of(&c.id).is_some_and(|def| match &def.effect {
+                    CardEffect::Pokemon(pokemon) => pokemon.ability.is_some(),
+                    CardEffect::Item(_) | CardEffect::Supporter(_) => false,
+                })
+            })
+            .collect();
         let brings = |script: &Script| {
             let mut reach = Reach::default();
             let found = script
                 .costs
                 .iter()
                 .chain(&script.steps)
-                .any(|effect| effect_brings(effect, &group_cards, &mut reach));
+                .any(|effect| effect_brings(effect, &group_cards, &able, &mut reach));
             found || reach.any
         };
         let in_hand = me.hand.iter().any(|&id| {
@@ -307,7 +411,7 @@ impl<'a> Reacher<'a> {
 }
 
 /// Whether the goal reads nothing but the player's hand (a part that doesn't say: no).
-fn reads_only_the_hand(goal: &Goal) -> bool {
+pub(super) fn reads_only_the_hand(goal: &Goal) -> bool {
     #[allow(unreachable_patterns)]
     match goal {
         Goal::InHand { .. } => true,
@@ -318,23 +422,25 @@ fn reads_only_the_hand(goal: &Goal) -> bool {
 }
 
 /// Whether the script shuffles the hand into the deck.
-fn shuffles_hand(script: &Script) -> bool {
-    fn effect(e: &Effect) -> bool {
-        match e {
-            Effect::ShuffleHandIntoDeck => true,
-            Effect::When { then, .. } => effect(then),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
-            Effect::Discard { .. }
-            | Effect::Search { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::SpecialCondition { .. } => false,
-        }
+pub(super) fn shuffles_hand(script: &Script) -> bool {
+    script.costs.iter().chain(&script.steps).any(shuffles_hand_effect)
+}
+
+/// Whether the effect shuffles the hand into the deck.
+pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
+    match e {
+        Effect::ShuffleHandIntoDeck => true,
+        Effect::When { then, .. } => shuffles_hand_effect(then),
+        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(shuffles_hand_effect),
+        Effect::Discard { .. }
+        | Effect::Search { .. }
+        | Effect::ShuffleDeck
+        | Effect::SwitchActive { .. }
+        | Effect::EvolveSkippingStage1
+        | Effect::Draw { .. }
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::SpecialCondition { .. } => false,
     }
-    script.costs.iter().chain(&script.steps).any(effect)
 }
 
 /// Whether the script has an effect that draws or searches.
@@ -344,28 +450,36 @@ fn draws_or_searches(script: &Script) -> bool {
         .costs
         .iter()
         .chain(&script.steps)
-        .any(|effect| effect_brings(effect, &[], &mut reach));
+        .any(|effect| effect_brings(effect, &[], &[], &mut reach));
     found || reach.any
 }
 
-/// Whether the effect can put one of `group` (their cards) into the hand; draws and bringing
-/// Pokémon into play from the deck set `reach.any` (they may bring anything).
-fn effect_brings(effect: &Effect, group: &[&Card], reach: &mut Reach) -> bool {
+/// Whether the effect can put one of `group` (their cards) into the hand; draws, bringing
+/// Pokémon into play from the deck, and searching the hand for one of `able` (Pokémon with an
+/// Ability) set `reach.any` (they may bring anything).
+fn effect_brings(effect: &Effect, group: &[&Card], able: &[&Card], reach: &mut Reach) -> bool {
     match effect {
         Effect::Draw { .. } => {
             reach.any = true;
             false
         }
         Effect::Search { filter, to, .. } => match to {
-            Zone::Hand => group.iter().any(|card| filter.passes(card)),
+            Zone::Hand => {
+                if able.iter().any(|card| filter.passes(card)) {
+                    reach.any = true;
+                }
+                group.iter().any(|card| filter.passes(card))
+            }
             // Into play (the Bench): a Pokémon there may have an Ability that does.
             _ => {
                 reach.any = true;
                 false
             }
         },
-        Effect::When { then, .. } => effect_brings(then, group, reach),
-        Effect::FlipCoin { heads } => heads.as_ref().is_some_and(|e| effect_brings(e, group, reach)),
+        Effect::When { then, .. } => effect_brings(then, group, able, reach),
+        Effect::FlipCoin { heads } => heads
+            .as_ref()
+            .is_some_and(|e| effect_brings(e, group, able, reach)),
         Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }

@@ -1,0 +1,240 @@
+//! Inert cards (ticket M6 19): for a goal that reads only the hand, once nothing can shuffle
+//! the hand into the deck, cards that can't change the goal except as "some card" are one
+//! class (per what searches can tell apart). The plain search is the reference: the same odds
+//! with the class on and off, and a smaller search with it on. Cards that look inert but
+//! aren't (a Pokémon whose play fires a trigger, a card a search or Night Stretcher can take
+//! back from the discard pile) stay out of it.
+
+use crate::cards::testing::{self, your_turn_1_going_second};
+use crate::engine::{Command, Pause, Pick, Session};
+use crate::game::record::Contents;
+
+use super::super::SearchStats;
+use super::*;
+
+const SWITCH: &str = "MEG-130"; // Item with a card file: switch your Active
+const MEOWTH_EX: &str = "POR-62"; // Basic, Rule Box; benched from the hand: search a Supporter
+const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from the discard pile
+
+fn contents(list: &[(&str, u32)]) -> Contents {
+    list.iter().map(|(p, n)| (p.to_string(), *n)).collect()
+}
+
+/// Plays the card from the hand, answering each choice with its first allowed answer (a
+/// search with nothing, when it may find nothing) and rolling each chance, back to your
+/// commands. Your first deck search: after it, what you know of your deck is the table.
+fn play_first(s: &mut Session, print: &str) {
+    let card = testing::in_hand(s, print)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    loop {
+        match s.pause().clone() {
+            Pause::Commands(0) => return,
+            Pause::Choice(choice) => {
+                let picks: Vec<Pick> = choice.options.iter().take(choice.min as usize).cloned().collect();
+                s.answer(&picks).unwrap();
+            }
+            Pause::Chance(_) => s.roll().unwrap(),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+fn run(record: &crate::game::Record, goal: &Goal, speed_ups: SpeedUps) -> (f64, SearchStats) {
+    let node = record.main_line_end();
+    let (answer, stats) = odds_with(cards(), record, node, goal, Horizon::ThisTurn, speed_ups).unwrap();
+    (number(answer), stats)
+}
+
+/// Every goal: the plain search, all speed-ups with and without inert cards, and inert cards
+/// alone give the same odds. How many goals had odds strictly between 0 and 1, and the
+/// positions searched with all speed-ups without and with inert cards, summed.
+fn same_odds(record: &crate::game::Record, goals: &[Goal]) -> (usize, u64, u64) {
+    let none = SpeedUps::NONE;
+    let all = SpeedUps::ALL;
+    let without = SpeedUps {
+        inert_cards: false,
+        ..all
+    };
+    let (mut between, mut before, mut after) = (0, 0, 0);
+    for goal in goals {
+        let (plain, _) = run(record, goal, none);
+        between += (plain > 0.0 && plain < 1.0) as usize;
+        for speed_ups in [
+            all,
+            without,
+            SpeedUps { hints: false, ..all },
+            SpeedUps {
+                early_exit: true,
+                ..none
+            },
+            SpeedUps {
+                dominance: true,
+                ..none
+            },
+            SpeedUps {
+                order_pruning: true,
+                ..none
+            },
+            SpeedUps {
+                inert_cards: true,
+                ..none
+            },
+            SpeedUps {
+                inert_cards: true,
+                transpositions: true,
+                copies_collapse: true,
+                ..none
+            },
+        ] {
+            let (fast, _) = run(record, goal, speed_ups);
+            assert!(
+                close(fast, plain),
+                "{goal:?} with {speed_ups:?}: {fast} vs {plain}"
+            );
+        }
+        before += run(record, goal, without).1.positions;
+        after += run(record, goal, all).1.positions;
+    }
+    (between, before, after)
+}
+
+/// Going second, after a Poké Pad that found nothing: Lillie's Determination in hand, and a
+/// deck of Energy, blank Items, Pokémon the goal may not name and searches.
+fn lillies_turn() -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 2),
+        (MAKUHITA, 2),
+        (HARIYAMA, 2),
+        (FIGHTING, 12),
+        (LILLIES_DETERMINATION, 2),
+        (JUDGE, 1),
+        (FIGHTING_GONG, 2),
+        (POKE_PAD, 2),
+        (ULTRA_BALL, 2),
+    ]);
+    let hand = [
+        RIOLU,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        FIGHTING_GONG,
+        MAKUHITA,
+        HARIYAMA,
+    ];
+    let prizes = [
+        MAKUHITA,
+        FIGHTING,
+        JUDGE,
+        FIGHTING_GONG,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn after_lillies_determination_inert_cards_give_the_plain_searchs_odds_with_a_smaller_search() {
+    let s = lillies_turn();
+    let goals = [
+        in_hand(RIOLU, 1),
+        in_hand(ULTRA_BALL, 1),
+        Goal::And {
+            parts: vec![in_hand(RIOLU, 1), in_hand(ULTRA_BALL, 1)],
+        },
+        Goal::Or {
+            parts: vec![in_hand(HARIYAMA, 2), in_hand(RIOLU, 1)],
+        },
+    ];
+    let (between, before, after) = same_odds(s.record(), &goals);
+    assert!(between >= 3, "{between} goals strictly between 0 and 1");
+    assert!(
+        after * 2 < before,
+        "{after} positions with inert cards vs {before} without"
+    );
+}
+
+#[test]
+fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
+    // Drawing Meowth ex with Lillie's Determination: benched, it finds Boss's Orders. Drawing
+    // a Fighting Energy instead doesn't, so the two draws stay apart.
+    let deck = contents(&[
+        (RIOLU, 2),
+        (MEOWTH_EX, 1),
+        (FIGHTING, 14),
+        (LILLIES_DETERMINATION, 2),
+        (BOSSS_ORDERS, 1),
+        (FIGHTING_GONG, 3),
+        (POKE_PAD, 3),
+    ]);
+    let hand = [
+        RIOLU,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        FIGHTING_GONG,
+        FIGHTING_GONG,
+        FIGHTING,
+    ];
+    let prizes = [
+        RIOLU,
+        FIGHTING,
+        FIGHTING,
+        POKE_PAD,
+        FIGHTING_GONG,
+        LILLIES_DETERMINATION,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    let (between, _, _) = same_odds(s.record(), &[in_hand(BOSSS_ORDERS, 1)]);
+    assert_eq!(between, 1);
+}
+
+#[test]
+fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
+    // Ultra Ball discards Meowth ex or a Fighting Energy; Night Stretcher can take Meowth ex
+    // back (as it could the Energy), and benched it finds Boss's Orders. Switch has a card
+    // file, so it isn't inert either.
+    let deck = contents(&[
+        (RIOLU, 2),
+        (MEOWTH_EX, 1),
+        (FIGHTING, 14),
+        (LILLIES_DETERMINATION, 2),
+        (BOSSS_ORDERS, 1),
+        (FIGHTING_GONG, 2),
+        (NIGHT_STRETCHER, 2),
+        (ULTRA_BALL, 2),
+        (SWITCH, 1),
+        (POKE_PAD, 1),
+    ]);
+    let hand = [
+        RIOLU,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        FIGHTING_GONG,
+        SWITCH,
+        FIGHTING,
+    ];
+    let prizes = [
+        RIOLU,
+        FIGHTING,
+        FIGHTING,
+        ULTRA_BALL,
+        FIGHTING_GONG,
+        LILLIES_DETERMINATION,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    let (between, _, _) = same_odds(
+        s.record(),
+        &[
+            in_hand(BOSSS_ORDERS, 1),
+            Goal::And {
+                parts: vec![in_hand(BOSSS_ORDERS, 1), in_hand(RIOLU, 1)],
+            },
+        ],
+    );
+    assert!(between >= 1, "{between}");
+}

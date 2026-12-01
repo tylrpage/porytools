@@ -11,7 +11,7 @@
 //! The history before the node the search starts from is the same for every position of the
 //! search, so its other facts are left out.
 //!
-//! **Alike cards** (M6 11, `Keys::alike`): some of the turn player's Trainers can't be told
+//! **Alike cards** (M6 11, `Keys::classes`): some of the turn player's Trainers can't be told
 //! apart for the rest of the turn, so they share one class wherever they are (hand, discard
 //! pile, deck, prizes): Items with no card file (blank: playing one only moves it to the
 //! discard pile), Supporters with no card file, and, once the player has played their
@@ -23,10 +23,16 @@
 //! play out alike: the same commands up to those cards, the same chances once copies are
 //! counted by class (a draw takes each copy alike), and the same goal checks. The classes
 //! only merge further during the turn (a Supporter played stays played).
+//!
+//! **Inert cards** (M6 19, `inert.rs`): for a goal that reads only the hand, once the hand
+//! can't be shuffled into the deck any more this turn, more of the player's cards share a class
+//! per search signature, wherever they are. Commands that put a card into play (benching,
+//! evolving, attaching, playing a Tool or Stadium) still name its print.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use super::inert::{Inert, InertAs};
 use crate::card_data::{Cards, Kind};
 use crate::engine::{Command, Pick, Session};
 use crate::game::action::ConditionKind;
@@ -49,6 +55,10 @@ const END: u32 = u32::MAX - 2;
 const BLANK_ITEMS: u32 = u32::MAX - 3;
 const BLANK_SUPPORTERS: u32 = u32::MAX - 4;
 const SUPPORTERS: u32 = u32::MAX - 5;
+/// Inert cards' classes: this less their signature (`inert.rs`, at most 16 bits).
+const INERT: u32 = u32::MAX - 6;
+/// The lowest class number: prints are interned below it.
+const CLASSES: u32 = INERT - 0xFFFF;
 
 /// Which of the turn player's cards are alike now.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,6 +67,8 @@ pub(super) enum Mode {
     /// Blank Items and blank Supporters; with `supporters`, every Supporter.
     On {
         supporters: bool,
+        /// Inert cards are one class per signature.
+        inert: bool,
     },
 }
 
@@ -87,8 +99,12 @@ pub(super) struct Keys<'a> {
     prints: RefCell<HashMap<String, u32>>,
     /// Alike cards: the goal and the turn player, when their classes merge.
     alike: Option<(&'a Goal, Player)>,
-    /// What each interned print can be alike with.
-    kinds: RefCell<HashMap<u32, Alike>>,
+    /// Whether alike cards (M6 11) are on: with only inert cards, they're their own class.
+    alike_on: bool,
+    /// Inert cards, when they can be.
+    inert: Option<Inert>,
+    /// What each interned print can be alike with, and inert as.
+    kinds: RefCell<HashMap<u32, (Alike, InertAs)>>,
     /// The horizon's turn: only in it are all Supporters alike once one is played (in a
     /// turn before it, the next turn plays them again).
     last_turn: u32,
@@ -115,15 +131,27 @@ impl<'a> Keys<'a> {
             cards,
             prints: RefCell::new(HashMap::new()),
             alike: None,
+            alike_on: false,
+            inert: None,
             kinds: RefCell::new(HashMap::new()),
             last_turn: 0,
         }
     }
 
-    /// As `new`, with `player`'s alike cards (for this goal) as one class each.
-    pub(super) fn alike(cards: &'a Cards, goal: &'a Goal, player: Player, last_turn: u32) -> Keys<'a> {
+    /// As `new`, with `player`'s alike cards when `alike_on`, and their inert cards when
+    /// `inert` is given.
+    pub(super) fn classes(
+        cards: &'a Cards,
+        goal: &'a Goal,
+        player: Player,
+        last_turn: u32,
+        alike_on: bool,
+        inert: Option<Inert>,
+    ) -> Keys<'a> {
         Keys {
             alike: Some((goal, player)),
+            alike_on,
+            inert,
             last_turn,
             ..Keys::new(cards)
         }
@@ -133,15 +161,22 @@ impl<'a> Keys<'a> {
     /// then what they knew of their deck is kept per print (a card seen going into the deck
     /// is known to be there until a card of that print leaves it), and drawing one alike card
     /// or another changes it differently.
-    pub(super) fn mode(&self, state: &State) -> Mode {
+    pub(super) fn mode(&self, s: &Session) -> Mode {
+        let state = s.state();
         let Some((_, player)) = self.alike else {
             return Mode::Off;
         };
         if !has_seen_deck(state, player, state.turn) {
             return Mode::Off;
         }
+        let inert = state.turn == self.last_turn
+            && self
+                .inert
+                .as_ref()
+                .is_some_and(|inert| inert.settled(s, self.cards, player));
         Mode::On {
             supporters: self.supporters_dead(state, player),
+            inert,
         }
     }
 
@@ -165,31 +200,47 @@ impl<'a> Keys<'a> {
         let Some((goal, _)) = self.alike else {
             return print;
         };
-        let Mode::On { supporters: dead } = mode else {
+        let Mode::On {
+            supporters: dead,
+            inert,
+        } = mode
+        else {
             return print;
         };
-        if print >= SUPPORTERS {
+        if print >= CLASSES {
             return print;
         }
-        let kind = *self.kinds.borrow_mut().entry(print).or_insert_with(|| {
+        let (kind, inert_as) = *self.kinds.borrow_mut().entry(print).or_insert_with(|| {
             let prints = self.prints.borrow();
             let Some((name, _)) = prints.iter().find(|(_, t)| **t == print) else {
-                return Alike::Itself;
+                return (Alike::Itself, InertAs::Never);
             };
             let Some(card) = self.cards.of_print(name) else {
-                return Alike::Itself;
+                return (Alike::Itself, InertAs::Never);
             };
-            if card.kind != Kind::Trainer || goal.may_tell_apart(name, card) {
-                return Alike::Itself;
+            let inert_as = self
+                .inert
+                .as_ref()
+                .map_or(InertAs::Never, |inert| inert.of(goal, name, card));
+            if !self.alike_on || card.kind != Kind::Trainer || goal.may_tell_apart(name, card) {
+                return (Alike::Itself, inert_as);
             }
             let blank = crate::cards::of(&card.id).is_none();
-            match (card.trainer.as_deref(), blank) {
+            let kind = match (card.trainer.as_deref(), blank) {
                 (Some("Item"), true) => Alike::BlankItem,
                 (Some("Supporter"), true) => Alike::BlankSupporter,
                 (Some("Supporter"), false) => Alike::Supporter,
                 _ => Alike::Itself,
-            }
+            };
+            (kind, inert_as)
         });
+        if inert {
+            match inert_as {
+                InertAs::Always(sig) => return INERT - sig,
+                InertAs::OnceSupporterPlayed(sig) if dead => return INERT - sig,
+                _ => {}
+            }
+        }
         match (kind, dead) {
             (Alike::BlankItem, _) => BLANK_ITEMS,
             (Alike::BlankSupporter | Alike::Supporter, true) => SUPPORTERS,
@@ -257,7 +308,8 @@ impl<'a> Keys<'a> {
     }
 
     /// The Pokémon in play, described.
-    pub(super) fn table(&self, state: &State) -> Table {
+    pub(super) fn table(&self, s: &Session) -> Table {
+        let state = s.state();
         let used = abilities_used_this_turn(state);
         let describe = |pk: &Pokemon| {
             let mut key: Key = pk.stack.iter().map(|&id| self.print(state, id)).collect();
@@ -300,14 +352,14 @@ impl<'a> Keys<'a> {
         };
         Table {
             pokemon: [side(0), side(1)],
-            mode: self.mode(state),
+            mode: self.mode(s),
         }
     }
 
     /// The key of a position where `player` has a command to give. `None` if it can't be keyed.
     pub(super) fn position(&self, s: &Session, player: Player) -> Option<Key> {
         let state = s.state();
-        let table = self.table(state);
+        let table = self.table(s);
         let mut key: Key = vec![
             match state.phase {
                 Phase::Setup => 0,
@@ -428,6 +480,15 @@ impl<'a> Keys<'a> {
     /// A command's class: commands of the same class lead to positions with the same key.
     pub(super) fn command(&self, state: &State, table: &Table, command: &Command) -> Key {
         let card = |id: Id| self.card(state, table, id);
+        // A card going into play: its print, not its class (inert cards are alike only out of
+        // play).
+        let into_play = |id: Id| {
+            let mut class = card(id);
+            if class[0] == Place::Hand as u32 {
+                class[2] = self.print(state, id);
+            }
+            class
+        };
         let mut key: Key;
         match command {
             Command::PlaceStart { active, bench } => {
@@ -442,21 +503,25 @@ impl<'a> Keys<'a> {
             }
             Command::PlayBasic { card: c } => {
                 key = vec![1];
-                key.extend(card(*c));
+                key.extend(into_play(*c));
             }
             Command::AttachEnergy { card: c, onto } => {
                 key = vec![2];
-                key.extend(card(*c));
+                key.extend(into_play(*c));
                 key.push(END);
                 key.extend(card(*onto));
             }
             Command::PlayCard { card: c } => {
                 key = vec![3];
-                key.extend(card(*c));
+                let stays_in_play = state
+                    .print_of(*c)
+                    .and_then(|print| self.cards.of_print(print))
+                    .is_some_and(|data| data.is_tool() || data.is_stadium());
+                key.extend(if stays_in_play { into_play(*c) } else { card(*c) });
             }
             Command::Evolve { card: c, onto } => {
                 key = vec![4];
-                key.extend(card(*c));
+                key.extend(into_play(*c));
                 key.push(END);
                 key.extend(card(*onto));
             }

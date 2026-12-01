@@ -22,6 +22,7 @@ use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
+mod inert;
 mod key;
 mod line;
 mod reach;
@@ -171,6 +172,11 @@ pub struct SpeedUps {
     /// (blank Items, blank Supporters, every Supporter once one is played) are one class, in
     /// commands, picks, keys, and a chance's outcomes (searched once per set of classes).
     pub alike_cards: bool,
+    /// Inert cards (`inert.rs`): for a goal that reads only the hand, once the hand can't be
+    /// shuffled into the deck any more this turn, cards that can't change the goal except as
+    /// "some card" (Energy, blank Items and Tools, spent Supporters, Pokémon with no Ability)
+    /// are one class per what searches can tell apart, as alike cards are.
+    pub inert_cards: bool,
     /// Early exit (`reach.rs`): a position from which the goal can no longer be reached is
     /// worth 0 without searching it.
     pub early_exit: bool,
@@ -189,6 +195,7 @@ impl SpeedUps {
         order_pruning: false,
         transpositions: false,
         alike_cards: false,
+        inert_cards: false,
         early_exit: false,
         dominance: false,
         hints: false,
@@ -198,6 +205,7 @@ impl SpeedUps {
         order_pruning: true,
         transpositions: true,
         alike_cards: true,
+        inert_cards: true,
         early_exit: true,
         dominance: true,
         hints: true,
@@ -322,8 +330,13 @@ fn open<'a>(
         last_turn,
         speed_ups,
         max_positions,
-        keys: if speed_ups.alike_cards {
-            Keys::alike(cards, goal, player, last_turn)
+        keys: if speed_ups.alike_cards || speed_ups.inert_cards {
+            let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+            let inert = speed_ups
+                .inert_cards
+                .then(|| inert::Inert::new(cards, goal, decklist))
+                .flatten();
+            Keys::classes(cards, goal, player, last_turn, speed_ups.alike_cards, inert)
         } else {
             Keys::new(cards)
         },
@@ -354,7 +367,7 @@ struct Search<'a> {
     keys: Keys<'a>,
     reacher: Reacher<'a>,
     /// The transposition table: the odds from each position of the player's commands
-    /// searched with nothing pruned by order.
+    /// searched with nothing pruned by order, and from each chance step (`chance_key`).
     table: RefCell<HashMap<Key, f64>>,
     positions: Cell<u64>,
     lookups: Cell<u64>,
@@ -504,6 +517,11 @@ impl Search<'_> {
             }
             Pause::Choice(_) => Err(SolveError::OpponentsChoice),
             Pause::Chance(chance) => {
+                let key = self.chance_key(s, chance);
+                if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
+                    self.lookups.set(self.lookups.get() + 1);
+                    return Ok(odds);
+                }
                 let mut sum = 0.0;
                 let outcomes = self.outcomes(s, chance);
                 for (outcome, p) in outcomes {
@@ -511,10 +529,31 @@ impl Search<'_> {
                     next.call(outcome).expect("a possible outcome");
                     sum += p * self.value(&next, &[])?;
                 }
+                // Chances summed in another order can end a rounding error above 1.
+                let sum = sum.min(1.0);
+                if let Some(key) = key {
+                    self.table.borrow_mut().insert(key, sum);
+                }
                 Ok(sum)
             }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
         }
+    }
+
+    /// A chance step's transposition key (lines reaching the same draw, e.g. Lillie's
+    /// Determination's after discards in another order): the position's key, the chance
+    /// itself (its pool and what's known of the deck) and what's left of the action being
+    /// played, so two equal keys have the same outcomes and the same steps after each. A
+    /// chance's value is its outcomes' average, never pruned, so a stored one is exact.
+    fn chance_key(&self, s: &Session, chance: &Chance) -> Option<Key> {
+        if !self.speed_ups.transpositions {
+            return None;
+        }
+        let position = self.keys.position(s, self.player)?;
+        let mut key: Key = vec![CHANCE_KEY];
+        key.extend(position);
+        key.extend(format!("{chance:?}|{}", s.work_left()).bytes().map(u32::from));
+        Some(key)
     }
 
     /// A chance's outcomes, each with its chance. With alike cards, a draw or a Prizes chance
@@ -522,21 +561,29 @@ impl Search<'_> {
     /// positions they lead to differ only by which alike cards are where, so they're worth the
     /// same (`key.rs`, "Alike cards").
     fn outcomes(&self, s: &Session, chance: &Chance) -> Vec<(Outcome, f64)> {
-        let all = chance.outcomes();
         let mine = match chance.kind {
             ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player == self.player,
             ChanceKind::CoinFlip => false,
         };
-        if !self.speed_ups.alike_cards || !mine {
-            return all;
+        if !(self.speed_ups.alike_cards || self.speed_ups.inert_cards) || !mine {
+            return chance.outcomes();
         }
-        let mode = self.keys.mode(s.state());
+        let mode = self.keys.mode(s);
         if mode == key::Mode::Off {
-            return all;
+            return chance.outcomes();
+        }
+        // A pool that is the deck: each set of classes straight from the class counts.
+        let whole_pool = match chance.kind {
+            ChanceKind::Cards { count, .. } => chance.unknown.is_none().then_some(count),
+            ChanceKind::Prizes { count, .. } => Some(count),
+            ChanceKind::CoinFlip => None,
+        };
+        if let Some(count) = whole_pool {
+            return self.class_sets(&chance.pool, count, mode);
         }
         let mut groups: HashMap<Vec<u32>, usize> = HashMap::new();
         let mut out: Vec<(Outcome, f64)> = Vec::new();
-        for (outcome, p) in all {
+        for (outcome, p) in chance.outcomes() {
             let Outcome::Cards(prints) = &outcome else {
                 out.push((outcome, p));
                 continue;
@@ -553,6 +600,60 @@ impl Search<'_> {
                     out.push((outcome, p));
                 }
             }
+        }
+        out
+    }
+
+    /// The outcomes of taking `count` cards at random from `pool` (every set of them equally
+    /// likely), one per set of classes: its chance is the multivariate hypergeometric one
+    /// over the classes' counts, and its cards are the first prints of each class in the pool.
+    fn class_sets(&self, pool: &game::record::Contents, count: u32, mode: key::Mode) -> Vec<(Outcome, f64)> {
+        let mut classes: Vec<(u32, Vec<(&Print, u32)>)> = Vec::new();
+        for (print, n) in pool.iter().filter(|(_, n)| *n > 0) {
+            let class = self.keys.print_class(print, mode);
+            match classes.iter_mut().find(|(c, _)| *c == class) {
+                Some((_, prints)) => prints.push((print, *n)),
+                None => classes.push((class, vec![(print, *n)])),
+            }
+        }
+        let sizes: Vec<u32> = classes
+            .iter()
+            .map(|(_, prints)| prints.iter().map(|(_, n)| n).sum())
+            .collect();
+        let all = choose(sizes.iter().sum(), count);
+        let mut out = Vec::new();
+        let mut taken = vec![0u32; classes.len()];
+        fn go(i: usize, left: u32, sizes: &[u32], taken: &mut Vec<u32>, out: &mut Vec<Vec<u32>>) {
+            if i == sizes.len() {
+                if left == 0 {
+                    out.push(taken.clone());
+                }
+                return;
+            }
+            let rest: u32 = sizes[i + 1..].iter().sum();
+            for k in (0..=sizes[i].min(left)).rev() {
+                if left - k > rest {
+                    break;
+                }
+                taken[i] = k;
+                go(i + 1, left - k, sizes, taken, out);
+            }
+            taken[i] = 0;
+        }
+        let mut sets = Vec::new();
+        go(0, count, &sizes, &mut taken, &mut sets);
+        for set in sets {
+            let ways: f64 = set.iter().zip(&sizes).map(|(&k, &n)| choose(n, k)).product();
+            let mut prints: Vec<Print> = Vec::new();
+            for (&k, (_, of)) in set.iter().zip(&classes) {
+                let mut k = k;
+                for (print, n) in of {
+                    let take = k.min(*n);
+                    prints.extend(std::iter::repeat_n((*print).clone(), take as usize));
+                    k -= take;
+                }
+            }
+            out.push((Outcome::Cards(prints), ways / all));
         }
         out
     }
@@ -575,7 +676,7 @@ impl Search<'_> {
             return Ok((best, chosen));
         }
         let state = s.state();
-        let table = self.speed_ups.copies_collapse.then(|| self.keys.table(state));
+        let table = self.speed_ups.copies_collapse.then(|| self.keys.table(s));
         let class = |command: &Command| match &table {
             Some(table) => self.keys.command(state, table, command),
             None => self.keys.command_exactly(command),
@@ -647,7 +748,7 @@ impl Search<'_> {
         let mut chosen = None;
         let picks = if self.speed_ups.copies_collapse {
             let state = s.state();
-            let table = self.keys.table(state);
+            let table = self.keys.table(s);
             let classes: Vec<Key> = choice
                 .options
                 .iter()
@@ -679,6 +780,9 @@ impl Search<'_> {
         }
     }
 }
+
+/// The first number of a chance step's key: a position's key starts with its phase (0 to 2).
+const CHANCE_KEY: u32 = u32::MAX;
 
 /// The best answer to a choice and the session after it, as the line tree follows it.
 type Picked<'s> = (Vec<Pick>, Session<'s>);
@@ -777,6 +881,14 @@ fn pick_sets_by_class(options: &[Pick], classes: &[Key], min: u32, max: u32) -> 
     let mut out = Vec::new();
     go(&groups, &mut Vec::new(), min, max, &mut out);
     out
+}
+
+/// n choose k.
+fn choose(n: u32, k: u32) -> f64 {
+    if k > n {
+        return 0.0;
+    }
+    (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
 }
 
 /// A seed from the inputs, so a rerun on the same inputs is the same run.
