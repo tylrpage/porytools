@@ -303,8 +303,10 @@ Top to bottom:
 - A **chance row** ("Draw for turn") has one outcome per result, likeliest first: "Rare
   Candy · 34% · then 72%". The top 4 show, the rest behind "6 more draws"; outcomes with no
   way to the goal merge into one "No outs · 41% · 0%". A draw counted by its outs (M6 23)
-  names them: "Riolu · 38% · then 100%", "Ultra Ball or Poké Pad, no Riolu · 41% · then
-  99%".
+  names them: "Riolu · 38% · then 100%", "Ultra Ball, no Riolu or Poké Pad · 23% · then
+  99%", "Ultra Ball and Poké Pad, no Riolu · 6% · then 99%". One row per outcome as the
+  search counts it, each combination of outs its own row; rows are never merged for display,
+  even when their odds match (owner, 2026-12-02). Only "No outs" merges.
 - It opens along the **likeliest line** (each chance step's likeliest outcome unfolded),
   the others folded. A line ends "Goal reached" or "Can't reach the goal".
 - **Clicking a row** puts the board there: the line opens as a branch of the record, shown

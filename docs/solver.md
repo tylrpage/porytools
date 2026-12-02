@@ -252,8 +252,9 @@ WASM `line_tree`), in `solver/src/solver/line.rs`.
   `others`, and those with no way in `noWay`. `line_tree_from(…, moves)` (WASM too) expands a
   listed outcome on its own. A position with odds 0 ends its line ("can't reach"). With
   goal-aware chance steps (M6 21) an outcome is a class of draws, named by its outs ("Ultra
-  Ball or Poké Pad, no Riolu"), those with no way are "No outs", and a branch opened on the
-  board deals one concrete draw of its class.
+  Ball and Poké Pad, no Riolu"), those with no way are "No outs", and a branch opened on the
+  board deals one concrete draw of its class. Outcomes are listed as the search counts them,
+  never merged for display (owner, 2026-12-02).
 - Tests: on the tiny and Lillie's decks every line passes `check`, chances sum to 1 with the
   step's odds their average, and each decision's option is the best by the plain search; on
   real nodes every line passes `check`, and seeded sampled play following the tree (alike
