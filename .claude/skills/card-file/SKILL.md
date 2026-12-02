@@ -119,10 +119,12 @@ The card's kind is one of:
 
 A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
 use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
+A condition of playing it comes before them: `provided(in_play_named("Solrock"))` ("if you
+have Solrock in play", any name), then `.only_if(cost)`, then `.then(…)` (Lunatone).
 
 | Word | Text it means |
 |---|---|
-| `discard(Hand, n)` | discard n other cards (a choice; none when the hand holds exactly n) |
+| `discard(Hand, n)`, `.of(filter)` | discard n other cards (… of that kind: "a Basic Fighting Energy card") (a choice; none when the hand holds exactly n that qualify) |
 | `search(Deck, filter, count, Hand \| Bench)`, `.reveal()` | search your deck for …, (reveal it,) put into hand / onto your Bench (Bench: at most the free spaces) |
 | `search(Discard, filter, exactly(n), Hand)` | put n … from your discard pile into your hand (Night Stretcher) |
 | `shuffle_deck()` | Then, shuffle your deck. |
@@ -137,11 +139,12 @@ use this card only if you discard 2 other cards": `ConditionNotMet` when it can'
 | `flip_a_coin().if_heads(step)` | Flip a coin. If heads, … |
 
 - Filters (every property must hold): `pokemon()`, `basic_pokemon()`, `supporter()`,
-  `basic_energy()`, then `.without_rule_box()`, `.hp_at_most(n)` (printed HP), and
+  `basic_energy()`, then `.without_rule_box()`, `.hp_at_most(n)` (printed HP),
+  `.of_type(Fighting)` (any type: a Pokémon of it, an Energy that provides it), and
   `.or(filter)` ("a Pokémon or a Basic Energy card": either passes; one `.or` per filter, and
   a property added after `.or` panics as ambiguous). The `Property` variants behind them
   (`engine/effect.rs`): `Pokemon`, `Basic`, `HpAtMost(n)`, `NoRuleBox`, `Supporter`,
-  `BasicEnergy`. Build a `Filter` only with these words in `dsl.rs`, never by its fields.
+  `BasicEnergy`, `OfType(t)`. Build a `Filter` only with these words in `dsl.rs`, never by its fields.
 - Counts: `up_to(n)` ("a" / "up to n": min 0, a deck search may always find nothing, the
   deck is hidden), `exactly(n)` (min n, for a public zone such as the discard pile: fewer
   only when it has fewer), `any_number()`.
@@ -149,13 +152,17 @@ use this card only if you discard 2 other cards": `ConditionNotMet` when it can'
   evolved or played one is a new Pokémon). A bare script converts to an Ability with no
   limit. Triggered: `.when_played_from_hand_to_bench()`; `.may()` ("you may use this
   Ability", a `May` choice when it fires, only for triggered Abilities: an activated "you
-  may" is just the command, as Dudunsparce has none); `.only_one_per_turn_named("Last-Ditch")`.
+  may" is just the command, as Dudunsparce has none); `.only_one_per_turn_named("Last-Ditch")`
+  ("more than 1 Ability that has "Last-Ditch" in its name", or the whole name: "more than 1
+  Lunar Cycle Ability each turn").
 
 Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal), Buddy-Buddy
 Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Boss's Orders
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
-Night Stretcher (`asc/`, discard pile search), Fuecoco, Gligar, Exeggcute (attacks).
+Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Lunatone
+(`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
+(attacks).
 
 ## 6. Rules the card must follow (owner rulings, `docs/engine.md`)
 
@@ -207,6 +214,10 @@ Add the least that says the card's text, as plain data, named after the text, no
   called), and the `unsupported` list. A `Property` needs `Filter::passes`; a `Condition`
   needs `holds` and `cannot_hold`.
 - No closures, no card-name checks in the engine, nothing the solver caches.
+- The solver reads every `Effect` and `Condition` (`solver/reach.rs`, `solver/inert.rs`: the
+  matches list every kind). A word that reads something new (a name in play, a kind of card
+  in the hand) must say so there, or dominance pruning and inert cards stop being exact; add
+  a test in `solver/tests/inert.rs` comparing with the plain search.
 - A new fact about the table or history the card needs (once-per-turn by name, "if you
   played X this turn", "during your last turn") is a **query** in
   `solver/src/game/queries.rs`: add its row to the state and query registry in

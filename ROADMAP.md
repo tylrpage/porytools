@@ -750,11 +750,20 @@ listed.
   over out classes by the closed form, exact only; a "Played this turn" goal part; thinning
   is ordinary commands by class, its worth shown by M7. `docs/solver.md`, "Outs and
   goal-aware chance steps"; `GLOSSARY.md`: Out, Thinning. Tickets 21–25 (`/to-tickets`)
-- ☐ [21 Generic card words, with Fighting Gong and Lunatone](docs/tickets/m6/21-generic-card-words-gong-lunatone.md) · blocked by none
+- ☑ [21 Generic card words, with Fighting Gong and Lunatone](docs/tickets/m6/21-generic-card-words-gong-lunatone.md) · blocked by none.
+  Done: `.of_type(t)`, `provided(in_play_named(name))`, a discard `.of(filter)`, and M4 11's
+  `.only_one_per_turn_named` for "1 Lunar Cycle Ability each turn"; Fighting Gong (ASC-187)
+  and Lunatone (ASC-105) as drafts. The solver stays exact with them: a Pokémon whose name an
+  effect reads in play isn't skipped by dominance or inert, and a discard's filter splits
+  inert classes (both found by tests against the plain search). Fighting Gong is offered at
+  node 26 and finds Riolu, but the line tree there still opens with Lillie's: every estimate
+  rates both 100% (they miss about 0.1% and 0.7% of the time), and the exact search is too
+  big until 23, so that check is an ignored test for 23
 - ☐ [22 Outs, worked out and shown in the result](docs/tickets/m6/22-outs.md) · blocked by 21
 - ☐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
+- ☐ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02)
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)

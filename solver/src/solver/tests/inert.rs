@@ -15,6 +15,9 @@ use super::*;
 const SWITCH: &str = "MEG-130"; // Item with a card file: switch your Active
 const MEOWTH_EX: &str = "POR-62"; // Basic, Rule Box; benched from the hand: search a Supporter
 const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from the discard pile
+const LUNATONE: &str = "MEG-74"; // with Solrock in play, discard a Basic Fighting Energy: draw 3
+const SOLROCK: &str = "MEG-75"; // Basic, no Ability
+const PSYCHIC: &str = "MEE-5"; // Basic Energy
 
 fn contents(list: &[(&str, u32)]) -> Contents {
     list.iter().map(|(p, n)| (p.to_string(), *n)).collect()
@@ -108,7 +111,7 @@ fn lillies_turn() -> Session<'static> {
         (FIGHTING, 12),
         (LILLIES_DETERMINATION, 2),
         (JUDGE, 1),
-        (FIGHTING_GONG, 2),
+        (UNFAIR_STAMP, 2),
         (POKE_PAD, 2),
         (ULTRA_BALL, 2),
     ]);
@@ -117,7 +120,7 @@ fn lillies_turn() -> Session<'static> {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
         MAKUHITA,
         HARIYAMA,
     ];
@@ -125,7 +128,7 @@ fn lillies_turn() -> Session<'static> {
         MAKUHITA,
         FIGHTING,
         JUDGE,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
         LILLIES_DETERMINATION,
         FIGHTING,
     ];
@@ -165,7 +168,7 @@ fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
         (FIGHTING, 14),
         (LILLIES_DETERMINATION, 2),
         (BOSSS_ORDERS, 1),
-        (FIGHTING_GONG, 3),
+        (UNFAIR_STAMP, 3),
         (POKE_PAD, 3),
     ]);
     let hand = [
@@ -173,8 +176,8 @@ fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        FIGHTING_GONG,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
+        UNFAIR_STAMP,
         FIGHTING,
     ];
     let prizes = [
@@ -182,7 +185,7 @@ fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
         FIGHTING,
         FIGHTING,
         POKE_PAD,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
         LILLIES_DETERMINATION,
     ];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
@@ -202,7 +205,7 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         (FIGHTING, 14),
         (LILLIES_DETERMINATION, 2),
         (BOSSS_ORDERS, 1),
-        (FIGHTING_GONG, 2),
+        (UNFAIR_STAMP, 2),
         (NIGHT_STRETCHER, 2),
         (ULTRA_BALL, 2),
         (SWITCH, 1),
@@ -213,7 +216,7 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
         SWITCH,
         FIGHTING,
     ];
@@ -222,7 +225,7 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         FIGHTING,
         FIGHTING,
         ULTRA_BALL,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
         LILLIES_DETERMINATION,
     ];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
@@ -237,4 +240,56 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         ],
     );
     assert!(between >= 1, "{between}");
+}
+
+#[test]
+fn a_pokemon_an_ability_needs_in_play_is_never_left_in_the_hand() {
+    // Benching Solrock lets Lunatone's Lunar Cycle draw 3, so it isn't a play that only moves
+    // a card out of the hand.
+    let deck = contents(&[
+        (RIOLU, 3),
+        (LUNATONE, 2),
+        (SOLROCK, 2),
+        (FIGHTING, 20),
+        (PSYCHIC, 32),
+        (POKE_PAD, 1),
+    ]);
+    let hand = [LUNATONE, POKE_PAD, SOLROCK, FIGHTING, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let goal = in_hand(RIOLU, 1);
+    let (between, _, _) = same_odds(s.record(), std::slice::from_ref(&goal));
+    assert_eq!(between, 1);
+    // Lunar Cycle draws 3 of the 46 cards left, 3 of them Riolu (the one Poké Pad is played):
+    // 1 - C(43,3) / C(46,3) = 1 - 12,341 / 15,180.
+    let (odds, _) = run(s.record(), &goal, SpeedUps::ALL);
+    assert!(close(odds, 2_839.0 / 15_180.0), "{odds}");
+}
+
+#[test]
+fn an_energy_a_discard_cost_can_tell_apart_is_never_in_one_class_with_other_energy() {
+    // After Lillie's Determination, drawing a Basic Fighting Energy lets Lunar Cycle draw 3;
+    // a Psychic Energy doesn't.
+    let deck = contents(&[
+        (RIOLU, 3),
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (FIGHTING, 10),
+        (PSYCHIC, 39),
+        (POKE_PAD, 2),
+        (LILLIES_DETERMINATION, 4),
+    ]);
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &[PSYCHIC; 6], PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let (between, _, _) = same_odds(s.record(), &[in_hand(RIOLU, 1)]);
+    assert_eq!(between, 1);
 }

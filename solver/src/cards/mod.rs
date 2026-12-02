@@ -106,11 +106,13 @@ pub use dsl::{Ability, Script};
 const ALL: &[fn() -> CardDef] = &[
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
+    asc::fighting_gong::def,
     set_30c::exeggcute::def,
     set_30c::poke_pad::def,
     set_30c::switch::def,
     set_30c::ultra_ball::def,
     asc::lillies_determination::def,
+    asc::lunatone::def,
     asc::night_stretcher::def,
     meg::abra::def,
     meg::rare_candy::def,

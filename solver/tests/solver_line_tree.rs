@@ -6,7 +6,7 @@
 use std::time::Instant;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Chance, ChanceKind, Outcome, Pause, Session};
+use porytools_solver::engine::{Chance, ChanceKind, Command, Outcome, Pause, Session};
 use porytools_solver::game::action::Coin;
 use porytools_solver::game::record::{Contents, Node};
 use porytools_solver::game::{self, Print, Record, State};
@@ -334,4 +334,37 @@ fn timing_of_the_tree_on_real_nodes() {
             tree.record.to_json().len() / 1024
         );
     }
+}
+
+/// Node 26 of the Lucario sample as the replay counts them (from 1): your turn 1 going
+/// second, before Lillie's Determination, with Fighting Gong in hand (ticket M6 21).
+const BEFORE_LILLIES: usize = 25;
+
+#[test]
+#[ignore = "M6 23: only the exact search tells the two apart, and it's too big here until then"]
+fn at_node_26_riolu_in_hand_has_a_line_through_fighting_gong() {
+    // Fighting Gong first misses only when all 3 Riolu are prized (about 0.1%), and Lillie's
+    // Determination is still there after it; Lillie's first misses more often (about 0.7%: 8
+    // cards with none of the outs). Every estimate's samples hit with both, so it rates both
+    // 100% and shows Lillie's: the exact search must answer.
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let tree = tree(
+        &cards,
+        &record,
+        BEFORE_LILLIES,
+        &["Riolu"],
+        SpeedUps::ALL,
+        Expand::SHOWN,
+    );
+    let state = game::fold(&record, Some(BEFORE_LILLIES)).unwrap();
+    let LineStep::Command {
+        command: Command::PlayCard { card },
+        ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    let played = state.print_of(*card).and_then(|p| cards.of_print(p)).unwrap();
+    assert_eq!(played.name, "Fighting Gong");
 }

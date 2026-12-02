@@ -26,7 +26,8 @@
 //! the player may still use can shuffle their hand into the deck, a command that only moves a
 //! card the goal doesn't name from the hand to somewhere else, with no effect of its own, is
 //! skipped: playing an Item or Tool with no card file, benching a Basic or evolving with a
-//! card that has no Ability in a card file, attaching an Energy. Why it can't do better than
+//! card that has no Ability in a card file and whose name no effect in the decklist reads in
+//! play (Lunar Cycle's "if you have Solrock in play"), attaching an Energy. Why it can't do better than
 //! the other commands: take any line that plays such a card and leave that command out. The
 //! card stays in the hand instead; every later command is still legal (a hand with one more
 //! card offers every choice it did, the Bench has as much room, nothing reads the card where
@@ -49,7 +50,7 @@
 
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
-use crate::engine::{Command, Effect, Trigger};
+use crate::engine::{Command, Condition, Effect, Trigger};
 use crate::game::action::Zone;
 use crate::game::queries::supporter_played_this_turn;
 use crate::game::record::Contents;
@@ -70,6 +71,71 @@ impl Goal {
             _ => true,
         }
     }
+}
+
+/// A card file's scripts: an Item's or Supporter's, or a Pokémon's Ability and attacks.
+pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
+    match effect {
+        CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
+        CardEffect::Pokemon(p) => p
+            .ability
+            .iter()
+            .map(|a| &a.script)
+            .chain(p.attacks.iter().map(|(_, script)| script))
+            .collect(),
+    }
+}
+
+/// The names of Pokémon the decklist's effects read in play ("if you have Solrock in play").
+/// Putting one into play can let a card be used, so it's never a play that only moves a card
+/// out of the hand.
+pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<&'static str> {
+    fn read(condition: &Condition, names: &mut Vec<&'static str>) {
+        match *condition {
+            Condition::InPlayNamed(name) => names.push(name),
+            Condition::PrizesRemaining(_) | Condition::DrewCards => {}
+        }
+    }
+    fn effect(e: &Effect, names: &mut Vec<&'static str>) {
+        match e {
+            Effect::When { condition, then } => {
+                read(condition, names);
+                effect(then, names);
+            }
+            Effect::Draw {
+                instead: Some((condition, _)),
+                ..
+            } => read(condition, names),
+            Effect::FlipCoin { heads: Some(heads) } => effect(heads, names),
+            Effect::Discard { .. }
+            | Effect::Search { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::SpecialCondition { .. }
+            | Effect::FlipCoin { .. } => {}
+        }
+    }
+    let mut names = Vec::new();
+    for (print, _) in list {
+        let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
+            continue;
+        };
+        for script in scripts_of(&def.effect) {
+            script.conditions.iter().for_each(|c| read(c, &mut names));
+            script
+                .costs
+                .iter()
+                .chain(&script.steps)
+                .for_each(|e| effect(e, &mut names));
+        }
+    }
+    names.sort_unstable();
+    names.dedup();
+    names
 }
 
 fn names(group: &CardGroup, print: &str, card: &Card) -> bool {
@@ -98,6 +164,8 @@ pub(super) struct Reacher<'a> {
     blank: bool,
     /// A card in the decklist may put cards into the deck (`true` when it isn't known).
     fills_deck: bool,
+    /// `names_read_in_play` of the decklist.
+    read_in_play: Vec<&'static str>,
 }
 
 /// Whether any of the decklist's effects can take a card out of the discard pile, or a card
@@ -118,16 +186,10 @@ impl Returns {
             let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
                 continue;
             };
-            let scripts: Vec<&Script> = match &def.effect {
-                CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
-                CardEffect::Pokemon(p) => p
-                    .ability
-                    .iter()
-                    .map(|a| &a.script)
-                    .chain(p.attacks.iter().map(|(_, script)| script))
-                    .collect(),
-            };
-            for effect in scripts.iter().flat_map(|s| s.costs.iter().chain(&s.steps)) {
+            for effect in scripts_of(&def.effect)
+                .iter()
+                .flat_map(|s| s.costs.iter().chain(&s.steps))
+            {
                 found.read(effect);
             }
         }
@@ -222,6 +284,9 @@ impl<'a> Reacher<'a> {
                 }
             })
         });
+        let read_in_play = decklist
+            .as_ref()
+            .map_or_else(Vec::new, |list| names_read_in_play(cards, list));
         Reacher {
             cards,
             player,
@@ -230,6 +295,7 @@ impl<'a> Reacher<'a> {
             returns,
             blank,
             fills_deck,
+            read_in_play,
         }
     }
 
@@ -282,6 +348,11 @@ impl<'a> Reacher<'a> {
         match command {
             Command::PlayCard { .. } => {
                 (data.trainer.as_deref() == Some("Item") || data.is_tool()) && effect.is_none()
+            }
+            Command::PlayBasic { .. } | Command::Evolve { .. }
+                if self.read_in_play.contains(&data.name.as_str()) =>
+            {
+                false
             }
             Command::PlayBasic { .. } | Command::Evolve { .. } => match effect {
                 None => true,

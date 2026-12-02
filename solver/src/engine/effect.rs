@@ -26,10 +26,12 @@ use super::{
 /// One step of a card's effect: plain data.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
-    /// The player discards `count` cards of their choice from `from` (only the hand so far).
+    /// The player discards `count` cards that pass `filter`, of their choice, from `from`
+    /// (only the hand so far).
     Discard {
         from: Zone,
         count: u32,
+        filter: Filter,
     },
     /// The player looks through `from` (only the deck so far) for cards that pass `filter`
     /// and puts the ones they choose into `to` (the hand, or the Bench up to its limit).
@@ -101,6 +103,8 @@ pub enum Condition {
     PrizesRemaining(u32),
     /// An earlier step of this effect drew a card ("If you drew any cards in this way").
     DrewCards,
+    /// The player has a Pokémon with this name in play ("if you have Solrock in play").
+    InPlayNamed(&'static str),
 }
 
 impl Condition {
@@ -112,6 +116,13 @@ impl Condition {
                     |c| matches!(&c.kind, ChangeKind::Draw { player: p, cards } if *p == player && !cards.is_empty()),
                 )
             }),
+            Condition::InPlayNamed(name) => {
+                let me = &s.state.players[player as usize];
+                me.active
+                    .iter()
+                    .chain(&me.bench)
+                    .any(|pk| pk.stack.last().and_then(|&id| s.card(id)).is_some_and(|c| c.name == name))
+            }
         }
     }
 
@@ -120,6 +131,8 @@ impl Condition {
         match self {
             Condition::PrizesRemaining(_) => false,
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
+            // The table is public, but a step before this one may change it.
+            Condition::InPlayNamed(_) => false,
         }
     }
 }
@@ -145,6 +158,42 @@ pub enum Property {
     Supporter,
     /// A Basic Energy card.
     BasicEnergy,
+    /// Of this type: a Pokémon of it, or an Energy that provides it ("Basic Fighting
+    /// Energy", "Basic Fighting Pokémon").
+    OfType(Type),
+}
+
+/// A Pokémon or Energy type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Type {
+    Grass,
+    Fire,
+    Water,
+    Lightning,
+    Psychic,
+    Fighting,
+    Darkness,
+    Metal,
+    Dragon,
+    Colorless,
+}
+
+impl Type {
+    /// As `cards.json` names it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Type::Grass => "Grass",
+            Type::Fire => "Fire",
+            Type::Water => "Water",
+            Type::Lightning => "Lightning",
+            Type::Psychic => "Psychic",
+            Type::Fighting => "Fighting",
+            Type::Darkness => "Darkness",
+            Type::Metal => "Metal",
+            Type::Dragon => "Dragon",
+            Type::Colorless => "Colorless",
+        }
+    }
 }
 
 /// How many cards a step takes: between `min` and `max`.
@@ -155,6 +204,18 @@ pub struct Count {
 }
 
 impl Filter {
+    /// Every card passes ("discard 2 other cards").
+    pub fn any() -> Filter {
+        Filter {
+            all: Vec::new(),
+            or: None,
+        }
+    }
+
+    pub fn is_any(&self) -> bool {
+        self.all.is_empty() && self.or.is_none()
+    }
+
     pub fn passes(&self, card: &Card) -> bool {
         self.all.iter().all(|p| match p {
             Property::Pokemon => card.kind == Kind::Pokemon,
@@ -163,6 +224,11 @@ impl Filter {
             Property::NoRuleBox => card.rule_box().is_none(),
             Property::Supporter => card.is_supporter(),
             Property::BasicEnergy => card.kind == Kind::Energy && card.basic,
+            Property::OfType(t) => match card.kind {
+                Kind::Pokemon => card.types.iter().any(|name| name == t.name()),
+                Kind::Energy => card.provides.as_deref() == Some(t.name()),
+                _ => false,
+            },
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
 }
@@ -177,6 +243,7 @@ fn effect(s: &Session, card: Id) -> Option<&'static CardEffect> {
 /// file (`docs/engine.md`, "Unsupported cards").
 fn script(s: &Session, card: Id) -> &'static Script {
     static BLANK: Script = Script {
+        conditions: Vec::new(),
         costs: Vec::new(),
         steps: Vec::new(),
     };
@@ -313,6 +380,9 @@ fn used_ability_named(s: &Session, player: Player, part: &str) -> bool {
 /// A script's costs and conditions, and whether it would do anything. `source` is the
 /// played card (pending, so not one of the hand's "other" cards) or the Pokémon using it.
 fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Result<(), Reason> {
+    if !script.conditions.iter().all(|c| c.holds(s, player)) {
+        return Err(Reason::ConditionNotMet);
+    }
     for cost in &script.costs {
         if !can_pay(s, player, source, cost) {
             return Err(Reason::ConditionNotMet);
@@ -412,11 +482,12 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
         Effect::Discard {
             from: Zone::Hand,
             count,
+            filter,
         } => {
             let others = s.state.players[player as usize]
                 .hand
                 .iter()
-                .filter(|&&id| id != card)
+                .filter(|&&id| id != card && s.card(id).is_some_and(|c| filter.passes(c)))
                 .count();
             others as u32 >= *count
         }
@@ -525,8 +596,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::Discard {
                 from: Zone::Hand,
                 count,
+                ref filter,
             } => {
-                let hand = s.state.players[player as usize].hand.clone();
+                let hand: Vec<Id> = s.state.players[player as usize]
+                    .hand
+                    .iter()
+                    .copied()
+                    .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
+                    .collect();
                 // A cost is checked before (`can_pay`); an attack's discard takes what it can.
                 if hand.len() as u32 <= count {
                     if !hand.is_empty() {

@@ -12,7 +12,7 @@ use crate::solver::{
 const LILLIES_DETERMINATION: &str = "MEG-119";
 const JUDGE: &str = "POR-76";
 const BOSSS_ORDERS: &str = "MEG-114";
-const FIGHTING_GONG: &str = "MEG-116";
+const UNFAIR_STAMP: &str = "TWM-165"; // Item with no card file
 
 fn question<'a>(record: &'a Record, goal: &'a Goal, horizon: Horizon, going: Option<Going>) -> Question<'a> {
     Question {
@@ -99,7 +99,7 @@ fn split_up_with_lillies_determination_and_blank_trainers_the_odds_and_tree_are_
         (LILLIES_DETERMINATION, 2),
         (JUDGE, 2),
         (BOSSS_ORDERS, 1),
-        (FIGHTING_GONG, 2),
+        (UNFAIR_STAMP, 2),
         (POKE_PAD, 2),
     ]
     .iter()
@@ -109,12 +109,12 @@ fn split_up_with_lillies_determination_and_blank_trainers_the_odds_and_tree_are_
         RIOLU,
         LILLIES_DETERMINATION,
         JUDGE,
-        FIGHTING_GONG,
+        UNFAIR_STAMP,
         BOSSS_ORDERS,
         FIGHTING,
         MAKUHITA,
     ];
-    let prizes = [RIOLU, JUDGE, FIGHTING_GONG, POKE_PAD, MAKUHITA, FIGHTING];
+    let prizes = [RIOLU, JUDGE, UNFAIR_STAMP, POKE_PAD, MAKUHITA, FIGHTING];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, LILLIES_DETERMINATION);
     let record = s.record();
     for goal in [

@@ -38,7 +38,7 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
-pub use effect::{Condition, Count, Effect, Filter, Property, Whose};
+pub use effect::{Condition, Count, Effect, Filter, Property, Type, Whose};
 pub use rng::Rng;
 pub use trigger::Trigger;
 

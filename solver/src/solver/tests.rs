@@ -535,7 +535,7 @@ fn a_group_of_prints_counts_together() {
 const LILLIES_DETERMINATION: &str = "MEG-119"; // Supporter: shuffle your hand in, draw 6 (8 with 6 prizes)
 const JUDGE: &str = "POR-76"; // Supporter with no card file
 const BOSSS_ORDERS: &str = "MEG-114"; // Supporter: needs an opponent's Benched Pokémon
-const FIGHTING_GONG: &str = "MEG-116"; // Item with no card file
+const UNFAIR_STAMP: &str = "TWM-165"; // Item with no card file
 
 const TRAINER_DECK: [(&str, u32); 8] = [
     (RIOLU, 2),
@@ -544,7 +544,7 @@ const TRAINER_DECK: [(&str, u32); 8] = [
     (LILLIES_DETERMINATION, 2),
     (JUDGE, 2),
     (BOSSS_ORDERS, 1),
-    (FIGHTING_GONG, 2),
+    (UNFAIR_STAMP, 2),
     (POKE_PAD, 2),
 ];
 
@@ -554,13 +554,13 @@ const TRAINER_HAND: [&str; 7] = [
     RIOLU,
     LILLIES_DETERMINATION,
     JUDGE,
-    FIGHTING_GONG,
+    UNFAIR_STAMP,
     BOSSS_ORDERS,
     FIGHTING,
     MAKUHITA,
 ];
 
-const TRAINER_PRIZES: [&str; 6] = [RIOLU, JUDGE, FIGHTING_GONG, POKE_PAD, MAKUHITA, FIGHTING];
+const TRAINER_PRIZES: [&str; 6] = [RIOLU, JUDGE, UNFAIR_STAMP, POKE_PAD, MAKUHITA, FIGHTING];
 
 fn trainer_goals() -> Vec<Goal> {
     vec![

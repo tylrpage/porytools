@@ -8,13 +8,15 @@
 //! - an Item or Pokémon Tool with no card file,
 //! - a Supporter, once the player's Supporter for the turn is played (or is being played),
 //! - a Pokémon with no Ability in a card file, unless an effect in the decklist puts a
-//!   Pokémon into play or evolves one from the hand (Rare Candy).
+//!   Pokémon into play or evolves one from the hand (Rare Candy), or reads its name in play
+//!   (Lunar Cycle's "if you have Solrock in play").
 //!
 //! Never a Stadium, an Item with a card file, a Pokémon with an Ability (activated, or
 //! triggered like Meowth ex's), or a card the goal names. Inert cards are split by what the
-//! decklist's searches can tell apart: each card's class holds which of the decklist's search
-//! filters (`Filter`) it passes, so a Pokémon and an Energy stay apart while a Night Stretcher
-//! or an Ultra Ball could take one and not the other.
+//! decklist's searches and discards can tell apart: each card's class holds which of the
+//! decklist's search and discard filters (`Filter`) it passes, so a Pokémon and an Energy stay
+//! apart while a Night Stretcher or an Ultra Ball could take one and not the other, and a Basic
+//! Fighting Energy apart from other Energy while Lunar Cycle could discard it.
 //!
 //! **Why it's exact.** In this state, every command that uses an inert card from the hand
 //! (attaching it, benching or evolving with it, playing it as a blank Item or Tool) only moves
@@ -23,7 +25,9 @@
 //! what it's worth with those commands left out. Without them, an inert card in the hand, the
 //! deck, the discard pile or the prizes is only ever moved by other cards' effects, and the
 //! engine reads it there only through:
-//! - draws and discards from the hand (any card: counts only),
+//! - draws, and discards from the hand of any card (counts only),
+//! - discards of one kind of card ("a Basic Fighting Energy card"), which read it only
+//!   through their `Filter`, the same for every card of a class,
 //! - searches, which read it only through their `Filter` (kinds and Pokémon properties, never
 //!   a name), the same for every card of a class,
 //! - nothing else: Rare Candy (which reads names and stages) and searches into play keep
@@ -36,7 +40,7 @@
 //! into play (`Keys::command`) still names its print: where it goes, the class doesn't hold.
 
 use crate::card_data::{Card, Cards, Kind};
-use crate::cards::{self, CardEffect, Script};
+use crate::cards::{self, CardEffect};
 use crate::engine::{Effect, Filter, Session};
 use crate::game::Player;
 use crate::game::action::Zone;
@@ -44,7 +48,9 @@ use crate::game::queries::supporter_played_this_turn;
 use crate::game::record::Contents;
 
 use super::Goal;
-use super::reach::{Shufflers, hand_shufflers, reads_only_the_hand, shuffles_hand_effect};
+use super::reach::{
+    Shufflers, hand_shufflers, names_read_in_play, reads_only_the_hand, scripts_of, shuffles_hand_effect,
+};
 
 /// More distinct search filters than this in a decklist: no inert cards.
 const MAX_FILTERS: usize = 16;
@@ -52,8 +58,10 @@ const MAX_FILTERS: usize = 16;
 /// What can make the player's cards inert, from their decklist.
 pub(super) struct Inert {
     shufflers: Shufflers,
-    /// Every search filter in the decklist's card files.
+    /// Every search and discard filter in the decklist's card files.
     filters: Vec<Filter>,
+    /// `names_read_in_play` of the decklist.
+    read_in_play: Vec<&'static str>,
     /// Whether a Pokémon can be inert: no effect in the decklist puts one into play or
     /// evolves one from the hand.
     pokemon: bool,
@@ -83,16 +91,7 @@ impl Inert {
             let Some(card) = cards.of_print(print) else {
                 continue;
             };
-            let scripts: Vec<&Script> = match cards::of(&card.id).map(|def| &def.effect) {
-                None => Vec::new(),
-                Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => vec![script],
-                Some(CardEffect::Pokemon(p)) => p
-                    .ability
-                    .iter()
-                    .map(|a| &a.script)
-                    .chain(p.attacks.iter().map(|(_, script)| script))
-                    .collect(),
-            };
+            let scripts = cards::of(&card.id).map_or_else(Vec::new, |def| scripts_of(&def.effect));
             for effect in scripts.iter().flat_map(|s| s.costs.iter().chain(&s.steps)) {
                 read(effect, &mut filters, &mut pokemon);
             }
@@ -104,6 +103,7 @@ impl Inert {
             shufflers: hand_shufflers(cards, list),
             filters,
             pokemon,
+            read_in_play: names_read_in_play(cards, list),
         })
     }
 
@@ -135,6 +135,7 @@ impl Inert {
             Kind::Trainer => (card.trainer.as_deref() == Some("Item") || card.is_tool()) && effect.is_none(),
             Kind::Pokemon => {
                 self.pokemon
+                    && !self.read_in_play.contains(&card.name.as_str())
                     && match effect {
                         None => true,
                         Some(CardEffect::Pokemon(p)) => p.ability.is_none(),
@@ -185,8 +186,14 @@ fn read(effect: &Effect, filters: &mut Vec<Filter>, pokemon: &mut bool) {
                 read(e, filters, pokemon);
             }
         }
-        Effect::Discard { .. }
-        | Effect::ShuffleDeck
+        // Any card: counts only.
+        Effect::Discard { filter, .. } if filter.is_any() => {}
+        Effect::Discard { filter, .. } => {
+            if !filters.contains(filter) {
+                filters.push(filter.clone());
+            }
+        }
+        Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
         | Effect::ShuffleHandIntoDeck
         | Effect::Draw { .. }

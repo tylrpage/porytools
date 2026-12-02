@@ -5,7 +5,10 @@
 //! a condition of playing it ("You can use this card only if you discard 2 other cards"):
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
-pub use crate::engine::{Condition, Count, Effect, Filter, Property, Trigger, Whose};
+pub use crate::engine::Type::{
+    Colorless, Darkness, Dragon, Fighting, Fire, Grass, Lightning, Metal, Psychic, Water,
+};
+pub use crate::engine::{Condition, Count, Effect, Filter, Property, Trigger, Type, Whose};
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
 
@@ -62,7 +65,8 @@ impl Ability {
         self
     }
 
-    /// "You can't use more than 1 Ability that has "`part`" in its name each turn".
+    /// "You can't use more than 1 Ability that has "`part`" in its name each turn", or "more
+    /// than 1 Lunar Cycle Ability each turn" (the whole name).
     pub fn only_one_per_turn_named(mut self, part: &'static str) -> Ability {
         self.one_per_turn_named = Some(part);
         self
@@ -72,6 +76,8 @@ impl Ability {
 /// A card's steps: the costs its text makes a condition of playing it, then the effect.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Script {
+    /// What must hold to play the card or use the Ability ("if you have Solrock in play").
+    pub conditions: Vec<Condition>,
     pub costs: Vec<Effect>,
     pub steps: Vec<Effect>,
 }
@@ -80,7 +86,10 @@ impl Script {
     /// This script, then `next`'s steps.
     pub fn then(mut self, next: impl Into<Script>) -> Script {
         let next = next.into();
-        assert!(next.costs.is_empty(), "costs come first: only_if(…).then(…)");
+        assert!(
+            next.conditions.is_empty() && next.costs.is_empty(),
+            "conditions and costs come first: provided(…).only_if(…).then(…)"
+        );
         self.steps.extend(next.steps);
         self
     }
@@ -89,6 +98,7 @@ impl Script {
 impl From<Effect> for Script {
     fn from(step: Effect) -> Script {
         Script {
+            conditions: Vec::new(),
             costs: Vec::new(),
             steps: vec![step],
         }
@@ -124,16 +134,50 @@ impl Effect {
 /// A cost: the card can be played only if this can be done, and doing it is part of
 /// playing the card.
 pub fn only_if(cost: Effect) -> Script {
+    Script::default().only_if(cost)
+}
+
+/// "If you have Solrock in play, …": the card can be played (or the Ability used) only while
+/// `condition` holds (`ConditionNotMet` otherwise).
+pub fn provided(condition: Condition) -> Script {
     Script {
-        costs: vec![cost],
-        steps: Vec::new(),
+        conditions: vec![condition],
+        ..Script::default()
     }
+}
+
+impl Script {
+    /// A cost after the conditions: `provided(…).only_if(cost)`.
+    pub fn only_if(mut self, cost: Effect) -> Script {
+        assert!(self.steps.is_empty(), "costs come before the steps");
+        self.costs.push(cost);
+        self
+    }
+}
+
+/// "if you have Solrock in play": a Pokémon of yours (Active or Benched) with this name.
+pub fn in_play_named(name: &'static str) -> Condition {
+    Condition::InPlayNamed(name)
 }
 
 /// Discard `count` cards of the player's choice from `from` (the played card is already
 /// pending, so these are "other" cards).
 pub fn discard(from: Zone, count: u32) -> Effect {
-    Effect::Discard { from, count }
+    Effect::Discard {
+        from,
+        count,
+        filter: Filter::any(),
+    }
+}
+
+impl Effect {
+    /// "discard a Basic Fighting Energy card": only cards that pass `filter`.
+    pub fn of(self, filter: Filter) -> Effect {
+        match self {
+            Effect::Discard { from, count, .. } => Effect::Discard { from, count, filter },
+            step => panic!("only a discard is of a kind of card, not {step:?}"),
+        }
+    }
 }
 
 /// Search `from` for cards that pass `filter`, and put the ones chosen into `to`.
@@ -309,6 +353,14 @@ impl Filter {
     pub fn hp_at_most(mut self, hp: u32) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::HpAtMost(hp));
+        self
+    }
+
+    /// "Fighting" in "a Basic Fighting Energy card" or "a Basic Fighting Pokémon": a Pokémon
+    /// of that type, or an Energy that provides it.
+    pub fn of_type(mut self, t: Type) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::OfType(t));
         self
     }
 

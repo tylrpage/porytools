@@ -448,7 +448,22 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
 - Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
   `.hp_at_most(n)` (printed HP). Every property must hold. Night Stretcher adds
   `basic_energy()` and `.or(filter)` ("a Pokémon or a Basic Energy card": either passes;
-  a property after `.or` panics as ambiguous).
+  a property after `.or` panics as ambiguous). M6 21 adds `.of_type(Fighting)` (a Pokémon of
+  that type, or an Energy that provides it: "a Basic Fighting Energy card or a Basic Fighting
+  Pokémon", Fighting Gong), taking any type.
+- **Words for Lunatone's Lunar Cycle** (M6 21), each generic: `provided(condition)` before
+  the costs, a condition of playing the card or using the Ability (`ConditionNotMet` when it
+  doesn't hold), with `in_play_named("Solrock")` ("if you have Solrock in play": a Pokémon of
+  yours, Active or Benched, whose top card has that name); `.of(filter)` on a discard
+  ("discard a Basic Fighting Energy card from your hand": the `Discard` choice offers only the
+  cards that pass, none when exactly that many do, and as a cost it can't be paid without
+  them); and `.only_one_per_turn_named("Lunar Cycle")` (M4 11's word: "You can't use more
+  than 1 Lunar Cycle Ability each turn", so with two Lunatone in play still one a turn,
+  owner 2026-12-02). Written `provided(in_play_named("Solrock")).only_if(discard(Hand,
+  1).of(basic_energy().of_type(Fighting))).then(draw(3))`. The solver keeps both exact: a
+  Pokémon whose name an effect reads in play is never skipped by dominance pruning or inert,
+  and a discard's filter splits inert cards as a search's does (`solver/reach.rs`,
+  `solver/inert.rs`).
 - **A search of the discard pile** (Night Stretcher): `search(Discard, filter,
   exactly(n), Hand)`. The pile is public, so `exactly(n)` (min n, fewer only when the pile
   has fewer) and the `Search` choice's options are the cards themselves (`Pick::Card`, in
