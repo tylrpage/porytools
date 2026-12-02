@@ -179,28 +179,69 @@ Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver
 - **Hints**: commands whose card can bring cards to the hand are tried first. Only the
   order: turning them off changes the time, never the odds.
 
-Planned (owner, 2026-12-02; ticket M6 28):
-- **Bound pruning**: today a decision stops trying commands only once one reaches the goal
-  for sure (100%). With bound pruning, a command is dropped as soon as it can't beat the best
-  found so far. At node 26 of the Lucario sample, Fighting Gong first is worth 99.9% (it misses
-  only with all 3 Riolu prized), so Lillie's Determination first (8 random cards) has to miss
-  less than 0.1% of the time to win. Its draw outcomes are counted one at a time and the
-  command is dropped once the chance of the outcomes that miss passes 0.1%, a few outcomes
-  in, instead of counting all 12,799.
+Planned (owner grill, 2026-12-02; tickets M6 28 and 29):
+- **Ceiling stop** (M6 28): in the horizon's turn, a position's **ceiling** is the chance
+  that the goal can still be met at all given where its cards may be, worked out by the
+  closed form. A decision stops trying commands once one reaches it, as it stops at 100%
+  today. At node 26 of the Lucario sample ("Riolu"), the ceiling is the chance not all 3
+  Riolu are prized (99.9%); Fighting Gong reaches it (it finds a Riolu whenever one is in
+  the deck), so Lillie's Determination is never tried.
+  - **Why it's exact.** Nothing moves a Prize card before the horizon turn's goal check (the
+    goal is checked before the attack; no effect takes a card from the prizes), and the
+    Energy cap below bounds every attachment the engine can make. So the ceiling is at least
+    every line's odds, and a command that reaches it is a best command. Floating-point sums
+    and the closed form may differ in the last bits: the stop allows 1e-12, and the answer
+    is the best command's own value, within 1e-12 of the true one.
+  - Only in the horizon's turn: in a turn before it, a Knock Out can take a Prize card.
+  - **The pool**: the same unseen cards and prize count as the search's `Prizes` chance, so
+    the two agree. After the player's first deck search the prizes are known and the ceiling
+    is 0 or 1.
+  - **Each part** (a part with no ceiling of its own answers 1, so new parts plug in):
+    - In hand: enough of the group outside the prizes (in the hand, the deck, or where an
+      effect in the decklist can take it back from: discard pile, play).
+    - In play: the same, counting copies already at the place; 0 when the place can't hold
+      that many (more than 1 Active, more than the Bench limit).
+    - Can attack: the Pokémon outside the prizes, and the Energy it's short of within the
+      Energy cap, the Energy needed outside the prizes.
+    - Energy attached: the Energy short within the Energy cap, the Energy needed outside the
+      prizes, and the Pokémon outside the prizes when none is in play.
+    - And / Or: jointly, over how the goal's cards can split between the prizes and the
+      rest: the chance each part (And) or some part (Or) can still be met. Never a product
+      of the parts, which is wrong when they share cards.
+    - A ceiling may ignore rules that only make it looser (a Stage 1 needs a Basic in play,
+      switching into the Active Spot): a looser ceiling is still above every line, so it
+      stays exact and only stops fewer searches.
+  - **The Energy cap** (owner, 2026-12-02): the most Energy that can still be attached this
+    turn: 1 if the turn's attachment is unused, plus, for each card of the decklist whose
+    card file attaches Energy, the most it can attach times the copies that could still be
+    used this turn (over-counting is fine). An effect with no fixed most removes the cap. An
+    unsupported card is blank, so it attaches nothing in the engine either. Today no card
+    file attaches Energy; an effect kind that does must give its most (the exhaustive match
+    over effect kinds makes it say).
+  - A ceiling of 0 is a sharper early exit for every part (today only In hand has one).
+  - **Hints**: a search whose filter can find a goal card still in the deck is tried before
+    a draw, so the command that reaches the ceiling tends to come first (only the order).
+  - M7's "Your play vs. best play" searches the player's own command by itself: stopping at
+    the ceiling (as at 100%) leaves other commands' values unknown.
+- **Bound pruning** (M6 29, only if timings after 28 and 23 need it): where no command
+  reaches the ceiling ("Solrock, Riolu": Fighting Gong finds one card, the other may need a
+  draw), a command is dropped once it can't beat the best found so far.
   - **Why it's exact.** Every value is between 0 and 1. A chance step whose outcomes so far
-    are worth `Σ pᵢvᵢ` (counted chance `Σ pᵢ`) is worth at most `Σ pᵢvᵢ + (1 − Σ pᵢ)`. Once
-    that is no more than the best command's value, the command can't be the best, so the
-    decision's value doesn't change. A dropped command returns the lower bound `Σ pᵢvᵢ`:
-    no more than its true value, and so no more than the decision's, as order pruning's low
-    values already are (the line tree only follows best commands, whose values stay exact).
-  - The bound reaches into nested steps: a decision under the chance step only needs to beat
-    what that outcome would need, and a chance step under that decision stops on the same rule.
-  - A value cut short is never stored in the transposition table, as asleep positions aren't.
-  - M7's "Your play vs. best play" needs the exact value of the player's own command: it
-    searches that command with no bound.
-  - Sampled steps (estimates) use their samples' chances in the bound, the same way.
-  - It's no good without a strong first command, so hints matter more: commands that bring a
-    goal card with certainty (a search that can find one) come first.
+    are worth `Σ pᵢvᵢ` (counted chance `Σ pᵢ`) is worth at most `Σ pᵢvᵢ + (1 − Σ pᵢ)` (or
+    the outcomes' ceilings in place of 1). Once that is no more than the best command's
+    value, the command can't be the best. A dropped command returns the lower bound
+    `Σ pᵢvᵢ`, no more than its true value, as order pruning's low values already are.
+  - Owner answers (grill, 2026-12-02): the bound reaches through every nested decision,
+    choice and chance step (a decision's value is exact only when it ends above its target);
+    values cut short are never stored in the transposition table (bound entries only if
+    timings show positions searched again); on below sampled steps, with the samples'
+    shares as weights; under a bound, outcomes with fewest outs first, then likeliest
+    (only the order). Across workers: the combine step treats an unanswered subproblem as
+    unknown between 0 and 1 and keeps one only while it could still change the best
+    command, and the page reruns it after every answer.
+  - How much it saves: Lillie's at node 26 misses about 0.7%; dropping it against a 99.9%
+    command needs outcomes covering about a seventh of its misses, many outcomes today, one
+    or two once 23 puts most misses in "No outs".
 
 ## Outs and goal-aware chance steps
 

@@ -784,7 +784,13 @@ listed.
   compile is 53 s instead of 24 s. Not worth cargo-nextest: no binary but the unit tests
   takes more than 5 s
 - ☐ [27 Test-only blank Pokémon](docs/tickets/m6/27-test-only-blank-pokemon.md) · blocked by 26; no rush, the guard covers it until one of the seven gets a card file (owner, 2026-12-02)
-- ☐ [28 Bound pruning](docs/tickets/m6/28-bound-pruning.md) · blocked by none; before 23 (owner, 2026-12-02: skip lines known to be worse, exactly)
+- ☑ **[owner + me]** Grill (2026-12-02) on skipping lines known to be worse: a position's
+  **ceiling** (the goal can't beat its cards being out of the prizes, nor the Energy cap
+  from the decklist) stops a decision once a command reaches it: Fighting Gong at node 26,
+  without trying Lillie's. Bound pruning deferred until measured. `docs/solver.md`,
+  "Search"; tickets 28 (rewritten) and 29
+- ☐ [28 Ceiling stop](docs/tickets/m6/28-ceiling-stop.md) · blocked by none; before 23
+- ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)
