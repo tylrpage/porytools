@@ -22,7 +22,9 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use super::{Goal, Going, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, open, their_answers};
+use super::{
+    Goal, Going, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, at_most_1, open, their_answers,
+};
 use crate::card_data::Cards;
 use crate::engine::{ChanceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::Record;
@@ -290,10 +292,18 @@ impl LineStep {
 impl Search<'_> {
     /// The line tree from this position. `asleep` as for `value`: the search's own, so each
     /// value here is the one the search worked out.
-    fn line(&self, s: &Session, asleep: &[Command], expand: Expand) -> Result<LineStep, SolveError> {
+    pub(super) fn line(
+        &self,
+        s: &Session,
+        asleep: &[Command],
+        expand: Expand,
+    ) -> Result<LineStep, SolveError> {
         let end = |reached| Ok(LineStep::End { reached });
         if s.state().turn > self.last_turn {
             return end(self.holds(s));
+        }
+        if let Some(line) = self.leaf_line(s) {
+            return line;
         }
         let written = s.record().nodes.len();
         let nodes = |next: &Session| next.record().nodes[written..].to_vec();
@@ -304,7 +314,12 @@ impl Search<'_> {
                     Some(chosen) => Ok(LineStep::Command {
                         odds,
                         nodes: nodes(&chosen.next),
-                        next: Box::new(self.line(&chosen.next, &chosen.asleep, expand)?),
+                        next: Box::new(self.deeper(
+                            || Move::Command {
+                                command: chosen.command.clone(),
+                            },
+                            || self.line(&chosen.next, &chosen.asleep, expand),
+                        )?),
                         command: chosen.command,
                     }),
                     // Checking the goal now is the best: it holds, or nothing gets there.
@@ -319,7 +334,10 @@ impl Search<'_> {
                     Some((picks, next)) => Ok(LineStep::Choice {
                         odds,
                         nodes: nodes(&next),
-                        next: Box::new(self.line(&next, &[], expand)?),
+                        next: Box::new(self.deeper(
+                            || Move::Choice { picks: picks.clone() },
+                            || self.line(&next, &[], expand),
+                        )?),
                         picks,
                     }),
                     None => end(false),
@@ -384,10 +402,11 @@ impl Search<'_> {
         };
         let mut all = Vec::new();
         for (outcome, picks, chance) in branches {
-            let odds = self.value(&after(&outcome, &picks), &[])?;
+            let next = after(&outcome, &picks);
+            let odds = self.deeper(|| branch_move(&outcome, &picks), || self.value(&next, &[]))?;
             all.push((outcome, picks, chance, odds));
         }
-        let odds: f64 = all.iter().map(|(_, _, p, v)| p * v).sum::<f64>().min(1.0);
+        let odds = at_most_1(all.iter().map(|(_, _, p, v)| p * v).sum::<f64>());
         if odds == 0.0 {
             return Ok(LineStep::End { reached: false });
         }
@@ -403,7 +422,10 @@ impl Search<'_> {
             }
             let next = after(&outcome, &picks);
             let line = if i < expand.lines {
-                Some(Box::new(self.line(&next, &[], expand)?))
+                Some(Box::new(self.deeper(
+                    || branch_move(&outcome, &picks),
+                    || self.line(&next, &[], expand),
+                )?))
             } else {
                 None
             };
@@ -424,6 +446,16 @@ impl Search<'_> {
             others: summed(&others),
             no_way: summed(&no_way),
         })
+    }
+}
+
+/// A chance step's branch as a move of a line.
+fn branch_move(outcome: &Outcome, picks: &Option<Vec<Pick>>) -> Move {
+    match picks {
+        Some(picks) => Move::Choice { picks: picks.clone() },
+        None => Move::Chance {
+            outcome: outcome.clone(),
+        },
     }
 }
 

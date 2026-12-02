@@ -29,6 +29,7 @@ mod inert;
 mod key;
 mod line;
 mod reach;
+mod split;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +39,7 @@ pub use line::{
     line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
 };
 use reach::Reacher;
+pub use split::{Combined, Leaf, LeafAnswer, Question, Split, combine, solve_in_order, solve_leaf, split};
 
 /// Cards counted together: every print of these names, and these prints.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
@@ -176,6 +178,8 @@ pub enum SolveError {
     GoingFixed,
     /// No opening hand can have a Basic Pokémon: the mulligans would never end.
     NoBasicPokemon,
+    /// A subproblem of a split search stopped (`split.rs`): why, as its worker said.
+    Leaf(String),
 }
 
 impl std::fmt::Display for SolveError {
@@ -192,6 +196,7 @@ impl std::fmt::Display for SolveError {
             SolveError::GoingFirstOrSecond => write!(f, "say whether you go first or second"),
             SolveError::GoingFixed => write!(f, "the record says who goes first"),
             SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
+            SolveError::Leaf(e) => write!(f, "{e}"),
         }
     }
 }
@@ -522,6 +527,12 @@ struct Search<'a> {
     table: RefCell<HashMap<Key, f64>>,
     positions: Cell<u64>,
     lookups: Cell<u64>,
+    /// Splitting the search into subproblems, or combining their answers (`split.rs`).
+    frontier: RefCell<Option<split::Frontier>>,
+    /// While splitting or combining: moves from the node, and the moves down to the
+    /// subproblems.
+    depth: Cell<usize>,
+    path: RefCell<Vec<line::Move>>,
 }
 
 impl<'a> Search<'a> {
@@ -565,6 +576,9 @@ impl<'a> Search<'a> {
             table: RefCell::new(HashMap::new()),
             positions: Cell::new(0),
             lookups: Cell::new(0),
+            frontier: RefCell::new(None),
+            depth: Cell::new(0),
+            path: RefCell::new(Vec::new()),
         }
     }
 
@@ -669,6 +683,9 @@ impl<'a> Search<'a> {
             // The horizon's turn ended on the way (an effect that ends it).
             return Ok(self.checked(s));
         }
+        if let Some(value) = self.leaf_value(s, asleep) {
+            return value;
+        }
         match s.pause() {
             Pause::Commands(player) if *player == self.player => {
                 // Only in the horizon's turn: before it, what holds now may not hold at its
@@ -681,7 +698,7 @@ impl<'a> Search<'a> {
                         return Ok(0.0);
                     }
                 }
-                let key = if self.speed_ups.transpositions {
+                let key = if self.speed_ups.transpositions && !self.splitting() {
                     let key = self.keys.position(s, self.player);
                     if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
                         // Stored from a search with nothing pruned by order: its odds are at
@@ -715,11 +732,14 @@ impl<'a> Search<'a> {
                 for (picks, p) in their_answers(choice)? {
                     let mut next = s.clone();
                     next.answer(&picks).expect("an allowed answer");
-                    sum += p * self.value(&next, &[])?;
+                    sum += p * self.deeper(|| line::Move::Choice { picks }, || self.value(&next, &[]))?;
                 }
-                Ok(sum.min(1.0))
+                Ok(at_most_1(sum))
             }
             Pause::Chance(chance) => {
+                if self.too_many_to_plan(chance) {
+                    return Err(SolveError::TooBig);
+                }
                 let key = self.chance_key(s, chance);
                 if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
                     self.lookups.set(self.lookups.get() + 1);
@@ -729,11 +749,11 @@ impl<'a> Search<'a> {
                 let outcomes = self.outcomes(s, chance);
                 for (outcome, p) in outcomes {
                     let mut next = s.clone();
-                    next.call(outcome).expect("a possible outcome");
-                    sum += p * self.value(&next, &[])?;
+                    next.call(outcome.clone()).expect("a possible outcome");
+                    sum += p * self.deeper(|| line::Move::Chance { outcome }, || self.value(&next, &[]))?;
                 }
                 // Chances summed in another order can end a rounding error above 1.
-                let sum = sum.min(1.0);
+                let sum = at_most_1(sum);
                 if let Some(key) = key {
                     self.table.borrow_mut().insert(key, sum);
                 }
@@ -749,7 +769,7 @@ impl<'a> Search<'a> {
     /// played, so two equal keys have the same outcomes and the same steps after each. A
     /// chance's value is its outcomes' average, never pruned, so a stored one is exact.
     fn chance_key(&self, s: &Session, chance: &Chance) -> Option<Key> {
-        if !self.speed_ups.transpositions {
+        if !self.speed_ups.transpositions || self.splitting() {
             return None;
         }
         let position = self.keys.position(s, self.player)?;
@@ -956,7 +976,12 @@ impl<'a> Search<'a> {
             } else {
                 Vec::new()
             };
-            let odds = self.value(&next, &sleeping)?;
+            let odds = self.deeper(
+                || line::Move::Command {
+                    command: command.clone(),
+                },
+                || self.value(&next, &sleeping),
+            )?;
             if odds > best {
                 best = odds;
                 chosen = Some(Chosen {
@@ -1002,7 +1027,10 @@ impl<'a> Search<'a> {
             }
             let mut next = s.clone();
             next.answer(&picks).expect("an allowed answer");
-            let odds = self.value(&next, &[])?;
+            let odds = self.deeper(
+                || line::Move::Choice { picks: picks.clone() },
+                || self.value(&next, &[]),
+            )?;
             if odds > best {
                 best = odds;
                 chosen = Some((picks, next));
@@ -1144,6 +1172,12 @@ fn pick_sets_by_class(options: &[Pick], classes: &[Key], min: u32, max: u32) -> 
     let mut out = Vec::new();
     go(&groups, &mut Vec::new(), min, max, &mut out);
     out
+}
+
+/// `x`, or 1 when it's above (a sum of chances a rounding error over). Unlike `f64::min`, an
+/// unknown value (NaN, `split.rs`) stays unknown.
+fn at_most_1(x: f64) -> f64 {
+    if x > 1.0 { 1.0 } else { x }
 }
 
 /// n choose k.

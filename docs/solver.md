@@ -209,6 +209,45 @@ A **Study** (owner, 2026-11-30) saves the goals set at a record's nodes (each wi
 with the player's notes, never the results or trees: whoever opens it reruns them, and the
 seeded solver gives the same answer as long as card support hasn't changed since.
 
+## Many workers
+
+A goal runs on one Web Worker per core (`navigator.hardwareConcurrency`, at most 8), with
+the same answer and line tree as one search (M6 16; `solver/src/solver/split.rs`,
+`web/src/game/analysis.ts`). One goal at a time has the whole pool; the next waits.
+- **Split**: one worker walks the search from the node a few steps deep (its first
+  commands, choices and chance outcomes) and lists each position there as a **subproblem**:
+  the steps from the node and what order pruning puts to sleep there. It goes as deep as it
+  takes to have 8 subproblems a worker (at most 8 steps, 4,096 subproblems). The walk has
+  no transposition table and counts each subproblem 0, so it only ends a decision early
+  where the whole search would too (a sure line found without one).
+- **Solve**: the workers take subproblems from a queue in order (their sizes vary a lot),
+  each played from the node and searched with a table of its own: its odds and its line
+  tree.
+- **Combine**: one worker walks the same steps again with the subproblems' answers in
+  place: the best option at each decision by the same rule and order (the first of the
+  best), the chances summed in the same order at each chance step, the tree's outcomes,
+  `others` and `noWay` as the whole search writes them. Answers cross as the JSON the worker
+  wrote (Rust's `float_roundtrip`), so no number changes on the way.
+- **Only what's needed**: the whole search stops trying commands once one reaches the goal
+  for sure, and the subproblems after it can be huge (on turn 4 of the real game, lines
+  through Lillie's Determination that the whole search never opens). So the combined walk
+  also runs on the answers so far, an unanswered subproblem counting as unknown (NaN: no
+  comparison picks it, every sum keeps it), and lists the subproblems the answer may still
+  need. The page asks after each answer of exactly 1 (only those can end a decision) and
+  when nothing is left to take; workers on subproblems no longer needed stop, and the queue
+  drops them. A subproblem that stopped (an engine stop) is an error once no unanswered one
+  comes before it.
+- **Exact**: each subproblem's odds are its position's true odds, as in the whole search.
+  The one difference is the table: a worker can't use what another worker's search stored,
+  so it searches again what the whole search would look up (the cost: about 3.7 times the
+  work on the setup timing below). A value looked up there can come from another position
+  with the same key, so its chances could in principle add up in another order and differ in
+  the last bit (under 1e-12); the tests compare exactly and find none, on the oracles, the
+  Lillie's deck, setup goals and real nodes.
+- `solve_leaf` takes a position cap and each answer says how many positions it took, for
+  ticket 20's budget across workers.
+- Cancel stops every worker of the run; the next goal gets fresh ones.
+
 ## Your play vs. best play
 
 After the line tree (M7): for each decision the player actually made in the turn, the odds

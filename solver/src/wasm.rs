@@ -194,3 +194,109 @@ pub fn prize_question(log: &str, cards: &str, input: &str) -> Result<String, JsE
         log, &cards, &input,
     ))?)
 }
+
+/// The arguments every split call takes, parsed: as for `line_tree`.
+struct Asked {
+    record: Record,
+    node: Option<usize>,
+    goal: crate::solver::Goal,
+    horizon: crate::solver::Horizon,
+    cards: crate::card_data::Cards,
+    going: Option<crate::solver::Going>,
+}
+
+impl Asked {
+    fn parse(
+        record: &str,
+        node: Option<u32>,
+        goal: &str,
+        horizon: &str,
+        cards: &str,
+        going: Option<String>,
+    ) -> Result<Asked, JsError> {
+        Ok(Asked {
+            record: parse(record)?,
+            node: node.map(|n| n as usize),
+            goal: serde_json::from_str(goal)?,
+            horizon: serde_json::from_value(serde_json::Value::String(horizon.into()))?,
+            cards: crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?,
+            going: parse_going(going)?,
+        })
+    }
+
+    fn question(&self) -> crate::solver::Question<'_> {
+        crate::solver::Question {
+            cards: &self.cards,
+            record: &self.record,
+            node: self.node,
+            goal: &self.goal,
+            horizon: self.horizon,
+            going: self.going,
+            speed_ups: crate::solver::SpeedUps::ALL,
+            expand: crate::solver::Expand::SHOWN,
+        }
+    }
+}
+
+/// `line_tree`'s search split into at least `target` subproblems for workers
+/// (`solver/split.rs`): a `Split` as JSON. Other arguments as for `line_tree`.
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn split(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+    going: Option<String>,
+    target: u32,
+) -> Result<String, JsError> {
+    let asked = Asked::parse(record, node, goal, horizon, cards, going)?;
+    let split =
+        crate::solver::split(&asked.question(), target as usize).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&split)?)
+}
+
+/// One subproblem's answer (`leaf`: a `Leaf` as JSON from `split`): a `LeafAnswer` as JSON.
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn solve_leaf(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+    going: Option<String>,
+    leaf: &str,
+) -> Result<String, JsError> {
+    let asked = Asked::parse(record, node, goal, horizon, cards, going)?;
+    let leaf: crate::solver::Leaf = serde_json::from_str(leaf)?;
+    let answer = crate::solver::solve_leaf(&asked.question(), &leaf, u64::MAX)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&answer)?)
+}
+
+/// The answer from the subproblems' answers so far, as `line_tree` gives it, or the subproblems
+/// it may still need: a `Combined` as JSON.
+/// `depth` and `leaves` (`Leaf[]` as JSON) from `split`; `answers`: each leaf's `LeafAnswer`,
+/// in the same order (`null` while it has none), as a JSON array.
+#[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
+pub fn combine(
+    record: &str,
+    node: Option<u32>,
+    goal: &str,
+    horizon: &str,
+    cards: &str,
+    going: Option<String>,
+    depth: u32,
+    leaves: &str,
+    answers: &str,
+) -> Result<String, JsError> {
+    let asked = Asked::parse(record, node, goal, horizon, cards, going)?;
+    let leaves: Vec<crate::solver::Leaf> = serde_json::from_str(leaves)?;
+    let answers: Vec<Option<crate::solver::LeafAnswer>> = serde_json::from_str(answers)?;
+    let (answer, _) = crate::solver::combine(&asked.question(), depth, &leaves, &answers)
+        .map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&answer)?)
+}

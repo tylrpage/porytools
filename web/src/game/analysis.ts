@@ -1,13 +1,20 @@
-// Runs the solver's odds and line tree off the main thread (docs/replay-viewer.md, Running): a search can
-// take seconds or minutes, so each run goes to a Web Worker (analysisWorker.ts) with its own
-// copy of the WASM solver. Runs queue and start in the order asked, one per worker; Cancel
-// stops the worker running it (a WASM call can't be interrupted) and the next run gets a fresh
-// one. One worker for now; more (one per core) is a matter of `workers`.
+// Runs the solver's odds and line tree off the main thread (docs/replay-viewer.md, Running): a
+// search can take seconds or minutes, so it goes to Web Workers (analysisWorker.ts), each with
+// its own copy of the WASM solver. One run at a time uses the whole pool, one worker per core
+// (docs/solver.md, "Many workers"): a worker splits the search into subproblems, the workers
+// take them from a queue (sizes vary a lot), and a worker combines their answers into the
+// answer one search gives, dropping the ones it no longer needs. With one worker, a run is one call. Runs queue and start in the
+// order asked; Cancel stops every worker of a run (a WASM call can't be interrupted) and the
+// next run gets fresh ones.
 import type { CardDb } from '../cards/db.ts'
 import { cardDataFor, type GameRecord } from './solver.ts'
 import type { GoalAnswer } from './types/GoalAnswer'
 import type { Going } from './types/Going'
 import type { Horizon } from './types/Horizon'
+import type { Combined } from './types/Combined'
+import type { Leaf } from './types/Leaf'
+import type { LeafAnswer } from './types/LeafAnswer'
+import type { Split } from './types/Split'
 import * as wasm from './wasm/porytools_solver.js'
 
 /** One run's arguments, as the WASM `line_tree` takes them. */
@@ -26,9 +33,20 @@ export interface OddsJob {
   going?: Going
 }
 
-/** A run sent to a worker. */
-export type AnalysisMessage = OddsJob & { id: number }
-/** A worker's answer: a `GoalAnswer` as JSON, or why the run failed. */
+/** What a worker is asked: the whole run, or a step of a split one. */
+export type AnalysisTask =
+  | { kind: 'whole' }
+  | { kind: 'split'; target: number }
+  /** `leaf`: a `Leaf` as JSON. */
+  | { kind: 'leaf'; leaf: string }
+  /** `leaves`: the split's `Leaf[]` as JSON; `answers`: each one's `LeafAnswer` (`null` while
+   *  it has none), a JSON array. The reply is a `Combined`. */
+  | { kind: 'combine'; depth: number; leaves: string; answers: string }
+
+/** A message sent to a worker. */
+export type AnalysisMessage = OddsJob & AnalysisTask & { id: number }
+/** A worker's answer, as JSON (a `GoalAnswer`, `Split` or `LeafAnswer` by the task), or why
+ *  it failed. */
 export type AnalysisReply = { id: number; json: string } | { id: number; error: string }
 
 /** What the runner needs of a worker (a Web Worker, or a stand-in). */
@@ -39,47 +57,76 @@ export interface WorkerLike {
   terminate(): void
 }
 
+/** A worker's answer to a message, with the WASM loaded: JSON, or it throws. */
+export function answerMessage(m: AnalysisMessage): string {
+  const args = [m.record, m.node, m.goal, m.horizon, m.cards, m.going] as const
+  switch (m.kind) {
+    case 'whole':
+      return wasm.line_tree(...args)
+    case 'split':
+      return wasm.split(...args, m.target)
+    case 'leaf':
+      return wasm.solve_leaf(...args, m.leaf)
+    case 'combine':
+      return wasm.combine(...args, m.depth, m.leaves, m.answers)
+  }
+}
+
 export interface RunEvents {
-  /** A worker took the run. */
+  /** The run's workers took it. */
   onStart(): void
   onDone(answer: GoalAnswer): void
   onError(message: string): void
 }
 
 export interface AnalysisRunner {
-  /** Queues a run. Returns its Cancel: a waiting run leaves the queue, a running one's worker
-   *  stops. A cancelled run sends no more events. */
+  /** Queues a run. Returns its Cancel: a waiting run leaves the queue, a running one's workers
+   *  stop. A cancelled run sends no more events. */
   run(job: OddsJob, events: RunEvents): () => void
   /** Stops every run and worker (leaving the page). */
   dispose(): void
 }
 
+/** Subproblems a split asks for, per worker: enough that a big one doesn't leave the other
+ *  workers idle for long. */
+const SUBPROBLEMS_PER_WORKER = 8
+
+/** Workers for one run: one per core, at most 8 (each holds its own copy of the solver and
+ *  its tables). */
+export function poolSize(): number {
+  const cores = typeof navigator === 'undefined' ? 1 : navigator.hardwareConcurrency || 1
+  return Math.max(1, Math.min(cores, 8))
+}
+
 interface Pending {
-  id: number
   job: OddsJob
   events: RunEvents
 }
 
 interface Slot {
   worker?: WorkerLike
-  running?: Pending
+  /** The message it's working on, and what to do with the reply. */
+  task?: { id: number; reply(json: string): void }
 }
 
 /** A runner over `workers` workers made by `spawn`. */
 export function createAnalysisRunner(spawn: () => WorkerLike, workers = 1): AnalysisRunner {
   const slots: Slot[] = Array.from({ length: workers }, () => ({}))
   let queue: Pending[] = []
-  let next = 0
+  let current: Pending | undefined
+  let nextId = 0
 
   const stop = (slot: Slot) => {
     slot.worker?.terminate()
     slot.worker = undefined
-    slot.running = undefined
+    slot.task = undefined
   }
 
-  const finish = (slot: Slot, reply: () => void) => {
-    slot.running = undefined
-    reply()
+  /** Ends the current run: its busy workers stop, and the next run starts. */
+  const end = (then: () => void) => {
+    for (const slot of slots) if (slot.task) stop(slot)
+    current = undefined
+    then()
     pump()
   }
 
@@ -87,58 +134,133 @@ export function createAnalysisRunner(spawn: () => WorkerLike, workers = 1): Anal
     if (slot.worker) return slot.worker
     const worker = spawn()
     worker.onmessage = ({ data }) => {
-      const run = slot.running
-      if (!run || slot.worker !== worker || data.id !== run.id) return
-      finish(slot, () =>
-        'json' in data
-          ? run.events.onDone(JSON.parse(data.json) as GoalAnswer)
-          : run.events.onError(data.error),
-      )
+      const task = slot.task
+      if (!task || slot.worker !== worker || data.id !== task.id) return
+      slot.task = undefined
+      if ('json' in data) task.reply(data.json)
+      else {
+        const run = current
+        end(() => run?.events.onError(data.error))
+      }
     }
     worker.onerror = (e) => {
-      const run = slot.running
       if (slot.worker !== worker) return
+      const run = slot.task ? current : undefined
       // A worker that failed outside a run (it couldn't load) is replaced for the next one.
       stop(slot)
-      if (run) run.events.onError(e.message || 'The run failed')
-      pump()
+      if (run) end(() => run.events.onError(e.message || 'The run failed'))
     }
     slot.worker = worker
     return worker
   }
 
-  function pump() {
-    for (const slot of slots) {
-      if (slot.running) continue
-      const run = queue.shift()
-      if (!run) return
-      slot.running = run
-      workerFor(slot).postMessage({ id: run.id, ...run.job })
-      run.events.onStart()
+  const post = (slot: Slot, run: Pending, task: AnalysisTask, reply: (json: string) => void) => {
+    const id = nextId++
+    slot.task = { id, reply }
+    workerFor(slot).postMessage({ ...run.job, ...task, id })
+  }
+
+  const done = (run: Pending, json: string) =>
+    end(() => run.events.onDone(JSON.parse(json) as GoalAnswer))
+
+  /** The subproblems through the pool: each free worker takes the first one still needed. After
+   *  an answer sure to reach the goal (only those can make others unneeded), and when none is
+   *  left, a worker combines the answers so far: the answer, or the subproblems still needed
+   *  (workers on the others stop). */
+  const solve = (run: Pending, depth: number, leaves: Leaf[]) => {
+    // Kept as sent: parsing and writing them again could change a number's last digit.
+    const answers: (string | undefined)[] = leaves.map(() => undefined)
+    const all = JSON.stringify(leaves)
+    let needed = new Set(leaves.keys())
+    const running = new Map<Slot, number>()
+    let combining = false
+    let again = false
+    const next = () =>
+      leaves.findIndex(
+        (_, i) => needed.has(i) && answers[i] === undefined && ![...running.values()].includes(i),
+      )
+    const nothingLeft = () => next() < 0 && running.size === 0
+    const fill = () => {
+      for (const slot of slots) if (!slot.task) take(slot)
     }
+    const take = (slot: Slot) => {
+      const i = next()
+      if (i < 0) return
+      running.set(slot, i)
+      post(slot, run, { kind: 'leaf', leaf: JSON.stringify(leaves[i]) }, (json) => {
+        running.delete(slot)
+        answers[i] = json
+        const answer = JSON.parse(json) as LeafAnswer
+        const sure = answer.kind === 'solved' && answer.odds === 1
+        if (sure || again || nothingLeft()) combine(slot)
+        fill()
+      })
+    }
+    const combine = (slot: Slot) => {
+      if (combining) {
+        again = true
+        return
+      }
+      combining = true
+      again = false
+      const soFar = `[${answers.map((a) => a ?? 'null').join(',')}]`
+      post(slot, run, { kind: 'combine', depth, leaves: all, answers: soFar }, (json) => {
+        combining = false
+        const combined = JSON.parse(json) as Combined
+        if (combined.kind === 'answer') {
+          end(() => run.events.onDone(combined.answer))
+          return
+        }
+        needed = new Set(combined.leaves)
+        for (const [other, i] of running)
+          if (!needed.has(i)) {
+            stop(other)
+            running.delete(other)
+          }
+        if (again || nothingLeft()) combine(slot)
+        fill()
+      })
+    }
+    if (leaves.length === 0) combine(slots[0])
+    else fill()
+  }
+
+  function pump() {
+    if (current) return
+    const run = queue.shift()
+    if (!run) return
+    current = run
+    run.events.onStart()
+    if (workers === 1) {
+      post(slots[0], run, { kind: 'whole' }, (json) => done(run, json))
+      return
+    }
+    post(slots[0], run, { kind: 'split', target: workers * SUBPROBLEMS_PER_WORKER }, (json) => {
+      const split = JSON.parse(json) as Split
+      if (split.kind === 'alreadyTrue') end(() => run.events.onDone({ kind: 'alreadyTrue' }))
+      else solve(run, split.depth, split.leaves)
+    })
   }
 
   return {
     run(job, events) {
-      const run = { id: next++, job, events }
+      const run = { job, events }
       queue.push(run)
       pump()
       return () => {
         queue = queue.filter((r) => r !== run)
-        const slot = slots.find((s) => s.running === run)
-        if (!slot) return
-        stop(slot)
-        pump()
+        if (current === run) end(() => {})
       }
     },
     dispose() {
       queue = []
+      current = undefined
       for (const slot of slots) stop(slot)
     },
   }
 }
 
-/** A run on the main thread, for where there's no Worker (tests under jsdom). The page has
+/** A worker on the main thread, for where there's no Worker (tests under jsdom). The page has
  *  already loaded the WASM module. */
 function inThread(): WorkerLike {
   let stopped = false
@@ -150,10 +272,7 @@ function inThread(): WorkerLike {
         if (stopped) return
         let reply: AnalysisReply
         try {
-          reply = {
-            id: m.id,
-            json: wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards, m.going),
-          }
+          reply = { id: m.id, json: answerMessage(m) }
         } catch (e) {
           reply = { id: m.id, error: (e as Error).message ?? String(e) }
         }
@@ -167,14 +286,17 @@ function inThread(): WorkerLike {
   return worker
 }
 
-/** The page's runner: Web Workers in the browser, the main thread where there are none. */
+/** The page's runner: a pool of Web Workers in the browser, the main thread where there are
+ *  none. */
 export function analysisRunner(): AnalysisRunner {
-  return createAnalysisRunner(() =>
-    typeof Worker === 'undefined'
-      ? inThread()
-      : (new Worker(new URL('./analysisWorker.ts', import.meta.url), {
-          type: 'module',
-        }) as unknown as WorkerLike),
+  return createAnalysisRunner(
+    () =>
+      typeof Worker === 'undefined'
+        ? inThread()
+        : (new Worker(new URL('./analysisWorker.ts', import.meta.url), {
+            type: 'module',
+          }) as unknown as WorkerLike),
+    poolSize(),
   )
 }
 

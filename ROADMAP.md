@@ -626,7 +626,38 @@ listed.
   stopped at a 10M-position cap after 125 s (80k positions/s, unfinished): Lillie's
   Determination can shuffle into the deck, so alike cards stay off and the opening hand is
   1.3M sets of prints. Left for 20.
-- ☐ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
+- ☑ [16 Solver in Web Workers, one per core](docs/tickets/m6/16-workers.md) · blocked by 06
+  Done (2026-12-01): a goal runs on one worker per core (`navigator.hardwareConcurrency`, at
+  most 8) with exactly one search's odds and line tree (`docs/solver.md`, "Many workers";
+  `solver/split.rs`, WASM `split`, `solve_leaf`, `combine`). A worker walks the search a few
+  steps deep into at least 8 subproblems a worker (the steps from the node and what sleeps
+  there); the workers take them from a queue in order, each with a table of its own; a worker
+  combines the answers by the search's own code (same tie order, same chance sums, same
+  `others` / `noWay`). The combined walk also runs on partial answers (unanswered as NaN) and
+  names the subproblems still needed, asked after each answer of exactly 1: workers on the
+  rest stop, as the whole search stops at a sure line (turn 4's Lillie's lines are never
+  opened). Answers cross as the JSON written (`float_roundtrip`). One goal at a time has the
+  pool; Cancel stops all its workers and the next goal runs. Tests: split into 1, 8, 64 and
+  1000 subproblems equals the whole search to the last bit (tree included) on the tiny-deck
+  oracles, the Lillie's deck, setup goals going first and second and real mid-turn nodes, in
+  any finishing order and solving only what's needed; all subproblems failing fails the
+  answer; the runner with stand-in workers running the real WASM gives one worker's answer,
+  a queued goal waits for the pool, Cancel stops all four and the next goal runs.
+  - Many workers beside one (this PC, 20 threads, 8 workers; `solver_split` timing,
+    release, and the WASM in Node `worker_threads`). From node 0 of a 60-card deck with 4
+    Lillie's Determination, "Hariyama" by your turn 1 going second, 230 subproblems:
+
+    | | one search | split, 1 worker | split, 8 workers |
+    |---|---|---|---|
+    | native | 8.9 s | 32.9 s | **4.6 s** (longest subproblem 1.7 s) |
+    | WASM, Node workers | 6.8 s | — | **3.5 s** |
+
+    The split costs about 3.7 times the work: each subproblem's table starts empty, so what
+    the whole search looks up is searched again in each. On small nodes it's overhead only:
+    node 28 "Solrock, Riolu" 3 ms alone, 20 ms on 8 workers (123 subproblems, opening the
+    record for each). Left for 17 and 20: a table kept per worker across its subproblems, or
+    no split for small searches; browser timings on the owner's desktop and phone (Analysis
+    tab, a goal's "Finding odds…" seconds; `navigator.hardwareConcurrency` says the workers)
 - ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16.
   Decided early with the owner (2026-12-01), since turn 4 with Lillie's (~69k draw outcomes)
   was ~100× too slow natively: budget about 10 s a goal on the desktop, all workers; cards
