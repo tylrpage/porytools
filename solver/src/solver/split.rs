@@ -335,6 +335,7 @@ pub fn combine(
         odds: tree.root.odds(),
         tree: Box::new(tree),
         margin,
+        outs: search.outs(&s),
     };
     Ok((Combined::Answer { answer }, stats))
 }

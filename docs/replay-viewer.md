@@ -287,7 +287,8 @@ Top to bottom:
    62% (±2)**, and its tree's sampled steps read "Draw · 400 picked by their chance", each
    outcome "Rare Candy · 34 of 400 · then 72%".
 3. "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
-   "Outs and goal-aware chance steps"), an unsupported one marked (M6 23).
+   "Outs and goal-aware chance steps"), each by its card name, an unsupported one marked
+   "(unsupported)"; "Outs: none" when no card can get there (M6 22).
 4. "Unsupported cards (treated as blank): …", and "3 cards aren't reviewed yet" when there
    are drafts.
 5. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the

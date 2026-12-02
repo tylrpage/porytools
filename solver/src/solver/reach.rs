@@ -138,7 +138,7 @@ pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<&'static
     names
 }
 
-fn names(group: &CardGroup, print: &str, card: &Card) -> bool {
+pub(super) fn names(group: &CardGroup, print: &str, card: &Card) -> bool {
     group.names.contains(&card.name) || group.prints.iter().any(|p| p == print)
 }
 

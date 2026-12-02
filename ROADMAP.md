@@ -759,7 +759,12 @@ listed.
   node 26 and finds Riolu, but the line tree there still opens with Lillie's: every estimate
   rates both 100% (they miss about 0.1% and 0.7% of the time), and the exact search is too
   big until 23, so that check is an ignored test for 23
-- ☐ [22 Outs, worked out and shown in the result](docs/tickets/m6/22-outs.md) · blocked by 21
+- ☑ [22 Outs, worked out and shown in the result](docs/tickets/m6/22-outs.md) · blocked by 21.
+  Done: `solver/src/solver/outs.rs`, `outs(cards, record, node, goal)` → `Outs` (named,
+  search, recovery, draw; `needed` by an out), carried on `GoalAnswer::Odds.outs`; the result
+  shows "Outs: …" by card name, "(unsupported)" marked. Node 26 "Riolu": Riolu, Ultra Ball,
+  Poké Pad, Fighting Gong, Lillie's Determination, Lunatone; needed Basic Fighting Energy and
+  Solrock (owner, 2026-12-02: Lillie's in, card names)
 - ☐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23

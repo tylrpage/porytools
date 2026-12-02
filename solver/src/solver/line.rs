@@ -22,6 +22,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::outs::Outs;
 use super::split::opened;
 use super::{
     Goal, Going, Horizon, Opened, Question, Search, SearchStats, SolveError, SpeedUps, at_most_1, open,
@@ -48,6 +49,9 @@ pub enum GoalAnswer {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         margin: Option<u32>,
+        /// The goal's outs at the node (`outs.rs`).
+        #[serde(default)]
+        outs: Outs,
     },
 }
 
@@ -271,6 +275,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
         None => None,
     };
     let root = search.line(&s, &[], q.expand)?;
+    let outs = search.outs(&s);
     let tree = LineTree {
         record: s.record().clone(),
         node: q.node,
@@ -281,6 +286,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             odds: tree.root.odds(),
             tree: Box::new(tree),
             margin,
+            outs,
         },
         search.stats(),
     ))

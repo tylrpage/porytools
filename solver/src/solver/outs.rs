@@ -1,0 +1,290 @@
+//! The goal's outs (M6 22, `docs/solver.md`, "Outs and goal-aware chance steps"): worked out
+//! from the decklist's card files, never listed by the player, and shown on every result so
+//! the player can spot a missing or unsupported one.
+//!
+//! A card of the decklist with a copy still in the deck (as the player knew it) is an out when
+//! it is:
+//! - a card the goal names;
+//! - a **search** whose filter can find a goal card still in the deck (into the hand, or into
+//!   play for a goal that reads more than the hand);
+//! - a **recovery** whose filter can find a goal card in the discard pile, while one is there;
+//! - a **draw**.
+//!
+//! An Item's effect, a Supporter's while the turn's Supporter isn't played, a Pokémon's
+//! Ability (benched from the hand, it can use it). No chains: Meowth ex finds a Supporter, so
+//! it's an out only for a goal that names one. **Needed by an out**: what an out's costs and
+//! conditions read by kind or name (the Basic Fighting Energy Lunar Cycle discards, Solrock
+//! in play for it), less the outs themselves. A cost that reads only a count (Ultra Ball's two
+//! discards) needs nothing.
+//!
+//! A card listed as an out that can't help in some line only costs ticket 23 speed, never
+//! exactness: classes kept apart are always exact.
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::card_data::{Card, Cards, Kind};
+use crate::cards::{self, CardEffect, Script, Status};
+use crate::engine::{Condition, Effect};
+use crate::game::action::Zone;
+use crate::game::queries::supporter_played_this_turn;
+use crate::game::record::Contents;
+use crate::game::{self, Id, Player, Print, Record, State, Viewer};
+
+use super::reach::{names, reads_only_the_hand};
+use super::{Goal, Search, SolveError};
+use crate::engine::Session;
+
+/// The goal's outs at a node, and the cards those outs need.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Outs {
+    /// By kind, then in the decklist's order.
+    pub outs: Vec<Out>,
+    /// Prints of the decklist an out needs before it can be used, not outs themselves.
+    pub needed: Vec<Print>,
+}
+
+/// A card of the decklist that, drawn, can get the player to the goal this turn.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Out {
+    pub print: Print,
+    pub kind: OutKind,
+    /// Whether the engine runs the card's effects (`cards::status`); an unsupported out is
+    /// treated as blank.
+    pub supported: bool,
+}
+
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OutKind {
+    /// A card the goal names.
+    Named,
+    /// Searches the deck for a goal card.
+    Search,
+    /// Takes a goal card back from the discard pile.
+    Recovery,
+    /// Draws.
+    Draw,
+}
+
+/// The goal's outs at `node` of `record` (`None`: its start), from what the turn player knew
+/// there.
+pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) -> Result<Outs, SolveError> {
+    let state = game::fold(record, node).map_err(SolveError::Record)?;
+    let player = state.turn_player().ok_or(SolveError::NotATurn)?;
+    let seen = match record.viewpoint {
+        Viewer::Player(viewer) if viewer == player => record.clone(),
+        Viewer::Player(_) => return Err(SolveError::NotYourTurn),
+        Viewer::All => game::project(record, player).map_err(SolveError::Record)?,
+    };
+    let known = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
+    let state = game::fold(&known, node).map_err(SolveError::Record)?;
+    let decklist = known.start.players[player as usize].deck.contents.clone();
+    Ok(outs_at(cards, goal, &state, player, decklist.as_ref()))
+}
+
+impl Search<'_> {
+    /// The goal's outs at the search's start.
+    pub(super) fn outs(&self, s: &Session) -> Outs {
+        let decklist = s.record().start.players[self.player as usize].deck.contents.as_ref();
+        outs_at(self.cards, self.goal, s.state(), self.player, decklist)
+    }
+}
+
+/// The goal's outs in `state` for `player`, whose decklist is `decklist` (none known: none).
+pub(super) fn outs_at(
+    cards: &Cards,
+    goal: &Goal,
+    state: &State,
+    player: Player,
+    decklist: Option<&Contents>,
+) -> Outs {
+    let Some(list) = decklist else {
+        return Outs::default();
+    };
+    let me = &state.players[player as usize];
+    let print_count = |ids: &[Id], print: &str| {
+        ids.iter()
+            .filter(|&&id| state.print_of(id) == Some(print))
+            .count()
+    };
+    let in_deck = |print: &str, copies: u32| {
+        let mut gone = print_count(&me.hand, print)
+            + print_count(&me.discard, print)
+            + print_count(&me.lost_zone, print)
+            + print_count(&me.prizes, print);
+        for pk in me.active.iter().chain(&me.bench) {
+            gone += print_count(&pk.stack, print) + print_count(&pk.attached, print);
+        }
+        copies as usize > gone
+    };
+    let deck: Vec<(&Print, &Card)> = list
+        .iter()
+        .filter(|(print, copies)| in_deck(print, *copies))
+        .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
+        .collect();
+    let goal_in_deck: Vec<&Card> = deck
+        .iter()
+        .filter(|(print, card)| names_card(goal, print, card))
+        .map(|(_, card)| *card)
+        .collect();
+    let goal_in_discard: Vec<&Card> = me
+        .discard
+        .iter()
+        .filter_map(|&id| {
+            let print = state.print_of(id)?;
+            cards.of_print(print).filter(|card| names_card(goal, print, card))
+        })
+        .collect();
+    let finds = Finds {
+        in_deck: &goal_in_deck,
+        in_discard: &goal_in_discard,
+        to_play: !reads_only_the_hand(goal),
+    };
+    let supporter_played = supporter_played_this_turn(state, cards, player);
+
+    let mut found: Vec<(Out, Option<&Script>)> = Vec::new();
+    for (print, card) in &deck {
+        let script = usable_script(card, supporter_played);
+        let kind = if names_card(goal, print, card) {
+            Some(OutKind::Named)
+        } else {
+            script.and_then(|s| finds.kind(s))
+        };
+        if let Some(kind) = kind {
+            let supported = matches!(cards::status(card), Status::Supported(_));
+            let out = Out {
+                print: (*print).clone(),
+                kind,
+                supported,
+            };
+            found.push((out, script));
+        }
+    }
+    found.sort_by_key(|(out, _)| out.kind);
+
+    let mut needed: Vec<Print> = Vec::new();
+    for script in found.iter().filter_map(|(_, script)| *script) {
+        for (print, card) in list
+            .iter()
+            .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
+        {
+            let is_out = found.iter().any(|(out, _)| out.print == *print);
+            if !is_out && !needed.contains(print) && needs(script, card) {
+                needed.push(print.clone());
+            }
+        }
+    }
+    Outs {
+        outs: found.into_iter().map(|(out, _)| out).collect(),
+        needed,
+    }
+}
+
+/// Whether the goal names the card: a card of an In hand or In play part's group, the Pokémon
+/// of a Can attack or Energy attached part, the Energy an Energy attached part counts.
+fn names_card(goal: &Goal, print: &str, card: &Card) -> bool {
+    match goal {
+        Goal::InHand { cards, .. } | Goal::InPlay { cards, .. } => names(cards, print, card),
+        Goal::CanAttack { pokemon, .. } => card.name == *pokemon,
+        Goal::EnergyAttached { pokemon, energy, .. } => {
+            card.name == *pokemon
+                || match energy {
+                    Some(energy) => cards::energy_provided(card) == Some(energy.as_str()),
+                    None => card.kind == Kind::Energy,
+                }
+        }
+        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| names_card(g, print, card)),
+    }
+}
+
+/// The script the player could use with the card drawn: an Item's, a Supporter's while the
+/// turn's Supporter isn't played, a Pokémon's Ability.
+fn usable_script(card: &Card, supporter_played: bool) -> Option<&'static Script> {
+    match &cards::of(&card.id)?.effect {
+        CardEffect::Item(script) => Some(script),
+        CardEffect::Supporter(script) => (!supporter_played).then_some(script),
+        CardEffect::Pokemon(pokemon) => pokemon.ability.as_ref().map(|a| &a.script),
+    }
+}
+
+/// The goal cards searches and recoveries could find.
+struct Finds<'a> {
+    in_deck: &'a [&'a Card],
+    in_discard: &'a [&'a Card],
+    /// The goal reads more than the hand: a search into play counts too.
+    to_play: bool,
+}
+
+impl Finds<'_> {
+    /// What kind of out a script makes, if any (the first kind when it is several).
+    fn kind(&self, script: &Script) -> Option<OutKind> {
+        script
+            .costs
+            .iter()
+            .chain(&script.steps)
+            .filter_map(|e| self.effect(e))
+            .min()
+    }
+
+    fn effect(&self, effect: &Effect) -> Option<OutKind> {
+        match effect {
+            Effect::Search { from, filter, to, .. } => {
+                let into = *to == Zone::Hand || self.to_play;
+                let pool = match from {
+                    Zone::Deck => (self.in_deck, OutKind::Search),
+                    Zone::Discard => (self.in_discard, OutKind::Recovery),
+                    _ => return None,
+                };
+                (into && pool.0.iter().any(|card| filter.passes(card))).then_some(pool.1)
+            }
+            Effect::Draw { .. } => Some(OutKind::Draw),
+            Effect::When { then, .. } => self.effect(then),
+            Effect::FlipCoin { heads } => heads.as_deref().and_then(|e| self.effect(e)),
+            Effect::Discard { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck
+            | Effect::EvolveSkippingStage1
+            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::SpecialCondition { .. } => None,
+        }
+    }
+}
+
+/// Whether the script needs this card before it can be used: a cost or step that discards
+/// one of its kind, or a condition that reads its name in play.
+fn needs(script: &Script, card: &Card) -> bool {
+    fn condition(c: &Condition, card: &Card) -> bool {
+        match c {
+            Condition::InPlayNamed(name) => card.name == *name,
+            Condition::PrizesRemaining(_) | Condition::DrewCards => false,
+        }
+    }
+    fn effect(e: &Effect, card: &Card) -> bool {
+        match e {
+            Effect::Discard { filter, .. } => !filter.is_any() && filter.passes(card),
+            Effect::When { condition: c, then } => condition(c, card) || effect(then, card),
+            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| effect(e, card)),
+            Effect::Draw {
+                instead: Some((c, _)),
+                ..
+            } => condition(c, card),
+            Effect::Search { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::SpecialCondition { .. } => false,
+        }
+    }
+    script.conditions.iter().any(|c| condition(c, card))
+        || script.costs.iter().chain(&script.steps).any(|e| effect(e, card))
+}

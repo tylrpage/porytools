@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
+import CardName from '../components/CardName.tsx'
+import type { Outs } from '../game/types/Outs'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { aboutPercent, wholePercent } from '../odds/format.ts'
@@ -448,6 +450,7 @@ function GoalCard({
               ? wholePercent(status.answer.odds)
               : aboutPercent(status.answer.odds, status.answer.margin)}
           </p>
+          <OutsLine outs={status.answer.outs} cards={run.cards} />
           <SupportLines cards={run.cards} supportDb={supportDb} />
           {run.unnamedPrizes > 0 && (
             <p className="muted small">
@@ -488,6 +491,34 @@ function GoalCard({
         )}
       </div>
     </article>
+  )
+}
+
+/**
+ * "Outs: Riolu (unsupported), Ultra Ball, …": the goal's outs, worked out by the solver from
+ * the card files (docs/solver.md, "Outs and goal-aware chance steps"), so the player can spot
+ * a missing or unsupported one.
+ */
+function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
+  // An answer from a test's stand-in may come without outs.
+  if (!outs) return null
+  const shown = outs.outs.flatMap((out) => {
+    const card = cards.find((c) => c.prints.includes(out.print))
+    return card ? [{ card, supported: out.supported }] : []
+  })
+  return (
+    <p className="muted small">
+      Outs:{' '}
+      {shown.length === 0
+        ? 'none'
+        : shown.map(({ card, supported }, i) => (
+            <span key={card.id}>
+              {i > 0 && ', '}
+              <CardName card={card} />
+              {!supported && ' (unsupported)'}
+            </span>
+          ))}
+    </p>
   )
 }
 

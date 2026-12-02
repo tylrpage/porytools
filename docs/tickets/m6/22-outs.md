@@ -15,10 +15,11 @@ speed yet: this ticket is the analysis ticket 23 builds on.
 
 **Acceptance criteria:**
 
-- [ ] Node 26 of the Lucario sample, "Riolu in hand": outs Riolu, Ultra Ball, Poké Pad,
-      Fighting Gong, Lunar Cycle; the Basic Fighting Energy Lunar Cycle discards and Solrock
-      in play are kept as needed by an out.
-- [ ] Night Stretcher is an out only while a goal card is in the discard pile.
-- [ ] A drawing Supporter is an out until the turn's Supporter is played; Meowth ex only for
+- [x] Node 26 of the Lucario sample, "Riolu in hand": outs Riolu, Ultra Ball, Poké Pad,
+      Fighting Gong, Lillie's Determination, Lunatone (owner, 2026-12-02: Lillie's is in, as
+      the drawing-Supporter rule says; outs are named by the card); the Basic Fighting Energy
+      Lunar Cycle discards and Solrock are kept as needed by an out.
+- [x] Night Stretcher is an out only while a goal card is in the discard pile.
+- [x] A drawing Supporter is an out until the turn's Supporter is played; Meowth ex only for
       a goal naming a Supporter.
-- [ ] A result shows "Outs: …", an unsupported card among them marked.
+- [x] A result shows "Outs: …", an unsupported card among them marked.

@@ -105,4 +105,25 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
     expect(await within(cards()[5]).findByText('100%', {}, slow)).toBeVisible()
   }, 20_000)
+
+  it("lists the goal's outs on a result, an unsupported one marked", async () => {
+    render(
+      <MemoryRouter initialEntries={['/replay']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.keyDown(window, { key: 'End' })
+    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+
+    // Mega Lucario ex (its attacks have no effect yet) and the Ultra Ball still unseen, which
+    // finds any Pokémon. Poké Pad can't (a Rule Box), and the Poké Pad left isn't an out.
+    findOdds(sheet, 'Mega Lucario ex', 1)
+    const card = within(sheet).getAllByRole('article')[0]
+    await within(card).findByText('46%', {}, slow)
+    expect(within(card).getByText(/^Outs:/).closest('p')).toHaveTextContent(
+      'Outs: Mega Lucario ex (unsupported), Ultra Ball',
+    )
+  }, 20_000)
 })

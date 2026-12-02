@@ -219,6 +219,12 @@ disagree with the line tree). The closed form becomes how a chance step is count
   enough" merges; estimates stay the fallback for what is still too big.
 - **The result shows the outs**: "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong", an
   unsupported card among them marked, so the player can spot a missing one.
+- Built (M6 22): `outs(…)` → `Outs` (each `Out` with its print, kind and support, and the
+  prints `needed` by an out) in `solver/src/solver/outs.rs`, and `GoalAnswer::Odds.outs`.
+  An out needs a copy still in the deck as the player knew it. An Ability counts as usable
+  once its Pokémon is benched, so Lunatone is an out by its card. No chains: an out finds or
+  draws a goal card itself. Listing a card that can't help in some line only costs ticket 23
+  speed, never exactness.
 - **Thinning** before a shuffle needs nothing special: its commands are the search's, by
   class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at
   node 26) is shown by M7, "Your play vs. best play".

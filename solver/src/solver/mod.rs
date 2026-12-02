@@ -28,6 +28,7 @@ use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 mod inert;
 mod key;
 mod line;
+mod outs;
 mod reach;
 mod split;
 #[cfg(test)]
@@ -38,6 +39,7 @@ pub use line::{
     ChanceBranch, ChanceStep, Expand, GoalAnswer, LineStep, LineTree, Move, Others, answer, line_tree,
     line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
 };
+pub use outs::{Out, OutKind, Outs, outs};
 use reach::Reacher;
 pub use split::{
     Attempt, Combined, Leaf, LeafAnswer, Question, Split, attempt, combine, solve_in_order, solve_leaf, split,
