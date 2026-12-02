@@ -20,6 +20,7 @@ speed yet: this ticket is the analysis ticket 23 builds on.
       the drawing-Supporter rule says; outs are named by the card); the Basic Fighting Energy
       Lunar Cycle discards and Solrock are kept as needed by an out.
 - [x] Night Stretcher is an out only while a goal card is in the discard pile.
-- [x] A drawing Supporter is an out until the turn's Supporter is played; Meowth ex only for
-      a goal naming a Supporter.
+- [x] A drawing Supporter is an out until the turn's Supporter is played; Meowth ex while a
+      Supporter it can find is an out (owner, 2026-12-02: any search that can find an out is
+      one; at node 26 the only Meowth ex is in hand, so it isn't listed).
 - [x] A result shows "Outs: …", an unsupported card among them marked.

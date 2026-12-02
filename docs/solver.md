@@ -214,13 +214,14 @@ disagree with the line tree). The closed form becomes how a chance step is count
 - **Outs**, worked out from the decklist's card files for the goal, never listed by the
   player. A card is an out when it is:
   - a card the goal names;
-  - a **search** whose filter can find a goal card still in the deck (Ultra Ball, Poké Pad
-    for a Pokémon without a Rule Box, Fighting Gong for a Basic Fighting Pokémon);
-  - a **recovery** whose filter can find a goal card in the discard pile, while one is there
-    (Night Stretcher);
+  - a **search** whose filter can find, still in the deck, a goal card or another out
+    (Ultra Ball, Poké Pad for a Pokémon without a Rule Box, Fighting Gong for a Basic
+    Fighting Pokémon; Meowth ex while a Supporter it can find is an out, so until the turn's
+    Supporter is played; owner, 2026-12-02: one rule for every search, nothing hidden);
+  - a **recovery** whose filter can find a goal card or an out in the discard pile, while one
+    is there (Night Stretcher);
   - a **draw**: an Ability that draws (Lunar Cycle), a Supporter that draws while the turn's
-    Supporter isn't played (Lillie's Determination, Iono, Judge), Meowth ex when the goal
-    names a Supporter.
+    Supporter isn't played (Lillie's Determination, Iono, Judge).
 - **Needed by an out**: a card an out needs before it can be used keeps its own class without
   being an out (the Basic Fighting Energy Lunar Cycle discards; Solrock in play for it). A
   cost that reads only a count (Ultra Ball's two discards) needs nothing kept apart: the
@@ -245,9 +246,10 @@ disagree with the line tree). The closed form becomes how a chance step is count
 - Built (M6 22): `outs(…)` → `Outs` (each `Out` with its print, kind and support, and the
   prints `needed` by an out) in `solver/src/solver/outs.rs`, and `GoalAnswer::Odds.outs`.
   An out needs a copy still in the deck as the player knew it. An Ability counts as usable
-  once its Pokémon is benched, so Lunatone is an out by its card. No chains: an out finds or
-  draws a goal card itself. Listing a card that can't help in some line only costs ticket 23
-  speed, never exactness.
+  once its Pokémon is benched, so Lunatone is an out by its card. Searches finding outs are a
+  least fixpoint, so a search never counts by finding its own copies. Every out is listed,
+  even one a card in hand already makes redundant (owner, 2026-12-02). Listing a card that
+  can't help in some line only costs ticket 23 speed, never exactness.
 - **Thinning** before a shuffle needs nothing special: its commands are the search's, by
   class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at
   node 26) is shown by M7, "Your play vs. best play".

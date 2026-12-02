@@ -69,19 +69,25 @@ fn a_drawing_supporter_is_an_out_until_the_turns_supporter_is_played() {
 }
 
 #[test]
-fn meowth_ex_is_an_out_only_for_a_goal_naming_a_supporter() {
+fn a_search_is_an_out_while_it_can_find_an_out() {
+    // Meowth ex searches for a Supporter: an out while Lillie's Determination (which draws)
+    // is one, so until the turn's Supporter is played; never with only a blank Supporter to
+    // find. And it's an out for a goal naming a Supporter, as any search for a goal card.
     let hand = [
-        MAKUHITA, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+        MAKUHITA, BLANK_SUPPORTER, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
     ];
-    let s = your_turn_1_going_second(
-        deck_with(&[(LILLIES, 4), (MEOWTH_EX, 1)]),
-        &hand,
-        0,
-        &[FIGHTING; 6],
-        FIGHTING,
-    );
-    assert!(!is_out(&s, &in_hand(RIOLU, 1), MEOWTH_EX));
+    let deck = deck_with(&[(LILLIES, 4), (MEOWTH_EX, 1), (BLANK_SUPPORTER, 1)]);
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let riolu = in_hand(RIOLU, 1);
+    assert!(outs_now(&s, &riolu).contains(&(MEOWTH_EX.into(), OutKind::Search)));
     assert!(outs_now(&s, &in_hand(LILLIES, 1)).contains(&(MEOWTH_EX.into(), OutKind::Search)));
+    let card = crate::cards::testing::in_hand(&s, BLANK_SUPPORTER)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    assert!(!is_out(&s, &riolu, MEOWTH_EX), "the Supporter is played");
+
+    let deck = deck_with(&[(MEOWTH_EX, 1), (BLANK_SUPPORTER, 2)]);
+    let s = your_turn_1_going_second(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
+    assert!(!is_out(&s, &riolu, MEOWTH_EX), "only a blank Supporter to find");
 }
 
 #[test]

@@ -5,17 +5,19 @@
 //! A card of the decklist with a copy still in the deck (as the player knew it) is an out when
 //! it is:
 //! - a card the goal names;
-//! - a **search** whose filter can find a goal card still in the deck (into the hand, or into
-//!   play for a goal that reads more than the hand);
-//! - a **recovery** whose filter can find a goal card in the discard pile, while one is there;
+//! - a **search** whose filter can find, still in the deck, a goal card or another out (into
+//!   the hand, or into play for a goal that reads more than the hand): Poké Pad for a Pokémon
+//!   without a Rule Box the goal names, Meowth ex while a Supporter it can find is an out;
+//! - a **recovery** whose filter can find a goal card or an out in the discard pile;
 //! - a **draw**.
 //!
-//! An Item's effect, a Supporter's while the turn's Supporter isn't played, a Pokémon's
-//! Ability (benched from the hand, it can use it). No chains: Meowth ex finds a Supporter, so
-//! it's an out only for a goal that names one. **Needed by an out**: what an out's costs and
-//! conditions read by kind or name (the Basic Fighting Energy Lunar Cycle discards, Solrock
-//! in play for it), less the outs themselves. A cost that reads only a count (Ultra Ball's two
-//! discards) needs nothing.
+//! Only cards the player could use this turn with the card drawn: an Item's effect, a
+//! Supporter's while the turn's Supporter isn't played, a Pokémon's Ability (benched from the
+//! hand, it can use it). Searches that find outs make it a least fixpoint: a card is an out
+//! only through cards already outs, so a search never makes itself one by finding its own
+//! copies. **Needed by an out**: what an out's costs and conditions read by kind or name (the
+//! Basic Fighting Energy Lunar Cycle discards, Solrock in play for it), less the outs
+//! themselves. A cost that reads only a count (Ultra Ball's two discards) needs nothing.
 //!
 //! A card listed as an out that can't help in some line only costs ticket 23 speed, never
 //! exactness: classes kept apart are always exact.
@@ -123,49 +125,71 @@ pub(super) fn outs_at(
         }
         copies as usize > gone
     };
-    let deck: Vec<(&Print, &Card)> = list
+    let all: Vec<(&Print, &Card, bool)> = list
         .iter()
-        .filter(|(print, copies)| in_deck(print, *copies))
-        .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
+        .filter_map(|(print, copies)| Some((print, cards.of_print(print)?, in_deck(print, *copies))))
         .collect();
-    let goal_in_deck: Vec<&Card> = deck
-        .iter()
-        .filter(|(print, card)| names_card(goal, print, card))
-        .map(|(_, card)| *card)
-        .collect();
-    let goal_in_discard: Vec<&Card> = me
-        .discard
-        .iter()
-        .filter_map(|&id| {
-            let print = state.print_of(id)?;
-            cards.of_print(print).filter(|card| names_card(goal, print, card))
-        })
-        .collect();
-    let finds = Finds {
-        in_deck: &goal_in_deck,
-        in_discard: &goal_in_discard,
-        to_play: !reads_only_the_hand(goal),
-    };
+    let to_play = !reads_only_the_hand(goal);
     let supporter_played = supporter_played_this_turn(state, cards, player);
+    let scripts: Vec<Option<&Script>> = all
+        .iter()
+        .map(|(_, card, _)| usable_script(card, supporter_played))
+        .collect();
 
-    let mut found: Vec<(Out, Option<&Script>)> = Vec::new();
-    for (print, card) in &deck {
-        let script = usable_script(card, supporter_played);
-        let kind = if names_card(goal, print, card) {
-            Some(OutKind::Named)
-        } else {
-            script.and_then(|s| finds.kind(s))
+    // What kind of out each print of the decklist would be, wherever its copies are: the
+    // least fixpoint from the goal's cards, a search or recovery becoming an out once it can
+    // find a goal card or an out.
+    let mut kinds: Vec<Option<OutKind>> = all
+        .iter()
+        .map(|(print, card, _)| names_card(goal, print, card).then_some(OutKind::Named))
+        .collect();
+    loop {
+        let in_deck: Vec<&Card> = all
+            .iter()
+            .zip(&kinds)
+            .filter(|((_, _, in_deck), kind)| *in_deck && kind.is_some())
+            .map(|((_, card, _), _)| *card)
+            .collect();
+        let in_discard: Vec<&Card> = me
+            .discard
+            .iter()
+            .filter_map(|&id| {
+                let print = state.print_of(id)?;
+                let i = all.iter().position(|(p, _, _)| p.as_str() == print);
+                let card = cards.of_print(print)?;
+                (names_card(goal, print, card) || i.is_some_and(|i| kinds[i].is_some())).then_some(card)
+            })
+            .collect();
+        let finds = Finds {
+            in_deck: &in_deck,
+            in_discard: &in_discard,
+            to_play,
         };
-        if let Some(kind) = kind {
-            let supported = matches!(cards::status(card), Status::Supported(_));
-            let out = Out {
-                print: (*print).clone(),
-                kind,
-                supported,
-            };
-            found.push((out, script));
+        let mut changed = false;
+        for (kind, script) in kinds.iter_mut().zip(&scripts) {
+            if kind.is_none() {
+                *kind = script.and_then(|s| finds.kind(s));
+                changed |= kind.is_some();
+            }
+        }
+        if !changed {
+            break;
         }
     }
+
+    let mut found: Vec<(Out, Option<&Script>)> = all
+        .iter()
+        .zip(kinds.iter().zip(&scripts))
+        .filter(|((_, _, in_deck), _)| *in_deck)
+        .filter_map(|((print, card, _), (kind, script))| {
+            let out = Out {
+                print: (*print).clone(),
+                kind: (*kind)?,
+                supported: matches!(cards::status(card), Status::Supported(_)),
+            };
+            Some((out, *script))
+        })
+        .collect();
     found.sort_by_key(|(out, _)| out.kind);
 
     let mut needed: Vec<Print> = Vec::new();

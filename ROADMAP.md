@@ -761,7 +761,8 @@ listed.
   big until 23, so that check is an ignored test for 23
 - ☑ [22 Outs, worked out and shown in the result](docs/tickets/m6/22-outs.md) · blocked by 21.
   Done: `solver/src/solver/outs.rs`, `outs(cards, record, node, goal)` → `Outs` (named,
-  search, recovery, draw; `needed` by an out), carried on `GoalAnswer::Odds.outs`; the result
+  search, recovery, draw; a search or recovery that finds an out is one too, so Meowth ex
+  while a Supporter it can find draws; `needed` by an out), carried on `GoalAnswer::Odds.outs`; the result
   shows "Outs: …" by card name, "(unsupported)" marked. Node 26 "Riolu": Riolu, Ultra Ball,
   Poké Pad, Fighting Gong, Lillie's Determination, Lunatone; needed Basic Fighting Energy and
   Solrock (owner, 2026-12-02: Lillie's in, card names)

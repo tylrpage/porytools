@@ -31,7 +31,8 @@ fn at_node_26_riolus_outs_are_the_cards_that_find_or_draw_it() {
     let outs = outs(&cards, &record, Some(BEFORE_LILLIES), &in_hand_all(&["Riolu"])).unwrap();
     // Riolu itself; Ultra Ball (any Pokémon), Poké Pad (no Rule Box) and Fighting Gong (a
     // Basic Fighting Pokémon) find it; Lillie's Determination draws while no Supporter is
-    // played; Lunatone's Lunar Cycle draws. Meowth ex finds only a Supporter: not an out.
+    // played; Lunatone's Lunar Cycle draws. Meowth ex would find Lillie's, an
+    // out, but the deck's only copy is in hand.
     assert_eq!(
         out_names(&cards, &outs),
         [
