@@ -179,6 +179,29 @@ Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver
 - **Hints**: commands whose card can bring cards to the hand are tried first. Only the
   order: turning them off changes the time, never the odds.
 
+Planned (owner, 2026-12-02; ticket M6 28):
+- **Bound pruning**: today a decision stops trying commands only once one reaches the goal
+  for sure (100%). With bound pruning, a command is dropped as soon as it can't beat the best
+  found so far. At node 26 of the Lucario sample, Fighting Gong first is worth 99.9% (it misses
+  only with all 3 Riolu prized), so Lillie's Determination first (8 random cards) has to miss
+  less than 0.1% of the time to win. Its draw outcomes are counted one at a time and the
+  command is dropped once the chance of the outcomes that miss passes 0.1%, a few outcomes
+  in, instead of counting all 12,799.
+  - **Why it's exact.** Every value is between 0 and 1. A chance step whose outcomes so far
+    are worth `Σ pᵢvᵢ` (counted chance `Σ pᵢ`) is worth at most `Σ pᵢvᵢ + (1 − Σ pᵢ)`. Once
+    that is no more than the best command's value, the command can't be the best, so the
+    decision's value doesn't change. A dropped command returns the lower bound `Σ pᵢvᵢ`:
+    no more than its true value, and so no more than the decision's, as order pruning's low
+    values already are (the line tree only follows best commands, whose values stay exact).
+  - The bound reaches into nested steps: a decision under the chance step only needs to beat
+    what that outcome would need, and a chance step under that decision stops on the same rule.
+  - A value cut short is never stored in the transposition table, as asleep positions aren't.
+  - M7's "Your play vs. best play" needs the exact value of the player's own command: it
+    searches that command with no bound.
+  - Sampled steps (estimates) use their samples' chances in the bound, the same way.
+  - It's no good without a strong first command, so hints matter more: commands that bring a
+    goal card with certainty (a search that can find one) come first.
+
 ## Outs and goal-aware chance steps
 
 Designed with the owner (grill, 2026-12-02; M6 21), after node 26 of the Lucario sample

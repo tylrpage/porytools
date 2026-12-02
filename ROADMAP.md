@@ -783,6 +783,7 @@ listed.
   compile is 53 s instead of 24 s. Not worth cargo-nextest: no binary but the unit tests
   takes more than 5 s
 - ☐ [27 Test-only blank Pokémon](docs/tickets/m6/27-test-only-blank-pokemon.md) · blocked by 26; no rush, the guard covers it until one of the seven gets a card file (owner, 2026-12-02)
+- ☐ [28 Bound pruning](docs/tickets/m6/28-bound-pruning.md) · blocked by none; before 23 (owner, 2026-12-02: skip lines known to be worse, exactly)
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)
