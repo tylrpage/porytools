@@ -8,15 +8,63 @@ use crate::game::record::{Contents, Node};
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Print};
 
-/// The whole card data, read once per test thread (each test runs on its own) and kept for
-/// its run. Per thread, since `Cards` caches with a `RefCell` and can't be shared.
+/// The set code of the test-only cards: no real card has it, so no card file can claim one.
+pub const TEST_ONLY_SET: &str = "TEST-";
+/// A test-only Item with no card file: playing it only moves it to the discard pile.
+pub const BLANK_ITEM: &str = "TEST-1";
+/// A test-only Supporter with no card file: played as blank, it still counts as the turn's
+/// Supporter.
+pub const BLANK_SUPPORTER: &str = "TEST-2";
+/// A second test-only blank Item, for a test that needs two different ones.
+pub const BLANK_ITEM_2: &str = "TEST-3";
+
+/// Real cards the solver tests use as blank (an Ability or attack text with no card file).
+/// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
+/// card, once one gets a card file.
+pub const USED_AS_BLANK: &[&str] = &[
+    "MEG-55",  // Kadabra
+    "MEG-56",  // Alakazam
+    "MEG-73",  // Hariyama
+    "MEG-75",  // Solrock
+    "MEG-76",  // Riolu
+    "MEG-77",  // Mega Lucario ex
+    "MEG-127", // Risky Ruins
+];
+
+const TEST_ONLY_CARDS: &str = r#"[
+    {"kind": "trainer", "name": "Blank Item", "trainer": "Item", "id": "TEST-1",
+     "rules": ["A test-only Item with no card file."]},
+    {"kind": "trainer", "name": "Blank Supporter", "trainer": "Supporter", "id": "TEST-2",
+     "rules": ["A test-only Supporter with no card file."]},
+    {"kind": "trainer", "name": "Second Blank Item", "trainer": "Item", "id": "TEST-3",
+     "rules": ["Another test-only Item with no card file."]}
+]"#;
+
+fn read_cards(with_test_only: bool) -> Cards {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/cards.json");
+    let json = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let real = Cards::from_json(&json).unwrap();
+    if !with_test_only {
+        return real;
+    }
+    let extra = Cards::from_json(TEST_ONLY_CARDS).unwrap();
+    Cards::new(real.iter().chain(extra.iter()).cloned().collect())
+}
+
+/// The whole card data plus the test-only cards, read once per test thread (each test runs
+/// on its own) and kept for its run. Per thread, since `Cards` caches with a `RefCell` and
+/// can't be shared.
 pub fn cards() -> &'static Cards {
     thread_local! {
-        static CARDS: &'static Cards = {
-            let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../web/public/data/cards.json");
-            let json = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
-            Box::leak(Box::new(Cards::from_json(&json).unwrap()))
-        };
+        static CARDS: &'static Cards = Box::leak(Box::new(read_cards(true)));
+    }
+    CARDS.with(|cards| *cards)
+}
+
+/// The real card data only, as the site has it (for the card support data).
+pub fn real_cards() -> &'static Cards {
+    thread_local! {
+        static CARDS: &'static Cards = Box::leak(Box::new(read_cards(false)));
     }
     CARDS.with(|cards| *cards)
 }

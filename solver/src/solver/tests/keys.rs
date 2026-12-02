@@ -178,6 +178,7 @@ fn equal_keys_give_equal_legal_commands() {
     for _ in 0..400 {
         walk(&mut seen, s.clone(), &mut rng, "tiny deck");
     }
-    // Enough positions met again by other lines for the test to mean something.
+    // Enough positions met again by other lines for the test to mean something (2,579 to
+    // 2,707 over seeds 0 to 4, 7 and 10, M6 26).
     assert!(seen.again > 2000, "only {} positions met again", seen.again);
 }

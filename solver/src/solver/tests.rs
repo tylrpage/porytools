@@ -529,38 +529,36 @@ fn a_group_of_prints_counts_together() {
     assert!(close(solved, 6.0 / 52.0), "{solved}");
 }
 
-// A small deck with Lillie's Determination and Trainers that have no card file (M6 11): the
+// A small deck with Lillie's Determination and blank Trainers (M6 11): the
 // speed-ups of ticket 11 (alike cards, early exit, hints) against the plain search, which
 // is the reference.
 const LILLIES_DETERMINATION: &str = "MEG-119"; // Supporter: shuffle your hand in, draw 6 (8 with 6 prizes)
-const JUDGE: &str = "POR-76"; // Supporter with no card file
 const BOSSS_ORDERS: &str = "MEG-114"; // Supporter: needs an opponent's Benched Pokémon
-const UNFAIR_STAMP: &str = "TWM-165"; // Item with no card file
 
 const TRAINER_DECK: [(&str, u32); 8] = [
     (RIOLU, 2),
     (MAKUHITA, 2),
     (FIGHTING, 2),
     (LILLIES_DETERMINATION, 2),
-    (JUDGE, 2),
+    (BLANK_SUPPORTER, 2),
     (BOSSS_ORDERS, 1),
-    (UNFAIR_STAMP, 2),
+    (BLANK_ITEM, 2),
     (POKE_PAD, 2),
 ];
 
-/// Riolu Active; in hand Lillie's Determination, Judge, Fighting Gong, Boss's Orders,
+/// Riolu Active; in hand Lillie's Determination, a blank Supporter, a blank Item, Boss's Orders,
 /// Fighting, Makuhita.
 const TRAINER_HAND: [&str; 7] = [
     RIOLU,
     LILLIES_DETERMINATION,
-    JUDGE,
-    UNFAIR_STAMP,
+    BLANK_SUPPORTER,
+    BLANK_ITEM,
     BOSSS_ORDERS,
     FIGHTING,
     MAKUHITA,
 ];
 
-const TRAINER_PRIZES: [&str; 6] = [RIOLU, JUDGE, UNFAIR_STAMP, POKE_PAD, MAKUHITA, FIGHTING];
+const TRAINER_PRIZES: [&str; 6] = [RIOLU, BLANK_SUPPORTER, BLANK_ITEM, POKE_PAD, MAKUHITA, FIGHTING];
 
 fn trainer_goals() -> Vec<Goal> {
     vec![
@@ -571,7 +569,7 @@ fn trainer_goals() -> Vec<Goal> {
             parts: vec![in_hand(RIOLU, 1), in_hand(POKE_PAD, 1)],
         },
         Goal::Or {
-            parts: vec![in_hand(JUDGE, 2), in_hand(POKE_PAD, 1)],
+            parts: vec![in_hand(BLANK_SUPPORTER, 2), in_hand(POKE_PAD, 1)],
         },
     ]
 }
@@ -619,24 +617,40 @@ fn with_supporters_and_blank_trainers_the_speed_ups_give_the_plain_searchs_odds(
 
 #[test]
 fn by_your_next_turn_supporters_played_this_turn_dont_make_them_alike_next_turn() {
-    // Judge (no card file) played this turn leaves Lillie's Determination unplayable until
+    // A blank Supporter played this turn leaves Lillie's Determination unplayable until
     // the turn ends, but next turn it draws again: this turn's Prizes chance must keep it
-    // apart from Judge. And before your first deck search, drawing Judge or Lillie's
+    // apart from the blank Supporter. And before your first deck search, drawing the blank
+    // Supporter or Lillie's
     // Determination changes what you know of your deck differently, so they stay apart then
     // too.
     let deck: Contents = [
         (RIOLU, 2),
         (MAKUHITA, 3),
         (FIGHTING, 7),
-        (JUDGE, 2),
+        (BLANK_SUPPORTER, 2),
         (LILLIES_DETERMINATION, 2),
         (POKE_PAD, 1),
     ]
     .iter()
     .map(|(p, n)| (p.to_string(), *n))
     .collect();
-    let hand = [RIOLU, JUDGE, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
-    let prizes = [RIOLU, MAKUHITA, MAKUHITA, MAKUHITA, JUDGE, LILLIES_DETERMINATION];
+    let hand = [
+        RIOLU,
+        BLANK_SUPPORTER,
+        POKE_PAD,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
+    let prizes = [
+        RIOLU,
+        MAKUHITA,
+        MAKUHITA,
+        MAKUHITA,
+        BLANK_SUPPORTER,
+        LILLIES_DETERMINATION,
+    ];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
     let record = s.record();
     let node = record.main_line_end();

@@ -110,8 +110,8 @@ fn lillies_turn() -> Session<'static> {
         (HARIYAMA, 2),
         (FIGHTING, 12),
         (LILLIES_DETERMINATION, 2),
-        (JUDGE, 1),
-        (UNFAIR_STAMP, 2),
+        (BLANK_SUPPORTER, 1),
+        (BLANK_ITEM, 2),
         (POKE_PAD, 2),
         (ULTRA_BALL, 2),
     ]);
@@ -120,15 +120,15 @@ fn lillies_turn() -> Session<'static> {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        UNFAIR_STAMP,
+        BLANK_ITEM,
         MAKUHITA,
         HARIYAMA,
     ];
     let prizes = [
         MAKUHITA,
         FIGHTING,
-        JUDGE,
-        UNFAIR_STAMP,
+        BLANK_SUPPORTER,
+        BLANK_ITEM,
         LILLIES_DETERMINATION,
         FIGHTING,
     ];
@@ -168,7 +168,7 @@ fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
         (FIGHTING, 14),
         (LILLIES_DETERMINATION, 2),
         (BOSSS_ORDERS, 1),
-        (UNFAIR_STAMP, 3),
+        (BLANK_ITEM, 3),
         (POKE_PAD, 3),
     ]);
     let hand = [
@@ -176,8 +176,8 @@ fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        UNFAIR_STAMP,
-        UNFAIR_STAMP,
+        BLANK_ITEM,
+        BLANK_ITEM,
         FIGHTING,
     ];
     let prizes = [
@@ -185,7 +185,7 @@ fn a_pokemon_whose_play_fires_a_trigger_is_never_inert() {
         FIGHTING,
         FIGHTING,
         POKE_PAD,
-        UNFAIR_STAMP,
+        BLANK_ITEM,
         LILLIES_DETERMINATION,
     ];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
@@ -205,7 +205,7 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         (FIGHTING, 14),
         (LILLIES_DETERMINATION, 2),
         (BOSSS_ORDERS, 1),
-        (UNFAIR_STAMP, 2),
+        (BLANK_ITEM, 2),
         (NIGHT_STRETCHER, 2),
         (ULTRA_BALL, 2),
         (SWITCH, 1),
@@ -216,7 +216,7 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        UNFAIR_STAMP,
+        BLANK_ITEM,
         SWITCH,
         FIGHTING,
     ];
@@ -225,7 +225,7 @@ fn a_card_a_search_can_take_back_from_the_discard_pile_is_never_inert() {
         FIGHTING,
         FIGHTING,
         ULTRA_BALL,
-        UNFAIR_STAMP,
+        BLANK_ITEM,
         LILLIES_DETERMINATION,
     ];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);

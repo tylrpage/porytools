@@ -21,14 +21,16 @@ use common::solver::{import_log, in_hand_all};
 const GAME: &str = "mlucario-ceruledge";
 
 /// Your turns' nodes with a command, before and after your first deck search (as in
-/// `solver_line_tree`), and turn 16.
+/// `solver_line_tree`), and in your last turn after its Energy attachment (node 148: the
+/// turn's start, node 147, takes minutes since Fighting Gong and Lunar Cycle have card files;
+/// M6 26).
 const NODES: [(usize, &[&str]); 6] = [
     (28, &["Solrock", "Riolu"]),
     (28, &["Lunatone", "Riolu"]),
     (29, &["Solrock", "Riolu"]),
     (44, &["Mega Lucario ex", "Riolu"]),
-    (137, &["Mega Lucario ex"]),
-    (137, &["Riolu"]),
+    (148, &["Mega Lucario ex"]),
+    (148, &["Riolu"]),
 ];
 
 fn question<'a>(cards: &'a Cards, record: &'a Record, node: usize, goal: &'a Goal) -> Question<'a> {

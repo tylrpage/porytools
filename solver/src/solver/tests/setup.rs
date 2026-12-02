@@ -100,8 +100,6 @@ fn going_second_can_play_a_draw_supporter_on_turn_1_and_going_first_cannot() {
 }
 
 const POKE_PAD_POR: &str = "POR-81"; // searches a Pokémon without a Rule Box
-const CRUSHING_HAMMER: &str = "POR-71"; // an Item with no card file: blank
-const UNFAIR_STAMP: &str = "TWM-165"; // another Item with no card file
 
 #[test]
 fn alike_cards_from_the_setup_give_the_plain_searchs_odds() {
@@ -111,8 +109,8 @@ fn alike_cards_from_the_setup_give_the_plain_searchs_odds() {
         (MAKUHITA, 3),
         (HARIYAMA, 2),
         (POKE_PAD_POR, 1),
-        (CRUSHING_HAMMER, 1),
-        (UNFAIR_STAMP, 1),
+        (BLANK_ITEM, 1),
+        (BLANK_ITEM_2, 1),
         (FIGHTING, 12),
     ];
     let record = new_game(&deck);
@@ -130,7 +128,7 @@ fn irrelevant_cards_give_the_plain_searchs_odds_for_a_goal_of_two_groups() {
         (MAKUHITA, 2),
         (RIOLU, 2),
         (HARIYAMA, 2),
-        (CRUSHING_HAMMER, 2),
+        (BLANK_ITEM, 2),
         (FIGHTING, 12),
     ];
     let record = new_game(&deck);

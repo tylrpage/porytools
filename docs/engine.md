@@ -611,6 +611,16 @@ A Pokémon with some parts supported (Mr. Mime TEF-63's Eerie Wave) is still uns
 card, and the site names the parts without an effect. Built in M4 16; the tests are in
 `solver/src/cards/unsupported.rs`.
 
+**Blank cards in tests** (M6 26): a test that needs "a Trainer with no card file" uses the
+test-only cards in `solver/src/cards/testing.rs` (`BLANK_ITEM`, `BLANK_ITEM_2`,
+`BLANK_SUPPORTER`, set code `TEST-`), which `testing::cards()` adds to the card data. No real
+card has their prints, so no card file can claim them, and writing a card file never breaks a
+test about something else. Real cards stand in only where a test is about that card (and
+`unsupported.rs`, which asserts each card it uses is unsupported). Real cards the solver tests
+still rely on as blank (Kadabra, Mega Lucario ex…) are listed in `testing::USED_AS_BLANK`; a
+fast test fails, naming the card, once one gets a card file. `testing::real_cards()` is the
+data without them (the card support data).
+
 The goal is every card supported; unsupported is the fallback, not a plan.
 
 ## Cheats and the passive opponent

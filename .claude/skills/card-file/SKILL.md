@@ -74,6 +74,12 @@ New DSL words are generic: a `Filter`, `Property` or `Condition` takes its type,
 count as an argument (`of_type(Fighting)`, `in_play_named("Solrock")`), so the next card that
 reads another type or name reuses it instead of adding a word.
 
+Before writing the file, grep the tests for the card's prints (every print in `prints`,
+and its name): `grep -rn "MEG-55\|Kadabra" solver/src solver/tests`. A test that uses it only
+as a blank card (it's in `testing::USED_AS_BLANK`, or a comment says "no card file") moves to
+a test-only blank card first (`BLANK_ITEM`, `BLANK_SUPPORTER` in `solver/src/cards/testing.rs`),
+or to the owner if the test is about that real card.
+
 ## 4. The file
 
 - Path: `solver/src/cards/<set>/<name>.rs`, `<set>` the display print's set code in lower
@@ -258,7 +264,8 @@ Drive the session: `s.submit(Command::PlayCard { card })` / `UseAbility { pokemo
 `s.legal_commands()` gives the `(command, verdict)` and `s.submit` returns `Err(Reason::…)`
 with no node written. Use `const` prints for cards (any print of a card works in a deck:
 Boss's Orders' test uses `MEG-114`), plain cards as filler (Makuhita `MEG-72`, Basic
-Energy `MEE-1`…`MEE-14`).
+Energy `MEE-1`…`MEE-14`). For "a Trainer with no card file" use `BLANK_ITEM` or
+`BLANK_SUPPORTER`, never a real card.
 
 ## 9. Finish
 
@@ -277,6 +284,7 @@ diff for anything that mustn't be in a public repo.
 
 - [ ] Card picked by the local ranking; skipped cards and why noted for the owner
 - [ ] Text copied from `cards.json` into the header comment; rulings found or asked
+- [ ] Tests grepped for its prints; any using it as blank moved to a test-only blank card
 - [ ] File at `cards/<set>/<name>.rs`, keyed by the display print, `review: Draft`
 - [ ] Registered in `<set>/mod.rs` and `ALL`
 - [ ] Tests red first, expected values from text and rulings; "can't be played" cases

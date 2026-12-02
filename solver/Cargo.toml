@@ -21,3 +21,8 @@ crate-type = ["cdylib", "rlib"]
 # Smaller .wasm for the site: link-time optimization across crates, one codegen unit.
 lto = true
 codegen-units = 1
+
+[profile.test]
+# The solver tests search millions of positions: unoptimized, the suite takes far longer than
+# the extra compile time (ticket M6 26).
+opt-level = 3

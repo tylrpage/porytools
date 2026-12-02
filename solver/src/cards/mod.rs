@@ -343,6 +343,47 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_test_only_blank_cards_are_blank_items_and_a_blank_supporter() {
+        let cards = testing::cards();
+        for (print, trainer) in [
+            (testing::BLANK_ITEM, "Item"),
+            (testing::BLANK_ITEM_2, "Item"),
+            (testing::BLANK_SUPPORTER, "Supporter"),
+        ] {
+            let card = cards.of_print(print).unwrap_or_else(|| panic!("{print}"));
+            assert_eq!(card.trainer.as_deref(), Some(trainer));
+            assert_eq!(card.id, print);
+            assert_eq!(status(card), Status::Unsupported);
+        }
+        // Not in the real card data: the site never sees them.
+        assert!(testing::real_cards().of_print(testing::BLANK_ITEM).is_none());
+    }
+
+    /// The fast guard: tests elsewhere rely on these cards having no card file.
+    #[test]
+    fn no_card_file_claims_a_card_the_tests_use_as_blank() {
+        let cards = testing::real_cards();
+        for def in ALL.iter().map(|def| def()) {
+            assert!(
+                !def.print.starts_with(testing::TEST_ONLY_SET),
+                "{}: {} is a test-only print",
+                def.name,
+                def.print
+            );
+        }
+        for print in testing::USED_AS_BLANK {
+            let card = cards.of_print(print).unwrap_or_else(|| panic!("{print}"));
+            assert!(
+                of(&card.id).is_none(),
+                "{} ({print}) now has a card file, but solver tests use it as blank. Swap it for \
+                 testing::BLANK_ITEM or BLANK_SUPPORTER there (or check those tests still hold), \
+                 then take it off testing::USED_AS_BLANK.",
+                card.name
+            );
+        }
+    }
+
     fn status_of(print: &str) -> Status {
         status(testing::cards().of_print(print).unwrap())
     }
@@ -386,7 +427,7 @@ mod tests {
 
     #[test]
     fn the_card_support_data_lists_every_card() {
-        let cards = testing::cards();
+        let cards = testing::real_cards();
         let data = support_data(cards);
         assert_eq!(data.cards.len(), cards.iter().count());
         let of = |id: &str| data.cards.get(id).cloned();
@@ -403,7 +444,7 @@ mod tests {
     /// test` from `cards.json` and the card files, one card a line; CI checks it's current.
     #[test]
     fn writes_the_card_support_data() {
-        let data = support_data(testing::cards());
+        let data = support_data(testing::real_cards());
         let lines: Vec<String> = data
             .cards
             .iter()

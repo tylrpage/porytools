@@ -259,7 +259,6 @@ fn walk(case: &Case, step: &LineStep, s: &Session) -> usize {
 
 #[test]
 fn an_estimates_tree_marks_its_sampled_steps_and_its_lines_pass_check() {
-    let mut met = 0;
     for case in lillies_cases().into_iter().take(3).chain(setup_cases()) {
         let sampling = Sampling {
             above: 3,
@@ -283,7 +282,9 @@ fn an_estimates_tree_marks_its_sampled_steps_and_its_lines_pass_check() {
         .unwrap() else {
             panic!("already true");
         };
-        met += walk(&case, &tree.root, &s);
+        // Each case's first chance step (a draw or the prizes) has more than 3 outcomes, so
+        // it's sampled, whatever the seed.
+        let met = walk(&case, &tree.root, &s);
+        assert!(met >= 1, "{:?}: {met} sampled steps", case.goal);
     }
-    assert!(met >= 5, "{met} sampled steps");
 }

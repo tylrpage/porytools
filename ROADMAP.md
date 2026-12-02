@@ -763,7 +763,20 @@ listed.
 - ☐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
-- ☐ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02)
+- ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).
+  Test-only blank cards (`testing::BLANK_ITEM`, `BLANK_ITEM_2`, `BLANK_SUPPORTER`, set
+  `TEST-`) replace Unfair Stamp, Judge and Crushing Hammer in the solver tests; the fast guard
+  fails, naming the card, if a card file claims a `TEST-` print or a real card the solver
+  tests still use as blank (`testing::USED_AS_BLANK`: Kadabra, Alakazam, Hariyama, Solrock,
+  Riolu, Mega Lucario ex, Risky Ruins); the card-file skill greps the tests first. Seeds:
+  over seeds 0–4, 7, 10 the estimate test has exactly one sampled step per case (now asserted
+  per case), keys meets 2,579–2,707 positions again (> 2000), the split setup test and the
+  no-Basic mulligans don't move (18, 331); the other counts have no seed (called boards).
+  `[profile.test] opt-level = 3`, and `solver_split`'s late node moved from 137 (about 200 s
+  optimized) to 148 (75 ms). Whole `cargo test`, Windows dev PC, crate touched: **2,679 s
+  before** (solver_split 2,220 s), **76 s after** (14 s compile, unit tests 41 s); a clean
+  compile is 53 s instead of 24 s. Not worth cargo-nextest: no binary but the unit tests
+  takes more than 5 s
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)

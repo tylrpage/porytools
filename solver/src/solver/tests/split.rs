@@ -10,9 +10,7 @@ use crate::solver::{
 };
 
 const LILLIES_DETERMINATION: &str = "MEG-119";
-const JUDGE: &str = "POR-76";
 const BOSSS_ORDERS: &str = "MEG-114";
-const UNFAIR_STAMP: &str = "TWM-165"; // Item with no card file
 
 fn question<'a>(record: &'a Record, goal: &'a Goal, horizon: Horizon, going: Option<Going>) -> Question<'a> {
     Question {
@@ -97,9 +95,9 @@ fn split_up_with_lillies_determination_and_blank_trainers_the_odds_and_tree_are_
         (MAKUHITA, 2),
         (FIGHTING, 2),
         (LILLIES_DETERMINATION, 2),
-        (JUDGE, 2),
+        (BLANK_SUPPORTER, 2),
         (BOSSS_ORDERS, 1),
-        (UNFAIR_STAMP, 2),
+        (BLANK_ITEM, 2),
         (POKE_PAD, 2),
     ]
     .iter()
@@ -108,20 +106,20 @@ fn split_up_with_lillies_determination_and_blank_trainers_the_odds_and_tree_are_
     let hand = [
         RIOLU,
         LILLIES_DETERMINATION,
-        JUDGE,
-        UNFAIR_STAMP,
+        BLANK_SUPPORTER,
+        BLANK_ITEM,
         BOSSS_ORDERS,
         FIGHTING,
         MAKUHITA,
     ];
-    let prizes = [RIOLU, JUDGE, UNFAIR_STAMP, POKE_PAD, MAKUHITA, FIGHTING];
+    let prizes = [RIOLU, BLANK_SUPPORTER, BLANK_ITEM, POKE_PAD, MAKUHITA, FIGHTING];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, LILLIES_DETERMINATION);
     let record = s.record();
     for goal in [
         in_hand(POKE_PAD, 1),
         in_hand(MAKUHITA, 2),
         Goal::Or {
-            parts: vec![in_hand(JUDGE, 2), in_hand(POKE_PAD, 1)],
+            parts: vec![in_hand(BLANK_SUPPORTER, 2), in_hand(POKE_PAD, 1)],
         },
     ] {
         let most = same_split_up(&question(record, &goal, Horizon::ThisTurn, None));
