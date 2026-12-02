@@ -658,7 +658,7 @@ listed.
     record for each). Left for 17 and 20: a table kept per worker across its subproblems, or
     no split for small searches; browser timings on the owner's desktop and phone (Analysis
     tab, a goal's "Finding odds…" seconds; `navigator.hardwareConcurrency` says the workers)
-- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16.
+- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16, 23.
   Decided early with the owner (2026-12-01), since turn 4 with Lillie's (~69k draw outcomes)
   was ~100× too slow natively: budget about 10 s a goal on the desktop, all workers; cards
   that can't matter to the goal as one class (19); then a position cap, past which big
@@ -697,7 +697,7 @@ listed.
     so the deck it draws from): 69 different Lillie's draws in the first 5 minutes. Left for
     20's position cap and sampling; an exact speed-up would need bounds that end a position's
     search below 1 (only 0 and 1 cut now)
-- ◐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
+- ◐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16, 23
   Built, budget not met (2026-12-01): turn 4 took 15.4 s at ±15 and the Dragapult setup gave no answer in 14 min, so the first acceptance criterion fails; open with the owner. A goal past the cap gets an estimate (`docs/solver.md`, "Estimates"); the page
   tries in positions, not seconds (`BUDGET`, `ESTIMATES` in `web/src/game/analysis.ts`): one
   exact search capped at 20,000 positions (small goals end there, with no split: ticket 16's
@@ -744,6 +744,17 @@ listed.
     may come out exact one run and estimated the next (a kept table makes a subproblem's
     count depend on what its worker did before); browser timings on the owner's desktop and
     phone (17)
+- ☑ **[owner + me]** Grill (2026-12-02): node 26 of the Lucario sample ("Riolu", Lillie's
+  drawing 8) went past the cap with 12,799 draw outcomes by class where the goal cares about
+  a handful. One solver, made goal-aware: **outs** from the card files, chance steps counted
+  over out classes by the closed form, exact only; a "Played this turn" goal part; thinning
+  is ordinary commands by class, its worth shown by M7. `docs/solver.md`, "Outs and
+  goal-aware chance steps"; `GLOSSARY.md`: Out, Thinning. Tickets 21–25 (`/to-tickets`)
+- ☐ [21 Generic card words, with Fighting Gong and Lunatone](docs/tickets/m6/21-generic-card-words-gong-lunatone.md) · blocked by none
+- ☐ [22 Outs, worked out and shown in the result](docs/tickets/m6/22-outs.md) · blocked by 21
+- ☐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22
+- ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
+- ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)
@@ -768,7 +779,7 @@ listed.
   answer in `picks`. No supported card asks the opponent to choose yet, so the test uses the
   engine's one such choice: their promote after a Knock Out at Checkup, by Next turn (with
   your prizes already taken, since taking your own known prizes waits for M8)
-- ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–20
+- ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–25
 - Later: short share links for Studies (a code in the URL, Workers + KV)
 
 ## M7 — Your play vs. best play ☐

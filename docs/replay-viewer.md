@@ -252,6 +252,8 @@ a single point and the scrub buttons are disabled.
     Stadium is In play only.
   - **Can attack**: a Pokémon name from your deck, then one of its attacks.
   - **Energy attached**: at least N Energy of a type (or Any) on a Pokémon name.
+  - **Played this turn**: at least N of a Trainer card or an Ability, picked from the
+    decklist's Trainers and Abilities (M6 22).
 - Pokémon are picked **by name**, never as a card on the board: a goal is about the next
   Dragapult ex as much as the one in play, and node 0 has no cards in play.
 - **Groups:** the built-ins (Pokémon, Basic Pokémon…) and custom groups made in the
@@ -284,13 +286,15 @@ Top to bottom:
    An estimate (a goal past the position cap, `docs/solver.md` "Estimates") reads **About
    62% (±2)**, and its tree's sampled steps read "Draw · 400 picked by their chance", each
    outcome "Rare Candy · 34 of 400 · then 72%".
-3. "Unsupported cards (treated as blank): …", and "3 cards aren't reviewed yet" when there
+3. "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
+   "Outs and goal-aware chance steps"), an unsupported one marked (M6 23).
+4. "Unsupported cards (treated as blank): …", and "3 cards aren't reviewed yet" when there
    are drafts.
-4. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the
+5. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the
    record leaves prizes unnamed after the first search (`docs/engine.md`, Draws from an
    unknown deck).
-5. An asterisk on the number after cheats (M9).
-6. The line tree.
+6. An asterisk on the number after cheats (M9).
+7. The line tree.
 
 ### The line tree
 - An indented outline. A **decision row** is one action, in its log sentence with its
@@ -298,7 +302,9 @@ Top to bottom:
   hand"): a card's play and its choices are one row, never a row per engine command.
 - A **chance row** ("Draw for turn") has one outcome per result, likeliest first: "Rare
   Candy · 34% · then 72%". The top 4 show, the rest behind "6 more draws"; outcomes with no
-  way to the goal merge into one "Anything else · 41% · 0%".
+  way to the goal merge into one "No outs · 41% · 0%". A draw counted by its outs (M6 23)
+  names them: "Riolu · 38% · then 100%", "Ultra Ball or Poké Pad, no Riolu · 41% · then
+  99%".
 - It opens along the **likeliest line** (each chance step's likeliest outcome unfolded),
   the others folded. A line ends "Goal reached" or "Can't reach the goal".
 - **Clicking a row** puts the board there: the line opens as a branch of the record, shown

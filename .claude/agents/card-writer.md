@@ -18,8 +18,9 @@ the next one if it needs any of these:
   `solver/src/cards/dsl.rs`
 - a new query, or a new row in the state and query registry
 - a rules layer (Knock Outs, modifiers, non-flat damage)
-- a ruling you can't find in `docs/engine.md`, the skill, or the card's official rulings.
-  Never guess a ruling into a test.
+- a ruling you can't find in `docs/engine.md`, the skill (its section 6 settles unmet
+  conditions, empty decks and unpayable costs: don't report those), or the card's official
+  rulings. Never guess a ruling into a test.
 - a test helper that doesn't exist yet in `solver/src/cards/testing.rs`
 
 The only files you edit are the card's own file, its set's `mod.rs`, the `ALL` registration,

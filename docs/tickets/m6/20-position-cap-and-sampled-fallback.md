@@ -1,7 +1,7 @@
 # 20: A position cap, then sampled big chance steps
 
 **Blocked by:** 19 Cards that don't matter to the goal as one class · 16 Solver in Web
-Workers
+Workers · 23 Goal-aware chance steps
 
 **What to build:** every goal gets an answer within the budget (owner, 2026-12-01, ticket
 17). Spec: `docs/solver.md`, "Expectimax".

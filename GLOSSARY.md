@@ -216,10 +216,21 @@ bound, shown as a plain number.
 
 **Goal**:
 What the user wants the deck to reach, written in the goal language (Pokémon in play, attack
-payable, combined with and/or) with a horizon, and checked at the end of the horizon's turn
+payable, a card played or an Ability used this turn, combined with and/or) with a horizon, and checked at the end of the horizon's turn
 (when the player would attack or end it). In a Study each goal is set at a node and reruns
 when opened.
 _Avoid_: target, condition, win condition, question (that's the import's)
+
+**Out**:
+A card that, drawn, can get the player to the goal this turn: a card the goal names, or one
+that can bring one (a search, a draw, a card back from the discard pile). Worked out from the
+decklist's card files, never listed by the player; a result shows the goal's outs.
+_Avoid_: key card, answer
+
+**Thinning**:
+Getting cards out of the deck the player will draw from, so a draw finds an out more often:
+playing cards from the hand before a Supporter shuffles the hand back, or searching cards out.
+_Avoid_: dumping, deck thinning (just "thinning")
 
 **Line**:
 One sequence of play that reaches (or tries to reach) a goal, shown as a game record.

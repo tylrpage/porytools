@@ -83,6 +83,7 @@ end; a goal about using it names what it gets into play instead.
 | Energy attached | At least N Energy (of given types, or any) attached to a chosen Pokémon in play ("Dragapult ex has Fire + Psychic"). |
 | Knock Out | A chosen opponent's Pokémon is Knocked Out (needs the full rules: damage pipeline and KO ladder). |
 | Opponent's hand | The opponent has at most N cards in hand at the end of your turn: "disrupt their hand" (Iono, Unfair Stamp, Judge…). |
+| Played this turn | The player played a Trainer card of that name (Item, Supporter, Tool, Stadium) or used an Ability of that name this turn, at least N times (default 1). Counts even if its effect found nothing (an Ultra Ball that missed). Pokémon put into play are In play. With `and` it asks questions anchored on a card: "Played Lillie's Determination **and** Basic Fighting Energy in hand", "Played Lillie's Determination **and** used Lunar Cycle **and** Riolu in hand" (the line tree's order answers "before or after"). Owner, 2026-12-02 (M6 22). |
 
 - Built (M6 12): In play counts the top cards of the player's Pokémon (Active, Bench, or
   both) and, for In play, the Stadium in play whoever played it; cards attached to Pokémon
@@ -96,7 +97,7 @@ end; a goal about using it names what it gets into play instead.
 - `and` / `or` combine parts (as the odds page: `(A or B) and C`). Sets of names ("Dreepy or
   Drakloak") are allowed but rare.
 - **Order of work** (owner, 2026-11-30): in hand, in play (with Stadium), can attack, Energy
-  attached (M6); Knock Out and opponent's hand with the full rules (M8). No "in discard".
+  attached, played this turn (M6); Knock Out and opponent's hand with the full rules (M8). No "in discard".
 - **Later**: prizes taken, damage dealt; goals spanning several turns ("A on turn 1, then B on turn 2"). Don't call those
   "sequences": players use *sequencing* for the order cards are played in.
 
@@ -178,6 +179,53 @@ Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver
 - **Hints**: commands whose card can bring cards to the hand are tried first. Only the
   order: turning them off changes the time, never the odds.
 
+## Outs and goal-aware chance steps
+
+Designed with the owner (grill, 2026-12-02; M6 21), after node 26 of the Lucario sample
+("Riolu in hand", Lillie's Determination drawing 8) went past the cap: the draw had 12,799
+outcomes by class, where the goal only cares about a handful, and the turn's commands before
+Lillie's multiplied it. One solver stays (no separate "outs calculator": it would be a macro
+move, miss lines such as Fighting Gong instead of Lillie's, and give a second answer that can
+disagree with the line tree). The closed form becomes how a chance step is counted.
+
+- **Outs**, worked out from the decklist's card files for the goal, never listed by the
+  player. A card is an out when it is:
+  - a card the goal names;
+  - a **search** whose filter can find a goal card still in the deck (Ultra Ball, Poké Pad
+    for a Pokémon without a Rule Box, Fighting Gong for a Basic Fighting Pokémon);
+  - a **recovery** whose filter can find a goal card in the discard pile, while one is there
+    (Night Stretcher);
+  - a **draw**: an Ability that draws (Lunar Cycle), a Supporter that draws while the turn's
+    Supporter isn't played (Lillie's Determination, Iono, Judge), Meowth ex when the goal
+    names a Supporter.
+- **Needed by an out**: a card an out needs before it can be used keeps its own class without
+  being an out (the Basic Fighting Energy Lunar Cycle discards; Solrock in play for it). A
+  cost that reads only a count (Ultra Ball's two discards) needs nothing kept apart: the
+  hand's size is kept.
+- **Everything else counts only by how many**: one class, wherever it is out of play, for
+  every card that can't change the goal or an out, including Stadiums, Tools and Items with
+  card files once the analysis shows their effects can't touch the goal or its outs (M6 19's
+  inert cards, widened by the outs). So "thin card A" and "thin card B" are one command:
+  choosing which of n cards to play before a shuffle becomes how many, n + 1 options. The
+  search still compares how many, never assumes "thin everything" (Ultra Ball needs discards,
+  Lunar Cycle an Energy kept).
+- **A chance step** is counted over those classes, each class's chance by the closed form
+  (multivariate hypergeometric over the classes), with counts the goal can't tell apart
+  capped: for "at least 1 Riolu", one or three Riolu drawn is the same outcome. A draw after
+  which the goal already holds with nothing left in the effect is one outcome worth 100%:
+  the player can end the turn there.
+- **Exact only** (owner, 2026-12-02): a merge needs the same kind of argument as inert cards
+  ("Why it's exact" in `solver/inert.rs`) and brute-force oracles in the tests. No "close
+  enough" merges; estimates stay the fallback for what is still too big.
+- **The result shows the outs**: "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong", an
+  unsupported card among them marked, so the player can spot a missing one.
+- **Thinning** before a shuffle needs nothing special: its commands are the search's, by
+  class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at
+  node 26) is shown by M7, "Your play vs. best play".
+- Acceptance (owner, 2026-12-02): on the Lucario sample, node 26 "Riolu" and node 44
+  "Solrock, Riolu" come out exact, no "About", within the budget (about 10 s), equal to the
+  plain search and brute force on the oracle decks.
+
 ## The line tree
 
 The answer from a node is a **line tree**: the best command at each of the player's
@@ -202,7 +250,10 @@ WASM `line_tree`), in `solver/src/solver/line.rs`.
 - **Size**: a chance step lists outcomes likeliest first; the first 4 with a way to the goal
   carry their line, up to 20 are listed with chance and odds, the rest are summed in
   `others`, and those with no way in `noWay`. `line_tree_from(…, moves)` (WASM too) expands a
-  listed outcome on its own. A position with odds 0 ends its line ("can't reach").
+  listed outcome on its own. A position with odds 0 ends its line ("can't reach"). With
+  goal-aware chance steps (M6 21) an outcome is a class of draws, named by its outs ("Ultra
+  Ball or Poké Pad, no Riolu"), those with no way are "No outs", and a branch opened on the
+  board deals one concrete draw of its class.
 - Tests: on the tiny and Lillie's decks every line passes `check`, chances sum to 1 with the
   step's odds their average, and each decision's option is the best by the plain search; on
   real nodes every line passes `check`, and seeded sampled play following the tree (alike

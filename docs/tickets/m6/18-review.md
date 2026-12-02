@@ -1,6 +1,6 @@
 # 18: [owner] Review
 
-**Blocked by:** 02–17
+**Blocked by:** 02–25
 
 **What to build:** the owner reviews M6 end to end: New from a decklist, Studies and notes,
 the Analysis tab, goals of every part and horizon, the line tree, and the numbers on their

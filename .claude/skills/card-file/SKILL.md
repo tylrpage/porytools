@@ -66,8 +66,13 @@ Ability with a script. Don't add a template yourself: the owner approves each on
 The text comes from `web/public/data/cards.json` (`rules` for a Trainer, `abilities[].text`
 and `attacks[]` for a Pokémon), never from memory or another site. Note each condition,
 choice, chance and "if" in it. Look for owner rulings in `docs/engine.md` and errata or
-rulings for the card; anything unclear goes to the owner as a question, not into a test as
-a guess.
+rulings for the card. When the text and the general rules in section 6 settle a case (an
+unmet condition, an empty deck, a cost that can't be paid), it's settled: don't ask. Only a
+case those leave truly open goes to the owner as a question, never into a test as a guess.
+
+New DSL words are generic: a `Filter`, `Property` or `Condition` takes its type, name or
+count as an argument (`of_type(Fighting)`, `in_play_named("Solrock")`), so the next card that
+reads another type or name reuses it instead of adding a word.
 
 ## 4. The file
 

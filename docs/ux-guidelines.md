@@ -208,7 +208,7 @@ Studies and notes".
   what you look at.
 - **Trees open along the likeliest path.** A line tree unfolds each chance step's likeliest
   outcome, shows the top 4 outcomes with "n more", and merges outcomes that can't reach the
-  goal into "Anything else". A row is one action in its log sentence, never an engine
+  goal into "No outs". A row is one action in its log sentence, never an engine
   command.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
   **Back to the main line**; only goals and notes are kept, and only on the main line.

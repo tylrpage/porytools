@@ -1,6 +1,6 @@
 # 17: [owner + me] Performance budget
 
-**Blocked by:** 11 Search speed-ups II · 15 Setup goals from node 0 · 16 Solver in Web Workers
+**Blocked by:** 11 Search speed-ups II · 15 Setup goals from node 0 · 16 Solver in Web Workers · 23 Goal-aware chance steps
 
 **What to build:** check the budget: a typical turn's query in seconds in the browser,
 across workers (`docs/solver.md`, "Expectimax"). Time real records and decklists (mid-turn
