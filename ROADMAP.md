@@ -697,8 +697,8 @@ listed.
     so the deck it draws from): 69 different Lillie's draws in the first 5 minutes. Left for
     20's position cap and sampling; an exact speed-up would need bounds that end a position's
     search below 1 (only 0 and 1 cut now)
-- ☑ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
-  Done (2026-12-01): a goal past the cap gets an estimate (`docs/solver.md`, "Estimates"); the page
+- ◐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
+  Built, budget not met (2026-12-01): turn 4 took 15.4 s at ±15 and the Dragapult setup gave no answer in 14 min, so the first acceptance criterion fails; open with the owner. A goal past the cap gets an estimate (`docs/solver.md`, "Estimates"); the page
   tries in positions, not seconds (`BUDGET`, `ESTIMATES` in `web/src/game/analysis.ts`): one
   exact search capped at 20,000 positions (small goals end there, with no split: ticket 16's
   first open point), then the exact search split, capped (100,000 a subproblem, 400,000 in
