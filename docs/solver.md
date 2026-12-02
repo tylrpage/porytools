@@ -107,14 +107,14 @@ end; a goal about using it names what it gets into play instead.
 At each of the player's decisions take the best option; at each chance step average over
 what could happen given what the player knows (prizes unknown, deck order unknown after any
 shuffle; draws from an unknown deck as in `docs/engine.md`, "Draws from an unknown deck").
-It is exact, not sampled. The headline is this optimal-play number, with its **line tree**.
+It is exact up to the budget's position cap; past it, an **estimate** ("Estimates" below).
+The headline is this optimal-play number, with its **line tree**.
 No range (owner, grill 2026-11-30): the hint policy only orders the search, and there is no
 clairvoyant search. The answer is seeded from its inputs (record, node, goal, horizon), so a
 rerun gives the same answer. Validation: sampled play of the line tree agrees with its
 number; on decks with no search cards it matches the odds page's exact numbers; brute force
-on tiny decks. If a typical turn is too slow, the fallback is decided then (sampled chance
-outcomes keep no clairvoyance; cards that act alike as one class, guarded by a
-with-and-without test).
+on tiny decks. The fallbacks decided with the owner (2026-12-01, ticket 17): cards that
+can't matter to the goal as one class (M6 19, exact), then estimates (M6 20).
 
 In code (M6 05): `solver/src/solver/`, `odds(cards, record, node, goal, horizon)` →
 `Answer` (`AlreadyTrue`, or `Odds`); WASM `odds`. It opens an engine session at the node of
@@ -135,14 +135,17 @@ gives up with `TooBig`.
 - **Order pruning** (sleep sets): benching Basics while the Bench has room for both,
   attaching Energy and evolving different Pokémon commute, when each is one action that
   leaves the player at their next command. After trying one, the others already tried sleep
-  in its line. Anything else is treated as affecting everything.
+  in its line. Anything else is treated as affecting everything. Benching commutes only with
+  an Active in play: in the setup the first Basic becomes the Active (M6 20 fixed sleep sets
+  there, which skipped lines with the other Basic Active).
 - **Transposition table**, at the player's commands only (nothing waiting in an effect). The
   key holds the whole table by print (unordered places sorted), the history facts the rules
   read (each player's this-turn flags, Ability uses by print, each Pokémon's play turns,
   who has seen their deck), and before the first deck search what the player knew of their
   deck (`knowledge`). Only positions searched with nothing asleep are stored; a stored value
   may answer any position with that key (it is between the pruned and the true value, so the
-  answer stays exact).
+  answer stays exact). It holds at most 2^17 entries, then starts again empty (M6 20: a
+  worker's memory: a 60-card setup estimate grew 8 workers' tables to 7 GB).
 
 Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver/reach.rs`):
 - **Alike cards**: from the player's first deck search on, Items and Supporters with no card
@@ -239,14 +242,54 @@ the same answer and line tree as one search (M6 16; `solver/src/solver/split.rs`
   comes before it.
 - **Exact**: each subproblem's odds are its position's true odds, as in the whole search.
   The one difference is the table: a worker can't use what another worker's search stored,
-  so it searches again what the whole search would look up (the cost: about 3.7 times the
-  work on the setup timing below). A value looked up there can come from another position
-  with the same key, so its chances could in principle add up in another order and differ in
-  the last bit (under 1e-12); the tests compare exactly and find none, on the oracles, the
-  Lillie's deck, setup goals and real nodes.
+  so it searches again what the whole search would look up. A worker keeps its own table
+  from one subproblem of a goal to the next (M6 20), with the numbers its keys name prints
+  by (each search numbers prints as it meets them, so a key means nothing to another
+  search without them): what it stored is still its key's odds. A value looked up there can
+  come from another position with the same key, so its chances could in principle add up in
+  another order and differ in the last bit (under 1e-12); the tests compare exactly and find
+  none, on the oracles, the Lillie's deck, setup goals and real nodes.
+- **Small goals aren't split** (M6 20): the page first runs one exact search with a small
+  position cap, and splits only when it hits it (on node 28 the split cost 3 ms → 20 ms).
 - `solve_leaf` takes a position cap and each answer says how many positions it took, for
-  ticket 20's budget across workers.
+  the budget across workers ("Estimates").
 - Cancel stops every worker of the run; the next goal gets fresh ones.
+
+## Estimates
+
+Every goal gets an answer within the budget (owner, 2026-12-01, ticket 17: about 10 s a goal
+on the owner's desktop, all workers). Built in M6 20 (`Sampling` in `solver/src/solver/`,
+`BUDGET` and `ESTIMATES` in `web/src/game/analysis.ts`).
+- **Tries, in positions**: one exact search with a small cap (`BUDGET.first`); then the
+  exact search split across workers, a subproblem and all of them capped (`BUDGET.leaf`,
+  `BUDGET.total`); then each estimate in `ESTIMATES` under the same caps, each cheaper than
+  the last, the last with no cap, so no goal is left without an answer. Caps count
+  positions, not seconds, so the answer doesn't depend on the machine. A worker's kept table
+  makes a subproblem's count depend a little on which worker took what before it, so a goal
+  right at a cap could come out exact one run and estimated the next.
+- **An estimate**: each chance step with more than `above` outcomes (counted by class, as
+  the search takes them) is searched over `samples` outcomes drawn by their chance (with
+  repeats); everything else is exact, decisions included. A sampled step under another one
+  draws a quarter as many (at least 4; `Sampling::at_depth`): nested steps would multiply
+  their draws, and its noise is averaged over the draws above it. How many sampled steps are
+  above a position is part of its key. No clairvoyance: a drawn outcome is still only seen
+  after its step, and the decision before it takes the average.
+- **Seeded from the step**, not the line to it: from the question (record, node, goal,
+  horizon, going), the turn and whose cards they are. Each card's place is fixed in advance
+  per draw number (where it lies: prize or deck; its place in the deck), and a step's
+  outcome is read off that. So a position's estimate depends only on the position (the
+  transposition table and the split keep it: split and one search give the same estimate to
+  the last bit), and the options of a decision that reach draws from decks differing by a
+  few cards mostly see the same cards. That keeps the best-of over noisy estimates from
+  leaning high (common random numbers): on the oracles it leans under 2 points with 24
+  draws, where independent draws leaned 8 to 11.
+- **The margin**: the estimate's variance, from the draws' spread at each sampled step
+  (the sample variance over the draws, counting one more draw worth 0 and one worth 1 as the
+  "plus two" interval of a proportion does) plus the outcomes' own, carried up (at a decision
+  the chosen option's). The answer says "About 62% (±2)": the 95% interval, rounded up to
+  whole points, at least 1. On the oracles the exact odds lie inside it 94% of the time.
+- **The tree** marks a sampled step (`samples`): its outcomes are the ones drawn, each with
+  how many times (`count`) and that share as its chance. Lines still pass `check`.
 
 ## Your play vs. best play
 

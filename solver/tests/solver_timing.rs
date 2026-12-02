@@ -60,6 +60,10 @@ fn timing_on_a_real_mid_turn_node() {
         Ok(_) => Horizon::NextTurn,
         Err(_) => Horizon::ThisTurn,
     };
+    if let Ok(path) = std::env::var("JOB") {
+        common::solver::write_job(&path, &record, Some(node), &goal, horizon, None);
+        return;
+    }
     let mut runs = vec![("speed-ups", SpeedUps::ALL)];
     if std::env::var("PLAIN").is_ok() {
         runs.push(("plain", SpeedUps::NONE));

@@ -4,4 +4,4 @@ import type { LineTree } from "./LineTree.ts";
 /**
  * The answer from a node, with its line tree.
  */
-export type GoalAnswer = { "kind": "alreadyTrue" } | { "kind": "odds", odds: number, tree: LineTree, };
+export type GoalAnswer = { "kind": "alreadyTrue" } | { "kind": "odds", odds: number, tree: LineTree, margin?: number, };

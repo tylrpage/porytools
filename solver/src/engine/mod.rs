@@ -447,6 +447,50 @@ pub enum ChanceKind {
 }
 
 impl Chance {
+    /// An outcome at random, each as likely as its chance (`rng` decides). `Session::roll`
+    /// draws with the session's own.
+    pub fn draw(&self, rng: &mut Rng) -> Outcome {
+        match &self.kind {
+            ChanceKind::CoinFlip => Outcome::Coin(if rng.below(2) == 0 {
+                Coin::Heads
+            } else {
+                Coin::Tails
+            }),
+            ChanceKind::Cards { count, .. } if self.unknown.is_some() => {
+                // One card at a time: a known copy, or one of the maybe cards.
+                let mut split = Split::of(self);
+                let mut drawn = Vec::new();
+                for _ in 0..*count {
+                    let known = total(&split.known);
+                    let (from, i) = if rng.below(split.deck as usize) < known as usize {
+                        (&mut split.known, rng.below(known as usize))
+                    } else {
+                        let maybe = total(&split.maybe);
+                        (&mut split.maybe, rng.below(maybe as usize))
+                    };
+                    let print = nth(from, i);
+                    *from = take(from, &print).expect("the nth copy is there");
+                    split.deck -= 1;
+                    drawn.push(print);
+                }
+                Outcome::Cards(drawn)
+            }
+            ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => {
+                let mut deck: Vec<&Print> = self
+                    .pool
+                    .iter()
+                    .flat_map(|(p, n)| std::iter::repeat_n(p, *n as usize))
+                    .collect();
+                let mut drawn = Vec::new();
+                for _ in 0..*count {
+                    let i = rng.below(deck.len());
+                    drawn.push(deck.swap_remove(i).clone());
+                }
+                Outcome::Cards(drawn)
+            }
+        }
+    }
+
     /// The chance of an outcome, over what the pool says the player could get: 0 for one
     /// that isn't possible.
     pub fn probability(&self, outcome: &Outcome) -> f64 {
@@ -1003,45 +1047,7 @@ impl<'c> Session<'c> {
         let Pause::Chance(chance) = &self.pause else {
             return Err(Reason::NotNow);
         };
-        let outcome = match &chance.kind {
-            ChanceKind::CoinFlip => Outcome::Coin(if self.rng.below(2) == 0 {
-                Coin::Heads
-            } else {
-                Coin::Tails
-            }),
-            ChanceKind::Cards { count, .. } if chance.unknown.is_some() => {
-                // One card at a time: a known copy, or one of the maybe cards.
-                let mut split = Split::of(chance);
-                let mut drawn = Vec::new();
-                for _ in 0..*count {
-                    let known = total(&split.known);
-                    let (from, i) = if self.rng.below(split.deck as usize) < known as usize {
-                        (&mut split.known, self.rng.below(known as usize))
-                    } else {
-                        let maybe = total(&split.maybe);
-                        (&mut split.maybe, self.rng.below(maybe as usize))
-                    };
-                    let print = nth(from, i);
-                    *from = take(from, &print).expect("the nth copy is there");
-                    split.deck -= 1;
-                    drawn.push(print);
-                }
-                Outcome::Cards(drawn)
-            }
-            ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => {
-                let mut deck: Vec<&Print> = chance
-                    .pool
-                    .iter()
-                    .flat_map(|(p, n)| std::iter::repeat_n(p, *n as usize))
-                    .collect();
-                let mut drawn = Vec::new();
-                for _ in 0..*count {
-                    let i = self.rng.below(deck.len());
-                    drawn.push(deck.swap_remove(i).clone());
-                }
-                Outcome::Cards(drawn)
-            }
-        };
+        let outcome = chance.draw(&mut self.rng);
         let step = self.waiting.take().expect("a chance has its step");
         self.resume(step, Input::Outcome(outcome));
         Ok(())

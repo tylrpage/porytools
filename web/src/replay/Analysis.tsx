@@ -5,7 +5,7 @@ import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
-import { wholePercent } from '../odds/format.ts'
+import { aboutPercent, wholePercent } from '../odds/format.ts'
 import Dialog from './Dialog.tsx'
 import GroupEditor from '../components/GroupEditor.tsx'
 import { newGroup, type NamedGroup } from '../odds/groups.ts'
@@ -443,7 +443,11 @@ function GoalCard({
       )}
       {status.kind === 'done' && status.answer.kind === 'odds' && run && (
         <>
-          <p className="goal-odds">{wholePercent(status.answer.odds)}</p>
+          <p className="goal-odds">
+            {status.answer.margin === undefined
+              ? wholePercent(status.answer.odds)
+              : aboutPercent(status.answer.odds, status.answer.margin)}
+          </p>
           <SupportLines cards={run.cards} supportDb={supportDb} />
           {run.unnamedPrizes > 0 && (
             <p className="muted small">

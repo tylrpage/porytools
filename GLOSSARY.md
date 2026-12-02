@@ -231,6 +231,17 @@ branching at each chance step into every outcome with its chance and its best co
 each with its odds of reaching the goal. Each path through it is a line.
 _Avoid_: plan, strategy, game tree
 
+**Estimate**:
+Odds worked out from some of each big chance step's outcomes, drawn by their chance, when
+the goal is too big to work out exactly within the budget. Shown "About 62% (±2)", with a
+95% margin; exact odds never say "About".
+_Avoid_: sample, sampled, approximation (in UI text)
+
+**Position cap**:
+The most positions a search may visit before it gives up: the budget in positions, so the
+same goal is exact or an estimate on any machine.
+_Avoid_: timeout, limit (that's the engine's)
+
 **Goldfish**:
 Playing a deck with no opponent interaction, to see how it sets up. From a decklist alone the
 opponent is a passive opponent.

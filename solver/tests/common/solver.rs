@@ -3,7 +3,7 @@
 use porytools_solver::card_data::Cards;
 use porytools_solver::game::Record;
 use porytools_solver::import::{self, ImportInput};
-use porytools_solver::solver::{CardGroup, Goal};
+use porytools_solver::solver::{CardGroup, Goal, Going, Horizon};
 
 use super::{answer_all, decklist, read};
 
@@ -20,6 +20,27 @@ pub fn import_log(cards: &Cards, name: &str) -> Record {
     let r = import::import(&log, cards, &input);
     assert_eq!(r.stop, None);
     r.record
+}
+
+/// Writes a question to `path` as JSON (`record`, `node`, `goal`, `horizon`, `going`), for
+/// timing it through the WASM in Node workers.
+#[allow(dead_code)]
+pub fn write_job(
+    path: &str,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+    horizon: Horizon,
+    going: Option<Going>,
+) {
+    let job = serde_json::json!({
+        "record": record.to_json(),
+        "node": node,
+        "goal": serde_json::to_string(goal).unwrap(),
+        "horizon": horizon,
+        "going": going,
+    });
+    std::fs::write(path, job.to_string()).unwrap();
 }
 
 /// At least one of each of these names in hand.

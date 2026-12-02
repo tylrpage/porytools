@@ -15,6 +15,7 @@ import { useViewer } from './context.ts'
 import {
   chanceMore,
   chanceTitle,
+  chanceWords,
   ifWords,
   likeliestNodes,
   lineRecord,
@@ -148,7 +149,7 @@ export default function LineTreeView({
         o.outcome.kind === 'cards' && o.outcome.value.some((p) => isUnsupported(db, p))
           ? ' (unsupported)'
           : ''
-      const text = `${words}${marked} · ${wholePercent(o.chance)} · then ${wholePercent(o.odds)}`
+      const text = `${words}${marked} · ${chanceWords(o.chance, step.samples)} · then ${wholePercent(o.odds)}`
       const next = o.next
       if (!next)
         return (
@@ -158,7 +159,7 @@ export default function LineTreeView({
         )
       const branch = `${key}/${i}`
       const unfolded = isOpen(branch, i === 0)
-      const more = [...labels, ifWords(db, step.kind, o.outcome, o.chance)]
+      const more = [...labels, ifWords(db, step.kind, o.outcome, o.chance, step.samples)]
       const row = `${goal}:${more.join('|')}:${path.length + o.nodes.length}`
       const after = [...path, ...o.nodes]
       return (
@@ -196,7 +197,7 @@ export default function LineTreeView({
     const hidden = Math.max(0, step.outcomes.length - TOP) + (step.others?.count ?? 0)
     return (
       <li key={`${key}:chance`} className="line-chance">
-        <span className="line-chance-title">{chanceTitle(step.kind)}</span>
+        <span className="line-chance-title">{chanceTitle(step.kind, step.samples)}</span>
         <ul>
           {step.outcomes.slice(0, TOP).map(outcome)}
           {hidden > 0 && !showMore && (
@@ -210,7 +211,8 @@ export default function LineTreeView({
           {showMore && step.others && (
             <li className="line-outcome">
               <span className="line-plain">
-                {step.others.count} others · {wholePercent(step.others.chance)} · then{' '}
+                {step.others.count} others · {chanceWords(step.others.chance, step.samples)} ·
+                then{' '}
                 {wholePercent(step.others.odds)}
               </span>
             </li>
@@ -218,7 +220,7 @@ export default function LineTreeView({
           {step.noWay && (
             <li className="line-outcome">
               <span className="line-plain">
-                Anything else · {wholePercent(step.noWay.chance)} · 0%
+                Anything else · {chanceWords(step.noWay.chance, step.samples)} · 0%
               </span>
             </li>
           )}

@@ -1,11 +1,13 @@
 // The analysis runner over many workers (M6 16): stand-in workers that run the real WASM, one
 // message at a time as the test lets them. The pool gives one worker's answer, Cancel stops
 // every worker of a run, and a queued goal waits for the whole pool.
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
 import {
   answerMessage,
+  BUDGET,
+  ESTIMATES,
   createAnalysisRunner,
   type AnalysisMessage,
   type AnalysisReply,
@@ -103,6 +105,43 @@ function job(atLeast: number): OddsJob {
 }
 
 describe('the analysis runner over many workers', () => {
+  // These goals are small: past a first search of 1 position, they split.
+  const budget = { ...BUDGET }
+  beforeEach(() => Object.assign(BUDGET, budget, { first: 1 }))
+  afterEach(() => Object.assign(BUDGET, budget))
+
+  it('answers a small goal in one search, with no split', () => {
+    Object.assign(BUDGET, budget)
+    const { runner, spawned, drain } = pool(4)
+    const run = events()
+    runner.run(job(1), run.events)
+    drain()
+    expect(run.seen.answer?.kind).toBe('odds')
+    expect(spawned).toHaveLength(1)
+  })
+
+  it('past the cap, estimates instead: "About", the same from many workers as from one', () => {
+    // Every exact try and every estimate but the last over the cap.
+    const tiny = { leaf: 1, total: 1 }
+    Object.assign(BUDGET, { first: 1, exact: tiny, estimate: tiny })
+    // Every draw estimated, on this small deck.
+    const estimates = ESTIMATES.splice(0, ESTIMATES.length, { above: 2, samples: 8 })
+    const one = pool(1)
+    const alone = events()
+    one.runner.run(job(1), alone.events)
+    one.drain()
+    const answer = alone.seen.answer
+    expect(answer?.kind === 'odds' && answer.margin).toBeGreaterThan(0)
+
+    const many = pool(4)
+    const split = events()
+    many.runner.run(job(1), split.events)
+    many.drain()
+    expect(split.seen.error).toBe('')
+    expect(split.seen.answer).toEqual(answer)
+    ESTIMATES.splice(0, ESTIMATES.length, ...estimates)
+  })
+
   it('gives the same odds and line tree as one worker', () => {
     const one = pool(1)
     const alone = events()
@@ -127,7 +166,9 @@ describe('the analysis runner over many workers', () => {
     runner.run(job(2), second.events)
     expect(first.seen.started).toBe(true)
     expect(second.seen.started).toBe(false)
-    // The split, then a subproblem on each worker: all four busy with the first goal.
+    // The first search past its cap, the split, then a subproblem on each worker: all four
+    // busy with the first goal.
+    live()[0].step()
     live()[0].step()
     expect(live().filter((w) => w.inbox.length > 0)).toHaveLength(4)
     expect(second.seen.started).toBe(false)
@@ -142,6 +183,8 @@ describe('the analysis runner over many workers', () => {
     const next = events()
     const cancel = runner.run(job(1), cancelled.events)
     runner.run(job(2), next.events)
+    // The first search past its cap, then the split.
+    live()[0].step()
     live()[0].step()
     const busy = live()
     expect(busy).toHaveLength(4)

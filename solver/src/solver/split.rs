@@ -23,13 +23,17 @@
 //! same key and add up its chances in another order; the tests check the answers are equal
 //! to the last bit, and any difference would be a rounding error (below 1e-12).
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::key::Key;
 use super::line::{GoalAnswer, LineStep, LineTree, Move};
-use super::{Expand, Goal, Going, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, open};
+use super::{
+    Est, Expand, Goal, Going, Horizon, Opened, Sampling, Search, SearchStats, SolveError, SpeedUps, open,
+};
 use crate::card_data::Cards;
 use crate::engine::{Chance, ChanceKind, Command, Pause, Session};
 use crate::game::Record;
@@ -45,6 +49,8 @@ pub struct Question<'a> {
     pub going: Option<Going>,
     pub speed_ups: SpeedUps,
     pub expand: Expand,
+    /// Big chance steps sampled (an estimate), or `None` for the exact search.
+    pub sampling: Option<Sampling>,
 }
 
 /// A question split into subproblems.
@@ -73,11 +79,17 @@ pub struct Leaf {
 #[serde(rename_all = "camelCase", tag = "kind")]
 #[ts(export)]
 pub enum LeafAnswer {
-    /// Its odds, its line tree, and the positions its search visited.
+    /// Its odds, its line tree, and the positions its search visited. For an estimate, its
+    /// variance (0 when exact) and whether anything in it was sampled.
     Solved {
         odds: f64,
         line: Box<LineStep>,
+        #[ts(type = "number")]
         positions: u64,
+        #[serde(default)]
+        var: f64,
+        #[serde(default)]
+        sampled: bool,
     },
     /// Its search stopped: the whole answer fails the same way if the combined search needs
     /// it. `tooBig`: past its position cap.
@@ -165,28 +177,97 @@ fn plan(search: &Search, s: &Session, depth: usize) -> Result<Vec<Leaf>, SolveEr
 
 /// A subproblem's answer, giving up past `max_positions`. An error only when the question
 /// or the leaf's moves don't open; a search that stops is a `Failed` answer.
+///
+/// A worker keeps its transposition table from one subproblem of a question to the next
+/// (`KEPT`): every value stored there is its key's exact odds (or, sampling, its key's
+/// estimate, which depends only on the position), whichever subproblem stored it, so the
+/// answers are the same as with a table of its own each, with less searched again.
 pub fn solve_leaf(q: &Question, leaf: &Leaf, max_positions: u64) -> Result<LeafAnswer, SolveError> {
     let (search, mut s) = match opened(q, max_positions)? {
         Opened::AlreadyTrue => return Err(SolveError::NotALine),
         Opened::Search(search, s) => (search, s),
     };
     for m in &leaf.moves {
+        // Below a sampled step, as the whole search would be there.
+        if let (Move::Chance { .. }, Pause::Chance(chance)) = (m, s.pause())
+            && search.sampled_step(&s, chance)
+        {
+            search.sampled_depth.set(search.sampled_depth.get() + 1);
+        }
         play(&mut s, m)?;
     }
+    let asked = format!("{:?}|{:?}", q.speed_ups, q.sampling)
+        .bytes()
+        .fold(search.seed, super::fnv);
+    KEPT.with(|kept| {
+        if let Some(k) = kept.borrow_mut().take()
+            && k.question == asked
+            && search.keys.use_prints(k.prints)
+        {
+            search.table.replace(k.table);
+        }
+    });
     let solved = search
-        .value(&s, &leaf.asleep)
-        .and_then(|odds| Ok((odds, search.line(&s, &leaf.asleep, q.expand)?)));
+        .estimate(&s, &leaf.asleep)
+        .and_then(|est| Ok((est, search.line(&s, &leaf.asleep, q.expand)?)));
+    KEPT.with(|kept| {
+        kept.replace(Some(Kept {
+            question: asked,
+            table: search.table.take(),
+            prints: search.keys.take_prints(),
+        }))
+    });
     Ok(match solved {
-        Ok((odds, line)) => LeafAnswer::Solved {
-            odds,
+        Ok((est, line)) => LeafAnswer::Solved {
+            odds: est.odds,
             line: Box::new(line),
             positions: search.stats().positions,
+            var: est.var,
+            sampled: est.sampled,
         },
         Err(e) => LeafAnswer::Failed {
             error: e.to_string(),
             too_big: e == SolveError::TooBig,
         },
     })
+}
+
+/// A worker's transposition table kept from its last subproblem (`solve_leaf`): the question
+/// it was for, and the numbers its keys name prints by.
+struct Kept {
+    question: u64,
+    table: HashMap<Key, Est>,
+    prints: HashMap<String, u32>,
+}
+
+thread_local! {
+    static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
+}
+
+/// One try at a question within a position cap (`attempt`): the answer, or too big.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+#[ts(export)]
+pub enum Attempt {
+    Answer {
+        answer: GoalAnswer,
+        #[ts(type = "number")]
+        positions: u64,
+    },
+    TooBig,
+}
+
+/// The question's answer in one search, giving up past `max_positions` (the page's first
+/// try, before it splits a search across workers, and its only one with one worker).
+pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> {
+    match super::line::answer(q, max_positions) {
+        Ok((answer, stats)) => Ok(Attempt::Answer {
+            answer,
+            positions: stats.positions,
+        }),
+        Err(SolveError::TooBig) => Ok(Attempt::TooBig),
+        Err(e) => Err(e),
+    }
 }
 
 /// The answer from the subproblems' answers so far (`answers[i]` is `leaves[i]`'s, `None`
@@ -224,6 +305,8 @@ pub fn combine(
             needed: Vec::new(),
         },
     }));
+    // An estimate's margin is from the root's variance, which the tree doesn't keep.
+    let est = q.sampling.map(|_| search.estimate(&s, &[]));
     let root = search.line(&s, &[], q.expand);
     let frontier = search.frontier.replace(None).expect("the frontier");
     let Mode::Combine { needed, .. } = frontier.mode else {
@@ -234,6 +317,7 @@ pub fn combine(
         return Ok((Combined::Needs { leaves }, search.stats()));
     }
     let root = root?;
+    let margin = est.transpose()?.and_then(|est| est.margin());
     let mut stats = search.stats();
     stats.positions += answers
         .iter()
@@ -250,6 +334,7 @@ pub fn combine(
     let answer = GoalAnswer::Odds {
         odds: tree.root.odds(),
         tree: Box::new(tree),
+        margin,
     };
     Ok((Combined::Answer { answer }, stats))
 }
@@ -300,8 +385,8 @@ pub fn solve_in_order(
     }
 }
 
-fn opened<'a>(q: &Question<'a>, max_positions: u64) -> Result<Opened<'a>, SolveError> {
-    open(
+pub(super) fn opened<'a>(q: &Question<'a>, max_positions: u64) -> Result<Opened<'a>, SolveError> {
+    let mut opened = open(
         q.cards,
         q.record,
         q.node,
@@ -310,7 +395,11 @@ fn opened<'a>(q: &Question<'a>, max_positions: u64) -> Result<Opened<'a>, SolveE
         q.going,
         q.speed_ups,
         max_positions,
-    )
+    )?;
+    if let Opened::Search(search, _) = &mut opened {
+        search.sampling = q.sampling;
+    }
+    Ok(opened)
 }
 
 fn play(s: &mut Session, m: &Move) -> Result<(), SolveError> {
@@ -375,7 +464,7 @@ impl Search<'_> {
     /// At a subproblem of the split: planning, it's noted and counts 0; combining, its odds,
     /// or unknown (NaN) while it has none. `None` anywhere else, or at a position the plan
     /// didn't reach (the search goes on there).
-    pub(super) fn leaf_value(&self, s: &Session, asleep: &[Command]) -> Option<Result<f64, SolveError>> {
+    pub(super) fn leaf_value(&self, s: &Session, asleep: &[Command]) -> Option<Result<Est, SolveError>> {
         if !self.at_leaf(s) {
             return None;
         }
@@ -390,7 +479,7 @@ impl Search<'_> {
                     moves: self.path.borrow().clone(),
                     asleep: asleep.to_vec(),
                 });
-                Some(Ok(0.0))
+                Some(Ok(Est::exact(0.0)))
             }
             Mode::Combine {
                 places,
@@ -399,16 +488,22 @@ impl Search<'_> {
             } => {
                 let i = *places.get(&key(&self.path.borrow()))?;
                 Some(match &answers[i] {
-                    Some(LeafAnswer::Solved { odds, .. }) => Ok(*odds),
+                    Some(LeafAnswer::Solved {
+                        odds, var, sampled, ..
+                    }) => Ok(Est {
+                        odds: *odds,
+                        var: *var,
+                        sampled: *sampled,
+                    }),
                     Some(LeafAnswer::Failed { error, too_big }) if needed.is_empty() => {
                         Err(failed(error, *too_big))
                     }
-                    Some(LeafAnswer::Failed { .. }) => Ok(f64::NAN),
+                    Some(LeafAnswer::Failed { .. }) => Ok(Est::exact(f64::NAN)),
                     None => {
                         if !needed.contains(&i) {
                             needed.push(i);
                         }
-                        Ok(f64::NAN)
+                        Ok(Est::exact(f64::NAN))
                     }
                 })
             }

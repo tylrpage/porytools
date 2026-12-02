@@ -281,6 +281,9 @@ Top to bottom:
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
 2. The number: **64%**. Whole percents; "<1%" and ">99%", never 0% or 100% unless exact.
+   An estimate (a goal past the position cap, `docs/solver.md` "Estimates") reads **About
+   62% (±2)**, and its tree's sampled steps read "Draw · 400 picked by their chance", each
+   outcome "Rare Candy · 34 of 400 · then 72%".
 3. "Unsupported cards (treated as blank): …", and "3 cards aren't reviewed yet" when there
    are drafts.
 4. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the

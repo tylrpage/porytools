@@ -4,4 +4,4 @@ import type { LineStep } from "./LineStep.ts";
 /**
  * A subproblem's answer.
  */
-export type LeafAnswer = { "kind": "solved", odds: number, line: LineStep, positions: bigint, } | { "kind": "failed", error: string, tooBig: boolean, };
+export type LeafAnswer = { "kind": "solved", odds: number, line: LineStep, positions: number, var: number, sampled: boolean, } | { "kind": "failed", error: string, tooBig: boolean, };

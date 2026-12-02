@@ -362,6 +362,22 @@ impl<'a> Keys<'a> {
         *prints.entry(print.to_string()).or_insert(next)
     }
 
+    /// The numbers keys name prints by, to key another search of the same question alike
+    /// (`split.rs`, a worker's kept table).
+    pub(super) fn take_prints(&self) -> HashMap<String, u32> {
+        self.prints.take()
+    }
+
+    /// Names prints by `prints` from now on, if no key has named one yet. Whether it did.
+    pub(super) fn use_prints(&self, prints: HashMap<String, u32>) -> bool {
+        let mut mine = self.prints.borrow_mut();
+        if !mine.is_empty() {
+            return false;
+        }
+        *mine = prints;
+        true
+    }
+
     /// The Pokémon in play, described.
     pub(super) fn table(&self, s: &Session) -> Table {
         let state = s.state();

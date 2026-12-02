@@ -197,6 +197,12 @@ Studies and notes".
 - **Numbers never claim more than they are.** Whole percents, with "<1%" and ">99%"; 0% and
   100% only when exact. No partial number while a search runs: show the seconds so far and
   Cancel instead.
+- **An estimate says so, and how close it is** (M6 20). A goal too big to work out exactly
+  reads "About 62% (±2)": the margin in whole points, the number 1% to 99% (an estimate is
+  never sure). Exact answers never say "About". In its tree a step worked out from some of
+  its outcomes says so in the step's title ("Draw · 400 picked by their chance") and each
+  outcome says how many of those it was ("Rare Candy · 34 of 400 · then 72%"). Words: goal,
+  line, odds, estimate; never solver, sample(d) or called.
 - **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
   survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
   what you look at.

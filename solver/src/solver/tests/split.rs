@@ -5,8 +5,8 @@
 
 use super::*;
 use crate::solver::{
-    Combined, Expand, GoalAnswer, Going, Leaf, LeafAnswer, Question, SolveError, Split, combine,
-    line_tree_going_with, solve_in_order, solve_leaf, split,
+    Combined, Expand, GoalAnswer, Going, Leaf, LeafAnswer, Question, Sampling, SolveError, Split, answer,
+    combine, solve_in_order, solve_leaf, split,
 };
 
 const LILLIES_DETERMINATION: &str = "MEG-119";
@@ -24,22 +24,12 @@ fn question<'a>(record: &'a Record, goal: &'a Goal, horizon: Horizon, going: Opt
         going,
         speed_ups: SpeedUps::ALL,
         expand: Expand::SHOWN,
+        sampling: None,
     }
 }
 
 fn whole(q: &Question) -> GoalAnswer {
-    let (answer, _) = line_tree_going_with(
-        q.cards,
-        q.record,
-        q.node,
-        q.goal,
-        q.horizon,
-        q.going,
-        q.speed_ups,
-        q.expand,
-    )
-    .unwrap();
-    answer
+    answer(q, u64::MAX).unwrap().0
 }
 
 /// A subproblem's answer through JSON, as a worker sends it.
@@ -166,4 +156,43 @@ fn a_goal_already_true_splits_into_nothing() {
     let goal = in_hand(ULTRA_BALL, 1);
     let q = question(s.record(), &goal, Horizon::ThisTurn, None);
     assert_eq!(split(&q, 8).unwrap(), Split::AlreadyTrue);
+}
+
+#[test]
+fn split_up_an_estimate_is_the_same_estimate_and_tree_as_one_search() {
+    let sampling = Some(Sampling {
+        above: 3,
+        samples: 16,
+        seed: 0,
+    });
+    let deck: Contents = TRAINER_DECK.iter().map(|(p, n)| (p.to_string(), *n)).collect();
+    let s = your_turn_1_going_second(deck, &TRAINER_HAND, 0, &TRAINER_PRIZES, LILLIES_DETERMINATION);
+    for goal in trainer_goals() {
+        let q = Question {
+            sampling,
+            ..question(s.record(), &goal, Horizon::ThisTurn, None)
+        };
+        same_split_up(&q);
+        assert!(matches!(whole(&q), GoalAnswer::Odds { margin: Some(_), .. }));
+    }
+    let deck: Contents = [
+        (MAKUHITA, 3),
+        (HARIYAMA, 2),
+        (LILLIES_DETERMINATION, 1),
+        (FIGHTING, 14),
+    ]
+    .iter()
+    .map(|(p, n)| (p.to_string(), *n))
+    .collect();
+    let record = crate::engine::Session::new_game_from_your_view(cards(), deck, 7)
+        .record()
+        .clone();
+    let goal = in_hand(HARIYAMA, 1);
+    for going in [Going::First, Going::Second] {
+        let q = Question {
+            sampling,
+            ..question(&record, &goal, Horizon::YourTurn1, Some(going))
+        };
+        assert!(same_split_up(&q) > 1);
+    }
 }

@@ -41,6 +41,7 @@ fn question<'a>(cards: &'a Cards, record: &'a Record, node: usize, goal: &'a Goa
         going: None,
         speed_ups: SpeedUps::ALL,
         expand: Expand::SHOWN,
+        sampling: None,
     }
 }
 
@@ -90,7 +91,7 @@ fn split_up(
     let longest = Mutex::new(Duration::ZERO);
     let ready = Barrier::new(workers + 1);
     let (record, node, goal, horizon) = (q.record, q.node, q.goal, q.horizon);
-    let (going, speed_ups, expand) = (q.going, q.speed_ups, q.expand);
+    let (going, speed_ups, expand, sampling) = (q.going, q.speed_ups, q.expand, q.sampling);
     let solving = std::thread::scope(|scope| {
         for _ in 0..workers {
             scope.spawn(|| {
@@ -105,6 +106,7 @@ fn split_up(
                     going,
                     speed_ups,
                     expand,
+                    sampling,
                 };
                 ready.wait();
                 loop {

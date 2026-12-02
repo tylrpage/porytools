@@ -29,10 +29,12 @@ export const running = () =>
     w.terminated ? [] : w.posted.slice(w.answered).map((job) => ({ worker: w, job })),
   )
 
-/** Answers the oldest run still going: with a line tree, or just the number (no tree shows). */
+/** Answers the oldest run still going (one search, within its cap): with a line tree, or just
+ *  the number (no tree shows). */
 export function answer(odds: GoalOdds | GoalAnswer) {
   const [run] = running()
   if (!run) throw new Error('No run is going')
   run.worker.answered++
-  act(() => run.worker.onmessage!({ data: { id: run.job.id, json: JSON.stringify(odds) } }))
+  const json = JSON.stringify({ kind: 'answer', answer: odds, positions: 1 })
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }

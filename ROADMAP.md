@@ -697,7 +697,53 @@ listed.
     so the deck it draws from): 69 different Lillie's draws in the first 5 minutes. Left for
     20's position cap and sampling; an exact speed-up would need bounds that end a position's
     search below 1 (only 0 and 1 cut now)
-- ☐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
+- ☑ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16
+  Done (2026-12-01): a goal past the cap gets an estimate (`docs/solver.md`, "Estimates"); the page
+  tries in positions, not seconds (`BUDGET`, `ESTIMATES` in `web/src/game/analysis.ts`): one
+  exact search capped at 20,000 positions (small goals end there, with no split: ticket 16's
+  first open point), then the exact search split, capped (100,000 a subproblem, 400,000 in
+  all), then estimates: `Sampling { above: 64, samples: 48 }` capped (300,000 / 1,200,000),
+  then `samples: 12` with no cap. An estimate searches each chance step with more than 64
+  outcomes (by class) over that many drawn by their chance, a quarter as many under another
+  sampled step, the rest exact; no clairvoyance (a draw is seen after its step). Seeded from
+  the question, the turn and whose cards, each card's place fixed in advance per draw, so a
+  position's estimate depends only on the position: split and one search give the same
+  estimate to the last bit, and a decision's options see mostly the same cards (on the
+  oracles the best-of leans under 2 points with 24 draws; independent draws leaned 8 to
+  11). Margin from the draws' spread ("plus two"), carried up, 95% rounded up: "About 62%
+  (±2)" on the Analysis tab, exact answers unchanged; the tree marks a sampled step
+  (`samples`, each outcome's `count`: "Draw · 48 picked by their chance", "Riolu · 3 of 48
+  · then 72%"). A worker keeps its transposition table across a goal's subproblems with the
+  numbers its keys name prints by (ticket 16's second open point: answers stay identical;
+  without the numbers, keys from another search meant other cards). Tables hold at most
+  2^17 entries. Also fixed: order pruning in the setup (benching commutes only with an
+  Active in play; with none, sleep sets skipped lines with the other Basic Active). Tests:
+  over 100 seeds each on 12 oracle goals (Lillie's deck, setup going first and second, the
+  tiny deck before its draw), the exact odds lie inside the margin about 94% of the time,
+  each goal's average lean under 2.5 points; the same seed, the same estimate; split into
+  1–1000 subproblems, the same estimate and tree; a sampled tree's lines pass `check`; the
+  runner answers small goals without splitting, and past the caps estimates the same from 4
+  workers as from 1; the page's wording. `GLOSSARY.md`: Estimate, Position cap;
+  `docs/ux-guidelines.md`: "An estimate says so"
+  - Timing (WASM in 8 Node `worker_threads` through the page's runner, this PC, one run
+    each; `solver_timing` / `solver_setup_timing` with `JOB=path` write the question):
+
+    | Goal | Answer | Time |
+    |---|---|---|
+    | Turn 4 (node 44), "Solrock, Riolu" | **About 58% (±15)**, 48 draws | **15.4 s**: first search 0.4 s, exact split past its cap at 2.5 s, the estimate 12.9 s (962k positions; its longest subproblem 12.7 s) |
+    | Dragapult list (29678), "Dragapult ex" by your turn 2 going second | none in 14 min | first search and exact split past their caps at once (the opening hand, 1.3M sets of prints, is more than the cap: no split below it), 48 draws past a subproblem's cap at 16 s, 12 draws not finished after 14 min (8 workers' tables 1.8 GB) |
+
+    On node 44 the estimate alone, an earlier run: 12 draws 1.9 s (±25), 48 draws 6.3 s
+    (±15, 956k positions), 100 draws 13.9 s (±10, 1.5M); the longest subproblem sets the time.
+    About 20,000 to 35,000 positions a second a worker in WASM. Open: margins this wide on a
+    real turn (a 95% margin of ±2 needs about 2,400 draws of a step whose outcomes are 0 or
+    1; stratifying a draw by the goal's cards would cut most of it); the setup with a real
+    list stays far past the budget even estimated (each opening hand's turn 2 is a large
+    search: sampling smaller steps too, `above` 16, didn't finish in 12 min either); one big
+    subproblem holds up the rest (split it again when it hits its cap); a goal right at a cap
+    may come out exact one run and estimated the next (a kept table makes a subproblem's
+    count depend on what its worker did before); browser timings on the owner's desktop and
+    phone (17)
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)

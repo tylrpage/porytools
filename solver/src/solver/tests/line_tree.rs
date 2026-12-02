@@ -137,6 +137,7 @@ impl Walk<'_> {
                 outcomes,
                 others,
                 no_way,
+                ..
             } => {
                 let Pause::Chance(chance) = s.pause() else {
                     panic!("no chance here");

@@ -66,6 +66,10 @@ fn timing_of_a_setup_goal_on_a_real_deck() {
     };
     let max: u64 = env("MAX", "2000000000").parse().unwrap();
     let record = Session::new_game_from_your_view(&cards, list, 0).record().clone();
+    if let Ok(path) = std::env::var("JOB") {
+        common::solver::write_job(&path, &record, None, &goal, horizon, Some(going));
+        return;
+    }
     let start = Instant::now();
     let result = odds_going_within(
         &cards,

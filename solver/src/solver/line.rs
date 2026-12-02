@@ -22,8 +22,10 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use super::split::opened;
 use super::{
-    Goal, Going, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, at_most_1, open, their_answers,
+    Goal, Going, Horizon, Opened, Question, Search, SearchStats, SolveError, SpeedUps, at_most_1, open,
+    their_answers,
 };
 use crate::card_data::Cards;
 use crate::engine::{ChanceKind, Command, Outcome, Pause, Pick, Session};
@@ -37,8 +39,16 @@ use crate::game::record::Node;
 pub enum GoalAnswer {
     /// The goal holds at the node: no search, no tree.
     AlreadyTrue,
-    /// How often the best line reaches the goal, 0 to 1, and the tree of lines.
-    Odds { odds: f64, tree: Box<LineTree> },
+    /// How often the best line reaches the goal, 0 to 1, and the tree of lines. `margin`, only
+    /// for an estimate (big chance steps sampled): a 95% interval round `odds`, in whole
+    /// percentage points.
+    Odds {
+        odds: f64,
+        tree: Box<LineTree>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        margin: Option<u32>,
+    },
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
@@ -75,6 +85,10 @@ pub enum LineStep {
     },
     /// A chance step: its outcomes, likeliest first. The chances of `outcomes`, `others` and
     /// `no_way` sum to 1, and `odds` is their odds weighted by chance.
+    ///
+    /// `samples`: a sampled step of an estimate, its outcomes the ones drawn out of this many
+    /// draws, each with how often it was drawn (`ChanceBranch::count`) and that share as its
+    /// chance.
     #[serde(rename_all = "camelCase")]
     Chance {
         odds: f64,
@@ -82,6 +96,9 @@ pub enum LineStep {
         outcomes: Vec<ChanceBranch>,
         others: Option<Others>,
         no_way: Option<Others>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        samples: Option<u32>,
     },
     /// The goal's check (the player attacks or ends the turn, or the horizon's turn is over),
     /// or a position with no way left to the goal: the line ends here.
@@ -116,6 +133,10 @@ pub struct ChanceBranch {
     #[ts(optional)]
     pub picks: Option<Vec<Pick>>,
     pub chance: f64,
+    /// For a sampled step: how many of its draws were this outcome.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub count: Option<u32>,
     /// The odds after it.
     pub odds: f64,
     /// The record nodes it finished.
@@ -223,20 +244,43 @@ pub fn line_tree_going_with(
     speed_ups: SpeedUps,
     expand: Expand,
 ) -> Result<(GoalAnswer, SearchStats), SolveError> {
-    let (search, s) = match open(cards, record, node, goal, horizon, going, speed_ups, u64::MAX)? {
+    let q = Question {
+        cards,
+        record,
+        node,
+        goal,
+        horizon,
+        going,
+        speed_ups,
+        expand,
+        sampling: None,
+    };
+    answer(&q, u64::MAX)
+}
+
+/// The answer to a question with its line tree, exact or an estimate (`Question::sampling`),
+/// giving up (`TooBig`) past `max_positions`; and what the search did.
+pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchStats), SolveError> {
+    let (search, s) = match opened(q, max_positions)? {
         Opened::AlreadyTrue => return Ok((GoalAnswer::AlreadyTrue, SearchStats::default())),
         Opened::Search(search, s) => (search, s),
     };
-    let root = search.line(&s, &[], expand)?;
+    // An estimate's margin is from the root's variance, which the tree doesn't keep.
+    let margin = match q.sampling {
+        Some(_) => search.estimate(&s, &[])?.margin(),
+        None => None,
+    };
+    let root = search.line(&s, &[], q.expand)?;
     let tree = LineTree {
         record: s.record().clone(),
-        node,
+        node: q.node,
         root,
     };
     Ok((
         GoalAnswer::Odds {
             odds: tree.root.odds(),
             tree: Box::new(tree),
+            margin,
         },
         search.stats(),
     ))
@@ -309,7 +353,8 @@ impl Search<'_> {
         let nodes = |next: &Session| next.record().nodes[written..].to_vec();
         match s.pause() {
             Pause::Commands(player) if *player == self.player => {
-                let (odds, chosen) = self.best_command(s, asleep)?;
+                let (best, chosen) = self.best_command(s, asleep)?;
+                let odds = best.odds;
                 match chosen {
                     Some(chosen) => Ok(LineStep::Command {
                         odds,
@@ -329,7 +374,8 @@ impl Search<'_> {
             Pause::Commands(_) => end(self.holds(s)),
             Pause::Ended => end(false),
             Pause::Choice(choice) if choice.player == self.player => {
-                let (odds, chosen) = self.best_picks(s, choice)?;
+                let (best, chosen) = self.best_picks(s, choice)?;
+                let odds = best.odds;
                 match chosen {
                     Some((picks, next)) => Ok(LineStep::Choice {
                         odds,
@@ -357,7 +403,7 @@ impl Search<'_> {
                         .collect();
                     branches.push((Outcome::Cards(prints), Some(picks), p));
                 }
-                self.chance_step(s, ChanceStep::OpponentsChoice, branches, &nodes, expand)
+                self.chance_step(s, ChanceStep::OpponentsChoice, branches, None, &nodes, expand)
             }
             Pause::Chance(chance) => {
                 let kind = match chance.kind {
@@ -365,12 +411,13 @@ impl Search<'_> {
                     ChanceKind::Prizes { .. } => ChanceStep::Prizes,
                     ChanceKind::CoinFlip => ChanceStep::CoinFlip,
                 };
-                let branches = self
-                    .outcomes(s, chance)
+                let outcomes = self.chance_outcomes(s, chance)?;
+                let branches = outcomes
+                    .list
                     .into_iter()
-                    .map(|(outcome, p)| (outcome, None, p))
+                    .map(|(outcome, p, _)| (outcome, None, p))
                     .collect();
-                self.chance_step(s, kind, branches, &nodes, expand)
+                self.chance_step(s, kind, branches, outcomes.samples, &nodes, expand)
             }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
         }
@@ -389,6 +436,7 @@ impl Search<'_> {
         s: &Session,
         kind: ChanceStep,
         branches: Vec<Branch>,
+        samples: Option<u32>,
         nodes: &dyn Fn(&Session) -> Vec<Node>,
         expand: Expand,
     ) -> Result<LineStep, SolveError> {
@@ -403,7 +451,9 @@ impl Search<'_> {
         let mut all = Vec::new();
         for (outcome, picks, chance) in branches {
             let next = after(&outcome, &picks);
-            let odds = self.deeper(|| branch_move(&outcome, &picks), || self.value(&next, &[]))?;
+            let odds = self.below(samples.is_some(), || {
+                self.deeper(|| branch_move(&outcome, &picks), || self.value(&next, &[]))
+            })?;
             all.push((outcome, picks, chance, odds));
         }
         let odds = at_most_1(all.iter().map(|(_, _, p, v)| p * v).sum::<f64>());
@@ -422,10 +472,9 @@ impl Search<'_> {
             }
             let next = after(&outcome, &picks);
             let line = if i < expand.lines {
-                Some(Box::new(self.deeper(
-                    || branch_move(&outcome, &picks),
-                    || self.line(&next, &[], expand),
-                )?))
+                Some(Box::new(self.below(samples.is_some(), || {
+                    self.deeper(|| branch_move(&outcome, &picks), || self.line(&next, &[], expand))
+                })?))
             } else {
                 None
             };
@@ -434,6 +483,7 @@ impl Search<'_> {
                 outcome,
                 picks,
                 chance,
+                count: samples.map(|n| (chance * n as f64).round() as u32),
                 odds,
                 next: line,
             });
@@ -445,6 +495,7 @@ impl Search<'_> {
             outcomes,
             others: summed(&others),
             no_way: summed(&no_way),
+            samples,
         })
     }
 }

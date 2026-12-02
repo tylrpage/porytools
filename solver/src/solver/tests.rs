@@ -16,6 +16,7 @@ mod inert;
 mod keys;
 mod line_tree;
 mod next_turn;
+mod sampled;
 mod setup;
 mod split;
 

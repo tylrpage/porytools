@@ -187,7 +187,7 @@ fn a_setup_goal_has_a_line_tree_from_the_opening_hand_with_only_hands_that_have_
         Some(Going::Second),
     )
     .unwrap();
-    let GoalAnswer::Odds { odds, tree } = answer else {
+    let GoalAnswer::Odds { odds, tree, .. } = answer else {
         panic!("already true");
     };
     assert!(close(odds, closed_form(20, 3, 2, 1)), "{odds}");
@@ -205,4 +205,23 @@ fn a_setup_goal_has_a_line_tree_from_the_opening_hand_with_only_hands_that_have_
         + others.as_ref().map_or(0.0, |o| o.chance)
         + no_way.as_ref().map_or(0.0, |o| o.chance);
     assert!(close(total, 1.0), "{total}");
+}
+
+#[test]
+fn in_the_setup_which_basic_goes_active_first_matters_to_the_speed_ups_too() {
+    // With no Active yet, the first Basic played is the Active: benching two Basics doesn't
+    // commute there, so order pruning must try both orders.
+    let record = new_game(&[(RIOLU, 3), (MAKUHITA, 3), (FIGHTING, 14)]);
+    for active in [RIOLU, MAKUHITA] {
+        let goal = Goal::InPlay {
+            cards: CardGroup {
+                names: vec![name(active)],
+                prints: Vec::new(),
+            },
+            at_least: 1,
+            place: crate::solver::Place::Active,
+        };
+        let odds = node_0_odds(&record, &goal, Horizon::YourTurn1, Going::First);
+        assert!(odds > 0.5, "{active}: {odds}");
+    }
 }
