@@ -309,6 +309,15 @@ disagree with the line tree). The closed form becomes how a chance step is count
   hand goal while nothing takes cards back from the discard pile. Hints try the answers to a
   search that take the goal's cards first (a discard keeps them), and a card that can search
   a goal card before a draw.
+- **Capped chance groups** (owner and Claude, 2026-12-02; how "counts capped" and "a draw
+  after which the goal holds" are made exact): group a chance's outcomes by the capped counts
+  the goal and its outs can tell apart, each group's chance from the closed form, and search
+  one representative per group. Its value is the group's when the ceiling is 0 there (every
+  member has the same capped goal counts), or when it reaches the goal for sure by a line
+  that reads only grouped cards (legal and ending the same in every member); otherwise the
+  group splits into its members. Node 26's Fighting Gong `Prizes` chance: 65,885 outcomes
+  today, 2 groups (a Riolu left in the deck: 100%; all 3 prized: ceiling 0). Ticket 23 has
+  the details and the first session's pitfalls.
 - **Thinning grouped by count** (owner grill, 2026-12-02): one class for every non-out
   whatever searches can take is not exact. Taking a goal card isn't always better than taking
   a non-out: with Ultra Ball, Fighting Gong and Lunar Cycle for "Riolu and Lillie's", Ultra
@@ -326,7 +335,8 @@ disagree with the line tree). The closed form becomes how a chance step is count
      the turn's last draw, when search cards left in the deck can't be reached.
   With them: a draw after which the goal holds, with nothing left in the effect, is one
   outcome worth 100%; a search card that no live draw or search can bring to the hand stops
-  carrying a live filter. Build 1, measure node 44, then 2, and report; if they don't reach
+  carrying a live filter. After capped chance groups: build 1, measure node 44, then 2,
+  and report; if they don't reach
   about 10 s, next is bound pruning (ticket 29), never an inexact merge.
 - **Thinning** before a shuffle needs nothing special: its commands are the search's, by
   class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at

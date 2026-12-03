@@ -774,7 +774,11 @@ listed.
   Node 26: its Lillie's-first draw comes before any deck search, by print (1.58M outcomes),
   so it moved to exact deck knowledge as in 28 (owner, 2026-12-02). Node 44 still past 20M
   positions (10 min, release). Grill (2026-12-02): non-outs as one class isn't exact
-  (thinning); thinning stays in, grouped by count: next, by zone, measure node 44, then deck
+  (thinning); thinning stays in, grouped by count. Next, first: capped chance groups, the
+  ticket's own "counts capped" item, skipped on a wrong argument (one representative per
+  group, accepted when its ceiling is 0 or it reaches the goal by a line reading only grouped
+  cards; node 26's 65,885-outcome Prizes chance → 2; pitfalls in the ticket). Then by zone,
+  measure node 44, then deck
   counts capped by the searches left, plus "goal holds after the draw" as one outcome and
   search cards nothing can reach dropping their filter (`docs/solver.md`, "Thinning grouped
   by count"). Short of ~10 s after that: bound pruning (29), never an inexact merge

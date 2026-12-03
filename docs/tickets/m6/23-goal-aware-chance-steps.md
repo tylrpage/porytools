@@ -1,22 +1,127 @@
 # 23: Goal-aware chance steps
 
-**Blocked by:** 22 Outs, worked out and shown in the result
+**Blocked by:** 22 Outs, worked out and shown in the result. To finish it: a solver that
+builds again (ticket 30's in-progress change to `UnknownDeck` touches the same chance code in
+`solver/mod.rs`). Node 26's part also needs ticket 31's ceiling.
 
 **What to build:** exact answers on big draws by counting each chance step over the goal's
 out classes instead of every set of prints (owner grill, 2026-12-02). Spec: `docs/solver.md`,
-"Outs and goal-aware chance steps":
+"Outs and goal-aware chance steps", "Capped chance groups" and "Thinning grouped by count".
+The ticket as first written:
 
 - each class's chance from the closed form (multivariate hypergeometric over the classes);
 - counts the goal can't tell apart capped ("at least 1 Riolu": one or three drawn alike);
 - a draw after which the goal holds, with nothing left in the effect, one outcome worth 100%;
 - every card that can't change the goal or an out one class, Stadiums, Tools and Items with
   card files included once their effects can't touch the goal or its outs, so thinning is
-  "how many", not "which".
+  "how many", not "which". (Not exact, see "Pitfalls": replaced by "Thinning grouped by
+  count".)
 
-Refined by the owner grill (2026-12-02, `docs/solver.md`, "Thinning grouped by count"): the
-non-out class above isn't exact; non-outs are grouped by zone, then by deck counts capped by
-the searches left, with no setting to turn thinning off. Done so far: live filters, harmless
-Items and Stadiums, search hints (`ROADMAP.md`).
+## State (2026-12-02, first session)
+
+**Done** (commit `23ae2fb`, `SpeedUps::out_classes`, `solver/inert.rs`; hints in `reach.rs`
+and `Search::best_picks`):
+- live filters: only search and discard filters a card the player may still use this turn
+  carries split inert classes (Meowth ex's Supporter filter dies once it's benched);
+- harmless Items (only switch an Active or give a Special Condition) and Stadiums are inert
+  for a hand goal while nothing in the decklist takes cards back from the discard pile;
+- hints: a search tries the answers that take the goal's cards first (a discard keeps them),
+  and a card that can search a goal card is tried before a draw (ticket 32 should check this
+  and add only what's missing);
+- tests: `solver/src/solver/tests/out_classes.rs`, `out_classes` in the each-speed-up-alone
+  oracle; the whole crate and the wide real-node run (6 games, 812 comparisons) give the
+  plain search's odds. One speed assertion loosened: inert cards' test now asks under two
+  thirds of the positions (the hints shrank the search without them too);
+- node 44: Lillie's draw 49,791 outcomes by class → 6,329, searched in 1.4M positions; the
+  whole node still not finished at 20M positions (10 min, release, one core).
+
+**Not done:** the items below marked ☐. The most important is **capped chance groups**,
+which the first session skipped on a wrong argument (see "Pitfalls").
+
+## What to build, in order
+
+1. ☐ **Capped chance groups** (the ticket's "counts the goal can't tell apart capped" and
+   "a draw after which the goal holds is one outcome worth 100%", made exact; owner and
+   Claude, 2026-12-02). At a chance step of the player's cards (a draw, a `Prizes` chance):
+   - Group the outcomes by the counts the goal and its outs can tell apart, capped (for "at
+     least 1 Riolu": 0, or 1 and more). Each group's chance from the closed form (the sum of
+     its members' multivariate hypergeometric chances, or directly).
+   - Search one representative per group. Its value is the whole group's when it is
+     provably the same for every member:
+     - **the ceiling is 0** at the representative: every member has the same capped counts
+       of the goal's cards, so every member's ceiling is 0 too;
+     - **the representative reaches the goal for sure (1)** by a line that reads only
+       grouped cards: the same commands and picks are legal in every member and end the
+       same, since nothing in the line reads the cards the members differ by. "Reads": a
+       command or pick that names a print, a filter a differing card passes, a count a
+       differing card changes (a counted discard; a later draw, which is "only grouped
+       cards" only if it is itself grouped the same way).
+   - Otherwise (a value strictly between 0 and 1, or a sure line that read a differing
+     card), split the group back into its members and search them as today.
+   - Needs the line the representative reached 1 by: the search keeps the best command and
+     picks (`best_command`, `best_picks`, as the line tree reads them); a check walks that
+     line and says which cards it read.
+   - The exactness argument written in the code, as `inert.rs` has; on/off tests against the
+     plain search on the oracles, the tiny decks' brute force and the real nodes.
+2. ☐ **Measure node 44** after 1: positions, time, how many distinct Lillie's draws the turn
+   reaches (each from a slightly different deck: which cards Ultra Ball discarded, whether
+   Meowth ex was benched) and the positions each costs. Before Lillie's the hand can still
+   be shuffled back, so inert classes are off there: the count of distinct draws is a
+   multiplier no grouping after the draw touches.
+3. ☐ **Thinning grouped by count**, if still needed (`docs/solver.md`): non-outs by zone,
+   then deck counts capped by the searches left; with it, a search card no live draw or
+   search can bring to the hand any more stops carrying a live filter.
+4. If node 44 is still past about 10 s: bound pruning (ticket 29; ticket 28's ceiling gives
+   each outcome an upper bound). Never an inexact merge.
+
+## The example (node 26 of the Lucario sample, "Riolu", record index 25)
+
+Fighting Gong is the player's first look at their deck, so its search opens with a `Prizes`
+chance: which 6 of the unseen cards are prized. Today that chance lists every set of prints
+that could be prized, **65,885 outcomes** (classes are off before the first search), and
+plays each out (a few positions each with the hints).
+
+For the goal only 2 outcomes matter, and their chances are hypergeometric: some Riolu is
+still in the deck (Fighting Gong takes it: 100%), or all 3 are prized (the ceiling is 0:
+0%). The owner asked: "Aren't there just 2? ... these outcomes and odds can be determined
+with math, so why do positions need to be looked at?" That is the point of capped chance
+groups: 2 representatives instead of 65,885 outcomes. (Node 26 needs ticket 31's ceiling
+before the all-prized group can be 0.)
+
+It helps node 44 too: at its Lillie's draw, 5,586 of the 6,329 outcomes come out 100%, many
+by lines that use only outs and goal cards (Fighting Gong, Poké Pad or Ultra Ball for the
+missing card), so they collapse into a few groups. The outcomes worth about 66% (Solrock and
+an Energy drawn, no out: only Lunar Cycle's draw of 3 can help) still split, about 400
+positions each; step 3 is for them.
+
+## Pitfalls of the first session (read before starting)
+
+- **Capping was dismissed on a wrong argument.** The first session reasoned that capped
+  counts are exact only when the goal already holds right after the draw, and that those
+  outcomes already cost one position each (early exit), so the gain would be small. It
+  missed the generalization above (one representative per group, accepted when its value is
+  provably the group's: ceiling 0, or a sure line that reads only grouped cards), which
+  covers far more than "already holds". It then didn't say it had skipped a listed item.
+- **Misled by where positions looked spent.** Instrumenting node 44 showed inert classes
+  split by search filters no card could use any more, and searches trying "take nothing"
+  first, so the session built those merges and the hints first (worth it, but secondary),
+  and later described node 26's 65,885 outcomes as a new problem when they were exactly
+  what this item was written for. Measure, then check each finding against the ticket's own
+  list before choosing what to build.
+- **"Every non-out one class" is not exact** (grill, 2026-12-02). Taking a goal card isn't
+  always better than taking a non-out: for "Riolu and Lillie's Determination in hand" with
+  Ultra Ball, Fighting Gong and Lunar Cycle, Ultra Ball on a Mega Lucario ex and Fighting
+  Gong on Riolu thin two cards before Lunar Cycle draws, where Ultra Ball on Riolu leaves
+  Fighting Gong nothing to thin. So which non-outs a search can take matters while a later
+  draw can come (and a non-out taken can be a card for a counted cost such as Ultra Ball's).
+  Thinning stays in; no setting turns it off (owner: a wanted feature, just not one that
+  explodes the search).
+- **Practical:** the plain search (`SpeedUps::NONE`) is the reference in every on/off test
+  and blows up fast: keep test boards small (the first try with Switch in hand ran past 10
+  minutes). Python edits on Windows wrote CRLF: use `newline=''`, then `cargo fmt`.
+  Diagnostics: count outcomes and positions per big chance step in `Search::estimate`
+  (temporary, never committed). `NODE=44 BUDGET=… cargo test --release --test
+  solver_timing -- --ignored --nocapture`; long runs in the background with a log.
 
 Exact only: each merge gets its "why it's exact" argument in the code and must give the same
 odds as the plain search. Estimates stay the fallback.
@@ -24,13 +129,19 @@ odds as the plain search. Estimates stay the fallback.
 **Seams:**
 - solver: the same odds with the classes on and off over the oracle set, the real-node set
   and brute force on the tiny decks.
-- timing: the real-node timing run, through the page's runner (as tickets 11 and 20).
+- solver: positions searched at a big chance step (the groups searched, not every outcome).
+- timing: the real-node timing run (`solver_timing`, NODE=44), then through the page's
+  runner (as tickets 11 and 20).
 
 **Acceptance criteria:**
 
 - [ ] Every oracle, real-node and brute-force test gives the same odds on and off.
 - [ ] A test where a card looks like it can't matter but does (a discard cost, a trigger, a
-      Stadium that changes a rule the outs read) keeps it apart.
+      Stadium that changes a rule the outs read) keeps it apart; for capped groups, a sure
+      line that reads a card the members differ by (a counted discard of a specific print, a
+      second draw) splits the group.
+- [ ] Capped chance groups: a chance whose groups are each 0 or a sure 1 is searched in one
+      representative per group (node 26's Fighting Gong once ticket 31 lands: 2).
 - [ ] Node 44 "Solrock, Riolu" of the Lucario sample comes out exact (no "About") within about
       10 s on the owner's desktop; times written in `ROADMAP.md`. (Node 26 "Riolu" moved to
       exact deck knowledge, owner 2026-12-02: its Lillie's-first draw comes before the first
