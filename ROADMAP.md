@@ -869,8 +869,10 @@ listed.
   ceiling's early exit, on with Lillie's in hand), no longer an estimate
 - ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
   · blocked by 31
+- ☐ [35 Cheap tests for speed-up rules](docs/tickets/m6/35-cheap-tests-for-speed-up-rules.md)
+  · blocked by none; before 33 (owner, 2026-12-03: an hour of tests per rule doesn't scale)
 - ☐ [33 Thin before the shuffle, more draws dominate, a second Ability copy isn't an out](docs/tickets/m6/33-thin-before-the-shuffle.md)
-  · blocked by none (owner grill, 2026-12-03; `docs/solver.md`, "Sure-out groups and the
+  · blocked by 35 (owner grill, 2026-12-03; `docs/solver.md`, "Sure-out groups and the
   rules before a draw", steps 1 to 3)
 - ☐ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · blocked
   by 33 (steps 4 and 5; ends with the owner's review of node 44's draws as counted)

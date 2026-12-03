@@ -1,6 +1,7 @@
 # 33: Thin before the shuffle, more draws dominate, a second Ability copy isn't an out
 
-**Blocked by:** none
+**Blocked by:** 35 Cheap tests for speed-up rules (its kept answers, helper and test-only
+cards are what these rules' tests use)
 
 **What to build:** three exact rules that cut what the solver tries before a big draw, so a
 turn like node 44 of the Lucario sample ("Solrock and Riolu in hand", this turn) stops
