@@ -658,7 +658,7 @@ listed.
     record for each). Left for 17 and 20: a table kept per worker across its subproblems, or
     no split for small searches; browser timings on the owner's desktop and phone (Analysis
     tab, a goal's "Finding odds…" seconds; `navigator.hardwareConcurrency` says the workers)
-- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16, 23.
+- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16, 34.
   Decided early with the owner (2026-12-01), since turn 4 with Lillie's (~69k draw outcomes)
   was ~100× too slow natively: budget about 10 s a goal on the desktop, all workers; cards
   that can't matter to the goal as one class (19); then a position cap, past which big
@@ -697,7 +697,7 @@ listed.
     so the deck it draws from): 69 different Lillie's draws in the first 5 minutes. Left for
     20's position cap and sampling; an exact speed-up would need bounds that end a position's
     search below 1 (only 0 and 1 cut now)
-- ◐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16, 23
+- ◐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16, 34
   Built, budget not met (2026-12-01): turn 4 took 15.4 s at ±15 and the Dragapult setup gave no answer in 14 min, so the first acceptance criterion fails; open with the owner. A goal past the cap gets an estimate (`docs/solver.md`, "Estimates"); the page
   tries in positions, not seconds (`BUDGET`, `ESTIMATES` in `web/src/game/analysis.ts`): one
   exact search capped at 20,000 positions (small goals end there, with no split: ticket 16's
@@ -766,7 +766,9 @@ listed.
   shows "Outs: …" by card name, "(unsupported)" marked. Node 26 "Riolu": Riolu, Ultra Ball,
   Poké Pad, Fighting Gong, Lillie's Determination, Lunatone; needed Basic Fighting Energy and
   Solrock (owner, 2026-12-02: Lillie's in, card names)
-- ◐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22.
+- ☑ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22.
+  Done as far as it goes: items 1b to 3 replaced by 33 and 34 (owner grill, 2026-12-03),
+  item 4 is 29; node 44's timing criterion dropped for 34's owner review.
   Part (2026-12-02): `SpeedUps::out_classes` (live filters, harmless Items and Stadiums as
   inert) and search hints (goal cards first). Same odds on the oracles and the wide real-node
   run (6 games, 812 comparisons). Node 44's Lillie's draw: 49,791 outcomes by class → 6,329,
@@ -796,7 +798,8 @@ listed.
   counts with closed-form chances, thinning before a shuffle as a pruning rule, more draws
   dominating; line reuse stays as its fallback
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
-- ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
+- ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 34 (rows by sure-out
+  group, wording updated when it starts; owner, 2026-12-03)
 - ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).
   Test-only blank cards (`testing::BLANK_ITEM`, `BLANK_ITEM_2`, `BLANK_SUPPORTER`, set
   `TEST-`) replace Unfair Stamp, Judge and Crushing Hammer in the solver tests; the fast guard
@@ -866,7 +869,12 @@ listed.
   ceiling's early exit, on with Lillie's in hand), no longer an estimate
 - ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
   · blocked by 31
-- ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
+- ☐ [33 Thin before the shuffle, more draws dominate, a second Ability copy isn't an out](docs/tickets/m6/33-thin-before-the-shuffle.md)
+  · blocked by none (owner grill, 2026-12-03; `docs/solver.md`, "Sure-out groups and the
+  rules before a draw", steps 1 to 3)
+- ☐ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · blocked
+  by 33 (steps 4 and 5; ends with the owner's review of node 44's draws as counted)
+- ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 34
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)

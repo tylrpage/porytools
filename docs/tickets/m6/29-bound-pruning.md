@@ -1,6 +1,6 @@
 # 29: Bound pruning (only when measured)
 
-**Blocked by:** 28 and 23. Built only if their timings show it's needed (owner grill,
+**Blocked by:** 28 and 34 (which replaced the rest of 23). Built only if their timings show it's needed (owner grill,
 2026-12-02).
 
 **Why:** the ceiling stop (28) ends a decision only when a command reaches the position's

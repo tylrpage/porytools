@@ -1,6 +1,8 @@
 # 25: Grouped draws in the line tree
 
-**Blocked by:** 23 Goal-aware chance steps
+**Blocked by:** 34 Sure-out groups, then the later draw. Its rows follow the sure-out groups
+the search counts ("Riolu, and a search for Solrock"), not each combination of outs; the
+wording below is updated when it starts (owner, 2026-12-03).
 
 **Before starting:** ask the owner the two open questions under "From ticket 23" below, and
 build only once they're answered.

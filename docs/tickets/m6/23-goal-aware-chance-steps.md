@@ -262,7 +262,8 @@ odds as the plain search. Estimates stay the fallback.
       second draw) splits the group.
 - [ ] Capped chance groups: a chance whose groups are each 0 or a sure 1 is searched in one
       representative per group (node 26's Fighting Gong once ticket 31 lands: 2).
-- [ ] Node 44 "Solrock, Riolu" of the Lucario sample comes out exact (no "About") within about
+- Dropped (owner, 2026-12-03; 34 ends with the owner's review of node 44's draws instead):
+  Node 44 "Solrock, Riolu" of the Lucario sample comes out exact (no "About") within about
       10 s on the owner's desktop; times written in `ROADMAP.md`. (Node 26 "Riolu" moved to
       exact deck knowledge, owner 2026-12-02: its Lillie's-first draw comes before the first
       deck search, where draws count by print.)

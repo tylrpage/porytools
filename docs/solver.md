@@ -307,7 +307,8 @@ disagree with the line tree). The closed form becomes how a chance step is count
   filters a card the player may still use this turn carries split inert classes (Meowth ex's
   Supporter filter dies once it's benched); Items whose effects only switch an Active or give
   a Special Condition, and Stadiums (no Stadium effects in the engine yet), are inert for a
-  hand goal while nothing takes cards back from the discard pile. Hints try the answers to a
+  hand goal while nothing takes cards back from the discard pile. That list becomes a rule
+  (M6 33, "Harmless" below). Hints try the answers to a
   search that take the goal's cards first (a discard keeps them), and a card that can search
   a goal card before a draw.
 - **Capped chance groups** (owner and Claude, 2026-12-02; how "counts capped" and "a draw
@@ -397,6 +398,12 @@ the 8 cards cover what's missing.
      uses are being discarded for a cost (any card counts) or played to no effect, and a
      card kept in the hand never lowers an "at least" goal. So every hand without the play
      is matched by a hand with it worth at least as much, with the same chance.
+   - **Harmless** (owner, 2026-12-03), by what a card can do, not a list: none of its
+     effects can move a card between zones (draw, search, discard, shuffle the hand or a
+     Pokémon into the deck, put a card into play, take one back from the discard pile).
+     Effects on damage, switching an Active, Special Conditions and a deck shuffle alone
+     are harmless; a new kind of effect isn't until it is classified. So Premium Power Pro
+     stays harmless when it gets a card file. Inert cards use the same rule.
    - Holds only while nothing the player may still use this turn reads the hand's or the
      deck's size (a "draw until you have n cards", a deck-size count); none is in the
      decklists today, and a test card that reads it keeps the rule off.
@@ -480,7 +487,10 @@ some point", not today's "all in hand at once". Tests for each rule: on/off agai
 plain search on small boards, a hand-computed hypergeometric value for rule 4, a "looks
 safe but isn't" case per rule (Ultra Ball near an empty deck; a test card that reads hand
 size keeping rule 2 off; a test-only draw-4 Supporter for rule 3 until Judge has a card
-file); the whole crate with the 812 kept comparisons; node 44 timed once, after all five.
+file); the whole crate with the 812 kept comparisons. Node 44's timing isn't a criterion (owner,
+2026-12-03): after step 5 the owner reviews a printed table of its Lillie's draw and Lunar
+Cycle groups as the solver counts them (chance, value, how valued). Tickets: M6 33 (steps
+1 to 3), M6 34 (steps 4 and 5).
 
 ## The line tree
 
