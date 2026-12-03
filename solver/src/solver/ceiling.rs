@@ -105,8 +105,11 @@ impl<'g> Plan<'g> {
 
 impl Reacher<'_> {
     /// The goal's ceiling at `state`, a position of the horizon's turn at the player's
-    /// commands (1 when the record doesn't know their decklist).
-    pub(super) fn ceiling(&self, goal: &Goal, state: &State, prizes: &Prizes) -> f64 {
+    /// commands (1 when the record doesn't know their decklist). `only_prizes`: only where the
+    /// goal's cards may be, not whether a card the player can still use brings one to the hand
+    /// (sound anywhere in the turn, also while a card is being played and is in no zone the
+    /// reach check reads; never lower than the full ceiling).
+    pub(super) fn ceiling(&self, goal: &Goal, state: &State, prizes: &Prizes, only_prizes: bool) -> f64 {
         let Some(decklist) = &self.decklist else {
             return 1.0;
         };
@@ -118,7 +121,7 @@ impl Reacher<'_> {
             }
         }
         let mut plan = Plan { atoms: Vec::new() };
-        let need = self.need(goal, state, &decklist, &mut plan);
+        let need = self.need(goal, state, &decklist, &mut plan, only_prizes);
         if plan.atoms.len() > 32 {
             return 1.0;
         }
@@ -160,24 +163,38 @@ impl Reacher<'_> {
         let (mut met, mut all) = (0.0, 0.0);
         let mut taken = vec![0u32; classes.len()];
         let mut prized = vec![0u32; plan.atoms.len()];
-        splits(&classes, 0, prizes.count, 1.0, &mut taken, &mut |weight, taken| {
-            all += weight;
-            prized.iter_mut().for_each(|p| *p = 0);
-            for ((mask, _, _), &x) in classes.iter().zip(taken) {
-                for (i, p) in prized.iter_mut().enumerate() {
-                    if mask & 1 << i != 0 {
-                        *p += x;
+        splits(
+            &classes,
+            0,
+            prizes.count,
+            1.0,
+            &mut taken,
+            &mut |weight, taken| {
+                all += weight;
+                prized.iter_mut().for_each(|p| *p = 0);
+                for ((mask, _, _), &x) in classes.iter().zip(taken) {
+                    for (i, p) in prized.iter_mut().enumerate() {
+                        if mask & 1 << i != 0 {
+                            *p += x;
+                        }
                     }
                 }
-            }
-            if need.met(&prized) {
-                met += weight;
-            }
-        });
+                if need.met(&prized) {
+                    met += weight;
+                }
+            },
+        );
         if all == 0.0 { 1.0 } else { met / all }
     }
 
-    fn need<'g>(&'g self, goal: &'g Goal, state: &State, decklist: &Contents, plan: &mut Plan<'g>) -> Need {
+    fn need<'g>(
+        &'g self,
+        goal: &'g Goal,
+        state: &State,
+        decklist: &Contents,
+        plan: &mut Plan<'g>,
+        only_prizes: bool,
+    ) -> Need {
         #[allow(unreachable_patterns)]
         match goal {
             Goal::InHand { cards, at_least } => {
@@ -185,7 +202,7 @@ impl Reacher<'_> {
                 if self.count(cards, state, &me.hand) >= *at_least {
                     return Need::Yes;
                 }
-                if !self.can_bring(cards, state) {
+                if !only_prizes && !self.can_bring(cards, state) {
                     return Need::No;
                 }
                 let atom = Atom::Group(cards);
@@ -222,13 +239,13 @@ impl Reacher<'_> {
             Goal::And { parts } => Need::All(
                 parts
                     .iter()
-                    .map(|g| self.need(g, state, decklist, plan))
+                    .map(|g| self.need(g, state, decklist, plan, only_prizes))
                     .collect(),
             ),
             Goal::Or { parts } => Need::Any(
                 parts
                     .iter()
-                    .map(|g| self.need(g, state, decklist, plan))
+                    .map(|g| self.need(g, state, decklist, plan, only_prizes))
                     .collect(),
             ),
             Goal::CanAttack { pokemon, attack } => {

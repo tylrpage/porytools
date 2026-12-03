@@ -38,9 +38,35 @@ and `Search::best_picks`):
 **Not done:** the items below marked ☐. The most important is **capped chance groups**,
 which the first session skipped on a wrong argument (see "Pitfalls").
 
+## State (2026-12-03, second session)
+
+**Capped chance groups, slice 1: the `Prizes` chance** (`SpeedUps::capped_groups`,
+`solver/src/solver/groups.rs`, with its exactness argument). Owner calls (2026-12-03): Prizes
+first, then draws to the hand; a sure line with a later draw or coin, and a discard of
+untracked prints, split their group for now, and both get built later (items 1b and 1c below).
+- The key: per tracked print, the copies left in the deck, capped (the goal's prints at its
+  highest count, outs and the cards they need at 1). A group's chance is its members' sum;
+  the step is summed outcome by outcome in order, so a split search gives the same bits.
+- Ceiling 0 at the representative: only the ceiling's prize part (`only_prizes`): mid-effect
+  the card being played is in no zone the reach check reads, so the full ceiling said 0 at
+  every representative (found by the first test).
+- Sure 1: the representative's line (best command and picks down to the goal holding) with
+  no chance step or opponent's choice, picks from the deck only of tracked prints within the
+  group's counts, never empty, from choices whose least is 0.
+- Tests (`solver/src/solver/tests/capped_groups.rs`, `solver/tests/solver_capped_groups.rs`):
+  a small Fighting Gong board, the closed form and the plain search agree, 913 positions →
+  under 12; a board whose sure line needs Lunar Cycle's later draw splits its group (with the
+  rule loosened it gives 0.879 against the plain search's 0.754); capped groups alone in the
+  each-speed-up oracle; the split test's exact equality. Node 26 with Fighting Gong played:
+  117,719 outcomes in 25 groups (Riolu and 7 tracked outs, about 3 positions each), the odds
+  equal to the closed form; the line tree still values every outcome (ticket 25).
+- Found: outs miss what a Pokémon already in play needs (Lunatone benched: its Basic Fighting
+  Energy isn't "needed" unless a Lunatone is left in the deck), so such picks split groups.
+  Sound, fewer merges; worth fixing if node 44 needs it.
+
 ## What to build, in order
 
-1. ☐ **Capped chance groups** (the ticket's "counts the goal can't tell apart capped" and
+1. ◐ **Capped chance groups** (the ticket's "counts the goal can't tell apart capped" and
    "a draw after which the goal holds is one outcome worth 100%", made exact; owner and
    Claude, 2026-12-02). At a chance step of the player's cards (a draw, a `Prizes` chance):
    - Group the outcomes by the counts the goal and its outs can tell apart, capped (for "at
@@ -63,6 +89,12 @@ which the first session skipped on a wrong argument (see "Pitfalls").
      line and says which cards it read.
    - The exactness argument written in the code, as `inert.rs` has; on/off tests against the
      plain search on the oracles, the tiny decks' brute force and the real nodes.
+1a. ☐ **Draws to the hand** (slice 2): members differ in the hand too; key both sides (drawn,
+   left), and a line may play or discard only tracked or same-in-every-member cards.
+1b. ☐ **A later draw grouped the same way** (owner: build later): a sure line through a draw
+   whose own outcomes group alike, in place of splitting.
+1c. ☐ **Discards of untracked cards by count** (owner: build later): Ultra Ball's cost paid
+   with any untracked cards when every member has enough of them, with its own argument.
 2. ☐ **Measure node 44** after 1: positions, time, how many distinct Lillie's draws the turn
    reaches (each from a slightly different deck: which cards Ultra Ball discarded, whether
    Meowth ex was benched) and the positions each costs. Before Lillie's the hand can still

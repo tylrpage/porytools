@@ -781,7 +781,13 @@ listed.
   measure node 44, then deck
   counts capped by the searches left, plus "goal holds after the draw" as one outcome and
   search cards nothing can reach dropping their filter (`docs/solver.md`, "Thinning grouped
-  by count"). Short of ~10 s after that: bound pruning (29), never an inexact merge
+  by count"). Short of ~10 s after that: bound pruning (29), never an inexact merge.
+  Part (2026-12-03): capped chance groups for the `Prizes` chance (`SpeedUps::capped_groups`,
+  `groups.rs`): a small Fighting Gong board 913 positions → under 12, the same odds as the
+  plain search and the closed form; a sure line through a later draw splits its group; the wide real-node run (6 games, 812 comparisons, release, 32 min) the plain search's odds. Node 26
+  with Fighting Gong played: 117,719 outcomes in 25 groups, the closed form's odds (its line
+  tree still values every outcome: 25). Owner (2026-12-03): Prizes first, then draws to the
+  hand; a later draw grouped alike and discards of untracked cards by count built later
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
 - ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).

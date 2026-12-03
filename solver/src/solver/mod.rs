@@ -27,6 +27,7 @@ use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
 mod ceiling;
+mod groups;
 mod inert;
 mod key;
 mod line;
@@ -245,6 +246,10 @@ pub struct SpeedUps {
     /// Goal-aware chance steps (M6 23, `inert.rs`): fewer classes where neither the goal nor
     /// its outs can tell cards apart (a search filter no usable card carries any more).
     pub out_classes: bool,
+    /// Capped chance groups (M6 23, `groups.rs`): a chance step of the player's cards is
+    /// searched in one representative per group of outcomes the goal and its outs can't tell
+    /// apart, when its value is provably the whole group's.
+    pub capped_groups: bool,
 }
 
 impl SpeedUps {
@@ -259,6 +264,7 @@ impl SpeedUps {
         hints: false,
         ceiling: false,
         out_classes: false,
+        capped_groups: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
@@ -271,6 +277,7 @@ impl SpeedUps {
         hints: true,
         ceiling: true,
         out_classes: true,
+        capped_groups: true,
     };
 }
 
@@ -817,6 +824,11 @@ impl<'a> Search<'a> {
     /// The goal's ceiling at a position of the horizon's turn (`ceiling.rs`), with the
     /// engine's pool and weights for the prizes (`None` when the record can't be walked).
     fn ceiling(&self, s: &Session) -> Option<f64> {
+        self.ceiling_of(s, false)
+    }
+
+    /// As `ceiling`, `only_prizes` as `Reacher::ceiling`'s.
+    fn ceiling_of(&self, s: &Session, only_prizes: bool) -> Option<f64> {
         let state = s.state();
         let me = &state.players[self.player as usize];
         let Some(decklist) = &self.reacher.decklist else {
@@ -842,7 +854,8 @@ impl<'a> Search<'a> {
             // Cards may have gone into the deck: the engine's pool and weights, from the
             // knowledge walk (as the position's key has them).
             let node = state.history.last().map(|step| step.node);
-            let (own, weights) = game::knowledge::own_deck_with_weights(s.record(), node, self.player).ok()??;
+            let (own, weights) =
+                game::knowledge::own_deck_with_weights(s.record(), node, self.player).ok()??;
             let mut pool = own.known_in_deck.clone();
             for (print, n) in &own.not_seen_yet {
                 match pool.iter_mut().find(|(p, _)| p == print) {
@@ -877,7 +890,7 @@ impl<'a> Search<'a> {
                 weights: PrizeWeights::default(),
             }
         };
-        Some(self.reacher.ceiling(self.goal, state, &prizes))
+        Some(self.reacher.ceiling(self.goal, state, &prizes, only_prizes))
     }
 
     fn checked(&self, s: &Session) -> f64 {
@@ -966,6 +979,18 @@ impl<'a> Search<'a> {
                 if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
                     self.lookups.set(self.lookups.get() + 1);
                     return Ok(odds);
+                }
+                let groups = outcomes
+                    .samples
+                    .is_none()
+                    .then(|| self.groups(s, chance, &outcomes.list))
+                    .flatten();
+                if let Some(groups) = groups {
+                    let est = self.grouped(s, outcomes.list, groups)?;
+                    if let Some(key) = key {
+                        self.remember(key, est);
+                    }
+                    return Ok(est);
                 }
                 let mut sum = Sum::default();
                 let sampled = outcomes.samples.is_some();

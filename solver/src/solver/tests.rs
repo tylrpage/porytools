@@ -12,6 +12,7 @@ use crate::game::{Record, project};
 
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
+mod capped_groups;
 mod ceiling;
 mod goals;
 mod inert;
@@ -381,6 +382,10 @@ fn each_speed_up_alone_gives_the_plain_searchs_odds() {
             out_classes: true,
             ..none
         },
+        SpeedUps {
+            capped_groups: true,
+            ..none
+        },
     ];
     for (goal, _) in tiny_goals() {
         let plain = solved(record, record.main_line_end(), &goal, none);
@@ -609,7 +614,13 @@ fn run_away_draw_board() -> Session<'static> {
     .map(|(p, n)| (p.to_string(), *n))
     .collect();
     let hand = [
-        DUNSPARCE, DUNSPARCE, DUDUNSPARCE, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC,
+        DUNSPARCE,
+        DUNSPARCE,
+        DUDUNSPARCE,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
     ];
     let prizes = [DUNSPARCE, DUDUNSPARCE, RIOLU, POKE_PAD, PSYCHIC, PSYCHIC];
     let mut s = as_you_saw_it(&your_turn_1(deck, &hand, 1, &prizes, PSYCHIC), 0);

@@ -319,6 +319,14 @@ disagree with the line tree). The closed form becomes how a chance step is count
   group splits into its members. Node 26's Fighting Gong `Prizes` chance: 65,885 outcomes
   today, 2 groups (a Riolu left in the deck: 100%; all 3 prized: ceiling 0). Ticket 23 has
   the details and the first session's pitfalls.
+  Built for the player's `Prizes` chance (M6 23, `SpeedUps::capped_groups`,
+  `solver/src/solver/groups.rs`): the key is each tracked print's copies left in the deck,
+  capped (the goal's prints at its highest count, outs and what they need at 1); the ceiling
+  test uses only the ceiling's prize part, since mid-effect the card being played is in no
+  zone its reach check reads; a sure line is accepted with no chance step or opponent's choice
+  in it and its deck picks only of tracked prints within the group's counts; the step is
+  summed outcome by outcome, as without groups. Next: draws to the hand, then (owner,
+  2026-12-03) a later draw grouped the same way and discards of untracked cards by count.
 - **Thinning grouped by count** (owner grill, 2026-12-02): one class for every non-out
   whatever searches can take is not exact. Taking a goal card isn't always better than taking
   a non-out: with Ultra Ball, Fighting Gong and Lunar Cycle for "Riolu and Lillie's", Ultra
