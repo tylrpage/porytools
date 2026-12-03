@@ -305,9 +305,26 @@ disagree with the line tree). The closed form becomes how a chance step is count
   a Special Condition, and Stadiums (no Stadium effects in the engine yet), are inert for a
   hand goal while nothing takes cards back from the discard pile. Hints try the answers to a
   search that take the goal's cards first (a discard keeps them), and a card that can search
-  a goal card before a draw. Not exact in general, so not built: one class for every non-out
-  whatever searches can take (a search taking a non-out thins the deck before a later draw,
-  or gives a counted cost a card to discard).
+  a goal card before a draw.
+- **Thinning grouped by count** (owner grill, 2026-12-02): one class for every non-out
+  whatever searches can take is not exact. Taking a goal card isn't always better than taking
+  a non-out: with Ultra Ball, Fighting Gong and Lunar Cycle for "Riolu and Lillie's", Ultra
+  Ball on a Mega Lucario ex and Fighting Gong on Riolu thin two cards before the draw. No
+  setting turns thinning off: every thinning line stays, and non-outs are grouped by what
+  thinning reads, "how many can still leave the deck", each grouping with its written
+  argument (as `inert.rs`) and on/off tests:
+  1. **By zone**: a search reads only the deck, a discard cost only the hand, a recovery only
+     the discard pile. Once nothing can shuffle the hand back, an inert card's class in the
+     hand holds only the discard filters it passes, in the deck only the search filters, in
+     the discard pile only the recovery filters.
+  2. **Capped by the searches left**: each search takes one card, so the deck's non-outs
+     count as how many there are (what a draw sees) and, per search filter, how many it could
+     take, capped at the uses of that search still possible this turn. Bites hardest after
+     the turn's last draw, when search cards left in the deck can't be reached.
+  With them: a draw after which the goal holds, with nothing left in the effect, is one
+  outcome worth 100%; a search card that no live draw or search can bring to the hand stops
+  carrying a live filter. Build 1, measure node 44, then 2, and report; if they don't reach
+  about 10 s, next is bound pruning (ticket 29), never an inexact merge.
 - **Thinning** before a shuffle needs nothing special: its commands are the search's, by
   class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at
   node 26) is shown by M7, "Your play vs. best play".

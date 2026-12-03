@@ -772,9 +772,12 @@ listed.
   run (6 games, 812 comparisons). Node 44's Lillie's draw: 49,791 outcomes by class → 6,329,
   searched in 1.4M positions (didn't finish in 4M before); node 44 still past 4M in all.
   Node 26: its Lillie's-first draw comes before any deck search, by print (1.58M outcomes),
-  so it moved to exact deck knowledge as in 28 (owner, 2026-12-02). Open, for a grill: when
-  a search taking a non-out can't matter (one class for non-outs isn't exact in general:
-  thinning before a later draw, a card for a counted cost)
+  so it moved to exact deck knowledge as in 28 (owner, 2026-12-02). Node 44 still past 20M
+  positions (10 min, release). Grill (2026-12-02): non-outs as one class isn't exact
+  (thinning); thinning stays in, grouped by count: next, by zone, measure node 44, then deck
+  counts capped by the searches left, plus "goal holds after the draw" as one outcome and
+  search cards nothing can reach dropping their filter (`docs/solver.md`, "Thinning grouped
+  by count"). Short of ~10 s after that: bound pruning (29), never an inexact merge
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
 - ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).

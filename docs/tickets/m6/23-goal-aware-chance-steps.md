@@ -13,6 +13,11 @@ out classes instead of every set of prints (owner grill, 2026-12-02). Spec: `doc
   card files included once their effects can't touch the goal or its outs, so thinning is
   "how many", not "which".
 
+Refined by the owner grill (2026-12-02, `docs/solver.md`, "Thinning grouped by count"): the
+non-out class above isn't exact; non-outs are grouped by zone, then by deck counts capped by
+the searches left, with no setting to turn thinning off. Done so far: live filters, harmless
+Items and Stadiums, search hints (`ROADMAP.md`).
+
 Exact only: each merge gets its "why it's exact" argument in the code and must give the same
 odds as the plain search. Estimates stay the fallback.
 
