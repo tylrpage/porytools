@@ -204,11 +204,12 @@ fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
     // deck and 6 prizes among Riolu, 3 Makuhita, 2 Fighting, a blank Supporter and Lillie's
     // Determination: the ceiling there is 3/28 (both deck cards Makuhita). Lillie's
     // Determination first shuffles the hand back and draws 8. Drawing Fighting x5, the blank
-    // Supporter, Poké Pad and Makuhita, what's known of the deck drops the blank Supporter
-    // that went back ("it may have been the known one"), so the last card is Makuhita 2/7 of
-    // the time instead of 1/9, and the plain search rates the line 0.1446, above the
-    // ceiling. So before the first deck search the stop waits while a card can still put
-    // cards back into the deck (owner, 2026-12-02).
+    // Supporter, Poké Pad and Makuhita, the last card is Makuhita 1/9 of the time (a brute-
+    // force deal of every way the prizes could be, following each card: below, through the
+    // engine). M6 01's lower bound forgot which blank Supporter was drawn ("it may have been
+    // the known one") and said 2/7, so the plain search rated the line 0.1446, above the
+    // ceiling. Before the first deck search the stop still waits while a card can put cards
+    // back into the deck (owner, 2026-12-02) until ticket 31 weighs the ceiling the same way.
     let deck: Contents = [
         (RIOLU, 2),
         (MAKUHITA, 3),
@@ -238,6 +239,39 @@ fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
         LILLIES_DETERMINATION,
     ];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+
+    // The line, from your view: Lillie's Determination drawn for turn 4, then Poké Pad's
+    // search, which finds Makuhita when the deck's last card is one.
+    let mut line = as_you_saw_it(&s, 0);
+    next_turn(&mut line, LILLIES_DETERMINATION);
+    let lillie = crate::cards::testing::in_hand(&line, LILLIES_DETERMINATION)[0];
+    line.submit(Command::PlayCard { card: lillie }).unwrap();
+    let mut drawn = vec![BLANK_SUPPORTER, POKE_PAD, MAKUHITA];
+    drawn.extend([FIGHTING; 5]);
+    line.call(Outcome::Cards(prints(&drawn))).unwrap();
+    let pad = crate::cards::testing::in_hand(&line, POKE_PAD)[0];
+    line.submit(Command::PlayCard { card: pad }).unwrap();
+    let crate::engine::Pause::Chance(search) = line.pause() else {
+        panic!("{:?}", line.pause());
+    };
+    let unseen_makuhita = search
+        .pool
+        .iter()
+        .find(|(p, _)| p == MAKUHITA)
+        .map_or(0, |(_, n)| *n);
+    let in_deck: f64 = search
+        .outcomes()
+        .into_iter()
+        .filter(|(outcome, _)| {
+            let Outcome::Cards(prized) = outcome else {
+                return false;
+            };
+            (prized.iter().filter(|p| *p == MAKUHITA).count() as u32) < unseen_makuhita
+        })
+        .map(|(_, p)| p)
+        .sum();
+    assert!(near(in_deck, 1.0 / 9.0), "{in_deck}");
+
     let record = s.record();
     let node = record.main_line_end();
     let goal = in_hand(MAKUHITA, 2);

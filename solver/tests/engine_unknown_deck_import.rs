@@ -244,7 +244,7 @@ fn as_you_knew_it_before_the_first_search_the_draw_is_from_what_you_knew_though_
     let own = k.players[0].own_deck.as_ref().unwrap();
     assert!(!own.not_seen_yet.is_empty());
     let unknown = chance.unknown.as_ref().expect("a deck you didn't know");
-    assert_eq!(unknown.known, own.known_in_deck);
+    assert_eq!(unknown.prizes, own.split_prizes);
     // The pool is every card in your deck or prizes.
     let size: u32 = chance.pool.iter().map(|(_, n)| n).sum();
     let in_deck_or_prizes: u32 = own

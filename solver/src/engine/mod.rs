@@ -12,6 +12,8 @@
 mod checkup_knock_outs;
 mod effect;
 #[cfg(test)]
+mod exact_draws;
+#[cfg(test)]
 mod known_deck_order;
 mod rng;
 mod setup;
@@ -30,7 +32,7 @@ use crate::card_data::{Card, Cards};
 use crate::game::action::Zone;
 use crate::game::action::{Action, ActionKind, Change, ChangeKind, Coin, ConditionKind, Note};
 use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
-use crate::game::knowledge::{OwnDeck, after_deck_search};
+use crate::game::knowledge::{OwnDeck, PrizeWeights, after_deck_search, own_deck_with_weights};
 use crate::game::queries::has_seen_deck;
 use crate::game::record::{
     Contents, FORMAT, Node, PLACEHOLDER, PlayerInfo, Source, Start, StartDeck, StartPlayer, VERSION,
@@ -323,109 +325,178 @@ pub struct Chance {
     pub kind: ChanceKind,
     /// For cards: what the player's deck could give, `[print, count]`.
     pub pool: Contents,
-    /// For a draw from a deck whose contents the player doesn't know: what they knew of it.
-    /// `None`: the pool is the deck.
+    /// For a draw from a deck whose contents the player doesn't know, or the first search's
+    /// prizes when seen cards went back into it: how likely each split of the prizes is.
+    /// `None`: the pool is the deck, or (for the prizes) every set of the pool equally likely.
     pub unknown: Option<UnknownDeck>,
 }
 
 /// A deck whose contents the player doesn't know (`docs/engine.md`, "Draws from an unknown
-/// deck"): `known` (part of the chance's pool) is certainly in it, and the rest of the pool
-/// fills its other places, each copy equally likely.
+/// deck"): the chance's pool is the deck and the unknown prizes together, and each split of
+/// the prizes (how many of each print) weighs as `weights` says.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnknownDeck {
-    /// Known in your deck.
-    pub known: Contents,
-    /// The cards in the deck's pool.
-    pub deck: u32,
+    /// How many of the pool are prizes; the rest is the deck.
+    pub prizes: u32,
+    pub weights: PrizeWeights,
 }
 
-/// A draw's pool split into the cards certainly in the deck and the ones that may be, with
-/// the deck's size: the next card is each known copy 1/deck of the time, and each maybe
-/// copy (deck − known)/maybe of that.
-#[derive(Clone)]
-struct Split {
-    known: Contents,
-    maybe: Contents,
-    deck: u32,
+/// The pool with each print's prize weights (`PrizeWeights`), for a chance over a deck whose
+/// contents the player doesn't know. A split of the prizes weighs the product of its prints'
+/// weights; given a split, the deck is the rest of the pool, each order equally likely.
+struct Weighed {
+    pool: Contents,
+    prizes: u32,
+    /// Per pool entry: the weight of k of that print prized, for k up to `prizes`.
+    weights: Vec<Vec<f64>>,
+    /// Every split's weight summed.
+    all: f64,
 }
 
-impl Split {
-    fn of(chance: &Chance) -> Split {
-        match &chance.unknown {
-            None => Split {
-                known: chance.pool.clone(),
-                maybe: Vec::new(),
-                deck: total(&chance.pool),
-            },
-            Some(unknown) => Split {
-                known: unknown.known.clone(),
-                maybe: minus(&chance.pool, &unknown.known),
-                deck: unknown.deck,
-            },
-        }
-    }
-
-    /// The deck's places the maybe cards fill.
-    fn open(&self) -> u32 {
-        self.deck - total(&self.known)
-    }
-
-    /// The chance of drawing `prints` in this order.
-    fn probability(&self, prints: &[Print]) -> f64 {
-        let Some((first, rest)) = prints.split_first() else {
-            return 1.0;
+impl Weighed {
+    /// `None` for a pool that is the deck, or with even weights: then the deck is the pool
+    /// less a random set of prizes, so a draw from it is a draw from the pool.
+    fn of(chance: &Chance) -> Option<Weighed> {
+        let unknown = chance.unknown.as_ref().filter(|u| !u.weights.0.is_empty())?;
+        let weights = chance
+            .pool
+            .iter()
+            .map(|(print, n)| {
+                let listed = unknown.weights.0.iter().find(|(p, _)| p == print);
+                (0..=unknown.prizes)
+                    .map(|k| match listed {
+                        Some((_, w)) if k <= *n => w.get(k as usize).copied().unwrap_or(0.0),
+                        Some(_) => 0.0,
+                        None => choose(*n, k),
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut weighed = Weighed {
+            pool: chance.pool.clone(),
+            prizes: unknown.prizes,
+            weights,
+            all: 0.0,
         };
-        if self.deck == 0 {
+        weighed.all = weighed.weight(&vec![0; chance.pool.len()]);
+        Some(weighed)
+    }
+
+    fn deck(&self) -> u32 {
+        total(&self.pool).saturating_sub(self.prizes)
+    }
+
+    /// The splits' weights summed, each times the ways to draw `drawn[i]` cards of each pool
+    /// entry, in a given order, from the deck the split leaves: a product of polynomials in
+    /// the prizes, cut at `prizes`.
+    fn weight(&self, drawn: &[u32]) -> f64 {
+        let top = self.prizes as usize;
+        let mut sum = vec![0.0; top + 1];
+        sum[0] = 1.0;
+        for (i, (_, n)) in self.pool.iter().enumerate() {
+            let mut next = vec![0.0; top + 1];
+            for (k, w) in self.weights[i].iter().enumerate().filter(|(_, w)| **w > 0.0) {
+                let ways = falling(n.saturating_sub(k as u32), drawn[i]);
+                if ways == 0.0 {
+                    continue;
+                }
+                for (j, s) in sum.iter().enumerate().take(top + 1 - k) {
+                    next[j + k] += s * w * ways;
+                }
+            }
+            sum = next;
+        }
+        sum[top]
+    }
+
+    /// How many of each pool entry `prints` holds; `None` when the pool hasn't them.
+    fn counts(&self, prints: &[Print]) -> Option<Vec<u32>> {
+        let mut counts = vec![0; self.pool.len()];
+        for print in prints {
+            let i = self.pool.iter().position(|(p, _)| p == print)?;
+            counts[i] += 1;
+        }
+        Some(counts)
+    }
+
+    /// The chance of drawing cards with these counts, in a given order.
+    fn ordered(&self, counts: &[u32]) -> f64 {
+        let n: u32 = counts.iter().sum();
+        let deck_ways = falling(self.deck(), n);
+        if self.all == 0.0 || deck_ways == 0.0 {
             return 0.0;
         }
-        let deck = self.deck as f64;
-        let mut p = 0.0;
-        if let Some(known) = take(&self.known, first) {
-            let n = count_of(&self.known, first) as f64;
-            let next = Split {
-                known,
-                deck: self.deck - 1,
-                ..self.clone()
-            };
-            p += n / deck * next.probability(rest);
-        }
-        let open = self.open();
-        if let Some(maybe) = take(&self.maybe, first).filter(|_| open > 0) {
-            let n = count_of(&self.maybe, first) as f64;
-            let share = open as f64 / total(&self.maybe) as f64;
-            let next = Split {
-                maybe,
-                deck: self.deck - 1,
-                ..self.clone()
-            };
-            p += n * share / deck * next.probability(rest);
-        }
-        p
+        self.weight(counts) / self.all / deck_ways
     }
+
+    /// The chance of a split of the prizes, as counts per pool entry.
+    fn split(&self, counts: &[u32]) -> f64 {
+        if counts.iter().sum::<u32>() != self.prizes {
+            return 0.0;
+        }
+        let w: f64 = counts
+            .iter()
+            .enumerate()
+            .map(|(i, &k)| self.weights[i].get(k as usize).copied().unwrap_or(0.0))
+            .product();
+        if self.all == 0.0 { 0.0 } else { w / self.all }
+    }
+}
+
+impl Chance {
+    /// For drawing the prizes of a deck the player doesn't know by rejection: per pool entry,
+    /// how many of its copies may be prizes (the most its weights allow, all with even
+    /// weights). Prizes picked evenly from those copies are a proposal that
+    /// `prize_acceptance` accepts or not.
+    pub fn prize_room(&self) -> Vec<u32> {
+        match Weighed::of(self) {
+            None => self.pool.iter().map(|(_, n)| *n).collect(),
+            Some(weighed) => weighed
+                .weights
+                .iter()
+                .zip(&self.pool)
+                .map(|(w, (_, n))| (w.iter().rposition(|w| *w > 0.0).unwrap_or(0) as u32).min(*n))
+                .collect(),
+        }
+    }
+
+    /// The chance to accept a proposed split of the prizes (counts per pool entry, picked
+    /// evenly from `prize_room`'s copies), so that the accepted splits come as often as their
+    /// weight says: the weight over the proposal's, over the most that ratio can be. 1 with
+    /// even weights.
+    pub fn prize_acceptance(&self, counts: &[u32]) -> f64 {
+        let Some(weighed) = Weighed::of(self) else {
+            return 1.0;
+        };
+        let room = self.prize_room();
+        let mut ratio = 1.0;
+        for (i, w) in weighed.weights.iter().enumerate() {
+            let over = |k: usize| w.get(k).copied().unwrap_or(0.0) / choose(room[i], k as u32);
+            let most = (0..=room[i] as usize).map(over).fold(0.0, f64::max);
+            if most > 0.0 {
+                ratio *= over(counts[i] as usize) / most;
+            }
+        }
+        ratio
+    }
+}
+
+/// n (n − 1) … (n − k + 1): the ways to draw k of n in order.
+fn falling(n: u32, k: u32) -> f64 {
+    if k > n {
+        return 0.0;
+    }
+    (0..k).fold(1.0, |acc, i| acc * (n - i) as f64)
+}
+
+/// The ways to order a set with these counts.
+fn orders_of(counts: &[u32]) -> f64 {
+    let n: u32 = counts.iter().sum();
+    counts.iter().fold(falling(n, n), |acc, &k| acc / falling(k, k))
 }
 
 fn total(pool: &Contents) -> u32 {
     pool.iter().map(|(_, n)| n).sum()
-}
-
-fn count_of(pool: &Contents, print: &str) -> u32 {
-    pool.iter().filter(|(p, _)| p == print).map(|(_, n)| n).sum()
-}
-
-/// The pool less one copy of `print`, or `None` when it has none.
-fn take(pool: &Contents, print: &str) -> Option<Contents> {
-    let mut left = pool.clone();
-    let entry = left.iter_mut().find(|(p, n)| p == print && *n > 0)?;
-    entry.1 -= 1;
-    Some(left)
-}
-
-/// `pool` less `less`, copy by copy.
-fn minus(pool: &Contents, less: &Contents) -> Contents {
-    pool.iter()
-        .map(|(p, n)| (p.clone(), n.saturating_sub(count_of(less, p))))
-        .filter(|(_, n)| *n > 0)
-        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -446,35 +517,58 @@ pub enum ChanceKind {
     },
 }
 
+/// A number in [0, 1) from the generator.
+fn unit(rng: &mut Rng) -> f64 {
+    (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64
+}
+
 impl Chance {
     /// An outcome at random, each as likely as its chance (`rng` decides). `Session::roll`
     /// draws with the session's own.
     pub fn draw(&self, rng: &mut Rng) -> Outcome {
+        if let (ChanceKind::Cards { count, .. }, Some(weighed)) = (&self.kind, Weighed::of(self)) {
+            // One card at a time, each print as likely as the cards so far with it next.
+            let mut counts = vec![0; self.pool.len()];
+            let mut drawn = Vec::new();
+            for _ in 0..*count {
+                let now = weighed.ordered(&counts);
+                let mut left = unit(rng) * now;
+                let mut pick = None;
+                for i in 0..self.pool.len() {
+                    counts[i] += 1;
+                    let p = weighed.ordered(&counts);
+                    counts[i] -= 1;
+                    if p > 0.0 {
+                        pick = Some(i);
+                        left -= p;
+                        if left < 0.0 {
+                            break;
+                        }
+                    }
+                }
+                let i = pick.expect("a card to draw");
+                counts[i] += 1;
+                drawn.push(self.pool[i].0.clone());
+            }
+            return Outcome::Cards(drawn);
+        }
+        if matches!(self.kind, ChanceKind::Prizes { .. }) && self.unknown.is_some() {
+            let mut left = unit(rng);
+            let outcomes = self.outcomes();
+            let last = outcomes.len() - 1;
+            for (i, (outcome, p)) in outcomes.into_iter().enumerate() {
+                left -= p;
+                if left < 0.0 || i == last {
+                    return outcome;
+                }
+            }
+        }
         match &self.kind {
             ChanceKind::CoinFlip => Outcome::Coin(if rng.below(2) == 0 {
                 Coin::Heads
             } else {
                 Coin::Tails
             }),
-            ChanceKind::Cards { count, .. } if self.unknown.is_some() => {
-                // One card at a time: a known copy, or one of the maybe cards.
-                let mut split = Split::of(self);
-                let mut drawn = Vec::new();
-                for _ in 0..*count {
-                    let known = total(&split.known);
-                    let (from, i) = if rng.below(split.deck as usize) < known as usize {
-                        (&mut split.known, rng.below(known as usize))
-                    } else {
-                        let maybe = total(&split.maybe);
-                        (&mut split.maybe, rng.below(maybe as usize))
-                    };
-                    let print = nth(from, i);
-                    *from = take(from, &print).expect("the nth copy is there");
-                    split.deck -= 1;
-                    drawn.push(print);
-                }
-                Outcome::Cards(drawn)
-            }
             ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => {
                 let mut deck: Vec<&Print> = self
                     .pool
@@ -498,19 +592,43 @@ impl Chance {
             (ChanceKind::CoinFlip, Outcome::Coin(_)) => 0.5,
             // The cards in order, one after another.
             (ChanceKind::Cards { count, .. }, Outcome::Cards(prints)) if prints.len() as u32 == *count => {
-                Split::of(self).probability(prints)
+                match Weighed::of(self) {
+                    Some(weighed) => weighed.counts(prints).map_or(0.0, |c| weighed.ordered(&c)),
+                    None if within(prints, &self.pool) => {
+                        let counts: Vec<u32> = self
+                            .pool
+                            .iter()
+                            .map(|(p, _)| prints.iter().filter(|q| *q == p).count() as u32)
+                            .collect();
+                        let ways: f64 = self
+                            .pool
+                            .iter()
+                            .zip(&counts)
+                            .map(|((_, n), k)| falling(*n, *k))
+                            .product();
+                        ways / falling(total(&self.pool), *count)
+                    }
+                    None => 0.0,
+                }
             }
-            // A set of cards, in any order: the ways to choose each print's copies over the
-            // ways to choose `count` of the pool.
             (ChanceKind::Prizes { count, .. }, Outcome::Cards(prints))
                 if prints.len() as u32 == *count && within(prints, &self.pool) =>
             {
-                let ways: f64 = self
-                    .pool
-                    .iter()
-                    .map(|(print, n)| choose(*n, prints.iter().filter(|p| *p == print).count() as u32))
-                    .product();
-                ways / choose(total(&self.pool), *count)
+                match Weighed::of(self) {
+                    Some(weighed) => weighed.counts(prints).map_or(0.0, |c| weighed.split(&c)),
+                    // A set of cards, in any order: the ways to choose each print's copies over
+                    // the ways to choose `count` of the pool.
+                    None => {
+                        let ways: f64 = self
+                            .pool
+                            .iter()
+                            .map(|(print, n)| {
+                                choose(*n, prints.iter().filter(|p| *p == print).count() as u32)
+                            })
+                            .product();
+                        ways / choose(total(&self.pool), *count)
+                    }
+                }
             }
             _ => 0.0,
         }
@@ -527,61 +645,48 @@ impl Chance {
                 (Outcome::Coin(Coin::Tails), 0.5),
             ],
             ChanceKind::Cards { count, .. } => {
-                let split = Split::of(self);
+                let weighed = Weighed::of(self);
                 sets(&self.pool, count)
                     .into_iter()
                     .map(|set| {
-                        let p = split.set_probability(&set);
-                        (Outcome::Cards(expand(&set)), p)
+                        let prints = expand(&set);
+                        let counts: Vec<u32> = self
+                            .pool
+                            .iter()
+                            .map(|(p, _)| set.iter().find(|(q, _)| q == p).map_or(0, |(_, k)| *k))
+                            .collect();
+                        let ordered = match &weighed {
+                            Some(weighed) => weighed.ordered(&counts),
+                            None => self.probability(&Outcome::Cards(prints.clone())),
+                        };
+                        (Outcome::Cards(prints), orders_of(&counts) * ordered)
                     })
                     .filter(|(_, p)| *p > 0.0)
                     .collect()
             }
-            ChanceKind::Prizes { count, .. } => sets(&self.pool, count)
-                .into_iter()
-                .map(|set| {
-                    let outcome = Outcome::Cards(expand(&set));
-                    let p = self.probability(&outcome);
-                    (outcome, p)
-                })
-                .filter(|(_, p)| *p > 0.0)
-                .collect(),
-        }
-    }
-}
-
-impl Split {
-    /// The chance of drawing exactly this set of prints, in any order. The deck is the known
-    /// copies plus `open` copies taken at random from the maybe ones, so `j` known copies
-    /// drawn and the rest from the maybe ones: summed over each print's split between the two.
-    fn set_probability(&self, set: &Contents) -> f64 {
-        let count = total(set) as usize;
-        // ways[j]: the ways to draw the set with j copies from the known ones.
-        let mut ways = vec![0.0; count + 1];
-        ways[0] = 1.0;
-        for (print, k) in set {
-            let (known, maybe) = (count_of(&self.known, print), count_of(&self.maybe, print));
-            let mut next = vec![0.0; count + 1];
-            for (j, w) in ways.iter().enumerate().filter(|(_, w)| **w > 0.0) {
-                for a in 0..=*k {
-                    let both = choose(known, a) * choose(maybe, k - a);
-                    if both > 0.0 {
-                        next[j + a as usize] += w * both;
-                    }
-                }
+            ChanceKind::Prizes { count, .. } => {
+                let weighed = Weighed::of(self);
+                sets(&self.pool, count)
+                    .into_iter()
+                    .map(|set| {
+                        let outcome = Outcome::Cards(expand(&set));
+                        let p = match &weighed {
+                            Some(weighed) => {
+                                let counts: Vec<u32> = self
+                                    .pool
+                                    .iter()
+                                    .map(|(p, _)| set.iter().find(|(q, _)| q == p).map_or(0, |(_, k)| *k))
+                                    .collect();
+                                weighed.split(&counts)
+                            }
+                            None => self.probability(&outcome),
+                        };
+                        (outcome, p)
+                    })
+                    .filter(|(_, p)| *p > 0.0)
+                    .collect()
             }
-            ways = next;
         }
-        let maybe = total(&self.maybe);
-        let all = choose(self.deck, count as u32);
-        ways.iter()
-            .enumerate()
-            .filter(|(_, w)| **w > 0.0)
-            .map(|(j, w)| {
-                let rest = (count - j) as u32;
-                w * choose(self.open(), rest) / (all * choose(maybe, rest))
-            })
-            .sum()
     }
 }
 
@@ -1159,9 +1264,10 @@ impl<'c> Session<'c> {
         id
     }
 
-    /// What the player knew of their own deck now, the action being built included: `None`
-    /// unless the record is from their view and knows their decklist.
-    fn own_deck_now(&self, player: Player) -> Result<Option<OwnDeck>, EngineError> {
+    /// What the player knew of their own deck now, the action being built included, with
+    /// their prizes' weights: `None` unless the record is from their view and knows their
+    /// decklist.
+    fn own_deck_now(&self, player: Player) -> Result<Option<(OwnDeck, PrizeWeights)>, EngineError> {
         if self.record.viewpoint != Viewer::Player(player) {
             return Ok(None);
         }
@@ -1171,7 +1277,12 @@ impl<'c> Session<'c> {
                 .deck
                 .contents
                 .as_ref()
-                .map(|decklist| after_deck_search(decklist, &self.state, &self.state, player)));
+                .map(|decklist| {
+                    (
+                        after_deck_search(decklist, &self.state, &self.state, player),
+                        PrizeWeights::default(),
+                    )
+                }));
         }
         let mut record = self.record.clone();
         let node = match &self.building {
@@ -1187,8 +1298,7 @@ impl<'c> Session<'c> {
             }
             None => self.at,
         };
-        let mut knowledge = game::knowledge(&record, node, player).map_err(record_error)?;
-        Ok(knowledge.players[player as usize].own_deck.take())
+        own_deck_with_weights(&record, node, player).map_err(record_error)
     }
 
     /// The chance of `count` cards from the pool of the player's deck when the session
@@ -1196,10 +1306,9 @@ impl<'c> Session<'c> {
     /// only the cards drawn, from what they knew (`docs/engine.md`, "Draws from an unknown
     /// deck"). `None` for a deck whose decklist the session doesn't know.
     fn unknown_draw(&self, player: Player, count: u32) -> Result<Option<Chance>, EngineError> {
-        let Some(own) = self.own_deck_now(player)? else {
+        let Some((own, weights)) = self.own_deck_now(player)? else {
             return Ok(None);
         };
-        let deck = self.state.players[player as usize].deck.count;
         let kind = ChanceKind::Cards { player, count };
         // With nothing Not seen yet, the cards known in the deck pool are the pool, each copy
         // equally likely. From the first search that includes the prizes the record doesn't
@@ -1223,8 +1332,8 @@ impl<'c> Session<'c> {
                 kind,
                 pool,
                 unknown: Some(UnknownDeck {
-                    known: own.known_in_deck,
-                    deck,
+                    prizes: own.split_prizes,
+                    weights,
                 }),
             }
         };
@@ -1300,17 +1409,6 @@ enum Input {
 
 fn record_error(e: game::RecordError) -> EngineError {
     EngineError::Record(e.to_string())
-}
-
-/// The print of the pool's `i`th copy, in pool order.
-fn nth(pool: &Contents, mut i: usize) -> Print {
-    for (print, n) in pool {
-        if i < *n as usize {
-            return print.clone();
-        }
-        i -= *n as usize;
-    }
-    unreachable!("i is below the pool's size")
 }
 
 /// Whether the prints can all come from the pool (as a multiset).

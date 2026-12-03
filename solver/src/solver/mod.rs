@@ -1089,7 +1089,7 @@ impl<'a> Search<'a> {
             return outcome;
         };
         let place = |print: &Print| chance.pool.iter().position(|(p, _)| p == print);
-        let whole_pool = !matches!(chance.kind, ChanceKind::Cards { .. }) || chance.unknown.is_none();
+        let whole_pool = chance.unknown.is_none();
         match self.class_mode(s, chance).filter(|_| whole_pool) {
             None => prints.sort_by_key(|print| place(print)),
             Some(mode) => {
@@ -1217,7 +1217,7 @@ impl<'a> Search<'a> {
         // A pool that is the deck: each set of classes straight from the class counts.
         let whole_pool = match chance.kind {
             ChanceKind::Cards { count, .. } => chance.unknown.is_none().then_some(count),
-            ChanceKind::Prizes { count, .. } => Some(count),
+            ChanceKind::Prizes { count, .. } => chance.unknown.is_none().then_some(count),
             ChanceKind::CoinFlip => None,
         };
         if let Some(count) = whole_pool {
@@ -1732,44 +1732,66 @@ fn draw_in_order(chance: &Chance, step: u64, j: u32, tries: u32) -> Outcome {
     match &chance.kind {
         ChanceKind::CoinFlip => chance.draw(&mut Rng::new(seed)),
         ChanceKind::Prizes { count, .. } => {
-            let cards = chance
+            let counts = prized_in_order(chance, *count, &number);
+            let prized = chance
                 .pool
                 .iter()
-                .flat_map(|(print, n)| (0..*n).map(move |k| (number("m", print, k), print.clone())))
+                .zip(counts)
+                .flat_map(|((print, _), k)| std::iter::repeat_n(print.clone(), k as usize))
                 .collect();
-            Outcome::Cards(lowest(cards, *count))
+            Outcome::Cards(prized)
         }
         ChanceKind::Cards { count, .. } => {
+            // The deck: the pool less the prizes. Of each print, the copies that can't be
+            // prizes come first, then the ones that may be, numbered as `prized_in_order` does.
+            let (prized, room) = match &chance.unknown {
+                None => (vec![0; chance.pool.len()], vec![0; chance.pool.len()]),
+                Some(unknown) => (
+                    prized_in_order(chance, unknown.prizes, &number),
+                    chance.prize_room(),
+                ),
+            };
             let mut deck: Vec<(u64, Print)> = Vec::new();
-            let mut maybe: Vec<(u64, Print, u32)> = Vec::new();
-            for (print, n) in &chance.pool {
-                let known = match &chance.unknown {
-                    None => *n,
-                    Some(unknown) => unknown
-                        .known
-                        .iter()
-                        .find(|(p, _)| p == print)
-                        .map_or(0, |(_, k)| (*k).min(*n)),
-                };
-                for k in 0..*n {
-                    if k < known {
-                        deck.push((number("o", print, k), print.clone()));
-                    } else {
-                        maybe.push((number("m", print, k - known), print.clone(), k));
-                    }
-                }
-            }
-            if let Some(unknown) = &chance.unknown {
-                let room = (unknown.deck as usize).saturating_sub(deck.len());
+            for (i, (print, n)) in chance.pool.iter().enumerate() {
+                let known = n - room[i];
+                deck.extend((0..known).map(|k| (number("o", print, k), print.clone())));
+                let mut maybe: Vec<(u64, u32)> = (0..room[i]).map(|k| (number("m", print, k), k)).collect();
                 maybe.sort_unstable();
-                let skip = maybe.len().saturating_sub(room);
-                for (_, print, k) in maybe.into_iter().skip(skip) {
-                    deck.push((number("o", &print, k), print));
+                for (_, k) in maybe.into_iter().skip(prized[i] as usize) {
+                    deck.push((number("o", print, known + k), print.clone()));
                 }
             }
             Outcome::Cards(lowest(deck, *count))
         }
     }
+}
+
+/// The prizes for `draw_in_order`, as how many of each pool entry: of the copies that may be
+/// prizes (`Chance::prize_room`), those with the lowest numbers; with uneven weights, tried
+/// again with new numbers until `Chance::prize_acceptance` takes them.
+fn prized_in_order(chance: &Chance, count: u32, number: &dyn Fn(&str, &str, u32) -> u64) -> Vec<u32> {
+    let room = chance.prize_room();
+    let mut counts = vec![0; chance.pool.len()];
+    for t in 0..1000 {
+        let m = if t == 0 { "m".to_string() } else { format!("m{t}") };
+        let mut cards: Vec<(u64, usize)> = chance
+            .pool
+            .iter()
+            .enumerate()
+            .flat_map(|(i, (print, _))| (0..room[i]).map(move |k| (i, print, k)))
+            .map(|(i, print, k)| (number(&m, print, k), i))
+            .collect();
+        cards.sort_unstable();
+        counts = vec![0; chance.pool.len()];
+        for (_, i) in cards.into_iter().take(count as usize) {
+            counts[i] += 1;
+        }
+        let u = (number(&format!("a{t}"), "", 0) >> 11) as f64 / (1u64 << 53) as f64;
+        if u < chance.prize_acceptance(&counts) {
+            break;
+        }
+    }
+    counts
 }
 
 /// A seed from the inputs, so a rerun on the same inputs is the same run.

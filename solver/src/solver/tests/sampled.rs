@@ -288,3 +288,68 @@ fn an_estimates_tree_marks_its_sampled_steps_and_its_lines_pass_check() {
         assert!(met >= 1, "{:?}: {met} sampled steps", case.goal);
     }
 }
+
+#[test]
+fn sampled_draws_from_a_deck_with_uneven_prize_weights_come_as_often_as_their_chance() {
+    // Lillie's Determination shuffles 3 Riolu and 3 Fighting back and draws 8 with 2 Riolu
+    // and 4 Fighting among them, so both prints' prize weights are uneven; then the next draw
+    // for turn, sampled the way an estimate does, against its exact chances.
+    let deck: Contents = [
+        (MAKUHITA, 3),
+        (RIOLU, 4),
+        (FIGHTING, 7),
+        (LILLIES_DETERMINATION, 2),
+        (HARIYAMA, 3),
+    ]
+    .iter()
+    .map(|(p, n)| (p.to_string(), *n))
+    .collect();
+    let hand = [
+        MAKUHITA,
+        LILLIES_DETERMINATION,
+        RIOLU,
+        RIOLU,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
+    let prizes = [
+        MAKUHITA,
+        FIGHTING,
+        FIGHTING,
+        LILLIES_DETERMINATION,
+        HARIYAMA,
+        HARIYAMA,
+    ];
+    let s = your_turn_1_going_second(deck, &hand, 0, &prizes, RIOLU);
+    let mut s = crate::cards::testing::as_you_saw_it(&s, 0);
+    let lillie = crate::cards::testing::in_hand(&s, LILLIES_DETERMINATION)[0];
+    s.submit(crate::engine::Command::PlayCard { card: lillie })
+        .unwrap();
+    let drawn = [
+        HARIYAMA, RIOLU, RIOLU, FIGHTING, FIGHTING, FIGHTING, MAKUHITA, FIGHTING,
+    ];
+    s.call(crate::engine::Outcome::Cards(prints(&drawn))).unwrap();
+    s.submit(crate::engine::Command::EndTurn).unwrap();
+    let Pause::Chance(chance) = s.pause().clone() else {
+        panic!("{:?}", s.pause());
+    };
+    assert!(chance.unknown.as_ref().is_some_and(|u| !u.weights.0.is_empty()));
+
+    let samples = 40_000;
+    let mut seen: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    for j in 0..samples {
+        let crate::engine::Outcome::Cards(cards) = crate::solver::draw_in_order(&chance, 7, j, 0) else {
+            panic!("cards");
+        };
+        *seen.entry(cards[0].clone()).or_default() += 1;
+    }
+    for (outcome, p) in chance.outcomes() {
+        let crate::engine::Outcome::Cards(cards) = outcome else {
+            panic!("cards");
+        };
+        let share = seen.get(&cards[0]).copied().unwrap_or(0) as f64 / samples as f64;
+        // About 4 standard errors at 40,000 samples.
+        assert!((share - p).abs() < 0.01, "{cards:?}: sampled {share}, exact {p}");
+    }
+}

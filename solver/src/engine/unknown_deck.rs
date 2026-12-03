@@ -6,7 +6,7 @@
 //! `check`.
 
 use crate::cards::testing::*;
-use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Pick, Reason, Session, UnknownDeck};
+use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Pick, Reason, Session};
 use crate::game::Print;
 use crate::game::action::{ChangeKind, Coin};
 use crate::game::record::Contents;
@@ -150,15 +150,10 @@ fn lillies_draw_after_shuffling_your_hand_back_knows_those_cards_are_in_the_deck
     let s = lillies_draw();
     let chance = chance(&s);
     assert_eq!(chance.kind, ChanceKind::Cards { player: 0, count: 8 });
-    // 60 − 7 − 6 prizes − 1 drawn + 6 back = 52 in the deck; the 6 shuffled back are Known in
-    // your deck; the rest of the pool is Not seen yet.
-    assert_eq!(
-        chance.unknown,
-        Some(UnknownDeck {
-            known: vec![(RIOLU.into(), 3), (FIGHTING.into(), 3)],
-            deck: 52,
-        })
-    );
+    // 60 − 7 − 6 prizes − 1 drawn + 6 back = 52 in the deck, with 6 unknown prizes; the 6
+    // shuffled back are Known in your deck; the rest of the pool is Not seen yet.
+    let unknown = chance.unknown.as_ref().expect("a deck you don't know");
+    assert_eq!(unknown.prizes, 6);
     let pool: u32 = chance.pool.iter().map(|(_, n)| n).sum();
     // Known 6, plus Not seen yet: 3 Makuhita, 1 Riolu, 45 Fighting, 3 Lillie's.
     assert_eq!(pool, 6 + 52);
@@ -171,16 +166,18 @@ fn after_lillies_a_shuffled_back_card_is_likelier_to_be_drawn_than_a_not_seen_ye
     assert_checks(&s);
     s.submit(Command::EndTurn).unwrap();
 
-    // Your next draw: 44 in the deck. The 3 Riolu shuffled back are still Known in your deck
-    // (only Fighting was drawn); the 3 Fighting may have been drawn, so no longer known. Not
-    // seen yet: 3 Makuhita, 1 Riolu, 40 Fighting, 3 Lillie's = 47, filling 44 − 3 = 41
-    // places. Each known copy is 1/44; each Not seen yet copy (41/47)/44.
+    // Your next draw: 44 in the deck. Worked by hand, over how many of each print are prized
+    // (r Riolu, f Fighting, m Makuhita, l Lillie's): before Lillie's the 6 prizes were any 6
+    // of the 52 unseen (3 Makuhita, 1 Riolu, 45 Fighting, 3 Lillie's), weighing C(1, r) C(45,
+    // f) C(3, m) C(3, l); the deck then held 48 − f Fighting, so 8 Fighting drawn weighs each
+    // split by (48 − f)(47 − f)…(41 − f). The next card is Riolu (4 − r)/44 of the time,
+    // summed over the splits by weight. Not the lower bound (3 × 47 + 41)/(47 × 44): the 3
+    // Fighting shuffled back are likelier still in the deck than "maybe drawn" says.
     assert_eq!(chance(&s).kind, ChanceKind::Cards { player: 0, count: 1 });
-    let over = 47.0 * 44.0;
-    assert!(close(p(&[RIOLU], &s), (3.0 * 47.0 + 41.0) / over));
-    assert!(close(p(&[MAKUHITA], &s), 3.0 * 41.0 / over));
-    assert!(close(p(&[LILLIES_DETERMINATION], &s), 3.0 * 41.0 / over));
-    assert!(close(p(&[FIGHTING], &s), 40.0 * 41.0 / over));
+    assert!(close(p(&[RIOLU], &s), 52835414.0 / 601440301.0));
+    assert!(close(p(&[MAKUHITA], &s), 141937449.0 / 2405761204.0));
+    assert!(close(p(&[LILLIES_DETERMINATION], &s), 141937449.0 / 2405761204.0));
+    assert!(close(p(&[FIGHTING], &s), 136467475.0 / 171840086.0));
 
     s.call(Outcome::Cards(prints(&[RIOLU]))).unwrap();
     assert_eq!(in_hand(&s, RIOLU).len(), 1);

@@ -828,8 +828,15 @@ listed.
   ceiling uses the same weights and its guard before the first search goes; a search for a
   goal card tried before a draw (the hint ticket 28 left open). Redeemable Ticket (moves
   prizes unseen) out of scope, its own ticket when supported. No glossary terms
-- ☐ [30 Exact draws after seen cards go back into the deck](docs/tickets/m6/30-exact-draws-after-seen-cards-go-back.md)
-  · blocked by none
+- ☑ [30 Exact draws after seen cards go back into the deck](docs/tickets/m6/30-exact-draws-after-seen-cards-go-back.md)
+  · blocked by none. `game::knowledge::PrizeWeights` from the knowledge walk (per print seen
+  going back in: n choose k when it went in, times n − k per draw of it, times k and shifted
+  per prize of it taken and seen); `UnknownDeck { prizes, weights }`, the pool the deck and
+  prizes together, odds a product over prints; the first search's `Prizes` chance weighted
+  once a print is listed; position keys hold the weights. Checked against a brute-force deal
+  (`engine/exact_draws.rs`: with and without shuffle-backs, a prize taken, the 6/88
+  example); the old lower-bound test now exact by hand; the ceiling test's last card 1/9 by
+  brute force (the lower bound said 2/7)
 - ☐ [31 The ceiling with the weights](docs/tickets/m6/31-ceiling-with-the-weights.md)
   · blocked by 30
 - ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)

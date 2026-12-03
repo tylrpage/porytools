@@ -14,8 +14,8 @@ use super::record::{Id, Player, Print, Record, RecordError, Viewer};
 mod opponent_deck;
 mod own_deck;
 pub use opponent_deck::{OpponentDeck, opponent_deck};
-pub use own_deck::OwnDeck;
 pub(crate) use own_deck::after_deck_search;
+pub use own_deck::{OwnDeck, PrizeWeights};
 
 /// What the viewer knew at a node, per player (index = player).
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
@@ -94,8 +94,19 @@ pub fn knowledge(record: &Record, node: Option<usize>, viewer: Player) -> Result
         }
     };
     let mut players = [side(0), side(1)];
-    players[viewer as usize].own_deck = own_deck::own_deck(record, &truth, node, viewer)?;
+    players[viewer as usize].own_deck = own_deck::own_deck(record, &truth, node, viewer)?.map(|(own, _)| own);
     Ok(Knowledge { players })
+}
+
+/// `player`'s own deck as they knew it at `node` (as `knowledge`), with their prizes'
+/// weights for the engine's chances; `None` when the record doesn't know their decklist.
+pub(crate) fn own_deck_with_weights(
+    record: &Record,
+    node: Option<usize>,
+    player: Player,
+) -> Result<Option<(OwnDeck, PrizeWeights)>, RecordError> {
+    let truth = fold(record, node)?;
+    own_deck::own_deck(record, &truth, node, player)
 }
 
 /// Whose knowledge the replay view shows (`GLOSSARY.md`, Viewpoint): one player's, or Both

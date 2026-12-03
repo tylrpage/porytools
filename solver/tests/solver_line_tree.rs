@@ -152,6 +152,24 @@ impl Rng {
         }
         out
     }
+
+    /// A number in [0, 1).
+    fn unit(&mut self) -> f64 {
+        self.below(1 << 30) as f64 / (1u64 << 30) as f64
+    }
+
+    /// One of the outcomes, each as likely as its chance.
+    fn pick(&mut self, outcomes: Vec<(Outcome, f64)>) -> Outcome {
+        let mut left = self.unit();
+        let last = outcomes.len() - 1;
+        for (i, (outcome, p)) in outcomes.into_iter().enumerate() {
+            left -= p;
+            if left < 0.0 || i == last {
+                return outcome;
+            }
+        }
+        unreachable!("a chance has an outcome")
+    }
 }
 
 fn copies(contents: &Contents) -> Vec<Print> {
@@ -161,9 +179,10 @@ fn copies(contents: &Contents) -> Vec<Print> {
         .collect()
 }
 
-/// A chance step's outcome drawn at random from what the player knew: for a draw, the deck is
-/// the cards known in it and the rest of its places filled at random from the other cards of
-/// the pool, then the draw comes off it; for prizes, `count` of the pool.
+/// A chance step's outcome drawn at random from what the player knew: for a draw from a deck
+/// they don't know, the prizes first (a split of the pool by its weight, the chance's
+/// `Prizes` outcomes), the deck the rest, then the draw comes off it; else `count` of the
+/// pool.
 fn sample(chance: &Chance, rng: &mut Rng) -> Outcome {
     match chance.kind {
         ChanceKind::CoinFlip => Outcome::Coin(if rng.below(2) == 0 {
@@ -171,23 +190,31 @@ fn sample(chance: &Chance, rng: &mut Rng) -> Outcome {
         } else {
             Coin::Tails
         }),
-        ChanceKind::Cards { count, .. } => {
+        ChanceKind::Cards { count, player } => {
             let deck = match &chance.unknown {
                 None => copies(&chance.pool),
                 Some(unknown) => {
-                    let mut known = copies(&unknown.known);
-                    let mut maybe = copies(&chance.pool);
-                    for p in &known {
-                        let i = maybe.iter().position(|m| m == p).unwrap();
-                        maybe.swap_remove(i);
+                    let split = Chance {
+                        kind: ChanceKind::Prizes {
+                            player,
+                            count: unknown.prizes,
+                        },
+                        ..chance.clone()
+                    };
+                    let Outcome::Cards(prized) = rng.pick(split.outcomes()) else {
+                        unreachable!("prizes are cards")
+                    };
+                    let mut deck = copies(&chance.pool);
+                    for p in &prized {
+                        let i = deck.iter().position(|m| m == p).unwrap();
+                        deck.swap_remove(i);
                     }
-                    let open = unknown.deck as usize - known.len();
-                    known.extend(rng.take(maybe, open));
-                    known
+                    deck
                 }
             };
             Outcome::Cards(rng.take(deck, count as usize))
         }
+        ChanceKind::Prizes { .. } if chance.unknown.is_some() => rng.pick(chance.outcomes()),
         ChanceKind::Prizes { count, .. } => Outcome::Cards(rng.take(copies(&chance.pool), count as usize)),
     }
 }

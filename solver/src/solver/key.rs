@@ -56,12 +56,13 @@ use super::inert::{Inert, InertAs};
 use crate::card_data::{Cards, Kind};
 use crate::engine::{Command, Pick, Session};
 use crate::game::action::ConditionKind;
+use crate::game::knowledge::own_deck_with_weights;
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, energy_attached_this_turn, has_seen_deck,
     paralysis_ends, play_turns, retreated_this_turn, stadium_played_this_turn, supporter_played_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
-use crate::game::{self, Id, Player, State};
+use crate::game::{Id, Player, State};
 
 use super::Goal;
 
@@ -499,8 +500,7 @@ impl<'a> Keys<'a> {
         // table: which cards they saw go into it.
         if !has_seen_deck(state, player, state.turn) {
             let node = state.history.last().map(|step| step.node);
-            let known = game::knowledge(s.record(), node, player).ok()?;
-            if let Some(own) = &known.players[player as usize].own_deck {
+            if let Some((own, weights)) = own_deck_with_weights(s.record(), node, player).ok()? {
                 let mine = self.alike.is_some();
                 for list in [&own.known_in_deck, &own.not_seen_yet] {
                     let pool = self.contents(list, mine, mode);
@@ -508,6 +508,26 @@ impl<'a> Keys<'a> {
                     key.push(END);
                 }
                 key.extend([own.unnamed_prizes, own.split_deck, own.split_prizes]);
+                // The prizes' weights, to about 11 significant digits: equal weights reached
+                // in another order may differ in the last bits.
+                let mut uneven: Vec<Vec<u32>> = weights
+                    .0
+                    .iter()
+                    .map(|(print, w)| {
+                        let mut c = self.named(print);
+                        if mine {
+                            c = self.class(c, mode);
+                        }
+                        let mut entry = vec![c];
+                        for bits in w.iter().map(|w| w.to_bits() >> 16) {
+                            entry.extend([(bits >> 32) as u32, bits as u32]);
+                        }
+                        entry
+                    })
+                    .collect();
+                uneven.sort_unstable();
+                key.extend(uneven.into_iter().flatten());
+                key.push(END);
             }
         }
         Some(key)

@@ -518,13 +518,12 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   from the player's own deck, when the session knows their decklist but not the deck's
   contents, is a `Cards` chance over **only the cards drawn**. The prizes are never rolled
   as a hidden step first: later decisions would depend on something the player couldn't
-  see. The odds are from what the player knew at that node, from `own_deck`:
-  - **Known in your deck** is certainly in the deck: each copy is 1/D to be the next card
-    (D = deck count).
-  - The rest of the deck comes out of **Not seen yet**, which also holds the unknown
-    prizes: each of those U cards is in the deck (D − known)/U of the time. With nothing
-    known in the deck that's every unseen card equally likely (4 unseen copies, 41 in deck
-    and 6 prizes: 4/47), so cards seen going back in come out slightly likelier.
+  see. The odds are from what the player knew at that node:
+  - With no card of theirs seen going back into the deck since the setup, every unseen card
+    is equally likely (4 unseen copies, 41 in deck and 6 prizes: 4/47).
+  - Once one has, the prizes' weights below ("Exact after seen cards go back in", M6 30),
+    so cards seen going back in come out likelier. (M6 01 used a lower bound here: Known
+    in your deck 1/D each, the rest of Not seen yet sharing the other places evenly.)
   - After the first search with prizes the record never names (a Live import with the prize
     question skipped), the unnamed prizes count as **in the deck** (owner, 2026-11-30): the
     player knew them, so they never lower the odds of a line. The solver's deck is every
@@ -534,7 +533,7 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
     count for odds only (owner, 2026-11-30). The results say so: "Includes 2 prizes the log doesn't name:
     the odds count them as in your deck." Before the first search nothing changes: the
     player really didn't know their prizes, so the search's `Prizes` chance stays.
-  - **Exact after seen cards go back in** (owner, grill 2026-12-02; planned). The rule:
+  - **Exact after seen cards go back in** (owner, grill 2026-12-02; M6 ticket 30). The rule:
     the prizes were dealt at random from the deck after the opening hand and mulligans; a
     card of theirs the player saw after that isn't a prize; a card they saw go back into the
     deck is in it. A draw's odds are Bayes over where the prizes may be, given only what the
@@ -550,7 +549,14 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
     goes back in, and only prints seen going back in can become uneven, so there are few.
     A deck search still settles the prizes. Position keys include the weights. The
     knowledge lists (`own_deck`: Known in your deck, Not seen yet) stay as they are, the
-    certain view the board shows; the weights only feed the chances.
+    certain view the board shows; the weights only feed the chances. Built: the knowledge
+    walk keeps the weights (`game::knowledge::PrizeWeights`, registry row "Prize weights") for
+    each print seen going in; a chance's `UnknownDeck` carries them with the unknown prize
+    count, its pool being the deck and the prizes together, and a draw's or a split's chance
+    is a product over prints (a polynomial in the prizes). The first search's `Prizes` chance
+    carries them too once any print is listed; with none it stays every set equally likely.
+    A prize taken and seen before the first search reweighs its print by how many were
+    prized. Checked against a brute-force deal of a small deck (`engine/exact_draws.rs`).
   - Out of scope until a card needs it: a card that moves cards into or out of the prizes
     unseen, the only face-down pile (Redeemable Ticket: the prizes to the bottom of the
     deck, the top cards as new prizes). Today's rules assume the prizes are one deal at
