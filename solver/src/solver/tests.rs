@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use crate::cards::testing::*;
+use crate::engine::Session;
 use crate::game::record::Contents;
 use crate::game::{Record, project};
 
@@ -585,6 +586,62 @@ fn trainer_goals() -> Vec<Goal> {
             parts: vec![in_hand(BLANK_SUPPORTER, 2), in_hand(POKE_PAD, 1)],
         },
     ]
+}
+
+const DUNSPARCE: &str = "PRE-79"; // Basic, no Ability
+const DUDUNSPARCE: &str = "PRE-80"; // Stage 1, Run Away Draw
+const PSYCHIC: &str = "MEE-5"; // Basic Energy
+
+/// Going first, your turn 3: Dunsparce Active and Benched; in hand Dudunsparce and 6 Psychic.
+/// Unseen: Dunsparce, Dudunsparce, 3 Riolu, 2 Poké Pad and 4 Psychic, 6 of them prizes, 5 in
+/// the deck. Run Away Draw draws 3 and shuffles Dudunsparce and its attached cards back into
+/// the deck; a second Dudunsparce drawn can evolve the Active one and draw again, and then
+/// only a Dunsparce benched this turn keeps you from losing.
+fn run_away_draw_board() -> Session<'static> {
+    let deck: Contents = [
+        (DUNSPARCE, 3),
+        (DUDUNSPARCE, 2),
+        (RIOLU, 3),
+        (POKE_PAD, 2),
+        (PSYCHIC, 10),
+    ]
+    .iter()
+    .map(|(p, n)| (p.to_string(), *n))
+    .collect();
+    let hand = [
+        DUNSPARCE, DUNSPARCE, DUDUNSPARCE, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC,
+    ];
+    let prizes = [DUNSPARCE, DUDUNSPARCE, RIOLU, POKE_PAD, PSYCHIC, PSYCHIC];
+    let mut s = as_you_saw_it(&your_turn_1(deck, &hand, 1, &prizes, PSYCHIC), 0);
+    next_turn(&mut s, PSYCHIC);
+    s
+}
+
+#[test]
+fn dominance_keeps_benching_a_basic_when_a_pokemon_can_leave_play() {
+    // Benching a Dunsparce with no Ability isn't "only a card out of the hand" when Run Away
+    // Draw can take the last other Pokémon out of play. Dominance pruning skipped it: 0.8009
+    // instead of the plain search's 0.8145. Compared with transpositions on both sides (the
+    // plain search takes 5.8M positions).
+    let s = run_away_draw_board();
+    let record = s.record();
+    let node = record.main_line_end();
+    let goal = in_hand(RIOLU, 1);
+    let reference = SpeedUps {
+        transpositions: true,
+        ..SpeedUps::NONE
+    };
+    let plain = solved(record, node, &goal, reference);
+    let pruned = solved(
+        record,
+        node,
+        &goal,
+        SpeedUps {
+            dominance: true,
+            ..reference
+        },
+    );
+    assert!(close(pruned, plain), "{pruned} vs {plain}");
 }
 
 #[test]

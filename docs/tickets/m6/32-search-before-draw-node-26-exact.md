@@ -13,6 +13,12 @@ answer is exact within the page's budget.
 - solver: record, node and goal → odds and the line tree, with the positions searched
   against the page's exact budget.
 - solver: the same odds with hints on and off (as every speed-up).
+- solver (moved from ticket 31, owner 2026-12-02): the same odds with the ceiling stop on
+  and off before the player's first search with Lillie's Determination or Dudunsparce in
+  hand or played, on the Lucario and Alakazam decklists (real nodes, or boards from the
+  real decklists with small hands), each finishing, a plain `cargo test` of about 30 s at
+  most. Needs the weighted `Prizes` chance small first (ticket 23's capped chance groups):
+  in 31, every such board with a real choice was too big to plan.
 
 **Acceptance criteria:**
 
@@ -21,3 +27,5 @@ answer is exact within the page's budget.
 - [ ] `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` is no longer ignored and
       passes.
 - [ ] Timings (node 26 "Riolu", node 44 "Solrock, Riolu") are in `ROADMAP.md`.
+- [ ] The ceiling on/off test on the Lucario and Alakazam decklists (from 31) passes, not
+      ignored.

@@ -175,7 +175,9 @@ Speed-ups II (M6 11), each with its reason in the code (`solver/key.rs`, `solver
   no card the player may still use can shuffle the hand into the deck, a command that only
   moves a card the goal doesn't name out of the hand with no effect of its own (a blank Item
   or Tool, a Basic or evolution without an Ability, an Energy) is skipped: leaving it out of
-  any line ends with the same goal check.
+  any line ends with the same goal check. Benching a Basic stays in while a card of the
+  decklist can take a Pokémon out of play (Run Away Draw): the Benched one may be promoted
+  where one left in the hand loses the game.
 - **Hints**: commands whose card can bring cards to the hand are tried first. Only the
   order: turning them off changes the time, never the odds.
 
@@ -192,20 +194,19 @@ Planned (owner grill, 2026-12-02; tickets M6 28 and 29):
     every line's odds, and a command that reaches it is a best command. Floating-point sums
     and the closed form may differ in the last bits: the stop allows 1e-12, and the answer
     is the best command's own value, within 1e-12 of the true one.
-    It also needs the engine's draws to agree with the ceiling's split of the prizes. Today,
-    before the first deck search, once seen cards are in the deck, what's known of it is a
-    lower bound: drawing one forgets which copy it was, so later draws can be too hopeful
-    and a line can beat the ceiling. So for now there's no ceiling before the first search
-    once a card of the player's went into the deck since the setup, or while one they may
-    still use this turn can put cards into it (owner, 2026-12-02). Planned (owner grill,
-    2026-12-02): the engine's draws become exact (`docs/engine.md`, "Exact after seen cards
-    go back in": weighted prize splits), the ceiling weighs each split by the same weights
-    instead of evenly, and that guard goes. Only a card that moves prizes unseen
-    (Redeemable Ticket, unsupported) would turn the ceiling off while it can be played,
-    since nothing moving a Prize card is what makes the ceiling exact.
+    It also needs the engine's draws to agree with the ceiling's split of the prizes: before
+    the first deck search, once cards the player saw went back into the deck, the ceiling
+    weighs each split by the engine's own weights (`docs/engine.md`, "Exact after seen cards
+    go back in"; M6 31), so it stays on through Lillie's Determination and Run Away Draw.
+    (M6 28 had no ceiling there while the engine's draws were a lower bound.) Only a card
+    that moves prizes unseen (Redeemable Ticket, unsupported) would turn the ceiling off
+    while it can be played, since nothing moving a Prize card is what makes the ceiling
+    exact.
   - Only in the horizon's turn: in a turn before it, a Knock Out can take a Prize card.
-  - **The pool**: the same unseen cards and prize count as the search's `Prizes` chance, so
-    the two agree. After the player's first deck search the prizes are known and the ceiling
+  - **The pool**: the same unseen cards, prize count and split weights as the engine's
+    chances, so the two agree. With nothing put into a deck since the setup, every split is
+    alike and the pool comes from the state; otherwise from the knowledge walk (as the
+    position's key). After the player's first deck search the prizes are known and the ceiling
     is 0 or 1.
   - **Each part** (a part with no ceiling of its own answers 1, so new parts plug in):
     - In hand: enough of the group outside the prizes (in the hand, the deck, or where an

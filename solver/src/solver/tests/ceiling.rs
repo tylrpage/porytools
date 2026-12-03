@@ -198,18 +198,11 @@ fn once_the_prizes_are_known_the_ceiling_is_0_or_1() {
     assert_eq!(ceiling_of(&all, &in_hand(RIOLU, 1)), 0.0);
 }
 
-#[test]
-fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
-    // By your next turn, 2 Makuhita in hand. Your turn 4 opens with 2 unknown cards in the
-    // deck and 6 prizes among Riolu, 3 Makuhita, 2 Fighting, a blank Supporter and Lillie's
-    // Determination: the ceiling there is 3/28 (both deck cards Makuhita). Lillie's
-    // Determination first shuffles the hand back and draws 8. Drawing Fighting x5, the blank
-    // Supporter, Poké Pad and Makuhita, the last card is Makuhita 1/9 of the time (a brute-
-    // force deal of every way the prizes could be, following each card: below, through the
-    // engine). M6 01's lower bound forgot which blank Supporter was drawn ("it may have been
-    // the known one") and said 2/7, so the plain search rated the line 0.1446, above the
-    // ceiling. Before the first deck search the stop still waits while a card can put cards
-    // back into the deck (owner, 2026-12-02) until ticket 31 weighs the ceiling the same way.
+/// Going second, by your next turn: Riolu Active; in hand a blank Supporter, Poké Pad and 5
+/// Fighting. Your turn 4 opens with Lillie's Determination drawn, 2 unknown cards in the deck
+/// and 6 prizes among the 8 unseen: Riolu, 3 Makuhita, 2 Fighting, a blank Supporter and
+/// Lillie's Determination.
+fn lillie_board() -> Session<'static> {
     let deck: Contents = [
         (RIOLU, 2),
         (MAKUHITA, 3),
@@ -238,17 +231,69 @@ fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
         BLANK_SUPPORTER,
         LILLIES_DETERMINATION,
     ];
-    let s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING)
+}
 
-    // The line, from your view: Lillie's Determination drawn for turn 4, then Poké Pad's
-    // search, which finds Makuhita when the deck's last card is one.
-    let mut line = as_you_saw_it(&s, 0);
+/// From your view: your turn 4 with Lillie's Determination drawn.
+fn lillie_turn_4(s: &Session<'static>) -> Session<'static> {
+    let mut line = as_you_saw_it(s, 0);
     next_turn(&mut line, LILLIES_DETERMINATION);
+    line
+}
+
+/// Then Lillie's Determination shuffles the hand back and draws 8: the blank Supporter, Poké
+/// Pad, Makuhita and 5 Fighting. One card is left in the deck.
+fn after_lillie(s: &Session<'static>) -> Session<'static> {
+    let mut line = lillie_turn_4(s);
     let lillie = crate::cards::testing::in_hand(&line, LILLIES_DETERMINATION)[0];
     line.submit(Command::PlayCard { card: lillie }).unwrap();
     let mut drawn = vec![BLANK_SUPPORTER, POKE_PAD, MAKUHITA];
     drawn.extend([FIGHTING; 5]);
     line.call(Outcome::Cards(prints(&drawn))).unwrap();
+    line
+}
+
+#[test]
+fn after_a_shuffle_back_and_draws_the_ceiling_weighs_the_prize_splits() {
+    let s = lillie_board();
+    // Turn 4 with Lillie's Determination in hand: 2 Makuhita in hand needs both deck cards to
+    // be Makuhita, 3 of the C(8, 2) = 28 pairs alike.
+    let turn_4 = lillie_turn_4(&s);
+    let two = ceiling_of(&turn_4, &in_hand(MAKUHITA, 2));
+    assert!(near(two, 3.0 / 28.0), "{two}");
+    // After Lillie's: the 2 unseen cards that were in the deck were Makuhita and the last
+    // card c (the drawn Makuhita came from them). Each pair weighs its ways from the unseen
+    // cards times the chance c was left of the 9 in the deck (its copies there): Makuhita
+    // twice 3 x 2, Makuhita and Riolu 3 x 1, and Fighting 6 x 6, and the blank Supporter
+    // 3 x 2, and Lillie's 3 x 1; 54 in all. The second Makuhita needs c Makuhita: 6/54.
+    let after = after_lillie(&s);
+    let makuhita = ceiling_of(&after, &in_hand(MAKUHITA, 2));
+    assert!(near(makuhita, 1.0 / 9.0), "{makuhita}");
+    // A Riolu in hand (the other is Active): c Riolu, 3/54.
+    let riolu = ceiling_of(&after, &in_hand(RIOLU, 1));
+    assert!(near(riolu, 1.0 / 18.0), "{riolu}");
+    // Either: 9/54, joint over the same split.
+    let either = ceiling_of(
+        &after,
+        &Goal::Or {
+            parts: vec![in_hand(MAKUHITA, 2), in_hand(RIOLU, 1)],
+        },
+    );
+    assert!(near(either, 1.0 / 6.0), "{either}");
+}
+
+#[test]
+fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
+    // By your next turn, 2 Makuhita in hand (the board above, ceiling 3/28 on turn 4).
+    // Lillie's Determination first shuffles the hand back and draws 8. Drawing Fighting x5,
+    // the blank Supporter, Poké Pad and Makuhita, the last card is Makuhita 1/9 of the time
+    // (a brute-force deal of every way the prizes could be, following each card: below,
+    // through the engine). M6 01's lower bound forgot which blank Supporter was drawn ("it
+    // may have been the known one") and said 2/7, so the plain search rated the line 0.1446,
+    // above the ceiling. The ceiling weighs the prizes as the engine's draws do (M6 31), so
+    // it is on through the whole line.
+    let s = lillie_board();
+    let mut line = after_lillie(&s);
     let pad = crate::cards::testing::in_hand(&line, POKE_PAD)[0];
     line.submit(Command::PlayCard { card: pad }).unwrap();
     let crate::engine::Pause::Chance(search) = line.pause() else {
@@ -314,4 +359,33 @@ fn where_nothing_can_go_back_into_the_deck_the_ceiling_stop_saves_positions() {
         stopped_positions < plain_positions,
         "{stopped_positions} vs {plain_positions}"
     );
+}
+
+#[test]
+fn after_run_away_draw_shuffles_dudunsparce_back_the_ceiling_stop_keeps_the_odds() {
+    // A Riolu in hand (the board's notes): the ceiling is on from the start, with Dudunsparce
+    // in hand, and through the shuffle-back and Poké Pad's weighted first search (M6 31);
+    // before, it waited for both. The reference searches with only the transposition table
+    // (the plain search takes 5.8M positions here).
+    let s = run_away_draw_board();
+    let record = s.record();
+    let node = record.main_line_end();
+    let goal = in_hand(RIOLU, 1);
+    let with = |speed_ups| {
+        let (answer, stats) = odds_with(cards(), record, node, &goal, Horizon::ThisTurn, speed_ups).unwrap();
+        (number(answer), stats.positions)
+    };
+    let (reference, _) = with(SpeedUps {
+        transpositions: true,
+        ..SpeedUps::NONE
+    });
+    let (off, off_positions) = with(SpeedUps {
+        ceiling: false,
+        ..SpeedUps::ALL
+    });
+    let (on, on_positions) = with(SpeedUps::ALL);
+    assert!(close(off, reference), "{off} vs {reference}");
+    assert!(close(on, reference), "{on} with the ceiling stop vs {reference}");
+    assert!(reference > 0.0 && reference < 1.0, "{reference}");
+    assert!(on_positions < off_positions, "{on_positions} vs {off_positions}");
 }

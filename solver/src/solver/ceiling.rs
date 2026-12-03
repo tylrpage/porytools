@@ -11,12 +11,15 @@
 //! parts plug in. And and Or are checked on the same split, never multiplied: parts that
 //! share cards aren't independent.
 //!
-//! The pool and the prize count are the search's own `Prizes` chance's (`OwnDeck`'s Not seen
-//! yet and how many of them are prizes): after the first deck search the prizes are known
-//! (the cards not seen less the known pool), there's one split, and the ceiling is 0 or 1.
+//! The pool, the prize count and each split's weight are the engine's own (`OwnDeck`'s pool
+//! and how many of it are prizes, weighed by `PrizeWeights` once cards the player saw went
+//! back into the deck, M6 31), so the ceiling and the engine's draws agree on how likely each
+//! split is. After the first deck search the prizes are known (the cards not seen less the
+//! known pool), there's one split, and the ceiling is 0 or 1.
 
 use crate::card_data::{Card, Kind};
 use crate::cards;
+use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::{bench_limit, energy_attached_this_turn};
 use crate::game::record::Contents;
 use crate::game::{Id, State};
@@ -29,6 +32,8 @@ pub(super) struct Prizes {
     /// The cards that may be prizes, `count` of them.
     pub pool: Contents,
     pub count: u32,
+    /// How likely each split of the pool is (empty: every set of `count` cards alike).
+    pub weights: PrizeWeights,
     /// Prizes the player knows, by print, besides the known prize cards in the state.
     pub known: Contents,
 }
@@ -114,13 +119,15 @@ impl Reacher<'_> {
         }
         let mut plan = Plan { atoms: Vec::new() };
         let need = self.need(goal, state, &decklist, &mut plan);
-        let (pool, prizes) = (&prizes.pool, prizes.count);
         if plan.atoms.len() > 32 {
             return 1.0;
         }
-        // The pool by which atoms each card is in: cards in the same ones are alike here.
-        let mut classes: Vec<(u32, u32)> = Vec::new();
-        for (print, n) in pool.iter().filter(|(_, n)| *n > 0) {
+        // The pool by which atoms each card is in: cards in the same ones are alike here. Each
+        // class has the weight of x of it prized, for x up to the prizes: a product over its
+        // prints of each print's weights (n choose k for a print not listed).
+        let top = prizes.count as usize;
+        let mut classes: Vec<(u32, u32, Vec<f64>)> = Vec::new();
+        for (print, n) in prizes.pool.iter().filter(|(_, n)| *n > 0) {
             let Some(card) = self.cards.of_print(print) else {
                 continue;
             };
@@ -130,22 +137,33 @@ impl Reacher<'_> {
                 .enumerate()
                 .filter(|(_, a)| a.matches(print, card))
                 .fold(0u32, |m, (i, _)| m | 1 << i);
-            match classes.iter_mut().find(|(m, _)| *m == mask) {
-                Some((_, size)) => *size += n,
-                None => classes.push((mask, *n)),
+            let listed = prizes.weights.0.iter().find(|(p, _)| p == print);
+            let weights: Vec<f64> = (0..=top as u32)
+                .map(|k| match listed {
+                    Some((_, w)) if k <= *n => w.get(k as usize).copied().unwrap_or(0.0),
+                    Some(_) => 0.0,
+                    None => choose(*n, k),
+                })
+                .collect();
+            match classes.iter_mut().find(|(m, _, _)| *m == mask) {
+                Some((_, size, w)) => {
+                    *size += n;
+                    *w = product(w, &weights);
+                }
+                None => classes.push((mask, *n, weights)),
             }
         }
-        let total: u32 = classes.iter().map(|(_, n)| n).sum();
-        if prizes > total {
+        let total: u32 = classes.iter().map(|(_, n, _)| n).sum();
+        if prizes.count > total {
             return 1.0;
         }
-        let all = choose(total, prizes);
-        let mut ceiling = 0.0;
+        let (mut met, mut all) = (0.0, 0.0);
         let mut taken = vec![0u32; classes.len()];
         let mut prized = vec![0u32; plan.atoms.len()];
-        splits(&classes, 0, prizes, 1.0, &mut taken, &mut |ways, taken| {
+        splits(&classes, 0, prizes.count, 1.0, &mut taken, &mut |weight, taken| {
+            all += weight;
             prized.iter_mut().for_each(|p| *p = 0);
-            for ((mask, _), &x) in classes.iter().zip(taken) {
+            for ((mask, _, _), &x) in classes.iter().zip(taken) {
                 for (i, p) in prized.iter_mut().enumerate() {
                     if mask & 1 << i != 0 {
                         *p += x;
@@ -153,10 +171,10 @@ impl Reacher<'_> {
                 }
             }
             if need.met(&prized) {
-                ceiling += ways / all;
+                met += weight;
             }
         });
-        ceiling
+        if all == 0.0 { 1.0 } else { met / all }
     }
 
     fn need<'g>(&'g self, goal: &'g Goal, state: &State, decklist: &Contents, plan: &mut Plan<'g>) -> Need {
@@ -437,26 +455,42 @@ impl Reacher<'_> {
     }
 }
 
-/// Every way `left` prizes can come from the classes `i..` (each `(mask, size)`; every card
-/// of the pool is in one), with how many sets of cards give it.
+/// Every way `left` prizes can come from the classes `i..` (each `(mask, size, weights)`;
+/// every card of the pool is in one), with its weight: the product of each class's weight
+/// for the count taken from it.
 fn splits(
-    classes: &[(u32, u32)],
+    classes: &[(u32, u32, Vec<f64>)],
     i: usize,
     left: u32,
-    ways: f64,
+    weight: f64,
     taken: &mut Vec<u32>,
     f: &mut impl FnMut(f64, &[u32]),
 ) {
     if i == classes.len() {
         if left == 0 {
-            f(ways, taken);
+            f(weight, taken);
         }
         return;
     }
-    let size = classes[i].1;
-    for x in 0..=size.min(left) {
+    let (_, size, weights) = &classes[i];
+    for x in 0..=(*size).min(left) {
+        let w = weights[x as usize];
+        if w == 0.0 {
+            continue;
+        }
         taken[i] = x;
-        splits(classes, i + 1, left - x, ways * choose(size, x), taken, f);
+        splits(classes, i + 1, left - x, weight * w, taken, f);
     }
     taken[i] = 0;
+}
+
+/// Two weight lists multiplied as polynomials in the prizes, cut at the longer's length.
+fn product(a: &[f64], b: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; a.len().max(b.len())];
+    for (i, x) in a.iter().enumerate().filter(|(_, x)| **x != 0.0) {
+        for (j, y) in b.iter().enumerate().take(out.len() - i) {
+            out[i + j] += x * y;
+        }
+    }
+    out
 }

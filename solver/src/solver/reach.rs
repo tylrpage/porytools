@@ -167,13 +167,14 @@ pub(super) struct Reacher<'a> {
     blank: bool,
     /// A card in the decklist may put cards into the deck (`true` when it isn't known).
     fills_deck: bool,
+    /// A card in the decklist may take a Pokémon out of play (`true` when it isn't known):
+    /// then a Benched Pokémon may be the one promoted instead of losing.
+    leaves_play: bool,
     /// `names_read_in_play` of the decklist.
     read_in_play: Vec<&'static str>,
     /// The most Energy the decklist's card files can attach in a turn (`u32::MAX`: no most,
     /// or the decklist isn't known).
     pub(super) attach_most: u32,
-    /// Which kinds of the decklist's cards can put cards into the deck.
-    fillers: Shufflers,
     /// Each card's rank for hints (`script_rank`) by card id, for the search's one goal.
     ranks: RefCell<HashMap<&'a str, u8>>,
 }
@@ -286,21 +287,19 @@ impl<'a> Reacher<'a> {
                 .collect()
         });
         let blank = effects.as_ref().is_some_and(|effects| effects.is_empty());
-        let mut fillers = Shufflers::default();
-        for effect in effects.iter().flatten() {
-            match effect {
-                CardEffect::Item(script) => fillers.item |= fills_deck(script),
-                CardEffect::Supporter(script) => fillers.supporter |= fills_deck(script),
-                CardEffect::Pokemon(pokemon) => {
-                    fillers.pokemon |= pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
-                }
-            }
-        }
-        let fills_deck = effects.is_none_or(|effects| {
+        let fills_deck = effects.as_ref().is_none_or(|effects| {
             effects.iter().any(|effect| match effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => fills_deck(script),
                 CardEffect::Pokemon(pokemon) => {
                     pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
+                }
+            })
+        });
+        let leaves_play = effects.as_ref().is_none_or(|effects| {
+            effects.iter().any(|effect| match effect {
+                CardEffect::Item(script) | CardEffect::Supporter(script) => takes_from_play(script),
+                CardEffect::Pokemon(pokemon) => {
+                    pokemon.ability.as_ref().is_some_and(|a| takes_from_play(&a.script))
                 }
             })
         });
@@ -313,7 +312,6 @@ impl<'a> Reacher<'a> {
         Reacher {
             ranks: RefCell::new(HashMap::new()),
             attach_most,
-            fillers,
             cards,
             player,
             decklist,
@@ -321,6 +319,7 @@ impl<'a> Reacher<'a> {
             returns,
             blank,
             fills_deck,
+            leaves_play,
             read_in_play,
         }
     }
@@ -333,19 +332,6 @@ impl<'a> Reacher<'a> {
     /// Whether a card in the decklist may put cards into the deck.
     pub(super) fn fills_deck(&self) -> bool {
         self.fills_deck
-    }
-
-    /// Whether a card of the decklist the player may still use this turn can put cards into
-    /// the deck: any Item or Ability that does, a Supporter that does while none is played
-    /// (`true` when the decklist isn't known).
-    pub(super) fn may_fill_deck_this_turn(&self, state: &State) -> bool {
-        if self.decklist.is_none() {
-            return true;
-        }
-        let fillers = self.fillers;
-        fillers.item
-            || fillers.pokemon
-            || (fillers.supporter && !supporter_played_this_turn(state, self.cards, self.player))
     }
 
     /// Whether the command can't do better than the player's other commands here (see
@@ -393,6 +379,9 @@ impl<'a> Reacher<'a> {
             {
                 false
             }
+            // A Pokémon on the Bench may be promoted when one leaves play (Run Away Draw takes
+            // the last other one), where one in the hand loses the game.
+            Command::PlayBasic { .. } if self.leaves_play => false,
             Command::PlayBasic { .. } | Command::Evolve { .. } => match effect {
                 None => true,
                 Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.is_none(),
@@ -667,6 +656,26 @@ fn fills_deck(script: &Script) -> bool {
             Effect::When { then, .. } => effect(then),
             Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
             Effect::Discard { .. }
+            | Effect::Search { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::SpecialCondition { .. } => false,
+        }
+    }
+    script.costs.iter().chain(&script.steps).any(effect)
+}
+
+/// Whether the script may take a Pokémon out of play.
+fn takes_from_play(script: &Script) -> bool {
+    fn effect(e: &Effect) -> bool {
+        match e {
+            Effect::ShuffleThisPokemonIntoDeck => true,
+            Effect::When { then, .. } => effect(then),
+            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
+            Effect::ShuffleHandIntoDeck
+            | Effect::Discard { .. }
             | Effect::Search { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }

@@ -21,6 +21,7 @@ use crate::engine::{
     Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Outcome, Pause, Pick, Rng, Session,
 };
 use crate::game::action::Coin;
+use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
@@ -813,15 +814,8 @@ impl<'a> Search<'a> {
         self.ceiling(s)
     }
 
-    /// The goal's ceiling at a position of the horizon's turn (`ceiling.rs`), when the
-    /// engine's draws agree with it. Before the player's first deck search, what they know of
-    /// their deck is a lower bound once cards they saw are in it (`OwnDeck::known_in_deck`):
-    /// drawing one forgets which copy it was, so later draws are more hopeful than a fixed
-    /// split of the prizes allows, and a line can beat the ceiling. So none once a card of
-    /// theirs went into the deck since the setup, or while one they may still use this turn
-    /// can put cards into it
-    /// (owner, 2026-12-02, until that knowledge is exact). Without either, a draw only takes
-    /// cards out of Not seen yet, which keeps the prizes' split.
+    /// The goal's ceiling at a position of the horizon's turn (`ceiling.rs`), with the
+    /// engine's pool and weights for the prizes (`None` when the record can't be walked).
     fn ceiling(&self, s: &Session) -> Option<f64> {
         let state = s.state();
         let me = &state.players[self.player as usize];
@@ -842,14 +836,35 @@ impl<'a> Search<'a> {
                 pool: Vec::new(),
                 count: 0,
                 known,
+                weights: PrizeWeights::default(),
+            }
+        } else if deck_knowledge_unsure(state, self.player) {
+            // Cards may have gone into the deck: the engine's pool and weights, from the
+            // knowledge walk (as the position's key has them).
+            let node = state.history.last().map(|step| step.node);
+            let (own, weights) = game::knowledge::own_deck_with_weights(s.record(), node, self.player).ok()??;
+            let mut pool = own.known_in_deck.clone();
+            for (print, n) in &own.not_seen_yet {
+                match pool.iter_mut().find(|(p, _)| p == print) {
+                    Some(entry) => entry.1 += n,
+                    None => pool.push((print.clone(), *n)),
+                }
+            }
+            let count = if own.not_seen_yet.is_empty() {
+                0
+            } else {
+                own.split_prizes
+            };
+            ceiling::Prizes {
+                pool,
+                count,
+                known: Vec::new(),
+                weights,
             }
         } else {
-            if self.reacher.may_fill_deck_this_turn(state) || deck_knowledge_unsure(state, self.player) {
-                return None;
-            }
-            // With nothing of theirs ever put into the deck, nothing is known in it: Not seen
-            // yet is every card not seen, and the prizes are the face-down ones (as the
-            // search's `Prizes` chance has them, without folding the record).
+            // With nothing ever put into the deck, nothing is known in it: Not seen yet is
+            // every card not seen, each set of prizes alike, and the prizes are the face-down
+            // ones (as the search's `Prizes` chance has them, without folding the record).
             let count = me
                 .prizes
                 .iter()
@@ -859,6 +874,7 @@ impl<'a> Search<'a> {
                 pool: game::queries::unseen(state, decklist, self.player),
                 count: count as u32,
                 known: Vec::new(),
+                weights: PrizeWeights::default(),
             }
         };
         Some(self.reacher.ceiling(self.goal, state, &prizes))
@@ -1495,10 +1511,13 @@ fn nothing_known_in_deck(s: &Session, player: Player) -> bool {
         .is_some_and(|own| own.known_in_deck.is_empty())
 }
 
-/// Whether, since the setup, a card of the player's was put into their deck (then what they
-/// know of it may hold cards they saw, `OwnDeck::known_in_deck`), or they looked at it with
-/// the record not holding what they saw (a Live log that didn't list a search). A mulligan
-/// in the setup doesn't count: the prizes are dealt after it.
+/// Whether, since the setup, a card may have gone into the player's deck (then what they
+/// know of it may hold cards they saw, `OwnDeck::known_in_deck`, and the prizes' weights may
+/// be uneven), or they looked at it with the record not holding what they saw (a Live log
+/// that didn't list a search). Any card put into a deck counts: one put into the pool loses
+/// its id, so whose it was isn't in the state any more, and counting the opponent's only
+/// costs the knowledge walk. A mulligan in the setup doesn't count: the prizes are dealt
+/// after it.
 fn deck_knowledge_unsure(state: &State, player: Player) -> bool {
     use game::action::ChangeKind;
     state
@@ -1507,9 +1526,7 @@ fn deck_knowledge_unsure(state: &State, player: Player) -> bool {
         .filter(|step| step.turn > 0)
         .flat_map(|step| &step.action.changes)
         .any(|c| match &c.kind {
-            ChangeKind::ToDeck { cards, .. } => cards
-                .iter()
-                .any(|id| state.cards.get(id).is_some_and(|info| info.owner == player)),
+            ChangeKind::ToDeck { .. } => true,
             ChangeKind::LookAtDeck { player: p, .. } => *p == player,
             _ => false,
         })

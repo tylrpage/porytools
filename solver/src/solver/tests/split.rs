@@ -171,7 +171,18 @@ fn split_up_an_estimate_is_the_same_estimate_and_tree_as_one_search() {
             ..question(s.record(), &goal, Horizon::ThisTurn, None)
         };
         same_split_up(&q);
-        assert!(matches!(whole(&q), GoalAnswer::Odds { margin: Some(_), .. }));
+        // Riolu and Poké Pad: the ceiling is 0 from the start (M6 31: on with Lillie's
+        // Determination in hand too), an exact 0 that never reaches a sampled step.
+        let exact_0 = matches!(whole(&q), GoalAnswer::Odds { odds, margin: None, .. } if odds == 0.0);
+        let riolu_and_pad = goal
+            == Goal::And {
+                parts: vec![in_hand(RIOLU, 1), in_hand(POKE_PAD, 1)],
+            };
+        if riolu_and_pad {
+            assert!(exact_0, "{goal:?}");
+        } else {
+            assert!(matches!(whole(&q), GoalAnswer::Odds { margin: Some(_), .. }), "{goal:?}");
+        }
     }
     let deck: Contents = [
         (MAKUHITA, 3),

@@ -837,8 +837,20 @@ listed.
   (`engine/exact_draws.rs`: with and without shuffle-backs, a prize taken, the 6/88
   example); the old lower-bound test now exact by hand; the ceiling test's last card 1/9 by
   brute force (the lower bound said 2/7)
-- ☐ [31 The ceiling with the weights](docs/tickets/m6/31-ceiling-with-the-weights.md)
-  · blocked by 30
+- ☑ [31 The ceiling with the weights](docs/tickets/m6/31-ceiling-with-the-weights.md)
+  · blocked by 30. The ceiling weighs each prize split by the engine's weights (a class's
+  weight the product of its prints'); the guard before the first search is gone. Pool and
+  weights from the knowledge walk once any card went into a deck since the setup (a card
+  put into the pool loses its id, so the old "of the player's" check never matched), else
+  from the state as before. By hand on the Lillie's board: after the shuffle-back and 8
+  draws, Makuhita 1/9, Riolu 1/18, either 1/6 (pairs weighted by ways × the last card's
+  copies, 54 in all); 3/28 on turn 4 with Lillie's in hand. On/off on small decks (owner,
+  2026-12-02): no real node or real-decklist board with a choice finishes yet, as the
+  weighted `Prizes` chance has no classes; that test moved to 32. Found on the Run Away
+  Draw board: dominance pruning skipped benching a Basic with no Ability, which is what's
+  promoted when Run Away Draw takes the last other Pokémon (0.8009 vs 0.8145); it now stays
+  in while a card can take a Pokémon out of play. The split-estimate test's "Riolu and Poké Pad" is now an exact 0 (the
+  ceiling's early exit, on with Lillie's in hand), no longer an estimate
 - ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
   · blocked by 31
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
