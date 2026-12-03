@@ -121,8 +121,33 @@ untracked prints, split their group for now, and both get built later (items 1b 
    left), and a line may play or discard only tracked or same-in-every-member cards.
 1b. ☐ **A later draw grouped the same way** (owner: build later): a sure line through a draw
    whose own outcomes group alike, in place of splitting.
+   - Today `sure_line_is_the_groups` walks one path and gives up at any `Pause::Chance`. A line
+     through a draw is a tree: every outcome of the later draw needs its own sure line,
+     checked the same way.
+   - The later draw's pool differs between members only in untracked cards and in tracked
+     ones above their caps, so its outcomes' chances differ by member. "Grouped the same way"
+     has to mean each of its groups' chance is the same in every member (e.g. it reads only
+     tracked counts below the cap), or that every outcome is sure in every member. Write the
+     argument before the code.
+   - A sum over a draw is 0.9999999999999999, not 1: it needs a tolerance (as the ceiling
+     stop's `CEILING_SLACK`) with an argument that the group's value is still exact.
+   - Test: the Lunar Cycle board in `capped_groups.rs` (a sure line through a later draw that
+     must still split, since its members' draws differ) has to keep passing.
 1c. ☐ **Discards of untracked cards by count** (owner: build later): Ultra Ball's cost paid
    with any untracked cards when every member has enough of them, with its own argument.
+   - Only matters after a draw (slice 2): after a `Prizes` chance the hands are the same in
+     every member.
+   - Discard picks are `Pick::Card` ids, and a discard resolves with no choice when the hand
+     holds no more than the count (`Effect::Discard`), so read the line's discards from the
+     cards that moved, not from its picks.
+   - The argument needs: every member's hand has at least as many untracked cards passing the
+     discard's `Filter` as the line discards (count the hand before the draw plus the drawn
+     untracked ones, which the key doesn't track today: add a count of untracked cards per
+     discard filter to the key, or a floor); and nothing later reads which untracked cards
+     went to the discard pile (no recovery such as Night Stretcher can take one, or the
+     discarded cards' recovery filters are the same, as `inert.rs` splits classes by them).
+   - Node 44 has many sure lines through Ultra Ball: measure how many groups split on it
+     after slice 2 before building this.
 2. ☐ **Measure node 44** after 1: positions, time, how many distinct Lillie's draws the turn
    reaches (each from a slightly different deck: which cards Ultra Ball discarded, whether
    Meowth ex was benched) and the positions each costs. Before Lillie's the hand can still
