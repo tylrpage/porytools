@@ -5,13 +5,24 @@
 //! closed form are the references (the plain search through the small boards' kept odds).
 
 use super::inert::run;
-use super::small_boards::{board, fighting_gongs_prizes_chance, kept_odds, rule_test, search};
+use super::small_boards::{board, fighting_gongs_prizes_chance, kept_odds, rule_test_with, search};
 use super::*;
 
 /// All speed-ups, without capped groups.
 const WITHOUT: SpeedUps = SpeedUps {
     capped_groups: false,
     ..SpeedUps::ALL
+};
+
+/// For the player's draws: sure-out groups (M6 34) value them in place of line reuse, so
+/// line reuse is measured with them off on both sides.
+const DRAWS_WITH: SpeedUps = SpeedUps {
+    sure_out_groups: false,
+    ..SpeedUps::ALL
+};
+const DRAWS_WITHOUT: SpeedUps = SpeedUps {
+    capped_groups: false,
+    ..DRAWS_WITH
 };
 
 fn choose(n: u64, k: u64) -> f64 {
@@ -69,7 +80,7 @@ fn lillies_draw_is_searched_in_groups() {
     // Fighting Gong drawn with a Riolu left in the deck takes it, else nothing can. The draws
     // also differ in the other cards drawn, which no line needs: Solrock and Meowth ex (not
     // inert, so each a class of its own), the Energy and Hariyama.
-    let (with, without) = rule_test("Lillie's draw", &["Riolu"], WITHOUT);
+    let (with, without) = rule_test_with("Lillie's draw", &["Riolu"], DRAWS_WITH, DRAWS_WITHOUT);
     assert!(
         with * 2 < without,
         "{with} positions with capped groups vs {without} without"
@@ -81,7 +92,7 @@ fn a_drawn_ultra_balls_discards_are_checked_in_each_outcome() {
     // As above, with Ultra Ball (discard 2 other cards: a Pokémon) in the deck too. Its sure
     // line discards two of the other cards drawn, which differ between outcomes: each outcome
     // is checked by line reuse (the line tried in it), and the odds stay the plain search's.
-    let (with, without) = rule_test("Lillie's draw with Ultra Ball", &["Riolu"], WITHOUT);
+    let (with, without) = rule_test_with("Lillie's draw with Ultra Ball", &["Riolu"], DRAWS_WITH, DRAWS_WITHOUT);
     assert!(
         with * 2 < without,
         "{with} positions with capped groups vs {without} without"

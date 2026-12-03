@@ -275,7 +275,7 @@ fn names_card(goal: &Goal, print: &str, card: &Card) -> bool {
 /// The script the player could use with the card drawn: an Item's, a Supporter's while the
 /// turn's Supporter isn't played, a Pokémon's Ability unless a Pokémon in play gives it
 /// (`given`, by its one-a-turn name).
-fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
+pub(super) fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
     match &cards::of(&card.id)?.effect {
         CardEffect::Item(script) => Some(script),
         CardEffect::Supporter(script) => (!supporter_played).then_some(script),
@@ -416,7 +416,7 @@ fn needs(script: &Script, card: &Card, in_play: &[&str]) -> bool {
 
 /// The scripts of the activated Abilities of the player's Pokémon in play that can still be
 /// used this turn: that Pokémon hasn't used it, nor any Pokémon one of the same name limit.
-fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Vec<&'static Script> {
+pub(super) fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Vec<&'static Script> {
     let me = &state.players[player as usize];
     let used = abilities_used_this_turn(state);
     let ability_of = |pk: &crate::game::state::Pokemon| {

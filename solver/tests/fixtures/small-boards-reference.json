@@ -121,5 +121,13 @@
       "Makuhita"
     ],
     "odds": 0.9454545454545455
+  },
+  {
+    "board": "Lillie's with Pad, Gong and Ultra Ball",
+    "goal": [
+      "Riolu",
+      "Solrock"
+    ],
+    "odds": 0.8167420814479635
   }
 ]

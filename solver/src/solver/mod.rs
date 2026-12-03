@@ -34,6 +34,7 @@ mod line;
 mod outs;
 mod reach;
 mod split;
+mod sure_outs;
 #[cfg(test)]
 mod tests;
 mod thin;
@@ -261,6 +262,10 @@ pub struct SpeedUps {
     /// More draws dominate (M6 33, `thin.rs`): of two Supporters that shuffle the hand in and
     /// draw, the one drawing fewer isn't played or taken by a search while the other can be.
     pub more_draws: bool,
+    /// Sure-out groups (M6 34, `sure_outs.rs`): the player's draw in the horizon's turn is
+    /// valued by groups built from counts of the goal's cards and the searches that find
+    /// them, each group's chance by the closed form, one example hand searched per group.
+    pub sure_out_groups: bool,
 }
 
 impl SpeedUps {
@@ -279,6 +284,7 @@ impl SpeedUps {
         ability_copies: false,
         thin_before_shuffle: false,
         more_draws: false,
+        sure_out_groups: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
@@ -295,6 +301,7 @@ impl SpeedUps {
         ability_copies: true,
         thin_before_shuffle: true,
         more_draws: true,
+        sure_out_groups: true,
     };
 }
 
@@ -791,7 +798,7 @@ impl<'a> Search<'a> {
         if setup && speed_ups.alike_cards && !reacher.fills_deck() && nothing_known_in_deck(s, player) {
             keys = keys.in_the_setup(reach::reads_only_the_hand(goal) && reacher.blank_deck());
         }
-        let thin = (speed_ups.thin_before_shuffle || speed_ups.more_draws)
+        let thin = (speed_ups.thin_before_shuffle || speed_ups.more_draws || speed_ups.sure_out_groups)
             .then(|| thin::Thin::new(cards, goal, decklist.as_ref()))
             .flatten();
         Search {
@@ -1065,6 +1072,19 @@ impl<'a> Search<'a> {
                 Ok(sum.exact())
             }
             Pause::Chance(chance) => {
+                // Sure-out groups are built from counts, before any outcome is listed.
+                if let Some(draw) = self.sure_out_draw(s, chance) {
+                    let key = self.chance_key(s, chance);
+                    if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
+                        self.lookups.set(self.lookups.get() + 1);
+                        return Ok(odds);
+                    }
+                    let est = self.by_sure_out_groups(s, &draw)?;
+                    if let Some(key) = key {
+                        self.remember(key, est);
+                    }
+                    return Ok(est);
+                }
                 let outcomes = self.chance_outcomes(s, chance)?;
                 let key = self.chance_key(s, chance);
                 if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {

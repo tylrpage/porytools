@@ -25,6 +25,7 @@ mod sampled;
 mod setup;
 mod small_boards;
 mod split;
+mod sure_out_groups;
 mod thin;
 
 const RIOLU: &str = "MEG-76"; // Basic

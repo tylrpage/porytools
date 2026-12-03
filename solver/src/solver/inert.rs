@@ -350,7 +350,7 @@ pub(super) fn harmless_effect(e: &Effect) -> bool {
 }
 
 /// The player's Supporter for the turn is played, or is being played.
-fn supporter_spent_or_playing(state: &State, cards: &Cards, player: Player) -> bool {
+pub(super) fn supporter_spent_or_playing(state: &State, cards: &Cards, player: Player) -> bool {
     supporter_played_this_turn(state, cards, player)
         || state.players[player as usize].pending.iter().any(|&id| {
             state

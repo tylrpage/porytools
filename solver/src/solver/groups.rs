@@ -116,7 +116,7 @@ impl Reused {
 }
 
 /// A step of a sure line: the player's command, or their answer to a choice.
-enum Step {
+pub(super) enum Step {
     Command(Command),
     Picks { choice: Choice, picks: Vec<Pick> },
 }
@@ -299,8 +299,19 @@ impl Search<'_> {
         s: &Session,
         outcomes: Vec<(Outcome, f64, u32)>,
     ) -> Result<Est, SolveError> {
-        let mut lines: Vec<Reused> = Vec::new();
         let mut sum = Sum::default();
+        self.add_by_line_reuse(s, outcomes, &mut sum)?;
+        Ok(sum.exact())
+    }
+
+    /// `by_line_reuse`'s outcomes, each added to `sum` with its chance.
+    pub(super) fn add_by_line_reuse(
+        &self,
+        s: &Session,
+        outcomes: Vec<(Outcome, f64, u32)>,
+        sum: &mut Sum,
+    ) -> Result<(), SolveError> {
+        let mut lines: Vec<Reused> = Vec::new();
         for (outcome, p, _) in outcomes {
             let reused = lines.iter().position(|kept| {
                 if !kept.fits(&outcome) {
@@ -342,13 +353,13 @@ impl Search<'_> {
             }
             sum.add(p, est);
         }
-        Ok(sum.exact())
+        Ok(())
     }
 
     /// The sure line from `s` (worth 1 there): the best command, then the best picks, down to
     /// a position where the goal holds. `None` when it passes a chance step, a choice of the
     /// opponent's or the turn's end, or a step isn't worth exactly 1.
-    fn sure_line(&self, s: &Session) -> Result<Option<Vec<Step>>, SolveError> {
+    pub(super) fn sure_line(&self, s: &Session) -> Result<Option<Vec<Step>>, SolveError> {
         let mut s = s.clone();
         let mut asleep: Vec<Command> = Vec::new();
         let mut line = Vec::new();

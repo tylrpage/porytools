@@ -156,6 +156,15 @@ impl Thin {
         })
     }
 
+    /// Whether a card no effect of the decklist can tell from another but by its kind and
+    /// its plays: the goal doesn't name it, it passes no discard filter that isn't "any
+    /// card", and no effect reads its name in play.
+    pub(super) fn unread(&self, goal: &Goal, print: &str, card: &Card) -> bool {
+        !goal.may_tell_apart(print, card)
+            && !self.discards.iter().any(|f| f.passes(card))
+            && !self.read_in_play.contains(&card.name.as_str())
+    }
+
     /// Whether the command is a harmless play of a card in the hand (see the module's doc).
     pub(super) fn harmless_play(
         &self,

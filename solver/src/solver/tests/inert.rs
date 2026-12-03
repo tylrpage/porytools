@@ -50,12 +50,14 @@ pub(super) fn run(record: &crate::game::Record, goal: &Goal, speed_ups: SpeedUps
 
 /// Every goal: the plain search, all speed-ups and each left out give the same odds. How many goals had odds strictly between 0 and 1, and the
 /// positions searched without and with inert cards, summed: with every other speed-up but
-/// thinning before the shuffle, which leaves out many of the same lines (M6 33).
+/// thinning before the shuffle, which leaves out many of the same lines (M6 33), and
+/// sure-out groups, which value Lillie's draw in place of its hands (M6 34).
 fn same_odds(record: &crate::game::Record, goals: &[Goal]) -> (usize, u64, u64) {
     let none = SpeedUps::NONE;
     let all = SpeedUps::ALL;
     let with = SpeedUps {
         thin_before_shuffle: false,
+        sure_out_groups: false,
         ..all
     };
     let without = SpeedUps {

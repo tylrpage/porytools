@@ -270,6 +270,38 @@ fn meowth_ex_picks_lillies_or_draw_4() -> Session<'static> {
     lillies_or_draw_4(false)
 }
 
+/// Going second, after a Poké Pad that found nothing (the prizes known, one Riolu and one
+/// Solrock among them): Lillie's Determination draws 8 of the 18 cards then in the deck, 1
+/// Riolu, 1 Solrock, a Poké Pad, a Fighting Gong, an Ultra Ball (each can find either) and 13
+/// others (Makuhita, Psychic Energy, Mega Lucario ex). The hand's other cards can't be played
+/// (Mega Lucario ex has no Riolu to evolve) but the Energy.
+fn lillies_with_searches() -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 2),
+        (SOLROCK, 2),
+        (POKE_PAD, 2),
+        (FIGHTING_GONG, 1),
+        (ULTRA_BALL, 1),
+        (LILLIES_DETERMINATION, 1),
+        (MAKUHITA, 2),
+        (PSYCHIC, 12),
+        (MEGA_LUCARIO_EX, 4),
+    ]);
+    let hand = [
+        MAKUHITA,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        PSYCHIC,
+        PSYCHIC,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+    ];
+    let prizes = [RIOLU, SOLROCK, PSYCHIC, PSYCHIC, PSYCHIC, MEGA_LUCARIO_EX];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
 pub(super) const BOARDS: &[Board] = &[
     Board {
         name: "tiny deck after the draw",
@@ -319,6 +351,11 @@ pub(super) const BOARDS: &[Board] = &[
         name: "Meowth ex picks Lillie's or Draw 4",
         build: meowth_ex_picks_lillies_or_draw_4,
         goals: &[&["Makuhita"]],
+    },
+    Board {
+        name: "Lillie's with Pad, Gong and Ultra Ball",
+        build: lillies_with_searches,
+        goals: &[&["Riolu", "Solrock"]],
     },
 ];
 
@@ -372,9 +409,15 @@ pub(super) fn search(board: &Board, goal: &[&str], speed_ups: SpeedUps) -> (f64,
 /// speed-up but the rule), each gives the kept odds, and the rule on searches fewer positions.
 /// The positions with it and without it, for a test that states a bound.
 pub(super) fn rule_test(board_name: &str, goal: &[&str], without: SpeedUps) -> (u64, u64) {
+    rule_test_with(board_name, goal, SpeedUps::ALL, without)
+}
+
+/// `rule_test`, with the rule on in `with` (for a rule a later one takes the place of: the
+/// later one off on both sides).
+pub(super) fn rule_test_with(board_name: &str, goal: &[&str], with: SpeedUps, without: SpeedUps) -> (u64, u64) {
     let kept = kept_odds(board_name, goal);
     let b = board(board_name);
-    let (on, with_stats) = search(b, goal, SpeedUps::ALL);
+    let (on, with_stats) = search(b, goal, with);
     let (off, without_stats) = search(b, goal, without);
     assert!(
         close(on, kept),

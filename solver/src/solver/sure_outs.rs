@@ -1,0 +1,844 @@
+//! Sure-out groups (M6 34, `docs/solver.md`, "Sure-out groups and the rules before a draw",
+//! steps 4 and 5): the player's draw in the horizon's turn valued from counts instead of hand
+//! by hand, for a goal that reads only the hand by "at least" counts.
+//!
+//! **Sure outs.** A drawn card that by itself gets one of the goal's cards into the hand for
+//! sure: a goal card, or a **sure search**, an Item whose whole effect is "search your deck
+//! for up to 1 card that passes this filter, put it into your hand, then shuffle", with no
+//! condition and no cost but discarding cards of any kind from the hand (Poké Pad, Fighting
+//! Gong, Ultra Ball). It finds a goal part when its filter passes a print of that part. Sure
+//! searches that find the same parts are **interchangeable**: one kind.
+//!
+//! **Which draws.** The player's, in the horizon's turn, not the opening hand, from a deck
+//! whose contents the player knows (so a goal card not drawn is in the deck); not while
+//! splitting, nor in an estimate.
+//!
+//! **Tracked cards.** The goal's prints, the sure searches, the other outs and the cards an
+//! out needs (`outs.rs`), and every card that isn't **harmless here**: a card whose use this
+//! turn has an effect that moves a card between zones (`inert::harmless_script`), that a
+//! discard filter other than "any card" passes, that an effect reads in play, or that the
+//! goal names (`Thin::unread`). The rest are harmless: playing one has no effect on the hand
+//! but taking it out, discarding one for a cost takes any card, and a search may find one
+//! in the deck. Classes are as the chance's outcomes merge prints (alike or inert cards); a
+//! class with a tracked print is tracked, and a goal print or a sure search's print must be
+//! a class of its own.
+//!
+//! **The groups**, built from count vectors, never by listing hands: how many of each
+//! tracked class are drawn, and how many harmless cards. A vector's chance is the
+//! multivariate hypergeometric over those sizes, the sum of its hands' chances. A vector is
+//! **covered** when the sure searches in the hand after the draw (drawn or already there)
+//! can be matched to the goal cards still short (each finds one card of a part it finds; a
+//! part short by k needs k copies left in the deck), and Ultra Ball's cost fits by count:
+//! with H cards in the hand, K goal cards kept and P searches played, H − K − P ≥ the cards
+//! their costs discard (each kind at its dearest, the cheapest matching). Covered vectors are
+//! grouped by the counts capped: each part's at what it is short before the draw, each kind
+//! of sure search at the goal cards still short after it; whether a vector is covered reads
+//! only those. A vector that isn't covered is a group of its own, keyed by every tracked
+//! class's count.
+//!
+//! **Why a covered group is worth 1.** One example hand is searched. When it is worth 1, its
+//! sure line (`Search::sure_line`) is checked to read only the group's counts
+//! (`Draw::line_reads_counts`):
+//! - its commands only play sure searches, no more of each kind than every hand of the group
+//!   holds (the capped count, plus the copies already in the hand);
+//! - its picks from the deck are goal cards of a part drawn below its cap (so drawn exactly
+//!   as often in every hand, with the same copies left in the deck), within those copies,
+//!   one per search played;
+//! - its other answers are discards from the hand; with K the goal cards it keeps (each
+//!   part's count less the copies picked), H − K − P is at least what the searches played
+//!   discard, each at its kind's dearest.
+//!
+//! In a hand of the group, each search the line plays is matched to one of the same kind in
+//! that hand, which finds the same goal card. An Item's legality reads the hand (it holds
+//! the search) and, for a discard cost, enough other cards; a search needs a card in the
+//! deck, and the goal card it takes is there. A search offers every card of the deck that
+//! passes its filter, so it offers the goal card (least 0, most 1, in every hand). A discard
+//! takes any cards: at each discard the hand holds H − (discarded so far) − 1 cards besides
+//! the card played, of which K + (found so far) + (searches still to play) = K + P − 1 are
+//! kept, so the spare cards cover the discard while H − K − P covers every discard so far; a
+//! hand discards its own spare cards, which no later step reads. At the end the hand holds
+//! each part's kept copies and the ones picked, so the goal holds. Every hand of the group is
+//! worth at most 1, and this line gets it 1.
+//!
+//! **Why a group that isn't covered is worth its example's value** (rule 5), when
+//! `Draw::harmless_cant_matter` holds. Its hands have the same count of every tracked class
+//! in the hand and the deck, the same hand before the draw and the same deck size; they
+//! differ only by which harmless cards they drew. Take a best line of one hand (a strategy:
+//! commands, picks, and the later draw's outcomes). Leave out its plays of harmless cards:
+//! they take a card out of the hand and do nothing else (the goal only counts cards in the
+//! hand, at least, and freeing a Bench place or the turn's Energy never hurts); its discards
+//! take spare cards by count, the same in every hand. Its searches that would take a
+//! harmless card from the deck: while a later draw is still to come, each search card in the
+//! hand finds a goal card still short with a copy in the deck, and taking that card instead
+//! is at least as good (couple the later draw by swapping the two cards: the hand ends with
+//! the goal card where it would have held the harmless one, or with both). After the last
+//! draw nothing reads the deck's harmless cards. With at most one later draw, every search
+//! the line plays before it is in the hand at the group. What is left reads only tracked
+//! cards and counts, so the same strategy is open in every hand of the group, with the same
+//! chances at the later draw (the same tracked counts and deck size), and every hand is worth
+//! the same. Otherwise the group falls back to its hands.
+//!
+//! **Falling back**: a group's hands, enumerated from its vectors by class, each checked by
+//! line reuse or searched (`Search::add_by_line_reuse`).
+
+use crate::card_data::{Card, Cards};
+use crate::cards::{self, CardEffect, Script};
+use crate::engine::{Chance, ChanceKind, ChoiceKind, Command, Effect, Filter, Outcome, Pause, Pick, Session};
+use crate::game::Print;
+use crate::game::action::Zone;
+
+use super::groups::Step;
+use super::inert::{harmless_script, supporter_spent_or_playing};
+use super::outs::{given_in_play, outs_at, usable_in_play, usable_script};
+use super::reach::names;
+use super::{CardGroup, Est, Goal, Search, SolveError, Sum, choose, line};
+
+/// A goal part in the hand.
+struct Part {
+    /// Its classes (tracked).
+    classes: Vec<usize>,
+    at_least: u32,
+    /// Copies in the hand before the draw.
+    in_hand: u32,
+    /// Copies in the pool.
+    pool: u32,
+}
+
+impl Part {
+    fn missing(&self) -> u32 {
+        self.at_least.saturating_sub(self.in_hand)
+    }
+}
+
+/// Interchangeable sure searches: the prints that find the same goal parts.
+struct Sure {
+    /// Their classes (tracked).
+    classes: Vec<usize>,
+    /// The most cards one's cost discards from the hand.
+    cost: u32,
+    /// The parts they find.
+    finds: Vec<usize>,
+    /// Copies in the hand before the draw.
+    in_hand: u32,
+}
+
+/// A class of the pool's prints, as the chance's outcomes merge them.
+struct Class {
+    prints: Vec<(Print, u32)>,
+    size: u32,
+    /// Copies in the hand before the draw.
+    in_hand: u32,
+    /// For a card that can search the deck: the parts its searches find.
+    searches: Option<Vec<usize>>,
+}
+
+/// A draw valued by sure-out groups.
+pub(super) struct Draw {
+    count: u32,
+    /// Cards in the hand after the draw.
+    hand: u32,
+    all: u32,
+    parts: Vec<Part>,
+    sures: Vec<Sure>,
+    /// The tracked classes, counted one by one in a vector.
+    tracked: Vec<Class>,
+    /// The harmless cards' classes, counted together.
+    harmless: Vec<Class>,
+    /// Each print of the pool: the goal part or the kind of sure search it is in.
+    part_of: Vec<(Print, Option<usize>, Option<usize>)>,
+    /// What `harmless_cant_matter` reads that every hand shares: whether harmless cards are
+    /// known to be read only by count, how many draws may still come after this one, and
+    /// the parts the searches of the Pokémon in play find.
+    unread: bool,
+    draws_left: u32,
+    in_play_searches: Vec<Vec<usize>>,
+}
+
+/// A group: its key, whether it is covered, its vectors and its chance.
+struct Group {
+    key: Vec<u32>,
+    covered: bool,
+    vectors: Vec<Vec<u32>>,
+    chance: f64,
+}
+
+impl Search<'_> {
+    /// The draw, when sure-out groups value it.
+    pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
+        let ChanceKind::Cards { player, count } = chance.kind else {
+            return None;
+        };
+        if !self.speed_ups.sure_out_groups
+            || player != self.player
+            || self.splitting()
+            || self.sampling.is_some()
+            || s.state().turn != self.last_turn
+            || chance.unknown.is_some()
+            || self.opening_hand(s, chance)
+        {
+            return None;
+        }
+        let goal_parts = hand_parts(self.goal)?;
+        let state = s.state();
+        let me = &state.players[self.player as usize];
+        let pool: Vec<&(Print, u32)> = chance.pool.iter().filter(|(_, n)| *n > 0).collect();
+        let all: u32 = pool.iter().map(|(_, n)| n).sum();
+        if count > all {
+            return None;
+        }
+        let card_of = |print: &str| self.cards.of_print(print);
+        let in_hand = |print: &str| {
+            me.hand
+                .iter()
+                .filter(|&&id| state.print_of(id) == Some(print))
+                .count() as u32
+        };
+        let decklist = s.record().start.players[self.player as usize]
+            .deck
+            .contents
+            .as_ref()?;
+        let outs = outs_at(
+            self.cards,
+            self.goal,
+            state,
+            self.player,
+            Some(decklist),
+            self.speed_ups.ability_copies,
+        );
+        let spent = supporter_spent_or_playing(state, self.cards, self.player);
+        let given = given_in_play(self.cards, state, self.player, decklist);
+        let usable = |card: &Card| usable_script(card, spent, &given);
+
+        // Each print's goal part, and its sure search's cost and filter.
+        let part_of_print =
+            |print: &str, card: &Card| goal_parts.iter().position(|(g, _)| names(g, print, card));
+        let mut parts_prints: Vec<Vec<usize>> = vec![Vec::new(); goal_parts.len()];
+        let mut sure_prints: Vec<(Vec<usize>, u32, Vec<usize>)> = Vec::new();
+        let mut tracked_print = vec![false; pool.len()];
+        for (i, (print, _)) in pool.iter().enumerate() {
+            let card = card_of(print)?;
+            if let Some(k) = part_of_print(print, card) {
+                if goal_parts.iter().skip(k + 1).any(|(g, _)| names(g, print, card)) {
+                    // Parts that share a print would need one card counted twice.
+                    return None;
+                }
+                parts_prints[k].push(i);
+                tracked_print[i] = true;
+                continue;
+            }
+            if let Some((cost, filter)) = sure_search(card) {
+                let finds = finds_parts(&[filter], &pool, self.cards, &part_of_print);
+                if !finds.is_empty() {
+                    match sure_prints.iter_mut().find(|(_, _, f)| *f == finds) {
+                        Some((prints, most, _)) => {
+                            prints.push(i);
+                            *most = (*most).max(cost);
+                        }
+                        None => sure_prints.push((vec![i], cost, finds)),
+                    }
+                    tracked_print[i] = true;
+                    continue;
+                }
+            }
+            let out = outs.outs.iter().any(|o| o.print == **print) || outs.needed.contains(print);
+            let harmless = self
+                .thin
+                .as_ref()
+                .is_some_and(|thin| thin.unread(self.goal, print, card))
+                && usable(card).is_none_or(harmless_script);
+            tracked_print[i] = out || !harmless;
+        }
+
+        // The classes: a class with a tracked print is tracked.
+        let mode = self.class_mode(s, chance);
+        let mut classes: Vec<(Option<u32>, Vec<usize>)> = Vec::new();
+        for (i, (print, _)) in pool.iter().enumerate() {
+            let class = mode.map(|mode| self.keys.print_class(print, mode));
+            match classes.iter_mut().find(|(c, _)| class.is_some() && *c == class) {
+                Some((_, members)) => members.push(i),
+                None => classes.push((class, vec![i])),
+            }
+        }
+        let own = |i: usize| {
+            parts_prints.iter().any(|p| p.contains(&i)) || sure_prints.iter().any(|(p, _, _)| p.contains(&i))
+        };
+        let mut tracked: Vec<Class> = Vec::new();
+        let mut harmless: Vec<Class> = Vec::new();
+        let mut class_of_print = vec![usize::MAX; pool.len()];
+        for (_, members) in &classes {
+            if members.len() > 1 && members.iter().any(|&i| own(i)) {
+                // A goal print or a sure search's print shares its class.
+                return None;
+            }
+            let mut searches: Option<Vec<usize>> = None;
+            for &i in members {
+                let found = card_of(&pool[i].0)
+                    .and_then(usable)
+                    .and_then(deck_search_filters)
+                    .map(|filters| finds_parts(&filters, &pool, self.cards, &part_of_print));
+                if let Some(found) = found {
+                    if members.len() > 1 {
+                        return None;
+                    }
+                    searches = Some(found);
+                }
+            }
+            let class = Class {
+                prints: members.iter().map(|&i| pool[i].clone()).collect(),
+                size: members.iter().map(|&i| pool[i].1).sum(),
+                in_hand: members.iter().map(|&i| in_hand(&pool[i].0)).sum(),
+                searches,
+            };
+            if members.iter().any(|&i| tracked_print[i]) {
+                for &i in members {
+                    class_of_print[i] = tracked.len();
+                }
+                tracked.push(class);
+            } else {
+                harmless.push(class);
+            }
+        }
+        let parts: Vec<Part> = goal_parts
+            .iter()
+            .zip(&parts_prints)
+            .map(|((group, at_least), prints)| Part {
+                classes: prints.iter().map(|&i| class_of_print[i]).collect(),
+                at_least: *at_least,
+                in_hand: me
+                    .hand
+                    .iter()
+                    .filter_map(|&id| state.print_of(id))
+                    .filter(|p| card_of(p).is_some_and(|c| names(group, p, c)))
+                    .count() as u32,
+                pool: prints.iter().map(|&i| pool[i].1).sum(),
+            })
+            .collect();
+        let sures: Vec<Sure> = sure_prints
+            .into_iter()
+            .map(|(prints, cost, finds)| Sure {
+                in_hand: prints.iter().map(|&i| in_hand(&pool[i].0)).sum(),
+                classes: prints.iter().map(|&i| class_of_print[i]).collect(),
+                cost,
+                finds,
+            })
+            .collect();
+        let part_of = pool
+            .iter()
+            .enumerate()
+            .map(|(i, (print, _))| {
+                let part = parts_prints.iter().position(|p| p.contains(&i));
+                let class = class_of_print[i];
+                let sure = sures.iter().position(|x| x.classes.contains(&class));
+                (print.clone(), part, sure)
+            })
+            .collect();
+
+        // What every hand shares, for `harmless_cant_matter`.
+        let in_play = usable_in_play(self.cards, state, self.player);
+        let mut draws_left = in_play.iter().filter(|script| draws(script)).count() as u32;
+        for (print, copies) in decklist {
+            if card_of(print).and_then(usable).is_some_and(draws) {
+                let deck = pool.iter().find(|(p, _)| p == print).map_or(0, |(_, n)| *n);
+                draws_left += (in_hand(print) + deck).min(*copies);
+            }
+        }
+        let in_play_searches = in_play
+            .iter()
+            .filter_map(|script| deck_search_filters(script))
+            .map(|filters| finds_parts(&filters, &pool, self.cards, &part_of_print))
+            .collect();
+        Some(Draw {
+            count,
+            hand: me.hand.len() as u32 + count,
+            all,
+            parts,
+            sures,
+            tracked,
+            harmless,
+            part_of,
+            unread: self.thin.is_some(),
+            draws_left,
+            in_play_searches,
+        })
+    }
+
+    /// The draw's value by its groups (above).
+    pub(super) fn by_sure_out_groups(&self, s: &Session, draw: &Draw) -> Result<Est, SolveError> {
+        let mut sum = Sum::default();
+        for group in draw.groups() {
+            let by_example = group.covered || draw.harmless_cant_matter(&group.vectors[0]);
+            if by_example {
+                let example = draw.example(&group);
+                let mut next = s.clone();
+                next.call(example.clone()).expect("a possible outcome");
+                let est = self.deeper(
+                    || line::Move::Chance {
+                        outcome: example.clone(),
+                    },
+                    || self.estimate(&next, &[]),
+                )?;
+                if !group.covered {
+                    sum.add(group.chance, est);
+                    continue;
+                }
+                if est.odds == 1.0
+                    && !est.sampled
+                    && let Some(line) = self.sure_line(&next)?
+                    && draw.line_reads_counts(&next, &line, &group.key)
+                {
+                    sum.add(group.chance, Est::exact(1.0));
+                    continue;
+                }
+            }
+            let members = group
+                .vectors
+                .iter()
+                .flat_map(|v| draw.hands(v))
+                .map(|(o, p)| (o, p, 0))
+                .collect();
+            self.add_by_line_reuse(s, members, &mut sum)?;
+        }
+        Ok(sum.exact())
+    }
+}
+
+impl Draw {
+    /// A vector's count of a part's cards, or of a kind of sure search's.
+    fn of(v: &[u32], classes: &[usize]) -> u32 {
+        classes.iter().map(|&c| v[c]).sum()
+    }
+
+    /// The groups, from every count vector (the tracked classes', then the harmless cards').
+    fn groups(&self) -> Vec<Group> {
+        let mut sizes: Vec<u32> = self.tracked.iter().map(|c| c.size).collect();
+        sizes.push(self.harmless.iter().map(|c| c.size).sum());
+        let mut vectors = Vec::new();
+        let mut v = vec![0u32; sizes.len()];
+        vectors_of(&sizes, 0, self.count, &mut v, &mut vectors);
+        let mut groups: Vec<Group> = Vec::new();
+        for v in vectors {
+            let chance = sizes.iter().zip(&v).map(|(&n, &k)| choose(n, k)).product::<f64>()
+                / choose(self.all, self.count);
+            let covered = self.covered(&v);
+            let key: Vec<u32> = if covered {
+                let short = self.short(&v).iter().sum::<u32>();
+                self.parts
+                    .iter()
+                    .map(|part| Self::of(&v, &part.classes).min(part.missing()))
+                    .chain(self.sures.iter().map(|x| Self::of(&v, &x.classes).min(short)))
+                    .collect()
+            } else {
+                v.clone()
+            };
+            match groups.iter_mut().find(|g| g.covered == covered && g.key == key) {
+                Some(g) => {
+                    g.vectors.push(v);
+                    g.chance += chance;
+                }
+                None => groups.push(Group {
+                    key,
+                    covered,
+                    vectors: vec![v],
+                    chance,
+                }),
+            }
+        }
+        groups
+    }
+
+    /// Each part's goal cards still short after the draw.
+    fn short(&self, v: &[u32]) -> Vec<u32> {
+        self.parts
+            .iter()
+            .map(|part| part.missing().saturating_sub(Self::of(v, &part.classes)))
+            .collect()
+    }
+
+    /// Whether a count vector is covered: the sure searches in the hand matched to the goal
+    /// cards short, cheapest first, and their costs fit by count.
+    fn covered(&self, v: &[u32]) -> bool {
+        let short = self.short(v);
+        for (part, &k) in self.parts.iter().zip(&short) {
+            if k > 0 && part.pool - Self::of(v, &part.classes) < k {
+                return false;
+            }
+        }
+        let needed: u32 = short.iter().sum();
+        // Each search card a unit, cheapest first; each short goal card a slot.
+        let mut units: Vec<&Sure> = Vec::new();
+        for sure in &self.sures {
+            let n = (Self::of(v, &sure.classes) + sure.in_hand).min(needed);
+            units.extend(std::iter::repeat_n(sure, n as usize));
+        }
+        units.sort_by_key(|sure| sure.cost);
+        let slots: Vec<usize> = short
+            .iter()
+            .enumerate()
+            .flat_map(|(part, &k)| std::iter::repeat_n(part, k as usize))
+            .collect();
+        let mut owner: Vec<Option<usize>> = vec![None; slots.len()];
+        let mut cost = 0;
+        let mut matched = 0;
+        for (u, sure) in units.iter().enumerate() {
+            let mut seen = vec![false; slots.len()];
+            if augment(u, &units, &slots, &mut owner, &mut seen) {
+                matched += 1;
+                cost += sure.cost;
+            }
+        }
+        if matched < needed {
+            return false;
+        }
+        let kept: u32 = self
+            .parts
+            .iter()
+            .zip(&short)
+            .map(|(part, &k)| part.at_least - k.min(part.at_least))
+            .sum();
+        self.hand >= kept + needed + cost
+    }
+
+    /// Whether a group that isn't covered is worth its example's value (above): harmless
+    /// cards are read only by count, at most one draw may still come, and, if one may, each
+    /// card in the hand or Pokémon in play that can search the deck finds a goal card still
+    /// short with a copy in the deck.
+    fn harmless_cant_matter(&self, v: &[u32]) -> bool {
+        if !self.unread || self.draws_left > 1 {
+            return false;
+        }
+        if self.draws_left == 0 {
+            return true;
+        }
+        let short = self.short(v);
+        let finds_short = |finds: &[usize]| {
+            finds.iter().any(|&k| {
+                let part = &self.parts[k];
+                short[k] > 0 && part.pool > Self::of(v, &part.classes)
+            })
+        };
+        let in_hand = self
+            .tracked
+            .iter()
+            .enumerate()
+            .filter(|(c, class)| v[*c] + class.in_hand > 0);
+        in_hand
+            .filter_map(|(_, class)| class.searches.as_deref())
+            .chain(self.in_play_searches.iter().map(Vec::as_slice))
+            .all(finds_short)
+    }
+
+    /// A group's example hand: its vector with the fewest goal cards and sure searches, each
+    /// class's cards its first prints, the harmless cards from the first classes.
+    fn example(&self, group: &Group) -> Outcome {
+        let sure_outs = |v: &Vec<u32>| -> u32 {
+            self.parts
+                .iter()
+                .map(|p| Self::of(v, &p.classes))
+                .chain(self.sures.iter().map(|x| Self::of(v, &x.classes)))
+                .sum()
+        };
+        let v = group
+            .vectors
+            .iter()
+            .min_by_key(|v| sure_outs(v))
+            .expect("a group has a vector");
+        let mut prints = Vec::new();
+        for (class, &k) in self.tracked.iter().zip(v.iter()) {
+            prints.extend(class_cards(class, k));
+        }
+        let mut left = v[self.tracked.len()];
+        for class in &self.harmless {
+            let take = left.min(class.size);
+            left -= take;
+            prints.extend(class_cards(class, take));
+        }
+        Outcome::Cards(prints)
+    }
+
+    /// The hands of a count vector, one per set of classes, each with its chance.
+    fn hands(&self, v: &[u32]) -> Vec<(Outcome, f64)> {
+        let tracked: Vec<Print> = self
+            .tracked
+            .iter()
+            .zip(v.iter())
+            .flat_map(|(class, &k)| class_cards(class, k))
+            .collect();
+        let ways: f64 = self
+            .tracked
+            .iter()
+            .zip(v.iter())
+            .map(|(class, &k)| choose(class.size, k))
+            .product();
+        let mut out = Vec::new();
+        let mut taken = vec![0u32; self.harmless.len()];
+        self.harmless_sets(0, v[self.tracked.len()], &mut taken, &mut |taken| {
+            let mut prints = tracked.clone();
+            let mut chance = ways / choose(self.all, self.count);
+            for (class, &k) in self.harmless.iter().zip(taken) {
+                prints.extend(class_cards(class, k));
+                chance *= choose(class.size, k);
+            }
+            out.push((Outcome::Cards(prints), chance));
+        });
+        out
+    }
+
+    fn harmless_sets(&self, c: usize, left: u32, taken: &mut Vec<u32>, f: &mut dyn FnMut(&[u32])) {
+        if c == self.harmless.len() {
+            if left == 0 {
+                f(taken);
+            }
+            return;
+        }
+        let later: u32 = self.harmless[c + 1..].iter().map(|class| class.size).sum();
+        for k in (0..=left.min(self.harmless[c].size)).rev() {
+            if left - k > later {
+                break;
+            }
+            taken[c] = k;
+            self.harmless_sets(c + 1, left - k, taken, f);
+        }
+        taken[c] = 0;
+    }
+
+    /// Whether a covered group's sure line, found at its example `s` (just after the draw),
+    /// reads only the group's counts (above).
+    fn line_reads_counts(&self, s: &Session, line: &[Step], key: &[u32]) -> bool {
+        let mut s = s.clone();
+        let player = match s.pause() {
+            Pause::Commands(player) => *player,
+            _ => return false,
+        };
+        let entry = |print: &str| self.part_of.iter().find(|(p, _, _)| p == print);
+        let mut played = vec![0u32; self.sures.len()];
+        let mut picked = vec![0u32; self.parts.len()];
+        let mut discarded = 0u32;
+        for step in line {
+            let done = match step {
+                Step::Command(command) => {
+                    let Command::PlayCard { card } = command else {
+                        return false;
+                    };
+                    let Some(k) = s
+                        .state()
+                        .print_of(*card)
+                        .and_then(entry)
+                        .and_then(|(_, _, sure)| *sure)
+                    else {
+                        return false;
+                    };
+                    played[k] += 1;
+                    if played[k] > key[self.parts.len() + k] + self.sures[k].in_hand {
+                        return false;
+                    }
+                    s.submit(command.clone()).is_ok()
+                }
+                Step::Picks { choice, picks } => {
+                    if choice.player != player {
+                        return false;
+                    }
+                    match choice.kind {
+                        ChoiceKind::Search => {
+                            if choice.min != 0 || picks.len() != 1 {
+                                return false;
+                            }
+                            for pick in picks {
+                                let Pick::Print(print) = pick else {
+                                    return false;
+                                };
+                                let Some(k) = entry(print).and_then(|(_, part, _)| *part) else {
+                                    return false;
+                                };
+                                picked[k] += 1;
+                            }
+                        }
+                        ChoiceKind::Discard => discarded += picks.len() as u32,
+                        _ => return false,
+                    }
+                    s.answer(picks).is_ok()
+                }
+            };
+            if !done {
+                return false;
+            }
+        }
+        let searches: u32 = played.iter().sum();
+        if picked.iter().sum::<u32>() != searches {
+            return false;
+        }
+        let mut kept = 0;
+        for (part, (&got, &drawn)) in self.parts.iter().zip(picked.iter().zip(key)) {
+            if got > 0 && (drawn >= part.missing() || got > part.pool - drawn) {
+                return false;
+            }
+            if part.in_hand + drawn + got < part.at_least {
+                return false;
+            }
+            kept += part.at_least.saturating_sub(got);
+        }
+        // A hand of the group may play the dearest search of each kind.
+        let costs: u32 = self.sures.iter().zip(&played).map(|(x, &n)| x.cost * n).sum();
+        self.hand >= kept + searches + discarded.max(costs)
+    }
+}
+
+/// `k` cards of a class: its first prints.
+fn class_cards(class: &Class, k: u32) -> Vec<Print> {
+    let mut k = k;
+    let mut out = Vec::new();
+    for (print, n) in &class.prints {
+        let take = k.min(*n);
+        out.extend(std::iter::repeat_n(print.clone(), take as usize));
+        k -= take;
+    }
+    out
+}
+
+/// Every count vector over kinds of these sizes adding up to `left`.
+fn vectors_of(sizes: &[u32], i: usize, left: u32, v: &mut Vec<u32>, out: &mut Vec<Vec<u32>>) {
+    if i == sizes.len() {
+        if left == 0 {
+            out.push(v.clone());
+        }
+        return;
+    }
+    let rest: u32 = sizes[i + 1..].iter().sum();
+    for k in 0..=sizes[i].min(left) {
+        if left - k > rest {
+            continue;
+        }
+        v[i] = k;
+        vectors_of(sizes, i + 1, left - k, v, out);
+    }
+    v[i] = 0;
+}
+
+/// Kuhn's augmenting path: unit `u` takes a slot of a part it finds, moving others along.
+fn augment(
+    u: usize,
+    units: &[&Sure],
+    slots: &[usize],
+    owner: &mut [Option<usize>],
+    seen: &mut [bool],
+) -> bool {
+    for (j, &part) in slots.iter().enumerate() {
+        if seen[j] || !units[u].finds.contains(&part) {
+            continue;
+        }
+        seen[j] = true;
+        if owner[j].is_none_or(|w| augment(w, units, slots, owner, seen)) {
+            owner[j] = Some(u);
+            return true;
+        }
+    }
+    false
+}
+
+/// The goal's parts, for a goal that reads only the hand by "at least" counts: an In hand
+/// part, or an And of them.
+fn hand_parts(goal: &Goal) -> Option<Vec<(&CardGroup, u32)>> {
+    #[allow(unreachable_patterns)]
+    match goal {
+        Goal::InHand { cards, at_least } => Some(vec![(cards, *at_least)]),
+        Goal::And { parts } => {
+            let mut out = Vec::new();
+            for part in parts {
+                out.extend(hand_parts(part)?);
+            }
+            Some(out)
+        }
+        _ => None,
+    }
+}
+
+/// A sure search's discard cost and filter: an Item whose whole effect is "search your deck
+/// for up to 1 card, put it into your hand, then shuffle", with no condition and no cost but
+/// discarding cards of any kind from the hand.
+fn sure_search(card: &Card) -> Option<(u32, &'static Filter)> {
+    let CardEffect::Item(script) = &cards::of(&card.id)?.effect else {
+        return None;
+    };
+    if !script.conditions.is_empty() {
+        return None;
+    }
+    let mut cost = 0;
+    for effect in &script.costs {
+        match effect {
+            Effect::Discard {
+                from: Zone::Hand,
+                count,
+                filter,
+            } if filter.is_any() => cost += count,
+            _ => return None,
+        }
+    }
+    match script.steps.as_slice() {
+        [
+            Effect::Search {
+                from: Zone::Deck,
+                filter,
+                count,
+                to: Zone::Hand,
+                ..
+            },
+            rest @ ..,
+        ] if count.min == 0 && count.max == 1 && rest.iter().all(|e| *e == Effect::ShuffleDeck) => {
+            Some((cost, filter))
+        }
+        _ => None,
+    }
+}
+
+/// The filters of a script's searches of the deck, if it has any.
+fn deck_search_filters(script: &Script) -> Option<Vec<&Filter>> {
+    fn go<'e>(e: &'e Effect, out: &mut Vec<&'e Filter>) {
+        match e {
+            Effect::Search {
+                from: Zone::Deck,
+                filter,
+                ..
+            } => out.push(filter),
+            Effect::When { then, .. } => go(then, out),
+            Effect::FlipCoin { heads: Some(heads) } => go(heads, out),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for e in script.costs.iter().chain(&script.steps) {
+        go(e, &mut out);
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The goal parts with a print in the pool that one of the filters passes.
+fn finds_parts(
+    filters: &[&Filter],
+    pool: &[&(Print, u32)],
+    cards: &Cards,
+    part_of: &dyn Fn(&str, &Card) -> Option<usize>,
+) -> Vec<usize> {
+    let mut found: Vec<usize> = pool
+        .iter()
+        .filter_map(|(print, _)| {
+            let card = cards.of_print(print)?;
+            let part = part_of(print, card)?;
+            filters.iter().any(|f| f.passes(card)).then_some(part)
+        })
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// Whether a script draws.
+fn draws(script: &Script) -> bool {
+    fn go(e: &Effect) -> bool {
+        match e {
+            Effect::Draw { .. } | Effect::DrawUntil { .. } => true,
+            Effect::When { then, .. } => go(then),
+            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(go),
+            _ => false,
+        }
+    }
+    script.costs.iter().chain(&script.steps).any(go)
+}
