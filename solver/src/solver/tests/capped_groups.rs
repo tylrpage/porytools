@@ -70,7 +70,10 @@ fn lillies_draw_is_searched_in_groups() {
     // also differ in the other cards drawn, which no line needs: Solrock and Meowth ex (not
     // inert, so each a class of its own), the Energy and Hariyama.
     let (with, without) = rule_test("Lillie's draw", &["Riolu"], WITHOUT);
-    assert!(with * 2 < without, "{with} positions with capped groups vs {without} without");
+    assert!(
+        with * 2 < without,
+        "{with} positions with capped groups vs {without} without"
+    );
 }
 
 #[test]
@@ -79,5 +82,8 @@ fn a_drawn_ultra_balls_discards_are_checked_in_each_outcome() {
     // line discards two of the other cards drawn, which differ between outcomes: each outcome
     // is checked by line reuse (the line tried in it), and the odds stay the plain search's.
     let (with, without) = rule_test("Lillie's draw with Ultra Ball", &["Riolu"], WITHOUT);
-    assert!(with * 2 < without, "{with} positions with capped groups vs {without} without");
+    assert!(
+        with * 2 < without,
+        "{with} positions with capped groups vs {without} without"
+    );
 }

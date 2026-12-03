@@ -115,6 +115,7 @@ fn split_up_with_lillies_determination_and_blank_trainers_the_odds_and_tree_are_
     let prizes = [RIOLU, BLANK_SUPPORTER, BLANK_ITEM, POKE_PAD, MAKUHITA, FIGHTING];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, LILLIES_DETERMINATION);
     let record = s.record();
+    let mut most_of_all = 0;
     for goal in [
         in_hand(POKE_PAD, 1),
         in_hand(MAKUHITA, 2),
@@ -123,8 +124,11 @@ fn split_up_with_lillies_determination_and_blank_trainers_the_odds_and_tree_are_
         },
     ] {
         let most = same_split_up(&question(record, &goal, Horizon::ThisTurn, None));
-        assert!(most >= 8, "{goal:?}: {most} subproblems at most");
+        // Thinning before the shuffle leaves fewer first commands for some goals (M6 33).
+        assert!(most >= 4, "{goal:?}: {most} subproblems at most");
+        most_of_all = most_of_all.max(most);
     }
+    assert!(most_of_all >= 8, "{most_of_all} subproblems at most");
 }
 
 #[test]

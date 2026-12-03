@@ -25,6 +25,7 @@ mod sampled;
 mod setup;
 mod small_boards;
 mod split;
+mod thin;
 
 const RIOLU: &str = "MEG-76"; // Basic
 const MAKUHITA: &str = "MEG-72"; // Basic

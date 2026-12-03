@@ -14,7 +14,8 @@
 //! - a way for a card of the group to reach the hand this turn: a card the player can still
 //!   use (an Item in hand, a Supporter in hand while none is played this turn, any Pokémon in
 //!   hand or in play with an Ability) whose effects draw, search a card of the group into the
-//!   hand, search the hand for a Pokémon with an Ability (benched, it may use it), or bring
+//!   hand, search into the hand a Pokémon with an Ability (benched, it may use it) or an
+//!   Item or Supporter that draws or searches (Meowth ex finding Lillie's Determination), or bring
 //!   Pokémon into play from the deck (which may have an Ability that does).
 //!   Without one, the hand only loses cards for the rest of the turn: only effects of cards
 //!   the player uses move cards, every engine `Effect` that puts a card into the hand is a
@@ -306,9 +307,10 @@ impl<'a> Reacher<'a> {
         let leaves_play = effects.as_ref().is_none_or(|effects| {
             effects.iter().any(|effect| match effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => takes_from_play(script),
-                CardEffect::Pokemon(pokemon) => {
-                    pokemon.ability.as_ref().is_some_and(|a| takes_from_play(&a.script))
-                }
+                CardEffect::Pokemon(pokemon) => pokemon
+                    .ability
+                    .as_ref()
+                    .is_some_and(|a| takes_from_play(&a.script)),
             })
         });
         let read_in_play = decklist
@@ -463,8 +465,10 @@ impl<'a> Reacher<'a> {
             .flatten()
             .filter_map(|(print, _)| self.cards.of_print(print).filter(|c| names(group, print, c)))
             .collect();
-        // The decklist's Pokémon with an Ability: one searched into the hand may be put into
-        // play and use it (Meowth ex's Last-Ditch Catch, benched from the hand).
+        // The decklist's cards that, searched into the hand, may bring cards in turn: a
+        // Pokémon with an Ability (benched from the hand, it may use it: Meowth ex's Last-Ditch
+        // Catch), an Item, or a Supporter while none is played, whose effects draw or search
+        // (Meowth ex finding Lillie's Determination).
         let able: Vec<&Card> = self
             .decklist
             .iter()
@@ -473,7 +477,8 @@ impl<'a> Reacher<'a> {
             .filter(|c| {
                 cards::of(&c.id).is_some_and(|def| match &def.effect {
                     CardEffect::Pokemon(pokemon) => pokemon.ability.is_some(),
-                    CardEffect::Item(_) | CardEffect::Supporter(_) => false,
+                    CardEffect::Item(script) => moves_cards(script),
+                    CardEffect::Supporter(script) => !supporter_used && moves_cards(script),
                 })
             })
             .collect();
@@ -701,6 +706,27 @@ pub(super) fn takes_from_play(script: &Script) -> bool {
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
+            | Effect::SpecialCondition { .. } => false,
+        }
+    }
+    script.costs.iter().chain(&script.steps).any(effect)
+}
+
+/// Whether the script's effects may put cards into the hand or into play: a draw or a search.
+fn moves_cards(script: &Script) -> bool {
+    fn effect(e: &Effect) -> bool {
+        match e {
+            Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::Search { .. } => true,
+            Effect::When { then, .. } => effect(then),
+            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
+            Effect::Discard { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck
+            | Effect::EvolveSkippingStage1
+            | Effect::ShuffleThisPokemonIntoDeck
             | Effect::MoreDamageThisTurn { .. }
             | Effect::Unclassified
             | Effect::SpecialCondition { .. } => false,

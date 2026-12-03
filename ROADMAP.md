@@ -886,9 +886,17 @@ listed.
   2026-12-03) and Unclassified Item (`unclassified()`, no real card file may use it). The
   solver counts `draw_until` as reading the hand's size (dominance and inert wait, as for a
   shuffle-in); the damage-only Item isn't harmless until 33
-- ☐ [33 Thin before the shuffle, more draws dominate, a second Ability copy isn't an out](docs/tickets/m6/33-thin-before-the-shuffle.md)
+- ☑ [33 Thin before the shuffle, more draws dominate, a second Ability copy isn't an out](docs/tickets/m6/33-thin-before-the-shuffle.md)
   · blocked by 35 (owner grill, 2026-12-03; `docs/solver.md`, "Sure-out groups and the
-  rules before a draw", steps 1 to 3)
+  rules before a draw", steps 1 to 3). Built: `SpeedUps::ability_copies` (`outs.rs`; at node
+  26 Lunatone is no longer an out, nor its Energy and Solrock needed), `thin_before_shuffle`
+  and `more_draws` (`solver/thin.rs`), harmless by effect (`inert::harmless_effect`: the
+  Damage Item is inert after the Supporter, the Unclassified Item isn't). Added to the spec's
+  argument: no specific discard filter, and Bench room for benching. Two small boards added
+  ("Lillie's or Draw 4 in hand", "Meowth ex picks Lillie's or Draw 4"; 17 kept goals); the
+  second found early exit and the ceiling missing a search for a drawing card (0 for 0.945),
+  fixed in `reach.rs`. The inert test now measures with thinning off on both sides, and one
+  split goal has 5 subproblems (fewer first commands)
 - ☐ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · blocked
   by 33 (steps 4 and 5; ends with the owner's review of node 44's draws as counted)
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 34

@@ -49,13 +49,18 @@ pub(super) fn run(record: &crate::game::Record, goal: &Goal, speed_ups: SpeedUps
 }
 
 /// Every goal: the plain search, all speed-ups and each left out give the same odds. How many goals had odds strictly between 0 and 1, and the
-/// positions searched with all speed-ups without and with inert cards, summed.
+/// positions searched without and with inert cards, summed: with every other speed-up but
+/// thinning before the shuffle, which leaves out many of the same lines (M6 33).
 fn same_odds(record: &crate::game::Record, goals: &[Goal]) -> (usize, u64, u64) {
     let none = SpeedUps::NONE;
     let all = SpeedUps::ALL;
+    let with = SpeedUps {
+        thin_before_shuffle: false,
+        ..all
+    };
     let without = SpeedUps {
         inert_cards: false,
-        ..all
+        ..with
     };
     let (mut between, mut before, mut after) = (0, 0, 0);
     for goal in goals {
@@ -70,7 +75,7 @@ fn same_odds(record: &crate::game::Record, goals: &[Goal]) -> (usize, u64, u64) 
             );
         }
         before += run(record, goal, without).1.positions;
-        after += run(record, goal, all).1.positions;
+        after += run(record, goal, with).1.positions;
     }
     (between, before, after)
 }

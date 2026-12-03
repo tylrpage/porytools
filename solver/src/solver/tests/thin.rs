@@ -1,0 +1,64 @@
+//! The rules before a big draw (ticket M6 33, `docs/solver.md`, "Sure-out groups and the
+//! rules before a draw"): thin before the shuffle, and more draws dominate. The small boards'
+//! kept odds are the reference: the same odds with each rule on and off, and a smaller search
+//! with it on; the test-only kit shows what keeps a rule off.
+
+use super::small_boards::{board, rule_test, search};
+use super::*;
+
+/// All speed-ups but thinning before the shuffle.
+const WITHOUT_THIN: SpeedUps = SpeedUps {
+    thin_before_shuffle: false,
+    ..SpeedUps::ALL
+};
+
+#[test]
+fn a_blank_item_is_played_before_lillies_rather_than_shuffled_in() {
+    // Two blank Items and a Fighting Energy in hand, with Lillie's Determination: playing them
+    // first is at least as good as shuffling them in (the coupling in the spec), so Lillie's
+    // waits until they're played.
+    rule_test("blank Items before Lillie's", &["Makuhita"], WITHOUT_THIN);
+    rule_test(
+        "blank Items before Lillie's",
+        &["Riolu", "Makuhita"],
+        WITHOUT_THIN,
+    );
+}
+
+#[test]
+fn a_card_that_reads_the_hands_size_keeps_thinning_before_the_shuffle_off() {
+    // The kit board has a Supporter that draws until 6 in the deck list: keeping a card in the
+    // hand changes what it draws, so playing the harmless Damage Item first may not be as good.
+    let b = board("kit cards");
+    for goal in b.goals {
+        let (_, on) = search(b, goal, SpeedUps::ALL);
+        let (_, off) = search(b, goal, WITHOUT_THIN);
+        assert_eq!(on.positions, off.positions, "{goal:?}");
+    }
+}
+
+/// All speed-ups but more draws dominating.
+const WITHOUT_MORE_DRAWS: SpeedUps = SpeedUps {
+    more_draws: false,
+    ..SpeedUps::ALL
+};
+
+#[test]
+fn lillies_is_played_rather_than_a_supporter_that_draws_fewer() {
+    // Lillie's Determination draws 8 (6 prizes left), the Draw 4 Supporter 4, both after
+    // shuffling the hand in: the 4 are the first 4 of the 8, and more cards never lower an
+    // "at least" goal, so playing the Draw 4 Supporter isn't tried.
+    rule_test("Lillie's or Draw 4 in hand", &["Makuhita"], WITHOUT_MORE_DRAWS);
+}
+
+#[test]
+fn meowth_ex_takes_lillies_rather_than_a_supporter_that_draws_fewer() {
+    // Meowth ex's Last-Ditch Catch searches for a Supporter: taking the Draw 4 Supporter
+    // isn't tried while Lillie's can be taken (the one left behind is a dead card in the deck
+    // either way once the turn's Supporter is played).
+    rule_test(
+        "Meowth ex picks Lillie's or Draw 4",
+        &["Makuhita"],
+        WITHOUT_MORE_DRAWS,
+    );
+}

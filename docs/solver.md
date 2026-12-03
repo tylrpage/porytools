@@ -429,6 +429,29 @@ the 8 cards cover what's missing.
    Supporter is played). Iono is a different shape (the hand goes to the bottom of the deck,
    where it can't be drawn) and stays out. Dormant until Judge has a card file.
 
+   Built (M6 33): rule 1 in `outs.rs` (`SpeedUps::ability_copies`; the result's outs always),
+   for an activated Ability limited by name, while nothing evolves the copy in play and its
+   own effects can't take it out of play. Rules 2 and 3 in `solver/thin.rs`
+   (`SpeedUps::thin_before_shuffle`, `SpeedUps::more_draws`), off for the whole decklist when
+   a card in it reads the hand's or deck's size. "Harmless" is `inert::harmless_effect`, also
+   used by inert cards. What the coupling needed beyond the steps above:
+   - a harmless card passes no discard filter of the decklist that isn't "any card" (else it
+     is needed by Lunar Cycle and its kin), and puts nothing into play that an effect reads
+     there (Solrock);
+   - **Bench room**: benching a Pokémon is a harmless play only while the Bench keeps room
+     for every Pokémon a later play could want there (each Basic of the decklist outside play
+     with an Ability, one per name for an Ability limited by name and none when one in play
+     gives it, one of each name an effect reads in play while none is); a full Bench would
+     tell the two lines apart;
+   - a search that would take x from the deck only trades the search card for a card that
+     counts, so keeping the search card does as much;
+   - a harmless play put to sleep by order pruning doesn't hold the Supporter back (only
+     positions with nothing asleep go into the transposition table).
+   Found on the way (a new small board, "Meowth ex picks Lillie's or Draw 4"): early exit and
+   the ceiling missed that a search can find a card that draws (Meowth ex finding Lillie's),
+   and gave 0 for 0.945; `reach.rs` now counts a search into the hand that can find an Item or
+   a still-playable Supporter that draws or searches.
+
 4. **Sure-out groups: value a draw from counts.** A **sure out** (`GLOSSARY.md`) is a drawn
    card that by itself gets one of the goal's cards into the hand for sure: the goal card, or
    a search that can find one while a copy is still in the deck. At node 44 Riolu and Solrock

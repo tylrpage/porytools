@@ -1,0 +1,321 @@
+//! The rules before a big draw (M6 33, `docs/solver.md`, "Sure-out groups and the rules before
+//! a draw", steps 2 and 3), for a goal that reads only the hand by "at least" counts, in the
+//! horizon's turn.
+//!
+//! **Thin before the shuffle** (`SpeedUps::thin_before_shuffle`). While a harmless play of a
+//! card in the hand is left, a Supporter whose effect is "shuffle your hand into your deck,
+//! then draw n" isn't tried yet: the line that makes the play first, then plays the Supporter,
+//! is at least as good.
+//!
+//! Why it's exact: compare the two lines at the Supporter. Without the play, the card x goes
+//! into the deck and the draw is from a deck one card bigger. Couple the two draws: draw from
+//! the bigger deck, and whenever x comes up, draw the next card in its place. The hand then
+//! holds some card y where it would have held x and is otherwise the same, and the deck lacks
+//! y where it would have held it, or holds x where the other doesn't. Everything x can do,
+//! y (or the card that would have fetched x) can do too:
+//! - x is harmless: its only uses are being discarded for a cost that takes any card, or
+//!   played to no effect. It passes no discard filter of the decklist that isn't "any card",
+//!   the goal doesn't name it, and its play has no effect that moves a card between zones
+//!   (`inert::harmless_effect`) and puts nothing into play that an effect reads there.
+//! - A search that would take x from the deck into the hand only trades the search card for
+//!   x, a card that only counts: keeping the search card in the hand does as much.
+//! - A later draw from the deck with x in it is the same coupling again.
+//! - A Pokémon benched takes a place on the Bench, so benching one is harmless only while the
+//!   Bench keeps room for every Pokémon a later play could want there (`room_left`).
+//! - Nothing the player may use this turn reads the hand's or the deck's size (no "draw until"
+//!   in the decklist): a hand one card bigger would tell the two lines apart.
+//! - A card kept in the hand never lowers an "at least" goal.
+//!
+//! So every hand without the play is matched by a hand with it worth at least as much, with
+//! the same chance. A harmless play put to sleep by order pruning was tried before this
+//! position, so only one still to try here holds the Supporter back.
+//!
+//! **More draws dominate** (`SpeedUps::more_draws`). Between two Supporters of that shape,
+//! neither named by the goal, the one that draws fewer (its count worked out now: Lillie's
+//! Determination 8 with 6 Prize cards left) isn't played while the other can be, and isn't
+//! taken by a search while the other could be taken in its place. Why it's exact: the
+//! smaller draw is the first n cards of the larger one, and more cards never lower an "at
+//! least" goal (with the same hand- and deck-size condition). The Supporter not played stays
+//! in the hand or the deck as a card no line can tell from the other: once the turn's
+//! Supporter is played, both are only "some card", passing the same filters (filters read
+//! kinds, never names). Iono's shape (the hand to the bottom of the deck) isn't this one.
+
+use crate::card_data::{Card, Cards, Kind};
+use crate::cards::{self, CardEffect, Script};
+use crate::engine::Condition;
+use crate::engine::{Command, Effect, Filter};
+use crate::game::queries::{bench_limit, prizes_remaining};
+use crate::game::record::Contents;
+use crate::game::{Player, State};
+
+use super::Goal;
+use super::inert::harmless_script;
+use super::outs::given_in_play;
+use super::reach::{names_read_in_play, reads_only_the_hand, scripts_of};
+
+/// What the rules before a draw need from the decklist.
+pub(super) struct Thin {
+    list: Contents,
+    /// The decklist's discard filters that aren't "any card".
+    discards: Vec<Filter>,
+    read_in_play: Vec<&'static str>,
+}
+
+impl Thin {
+    /// For this goal and decklist; `None` when the rules can't apply: the goal reads more than
+    /// the hand, the decklist isn't known, or a card in it reads the hand's or deck's size.
+    pub(super) fn new(cards: &Cards, goal: &Goal, decklist: Option<&Contents>) -> Option<Thin> {
+        if !reads_only_the_hand(goal) {
+            return None;
+        }
+        let list = decklist?;
+        let mut discards = Vec::new();
+        for (print, _) in list {
+            let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
+                continue;
+            };
+            for script in scripts_of(&def.effect) {
+                for effect in script.costs.iter().chain(&script.steps) {
+                    if reads_sizes(effect) {
+                        return None;
+                    }
+                    discard_filters(effect, &mut discards);
+                }
+            }
+        }
+        Some(Thin {
+            list: list.clone(),
+            discards,
+            read_in_play: names_read_in_play(cards, list),
+        })
+    }
+
+    /// Whether the command plays a Supporter whose effect is "shuffle your hand into your
+    /// deck, then draw n".
+    pub(super) fn shuffles_and_draws(&self, cards: &Cards, state: &State, command: &Command) -> bool {
+        let Command::PlayCard { card } = *command else {
+            return false;
+        };
+        let Some(data) = state.print_of(card).and_then(|p| cards.of_print(p)) else {
+            return false;
+        };
+        matches!(
+            cards::of(&data.id).map(|def| &def.effect),
+            Some(CardEffect::Supporter(script)) if shuffle_then_draw(script).is_some()
+        )
+    }
+
+    /// The fewest and most cards the print draws if it is a Supporter that shuffles the hand
+    /// in and draws, not named by the goal, worked out now.
+    pub(super) fn draws(
+        &self,
+        cards: &Cards,
+        goal: &Goal,
+        state: &State,
+        player: Player,
+        print: &str,
+    ) -> Option<(u32, u32)> {
+        let data = cards.of_print(print)?;
+        if goal.may_tell_apart(print, data) {
+            return None;
+        }
+        let Some(CardEffect::Supporter(script)) = cards::of(&data.id).map(|def| &def.effect) else {
+            return None;
+        };
+        let (count, instead) = shuffle_then_draw(script)?;
+        Some(match instead {
+            None => (count, count),
+            Some((Condition::PrizesRemaining(k), n)) => {
+                let n = if prizes_remaining(state, player) == k {
+                    n
+                } else {
+                    count
+                };
+                (n, n)
+            }
+            Some((Condition::DrewCards | Condition::InPlayNamed(_), n)) => (count.min(n), count.max(n)),
+        })
+    }
+
+    /// Whether the print draws fewer than another of these (`draws`) does for sure.
+    pub(super) fn draws_fewer<'p>(
+        &self,
+        cards: &Cards,
+        goal: &Goal,
+        state: &State,
+        player: Player,
+        print: &str,
+        mut others: impl Iterator<Item = &'p str>,
+    ) -> bool {
+        let Some((_, most)) = self.draws(cards, goal, state, player, print) else {
+            return false;
+        };
+        others.any(|other| {
+            self.draws(cards, goal, state, player, other)
+                .is_some_and(|(fewest, _)| fewest > most)
+        })
+    }
+
+    /// Whether the command is a harmless play of a card in the hand (see the module's doc).
+    pub(super) fn harmless_play(
+        &self,
+        cards: &Cards,
+        goal: &Goal,
+        state: &State,
+        player: Player,
+        command: &Command,
+    ) -> bool {
+        let card = match *command {
+            Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
+                card
+            }
+            _ => return false,
+        };
+        let Some(print) = state.print_of(card) else {
+            return false;
+        };
+        let Some(data) = cards.of_print(print) else {
+            return false;
+        };
+        if goal.may_tell_apart(print, data) || self.discards.iter().any(|f| f.passes(data)) {
+            return false;
+        }
+        let effect = cards::of(&data.id).map(|def| &def.effect);
+        match command {
+            Command::PlayCard { .. } => {
+                (data.trainer.as_deref() == Some("Item") || data.is_tool())
+                    && match effect {
+                        None => true,
+                        Some(CardEffect::Item(script)) => harmless_script(script),
+                        Some(_) => false,
+                    }
+            }
+            Command::PlayBasic { .. } => {
+                if self.read_in_play.contains(&data.name.as_str()) {
+                    return false;
+                }
+                let given = given_in_play(cards, state, player, &self.list);
+                let no_ability = match effect {
+                    None => true,
+                    Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.as_ref().is_none_or(|a| {
+                        a.trigger.is_none() && a.one_per_turn_named.is_some_and(|n| given.contains(&n))
+                    }),
+                    Some(_) => false,
+                };
+                no_ability && self.room_left(cards, state, player, &given)
+            }
+            Command::AttachEnergy { .. } => data.kind == Kind::Energy,
+            _ => false,
+        }
+    }
+
+    /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
+    /// play could want there: each Basic of the decklist outside play with an Ability (one
+    /// per name when the Ability is one a turn by name, none when one in play gives it), and
+    /// one of each name an effect reads in play while none is.
+    fn room_left(&self, cards: &Cards, state: &State, player: Player, given: &[&str]) -> bool {
+        let me = &state.players[player as usize];
+        let in_play: Vec<&Card> = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .flat_map(|pk| &pk.stack)
+            .filter_map(|&id| cards.of_print(state.print_of(id)?))
+            .collect();
+        let mut wanted = 0usize;
+        let mut names: Vec<&str> = Vec::new();
+        for (print, copies) in &self.list {
+            let Some(card) = cards.of_print(print).filter(|c| c.is_basic_pokemon()) else {
+                continue;
+            };
+            let outside =
+                (*copies as usize).saturating_sub(in_play.iter().filter(|c| c.id == card.id).count());
+            if outside == 0 {
+                continue;
+            }
+            if self.read_in_play.contains(&card.name.as_str())
+                && !in_play.iter().any(|c| c.name == card.name)
+                && !names.contains(&card.name.as_str())
+            {
+                names.push(&card.name);
+                wanted += 1;
+                continue;
+            }
+            let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {
+                continue;
+            };
+            let Some(ability) = &pokemon.ability else {
+                continue;
+            };
+            match ability.one_per_turn_named {
+                Some(n) if given.contains(&n) || names.contains(&n) => {}
+                Some(n) => {
+                    names.push(n);
+                    wanted += 1;
+                }
+                None => wanted += outside,
+            }
+        }
+        me.bench.len() + 1 + wanted <= bench_limit(state, player)
+    }
+}
+
+/// The draw of a script that is "shuffle your hand into your deck, then draw n": its count
+/// and the count instead while a condition holds.
+pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Condition, u32)>)> {
+    if !script.conditions.is_empty() || !script.costs.is_empty() {
+        return None;
+    }
+    match script.steps.as_slice() {
+        [Effect::ShuffleHandIntoDeck, Effect::Draw { count, instead }] => Some((*count, *instead)),
+        _ => None,
+    }
+}
+
+/// Whether the effect reads the hand's or the deck's size. Every kind says.
+fn reads_sizes(effect: &Effect) -> bool {
+    match effect {
+        Effect::DrawUntil { .. } => true,
+        Effect::When { then, .. } => reads_sizes(then),
+        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(reads_sizes),
+        Effect::Search { .. }
+        | Effect::Discard { .. }
+        | Effect::ShuffleDeck
+        | Effect::SwitchActive { .. }
+        | Effect::ShuffleHandIntoDeck
+        | Effect::Draw { .. }
+        | Effect::EvolveSkippingStage1
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
+        | Effect::SpecialCondition { .. } => false,
+    }
+}
+
+/// Notes the effect's discard filters that aren't "any card". Every kind says.
+fn discard_filters(effect: &Effect, found: &mut Vec<Filter>) {
+    match effect {
+        Effect::Discard { filter, .. } => {
+            if !filter.is_any() && !found.contains(filter) {
+                found.push(filter.clone());
+            }
+        }
+        Effect::When { then, .. } => discard_filters(then, found),
+        Effect::FlipCoin { heads } => {
+            if let Some(heads) = heads {
+                discard_filters(heads, found);
+            }
+        }
+        Effect::Search { .. }
+        | Effect::ShuffleDeck
+        | Effect::SwitchActive { .. }
+        | Effect::ShuffleHandIntoDeck
+        | Effect::Draw { .. }
+        | Effect::EvolveSkippingStage1
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
+        | Effect::SpecialCondition { .. } => {}
+    }
+}

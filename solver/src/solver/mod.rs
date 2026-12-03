@@ -36,6 +36,7 @@ mod reach;
 mod split;
 #[cfg(test)]
 mod tests;
+mod thin;
 
 use key::{Key, Keys};
 pub use line::{
@@ -253,6 +254,13 @@ pub struct SpeedUps {
     /// A second copy of an Ability isn't an out (M6 33, `outs.rs`): a Pokémon isn't an out by
     /// an Ability limited to one a turn by name while one in play gives it.
     pub ability_copies: bool,
+    /// Thin before the shuffle (M6 33, `thin.rs`): in the horizon's turn, for a goal in the
+    /// hand, a Supporter that shuffles the hand in and draws waits while a harmless play is
+    /// left.
+    pub thin_before_shuffle: bool,
+    /// More draws dominate (M6 33, `thin.rs`): of two Supporters that shuffle the hand in and
+    /// draw, the one drawing fewer isn't played or taken by a search while the other can be.
+    pub more_draws: bool,
 }
 
 impl SpeedUps {
@@ -269,6 +277,8 @@ impl SpeedUps {
         out_classes: false,
         capped_groups: false,
         ability_copies: false,
+        thin_before_shuffle: false,
+        more_draws: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
@@ -283,6 +293,8 @@ impl SpeedUps {
         out_classes: true,
         capped_groups: true,
         ability_copies: true,
+        thin_before_shuffle: true,
+        more_draws: true,
     };
 }
 
@@ -729,6 +741,8 @@ struct Search<'a> {
     /// A search from the setup, against the passive opponent from the start.
     setup: bool,
     reacher: Reacher<'a>,
+    /// The rules before a big draw (`thin.rs`), when they can apply.
+    thin: Option<thin::Thin>,
     /// The transposition table: the odds from each position of the player's commands
     /// searched with nothing pruned by order, and from each chance step (`chance_key`).
     table: RefCell<HashMap<Key, Est>>,
@@ -777,6 +791,9 @@ impl<'a> Search<'a> {
         if setup && speed_ups.alike_cards && !reacher.fills_deck() && nothing_known_in_deck(s, player) {
             keys = keys.in_the_setup(reach::reads_only_the_hand(goal) && reacher.blank_deck());
         }
+        let thin = (speed_ups.thin_before_shuffle || speed_ups.more_draws)
+            .then(|| thin::Thin::new(cards, goal, decklist.as_ref()))
+            .flatten();
         Search {
             cards,
             goal,
@@ -787,6 +804,7 @@ impl<'a> Search<'a> {
             keys,
             setup,
             reacher,
+            thin,
             table: RefCell::new(HashMap::new()),
             sampling: None,
             seed: 0,
@@ -1458,6 +1476,29 @@ impl<'a> Search<'a> {
             // Only the order commands are tried in: the best of them is the same.
             legal.sort_by_key(|(command, _)| std::cmp::Reverse(self.reacher.hint(self.goal, state, command)));
         }
+        // Thin before the shuffle (`thin.rs`): while a harmless play still to try here is
+        // left, the Supporter that shuffles the hand in and draws waits.
+        let thin = self.thin.as_ref().filter(|_| last);
+        let thin_first = thin.is_some_and(|thin| {
+            self.speed_ups.thin_before_shuffle
+                && legal.iter().any(|(command, verdict)| {
+                    verdict.is_ok()
+                        && !tried.contains(&class(command))
+                        && thin.harmless_play(self.cards, self.goal, state, self.player, command)
+                })
+        });
+        // More draws dominate (`thin.rs`): the cards played by the commands still to try here.
+        let played: Vec<&str> = match thin {
+            Some(_) if self.speed_ups.more_draws => legal
+                .iter()
+                .filter(|(command, verdict)| verdict.is_ok() && !tried.contains(&class(command)))
+                .filter_map(|(command, _)| match command {
+                    Command::PlayCard { card } => state.print_of(*card),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
         for (command, verdict) in legal {
             let checked_instead =
                 matches!(command, Command::Attack { .. }) || (last && command == Command::EndTurn);
@@ -1465,6 +1506,21 @@ impl<'a> Search<'a> {
                 continue;
             }
             if !tried.insert(class(&command)) {
+                continue;
+            }
+            if let Some(thin) = thin
+                && let Command::PlayCard { card } = command
+                && let Some(print) = state.print_of(card)
+                && ((thin_first && thin.shuffles_and_draws(self.cards, state, &command))
+                    || thin.draws_fewer(
+                        self.cards,
+                        self.goal,
+                        state,
+                        self.player,
+                        print,
+                        played.iter().copied(),
+                    ))
+            {
                 continue;
             }
             // With no card file in the deck, in every turn of a setup search (`reach.rs`):
@@ -1562,9 +1618,35 @@ impl<'a> Search<'a> {
                 _ => {}
             }
         }
+        // More draws dominate (`thin.rs`): a search doesn't take a Supporter that draws fewer
+        // while one that draws more could be taken in its place.
+        let state = s.state();
+        let thin = self.thin.as_ref().filter(|_| {
+            self.speed_ups.more_draws && choice.kind == ChoiceKind::Search && state.turn == self.last_turn
+        });
+        fn print_of<'p>(state: &'p State, pick: &'p Pick) -> Option<&'p str> {
+            match pick {
+                Pick::Print(print) => Some(print.as_str()),
+                Pick::Card(id) => state.print_of(*id),
+                _ => None,
+            }
+        }
         for picks in picks {
             if best.odds == 1.0 {
                 break;
+            }
+            if let Some(thin) = thin {
+                let left = choice
+                    .options
+                    .iter()
+                    .filter(|o| !picks.contains(o))
+                    .filter_map(|o| print_of(state, o));
+                let fewer = picks.iter().filter_map(|p| print_of(state, p)).any(|print| {
+                    thin.draws_fewer(self.cards, self.goal, state, self.player, print, left.clone())
+                });
+                if fewer {
+                    continue;
+                }
             }
             let mut next = s.clone();
             next.answer(&picks).expect("an allowed answer");

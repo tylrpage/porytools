@@ -270,7 +270,12 @@ fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<
 /// The one-a-turn names of activated Abilities a Pokémon of the player's in play gives for
 /// the rest of the turn: nothing in the decklist evolves it, and its own effects can't take
 /// it out of play.
-pub(super) fn given_in_play(cards: &Cards, state: &State, player: Player, list: &Contents) -> Vec<&'static str> {
+pub(super) fn given_in_play(
+    cards: &Cards,
+    state: &State,
+    player: Player,
+    list: &Contents,
+) -> Vec<&'static str> {
     let me = &state.players[player as usize];
     let evolves = |name: &str| {
         list.iter()
@@ -279,7 +284,11 @@ pub(super) fn given_in_play(cards: &Cards, state: &State, player: Player, list: 
     };
     let mut given = Vec::new();
     for pk in me.active.iter().chain(&me.bench) {
-        let Some(card) = pk.stack.last().and_then(|&id| cards.of_print(state.print_of(id)?)) else {
+        let Some(card) = pk
+            .stack
+            .last()
+            .and_then(|&id| cards.of_print(state.print_of(id)?))
+        else {
             continue;
         };
         let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {

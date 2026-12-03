@@ -230,6 +230,46 @@ fn kit_cards() -> Session<'static> {
     s
 }
 
+/// Going second, after a Poké Pad that found nothing: two Supporters that shuffle the hand in
+/// and draw, Lillie's Determination (8 with 6 prizes) and the test-only Draw 4 Supporter,
+/// both in hand when `in_hand`, else Meowth ex in hand to search for one.
+fn lillies_or_draw_4(in_hand: bool) -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 2),
+        (MAKUHITA, 3),
+        (FIGHTING, 10),
+        (LILLIES_DETERMINATION, 2),
+        (DRAW_4_SUPPORTER, 2),
+        (MEOWTH_EX, 1),
+        (POKE_PAD, 2),
+    ]);
+    let hand = if in_hand {
+        [
+            RIOLU,
+            POKE_PAD,
+            LILLIES_DETERMINATION,
+            DRAW_4_SUPPORTER,
+            FIGHTING,
+            FIGHTING,
+            FIGHTING,
+        ]
+    } else {
+        [RIOLU, POKE_PAD, MEOWTH_EX, FIGHTING, FIGHTING, FIGHTING, FIGHTING]
+    };
+    let prizes = [MAKUHITA, FIGHTING, FIGHTING, FIGHTING, POKE_PAD, RIOLU];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+fn lillies_or_draw_4_in_hand() -> Session<'static> {
+    lillies_or_draw_4(true)
+}
+
+fn meowth_ex_picks_lillies_or_draw_4() -> Session<'static> {
+    lillies_or_draw_4(false)
+}
+
 pub(super) const BOARDS: &[Board] = &[
     Board {
         name: "tiny deck after the draw",
@@ -269,6 +309,16 @@ pub(super) const BOARDS: &[Board] = &[
         name: "kit cards",
         build: kit_cards,
         goals: &[&["Makuhita"], &["Riolu", "Makuhita"]],
+    },
+    Board {
+        name: "Lillie's or Draw 4 in hand",
+        build: lillies_or_draw_4_in_hand,
+        goals: &[&["Makuhita"]],
+    },
+    Board {
+        name: "Meowth ex picks Lillie's or Draw 4",
+        build: meowth_ex_picks_lillies_or_draw_4,
+        goals: &[&["Makuhita"]],
     },
 ];
 
@@ -326,8 +376,14 @@ pub(super) fn rule_test(board_name: &str, goal: &[&str], without: SpeedUps) -> (
     let b = board(board_name);
     let (on, with_stats) = search(b, goal, SpeedUps::ALL);
     let (off, without_stats) = search(b, goal, without);
-    assert!(close(on, kept), "{board_name}, {goal:?}: {on} with the rule vs the kept {kept}");
-    assert!(close(off, kept), "{board_name}, {goal:?}: {off} without the rule vs the kept {kept}");
+    assert!(
+        close(on, kept),
+        "{board_name}, {goal:?}: {on} with the rule vs the kept {kept}"
+    );
+    assert!(
+        close(off, kept),
+        "{board_name}, {goal:?}: {off} without the rule vs the kept {kept}"
+    );
     let (with, without) = (with_stats.positions, without_stats.positions);
     assert!(
         with < without,

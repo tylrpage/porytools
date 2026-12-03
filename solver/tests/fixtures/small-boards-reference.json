@@ -107,5 +107,19 @@
       "Makuhita"
     ],
     "odds": 0.20824175824175822
+  },
+  {
+    "board": "Lillie's or Draw 4 in hand",
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 0.9090909090909091
+  },
+  {
+    "board": "Meowth ex picks Lillie's or Draw 4",
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 0.9454545454545455
   }
 ]

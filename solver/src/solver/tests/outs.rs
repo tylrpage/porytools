@@ -134,7 +134,9 @@ fn a_second_copy_of_a_once_a_turn_ability_isnt_an_out() {
     const LUNATONE: &str = "ASC-105";
     const SOLROCK: &str = "MEG-75";
     let deck = deck_with(&[(LUNATONE, 3), (SOLROCK, 2)]);
-    let hand = [MAKUHITA, LUNATONE, LUNATONE, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let hand = [
+        MAKUHITA, LUNATONE, LUNATONE, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+    ];
     let riolu = in_hand(RIOLU, 1);
     let s = your_turn_1(deck.clone(), &hand, 1, &[FIGHTING; 6], FIGHTING);
     assert!(!is_out(&s, &riolu, LUNATONE), "a Lunatone is on the Bench");
