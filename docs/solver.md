@@ -192,10 +192,14 @@ Planned (owner grill, 2026-12-02; tickets M6 28 and 29):
     every line's odds, and a command that reaches it is a best command. Floating-point sums
     and the closed form may differ in the last bits: the stop allows 1e-12, and the answer
     is the best command's own value, within 1e-12 of the true one.
-    It also needs the engine's draws to agree with a fixed split of the prizes: today, before
-    the first deck search, once seen cards go back into the deck, what's known of it is a
-    lower bound that makes later draws too hopeful, and a line can beat the ceiling. So the
-    stop waits for exact deck knowledge (owner, 2026-12-02).
+    It also needs the engine's draws to agree with a fixed split of the prizes. Before the
+    first deck search, once seen cards are in the deck, what's known of it is a lower bound:
+    drawing one forgets which copy it was, so later draws are too hopeful and a line can
+    beat the ceiling. So before the first search there's no ceiling once a card of the
+    player's went into the deck since the setup, or while one they may still use this turn
+    can put cards into it (owner,
+    2026-12-02, until that knowledge is exact). Without either, draws only take cards out of
+    Not seen yet, which keeps the prizes' split.
   - Only in the horizon's turn: in a turn before it, a Knock Out can take a Prize card.
   - **The pool**: the same unseen cards and prize count as the search's `Prizes` chance, so
     the two agree. After the player's first deck search the prizes are known and the ceiling

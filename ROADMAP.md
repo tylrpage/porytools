@@ -789,18 +789,28 @@ listed.
   from the decklist) stops a decision once a command reaches it: Fighting Gong at node 26,
   without trying Lillie's. Bound pruning deferred until measured. `docs/solver.md`,
   "Search"; tickets 28 (rewritten) and 29
-- ☐ [28 Ceiling stop](docs/tickets/m6/28-ceiling-stop.md) · blocked by exact deck knowledge
-  (below); before 23. Built so far (2026-12-02): `solver/src/solver/ceiling.rs`, every part's
+- ☑ [28 Ceiling stop](docs/tickets/m6/28-ceiling-stop.md) · before 23; node 26 moved to exact
+  deck knowledge (below, owner 2026-12-02). `solver/src/solver/ceiling.rs`: every part's
   ceiling by hand (In hand, In play with the place's room, Can attack and Energy attached
-  with the Energy cap, And / Or jointly, 0 or 1 once the prizes are known) and
-  `SpeedUps::ceiling`, off in `ALL`. Turning it on found the plain search rating a line
-  above a true ceiling: before the first deck search, once seen cards go back into the deck
-  (Lillie's Determination), `own_deck`'s lower bound forgets which copy was drawn ("it may
-  have been the known one"), so later draws are too hopeful (2/7 for a Makuhita instead of
-  1/9; ignored test `after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds`)
+  with the Energy cap, And / Or jointly, 0 or 1 once the prizes are known); `SpeedUps::ceiling`
+  on in `ALL`. Turning it on everywhere found the plain search rating a line above a true
+  ceiling: before the first deck search, once seen cards go back into the deck (Lillie's
+  Determination), `own_deck`'s lower bound forgets which copy was drawn ("it may have been
+  the known one"), so later draws are too hopeful (2/7 for a Makuhita instead of 1/9; test
+  `after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds`). So before the
+  first search there's no ceiling while a card of the player's went into the deck since the
+  setup, or one they may still use this turn can put cards into it. The wide real-node run
+  (6 games, 800 comparisons, release, 18 min): the same odds as the plain search. Timings
+  (release, Windows dev PC, capped at 2M positions, neither finishes either way): node 44
+  "Solrock, Riolu" 52.9 s with it, 49.9 s without; node 26 (index 25) "Riolu" 62.4 s with,
+  54.8 s without: about 940k ceilings at about 5 µs each (4.8 s), the rest a different mix
+  of positions. Not done: the hint that tries a search for a goal card before a draw (only
+  the order; nothing to measure it on until node 26 gets a ceiling)
 - ☐ **[owner + me]** Exact deck knowledge after seen cards go back into the deck (owner,
-  2026-12-02: fix it before 28): a real posterior instead of the M6 01 lower bound, so the
-  odds aren't overstated. Needs a grill and a ticket
+  2026-12-02): a real posterior instead of the M6 01 lower bound, so the odds aren't
+  overstated; then the ceiling's rule before the first search goes, and node 26 "Riolu"
+  (Lillie's in hand) gets it: the line tree opens with Fighting Gong, exact, and the ignored
+  `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` runs. Needs a grill and a ticket
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal

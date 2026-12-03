@@ -169,6 +169,8 @@ pub(super) struct Reacher<'a> {
     /// The most Energy the decklist's card files can attach in a turn (`u32::MAX`: no most,
     /// or the decklist isn't known).
     pub(super) attach_most: u32,
+    /// Which kinds of the decklist's cards can put cards into the deck.
+    fillers: Shufflers,
 }
 
 /// Whether any of the decklist's effects can take a card out of the discard pile, or a card
@@ -279,6 +281,16 @@ impl<'a> Reacher<'a> {
                 .collect()
         });
         let blank = effects.as_ref().is_some_and(|effects| effects.is_empty());
+        let mut fillers = Shufflers::default();
+        for effect in effects.iter().flatten() {
+            match effect {
+                CardEffect::Item(script) => fillers.item |= fills_deck(script),
+                CardEffect::Supporter(script) => fillers.supporter |= fills_deck(script),
+                CardEffect::Pokemon(pokemon) => {
+                    fillers.pokemon |= pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
+                }
+            }
+        }
         let fills_deck = effects.is_none_or(|effects| {
             effects.iter().any(|effect| match effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => fills_deck(script),
@@ -290,9 +302,12 @@ impl<'a> Reacher<'a> {
         let read_in_play = decklist
             .as_ref()
             .map_or_else(Vec::new, |list| names_read_in_play(cards, list));
-        let attach_most = decklist.as_ref().map_or(u32::MAX, |list| attach_most(cards, list));
+        let attach_most = decklist
+            .as_ref()
+            .map_or(u32::MAX, |list| attach_most(cards, list));
         Reacher {
             attach_most,
+            fillers,
             cards,
             player,
             decklist,
@@ -312,6 +327,19 @@ impl<'a> Reacher<'a> {
     /// Whether a card in the decklist may put cards into the deck.
     pub(super) fn fills_deck(&self) -> bool {
         self.fills_deck
+    }
+
+    /// Whether a card of the decklist the player may still use this turn can put cards into
+    /// the deck: any Item or Ability that does, a Supporter that does while none is played
+    /// (`true` when the decklist isn't known).
+    pub(super) fn may_fill_deck_this_turn(&self, state: &State) -> bool {
+        if self.decklist.is_none() {
+            return true;
+        }
+        let fillers = self.fillers;
+        fillers.item
+            || fillers.pokemon
+            || (fillers.supporter && !supporter_played_this_turn(state, self.cards, self.player))
     }
 
     /// Whether the command can't do better than the player's other commands here (see

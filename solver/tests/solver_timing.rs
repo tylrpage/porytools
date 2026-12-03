@@ -3,7 +3,8 @@
 //! roadmap. Run with `cargo test --release --test solver_timing -- --ignored --nocapture`.
 //! NODE and GOAL (names, comma-separated, all of them) pick the node and goal; PLAIN=1 also
 //! runs the plain search (no speed-ups) and checks it gives the same odds; NEXT=1 asks by next
-//! turn instead of this turn; BUDGET gives up past that many positions (to time a search
+//! turn instead of this turn; NO_CEILING=1 also runs without the ceiling stop (same odds);
+//! BUDGET gives up past that many positions (to time a search
 //! that doesn't finish).
 
 use std::time::Instant;
@@ -68,6 +69,13 @@ fn timing_on_a_real_mid_turn_node() {
     if std::env::var("PLAIN").is_ok() {
         runs.push(("plain", SpeedUps::NONE));
     }
+    if std::env::var("NO_CEILING").is_ok() {
+        let speed_ups = SpeedUps {
+            ceiling: false,
+            ..SpeedUps::ALL
+        };
+        runs.push(("no ceiling stop", speed_ups));
+    }
     let budget: u64 = std::env::var("BUDGET")
         .ok()
         .and_then(|n| n.parse().ok())
@@ -86,7 +94,7 @@ fn timing_on_a_real_mid_turn_node() {
         );
         answers.push(result.map(|(odds, _)| odds));
     }
-    if let [fast, plain] = &answers[..] {
-        assert_eq!(fast, plain);
+    for other in &answers[1..] {
+        assert_eq!(&answers[0], other);
     }
 }

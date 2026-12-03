@@ -60,7 +60,13 @@ fn a_drawing_supporter_is_an_out_until_the_turns_supporter_is_played() {
         FIGHTING,
         FIGHTING,
     ];
-    let mut s = your_turn_1_going_second(deck_with(&[(LILLIES, 4), (BLANK_SUPPORTER, 1)]), &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let mut s = your_turn_1_going_second(
+        deck_with(&[(LILLIES, 4), (BLANK_SUPPORTER, 1)]),
+        &hand,
+        0,
+        &[FIGHTING; 6],
+        FIGHTING,
+    );
     let goal = in_hand(RIOLU, 1);
     assert!(outs_now(&s, &goal).contains(&(LILLIES.into(), OutKind::Draw)));
     let card = crate::cards::testing::in_hand(&s, BLANK_SUPPORTER)[0];
@@ -74,7 +80,13 @@ fn a_search_is_an_out_while_it_can_find_an_out() {
     // is one, so until the turn's Supporter is played; never with only a blank Supporter to
     // find. And it's an out for a goal naming a Supporter, as any search for a goal card.
     let hand = [
-        MAKUHITA, BLANK_SUPPORTER, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+        MAKUHITA,
+        BLANK_SUPPORTER,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
     ];
     let deck = deck_with(&[(LILLIES, 4), (MEOWTH_EX, 1), (BLANK_SUPPORTER, 1)]);
     let mut s = your_turn_1_going_second(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
@@ -92,8 +104,16 @@ fn a_search_is_an_out_while_it_can_find_an_out() {
 
 #[test]
 fn a_result_carries_the_goals_outs() {
-    let hand = [MAKUHITA, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
-    let s = your_turn_1(deck_with(&[(ULTRA_BALL, 4)]), &hand, 0, &[FIGHTING; 6], ULTRA_BALL);
+    let hand = [
+        MAKUHITA, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+    ];
+    let s = your_turn_1(
+        deck_with(&[(ULTRA_BALL, 4)]),
+        &hand,
+        0,
+        &[FIGHTING; 6],
+        ULTRA_BALL,
+    );
     let record = s.record();
     let goal = in_hand(RIOLU, 1);
     let at = record.main_line_end();

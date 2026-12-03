@@ -103,7 +103,10 @@ fn can_attack_and_energy_attached_ceilings_stop_at_the_energy_cap() {
     // Makuhita Active: Corkscrew Punch {F} is one attachment away, Confront {F}{F} two.
     assert_eq!(ceiling_of(&s, &can_attack(MAKUHITA, "Corkscrew Punch")), 1.0);
     assert_eq!(ceiling_of(&s, &can_attack(MAKUHITA, "Confront")), 0.0);
-    assert_eq!(ceiling_of(&s, &energy_attached(MAKUHITA, Some("Fighting"), 1)), 1.0);
+    assert_eq!(
+        ceiling_of(&s, &energy_attached(MAKUHITA, Some("Fighting"), 1)),
+        1.0
+    );
     assert_eq!(ceiling_of(&s, &energy_attached(MAKUHITA, None, 2)), 0.0);
     // Riolu's Accelerating Stab {F}: a Riolu outside the prizes.
     let riolu = ceiling_of(&s, &can_attack(RIOLU, "Accelerating Stab"));
@@ -121,10 +124,16 @@ fn can_attack_and_energy_attached_ceilings_stop_at_the_energy_cap() {
 fn the_energy_a_pokemon_is_short_of_must_be_outside_the_prizes() {
     // 2 Fighting in the deck, both unseen: Corkscrew Punch needs one of them outside the
     // prizes. Unseen: 4 Riolu, 3 Makuhita, 3 Poké Pad, 2 Fighting, 40 Fire.
-    let deck: Contents = [(RIOLU, 4), (MAKUHITA, 4), (POKE_PAD, 4), (FIGHTING, 2), (FIRE, 46)]
-        .iter()
-        .map(|(p, n)| (p.to_string(), *n))
-        .collect();
+    let deck: Contents = [
+        (RIOLU, 4),
+        (MAKUHITA, 4),
+        (POKE_PAD, 4),
+        (FIGHTING, 2),
+        (FIRE, 46),
+    ]
+    .iter()
+    .map(|(p, n)| (p.to_string(), *n))
+    .collect();
     let hand = [MAKUHITA, POKE_PAD, FIRE, FIRE, FIRE, FIRE, FIRE];
     let s = your_turn_1(deck, &hand, 0, &[FIRE; 6], FIRE);
     let punch = ceiling_of(&s, &can_attack(MAKUHITA, "Corkscrew Punch"));
@@ -169,7 +178,9 @@ fn and_and_or_ceilings_are_joint_over_shared_cards() {
 
 #[test]
 fn once_the_prizes_are_known_the_ceiling_is_0_or_1() {
-    let hand = [MAKUHITA, POKE_PAD, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let hand = [
+        MAKUHITA, POKE_PAD, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+    ];
     let after_search = |prized: &[&str]| {
         let s = your_turn_1(deck(), &hand, 0, &[FIGHTING; 6], FIGHTING);
         let mut s = as_you_saw_it(&s, 0);
@@ -188,7 +199,6 @@ fn once_the_prizes_are_known_the_ceiling_is_0_or_1() {
 }
 
 #[test]
-#[ignore = "M6 28: needs exact deck knowledge after seen cards go back into the deck"]
 fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
     // By your next turn, 2 Makuhita in hand. Your turn 4 opens with 2 unknown cards in the
     // deck and 6 prizes among Riolu, 3 Makuhita, 2 Fighting, a blank Supporter and Lillie's
@@ -197,7 +207,8 @@ fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
     // Supporter, Poké Pad and Makuhita, what's known of the deck drops the blank Supporter
     // that went back ("it may have been the known one"), so the last card is Makuhita 2/7 of
     // the time instead of 1/9, and the plain search rates the line 0.1446, above the
-    // ceiling.
+    // ceiling. So before the first deck search the stop waits while a card can still put
+    // cards back into the deck (owner, 2026-12-02).
     let deck: Contents = [
         (RIOLU, 2),
         (MAKUHITA, 3),
@@ -209,8 +220,23 @@ fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
     .iter()
     .map(|(p, n)| (p.to_string(), *n))
     .collect();
-    let hand = [RIOLU, BLANK_SUPPORTER, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
-    let prizes = [RIOLU, MAKUHITA, MAKUHITA, MAKUHITA, BLANK_SUPPORTER, LILLIES_DETERMINATION];
+    let hand = [
+        RIOLU,
+        BLANK_SUPPORTER,
+        POKE_PAD,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
+    let prizes = [
+        RIOLU,
+        MAKUHITA,
+        MAKUHITA,
+        MAKUHITA,
+        BLANK_SUPPORTER,
+        LILLIES_DETERMINATION,
+    ];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
     let record = s.record();
     let node = record.main_line_end();
@@ -225,4 +251,33 @@ fn after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds() {
         ..SpeedUps::NONE
     });
     assert!(close(stopped, plain), "{stopped} vs {plain}");
+}
+
+#[test]
+fn where_nothing_can_go_back_into_the_deck_the_ceiling_stop_saves_positions() {
+    // Riolu in hand: Poké Pad finds one whenever one is outside the prizes, which is the
+    // ceiling, so the other Poké Pad and the Energy aren't tried after it.
+    let hand = [
+        MAKUHITA, POKE_PAD, POKE_PAD, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+    ];
+    let s = your_turn_1(deck(), &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let record = s.record();
+    let node = record.main_line_end();
+    let goal = in_hand(RIOLU, 1);
+    let with = |ceiling| {
+        let speed_ups = SpeedUps {
+            ceiling,
+            ..SpeedUps::NONE
+        };
+        let (answer, stats) = odds_with(cards(), record, node, &goal, Horizon::ThisTurn, speed_ups).unwrap();
+        (number(answer), stats.positions)
+    };
+    let (plain, plain_positions) = with(false);
+    let (stopped, stopped_positions) = with(true);
+    assert!(close(stopped, plain), "{stopped} vs {plain}");
+    assert!(near(plain, 1.0 - prized(4, 4)), "{plain}");
+    assert!(
+        stopped_positions < plain_positions,
+        "{stopped_positions} vs {plain_positions}"
+    );
 }

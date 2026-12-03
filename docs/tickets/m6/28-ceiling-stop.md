@@ -30,6 +30,10 @@ card before a draw.
 - [ ] Ceilings by hand: In hand, In play (0 past the place's room), Can attack and Energy
       attached (0 when short of more Energy than the cap), And and Or over shared cards;
       0 or 1 once the prizes are known.
-- [ ] Node 26 "Riolu": the line tree opens with Fighting Gong, exact (no "About"), and the
+- [ ] Before the first deck search, no ceiling while a card is known in the deck or one the
+      player may still use this turn can put cards into it (owner, 2026-12-02: the lower-bound
+      deck knowledge can beat a true ceiling there; Lillie's case as a test).
+- [ ] (Moved to exact deck knowledge, owner 2026-12-02: node 26 has Lillie's in hand before the
+      first search, so it gets no ceiling until then.) Node 26 "Riolu": the line tree opens with Fighting Gong, exact (no "About"), and the
       ignored test `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` runs; positions
       and times go in `ROADMAP.md`.

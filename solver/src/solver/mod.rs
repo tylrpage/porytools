@@ -264,9 +264,7 @@ impl SpeedUps {
         early_exit: true,
         dominance: true,
         hints: true,
-        // Off until what the player knows of their deck after seen cards go back into it is
-        // exact (M6 28): the lower bound can rate a line above the ceiling.
-        ceiling: false,
+        ceiling: true,
     };
 }
 
@@ -425,10 +423,24 @@ pub fn odds_going_within(
 /// The goal's ceiling at `node` (`docs/solver.md`, "Ceiling stop"): the chance it can still be
 /// met by the end of this turn at all, given where its cards may be.
 #[cfg(test)]
-pub(crate) fn ceiling(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) -> Result<f64, SolveError> {
-    match open(cards, record, node, goal, Horizon::ThisTurn, None, SpeedUps::ALL, u64::MAX)? {
+pub(crate) fn ceiling(
+    cards: &Cards,
+    record: &Record,
+    node: Option<usize>,
+    goal: &Goal,
+) -> Result<f64, SolveError> {
+    match open(
+        cards,
+        record,
+        node,
+        goal,
+        Horizon::ThisTurn,
+        None,
+        SpeedUps::ALL,
+        u64::MAX,
+    )? {
         Opened::AlreadyTrue => Ok(1.0),
-        Opened::Search(search, s) => Ok(search.ceiling(&s)),
+        Opened::Search(search, s) => Ok(search.ceiling(&s).unwrap_or(1.0)),
     }
 }
 
@@ -790,54 +802,61 @@ impl<'a> Search<'a> {
     /// The ceiling at the player's commands in the horizon's turn, with the ceiling stop on.
     fn ceiling_here(&self, s: &Session) -> Option<f64> {
         let mine = matches!(s.pause(), Pause::Commands(p) if *p == self.player);
-        (self.speed_ups.ceiling && mine && s.state().turn == self.last_turn).then(|| self.ceiling(s))
+        if !(self.speed_ups.ceiling && mine && s.state().turn == self.last_turn) {
+            return None;
+        }
+        self.ceiling(s)
     }
 
-    /// The goal's ceiling at a position of the horizon's turn (`ceiling.rs`).
-    fn ceiling(&self, s: &Session) -> f64 {
+    /// The goal's ceiling at a position of the horizon's turn (`ceiling.rs`), when the
+    /// engine's draws agree with it. Before the player's first deck search, what they know of
+    /// their deck is a lower bound once cards they saw are in it (`OwnDeck::known_in_deck`):
+    /// drawing one forgets which copy it was, so later draws are more hopeful than a fixed
+    /// split of the prizes allows, and a line can beat the ceiling. So none once a card of
+    /// theirs went into the deck since the setup, or while one they may still use this turn
+    /// can put cards into it
+    /// (owner, 2026-12-02, until that knowledge is exact). Without either, a draw only takes
+    /// cards out of Not seen yet, which keeps the prizes' split.
+    fn ceiling(&self, s: &Session) -> Option<f64> {
         let state = s.state();
         let me = &state.players[self.player as usize];
         let Some(decklist) = &self.reacher.decklist else {
-            return 1.0;
+            return Some(1.0);
         };
-        let prizes = if game::queries::has_seen_deck(state, self.player, state.turn) {
-            // The pool is known: the prizes are the cards not seen less the pool. Without it
-            // (a Live log that didn't list a search) they count as in the deck, as the engine
-            // counts them.
+        // The pool is known once the player has looked at their deck: the prizes are the cards
+        // not seen less the pool.
+        let prizes = if let Some(pool) = &me.deck.contents {
             let mut known = game::queries::unseen(state, decklist, self.player);
-            match &me.deck.contents {
-                Some(pool) => {
-                    for (print, n) in pool {
-                        if let Some(entry) = known.iter_mut().find(|(p, _)| p == print) {
-                            entry.1 = entry.1.saturating_sub(*n);
-                        }
-                    }
-                    known.retain(|(_, n)| *n > 0);
+            for (print, n) in pool {
+                if let Some(entry) = known.iter_mut().find(|(p, _)| p == print) {
+                    entry.1 = entry.1.saturating_sub(*n);
                 }
-                None => known.clear(),
             }
+            known.retain(|(_, n)| *n > 0);
             ceiling::Prizes {
                 pool: Vec::new(),
                 count: 0,
                 known,
             }
         } else {
-            // Before their first deck search: which of the cards they haven't seen may be
-            // prizes, as the search's `Prizes` chance has them.
-            let node = state.history.last().map(|step| step.node);
-            let Some(own) = game::knowledge(s.record(), node, self.player)
-                .ok()
-                .and_then(|mut known| known.players[self.player as usize].own_deck.take())
-            else {
-                return 1.0;
-            };
+            if self.reacher.may_fill_deck_this_turn(state) || deck_knowledge_unsure(state, self.player) {
+                return None;
+            }
+            // With nothing of theirs ever put into the deck, nothing is known in it: Not seen
+            // yet is every card not seen, and the prizes are the face-down ones (as the
+            // search's `Prizes` chance has them, without folding the record).
+            let count = me
+                .prizes
+                .iter()
+                .filter(|&&id| state.print_of(id).is_none())
+                .count();
             ceiling::Prizes {
-                pool: own.not_seen_yet,
-                count: own.split_prizes,
+                pool: game::queries::unseen(state, decklist, self.player),
+                count: count as u32,
                 known: Vec::new(),
             }
         };
-        self.reacher.ceiling(self.goal, state, &prizes)
+        Some(self.reacher.ceiling(self.goal, state, &prizes))
     }
 
     fn checked(&self, s: &Session) -> f64 {
@@ -1443,6 +1462,26 @@ fn nothing_known_in_deck(s: &Session, player: Player) -> bool {
         .ok()
         .and_then(|known| known.players[player as usize].own_deck.clone())
         .is_some_and(|own| own.known_in_deck.is_empty())
+}
+
+/// Whether, since the setup, a card of the player's was put into their deck (then what they
+/// know of it may hold cards they saw, `OwnDeck::known_in_deck`), or they looked at it with
+/// the record not holding what they saw (a Live log that didn't list a search). A mulligan
+/// in the setup doesn't count: the prizes are dealt after it.
+fn deck_knowledge_unsure(state: &State, player: Player) -> bool {
+    use game::action::ChangeKind;
+    state
+        .history
+        .iter()
+        .filter(|step| step.turn > 0)
+        .flat_map(|step| &step.action.changes)
+        .any(|c| match &c.kind {
+            ChangeKind::ToDeck { cards, .. } => cards
+                .iter()
+                .any(|id| state.cards.get(id).is_some_and(|info| info.owner == player)),
+            ChangeKind::LookAtDeck { player: p, .. } => *p == player,
+            _ => false,
+        })
 }
 
 /// A chance step's outcomes as the search takes them (`Search::chance_outcomes`): each with

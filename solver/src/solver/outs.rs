@@ -93,7 +93,10 @@ pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) ->
 impl Search<'_> {
     /// The goal's outs at the search's start.
     pub(super) fn outs(&self, s: &Session) -> Outs {
-        let decklist = s.record().start.players[self.player as usize].deck.contents.as_ref();
+        let decklist = s.record().start.players[self.player as usize]
+            .deck
+            .contents
+            .as_ref();
         outs_at(self.cards, self.goal, s.state(), self.player, decklist)
     }
 }

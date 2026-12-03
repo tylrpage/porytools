@@ -232,7 +232,10 @@ impl Reacher<'_> {
                     None => Atom::Energy,
                 };
                 self.carried(pokemon, state, decklist, plan, |attached, plan| {
-                    let have = attached.iter().filter(|(print, card)| atom.matches(print, card)).count() as u32;
+                    let have = attached
+                        .iter()
+                        .filter(|(print, card)| atom.matches(print, card))
+                        .count() as u32;
                     let short = at_least.saturating_sub(have);
                     if short > self.energy_cap(state) {
                         return Need::No;
@@ -289,7 +292,9 @@ impl Reacher<'_> {
             .active
             .iter()
             .chain(&me.bench)
-            .filter(|pk| evolves || self.count_atom(named, state, &pk.stack[pk.stack.len().saturating_sub(1)..]) > 0)
+            .filter(|pk| {
+                evolves || self.count_atom(named, state, &pk.stack[pk.stack.len().saturating_sub(1)..]) > 0
+            })
             .map(|pk| {
                 pk.attached
                     .iter()
@@ -341,7 +346,10 @@ impl Reacher<'_> {
         state: &State,
         decklist: &Contents,
     ) -> Need {
-        let mut provided: Vec<&str> = attached.iter().filter_map(|(_, c)| cards::energy_provided(c)).collect();
+        let mut provided: Vec<&str> = attached
+            .iter()
+            .filter_map(|(_, c)| cards::energy_provided(c))
+            .collect();
         let mut short: Vec<(&'g str, u32)> = Vec::new();
         let mut colorless = 0u32;
         for symbol in cost {
