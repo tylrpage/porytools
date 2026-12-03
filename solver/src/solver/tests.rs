@@ -17,6 +17,7 @@ mod inert;
 mod keys;
 mod line_tree;
 mod next_turn;
+mod out_classes;
 mod outs;
 mod sampled;
 mod setup;
@@ -371,6 +372,12 @@ fn each_speed_up_alone_gives_the_plain_searchs_odds() {
         SpeedUps { hints: true, ..none },
         SpeedUps {
             ceiling: true,
+            ..none
+        },
+        // Out classes change inert cards' classes, so with inert cards.
+        SpeedUps {
+            inert_cards: true,
+            out_classes: true,
             ..none
         },
     ];

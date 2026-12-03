@@ -48,6 +48,9 @@
 //! first, so a line that reaches the goal for sure (which ends a position's search) tends to
 //! come sooner.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
+
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Command, Condition, Effect, Trigger};
@@ -171,6 +174,8 @@ pub(super) struct Reacher<'a> {
     pub(super) attach_most: u32,
     /// Which kinds of the decklist's cards can put cards into the deck.
     fillers: Shufflers,
+    /// Each card's rank for hints (`script_rank`) by card id, for the search's one goal.
+    ranks: RefCell<HashMap<&'a str, u8>>,
 }
 
 /// Whether any of the decklist's effects can take a card out of the discard pile, or a card
@@ -306,6 +311,7 @@ impl<'a> Reacher<'a> {
             .as_ref()
             .map_or(u32::MAX, |list| attach_most(cards, list));
         Reacher {
+            ranks: RefCell::new(HashMap::new()),
             attach_most,
             fillers,
             cards,
@@ -515,24 +521,24 @@ impl<'a> Reacher<'a> {
         self.cards.of_print(state.print_of(id)?)
     }
 
-    /// A hint: how promising a command is (higher first). Using a card whose effects may
-    /// bring a card to the hand comes first, then other cards, then attaching and retreating.
-    pub(super) fn hint(&self, state: &State, command: &Command) -> u8 {
+    /// A hint: how promising a command is (higher first). Using a card whose effects can
+    /// search the goal's cards into the hand comes first, then one whose effects may bring a
+    /// card to the hand (a draw), then other cards, then attaching and retreating.
+    pub(super) fn hint(&self, goal: &Goal, state: &State, command: &Command) -> u8 {
         let card_of = |id: Id| self.card(state, id);
-        let script_brings = |card: &Card| match cards::of(&card.id).map(|def| &def.effect) {
-            Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => draws_or_searches(script),
-            Some(CardEffect::Pokemon(pokemon)) => pokemon
-                .ability
-                .as_ref()
-                .is_some_and(|a| draws_or_searches(&a.script)),
-            None => false,
+        let script_brings = |card: &'a Card| {
+            let rank = *self
+                .ranks
+                .borrow_mut()
+                .entry(card.id.as_str())
+                .or_insert_with(|| self.script_rank(goal, card));
+            (rank > 0).then_some(rank)
         };
         match command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::Evolve { card, .. } => {
                 match card_of(*card) {
-                    Some(c) if script_brings(c) => 3,
-                    Some(c) if c.kind == Kind::Pokemon => 2,
-                    _ => 1,
+                    Some(c) => script_brings(c).unwrap_or(if c.kind == Kind::Pokemon { 2 } else { 1 }),
+                    None => 1,
                 }
             }
             Command::UseAbility { pokemon } => {
@@ -542,14 +548,42 @@ impl<'a> Reacher<'a> {
                     .chain(&state.players[self.player as usize].bench)
                     .find(|pk| pk.stack.contains(pokemon))
                     .and_then(|pk| pk.stack.last().copied());
-                if top.and_then(card_of).is_some_and(script_brings) {
-                    3
-                } else {
-                    1
-                }
+                top.and_then(card_of).and_then(script_brings).unwrap_or(1)
             }
             Command::AttachEnergy { .. } | Command::Retreat { .. } => 0,
             Command::PlaceStart { .. } | Command::Attack { .. } | Command::EndTurn => 0,
+        }
+    }
+}
+
+impl<'a> Reacher<'a> {
+    /// A card's rank for hints by its card file: 4 when its effects can search a card the goal
+    /// names into the hand, 3 when they may bring any card (a draw), else 0.
+    fn script_rank(&self, goal: &Goal, card: &Card) -> u8 {
+        let named: Vec<&Card> = self.decklist.as_ref().map_or_else(Vec::new, |list| {
+            list.iter()
+                .filter_map(|(print, _)| Some((print, self.cards.of_print(print)?)))
+                .filter(|(print, card)| goal.may_tell_apart(print, card))
+                .map(|(_, card)| card)
+                .collect()
+        });
+        let rank = |script: &Script| {
+            let mut reach = Reach::default();
+            let finds = script
+                .costs
+                .iter()
+                .chain(&script.steps)
+                .any(|effect| effect_brings(effect, &named, &[], &mut reach));
+            match (finds, reach.any) {
+                (true, _) => 4,
+                (false, true) => 3,
+                (false, false) => 0,
+            }
+        };
+        match cards::of(&card.id).map(|def| &def.effect) {
+            Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => rank(script),
+            Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.as_ref().map_or(0, |a| rank(&a.script)),
+            None => 0,
         }
     }
 }
@@ -642,17 +676,6 @@ fn fills_deck(script: &Script) -> bool {
         }
     }
     script.costs.iter().chain(&script.steps).any(effect)
-}
-
-/// Whether the script has an effect that draws or searches.
-fn draws_or_searches(script: &Script) -> bool {
-    let mut reach = Reach::default();
-    let found = script
-        .costs
-        .iter()
-        .chain(&script.steps)
-        .any(|effect| effect_brings(effect, &[], &[], &mut reach));
-    found || reach.any
 }
 
 /// Whether the effect can put one of `group` (their cards) into the hand; draws, bringing

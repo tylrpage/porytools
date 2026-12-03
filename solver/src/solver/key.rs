@@ -92,6 +92,8 @@ pub(super) enum Mode {
         supporters: bool,
         /// Inert cards are one class per signature.
         inert: bool,
+        /// The signature bits that still split inert cards (`Inert::live`).
+        live: u32,
     },
 }
 
@@ -212,14 +214,14 @@ impl<'a> Keys<'a> {
         if !self.before_search && !has_seen_deck(state, player, state.turn) {
             return Mode::Off;
         }
-        let inert = state.turn == self.last_turn
-            && self
-                .inert
-                .as_ref()
-                .is_some_and(|inert| inert.settled(s, self.cards, player));
+        let settled = self
+            .inert
+            .as_ref()
+            .filter(|inert| state.turn == self.last_turn && inert.settled(s, self.cards, player));
         Mode::On {
             supporters: self.supporters_dead(state, player),
-            inert,
+            inert: settled.is_some(),
+            live: settled.map_or(0, |inert| inert.live(s, self.cards, player)),
         }
     }
 
@@ -246,6 +248,7 @@ impl<'a> Keys<'a> {
         let Mode::On {
             supporters: dead,
             inert,
+            live,
         } = mode
         else {
             return print;
@@ -291,8 +294,8 @@ impl<'a> Keys<'a> {
         }
         if inert {
             match inert_as {
-                InertAs::Always(sig) => return INERT - sig,
-                InertAs::OnceSupporterPlayed(sig) if dead => return INERT - sig,
+                InertAs::Always(sig) => return INERT - (sig & live),
+                InertAs::OnceSupporterPlayed(sig) if dead => return INERT - (sig & live),
                 _ => {}
             }
         }

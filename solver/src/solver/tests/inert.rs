@@ -12,21 +12,21 @@ use crate::game::record::Contents;
 use super::super::SearchStats;
 use super::*;
 
-const SWITCH: &str = "MEG-130"; // Item with a card file: switch your Active
-const MEOWTH_EX: &str = "POR-62"; // Basic, Rule Box; benched from the hand: search a Supporter
+pub(super) const SWITCH: &str = "MEG-130"; // Item with a card file: switch your Active
+pub(super) const MEOWTH_EX: &str = "POR-62"; // Basic, Rule Box; benched from the hand: search a Supporter
 const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from the discard pile
-const LUNATONE: &str = "MEG-74"; // with Solrock in play, discard a Basic Fighting Energy: draw 3
-const SOLROCK: &str = "MEG-75"; // Basic, no Ability
-const PSYCHIC: &str = "MEE-5"; // Basic Energy
+pub(super) const LUNATONE: &str = "MEG-74"; // with Solrock in play, discard a Basic Fighting Energy: draw 3
+pub(super) const SOLROCK: &str = "MEG-75"; // Basic, no Ability
+pub(super) const PSYCHIC: &str = "MEE-5"; // Basic Energy
 
-fn contents(list: &[(&str, u32)]) -> Contents {
+pub(super) fn contents(list: &[(&str, u32)]) -> Contents {
     list.iter().map(|(p, n)| (p.to_string(), *n)).collect()
 }
 
 /// Plays the card from the hand, answering each choice with its first allowed answer (a
 /// search with nothing, when it may find nothing) and rolling each chance, back to your
 /// commands. Your first deck search: after it, what you know of your deck is the table.
-fn play_first(s: &mut Session, print: &str) {
+pub(super) fn play_first(s: &mut Session, print: &str) {
     let card = testing::in_hand(s, print)[0];
     s.submit(Command::PlayCard { card }).unwrap();
     loop {
@@ -42,7 +42,7 @@ fn play_first(s: &mut Session, print: &str) {
     }
 }
 
-fn run(record: &crate::game::Record, goal: &Goal, speed_ups: SpeedUps) -> (f64, SearchStats) {
+pub(super) fn run(record: &crate::game::Record, goal: &Goal, speed_ups: SpeedUps) -> (f64, SearchStats) {
     let node = record.main_line_end();
     let (answer, stats) = odds_with(cards(), record, node, goal, Horizon::ThisTurn, speed_ups).unwrap();
     (number(answer), stats)
@@ -152,8 +152,9 @@ fn after_lillies_determination_inert_cards_give_the_plain_searchs_odds_with_a_sm
     ];
     let (between, before, after) = same_odds(s.record(), &goals);
     assert!(between >= 3, "{between} goals strictly between 0 and 1");
+    // Under two thirds (under half before M6 23's hints shrank the search without them too).
     assert!(
-        after * 2 < before,
+        after * 3 < before * 2,
         "{after} positions with inert cards vs {before} without"
     );
 }

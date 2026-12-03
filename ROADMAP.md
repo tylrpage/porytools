@@ -766,7 +766,15 @@ listed.
   shows "Outs: …" by card name, "(unsupported)" marked. Node 26 "Riolu": Riolu, Ultra Ball,
   Poké Pad, Fighting Gong, Lillie's Determination, Lunatone; needed Basic Fighting Energy and
   Solrock (owner, 2026-12-02: Lillie's in, card names)
-- ☐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22
+- ◐ [23 Goal-aware chance steps](docs/tickets/m6/23-goal-aware-chance-steps.md) · blocked by 22.
+  Part (2026-12-02): `SpeedUps::out_classes` (live filters, harmless Items and Stadiums as
+  inert) and search hints (goal cards first). Same odds on the oracles and the wide real-node
+  run (6 games, 812 comparisons). Node 44's Lillie's draw: 49,791 outcomes by class → 6,329,
+  searched in 1.4M positions (didn't finish in 4M before); node 44 still past 4M in all.
+  Node 26: its Lillie's-first draw comes before any deck search, by print (1.58M outcomes),
+  so it moved to exact deck knowledge as in 28 (owner, 2026-12-02). Open, for a grill: when
+  a search taking a non-out can't matter (one class for non-outs isn't exact in general:
+  thinning before a later draw, a card for a counted cost)
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
 - ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).
@@ -810,7 +818,8 @@ listed.
   2026-12-02): a real posterior instead of the M6 01 lower bound, so the odds aren't
   overstated; then the ceiling's rule before the first search goes, and node 26 "Riolu"
   (Lillie's in hand) gets it: the line tree opens with Fighting Gong, exact, and the ignored
-  `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` runs. Needs a grill and a ticket
+  `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` runs; and node 26 "Riolu" exact
+  within about 10 s (moved from 23). Needs a grill and a ticket
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal

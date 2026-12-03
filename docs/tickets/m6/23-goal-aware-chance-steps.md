@@ -26,5 +26,7 @@ odds as the plain search. Estimates stay the fallback.
 - [ ] Every oracle, real-node and brute-force test gives the same odds on and off.
 - [ ] A test where a card looks like it can't matter but does (a discard cost, a trigger, a
       Stadium that changes a rule the outs read) keeps it apart.
-- [ ] Node 26 "Riolu" and node 44 "Solrock, Riolu" of the Lucario sample come out exact (no
-      "About") within about 10 s on the owner's desktop; times written in `ROADMAP.md`.
+- [ ] Node 44 "Solrock, Riolu" of the Lucario sample comes out exact (no "About") within about
+      10 s on the owner's desktop; times written in `ROADMAP.md`. (Node 26 "Riolu" moved to
+      exact deck knowledge, owner 2026-12-02: its Lillie's-first draw comes before the first
+      deck search, where draws count by print.)

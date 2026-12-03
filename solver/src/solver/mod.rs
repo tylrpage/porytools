@@ -241,6 +241,9 @@ pub struct SpeedUps {
     /// once one reaches the chance that the goal can still be met at all (as at 100%), and a
     /// position where it can't be is worth 0.
     pub ceiling: bool,
+    /// Goal-aware chance steps (M6 23, `inert.rs`): fewer classes where neither the goal nor
+    /// its outs can tell cards apart (a search filter no usable card carries any more).
+    pub out_classes: bool,
 }
 
 impl SpeedUps {
@@ -254,6 +257,7 @@ impl SpeedUps {
         dominance: false,
         hints: false,
         ceiling: false,
+        out_classes: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
@@ -265,6 +269,7 @@ impl SpeedUps {
         dominance: true,
         hints: true,
         ceiling: true,
+        out_classes: true,
     };
 }
 
@@ -681,7 +686,7 @@ impl<'a> Search<'a> {
         let mut keys = if speed_ups.alike_cards || speed_ups.inert_cards {
             let inert = speed_ups
                 .inert_cards
-                .then(|| inert::Inert::new(cards, goal, decklist.as_ref()))
+                .then(|| inert::Inert::new(cards, goal, decklist.as_ref(), speed_ups.out_classes))
                 .flatten();
             Keys::classes(cards, goal, player, last_turn, speed_ups.alike_cards, inert)
         } else {
@@ -1333,7 +1338,7 @@ impl<'a> Search<'a> {
         let mut legal = s.legal_commands();
         if self.speed_ups.hints {
             // Only the order commands are tried in: the best of them is the same.
-            legal.sort_by_key(|(command, _)| std::cmp::Reverse(self.reacher.hint(state, command)));
+            legal.sort_by_key(|(command, _)| std::cmp::Reverse(self.reacher.hint(self.goal, state, command)));
         }
         for (command, verdict) in legal {
             let checked_instead =
@@ -1413,6 +1418,32 @@ impl<'a> Search<'a> {
         } else {
             pick_sets(&choice.options, choice.min, choice.max)
         };
+        let mut picks = picks;
+        if self.speed_ups.hints {
+            // Only the order answers are tried in: a search taking the goal's cards first (an
+            // answer reaching the goal for sure ends the choice sooner), a discard keeping them.
+            let state = s.state();
+            let goal_cards = |picks: &[Pick]| {
+                picks
+                    .iter()
+                    .filter(|pick| {
+                        let print = match pick {
+                            Pick::Print(print) => Some(print.as_str()),
+                            Pick::Card(id) => state.print_of(*id),
+                            _ => None,
+                        };
+                        print
+                            .and_then(|p| Some((p, self.cards.of_print(p)?)))
+                            .is_some_and(|(p, card)| self.goal.may_tell_apart(p, card))
+                    })
+                    .count()
+            };
+            match choice.kind {
+                ChoiceKind::Search => picks.sort_by_key(|p| std::cmp::Reverse((goal_cards(p), p.len()))),
+                ChoiceKind::Discard => picks.sort_by_key(|p| goal_cards(p)),
+                _ => {}
+            }
+        }
         for picks in picks {
             if best.odds == 1.0 {
                 break;

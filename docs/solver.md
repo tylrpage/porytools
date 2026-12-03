@@ -299,6 +299,15 @@ disagree with the line tree). The closed form becomes how a chance step is count
   least fixpoint, so a search never counts by finding its own copies. Every out is listed,
   even one a card in hand already makes redundant (owner, 2026-12-02). Listing a card that
   can't help in some line only costs ticket 23 speed, never exactness.
+- Built so far (M6 23, `SpeedUps::out_classes`, `solver/inert.rs`): only search and discard
+  filters a card the player may still use this turn carries split inert classes (Meowth ex's
+  Supporter filter dies once it's benched); Items whose effects only switch an Active or give
+  a Special Condition, and Stadiums (no Stadium effects in the engine yet), are inert for a
+  hand goal while nothing takes cards back from the discard pile. Hints try the answers to a
+  search that take the goal's cards first (a discard keeps them), and a card that can search
+  a goal card before a draw. Not exact in general, so not built: one class for every non-out
+  whatever searches can take (a search taking a non-out thins the deck before a later draw,
+  or gives a counted cost a card to discard).
 - **Thinning** before a shuffle needs nothing special: its commands are the search's, by
   class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at
   node 26) is shown by M7, "Your play vs. best play".
