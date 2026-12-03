@@ -352,12 +352,135 @@ disagree with the line tree). The closed form becomes how a chance step is count
   carrying a live filter. After capped chance groups: build 1, measure node 44, then 2,
   and report; if they don't reach
   about 10 s, next is bound pruning (ticket 29), never an inexact merge.
-- **Thinning** before a shuffle needs nothing special: its commands are the search's, by
-  class. How much a thinning choice was worth (Lillie's right away 84%, after thinning 87% at
-  node 26) is shown by M7, "Your play vs. best play".
+- **Thinning** before a shuffle: its commands are the search's, by class, with one pruning
+  rule since the owner grill of 2026-12-03 ("Thin before the shuffle", below). How much a
+  thinning choice was worth (Lillie's right away 84%, after thinning 87% at node 26) is shown
+  by M7, "Your play vs. best play".
 - Acceptance (owner, 2026-12-02): on the Lucario sample, node 26 "Riolu" and node 44
   "Solrock, Riolu" come out exact, no "About", within the budget (about 10 s), equal to the
   plain search and brute force on the oracle decks.
+
+### Sure-out groups and the rules before a draw (owner grill, 2026-12-03)
+
+Why: the owner worked node 44 ("Solrock and Riolu in hand", this turn; Team Rocket's Petrel
+has no card file, so not usable) by hand in a few steps, while the search walks every order
+of play before Lillie's Determination and then every hand Lillie's can draw (6,329 after
+merging, for each slightly different deck the turn reaches), and didn't finish in 20M
+positions. A player reasons with a few rules: which plays before the draw can't be worse,
+and what the draw needs to give. These are those rules, each exact with its argument. They
+are what keeps the solver's work feasible on a turn with a big draw; build them in this order.
+
+The owner's line at node 44, as the example throughout: bench Meowth ex and take Lillie's
+Determination (not Judge: it draws more); play Ultra Ball discarding non-outs (which two of
+Mega Lucario ex, Boss's Orders, Hariyama doesn't matter); play Premium Power Pro and bench
+Lunatone (thinning before the shuffle); play Lillie's Determination, then count the chance
+the 8 cards cover what's missing.
+
+1. **A second copy of an Ability isn't an out.** A Pokémon counts as an out for its Ability
+   only when no copy already in play gives that Ability, for an Ability that can be used
+   once a turn by name ("You can't use more than 1 Lunar Cycle Ability each turn"). At node
+   44 a Lunatone is on the Bench, so the Lunatone in hand isn't an out (owner): a second one
+   can't use Lunar Cycle again. It then counts as a harmless card for rule 2. Exact: outs
+   only decide classes and keys, and this card can't change the goal by its Ability.
+
+2. **Thin before the shuffle.** In the horizon's turn, for a goal that reads only the hand by
+   "at least" counts: while a harmless play is left of a card that is neither an out nor a
+   card the goal names (a blank Item such as Premium Power Pro without a card file, benching
+   a Pokémon that can't help, by rule 1 the second Lunatone), the command that plays a
+   Supporter whose effect is "shuffle your hand into your deck, then draw n" is skipped. The
+   line that makes the harmless play first, then plays the Supporter, is at least as good.
+   - Why it's exact: compare the two lines at the Supporter. Without the harmless play, the
+     card x goes into the deck, and the draw is from a deck one card bigger. Couple the two
+     draws: draw from the bigger deck; whenever x comes up, draw the next card in its place
+     instead. The hand then holds some card y where it would have held x, and is otherwise
+     the same. Everything x could do in that hand, y can do too: x is harmless, so its only
+     uses are being discarded for a cost (any card counts) or played to no effect, and a
+     card kept in the hand never lowers an "at least" goal. So every hand without the play
+     is matched by a hand with it worth at least as much, with the same chance.
+   - Holds only while nothing the player may still use this turn reads the hand's or the
+     deck's size (a "draw until you have n cards", a deck-size count); none is in the
+     decklists today, and a test card that reads it keeps the rule off.
+   - It doesn't contradict "never assume thin everything" (above): that is about choices
+     earlier in the turn (keeping two cards for Ultra Ball, an Energy for Lunar Cycle). This
+     rule fires only at the moment the Supporter would be played, when every card left in the
+     hand is about to go into the deck anyway.
+   - Outs are never forced. **Ultra Ball before Lillie's** is still compared with keeping it:
+     played, it thins three cards (itself and two discards), and the card it finds goes back
+     into the deck with the hand (Lillie's shuffles the hand in; owner, 2026-12-03), so its
+     target doesn't matter unless that card is played first; kept, it goes into the deck as a
+     sure out for the draw. The counts decide, and with rule 4 each version of the draw is
+     cheap to value.
+
+3. **More draws dominate.** Between two Supporters of the same shape, "shuffle your hand into
+   your deck, then draw n" with n worked out at that moment (Lillie's Determination 6, or 8
+   with 6 Prize cards left; Judge 4, where the opponent also shuffles and draws 4, which a
+   passive opponent's hand never feels), the one with the larger n dominates for a hand goal:
+   the smaller draw is the first n cards of the larger one, and extra cards never lower an
+   "at least" goal (with rule 2's hand- and deck-size condition). Used both when choosing
+   which to play from the hand and when a search picks one: Meowth ex takes Lillie's over
+   Judge (the one left behind is a dead card in the deck either way once the turn's
+   Supporter is played). Iono is a different shape (the hand goes to the bottom of the deck,
+   where it can't be drawn) and stays out. Dormant until Judge has a card file.
+
+4. **Sure-out groups: value a draw from counts.** A **sure out** (`GLOSSARY.md`) is a drawn
+   card that by itself gets one of the goal's cards into the hand for sure: the goal card, or
+   a search that can find one while a copy is still in the deck. At node 44 Riolu and Solrock
+   are both Basic Fighting Pokémon without a Rule Box, so Poké Pad, Fighting Gong and Ultra
+   Ball can each find either: the searches are interchangeable.
+   - **The groups**, built from count vectors, never by listing hands: whether each goal card
+     is drawn, and how many interchangeable searches are drawn, capped at what is still
+     missing. After Lillie's the whole hand is new, so both Riolu and Solrock are missing:
+     a group is covered (worth 1) when the goal cards drawn plus the searches drawn cover
+     both, with a copy of each card a search takes still in the deck. Riolu or Solrock drawn
+     needs one search; neither needs two.
+   - **The chance** of each group is the multivariate hypergeometric over those counts and
+     "everything else", from the deck as the player knew it.
+   - **Ultra Ball's cost by count.** Ultra Ball needs two other cards discarded. A hand of n
+     drawn cards that uses u Ultra Balls keeps the goal cards it holds and the searches it
+     plays, so it has room when n − (goal cards kept) − (searches played) ≥ 2u. With 8 or 6
+     drawn that always holds for one Ultra Ball; it fails only near an empty deck (owner's
+     example: 3 cards left, Lillie's draws those 3, one is the goal card, one Ultra Ball, one
+     card left to discard). Where it fails, Ultra Ball isn't a sure out in that group. One
+     check per group, never per hand; which cards are discarded doesn't matter (any spare
+     card).
+   - **Searches that aren't interchangeable** (a goal of Riolu and a Basic Fighting Energy,
+     where Poké Pad finds only Riolu): counts per goal card, and a group is covered when
+     searches can be matched to the missing cards.
+   - **Why a group's value is exact**: one example hand is searched per group, and its value
+     is the group's by a written argument extending the `Prizes` groups' ("Capped chance
+     groups", `groups.rs`): its line uses only goal cards and sure outs within the group's
+     counts, deck picks of goal cards within the copies left, and discards by count as above,
+     the same in every hand of the group. A group whose example line breaks the argument
+     falls back to its hands, each checked by line reuse or searched.
+   - **Groups not covered** are valued by searching their example, and their value can be
+     strictly between 0 and 1 (rule 5).
+
+5. **A later draw grouped the same way.** In a group that isn't covered, what can still help
+   may be another draw: at node 44, Lunar Cycle (Lunatone on the Bench, Solrock in play, a
+   Basic Fighting Energy discarded) draws 3, valued like Lillie's by the sure outs it gives
+   against what is still missing. Its chance depends on the deck it draws from, which depends
+   on which sure outs the first draw took, so these groups are keyed by exact counts of each
+   sure-out kind drawn (not capped) and by what the later draw needs to happen at all (the
+   Basic Fighting Energy in hand; a hand without it can't use Lunar Cycle). At node 44 that
+   is about 4 to 8 groups (owner and Claude, 2026-12-03):
+   - Lillie's drew a Riolu: Solrock is missing; Lunar Cycle's outs are the Solrocks left and
+     every search (a Riolu left doesn't help);
+   - Lillie's drew a Solrock: the mirror, with different counts (one Solrock is in play, and
+     the prizes hold different cards);
+   - Lillie's drew one search and no goal card: it takes one card; the outs left are both
+     goal cards and the other searches;
+   - Lillie's drew nothing useful: Lunar Cycle's 3 cards need two sure outs;
+   each with the Energy in hand or not (no Energy: 0). Not one search in total and not one
+   per hand. With no Solrock in play the goal never benches its own Solrock to use Lunar
+   Cycle: keeping it in hand already meets that part (owner). Replaces ticket 23's item 1b.
+
+Line reuse stays as the fallback in rules 4 and 5. "Search a goal card rather than an out"
+was dropped (owner, 2026-12-03): it matters only for a goal read as "each card in hand at
+some point", not today's "all in hand at once". Tests for each rule: on/off against the
+plain search on small boards, a hand-computed hypergeometric value for rule 4, a "looks
+safe but isn't" case per rule (Ultra Ball near an empty deck; a test card that reads hand
+size keeping rule 2 off; a test-only draw-4 Supporter for rule 3 until Judge has a card
+file); the whole crate with the 812 kept comparisons; node 44 timed once, after all five.
 
 ## The line tree
 
