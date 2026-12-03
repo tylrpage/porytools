@@ -64,6 +64,34 @@ untracked prints, split their group for now, and both get built later (items 1b 
   Energy isn't "needed" unless a Lunatone is left in the deck), so such picks split groups.
   Sound, fewer merges; worth fixing if node 44 needs it.
 
+**Notes for slice 2 (draws to the hand), from the second session:**
+- **Classes.** After the first deck search a draw's outcomes are by class (alike and inert
+  cards), and `Search::tracked` gives up (no groups) when a tracked print shares its class
+  with another print of the pool. At node 44 that may switch groups off entirely: check
+  first, and key by class there if needed (with a pick of a print checked against its class's
+  count, and an argument for why that's exact).
+- **The ceiling.** After the first search the prizes are known and the ceiling after a draw
+  is 0 or 1, as in slice 1. Before it (node 26's Lillie's-first draw) it is a fraction, and
+  capped counts don't make it the same in every member: a ceiling-0 group there needs its
+  own argument (ticket 32's node).
+- **Mid-effect positions.** Use `ceiling_of(s, true)` (the prize part) anywhere the card
+  being played is out of every zone; the full ceiling's reach check says 0 there.
+- **The hand differs.** A line may play or discard only tracked cards or cards in the hand
+  before the draw. A hand discard resolves with no choice when the hand holds no more than
+  the count (`Effect::Discard`): it then discards the drawn cards too, so check the line's
+  discards, not only its picks. Drawn cards get new ids; the argument is up to which copy.
+- **Exactly 1.** A line through a chance sums to 0.9999999999999999, not 1, so `== 1.0` and
+  "no chance step" both guard today; 1b will need a tolerance and its own argument.
+- **Test boards.** The plain search blows up on playable cards in hand (a board with blank
+  Items ran past 10 minutes): use Stage 1s with nothing to evolve (Hariyama, Mega Lucario ex)
+  as fillers. Opening hands are 7 cards. Closed forms on an imported node come from the
+  record as the player knew it (`game::project` then `game::as_they_knew_it`: the Live log
+  knows a prize the player didn't). Check each rule's test by loosening the rule and seeing
+  it fail. `solve_leaf`'s positions include the line tree (every outcome valued).
+- **Runs.** The whole crate is about 2 minutes; the wide real-node run
+  (`cargo test --release --test solver_speed_ups -- --ignored --nocapture`) is now 32 min.
+  Revert `cargo fmt` changes to files the change doesn't touch.
+
 ## What to build, in order
 
 1. ◐ **Capped chance groups** (the ticket's "counts the goal can't tell apart capped" and
