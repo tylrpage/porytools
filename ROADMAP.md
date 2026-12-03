@@ -824,15 +824,12 @@ listed.
   ceiling uses the same weights and its guard before the first search goes; a search for a
   goal card tried before a draw (the hint ticket 28 left open). Redeemable Ticket (moves
   prizes unseen) out of scope, its own ticket when supported. No glossary terms
-- ☐ Exact deck knowledge after seen cards go back into the deck · needs `/to-tickets`.
-  Acceptance (owner, 2026-12-02): a brute-force oracle (a small deck, every prize deal,
-  shuffle-backs then draws, against the engine's draw odds); the Makuhita example (6.8%) and
-  the existing Makuhita test's value from brute force; node 26 (record index 25) "Riolu"
-  this turn exact within the page's budget, the line tree opening with Fighting Gong, and
-  `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` un-ignored; a plain `cargo
-  test` (about 30 s at most) comparing the stop with the plain search at the real nodes it
-  changes (before the first search with Lillie's or Dudunsparce in hand or played, the
-  Lucario and Alakazam imports), instead of the 18-minute wide run; timings here
+- ☐ [30 Exact draws after seen cards go back into the deck](docs/tickets/m6/30-exact-draws-after-seen-cards-go-back.md)
+  · blocked by none
+- ☐ [31 The ceiling with the weights](docs/tickets/m6/31-ceiling-with-the-weights.md)
+  · blocked by 30
+- ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
+  · blocked by 31
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
