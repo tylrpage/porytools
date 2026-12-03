@@ -96,6 +96,36 @@ untracked prints, split their group for now, and both get built later (items 1b 
   20,000 positions) only rewrites that list: after an engine or card-file change, and at the
   ticket's end. Revert `cargo fmt` changes to files the change doesn't touch.
 
+## State (2026-12-03, third session)
+
+**Draws to the hand by line reuse** (item 1a, `groups.rs`, "Draws"; term in `GLOSSARY.md`).
+Not the key-and-argument design below: tried first, groups by capped (drawn, left) counts
+came out of one or two outcomes, because outs count cards in the prizes or being played
+(Lunatone in the prizes still made Solrock and Basic Fighting Energy needed), 92 → 91
+positions. Built instead, and told the owner after, not before (owner, 2026-12-03: keep it,
+named line reuse):
+- At the player's draw in the horizon's turn, each outcome first tries the sure lines found at
+  earlier outcomes, through the engine's own checks (each command among the legal commands,
+  each answer allowed), with its cards ordered so the cards the line names have the same ids.
+  A line that goes through to the goal makes the outcome worth exactly 1, unsearched. Else the
+  outcome is searched, and a sure line it has joins the kept ones (at most 16). Exact per
+  outcome by the engine's checks, no argument about what a line reads; covers 1c's discards.
+- Quick rejection: a line that plays a drawn card is skipped without calling the outcome when
+  the outcome drew fewer of that print (618 of 978 failed tries on the test boards).
+- Tests (`capped_groups.rs`): Lillie's after Fighting Gong, "Riolu in hand", 568 positions →
+  90; with Ultra Ball (its line discards cards that differ between outcomes) 6,564 → 310; the
+  plain search's odds in both. Loosening the final "goal holds" check fails both and the split
+  test. The whole crate and the 812 kept comparisons pass.
+- Node 44 (before the quick rejection): past 20M positions in 35 min at 9,410 positions/s,
+  against about 33,000/s before; failed tries are the likely cost, not measured. Walking every
+  outcome is not the fix for node 44.
+
+**Next: a new ticket from the owner grill (2026-12-03)**, replacing items 1b to 3: thinning
+before a shuffle-and-draw Supporter as a pruning rule, more draws dominating, and draws valued
+by sure-out groups built from counts with closed-form chances (Ultra Ball by a count check;
+a later draw such as Lunar Cycle grouped the same way). Line reuse stays as the fallback for
+groups whose proof doesn't hold.
+
 ## What to build, in order
 
 1. ◐ **Capped chance groups** (the ticket's "counts the goal can't tell apart capped" and
@@ -121,8 +151,9 @@ untracked prints, split their group for now, and both get built later (items 1b 
      line and says which cards it read.
    - The exactness argument written in the code, as `inert.rs` has; on/off tests against the
      plain search on the oracles, the tiny decks' brute force and the real nodes.
-1a. ☐ **Draws to the hand** (slice 2): members differ in the hand too; key both sides (drawn,
-   left), and a line may play or discard only tracked or same-in-every-member cards.
+1a. ☑ **Draws to the hand** (slice 2), by line reuse (third session, above), not this key:
+   members differ in the hand too; key both sides (drawn, left), and a line may play or
+   discard only tracked or same-in-every-member cards.
 1b. ☐ **A later draw grouped the same way** (owner: build later): a sure line through a draw
    whose own outcomes group alike, in place of splitting.
    - Today `sure_line_is_the_groups` walks one path and gives up at any `Pause::Chance`. A line

@@ -53,22 +53,27 @@
 //! too. A member is worth at most 1, and this line gets it 1.
 //!
 //! **Draws** (slice 2): the player's draws in the horizon's turn, not the opening hand, with
-//! the same exceptions. Outcomes differ in the hand too, and drawn cards are new instances
-//! whose ids follow the outcome's order, so the argument above doesn't carry over; nor would
-//! a key help much (outs count what a card in the prizes or being played could do). Instead
-//! each outcome is checked itself, against the sure lines found so far at this step:
-//! - **A line that replays is worth 1** (`replays`). A sure line (as above: the player's
-//!   commands and picks only, no chance step, no choice of the opponent's, to a position
-//!   where the goal holds) found at an earlier outcome is replayed in this one, step by step,
-//!   through the engine's own checks: each command among the outcome's legal commands, each
-//!   answer allowed. If every step goes through in the horizon's turn and the goal holds at
-//!   the end, the line is one of this outcome's lines, so the outcome is worth 1 (at most 1,
-//!   and the search takes the best line; a line with no chance step sums nothing, so exactly
-//!   1). The outcome is called with its cards ordered as the line's outcome where their prints
-//!   match, so the cards the line names have the same ids. A draw's order only decides which
-//!   id each card gets, and ids are labels, so the outcome is worth the same in any order.
+//! the same exceptions, valued by **line reuse** (`GLOSSARY.md`). Outcomes differ in the hand
+//! too, and drawn cards are new instances whose ids follow the outcome's order, so the
+//! argument above doesn't carry over; nor did a key help much (outs count what a card in the
+//! prizes or being played could do, so groups came out of one or two outcomes). Instead each
+//! outcome is checked itself, against the sure lines found so far at this step:
+//! - **A reused line is worth 1** (`reuses`). A sure line (as above: the player's commands
+//!   and picks only, no chance step, no choice of the opponent's, to a position where the
+//!   goal holds) found at an earlier outcome is tried in this one, step by step, through the
+//!   engine's own checks: each command among the outcome's legal commands, each answer
+//!   allowed. If every step goes through in the horizon's turn and the goal holds at the end,
+//!   the line is one of this outcome's lines, so the outcome is worth 1 (at most 1, and the
+//!   search takes the best line; a line with no chance step sums nothing, so exactly 1). The
+//!   outcome is called with its cards ordered as the line's outcome where their prints match,
+//!   so the cards the line names have the same ids. A draw's order only decides which id each
+//!   card gets, and ids are labels, so the outcome is worth the same in any order.
+//! - **Quick rejection** (`Reused::fits`, speed only): a line that plays a drawn card is
+//!   skipped without calling the outcome when the outcome drew fewer of that card's print;
+//!   the card wouldn't be there to play. Skipping a line only leaves the outcome to the
+//!   search, so it can't change a value.
 //! - Otherwise the outcome is searched as before, and if it is worth 1, its sure line joins
-//!   the ones to try (the most recent that replayed first, at most `SURE_LINES`).
+//!   the ones to try (the most recently reused first, at most `REUSED_LINES`).
 
 use std::collections::HashMap;
 
@@ -80,8 +85,35 @@ use super::outs::outs_at;
 use super::reach::names;
 use super::{Est, Goal, Search, SolveError, Sum, line};
 
-/// The most sure lines a draw keeps to try (`by_sure_lines`).
-const SURE_LINES: usize = 16;
+/// The most sure lines a draw keeps for line reuse (`by_line_reuse`).
+const REUSED_LINES: usize = 16;
+
+/// A sure line kept for line reuse: the outcome it was found at, its steps, and the prints of
+/// the drawn cards its commands play (`fits`).
+struct Reused {
+    first: Outcome,
+    line: Vec<Step>,
+    plays: Vec<Print>,
+}
+
+impl Reused {
+    /// Whether the outcome drew at least the drawn cards the line plays.
+    fn fits(&self, outcome: &Outcome) -> bool {
+        let Outcome::Cards(drawn) = outcome else {
+            return true;
+        };
+        let mut left: Vec<&Print> = drawn.iter().collect();
+        self.plays
+            .iter()
+            .all(|print| match left.iter().position(|p| *p == print) {
+                Some(i) => {
+                    left.swap_remove(i);
+                    true
+                }
+                None => false,
+            })
+    }
+}
 
 /// A step of a sure line: the player's command, or their answer to a choice.
 enum Step {
@@ -242,9 +274,9 @@ impl Search<'_> {
         Ok(sum.exact())
     }
 
-    /// Whether a draw is valued by sure lines (`by_sure_lines`): the player's, in the
+    /// Whether a draw is valued by line reuse (`by_line_reuse`): the player's, in the
     /// horizon's turn, not the opening hand.
-    pub(super) fn draw_by_sure_lines(&self, s: &Session, chance: &Chance) -> bool {
+    pub(super) fn draw_by_line_reuse(&self, s: &Session, chance: &Chance) -> bool {
         matches!(chance.kind, ChanceKind::Cards { player, .. } if player == self.player)
             && self.speed_ups.capped_groups
             && !self.splitting()
@@ -252,23 +284,27 @@ impl Search<'_> {
             && !self.opening_hand(s, chance)
     }
 
-    /// A draw's value, each outcome worth 1 when a sure line found at an earlier one replays
+    /// A draw's value, each outcome worth 1 when a sure line found at an earlier one is reused
     /// in it, else searched ("Draws", above). Summed outcome by outcome in their order, as
     /// without, so the sum is the same to the last bit.
-    pub(super) fn by_sure_lines(
+    pub(super) fn by_line_reuse(
         &self,
         s: &Session,
         outcomes: Vec<(Outcome, f64, u32)>,
     ) -> Result<Est, SolveError> {
-        let mut lines: Vec<(Outcome, Vec<Step>)> = Vec::new();
+        let mut lines: Vec<Reused> = Vec::new();
         let mut sum = Sum::default();
         for (outcome, p, _) in outcomes {
-            let replayed = lines.iter().position(|(first, line)| {
+            let reused = lines.iter().position(|kept| {
+                if !kept.fits(&outcome) {
+                    return false;
+                }
                 let mut next = s.clone();
-                next.call(aligned(&outcome, first)).expect("a possible outcome");
-                self.replays(&next, line)
+                next.call(aligned(&outcome, &kept.first))
+                    .expect("a possible outcome");
+                self.reuses(&next, &kept.line)
             });
-            if let Some(i) = replayed {
+            if let Some(i) = reused {
                 let line = lines.remove(i);
                 lines.insert(0, line);
                 sum.add(p, Est::exact(1.0));
@@ -286,8 +322,16 @@ impl Search<'_> {
                 && !est.sampled
                 && let Some(line) = self.sure_line(&next)?
             {
-                lines.truncate(SURE_LINES - 1);
-                lines.insert(0, (outcome, line));
+                let plays = drawn_plays(s, &next, &line);
+                lines.truncate(REUSED_LINES - 1);
+                lines.insert(
+                    0,
+                    Reused {
+                        first: outcome,
+                        line,
+                        plays,
+                    },
+                );
             }
             sum.add(p, est);
         }
@@ -333,8 +377,8 @@ impl Search<'_> {
     }
 
     /// Whether a sure line goes through in `s` by the engine's own checks, in the horizon's
-    /// turn, to a position where the goal holds.
-    fn replays(&self, s: &Session, line: &[Step]) -> bool {
+    /// turn, to a position where the goal holds (line reuse).
+    fn reuses(&self, s: &Session, line: &[Step]) -> bool {
         let mut s = s.clone();
         for step in line {
             if s.state().turn != self.last_turn {
@@ -403,6 +447,33 @@ fn sure_line_is_the_groups(line: &[Step], left: &[(Print, u32)]) -> bool {
         }
     }
     true
+}
+
+/// The prints of the cards a line's commands play that the draw brought (in the hand at
+/// `drawn`, just after it, and not at `before`, the draw's chance step).
+fn drawn_plays(before: &Session, drawn: &Session, line: &[Step]) -> Vec<Print> {
+    let player = match before.pause() {
+        Pause::Chance(chance) => match chance.kind {
+            ChanceKind::Cards { player, .. } => player,
+            _ => return Vec::new(),
+        },
+        _ => return Vec::new(),
+    };
+    let old = &before.state().players[player as usize].hand;
+    let new = &drawn.state().players[player as usize].hand;
+    line.iter()
+        .filter_map(|step| match step {
+            Step::Command(
+                Command::PlayCard { card }
+                | Command::PlayBasic { card }
+                | Command::AttachEnergy { card, .. }
+                | Command::Evolve { card, .. },
+            ) => Some(*card),
+            _ => None,
+        })
+        .filter(|card| new.contains(card) && !old.contains(card))
+        .filter_map(|card| drawn.state().print_of(card).map(str::to_string))
+        .collect()
 }
 
 /// A draw's outcome with its cards ordered as `first` where their prints match (so those

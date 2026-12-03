@@ -325,8 +325,13 @@ disagree with the line tree). The closed form becomes how a chance step is count
   test uses only the ceiling's prize part, since mid-effect the card being played is in no
   zone its reach check reads; a sure line is accepted with no chance step or opponent's choice
   in it and its deck picks only of tracked prints within the group's counts; the step is
-  summed outcome by outcome, as without groups. Next: draws to the hand, then (owner,
-  2026-12-03) a later draw grouped the same way and discards of untracked cards by count.
+  summed outcome by outcome, as without groups.
+  Built for the player's draws (M6 23 1a, `groups.rs`, "Draws"): **line reuse**, each
+  outcome trying the sure lines found at earlier outcomes through the engine's own checks,
+  worth exactly 1 when one goes through, else searched. Every outcome is still walked; the
+  owner grill of 2026-12-03 replaces the planned next steps (a later draw grouped alike,
+  discards by count) with sure-out groups built from counts, with line reuse as their
+  fallback.
 - **Thinning grouped by count** (owner grill, 2026-12-02): one class for every non-out
   whatever searches can take is not exact. Taking a goal card isn't always better than taking
   a non-out: with Ultra Ball, Fighting Gong and Lunar Cycle for "Riolu and Lillie's", Ultra

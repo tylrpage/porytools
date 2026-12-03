@@ -172,7 +172,7 @@ fn lillies_draw_is_searched_in_groups() {
 fn a_drawn_ultra_balls_discards_are_checked_in_each_outcome() {
     // As above, with Ultra Ball (discard 2 other cards: a Pokémon) in the deck too. Its sure
     // line discards two of the other cards drawn, which differ between outcomes: each outcome
-    // is checked by replaying the line in it, and the odds stay the plain search's.
+    // is checked by line reuse (the line tried in it), and the odds stay the plain search's.
     let deck = contents(&[
         (RIOLU, 3),
         (ULTRA_BALL, 2),
@@ -204,7 +204,10 @@ fn a_drawn_ultra_balls_discards_are_checked_in_each_outcome() {
     assert!(plain > 0.0 && plain < 1.0, "plain {plain}");
     assert!(close(on, plain), "on {on} vs plain {plain}");
     assert!(close(off, plain), "off {off} vs plain {plain}");
-    eprintln!("positions: {} without, {} with", without.positions, with.positions);
+    eprintln!(
+        "positions: {} without, {} with",
+        without.positions, with.positions
+    );
     assert!(
         with.positions * 2 < without.positions,
         "{} positions with capped groups vs {} without",

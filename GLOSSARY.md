@@ -227,6 +227,19 @@ that can bring one (a search, a draw, a card back from the discard pile). Worked
 decklist's card files, never listed by the player; a result shows the goal's outs.
 _Avoid_: key card, answer
 
+**Sure out**:
+A drawn card that by itself gets one of the goal's cards into the hand for sure: the goal card
+itself, or a search that can find one while a copy is still in the deck (Ultra Ball only when
+the hand has enough other cards to pay its cost). A draw is valued by how many sure outs it
+gives against how many goal cards are still missing.
+_Avoid_: guaranteed out, hit
+
+**Line reuse**:
+Trying, at one outcome of a draw, a line that reached the goal for sure at another outcome:
+if every step is still allowed there and the goal holds at its end, that outcome reaches the
+goal for sure too, without being searched.
+_Avoid_: replay, retry
+
 **Thinning**:
 Getting cards out of the deck the player will draw from, so a draw finds an out more often:
 playing cards from the hand before a Supporter shuffles the hand back, or searching cards out.

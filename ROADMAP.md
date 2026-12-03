@@ -787,7 +787,14 @@ listed.
   plain search and the closed form; a sure line through a later draw splits its group; the wide real-node run (6 games, 812 comparisons, release, 32 min) the plain search's odds. Node 26
   with Fighting Gong played: 117,719 outcomes in 25 groups, the closed form's odds (its line
   tree still values every outcome: 25). Owner (2026-12-03): Prizes first, then draws to the
-  hand; a later draw grouped alike and discards of untracked cards by count built later
+  hand; a later draw grouped alike and discards of untracked cards by count built later.
+  Part (2026-12-03, 1a): draws to the hand by **line reuse** (`groups.rs`): each outcome
+  tries the sure lines found at earlier ones through the engine's checks, worth 1 when one
+  goes through, else searched. Lillie's test board 568 positions → 90, with Ultra Ball 6,564
+  → 310, the plain search's odds; the 812 kept comparisons pass. Node 44 still past 20M
+  positions (35 min). Owner grill (2026-12-03): next is a new ticket, sure-out groups by
+  counts with closed-form chances, thinning before a shuffle as a pruning rule, more draws
+  dominating; line reuse stays as its fallback
 - ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
 - ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 23
 - ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).

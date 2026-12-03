@@ -985,11 +985,11 @@ impl<'a> Search<'a> {
                     .is_none()
                     .then(|| self.groups(s, chance, &outcomes.list))
                     .flatten();
-                let by_lines = outcomes.samples.is_none() && self.draw_by_sure_lines(s, chance);
+                let by_lines = outcomes.samples.is_none() && self.draw_by_line_reuse(s, chance);
                 if groups.is_some() || by_lines {
                     let est = match groups {
                         Some(groups) => self.grouped(s, outcomes.list, groups)?,
-                        None => self.by_sure_lines(s, outcomes.list)?,
+                        None => self.by_line_reuse(s, outcomes.list)?,
                     };
                     if let Some(key) = key {
                         self.remember(key, est);
