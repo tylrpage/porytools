@@ -6,10 +6,11 @@
 
 use crate::cards::testing::your_turn_1_going_second;
 
-use super::inert::{LUNATONE, SOLROCK, contents, run};
+use super::inert::{LUNATONE, MEOWTH_EX, PSYCHIC, SOLROCK, contents, play_first, run};
 use super::*;
 
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
+const LILLIES_DETERMINATION: &str = "MEG-119"; // Supporter: shuffle your hand in, draw 6 (8 with 6 prizes)
 
 /// All speed-ups, without capped groups.
 const WITHOUT: SpeedUps = SpeedUps {
@@ -116,4 +117,98 @@ fn a_sure_line_through_a_later_draw_splits_its_group() {
     assert!(plain > 0.0 && plain < 1.0, "plain {plain}");
     assert!(close(on, plain), "on {on} vs plain {plain}");
     assert!(close(off, plain), "off {off} vs plain {plain}");
+}
+
+#[test]
+fn lillies_draw_is_searched_in_groups() {
+    // "Riolu in hand" after Fighting Gong found nothing (the first deck search: the prizes are
+    // known). Lillie's Determination shuffles the hand in and draws 8: a Riolu drawn holds, a
+    // Fighting Gong drawn with a Riolu left in the deck takes it, else nothing can. The draws
+    // also differ in the other cards drawn, which no line needs: Solrock and Meowth ex (not
+    // inert, so each a class of its own), the Energy and Hariyama.
+    let deck = contents(&[
+        (RIOLU, 3),
+        (FIGHTING_GONG, 2),
+        (LILLIES_DETERMINATION, 1),
+        (SOLROCK, 4),
+        (MEOWTH_EX, 2),
+        (LUNATONE, 1),
+        (HARIYAMA, 4),
+        (PSYCHIC, 8),
+        (FIGHTING, 4),
+    ]);
+    let hand = [
+        SOLROCK,
+        FIGHTING_GONG,
+        LILLIES_DETERMINATION,
+        HARIYAMA,
+        HARIYAMA,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [LUNATONE, RIOLU, HARIYAMA, PSYCHIC, FIGHTING, SOLROCK];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, FIGHTING_GONG);
+    let goal = in_hand(RIOLU, 1);
+    let (plain, _) = run(s.record(), &goal, SpeedUps::NONE);
+    let (on, with) = run(s.record(), &goal, SpeedUps::ALL);
+    let (off, without) = run(s.record(), &goal, WITHOUT);
+    assert!(plain > 0.0 && plain < 1.0, "plain {plain}");
+    assert!(close(on, plain), "on {on} vs plain {plain}");
+    assert!(close(off, plain), "off {off} vs plain {plain}");
+    eprintln!(
+        "positions: {} without, {} with",
+        without.positions, with.positions
+    );
+    assert!(
+        with.positions * 2 < without.positions,
+        "{} positions with capped groups vs {} without",
+        with.positions,
+        without.positions
+    );
+}
+
+#[test]
+fn a_drawn_ultra_balls_discards_are_checked_in_each_outcome() {
+    // As above, with Ultra Ball (discard 2 other cards: a Pokémon) in the deck too. Its sure
+    // line discards two of the other cards drawn, which differ between outcomes: each outcome
+    // is checked by replaying the line in it, and the odds stay the plain search's.
+    let deck = contents(&[
+        (RIOLU, 3),
+        (ULTRA_BALL, 2),
+        (FIGHTING_GONG, 2),
+        (LILLIES_DETERMINATION, 1),
+        (SOLROCK, 4),
+        (MEOWTH_EX, 2),
+        (LUNATONE, 1),
+        (HARIYAMA, 4),
+        (PSYCHIC, 8),
+        (FIGHTING, 4),
+    ]);
+    let hand = [
+        SOLROCK,
+        FIGHTING_GONG,
+        LILLIES_DETERMINATION,
+        HARIYAMA,
+        HARIYAMA,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [LUNATONE, RIOLU, HARIYAMA, PSYCHIC, FIGHTING, SOLROCK];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, FIGHTING_GONG);
+    let goal = in_hand(RIOLU, 1);
+    let (plain, _) = run(s.record(), &goal, SpeedUps::NONE);
+    let (on, with) = run(s.record(), &goal, SpeedUps::ALL);
+    let (off, without) = run(s.record(), &goal, WITHOUT);
+    assert!(plain > 0.0 && plain < 1.0, "plain {plain}");
+    assert!(close(on, plain), "on {on} vs plain {plain}");
+    assert!(close(off, plain), "off {off} vs plain {plain}");
+    eprintln!("positions: {} without, {} with", without.positions, with.positions);
+    assert!(
+        with.positions * 2 < without.positions,
+        "{} positions with capped groups vs {} without",
+        with.positions,
+        without.positions
+    );
 }

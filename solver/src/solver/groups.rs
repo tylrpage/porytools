@@ -8,7 +8,8 @@
 //! first look at their deck): its outcomes differ only by which of the unseen cards are the
 //! face-down prizes, so the members of a group differ only by which cards are left in the
 //! deck. Their hands, discard piles and Pokémon in play are the same. Not while splitting
-//! (the plan counts every outcome), nor at a sampled step.
+//! (the plan counts every outcome), nor at a sampled step. The player's draws are below
+//! ("Draws").
 //!
 //! **The key.** For each tracked print, how many copies are left in the deck, capped: a print
 //! the goal's ceiling counts (`ceiling_cap`) at the goal's highest count, an out or a card an
@@ -50,16 +51,43 @@
 //! search (the same check, counted over the whole line) or a draw (not in an accepted line).
 //! At the end the goal reads the hand and play, the same in every member: it holds there
 //! too. A member is worth at most 1, and this line gets it 1.
+//!
+//! **Draws** (slice 2): the player's draws in the horizon's turn, not the opening hand, with
+//! the same exceptions. Outcomes differ in the hand too, and drawn cards are new instances
+//! whose ids follow the outcome's order, so the argument above doesn't carry over; nor would
+//! a key help much (outs count what a card in the prizes or being played could do). Instead
+//! each outcome is checked itself, against the sure lines found so far at this step:
+//! - **A line that replays is worth 1** (`replays`). A sure line (as above: the player's
+//!   commands and picks only, no chance step, no choice of the opponent's, to a position
+//!   where the goal holds) found at an earlier outcome is replayed in this one, step by step,
+//!   through the engine's own checks: each command among the outcome's legal commands, each
+//!   answer allowed. If every step goes through in the horizon's turn and the goal holds at
+//!   the end, the line is one of this outcome's lines, so the outcome is worth 1 (at most 1,
+//!   and the search takes the best line; a line with no chance step sums nothing, so exactly
+//!   1). The outcome is called with its cards ordered as the line's outcome where their prints
+//!   match, so the cards the line names have the same ids. A draw's order only decides which
+//!   id each card gets, and ids are labels, so the outcome is worth the same in any order.
+//! - Otherwise the outcome is searched as before, and if it is worth 1, its sure line joins
+//!   the ones to try (the most recent that replayed first, at most `SURE_LINES`).
 
 use std::collections::HashMap;
 
 use crate::card_data::{Card, Kind};
-use crate::engine::{Chance, ChanceKind, Command, Outcome, Pause, Pick, Session};
+use crate::engine::{Chance, ChanceKind, Choice, Command, Outcome, Pause, Pick, Session};
 use crate::game::Print;
 
 use super::outs::outs_at;
 use super::reach::names;
 use super::{Est, Goal, Search, SolveError, Sum, line};
+
+/// The most sure lines a draw keeps to try (`by_sure_lines`).
+const SURE_LINES: usize = 16;
+
+/// A step of a sure line: the player's command, or their answer to a choice.
+enum Step {
+    Command(Command),
+    Picks { choice: Choice, picks: Vec<Pick> },
+}
 
 /// A group of a chance's outcomes: their indexes (the first is the representative), and for
 /// each tracked print, how many are left in the deck in every member (capped).
@@ -183,7 +211,12 @@ impl Search<'_> {
                 || self.estimate(&next, &[]),
             )?;
             values[group.members[0]] = Some(est);
-            if many && est.odds == 1.0 && !est.sampled && self.sure_line_is_the_groups(&next, &group.left)? {
+            let sure = if many && est.odds == 1.0 && !est.sampled {
+                self.sure_line(&next)?
+            } else {
+                None
+            };
+            if sure.is_some_and(|line| sure_line_is_the_groups(&line, &group.left)) {
                 for &i in &group.members[1..] {
                     values[i] = Some(est);
                 }
@@ -209,73 +242,186 @@ impl Search<'_> {
         Ok(sum.exact())
     }
 
-    /// Whether the representative's sure line (worth 1 from `s`) reads only grouped cards, so
-    /// it reaches the goal in every member of the group (`left`: what each has in the deck).
-    fn sure_line_is_the_groups(&self, s: &Session, left: &[(Print, u32)]) -> Result<bool, SolveError> {
+    /// Whether a draw is valued by sure lines (`by_sure_lines`): the player's, in the
+    /// horizon's turn, not the opening hand.
+    pub(super) fn draw_by_sure_lines(&self, s: &Session, chance: &Chance) -> bool {
+        matches!(chance.kind, ChanceKind::Cards { player, .. } if player == self.player)
+            && self.speed_ups.capped_groups
+            && !self.splitting()
+            && s.state().turn == self.last_turn
+            && !self.opening_hand(s, chance)
+    }
+
+    /// A draw's value, each outcome worth 1 when a sure line found at an earlier one replays
+    /// in it, else searched ("Draws", above). Summed outcome by outcome in their order, as
+    /// without, so the sum is the same to the last bit.
+    pub(super) fn by_sure_lines(
+        &self,
+        s: &Session,
+        outcomes: Vec<(Outcome, f64, u32)>,
+    ) -> Result<Est, SolveError> {
+        let mut lines: Vec<(Outcome, Vec<Step>)> = Vec::new();
+        let mut sum = Sum::default();
+        for (outcome, p, _) in outcomes {
+            let replayed = lines.iter().position(|(first, line)| {
+                let mut next = s.clone();
+                next.call(aligned(&outcome, first)).expect("a possible outcome");
+                self.replays(&next, line)
+            });
+            if let Some(i) = replayed {
+                let line = lines.remove(i);
+                lines.insert(0, line);
+                sum.add(p, Est::exact(1.0));
+                continue;
+            }
+            let mut next = s.clone();
+            next.call(outcome.clone()).expect("a possible outcome");
+            let est = self.deeper(
+                || line::Move::Chance {
+                    outcome: outcome.clone(),
+                },
+                || self.estimate(&next, &[]),
+            )?;
+            if est.odds == 1.0
+                && !est.sampled
+                && let Some(line) = self.sure_line(&next)?
+            {
+                lines.truncate(SURE_LINES - 1);
+                lines.insert(0, (outcome, line));
+            }
+            sum.add(p, est);
+        }
+        Ok(sum.exact())
+    }
+
+    /// The sure line from `s` (worth 1 there): the best command, then the best picks, down to
+    /// a position where the goal holds. `None` when it passes a chance step, a choice of the
+    /// opponent's or the turn's end, or a step isn't worth exactly 1.
+    fn sure_line(&self, s: &Session) -> Result<Option<Vec<Step>>, SolveError> {
         let mut s = s.clone();
         let mut asleep: Vec<Command> = Vec::new();
-        let mut taken: Vec<(Print, u32)> = Vec::new();
+        let mut line = Vec::new();
         loop {
             if s.state().turn != self.last_turn {
-                return Ok(false);
+                return Ok(None);
             }
             match s.pause().clone() {
                 Pause::Commands(player) if player == self.player => {
                     if self.holds(&s) {
-                        return Ok(true);
+                        return Ok(Some(line));
                     }
                     let (best, chosen) = self.best_command(&s, &asleep, None)?;
                     let Some(chosen) = chosen.filter(|_| best.odds == 1.0 && !best.sampled) else {
-                        return Ok(false);
+                        return Ok(None);
                     };
+                    line.push(Step::Command(chosen.command));
                     s = chosen.next;
                     asleep = chosen.asleep;
                 }
                 Pause::Choice(choice) if choice.player == self.player => {
                     let (best, picked) = self.best_picks(&s, &choice)?;
                     let Some((picks, next)) = picked.filter(|_| best.odds == 1.0 && !best.sampled) else {
-                        return Ok(false);
+                        return Ok(None);
                     };
-                    let from_deck: Vec<&Print> = choice
-                        .options
-                        .iter()
-                        .chain(&picks)
-                        .filter_map(|pick| match pick {
-                            Pick::Print(print) => Some(print),
-                            _ => None,
-                        })
-                        .collect();
-                    if !from_deck.is_empty() {
-                        if choice.min != 0 || picks.is_empty() {
-                            return Ok(false);
-                        }
-                        for pick in &picks {
-                            let Pick::Print(print) = pick else {
-                                return Ok(false);
-                            };
-                            let Some((_, most)) = left.iter().find(|(p, _)| p == print) else {
-                                return Ok(false);
-                            };
-                            let n = match taken.iter_mut().find(|(p, _)| p == print) {
-                                Some((_, n)) => n,
-                                None => {
-                                    taken.push((print.clone(), 0));
-                                    &mut taken.last_mut().expect("just pushed").1
-                                }
-                            };
-                            *n += 1;
-                            if *n > *most {
-                                return Ok(false);
-                            }
-                        }
-                    }
+                    line.push(Step::Picks { choice, picks });
                     asleep.clear();
                     s = next;
                 }
-                _ => return Ok(false),
+                _ => return Ok(None),
             }
         }
     }
+
+    /// Whether a sure line goes through in `s` by the engine's own checks, in the horizon's
+    /// turn, to a position where the goal holds.
+    fn replays(&self, s: &Session, line: &[Step]) -> bool {
+        let mut s = s.clone();
+        for step in line {
+            if s.state().turn != self.last_turn {
+                return false;
+            }
+            let done = match (s.pause().clone(), step) {
+                (Pause::Commands(player), Step::Command(command)) if player == self.player => {
+                    let legal = s
+                        .legal_commands()
+                        .into_iter()
+                        .any(|(c, verdict)| c == *command && verdict.is_ok());
+                    legal && s.submit(command.clone()).is_ok()
+                }
+                (Pause::Choice(choice), Step::Picks { picks, .. }) if choice.player == self.player => {
+                    s.answer(picks).is_ok()
+                }
+                _ => false,
+            };
+            if !done {
+                return false;
+            }
+        }
+        s.state().turn == self.last_turn
+            && matches!(s.pause(), Pause::Commands(player) if *player == self.player)
+            && self.holds(&s)
+    }
+}
+
+/// Whether a `Prizes` group's sure line reads only grouped cards (above), so it reaches the
+/// goal in every member of the group (`left`: what each has in the deck).
+fn sure_line_is_the_groups(line: &[Step], left: &[(Print, u32)]) -> bool {
+    let mut taken: Vec<(Print, u32)> = Vec::new();
+    for step in line {
+        let Step::Picks { choice, picks } = step else {
+            continue;
+        };
+        let from_deck = choice
+            .options
+            .iter()
+            .chain(picks)
+            .any(|pick| matches!(pick, Pick::Print(_)));
+        if !from_deck {
+            continue;
+        }
+        if choice.min != 0 || picks.is_empty() {
+            return false;
+        }
+        for pick in picks {
+            let Pick::Print(print) = pick else {
+                return false;
+            };
+            let Some((_, most)) = left.iter().find(|(p, _)| p == print) else {
+                return false;
+            };
+            let n = match taken.iter_mut().find(|(p, _)| p == print) {
+                Some((_, n)) => n,
+                None => {
+                    taken.push((print.clone(), 0));
+                    &mut taken.last_mut().expect("just pushed").1
+                }
+            };
+            *n += 1;
+            if *n > *most {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// A draw's outcome with its cards ordered as `first` where their prints match (so those
+/// cards get the same ids), the rest in the other places in their own order.
+fn aligned(outcome: &Outcome, first: &Outcome) -> Outcome {
+    let (Outcome::Cards(cards), Outcome::Cards(first)) = (outcome, first) else {
+        return outcome.clone();
+    };
+    let mut left: Vec<Option<&Print>> = cards.iter().map(Some).collect();
+    let slots: Vec<Option<Print>> = first
+        .iter()
+        .map(|print| left.iter_mut().find(|p| **p == Some(print))?.take().cloned())
+        .collect();
+    let mut rest = left.into_iter().flatten();
+    let ordered = slots
+        .into_iter()
+        .map(|slot| slot.or_else(|| rest.next().cloned()).expect("as many cards"))
+        .collect();
+    Outcome::Cards(ordered)
 }
 
 /// The most copies of a print the goal's ceiling can count, when it counts the print at all:
