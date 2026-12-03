@@ -534,6 +534,28 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
     count for odds only (owner, 2026-11-30). The results say so: "Includes 2 prizes the log doesn't name:
     the odds count them as in your deck." Before the first search nothing changes: the
     player really didn't know their prizes, so the search's `Prizes` chance stays.
+  - **Exact after seen cards go back in** (owner, grill 2026-12-02; planned). The rule:
+    the prizes were dealt at random from the deck after the opening hand and mulligans; a
+    card of theirs the player saw after that isn't a prize; a card they saw go back into the
+    deck is in it. A draw's odds are Bayes over where the prizes may be, given only what the
+    player saw. The lower bound above (drawing a print that's also Known in your deck
+    forgets which copy it was) is wrong both ways once a seen card is back in the deck: one
+    seen Makuhita shuffled back by Lillie's Determination, one never seen (47 unseen, 6
+    prizes), a Makuhita drawn: the other is prized 6/88 (6.8%) of the time, not 6/47. So the
+    engine keeps the player's **prize splits** (how many of each print are prized), each
+    with a weight, and each draw reweighs them by how likely the drawn prints were under
+    each split and takes them out of the deck. A draw tells the engine the prints, never
+    which copy, exactly what the player sees: it's one outcome, so no later decision can
+    depend on the copy. The weights stay even (the uniform split above) until a seen card
+    goes back in, and only prints seen going back in can become uneven, so there are few.
+    A deck search still settles the prizes. Position keys include the weights. The
+    knowledge lists (`own_deck`: Known in your deck, Not seen yet) stay as they are, the
+    certain view the board shows; the weights only feed the chances.
+  - Out of scope until a card needs it: a card that moves cards into or out of the prizes
+    unseen, the only face-down pile (Redeemable Ticket: the prizes to the bottom of the
+    deck, the top cards as new prizes). Today's rules assume the prizes are one deal at
+    setup; such a card needs its own handling (and turns the solver's ceiling off while it
+    can be played) when its card file is written.
   - Known top and bottom cards come first and last as above; only the pool's part is the
     chance. The opponent's draws (no decklist) stay unknown instances with no pause.
   - A new game from a decklist alone can start in the player's view: the opening hand and

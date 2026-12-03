@@ -817,12 +817,22 @@ listed.
   54.8 s without: about 940k ceilings at about 5 µs each (4.8 s), the rest a different mix
   of positions. Not done: the hint that tries a search for a goal card before a draw (only
   the order; nothing to measure it on until node 26 gets a ceiling)
-- ☐ **[owner + me]** Exact deck knowledge after seen cards go back into the deck (owner,
-  2026-12-02): a real posterior instead of the M6 01 lower bound, so the odds aren't
-  overstated; then the ceiling's rule before the first search goes, and node 26 "Riolu"
-  (Lillie's in hand) gets it: the line tree opens with Fighting Gong, exact, and the ignored
-  `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` runs; and node 26 "Riolu" exact
-  within about 10 s (moved from 23). Needs a grill and a ticket
+- ☑ **[owner + me]** Grill (2026-12-02): exact deck knowledge after seen cards go back into
+  the deck (`docs/engine.md` "Exact after seen cards go back in", `docs/solver.md` "Ceiling
+  stop"). Weighted prize splits, reweighed by each draw's prints (never which copy), in
+  place of the M6 01 lower bound for the engine's chances; the board's lists unchanged; the
+  ceiling uses the same weights and its guard before the first search goes; a search for a
+  goal card tried before a draw (the hint ticket 28 left open). Redeemable Ticket (moves
+  prizes unseen) out of scope, its own ticket when supported. No glossary terms
+- ☐ Exact deck knowledge after seen cards go back into the deck · needs `/to-tickets`.
+  Acceptance (owner, 2026-12-02): a brute-force oracle (a small deck, every prize deal,
+  shuffle-backs then draws, against the engine's draw odds); the Makuhita example (6.8%) and
+  the existing Makuhita test's value from brute force; node 26 (record index 25) "Riolu"
+  this turn exact within the page's budget, the line tree opening with Fighting Gong, and
+  `at_node_26_riolu_in_hand_has_a_line_through_fighting_gong` un-ignored; a plain `cargo
+  test` (about 30 s at most) comparing the stop with the plain search at the real nodes it
+  changes (before the first search with Lillie's or Dudunsparce in hand or played, the
+  Lucario and Alakazam imports), instead of the 18-minute wide run; timings here
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
