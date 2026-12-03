@@ -20,8 +20,8 @@ use crate::game::queries::{
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
 
-use super::setup::{at, cards, queue};
 use super::Effect;
+use super::setup::{at, cards, queue};
 use super::{
     Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Input, Outcome, Pause, Pick, Reason,
     Session, Step,

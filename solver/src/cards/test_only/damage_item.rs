@@ -31,11 +31,7 @@ mod tests {
     /// Going second against Mewtwo, at your turn 1's commands with `attacker` Active and an
     /// `energy` attached, `items` Damage Items in hand.
     fn ready(attacker: &str, energy: &str, items: usize) -> Session<'static> {
-        let deck: Contents = vec![
-            (attacker.into(), 4),
-            (energy.into(), 52),
-            (DAMAGE_ITEM.into(), 4),
-        ];
+        let deck: Contents = vec![(attacker.into(), 4), (energy.into(), 52), (DAMAGE_ITEM.into(), 4)];
         let mut hand = vec![attacker, energy, energy, energy, energy, energy, energy];
         for card in hand.iter_mut().skip(2).take(items) {
             *card = DAMAGE_ITEM;

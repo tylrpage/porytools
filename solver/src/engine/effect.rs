@@ -771,9 +771,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             }
             Effect::DrawUntil { hand_size } => {
                 let me = &s.state.players[player as usize];
-                let count = hand_size
-                    .saturating_sub(me.hand.len() as u32)
-                    .min(me.deck.size());
+                let count = hand_size.saturating_sub(me.hand.len() as u32).min(me.deck.size());
                 if count > 0 {
                     s.queue.push_front(cards_step(player, count, Zone::Hand));
                 }
