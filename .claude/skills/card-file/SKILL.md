@@ -78,7 +78,9 @@ Before writing the file, grep the tests for the card's prints (every print in `p
 and its name): `grep -rn "MEG-55\|Kadabra" solver/src solver/tests`. A test that uses it only
 as a blank card (it's in `testing::USED_AS_BLANK`, or a comment says "no card file") moves to
 a test-only blank card first (`BLANK_ITEM`, `BLANK_SUPPORTER` in `solver/src/cards/testing.rs`),
-or to the owner if the test is about that real card.
+or to the owner if the test is about that real card. Test-only cards with card files (the
+speed-up rules' kit, M6 35) live in `solver/src/cards/test_only/`, registered in its `ALL`
+and seen only by the crate's own tests.
 
 ## 4. The file
 
@@ -290,5 +292,8 @@ diff for anything that mustn't be in a public repo.
 - [ ] Tests red first, expected values from text and rulings; "can't be played" cases
       (`ConditionNotMet`, `WouldHaveNoEffect`) from public information only
 - [ ] Any new word minimal, plain data, in `docs/engine.md`; any new query in the registry
+- [ ] If a small board (`solver/src/solver/tests/small_boards.rs`) or the wide run's games
+      use the card, their kept odds are the plain search's before it: rewrite them (the
+      commands are in each list's test; `docs/solver.md`, "Testing a speed-up")
 - [ ] The card ends fully supported: `cargo test` green and `card-support.json` shows it as
       `{"review":"draft"}`; committed

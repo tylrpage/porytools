@@ -48,8 +48,7 @@ pub(super) fn run(record: &crate::game::Record, goal: &Goal, speed_ups: SpeedUps
     (number(answer), stats)
 }
 
-/// Every goal: the plain search, all speed-ups with and without inert cards, and inert cards
-/// alone give the same odds. How many goals had odds strictly between 0 and 1, and the
+/// Every goal: the plain search, all speed-ups and each left out give the same odds. How many goals had odds strictly between 0 and 1, and the
 /// positions searched with all speed-ups without and with inert cards, summed.
 fn same_odds(record: &crate::game::Record, goals: &[Goal]) -> (usize, u64, u64) {
     let none = SpeedUps::NONE;
@@ -62,33 +61,8 @@ fn same_odds(record: &crate::game::Record, goals: &[Goal]) -> (usize, u64, u64) 
     for goal in goals {
         let (plain, _) = run(record, goal, none);
         between += (plain > 0.0 && plain < 1.0) as usize;
-        for speed_ups in [
-            all,
-            without,
-            SpeedUps { hints: false, ..all },
-            SpeedUps {
-                early_exit: true,
-                ..none
-            },
-            SpeedUps {
-                dominance: true,
-                ..none
-            },
-            SpeedUps {
-                order_pruning: true,
-                ..none
-            },
-            SpeedUps {
-                inert_cards: true,
-                ..none
-            },
-            SpeedUps {
-                inert_cards: true,
-                transpositions: true,
-                copies_collapse: true,
-                ..none
-            },
-        ] {
+        let each = SpeedUps::each_left_out().into_iter().map(|(_, s)| s);
+        for speed_ups in std::iter::once(all).chain(each) {
             let (fast, _) = run(record, goal, speed_ups);
             assert!(
                 close(fast, plain),

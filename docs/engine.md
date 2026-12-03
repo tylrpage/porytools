@@ -445,6 +445,18 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   Last-Ditch Catch isn't offered with an empty deck (the search would do nothing), as for
   Dudunsparce. Also `supporter()` (a filter) and `any_number()` (a count: Precious Trolley's
   "any number of Basic Pokémon", up to the free Bench spaces).
+- **Words for the test-only kit** (M6 35, owner 2026-12-03), each generic for real cards
+  later: `draw_until(n)` ("Draw cards until you have n cards in your hand": n less the hand,
+  the card being played not counted, as many as the deck has; it would do nothing with an
+  empty deck or n other cards already in hand); `more_damage_this_turn(n)` ("During this
+  turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon":
+  nothing happens as it runs; step 2 of the damage order adds n for each `playCard` of the
+  player's this turn whose card file has the step, before Weakness and Resistance, and only
+  to an attack that does damage; several stack; Premium Power Pro's shape without its
+  type); and `unclassified()`, test-only, an effect that does nothing and that no speed-up
+  rule lists as safe (no real card file may use it). The solver counts `draw_until` as a
+  draw for outs, and as reading the hand's size: like a shuffle-in, it keeps dominance
+  pruning and inert cards off while it may be used.
 - Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
   `.hp_at_most(n)` (printed HP). Every property must hold. Night Stretcher adds
   `basic_energy()` and `.or(filter)` ("a Pokémon or a Basic Energy card": either passes;

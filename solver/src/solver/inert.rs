@@ -274,7 +274,11 @@ impl Inert {
                 | Effect::EvolveSkippingStage1
                 | Effect::ShuffleThisPokemonIntoDeck
                 | Effect::When { .. }
-                | Effect::FlipCoin { .. } => false,
+                | Effect::FlipCoin { .. }
+                // Not counted harmless until ticket M6 33 classifies effects by what they can do.
+                | Effect::MoreDamageThisTurn { .. }
+                | Effect::DrawUntil { .. }
+                | Effect::Unclassified => false,
             }
         }
         !self.recovers && script.costs.iter().chain(&script.steps).all(effect)
@@ -376,6 +380,9 @@ fn takes_back(effect: &Effect) -> bool {
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
         | Effect::SpecialCondition { .. } => false,
     }
 }
@@ -432,6 +439,9 @@ fn read(effect: &Effect, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, 
         | Effect::ShuffleHandIntoDeck
         | Effect::Draw { .. }
         | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
         | Effect::SpecialCondition { .. } => {}
     }
 }

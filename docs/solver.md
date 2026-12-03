@@ -641,6 +641,18 @@ numbers.
   impossible isn't searched.
 - Oracles share no code with the solver: brute-force enumeration on tiny decks (about 14
   cards), the closed form, and seeded Monte Carlo.
+- **Testing a speed-up** (M6 35). The plain search is the reference, but it runs only when
+  a kept list is rewritten (after an engine or card-file change, and at a milestone's end):
+  the wide run's 812 real-node comparisons (`solver/tests/fixtures/speed-ups-reference.json`)
+  and the small boards' (`solver/src/solver/tests/small_boards.rs`, kept in
+  `small-boards-reference.json`: Lillie's and searches before a draw, Ultra Ball, Lunar
+  Cycle, playable blank Items, a `Prizes` chance, the test-only kit; about 2 minutes to
+  rewrite). Both are checked in seconds with every speed-up and with each left out, and the
+  tiny deck with each alone, all taken from `SpeedUps`' own fields (`each_alone`,
+  `each_left_out`), so a new flag is covered the moment it exists. A rule's test is
+  `rule_test(board, goal, without)`: the kept odds with and without it, fewer positions with
+  it. The test-only kit (`cards/test_only/`: a hand-size reader, a draw-4 Supporter, a
+  damage-only Item, an unclassified effect) is for each rule's "looks safe but isn't" test.
 
 ## Reporting
 

@@ -79,6 +79,20 @@ pub enum Effect {
     FlipCoin {
         heads: Option<Box<Effect>>,
     },
+    /// The player draws until they have `hand_size` cards in their hand (as many as the deck
+    /// has, if fewer). The card being played isn't in the hand.
+    DrawUntil {
+        hand_size: u32,
+    },
+    /// "During this turn, your Pokémon's attacks do `amount` more damage to your opponent's
+    /// Active Pokémon": nothing happens as it runs; an attack's damage reads it from this
+    /// turn's actions (`more_damage_this_turn`).
+    MoreDamageThisTurn {
+        amount: u32,
+    },
+    /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
+    /// haven't classified. No real card file uses it (the fast guard).
+    Unclassified,
 }
 
 /// Whose Pokémon a step acts on, from the side of the player whose card it is.
@@ -475,6 +489,11 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
         Effect::ShuffleThisPokemonIntoDeck => false,
         Effect::SpecialCondition { whose, .. } => s.state.players[whose.of(player) as usize].active.is_none(),
         Effect::FlipCoin { .. } => false,
+        Effect::DrawUntil { hand_size } => {
+            let others = me.hand.iter().filter(|&&id| id != card).count() as u32;
+            me.deck.size() == 0 || others >= *hand_size
+        }
+        Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => false,
     }
 }
 
@@ -750,6 +769,17 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            Effect::DrawUntil { hand_size } => {
+                let me = &s.state.players[player as usize];
+                let count = hand_size
+                    .saturating_sub(me.hand.len() as u32)
+                    .min(me.deck.size());
+                if count > 0 {
+                    s.queue.push_front(cards_step(player, count, Zone::Hand));
+                }
+                Ok(None)
+            }
+            Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => Ok(None),
             Effect::EvolveSkippingStage1 => {
                 let basics: Vec<Id> = stage_2_targets(s, player)
                     .into_iter()
@@ -926,7 +956,10 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::When { .. }
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. }
-        | Effect::FlipCoin { .. } => {
+        | Effect::FlipCoin { .. }
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified => {
             unreachable!("always supported")
         }
     }
@@ -1055,7 +1088,10 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::When { .. }
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. }
-        | Effect::FlipCoin { .. } => {
+        | Effect::FlipCoin { .. }
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified => {
             unreachable!("this step has no choice")
         }
     }

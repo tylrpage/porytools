@@ -1,0 +1,111 @@
+[
+  {
+    "board": "tiny deck after the draw",
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.46428571428571425
+  },
+  {
+    "board": "tiny deck after the draw",
+    "goal": [
+      "Riolu",
+      "Makuhita"
+    ],
+    "odds": 0.4642857142857142
+  },
+  {
+    "board": "tiny deck after the draw",
+    "goal": [
+      "Riolu",
+      "Mega Lucario ex"
+    ],
+    "odds": 0.14285714285714285
+  },
+  {
+    "board": "Fighting Gong's prizes chance",
+    "goal": [
+      "Riolu"
+    ],
+    "odds": 0.9793601651186808
+  },
+  {
+    "board": "Fighting Gong's prizes chance",
+    "goal": [
+      "Solrock"
+    ],
+    "odds": 0.9122807017543872
+  },
+  {
+    "board": "Lunar Cycle after Fighting Gong",
+    "goal": [
+      "Hariyama"
+    ],
+    "odds": 0.7537878787878787
+  },
+  {
+    "board": "Lunar Cycle after Fighting Gong",
+    "goal": [
+      "Lunatone"
+    ],
+    "odds": 0.4545454545454545
+  },
+  {
+    "board": "Lillie's draw",
+    "goal": [
+      "Riolu"
+    ],
+    "odds": 0.8297213622291031
+  },
+  {
+    "board": "Lillie's draw",
+    "goal": [
+      "Meowth ex"
+    ],
+    "odds": 0.6783625730994157
+  },
+  {
+    "board": "Lillie's draw with Ultra Ball",
+    "goal": [
+      "Riolu"
+    ],
+    "odds": 0.9367536488279525
+  },
+  {
+    "board": "Lillie's draw with Ultra Ball",
+    "goal": [
+      "Meowth ex"
+    ],
+    "odds": 0.8805346700083543
+  },
+  {
+    "board": "blank Items before Lillie's",
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 0.9470588235294114
+  },
+  {
+    "board": "blank Items before Lillie's",
+    "goal": [
+      "Riolu",
+      "Makuhita"
+    ],
+    "odds": 0.8167420814479635
+  },
+  {
+    "board": "kit cards",
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 0.45
+  },
+  {
+    "board": "kit cards",
+    "goal": [
+      "Riolu",
+      "Makuhita"
+    ],
+    "odds": 0.20824175824175822
+  }
+]

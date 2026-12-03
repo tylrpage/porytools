@@ -229,6 +229,22 @@ pub fn draw(n: u32) -> Effect {
     }
 }
 
+/// "Draw cards until you have `n` cards in your hand."
+pub fn draw_until(n: u32) -> Effect {
+    Effect::DrawUntil { hand_size: n }
+}
+
+/// "During this turn, your Pokémon's attacks do `n` more damage to your opponent's Active
+/// Pokémon (before applying Weakness and Resistance)."
+pub fn more_damage_this_turn(n: u32) -> Effect {
+    Effect::MoreDamageThisTurn { amount: n }
+}
+
+/// Test-only (M6 35): an effect no speed-up rule has classified (it does nothing).
+pub fn unclassified() -> Effect {
+    Effect::Unclassified
+}
+
 /// "If …, <step>": the step runs only if `condition` holds when its turn comes.
 pub fn when(condition: Condition, then: Effect) -> Effect {
     Effect::When {

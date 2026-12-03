@@ -18,6 +18,20 @@ pub const BLANK_SUPPORTER: &str = "TEST-2";
 /// A second test-only blank Item, for a test that needs two different ones.
 pub const BLANK_ITEM_2: &str = "TEST-3";
 
+// The test-only cards with card files (`cards/test_only/`), a kit for the speed-up rules'
+// tests (M6 35).
+
+/// A Supporter that reads the hand's size: "Draw cards until you have 6 cards in your hand."
+pub const HAND_SIZE_SUPPORTER: &str = "TEST-4";
+/// A Supporter of Lillie's Determination's shape: "Shuffle your hand into your deck. Then,
+/// draw 4 cards."
+pub const DRAW_4_SUPPORTER: &str = "TEST-5";
+/// An Item whose only effect changes damage: "During this turn, your Pokémon's attacks do 30
+/// more damage to your opponent's Active Pokémon."
+pub const DAMAGE_ITEM: &str = "TEST-6";
+/// An Item whose effect (doing nothing) is of a kind no speed-up rule has classified.
+pub const UNCLASSIFIED_ITEM: &str = "TEST-7";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -37,7 +51,15 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Blank Supporter", "trainer": "Supporter", "id": "TEST-2",
      "rules": ["A test-only Supporter with no card file."]},
     {"kind": "trainer", "name": "Second Blank Item", "trainer": "Item", "id": "TEST-3",
-     "rules": ["Another test-only Item with no card file."]}
+     "rules": ["Another test-only Item with no card file."]},
+    {"kind": "trainer", "name": "Hand Size Supporter", "trainer": "Supporter", "id": "TEST-4",
+     "rules": ["Draw cards until you have 6 cards in your hand."]},
+    {"kind": "trainer", "name": "Draw 4 Supporter", "trainer": "Supporter", "id": "TEST-5",
+     "rules": ["Shuffle your hand into your deck. Then, draw 4 cards."]},
+    {"kind": "trainer", "name": "Damage Item", "trainer": "Item", "id": "TEST-6",
+     "rules": ["During this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]},
+    {"kind": "trainer", "name": "Unclassified Item", "trainer": "Item", "id": "TEST-7",
+     "rules": ["A test-only Item whose effect no speed-up rule has classified."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

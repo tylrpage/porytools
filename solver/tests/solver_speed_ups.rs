@@ -194,37 +194,54 @@ fn on_many_real_mid_turn_nodes_the_speed_ups_give_the_plain_searchs_odds() {
 }
 
 /// The wide run's kept comparisons, with the speed-ups only: each still finishes within the
-/// budget and gives the plain search's odds. Seconds where the full run takes half an hour; it
-/// can't see goals the speed-ups newly finish (the full run adds them).
+/// budget and gives the plain search's odds, with every speed-up and with each left out (the
+/// flags taken from `SpeedUps` itself, so a new one is checked here at once), side by side.
+/// Seconds where the full run takes half an hour; it can't see goals the speed-ups newly
+/// finish (the full run adds them).
 #[test]
 fn on_the_wide_runs_kept_nodes_the_speed_ups_give_the_plain_searchs_odds() {
-    let cards = cards();
     let kept: Vec<Reference> = serde_json::from_str(&std::fs::read_to_string(REFERENCE).unwrap()).unwrap();
     assert!(kept.len() >= 800, "{} kept", kept.len());
-    for game in GAMES {
-        let record = import_log(&cards, game);
-        for reference in kept.iter().filter(|r| r.game == game) {
-            let names: Vec<&str> = reference.goal.iter().map(String::as_str).collect();
-            let goal = in_hand_all(&names);
-            let node = reference.node;
-            let (fast, _) = odds_within(
-                &cards,
-                &record,
-                Some(node),
-                &goal,
-                Horizon::ThisTurn,
-                SpeedUps::ALL,
-                WIDE_BUDGET,
-            )
-            .unwrap_or_else(|e| panic!("{game} node {node}, {names:?}: {e:?}"));
-            let GoalOdds::Odds { odds } = fast else {
-                panic!("{game} node {node}, {names:?}: {fast:?}");
-            };
-            assert!(
-                (odds - reference.odds).abs() < 1e-9,
-                "{game} node {node}, {names:?}: {odds} vs the plain search's {}",
-                reference.odds
-            );
+    let mut each = vec![("none left out".to_string(), SpeedUps::ALL)];
+    each.extend(
+        SpeedUps::each_left_out()
+            .into_iter()
+            .map(|(flag, s)| (format!("{flag} left out"), s)),
+    );
+    std::thread::scope(|scope| {
+        for (which, speed_ups) in &each {
+            for game in GAMES {
+                let kept = &kept;
+                scope.spawn(move || check_kept(kept, game, which, *speed_ups));
+            }
         }
+    });
+}
+
+fn check_kept(kept: &[Reference], game: &str, which: &str, speed_ups: SpeedUps) {
+    let cards = cards();
+    let record = import_log(&cards, game);
+    for reference in kept.iter().filter(|r| r.game == game) {
+        let names: Vec<&str> = reference.goal.iter().map(String::as_str).collect();
+        let goal = in_hand_all(&names);
+        let node = reference.node;
+        let (fast, _) = odds_within(
+            &cards,
+            &record,
+            Some(node),
+            &goal,
+            Horizon::ThisTurn,
+            speed_ups,
+            WIDE_BUDGET,
+        )
+        .unwrap_or_else(|e| panic!("{which}, {game} node {node}, {names:?}: {e:?}"));
+        let GoalOdds::Odds { odds } = fast else {
+            panic!("{which}, {game} node {node}, {names:?}: {fast:?}");
+        };
+        assert!(
+            (odds - reference.odds).abs() < 1e-9,
+            "{which}, {game} node {node}, {names:?}: {odds} vs the plain search's {}",
+            reference.odds
+        );
     }
 }

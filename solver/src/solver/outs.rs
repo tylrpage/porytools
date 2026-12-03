@@ -273,12 +273,15 @@ impl Finds<'_> {
             Effect::Draw { .. } => Some(OutKind::Draw),
             Effect::When { then, .. } => self.effect(then),
             Effect::FlipCoin { heads } => heads.as_deref().and_then(|e| self.effect(e)),
+            Effect::DrawUntil { .. } => Some(OutKind::Draw),
             Effect::Discard { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
             | Effect::ShuffleHandIntoDeck
             | Effect::EvolveSkippingStage1
             | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. } => None,
         }
     }
@@ -309,6 +312,9 @@ fn needs(script: &Script, card: &Card) -> bool {
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. } => false,
         }
     }

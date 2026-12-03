@@ -869,8 +869,23 @@ listed.
   ceiling's early exit, on with Lillie's in hand), no longer an estimate
 - ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
   · blocked by 31
-- ☐ [35 Cheap tests for speed-up rules](docs/tickets/m6/35-cheap-tests-for-speed-up-rules.md)
-  · blocked by none; before 33 (owner, 2026-12-03: an hour of tests per rule doesn't scale)
+- ☑ [35 Cheap tests for speed-up rules](docs/tickets/m6/35-cheap-tests-for-speed-up-rules.md)
+  · blocked by none; before 33 (owner, 2026-12-03: an hour of tests per rule doesn't scale).
+  Small boards (`solver/src/solver/tests/small_boards.rs`): 7 boards, 15 goals (Lillie's after Fighting
+  Gong, with Ultra Ball, Lunar Cycle, playable blank Items, the `Prizes` chance, the tiny
+  deck, the kit), the plain search's odds kept in `small-boards-reference.json` (rewrite:
+  about 1m45 in release, the slowest goal 105 s; two goals of 10 and 17 min dropped).
+  `SpeedUps::each_alone` / `each_left_out` read the struct's fields (serde), so the tiny
+  deck's "each alone", the inert tests, the small boards and the wide run's 812 kept
+  comparisons cover a new flag at once; the kept checks run every speed-up and each left
+  out side by side (wide: 11.6 s, small boards: seconds). `rule_test(board, goal,
+  without)`; capped groups' Lillie's and Ultra Ball tests rewritten with it. Test-only kit
+  with card files (`cards/test_only/`, `TEST-4`…`TEST-7`): Hand Size Supporter
+  (`draw_until(6)`), Draw 4 Supporter, Damage Item (`more_damage_this_turn(30)`, applied at
+  step 2 of the damage order, only to an attack that does damage; owner chose real words,
+  2026-12-03) and Unclassified Item (`unclassified()`, no real card file may use it). The
+  solver counts `draw_until` as reading the hand's size (dominance and inert wait, as for a
+  shuffle-in); the damage-only Item isn't harmless until 33
 - ☐ [33 Thin before the shuffle, more draws dominate, a second Ability copy isn't an out](docs/tickets/m6/33-thin-before-the-shuffle.md)
   · blocked by 35 (owner grill, 2026-12-03; `docs/solver.md`, "Sure-out groups and the
   rules before a draw", steps 1 to 3)

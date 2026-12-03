@@ -33,7 +33,9 @@
 //! card offers every choice it did, the Bench has as much room, nothing reads the card where
 //! it went), every chance is the same (the deck is the same), and the goal ends the same,
 //! since it doesn't name the card and reads nothing but the hand. Only shuffling the hand into
-//! the deck would tell the two apart, which is why the rule waits until nothing can. Some
+//! the deck, or an effect that reads the hand's size ("draw until you have 6 cards"), would
+//! tell the two apart, which is why the rule waits until nothing can (`shuffles_hand_effect`
+//! counts both). Some
 //! line that never plays such a card is as good as any other, so the best line is among the
 //! others.
 //!
@@ -118,6 +120,9 @@ pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<&'static
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. }
             | Effect::FlipCoin { .. } => {}
         }
@@ -230,6 +235,9 @@ impl Returns {
             | Effect::ShuffleHandIntoDeck
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
+            | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. } => {}
         }
     }
@@ -593,12 +601,15 @@ pub(super) fn shuffles_hand(script: &Script) -> bool {
     script.costs.iter().chain(&script.steps).any(shuffles_hand_effect)
 }
 
-/// Whether the effect shuffles the hand into the deck.
+/// Whether the effect shuffles the hand into the deck, or reads the hand's size (which tells
+/// a hand with one more card apart the same way).
 pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
     match e {
         Effect::ShuffleHandIntoDeck => true,
         Effect::When { then, .. } => shuffles_hand_effect(then),
         Effect::FlipCoin { heads } => heads.as_deref().is_some_and(shuffles_hand_effect),
+        // Reads the hand's size: keeping a card changes what it draws, as a shuffle-in does.
+        Effect::DrawUntil { .. } => true,
         Effect::Discard { .. }
         | Effect::Search { .. }
         | Effect::ShuffleDeck
@@ -606,6 +617,8 @@ pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
         | Effect::EvolveSkippingStage1
         | Effect::Draw { .. }
         | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
         | Effect::SpecialCondition { .. } => false,
     }
 }
@@ -631,6 +644,9 @@ fn attach_most(cards: &Cards, list: &Contents) -> u32 {
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. } => 0,
         }
     }
@@ -661,6 +677,9 @@ fn fills_deck(script: &Script) -> bool {
             | Effect::SwitchActive { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
+            | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. } => false,
         }
     }
@@ -681,6 +700,9 @@ fn takes_from_play(script: &Script) -> bool {
             | Effect::SwitchActive { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
+            | Effect::DrawUntil { .. }
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Unclassified
             | Effect::SpecialCondition { .. } => false,
         }
     }
@@ -713,12 +735,18 @@ fn effect_brings(effect: &Effect, group: &[&Card], able: &[&Card], reach: &mut R
         Effect::FlipCoin { heads } => heads
             .as_ref()
             .is_some_and(|e| effect_brings(e, group, able, reach)),
+        Effect::DrawUntil { .. } => {
+            reach.any = true;
+            false
+        }
         Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
         | Effect::ShuffleHandIntoDeck
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
         | Effect::SpecialCondition { .. } => false,
     }
 }

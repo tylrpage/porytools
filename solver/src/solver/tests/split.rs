@@ -181,7 +181,10 @@ fn split_up_an_estimate_is_the_same_estimate_and_tree_as_one_search() {
         if riolu_and_pad {
             assert!(exact_0, "{goal:?}");
         } else {
-            assert!(matches!(whole(&q), GoalAnswer::Odds { margin: Some(_), .. }), "{goal:?}");
+            assert!(
+                matches!(whole(&q), GoalAnswer::Odds { margin: Some(_), .. }),
+                "{goal:?}"
+            );
         }
     }
     let deck: Contents = [

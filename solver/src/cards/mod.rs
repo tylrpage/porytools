@@ -77,6 +77,8 @@ macro_rules! card {
 pub mod dsl;
 mod generated;
 #[cfg(test)]
+mod test_only;
+#[cfg(test)]
 pub(crate) mod testing;
 #[cfg(test)]
 mod unsupported;
@@ -221,7 +223,11 @@ impl CardEffect {
 /// The effect of the card with this display print, if it has a card file.
 pub fn of(print: &str) -> Option<&'static CardDef> {
     static DEFS: OnceLock<HashMap<&'static str, CardDef>> = OnceLock::new();
-    DEFS.get_or_init(|| ALL.iter().map(|def| def()).map(|d| (d.print, d)).collect())
+    #[cfg(test)]
+    let all = ALL.iter().chain(test_only::ALL);
+    #[cfg(not(test))]
+    let all = ALL.iter();
+    DEFS.get_or_init(|| all.map(|def| def()).map(|d| (d.print, d)).collect())
         .get(print)
 }
 
@@ -380,6 +386,28 @@ mod tests {
                  testing::BLANK_ITEM or BLANK_SUPPORTER there (or check those tests still hold), \
                  then take it off testing::USED_AS_BLANK.",
                 card.name
+            );
+        }
+    }
+
+    #[test]
+    fn the_test_only_kit_has_card_files_and_no_real_card_file_uses_the_unclassified_effect() {
+        let cards = testing::cards();
+        for print in [
+            testing::HAND_SIZE_SUPPORTER,
+            testing::DRAW_4_SUPPORTER,
+            testing::DAMAGE_ITEM,
+            testing::UNCLASSIFIED_ITEM,
+        ] {
+            let card = cards.of_print(print).unwrap_or_else(|| panic!("{print}"));
+            assert_eq!(status(card), Status::Supported(Review::Draft), "{print}");
+            assert!(testing::real_cards().of_print(print).is_none(), "{print}");
+        }
+        for def in ALL.iter().map(|def| def()) {
+            assert!(
+                !format!("{:?}", def.effect).contains("Unclassified"),
+                "{} uses the test-only unclassified effect",
+                def.name
             );
         }
     }

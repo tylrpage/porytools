@@ -23,6 +23,7 @@ mod out_classes;
 mod outs;
 mod sampled;
 mod setup;
+mod small_boards;
 mod split;
 
 const RIOLU: &str = "MEG-76"; // Basic
@@ -345,57 +346,30 @@ fn after_the_draw_on_a_tiny_deck_the_odds_match_brute_force() {
 fn each_speed_up_alone_gives_the_plain_searchs_odds() {
     let s = your_turn_1(tiny_deck(), &TINY_HAND, 0, &PRIZES_A, FIGHTING);
     let record = s.record();
-    let none = SpeedUps::NONE;
-    let alone = [
-        SpeedUps {
-            copies_collapse: true,
-            ..none
-        },
-        SpeedUps {
-            order_pruning: true,
-            ..none
-        },
-        SpeedUps {
-            transpositions: true,
-            ..none
-        },
-        SpeedUps {
-            alike_cards: true,
-            ..none
-        },
-        SpeedUps {
-            early_exit: true,
-            ..none
-        },
-        SpeedUps {
-            dominance: true,
-            ..none
-        },
-        SpeedUps { hints: true, ..none },
-        SpeedUps {
-            ceiling: true,
-            ..none
-        },
-        // Out classes change inert cards' classes, so with inert cards.
-        SpeedUps {
-            inert_cards: true,
-            out_classes: true,
-            ..none
-        },
-        SpeedUps {
-            capped_groups: true,
-            ..none
-        },
-    ];
     for (goal, _) in tiny_goals() {
-        let plain = solved(record, record.main_line_end(), &goal, none);
-        for speed_ups in alone {
+        let plain = solved(record, record.main_line_end(), &goal, SpeedUps::NONE);
+        for (flag, speed_ups) in SpeedUps::each_alone() {
             let fast = solved(record, record.main_line_end(), &goal, speed_ups);
             assert!(
                 close(fast, plain),
-                "{goal:?} with {speed_ups:?}: {fast} vs {plain}"
+                "{goal:?} with {flag} alone: {fast} vs {plain}"
             );
         }
+    }
+}
+
+/// The speed-ups one at a time come from the flags themselves: together they are every
+/// speed-up there is, so a new flag is checked the moment it exists.
+#[test]
+fn each_speed_up_alone_and_left_out_covers_every_flag() {
+    let union = SpeedUps::each_alone()
+        .into_iter()
+        .fold(SpeedUps::NONE, |a, (_, b)| a.or(b));
+    assert_eq!(union, SpeedUps::ALL);
+    let left_out = SpeedUps::each_left_out();
+    assert_eq!(left_out.len(), SpeedUps::each_alone().len());
+    for (flag, speed_ups) in left_out {
+        assert_ne!(speed_ups, SpeedUps::ALL, "{flag}");
     }
 }
 

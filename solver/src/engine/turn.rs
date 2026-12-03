@@ -21,6 +21,7 @@ use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
 
 use super::setup::{at, cards, queue};
+use super::Effect;
 use super::{
     Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Input, Outcome, Pause, Pick, Reason,
     Session, Step,
@@ -359,10 +360,15 @@ fn active_attack<'a>(s: &'a Session, player: Player, attack: u8) -> Option<&'a A
 }
 
 /// The damage an attack by the player's Active does to the opponent's Active, in the
-/// rulebook's order (`docs/engine.md`, Modifiers): 1. base damage, 3. Weakness (×2),
-/// 4. Resistance (−30), never below 0. Effects on the attacker (2) or on the Defending
-/// Pokémon (5) and prevention (6) don't exist yet.
+/// rulebook's order (`docs/engine.md`, Modifiers): 1. base damage, 2. this turn's boosts
+/// (`more_damage_this_turn`, only for an attack that does damage), 3. Weakness (×2),
+/// 4. Resistance (−30), never below 0. Other effects on the attacker (2), effects on the
+/// Defending Pokémon (5) and prevention (6) don't exist yet.
 fn attack_damage(s: &Session, player: Player, base: u32) -> u32 {
+    let base = match base {
+        0 => 0,
+        _ => base + more_damage_this_turn(s, player),
+    };
     let (Some(attacker), Some(defender)) = (active_card(s, player), active_card(s, 1 - player)) else {
         return base;
     };
@@ -375,6 +381,29 @@ fn attack_damage(s: &Session, player: Player, base: u32) -> u32 {
         damage = damage.saturating_sub(30);
     }
     damage
+}
+
+/// The extra damage the player's attacks do this turn: each `playCard` of theirs this turn
+/// whose card file has a "during this turn, your Pokémon's attacks do N more damage" step
+/// adds its N (they stack). Only a step the card always runs (not under a condition or a
+/// coin flip).
+fn more_damage_this_turn(s: &Session, player: Player) -> u32 {
+    s.state
+        .history
+        .iter()
+        .rev()
+        .take_while(|step| step.turn == s.state.turn)
+        .filter_map(|step| match step.action.kind {
+            ActionKind::PlayCard { player: p, card } if p == player => s.card(card),
+            _ => None,
+        })
+        .filter_map(|card| cards::of(&card.id)?.effect.script())
+        .flat_map(|script| &script.steps)
+        .map(|step| match step {
+            Effect::MoreDamageThisTurn { amount } => *amount,
+            _ => 0,
+        })
+        .sum()
 }
 
 /// The effect of the Active's attack at `position`, if the engine can run it

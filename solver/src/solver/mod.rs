@@ -210,7 +210,7 @@ impl std::fmt::Display for SolveError {
 
 /// Ways the search skips work without changing an answer (`docs/solver.md`, "Search").
 /// `NONE` is the plain search, the reference the others are checked against.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpeedUps {
     /// Copies collapse: commands and picks that differ only by which copy of a card (the
     /// same print in the same place) are tried once.
@@ -279,6 +279,74 @@ impl SpeedUps {
         out_classes: true,
         capped_groups: true,
     };
+}
+
+impl SpeedUps {
+    /// Flags that only work with another on: out classes change inert cards' classes.
+    const NEEDS: &[(&str, &str)] = &[("out_classes", "inert_cards")];
+
+    fn flags(self) -> serde_json::Map<String, serde_json::Value> {
+        match serde_json::to_value(self) {
+            Ok(serde_json::Value::Object(map)) => map,
+            other => unreachable!("{other:?}"),
+        }
+    }
+
+    fn from_flags(map: serde_json::Map<String, serde_json::Value>) -> SpeedUps {
+        serde_json::from_value(serde_json::Value::Object(map)).unwrap()
+    }
+
+    fn with(self, flag: &str, on: bool) -> SpeedUps {
+        let mut map = self.flags();
+        map.insert(flag.to_string(), on.into());
+        SpeedUps::from_flags(map)
+    }
+
+    /// Both searches' speed-ups: on in either.
+    pub fn or(self, other: SpeedUps) -> SpeedUps {
+        let mut map = self.flags();
+        for (flag, on) in other.flags() {
+            if on.as_bool() == Some(true) {
+                map.insert(flag, on);
+            }
+        }
+        SpeedUps::from_flags(map)
+    }
+
+    /// Each speed-up alone (with the ones it needs), by its flag's name. Taken from the
+    /// struct's fields, so a new flag is in it the moment it exists.
+    pub fn each_alone() -> Vec<(String, SpeedUps)> {
+        SpeedUps::NONE
+            .flags()
+            .into_iter()
+            .map(|(flag, _)| {
+                let mut on = SpeedUps::NONE.with(&flag, true);
+                for (needs, needed) in SpeedUps::NEEDS {
+                    if flag == *needs {
+                        on = on.with(needed, true);
+                    }
+                }
+                (flag, on)
+            })
+            .collect()
+    }
+
+    /// Every speed-up but one (and the ones that need it), by the left-out flag's name.
+    pub fn each_left_out() -> Vec<(String, SpeedUps)> {
+        SpeedUps::ALL
+            .flags()
+            .into_iter()
+            .map(|(flag, _)| {
+                let mut off = SpeedUps::ALL.with(&flag, false);
+                for (needs, needed) in SpeedUps::NEEDS {
+                    if flag == *needed {
+                        off = off.with(needs, false);
+                    }
+                }
+                (flag, off)
+            })
+            .collect()
+    }
 }
 
 impl Default for SpeedUps {
