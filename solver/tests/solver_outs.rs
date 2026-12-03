@@ -43,7 +43,10 @@ fn at_node_26_riolus_outs_are_the_cards_that_find_or_draw_it() {
             "Ultra Ball"
         ]
     );
-    // No out needs a card of its own: Lunar Cycle's Basic Fighting Energy and Solrock were
-    // needed only by the Lunatone in the deck.
-    assert!(outs.needed.is_empty(), "{:?}", outs.needed);
+    // The Lunatone in play can still use Lunar Cycle after Lillie's: it needs a Basic
+    // Fighting Energy to discard. Its Solrock is already in play.
+    assert_eq!(
+        names(&cards, outs.needed.iter().cloned()),
+        ["Basic Fighting Energy"]
+    );
 }

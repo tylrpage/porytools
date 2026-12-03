@@ -157,3 +157,36 @@ fn a_second_lunatone_left_out_of_the_outs_gives_the_same_odds() {
     };
     super::small_boards::rule_test("Lunar Cycle after Fighting Gong", &["Hariyama"], without);
 }
+
+#[test]
+fn an_ability_in_play_still_to_use_needs_its_cards_until_it_is_used() {
+    // Solrock Active, Lunatone on the Bench: Lunar Cycle can still be used this turn, so the
+    // Basic Fighting Energy it discards is needed (Solrock, already in play, isn't). Once used,
+    // it isn't any more.
+    const LUNATONE: &str = "ASC-105";
+    const SOLROCK: &str = "MEG-75";
+    let deck = deck_with(&[(LUNATONE, 1), (SOLROCK, 1)]);
+    let hand = [
+        SOLROCK, LUNATONE, FIGHTING, FIGHTING, MAKUHITA, MAKUHITA, MAKUHITA,
+    ];
+    let mut s = your_turn_1(deck, &hand, 1, &[FIGHTING; 6], FIGHTING);
+    let needed = |s: &Session| {
+        let record = s.record();
+        outs(cards(), record, record.main_line_end(), &in_hand(RIOLU, 1))
+            .unwrap()
+            .needed
+    };
+    assert_eq!(needed(&s), [FIGHTING.to_string()]);
+    let pokemon = s.state().players[0].bench[0].stack[0];
+    s.submit(Command::UseAbility { pokemon }).unwrap();
+    // Discard the Energy, then draw 3.
+    while let crate::engine::Pause::Choice(choice) = s.pause().clone() {
+        s.answer(&choice.options[..choice.min as usize]).unwrap();
+    }
+    s.call(crate::engine::Outcome::Cards(crate::cards::testing::prints(
+        &[FIGHTING; 3],
+    )))
+    .unwrap();
+    assert!(matches!(s.pause(), crate::engine::Pause::Commands(_)));
+    assert!(needed(&s).is_empty(), "{:?}", needed(&s));
+}

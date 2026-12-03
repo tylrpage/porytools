@@ -17,7 +17,10 @@
 //! only through cards already outs, so a search never makes itself one by finding its own
 //! copies. **Needed by an out**: what an out's costs and conditions read by kind or name (the
 //! Basic Fighting Energy Lunar Cycle discards, Solrock in play for it), less the outs
-//! themselves. A cost that reads only a count (Ultra Ball's two discards) needs nothing.
+//! themselves and the names already in play; and so is what an Ability of a Pokémon in play
+//! still to use this turn needs, when it can bring a goal card or an out (the Lunatone on the
+//! Bench drawing after Lillie's Determination). A cost that reads only a count (Ultra Ball's
+//! two discards) needs nothing.
 //!
 //! A card listed as an out that can't help in some line only costs ticket 23 speed, never
 //! exactness: classes kept apart are always exact.
@@ -37,7 +40,7 @@ use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script, Status};
 use crate::engine::{Condition, Effect};
 use crate::game::action::Zone;
-use crate::game::queries::supporter_played_this_turn;
+use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
@@ -168,7 +171,9 @@ pub(super) fn outs_at(
         .iter()
         .map(|(print, card, _)| names_card(goal, print, card).then_some(OutKind::Named))
         .collect();
-    loop {
+    // The Abilities of the player's Pokémon in play still to use this turn that can bring a
+    // goal card or an out (Lunar Cycle draws): what they need is needed too.
+    let in_play_scripts: Vec<&Script> = loop {
         let in_deck: Vec<&Card> = all
             .iter()
             .zip(&kinds)
@@ -198,9 +203,12 @@ pub(super) fn outs_at(
             }
         }
         if !changed {
-            break;
+            break usable_in_play(cards, state, player)
+                .into_iter()
+                .filter(|script| finds.kind(script).is_some())
+                .collect();
         }
-    }
+    };
 
     let mut found: Vec<(Out, Option<&Script>)> = all
         .iter()
@@ -217,14 +225,26 @@ pub(super) fn outs_at(
         .collect();
     found.sort_by_key(|(out, _)| out.kind);
 
+    // A name already in play is never needed.
+    let in_play: Vec<&str> = me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .filter_map(|pk| cards.of_print(state.print_of(*pk.stack.last()?)?))
+        .map(|card| card.name.as_str())
+        .collect();
     let mut needed: Vec<Print> = Vec::new();
-    for script in found.iter().filter_map(|(_, script)| *script) {
+    let scripts = found
+        .iter()
+        .filter_map(|(_, script)| *script)
+        .chain(in_play_scripts);
+    for script in scripts {
         for (print, card) in list
             .iter()
             .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
         {
             let is_out = found.iter().any(|(out, _)| out.print == *print);
-            if !is_out && !needed.contains(print) && needs(script, card) {
+            if !is_out && !needed.contains(print) && needs(script, card, &in_play) {
                 needed.push(print.clone());
             }
         }
@@ -357,23 +377,22 @@ impl Finds<'_> {
 }
 
 /// Whether the script needs this card before it can be used: a cost or step that discards
-/// one of its kind, or a condition that reads its name in play.
-fn needs(script: &Script, card: &Card) -> bool {
-    fn condition(c: &Condition, card: &Card) -> bool {
-        match c {
-            Condition::InPlayNamed(name) => card.name == *name,
-            Condition::PrizesRemaining(_) | Condition::DrewCards => false,
-        }
-    }
-    fn effect(e: &Effect, card: &Card) -> bool {
+/// one of its kind, or a condition that reads its name in play while none of that name is
+/// (`in_play`).
+fn needs(script: &Script, card: &Card, in_play: &[&str]) -> bool {
+    let condition = |c: &Condition| match c {
+        Condition::InPlayNamed(name) => card.name == *name && !in_play.contains(name),
+        Condition::PrizesRemaining(_) | Condition::DrewCards => false,
+    };
+    fn effect(e: &Effect, card: &Card, condition: &dyn Fn(&Condition) -> bool) -> bool {
         match e {
             Effect::Discard { filter, .. } => !filter.is_any() && filter.passes(card),
-            Effect::When { condition: c, then } => condition(c, card) || effect(then, card),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| effect(e, card)),
+            Effect::When { condition: c, then } => condition(c) || effect(then, card, condition),
+            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| effect(e, card, condition)),
             Effect::Draw {
                 instead: Some((c, _)),
                 ..
-            } => condition(c, card),
+            } => condition(c),
             Effect::Search { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
@@ -387,6 +406,37 @@ fn needs(script: &Script, card: &Card) -> bool {
             | Effect::SpecialCondition { .. } => false,
         }
     }
-    script.conditions.iter().any(|c| condition(c, card))
-        || script.costs.iter().chain(&script.steps).any(|e| effect(e, card))
+    script.conditions.iter().any(condition)
+        || script
+            .costs
+            .iter()
+            .chain(&script.steps)
+            .any(|e| effect(e, card, &condition))
+}
+
+/// The scripts of the activated Abilities of the player's Pokémon in play that can still be
+/// used this turn: that Pokémon hasn't used it, nor any Pokémon one of the same name limit.
+fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Vec<&'static Script> {
+    let me = &state.players[player as usize];
+    let used = abilities_used_this_turn(state);
+    let ability_of = |pk: &crate::game::state::Pokemon| {
+        let card = cards.of_print(state.print_of(*pk.stack.last()?)?)?;
+        match &cards::of(&card.id)?.effect {
+            CardEffect::Pokemon(pokemon) => pokemon.ability.as_ref().filter(|a| a.trigger.is_none()),
+            CardEffect::Item(_) | CardEffect::Supporter(_) => None,
+        }
+    };
+    let in_play: Vec<_> = me.active.iter().chain(&me.bench).collect();
+    let limit_used = |name: &str| {
+        in_play.iter().any(|pk| {
+            used.contains(&pk.stack[0]) && ability_of(pk).is_some_and(|a| a.one_per_turn_named == Some(name))
+        })
+    };
+    in_play
+        .iter()
+        .filter(|pk| !used.contains(&pk.stack[0]))
+        .filter_map(|pk| ability_of(pk))
+        .filter(|a| !a.one_per_turn_named.is_some_and(limit_used))
+        .map(|a| &a.script)
+        .collect()
 }

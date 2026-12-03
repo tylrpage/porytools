@@ -451,6 +451,10 @@ the 8 cards cover what's missing.
    the ceiling missed that a search can find a card that draws (Meowth ex finding Lillie's),
    and gave 0 for 0.945; `reach.rs` now counts a search into the hand that can find an Item or
    a still-playable Supporter that draws or searches.
+   Owner review (2026-12-03): with rule 1 the Lunatone in the deck stops being an out, so
+   "needed" now also counts what an Ability in play still to use this turn needs (the
+   Lunatone on the Bench needs a Basic Fighting Energy for Lunar Cycle after Lillie's), and
+   never a name already in play (Solrock).
 
 4. **Sure-out groups: value a draw from counts.** A **sure out** (`GLOSSARY.md`) is a drawn
    card that by itself gets one of the goal's cards into the hand for sure: the goal card, or

@@ -896,7 +896,9 @@ listed.
   ("Lillie's or Draw 4 in hand", "Meowth ex picks Lillie's or Draw 4"; 17 kept goals); the
   second found early exit and the ceiling missing a search for a drawing card (0 for 0.945),
   fixed in `reach.rs`. The inert test now measures with thinning off on both sides, and one
-  split goal has 5 subproblems (fewer first commands)
+  split goal has 5 subproblems (fewer first commands). Owner review (2026-12-03): "needed"
+  also counts what an Ability in play still to use needs (node 26: Basic Fighting Energy for
+  the Lunatone on the Bench), and never a name already in play (Solrock)
 - ☐ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · blocked
   by 33 (steps 4 and 5; ends with the owner's review of node 44's draws as counted)
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 34
