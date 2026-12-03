@@ -1,0 +1,454 @@
+//! The ceiling (M6 28, `docs/solver.md`, "Ceiling stop"): from a position of the horizon's
+//! turn, the chance that the goal can still be met at all, given where its cards may be.
+//!
+//! **Why it's above every line.** The only thing the player doesn't know that the goal can
+//! depend on is which of the cards they haven't seen are their face-down prizes, and nothing
+//! moves a Prize card before the goal is checked (it's checked before the attack, and no
+//! effect takes a card from the prizes). So for each way the prizes can split, each part is
+//! checked against the cards outside them: if no line could meet it with those cards, none
+//! does. Each check is an over-estimate ("may still hold"), so the chance over the splits is
+//! at least every line's odds. A part with no check of its own answers "may hold", so new
+//! parts plug in. And and Or are checked on the same split, never multiplied: parts that
+//! share cards aren't independent.
+//!
+//! The pool and the prize count are the search's own `Prizes` chance's (`OwnDeck`'s Not seen
+//! yet and how many of them are prizes): after the first deck search the prizes are known
+//! (the cards not seen less the known pool), there's one split, and the ceiling is 0 or 1.
+
+use crate::card_data::{Card, Kind};
+use crate::cards;
+use crate::game::queries::{bench_limit, energy_attached_this_turn};
+use crate::game::record::Contents;
+use crate::game::{Id, State};
+
+use super::reach::{Reacher, names};
+use super::{CardGroup, Goal, Place, choose};
+
+/// Where the player's prizes may be.
+pub(super) struct Prizes {
+    /// The cards that may be prizes, `count` of them.
+    pub pool: Contents,
+    pub count: u32,
+    /// Prizes the player knows, by print, besides the known prize cards in the state.
+    pub known: Contents,
+}
+
+/// A set of cards the goal counts outside the prizes.
+#[derive(Clone, Copy, PartialEq)]
+enum Atom<'g> {
+    Group(&'g CardGroup),
+    /// Pokémon of this name.
+    Named(&'g str),
+    /// Basic Energy that provides this type, or with none, any Basic Energy.
+    Basic(Option<&'g str>),
+    /// Any Energy card.
+    Energy,
+}
+
+impl Atom<'_> {
+    fn matches(&self, print: &str, card: &Card) -> bool {
+        match self {
+            Atom::Group(group) => names(group, print, card),
+            Atom::Named(name) => card.kind == Kind::Pokemon && card.name == *name,
+            Atom::Basic(t) => cards::energy_provided(card).is_some_and(|p| t.is_none_or(|t| p == t)),
+            Atom::Energy => card.kind == Kind::Energy,
+        }
+    }
+}
+
+/// What a part needs of a split, with what the position fixes already worked out.
+enum Need {
+    Yes,
+    No,
+    /// `base` cards of atom `atom` outside the prizes, less the prized ones, at least `n`.
+    AtLeast {
+        atom: usize,
+        base: u32,
+        n: u32,
+    },
+    All(Vec<Need>),
+    Any(Vec<Need>),
+}
+
+impl Need {
+    fn met(&self, prized: &[u32]) -> bool {
+        match self {
+            Need::Yes => true,
+            Need::No => false,
+            Need::AtLeast { atom, base, n } => base.saturating_sub(prized[*atom]) >= *n,
+            Need::All(needs) => needs.iter().all(|need| need.met(prized)),
+            Need::Any(needs) => needs.iter().any(|need| need.met(prized)),
+        }
+    }
+}
+
+struct Plan<'g> {
+    atoms: Vec<Atom<'g>>,
+}
+
+impl<'g> Plan<'g> {
+    fn atom(&mut self, atom: Atom<'g>) -> usize {
+        match self.atoms.iter().position(|a| *a == atom) {
+            Some(i) => i,
+            None => {
+                self.atoms.push(atom);
+                self.atoms.len() - 1
+            }
+        }
+    }
+}
+
+impl Reacher<'_> {
+    /// The goal's ceiling at `state`, a position of the horizon's turn at the player's
+    /// commands (1 when the record doesn't know their decklist).
+    pub(super) fn ceiling(&self, goal: &Goal, state: &State, prizes: &Prizes) -> f64 {
+        let Some(decklist) = &self.decklist else {
+            return 1.0;
+        };
+        // Known prizes count as never in the deck.
+        let mut decklist = decklist.clone();
+        for (print, n) in &prizes.known {
+            if let Some(entry) = decklist.iter_mut().find(|(p, _)| p == print) {
+                entry.1 = entry.1.saturating_sub(*n);
+            }
+        }
+        let mut plan = Plan { atoms: Vec::new() };
+        let need = self.need(goal, state, &decklist, &mut plan);
+        let (pool, prizes) = (&prizes.pool, prizes.count);
+        if plan.atoms.len() > 32 {
+            return 1.0;
+        }
+        // The pool by which atoms each card is in: cards in the same ones are alike here.
+        let mut classes: Vec<(u32, u32)> = Vec::new();
+        for (print, n) in pool.iter().filter(|(_, n)| *n > 0) {
+            let Some(card) = self.cards.of_print(print) else {
+                continue;
+            };
+            let mask = plan
+                .atoms
+                .iter()
+                .enumerate()
+                .filter(|(_, a)| a.matches(print, card))
+                .fold(0u32, |m, (i, _)| m | 1 << i);
+            match classes.iter_mut().find(|(m, _)| *m == mask) {
+                Some((_, size)) => *size += n,
+                None => classes.push((mask, *n)),
+            }
+        }
+        let total: u32 = classes.iter().map(|(_, n)| n).sum();
+        if prizes > total {
+            return 1.0;
+        }
+        let all = choose(total, prizes);
+        let mut ceiling = 0.0;
+        let mut taken = vec![0u32; classes.len()];
+        let mut prized = vec![0u32; plan.atoms.len()];
+        splits(&classes, 0, prizes, 1.0, &mut taken, &mut |ways, taken| {
+            prized.iter_mut().for_each(|p| *p = 0);
+            for ((mask, _), &x) in classes.iter().zip(taken) {
+                for (i, p) in prized.iter_mut().enumerate() {
+                    if mask & 1 << i != 0 {
+                        *p += x;
+                    }
+                }
+            }
+            if need.met(&prized) {
+                ceiling += ways / all;
+            }
+        });
+        ceiling
+    }
+
+    fn need<'g>(&'g self, goal: &'g Goal, state: &State, decklist: &Contents, plan: &mut Plan<'g>) -> Need {
+        #[allow(unreachable_patterns)]
+        match goal {
+            Goal::InHand { cards, at_least } => {
+                let me = &state.players[self.player as usize];
+                if self.count(cards, state, &me.hand) >= *at_least {
+                    return Need::Yes;
+                }
+                if !self.can_bring(cards, state) {
+                    return Need::No;
+                }
+                let atom = Atom::Group(cards);
+                Need::AtLeast {
+                    atom: plan.atom(atom),
+                    base: self.outside(atom, state, decklist, false),
+                    n: *at_least,
+                }
+            }
+            Goal::InPlay {
+                cards,
+                at_least,
+                place,
+            } => {
+                // The Stadium counts for in play.
+                let bench = bench_limit(state, self.player) as u32;
+                let room = match place {
+                    Place::Active => 1,
+                    Place::Bench => bench,
+                    Place::InPlay => 1 + bench + 1,
+                };
+                if *at_least > room {
+                    return Need::No;
+                }
+                // Copies already in play count wherever they are: a looser ceiling (switching,
+                // a Basic to evolve) is still above every line.
+                let atom = Atom::Group(cards);
+                Need::AtLeast {
+                    atom: plan.atom(atom),
+                    base: self.outside(atom, state, decklist, true),
+                    n: *at_least,
+                }
+            }
+            Goal::And { parts } => Need::All(
+                parts
+                    .iter()
+                    .map(|g| self.need(g, state, decklist, plan))
+                    .collect(),
+            ),
+            Goal::Or { parts } => Need::Any(
+                parts
+                    .iter()
+                    .map(|g| self.need(g, state, decklist, plan))
+                    .collect(),
+            ),
+            Goal::CanAttack { pokemon, attack } => {
+                let cost = self.attack_cost(pokemon, attack, state, decklist);
+                let Some(cost) = cost else {
+                    return Need::Yes;
+                };
+                self.carried(pokemon, state, decklist, plan, |attached, plan| {
+                    self.short_of_cost(cost, attached, plan, state, decklist)
+                })
+            }
+            Goal::EnergyAttached {
+                pokemon,
+                energy,
+                at_least,
+            } => {
+                let atom = match energy {
+                    Some(t) => Atom::Basic(Some(t.as_str())),
+                    None => Atom::Energy,
+                };
+                self.carried(pokemon, state, decklist, plan, |attached, plan| {
+                    let have = attached.iter().filter(|(print, card)| atom.matches(print, card)).count() as u32;
+                    let short = at_least.saturating_sub(have);
+                    if short > self.energy_cap(state) {
+                        return Need::No;
+                    }
+                    if short == 0 {
+                        return Need::Yes;
+                    }
+                    Need::AtLeast {
+                        atom: plan.atom(atom),
+                        base: self.outside(atom, state, decklist, false),
+                        n: short,
+                    }
+                })
+            }
+            _ => Need::Yes,
+        }
+    }
+
+    /// A part met by a Pokémon named `pokemon` with Energy attached: some Pokémon carries it
+    /// (a Pokémon of that name in play, or any when one may evolve into it, or a new one with nothing attached),
+    /// a Pokémon of that name is in play or outside the prizes, and the carrier meets
+    /// `short` (what it needs of the Energy outside the prizes, given its attached cards).
+    fn carried<'g>(
+        &self,
+        pokemon: &'g str,
+        state: &State,
+        decklist: &Contents,
+        plan: &mut Plan<'g>,
+        mut short: impl FnMut(&[(&str, &Card)], &mut Plan<'g>) -> Need,
+    ) -> Need {
+        let me = &state.players[self.player as usize];
+        let named = Atom::Named(pokemon);
+        let in_play = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .any(|pk| self.count_atom(named, state, &pk.stack[pk.stack.len().saturating_sub(1)..]) > 0);
+        let found = if in_play {
+            Need::Yes
+        } else {
+            Need::AtLeast {
+                atom: plan.atom(named),
+                base: self.outside(named, state, decklist, true),
+                n: 1,
+            }
+        };
+        // Only a Pokémon of that name carries it, or one that may evolve into one.
+        let evolves = decklist.iter().any(|(print, _)| {
+            self.cards
+                .of_print(print)
+                .is_some_and(|c| named.matches(print, c) && !c.is_basic_pokemon())
+        });
+        let mut carriers: Vec<Vec<(&str, &Card)>> = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .filter(|pk| evolves || self.count_atom(named, state, &pk.stack[pk.stack.len().saturating_sub(1)..]) > 0)
+            .map(|pk| {
+                pk.attached
+                    .iter()
+                    .filter_map(|&id| {
+                        let print = state.print_of(id)?;
+                        Some((print, self.cards.of_print(print)?))
+                    })
+                    .collect()
+            })
+            .collect();
+        carriers.push(Vec::new());
+        let any = carriers.iter().map(|attached| short(attached, plan)).collect();
+        Need::All(vec![found, Need::Any(any)])
+    }
+
+    /// The cost of `pokemon`'s attack `attack`, from a card of that name in the decklist or in
+    /// play (`None`: none has it).
+    fn attack_cost<'g>(
+        &'g self,
+        pokemon: &str,
+        attack: &str,
+        state: &State,
+        decklist: &Contents,
+    ) -> Option<&'g [String]> {
+        let me = &state.players[self.player as usize];
+        let in_play = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .filter_map(|pk| state.print_of(*pk.stack.last()?));
+        decklist
+            .iter()
+            .map(|(print, _)| print.as_str())
+            .chain(in_play)
+            .filter_map(|print| self.cards.of_print(print))
+            .filter(|card| card.name == pokemon)
+            .find_map(|card| card.attacks.iter().find(|a| a.name == attack))
+            .map(|a| a.cost.as_slice())
+    }
+
+    /// What paying `cost` needs beyond the `attached` cards: the Basic Energy of each type
+    /// it's short of and in all, outside the prizes, within the Energy cap. As the engine
+    /// pays a cost (`cost_met`): only Basic Energy provides Energy, one of its type.
+    fn short_of_cost<'g>(
+        &self,
+        cost: &'g [String],
+        attached: &[(&str, &Card)],
+        plan: &mut Plan<'g>,
+        state: &State,
+        decklist: &Contents,
+    ) -> Need {
+        let mut provided: Vec<&str> = attached.iter().filter_map(|(_, c)| cards::energy_provided(c)).collect();
+        let mut short: Vec<(&'g str, u32)> = Vec::new();
+        let mut colorless = 0u32;
+        for symbol in cost {
+            if symbol == "Colorless" {
+                colorless += 1;
+            } else if let Some(i) = provided.iter().position(|t| t == symbol) {
+                provided.swap_remove(i);
+            } else {
+                match short.iter_mut().find(|(t, _)| t == symbol) {
+                    Some((_, n)) => *n += 1,
+                    None => short.push((symbol, 1)),
+                }
+            }
+        }
+        let all = short.iter().map(|(_, n)| n).sum::<u32>() + colorless.saturating_sub(provided.len() as u32);
+        if all > self.energy_cap(state) {
+            return Need::No;
+        }
+        let mut needs: Vec<Need> = short
+            .into_iter()
+            .map(|(t, n)| {
+                let atom = Atom::Basic(Some(t));
+                Need::AtLeast {
+                    atom: plan.atom(atom),
+                    base: self.outside(atom, state, decklist, false),
+                    n,
+                }
+            })
+            .collect();
+        if all > 0 {
+            let atom = Atom::Basic(None);
+            needs.push(Need::AtLeast {
+                atom: plan.atom(atom),
+                base: self.outside(atom, state, decklist, false),
+                n: all,
+            });
+        }
+        Need::All(needs)
+    }
+
+    /// The most Energy cards that can still be attached this turn (`docs/solver.md`, "The
+    /// Energy cap"): this turn's attachment if unused, plus what the decklist's card files can
+    /// attach.
+    fn energy_cap(&self, state: &State) -> u32 {
+        let turns = u32::from(!energy_attached_this_turn(state, self.player));
+        turns.saturating_add(self.attach_most)
+    }
+
+    fn count(&self, group: &CardGroup, state: &State, ids: &[Id]) -> u32 {
+        self.count_atom(Atom::Group(group), state, ids)
+    }
+
+    fn count_atom(&self, atom: Atom, state: &State, ids: &[Id]) -> u32 {
+        ids.iter()
+            .filter(|&&id| {
+                state
+                    .print_of(id)
+                    .and_then(|print| Some((print, self.cards.of_print(print)?)))
+                    .is_some_and(|(print, card)| atom.matches(print, card))
+            })
+            .count() as u32
+    }
+
+    /// The atom's cards outside the prizes, counting the unknown prizes as outside: the
+    /// decklist's, less the known prizes and the Lost Zone, less the discard pile when nothing
+    /// takes a card from it, and (unless `in_play_counts`) less the cards in play when nothing
+    /// puts one back in the hand or deck.
+    fn outside(&self, atom: Atom, state: &State, decklist: &Contents, in_play_counts: bool) -> u32 {
+        let me = &state.players[self.player as usize];
+        let copies: u32 = decklist
+            .iter()
+            .filter(|(print, _)| self.cards.of_print(print).is_some_and(|c| atom.matches(print, c)))
+            .map(|(_, n)| n)
+            .sum();
+        let mut gone = self.count_atom(atom, state, &me.prizes) + self.count_atom(atom, state, &me.lost_zone);
+        if !self.returns.discard {
+            gone += self.count_atom(atom, state, &me.discard);
+        }
+        if !in_play_counts && !self.returns.play {
+            for pk in me.active.iter().chain(&me.bench) {
+                gone += self.count_atom(atom, state, &pk.stack) + self.count_atom(atom, state, &pk.attached);
+            }
+        }
+        copies.saturating_sub(gone)
+    }
+}
+
+/// Every way `left` prizes can come from the classes `i..` (each `(mask, size)`; every card
+/// of the pool is in one), with how many sets of cards give it.
+fn splits(
+    classes: &[(u32, u32)],
+    i: usize,
+    left: u32,
+    ways: f64,
+    taken: &mut Vec<u32>,
+    f: &mut impl FnMut(f64, &[u32]),
+) {
+    if i == classes.len() {
+        if left == 0 {
+            f(ways, taken);
+        }
+        return;
+    }
+    let size = classes[i].1;
+    for x in 0..=size.min(left) {
+        taken[i] = x;
+        splits(classes, i + 1, left - x, ways * choose(size, x), taken, f);
+    }
+    taken[i] = 0;
+}

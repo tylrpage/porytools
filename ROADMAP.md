@@ -789,7 +789,18 @@ listed.
   from the decklist) stops a decision once a command reaches it: Fighting Gong at node 26,
   without trying Lillie's. Bound pruning deferred until measured. `docs/solver.md`,
   "Search"; tickets 28 (rewritten) and 29
-- ☐ [28 Ceiling stop](docs/tickets/m6/28-ceiling-stop.md) · blocked by none; before 23
+- ☐ [28 Ceiling stop](docs/tickets/m6/28-ceiling-stop.md) · blocked by exact deck knowledge
+  (below); before 23. Built so far (2026-12-02): `solver/src/solver/ceiling.rs`, every part's
+  ceiling by hand (In hand, In play with the place's room, Can attack and Energy attached
+  with the Energy cap, And / Or jointly, 0 or 1 once the prizes are known) and
+  `SpeedUps::ceiling`, off in `ALL`. Turning it on found the plain search rating a line
+  above a true ceiling: before the first deck search, once seen cards go back into the deck
+  (Lillie's Determination), `own_deck`'s lower bound forgets which copy was drawn ("it may
+  have been the known one"), so later draws are too hopeful (2/7 for a Makuhita instead of
+  1/9; ignored test `after_lillies_shuffles_seen_cards_back_the_ceiling_stop_keeps_the_odds`)
+- ☐ **[owner + me]** Exact deck knowledge after seen cards go back into the deck (owner,
+  2026-12-02: fix it before 28): a real posterior instead of the M6 01 lower bound, so the
+  odds aren't overstated. Needs a grill and a ticket
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 23
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal

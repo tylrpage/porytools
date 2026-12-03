@@ -25,6 +25,7 @@ use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
+mod ceiling;
 mod inert;
 mod key;
 mod line;
@@ -236,6 +237,10 @@ pub struct SpeedUps {
     /// Hints: commands that may bring the goal closer are tried first (only the order: a
     /// line reaching the goal for sure ends the search of a position sooner).
     pub hints: bool,
+    /// Ceiling stop (`ceiling.rs`): in the horizon's turn, a decision stops trying commands
+    /// once one reaches the chance that the goal can still be met at all (as at 100%), and a
+    /// position where it can't be is worth 0.
+    pub ceiling: bool,
 }
 
 impl SpeedUps {
@@ -248,6 +253,7 @@ impl SpeedUps {
         early_exit: false,
         dominance: false,
         hints: false,
+        ceiling: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
@@ -258,6 +264,9 @@ impl SpeedUps {
         early_exit: true,
         dominance: true,
         hints: true,
+        // Off until what the player knows of their deck after seen cards go back into it is
+        // exact (M6 28): the lower bound can rate a line above the ceiling.
+        ceiling: false,
     };
 }
 
@@ -411,6 +420,16 @@ pub fn odds_going_within(
     };
     let odds = search.value(&s, &[])?;
     Ok((GoalOdds::Odds { odds }, search.stats()))
+}
+
+/// The goal's ceiling at `node` (`docs/solver.md`, "Ceiling stop"): the chance it can still be
+/// met by the end of this turn at all, given where its cards may be.
+#[cfg(test)]
+pub(crate) fn ceiling(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) -> Result<f64, SolveError> {
+    match open(cards, record, node, goal, Horizon::ThisTurn, None, SpeedUps::ALL, u64::MAX)? {
+        Opened::AlreadyTrue => Ok(1.0),
+        Opened::Search(search, s) => Ok(search.ceiling(&s)),
+    }
 }
 
 /// Where a search starts: the session at the node of the record as the player knew it, and
@@ -768,6 +787,59 @@ impl<'a> Search<'a> {
                 .is_some_and(|c| group.names.contains(&c.name))
     }
 
+    /// The ceiling at the player's commands in the horizon's turn, with the ceiling stop on.
+    fn ceiling_here(&self, s: &Session) -> Option<f64> {
+        let mine = matches!(s.pause(), Pause::Commands(p) if *p == self.player);
+        (self.speed_ups.ceiling && mine && s.state().turn == self.last_turn).then(|| self.ceiling(s))
+    }
+
+    /// The goal's ceiling at a position of the horizon's turn (`ceiling.rs`).
+    fn ceiling(&self, s: &Session) -> f64 {
+        let state = s.state();
+        let me = &state.players[self.player as usize];
+        let Some(decklist) = &self.reacher.decklist else {
+            return 1.0;
+        };
+        let prizes = if game::queries::has_seen_deck(state, self.player, state.turn) {
+            // The pool is known: the prizes are the cards not seen less the pool. Without it
+            // (a Live log that didn't list a search) they count as in the deck, as the engine
+            // counts them.
+            let mut known = game::queries::unseen(state, decklist, self.player);
+            match &me.deck.contents {
+                Some(pool) => {
+                    for (print, n) in pool {
+                        if let Some(entry) = known.iter_mut().find(|(p, _)| p == print) {
+                            entry.1 = entry.1.saturating_sub(*n);
+                        }
+                    }
+                    known.retain(|(_, n)| *n > 0);
+                }
+                None => known.clear(),
+            }
+            ceiling::Prizes {
+                pool: Vec::new(),
+                count: 0,
+                known,
+            }
+        } else {
+            // Before their first deck search: which of the cards they haven't seen may be
+            // prizes, as the search's `Prizes` chance has them.
+            let node = state.history.last().map(|step| step.node);
+            let Some(own) = game::knowledge(s.record(), node, self.player)
+                .ok()
+                .and_then(|mut known| known.players[self.player as usize].own_deck.take())
+            else {
+                return 1.0;
+            };
+            ceiling::Prizes {
+                pool: own.not_seen_yet,
+                count: own.split_prizes,
+                known: Vec::new(),
+            }
+        };
+        self.reacher.ceiling(self.goal, state, &prizes)
+    }
+
     fn checked(&self, s: &Session) -> f64 {
         if self.holds(s) { 1.0 } else { 0.0 }
     }
@@ -816,7 +888,11 @@ impl<'a> Search<'a> {
                 } else {
                     None
                 };
-                let (best, _) = self.best_command(s, asleep)?;
+                let ceiling = self.ceiling_here(s);
+                if ceiling == Some(0.0) {
+                    return Ok(Est::exact(0.0));
+                }
+                let (best, _) = self.best_command(s, asleep, ceiling)?;
                 if let Some(key) = key
                     && asleep.is_empty()
                 {
@@ -1206,16 +1282,21 @@ impl<'a> Search<'a> {
     /// Knock Outs wait for the rest of the damage rules, M8).
     /// With the best command, when one does better than checking the goal now: the command,
     /// the session after it and what sleeps there (the line tree follows it).
+    /// `ceiling`: the position's (`ceiling_here`): a command reaching it is a best one.
     fn best_command<'s>(
         &self,
         s: &Session<'s>,
         asleep: &[Command],
+        ceiling: Option<f64>,
     ) -> Result<(Est, Option<Chosen<'s>>), SolveError> {
         let last = s.state().turn == self.last_turn;
         let mut best = Est::exact(if last { self.checked(s) } else { 0.0 });
         let mut sampled = false;
         let mut chosen = None;
-        if best.odds == 1.0 {
+        // No line beats the ceiling; the search's sums and the ceiling's closed form may
+        // differ in the last bits.
+        let stop = ceiling.map_or(1.0, |c| c - CEILING_SLACK);
+        if best.odds >= stop {
             return Ok((best, chosen));
         }
         let state = s.state();
@@ -1279,7 +1360,7 @@ impl<'a> Search<'a> {
                     asleep: sleeping,
                 });
             }
-            if best.odds == 1.0 {
+            if best.odds >= stop {
                 break;
             }
             if one_action {
@@ -1340,6 +1421,9 @@ impl<'a> Search<'a> {
         }
     }
 }
+
+/// How far below the ceiling a command's odds may be and still reach it: floating-point sums.
+const CEILING_SLACK: f64 = 1e-12;
 
 /// The most entries in a transposition table (a few hundred bytes each).
 const MOST_ENTRIES: usize = 1 << 17;

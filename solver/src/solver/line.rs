@@ -359,7 +359,7 @@ impl Search<'_> {
         let nodes = |next: &Session| next.record().nodes[written..].to_vec();
         match s.pause() {
             Pause::Commands(player) if *player == self.player => {
-                let (best, chosen) = self.best_command(s, asleep)?;
+                let (best, chosen) = self.best_command(s, asleep, self.ceiling_here(s))?;
                 let odds = best.odds;
                 match chosen {
                     Some(chosen) => Ok(LineStep::Command {

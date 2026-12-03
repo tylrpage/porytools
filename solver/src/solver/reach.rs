@@ -150,30 +150,33 @@ struct Reach {
 }
 
 pub(super) struct Reacher<'a> {
-    cards: &'a Cards,
-    player: Player,
+    pub(super) cards: &'a Cards,
+    pub(super) player: Player,
     /// The player's decklist, when the record knows it.
-    decklist: Option<Contents>,
+    pub(super) decklist: Option<Contents>,
     /// Which kinds of the player's cards can shuffle their hand into the deck, or (Pokémon)
     /// have a trigger other than being benched from the hand (`None`: the decklist isn't
     /// known, so always assume one can).
     shufflers: Option<Shufflers>,
     /// Where the decklist's effects can take cards back from (`None`: anywhere).
-    returns: Returns,
+    pub(super) returns: Returns,
     /// The decklist is known and no card in it has a card file.
     blank: bool,
     /// A card in the decklist may put cards into the deck (`true` when it isn't known).
     fills_deck: bool,
     /// `names_read_in_play` of the decklist.
     read_in_play: Vec<&'static str>,
+    /// The most Energy the decklist's card files can attach in a turn (`u32::MAX`: no most,
+    /// or the decklist isn't known).
+    pub(super) attach_most: u32,
 }
 
 /// Whether any of the decklist's effects can take a card out of the discard pile, or a card
 /// in play back to the hand or the deck. If not, a card there stays there for the turn.
 #[derive(Clone, Copy)]
-struct Returns {
-    discard: bool,
-    play: bool,
+pub(super) struct Returns {
+    pub(super) discard: bool,
+    pub(super) play: bool,
 }
 
 impl Returns {
@@ -287,7 +290,9 @@ impl<'a> Reacher<'a> {
         let read_in_play = decklist
             .as_ref()
             .map_or_else(Vec::new, |list| names_read_in_play(cards, list));
+        let attach_most = decklist.as_ref().map_or(u32::MAX, |list| attach_most(cards, list));
         Reacher {
+            attach_most,
             cards,
             player,
             decklist,
@@ -418,7 +423,7 @@ impl<'a> Reacher<'a> {
     }
 
     /// Whether a card the player can still use may bring a card of the group to the hand.
-    fn can_bring(&self, group: &CardGroup, state: &State) -> bool {
+    pub(super) fn can_bring(&self, group: &CardGroup, state: &State) -> bool {
         let me = &state.players[self.player as usize];
         let supporter_used = supporter_played_this_turn(state, self.cards, self.player);
         let group_cards: Vec<&Card> = self
@@ -552,6 +557,44 @@ pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::SpecialCondition { .. } => false,
     }
+}
+
+/// The most Energy the decklist's card files can attach in a turn (`docs/solver.md`, "The
+/// Energy cap"): for each card whose effects attach Energy, the most they attach times its
+/// copies (over-counting is fine); `u32::MAX` when an effect has no most.
+fn attach_most(cards: &Cards, list: &Contents) -> u32 {
+    fn most(e: &Effect) -> u32 {
+        match e {
+            Effect::Search {
+                to: Zone::Attached { .. },
+                count,
+                ..
+            } => count.max,
+            Effect::When { then, .. } => most(then),
+            Effect::FlipCoin { heads } => heads.as_deref().map_or(0, most),
+            Effect::Search { .. }
+            | Effect::Discard { .. }
+            | Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::ShuffleHandIntoDeck
+            | Effect::EvolveSkippingStage1
+            | Effect::Draw { .. }
+            | Effect::ShuffleThisPokemonIntoDeck
+            | Effect::SpecialCondition { .. } => 0,
+        }
+    }
+    let mut total = 0u32;
+    for (print, n) in list {
+        let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
+            continue;
+        };
+        for script in scripts_of(&def.effect) {
+            for e in script.costs.iter().chain(&script.steps) {
+                total = total.saturating_add(most(e).saturating_mul(*n));
+            }
+        }
+    }
+    total
 }
 
 /// Whether the script puts cards into the deck: shuffling the hand or a Pokémon in.

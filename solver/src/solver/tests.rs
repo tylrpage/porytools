@@ -11,6 +11,7 @@ use crate::game::{Record, project};
 
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
+mod ceiling;
 mod goals;
 mod inert;
 mod keys;
@@ -368,6 +369,10 @@ fn each_speed_up_alone_gives_the_plain_searchs_odds() {
             ..none
         },
         SpeedUps { hints: true, ..none },
+        SpeedUps {
+            ceiling: true,
+            ..none
+        },
     ];
     for (goal, _) in tiny_goals() {
         let plain = solved(record, record.main_line_end(), &goal, none);
