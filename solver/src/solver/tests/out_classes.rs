@@ -141,6 +141,50 @@ fn switch_and_a_stadium_are_inert_for_a_hand_goal_when_nothing_takes_cards_back(
     );
 }
 
+/// After Lillie's Determination, with two of `item` in hand and more in the deck: "Riolu in
+/// hand" by the plain search and all speed-ups, and the positions searched with all of them.
+fn lillies_with_items(item: &str) -> (f64, f64, u64) {
+    let deck = contents(&[
+        (RIOLU, 4),
+        (FIGHTING, 12),
+        (LILLIES_DETERMINATION, 3),
+        (item, 4),
+        (POKE_PAD, 2),
+    ]);
+    let hand = [
+        RIOLU,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        item,
+        item,
+        FIGHTING,
+    ];
+    let prizes = [RIOLU, FIGHTING, item, FIGHTING, FIGHTING, FIGHTING];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    let goal = in_hand(RIOLU, 1);
+    let (plain, _) = run(s.record(), &goal, SpeedUps::NONE);
+    let (on, stats) = run(s.record(), &goal, SpeedUps::ALL);
+    (plain, on, stats.positions)
+}
+
+#[test]
+fn an_item_that_only_changes_damage_is_harmless_and_an_unclassified_one_isnt() {
+    // Harmless by what a card can do (owner, 2026-12-03): an effect on damage moves no card
+    // between zones, so after Lillie's the Damage Item is one class with the Energy. The
+    // Unclassified Item's effect isn't classified, so it stays a class of its own.
+    let (plain, on, damage) = lillies_with_items(DAMAGE_ITEM);
+    assert!(close(on, plain), "Damage Item: {on} vs {plain}");
+    assert!(plain > 0.0 && plain < 1.0, "{plain}");
+    let (plain, on, unclassified) = lillies_with_items(UNCLASSIFIED_ITEM);
+    assert!(close(on, plain), "Unclassified Item: {on} vs {plain}");
+    assert!(
+        damage < unclassified,
+        "{damage} positions with Damage Items vs {unclassified} with Unclassified Items"
+    );
+}
+
 #[test]
 fn a_search_tries_the_answers_that_take_a_goal_card_first() {
     // After a first Poké Pad found nothing, the deck is known and holds Riolu: the second Poké

@@ -125,3 +125,33 @@ fn a_result_carries_the_goals_outs() {
     let prints: Vec<&str> = shown.outs.iter().map(|o| o.print.as_str()).collect();
     assert_eq!(prints, [RIOLU, ULTRA_BALL]);
 }
+
+#[test]
+fn a_second_copy_of_a_once_a_turn_ability_isnt_an_out() {
+    // Lunar Cycle: "You can't use more than 1 Lunar Cycle Ability each turn." With a Lunatone
+    // on the Bench, another drawn can't use it again (owner, 2026-12-03); with none in play,
+    // a Lunatone drawn can.
+    const LUNATONE: &str = "ASC-105";
+    const SOLROCK: &str = "MEG-75";
+    let deck = deck_with(&[(LUNATONE, 3), (SOLROCK, 2)]);
+    let hand = [MAKUHITA, LUNATONE, LUNATONE, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let riolu = in_hand(RIOLU, 1);
+    let s = your_turn_1(deck.clone(), &hand, 1, &[FIGHTING; 6], FIGHTING);
+    assert!(!is_out(&s, &riolu, LUNATONE), "a Lunatone is on the Bench");
+    let s = your_turn_1(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
+    assert!(
+        outs_now(&s, &riolu).contains(&(LUNATONE.into(), OutKind::Draw)),
+        "no Lunatone in play"
+    );
+}
+
+#[test]
+fn a_second_lunatone_left_out_of_the_outs_gives_the_same_odds() {
+    // Solrock Active and Lunatone on the Bench; two more Lunatone in the deck aren't outs for
+    // "Hariyama in hand" (rule 1), so their class isn't tracked. Same odds, a smaller search.
+    let without = SpeedUps {
+        ability_copies: false,
+        ..SpeedUps::ALL
+    };
+    super::small_boards::rule_test("Lunar Cycle after Fighting Gong", &["Hariyama"], without);
+}

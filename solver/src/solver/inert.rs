@@ -51,16 +51,19 @@
 //! deck. Attacks never: the search doesn't attack before the goal is checked. All of these
 //! only end during the turn, so the classes only merge further.
 //!
-//! **Harmless Items and Stadiums** (M6 23, with live filters): an Item whose effects only
-//! switch an Active or give one a Special Condition, while nothing in the decklist takes cards
-//! back from the discard pile, and, with nothing taking cards back either, a Stadium (the
-//! engine runs no Stadium's effects yet: one with a card file must say what it can touch
-//! here). Leave such a play out of a line, and any Retreat after it: Retreat only changes the
-//! Active and discards Energy, and nothing takes it back. Every other later command stays
-//! legal (benching, Abilities and searches don't read which Pokémon is Active; a Stadium
-//! played this turn only stops another), and what the play changed is read only by attacks,
-//! which the search doesn't make before the goal is checked. So the dominance argument above
-//! holds for them too.
+//! **Harmless Items and Stadiums** (M6 23, with live filters; by effect since M6 33): an Item
+//! whose effects are all harmless (`harmless_effect`: none can move a card between zones, so
+//! switching an Active, a Special Condition, more damage this turn, a deck shuffle alone),
+//! while nothing in the decklist takes cards back from the discard pile, and, with nothing
+//! taking cards back either, a Stadium (the engine runs no Stadium's effects yet: one with a
+//! card file must say what it can touch here). Leave such a play out of a line, and any
+//! Retreat after it: Retreat only changes the Active and discards Energy, and nothing takes it
+//! back. Every other later command stays legal (benching, Abilities and searches don't read
+//! which Pokémon is Active or what damage is to come; a Stadium played this turn only stops
+//! another), and what the play changed is read only by attacks, which the search doesn't make
+//! before the goal is checked, or, for a deck shuffle, by draws, where leaving it out keeps
+//! whatever the player knew of the deck's order (knowing more never lowers a value). So the
+//! dominance argument above holds for them too.
 
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect};
@@ -259,29 +262,10 @@ impl Inert {
         copies > gone
     }
 
-    /// Whether an Item's effects can't touch a goal in the hand ("Harmless Items"): they only
-    /// switch an Active or give one a Special Condition, while nothing in the decklist takes
-    /// cards back from the discard pile.
+    /// Whether an Item's effects can't touch a goal in the hand ("Harmless Items"): every one
+    /// is harmless, while nothing in the decklist takes cards back from the discard pile.
     fn harmless(&self, script: &crate::cards::Script) -> bool {
-        fn effect(e: &Effect) -> bool {
-            match e {
-                Effect::SwitchActive { .. } | Effect::SpecialCondition { .. } => true,
-                Effect::Search { .. }
-                | Effect::Discard { .. }
-                | Effect::ShuffleDeck
-                | Effect::ShuffleHandIntoDeck
-                | Effect::Draw { .. }
-                | Effect::EvolveSkippingStage1
-                | Effect::ShuffleThisPokemonIntoDeck
-                | Effect::When { .. }
-                | Effect::FlipCoin { .. }
-                // Not counted harmless until ticket M6 33 classifies effects by what they can do.
-                | Effect::MoreDamageThisTurn { .. }
-                | Effect::DrawUntil { .. }
-                | Effect::Unclassified => false,
-            }
-        }
-        !self.recovers && script.costs.iter().chain(&script.steps).all(effect)
+        !self.recovers && harmless_script(script)
     }
 
     /// Whether nothing the player may still use this turn can shuffle their hand into the
@@ -333,6 +317,35 @@ impl Inert {
         } else {
             InertAs::Never
         }
+    }
+}
+
+/// Whether every effect of the script is harmless (`harmless_effect`).
+pub(super) fn harmless_script(script: &crate::cards::Script) -> bool {
+    script.costs.iter().chain(&script.steps).all(harmless_effect)
+}
+
+/// Whether an effect is harmless for a goal in the hand (owner, 2026-12-03): it can't move a
+/// card between zones (draw, search, discard, shuffle the hand or a Pokémon into the deck,
+/// put a card into play, take one back from the discard pile). Effects on damage, switching
+/// an Active, Special Conditions and a deck shuffle alone are harmless. Every kind says, so a
+/// new kind isn't harmless until it is classified here.
+pub(super) fn harmless_effect(e: &Effect) -> bool {
+    match e {
+        Effect::SwitchActive { .. }
+        | Effect::SpecialCondition { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::ShuffleDeck => true,
+        Effect::When { then, .. } => harmless_effect(then),
+        Effect::FlipCoin { heads } => heads.as_deref().is_none_or(harmless_effect),
+        Effect::Search { .. }
+        | Effect::Discard { .. }
+        | Effect::ShuffleHandIntoDeck
+        | Effect::Draw { .. }
+        | Effect::EvolveSkippingStage1
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::DrawUntil { .. }
+        | Effect::Unclassified => false,
     }
 }
 

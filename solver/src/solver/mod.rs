@@ -250,6 +250,9 @@ pub struct SpeedUps {
     /// searched in one representative per group of outcomes the goal and its outs can't tell
     /// apart, when its value is provably the whole group's.
     pub capped_groups: bool,
+    /// A second copy of an Ability isn't an out (M6 33, `outs.rs`): a Pokémon isn't an out by
+    /// an Ability limited to one a turn by name while one in play gives it.
+    pub ability_copies: bool,
 }
 
 impl SpeedUps {
@@ -265,6 +268,7 @@ impl SpeedUps {
         ceiling: false,
         out_classes: false,
         capped_groups: false,
+        ability_copies: false,
     };
     pub const ALL: SpeedUps = SpeedUps {
         copies_collapse: true,
@@ -278,6 +282,7 @@ impl SpeedUps {
         ceiling: true,
         out_classes: true,
         capped_groups: true,
+        ability_copies: true,
     };
 }
 

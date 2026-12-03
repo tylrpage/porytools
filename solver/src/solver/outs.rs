@@ -21,6 +21,14 @@
 //!
 //! A card listed as an out that can't help in some line only costs ticket 23 speed, never
 //! exactness: classes kept apart are always exact.
+//!
+//! **A second copy of an Ability isn't an out** (M6 33, `SpeedUps::ability_copies`; the result
+//! always): a Pokémon isn't an out by an activated Ability limited to one a turn by name ("You
+//! can't use more than 1 Lunar Cycle Ability each turn") while a Pokémon of the player's in
+//! play has that Ability and nothing can take it out of play or evolve it this turn. Whatever
+//! the copy drawn could do with it, the one in play can (the same conditions, read in play),
+//! and once one has used it neither can again. Outs only decide classes and keys, so leaving
+//! it out is exact; it is then a harmless card for "Thin before the shuffle" (`thin.rs`).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -87,7 +95,7 @@ pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) ->
     let known = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
     let state = game::fold(&known, node).map_err(SolveError::Record)?;
     let decklist = known.start.players[player as usize].deck.contents.clone();
-    Ok(outs_at(cards, goal, &state, player, decklist.as_ref()))
+    Ok(outs_at(cards, goal, &state, player, decklist.as_ref(), true))
 }
 
 impl Search<'_> {
@@ -97,17 +105,26 @@ impl Search<'_> {
             .deck
             .contents
             .as_ref();
-        outs_at(self.cards, self.goal, s.state(), self.player, decklist)
+        outs_at(
+            self.cards,
+            self.goal,
+            s.state(),
+            self.player,
+            decklist,
+            self.speed_ups.ability_copies,
+        )
     }
 }
 
-/// The goal's outs in `state` for `player`, whose decklist is `decklist` (none known: none).
+/// The goal's outs in `state` for `player`, whose decklist is `decklist` (none known: none);
+/// with `ability_copies`, a second copy of an Ability isn't an out.
 pub(super) fn outs_at(
     cards: &Cards,
     goal: &Goal,
     state: &State,
     player: Player,
     decklist: Option<&Contents>,
+    ability_copies: bool,
 ) -> Outs {
     let Some(list) = decklist else {
         return Outs::default();
@@ -134,9 +151,14 @@ pub(super) fn outs_at(
         .collect();
     let to_play = !reads_only_the_hand(goal);
     let supporter_played = supporter_played_this_turn(state, cards, player);
+    let given = if ability_copies {
+        given_in_play(cards, state, player, list)
+    } else {
+        Vec::new()
+    };
     let scripts: Vec<Option<&Script>> = all
         .iter()
-        .map(|(_, card, _)| usable_script(card, supporter_played))
+        .map(|(_, card, _)| usable_script(card, supporter_played, &given))
         .collect();
 
     // What kind of out each print of the decklist would be, wherever its copies are: the
@@ -231,13 +253,51 @@ fn names_card(goal: &Goal, print: &str, card: &Card) -> bool {
 }
 
 /// The script the player could use with the card drawn: an Item's, a Supporter's while the
-/// turn's Supporter isn't played, a Pokémon's Ability.
-fn usable_script(card: &Card, supporter_played: bool) -> Option<&'static Script> {
+/// turn's Supporter isn't played, a Pokémon's Ability unless a Pokémon in play gives it
+/// (`given`, by its one-a-turn name).
+fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
     match &cards::of(&card.id)?.effect {
         CardEffect::Item(script) => Some(script),
         CardEffect::Supporter(script) => (!supporter_played).then_some(script),
-        CardEffect::Pokemon(pokemon) => pokemon.ability.as_ref().map(|a| &a.script),
+        CardEffect::Pokemon(pokemon) => pokemon
+            .ability
+            .as_ref()
+            .filter(|a| !a.one_per_turn_named.is_some_and(|n| given.contains(&n)))
+            .map(|a| &a.script),
     }
+}
+
+/// The one-a-turn names of activated Abilities a Pokémon of the player's in play gives for
+/// the rest of the turn: nothing in the decklist evolves it, and its own effects can't take
+/// it out of play.
+pub(super) fn given_in_play(cards: &Cards, state: &State, player: Player, list: &Contents) -> Vec<&'static str> {
+    let me = &state.players[player as usize];
+    let evolves = |name: &str| {
+        list.iter()
+            .filter_map(|(print, _)| cards.of_print(print))
+            .any(|c| c.evolves_from.as_deref() == Some(name))
+    };
+    let mut given = Vec::new();
+    for pk in me.active.iter().chain(&me.bench) {
+        let Some(card) = pk.stack.last().and_then(|&id| cards.of_print(state.print_of(id)?)) else {
+            continue;
+        };
+        let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {
+            continue;
+        };
+        let leaves = super::reach::scripts_of(&cards::of(&card.id).unwrap().effect)
+            .iter()
+            .any(|s| super::reach::takes_from_play(s));
+        if let Some(ability) = &pokemon.ability
+            && ability.trigger.is_none()
+            && let Some(name) = ability.one_per_turn_named
+            && !leaves
+            && !evolves(&card.name)
+        {
+            given.push(name);
+        }
+    }
+    given
 }
 
 /// The goal cards searches and recoveries could find.

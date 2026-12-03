@@ -187,7 +187,14 @@ impl Search<'_> {
             .deck
             .contents
             .as_ref();
-        let outs = outs_at(self.cards, self.goal, s.state(), self.player, decklist);
+        let outs = outs_at(
+            self.cards,
+            self.goal,
+            s.state(),
+            self.player,
+            decklist,
+            self.speed_ups.ability_copies,
+        );
         let mode = self.class_mode(s, chance);
         let pool: Vec<&(Print, u32)> = chance.pool.iter().filter(|(_, n)| *n > 0).collect();
         let mut tracked = Vec::new();

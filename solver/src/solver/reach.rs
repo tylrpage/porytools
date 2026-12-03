@@ -687,7 +687,7 @@ fn fills_deck(script: &Script) -> bool {
 }
 
 /// Whether the script may take a Pokémon out of play.
-fn takes_from_play(script: &Script) -> bool {
+pub(super) fn takes_from_play(script: &Script) -> bool {
     fn effect(e: &Effect) -> bool {
         match e {
             Effect::ShuffleThisPokemonIntoDeck => true,

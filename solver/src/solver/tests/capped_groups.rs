@@ -50,8 +50,7 @@ fn a_sure_line_through_a_later_draw_splits_its_group() {
     // chance and takes a Basic Fighting Energy from the deck (thinning it), then Lunar Cycle
     // discards the one in hand to draw 3 of the 4 left. With 2 Hariyama among them that is
     // sure; with 1 it isn't, yet both leave "at least 1 Hariyama and 1 Fighting" in the deck.
-    // The line reads the deck again through the draw, so the group splits. (The Lunatone left
-    // in the deck makes Lunar Cycle an out, so the Energy it needs is a tracked print.)
+    // The line reads the deck again through the draw, so the group splits.
     // The fillers are Mega Lucario ex, which can't be played with no Riolu in play.
     let board = board("Lunar Cycle after Fighting Gong");
     let goal = ["Hariyama"];
