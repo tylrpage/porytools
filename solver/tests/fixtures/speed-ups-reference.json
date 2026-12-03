@@ -1,0 +1,7002 @@
+[
+  {
+    "game": "mlucario-ceruledge",
+    "node": 28,
+    "goal": [
+      "Solrock"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 28,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 28,
+    "goal": [
+      "Lunatone"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 28,
+    "goal": [
+      "Solrock",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 28,
+    "goal": [
+      "Makuhita",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 28,
+    "goal": [
+      "Mega Lucario ex",
+      "Lunatone"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 29,
+    "goal": [
+      "Solrock"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 29,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 29,
+    "goal": [
+      "Lunatone"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 29,
+    "goal": [
+      "Solrock",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 29,
+    "goal": [
+      "Makuhita",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 29,
+    "goal": [
+      "Mega Lucario ex",
+      "Lunatone"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 44,
+    "goal": [
+      "Solrock"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 44,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 44,
+    "goal": [
+      "Riolu"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 44,
+    "goal": [
+      "Mega Lucario ex",
+      "Riolu"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 46,
+    "goal": [
+      "Solrock"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 46,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 46,
+    "goal": [
+      "Riolu"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 46,
+    "goal": [
+      "Solrock",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 46,
+    "goal": [
+      "Makuhita",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 46,
+    "goal": [
+      "Mega Lucario ex",
+      "Riolu"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 50,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 50,
+    "goal": [
+      "Hariyama"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 50,
+    "goal": [
+      "Makuhita",
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 50,
+    "goal": [
+      "Makuhita",
+      "Air Balloon"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 50,
+    "goal": [
+      "Mega Lucario ex",
+      "Hariyama"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 50,
+    "goal": [
+      "Hariyama",
+      "Air Balloon"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Hariyama"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Makuhita",
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Makuhita",
+      "Hariyama"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Makuhita",
+      "Air Balloon"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Mega Lucario ex",
+      "Hariyama"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 53,
+    "goal": [
+      "Hariyama",
+      "Air Balloon"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 70,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 70,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 70,
+    "goal": [
+      "Hariyama"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Makuhita"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Hariyama"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Air Balloon"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Makuhita",
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Makuhita",
+      "Hariyama"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Makuhita",
+      "Air Balloon"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Mega Lucario ex",
+      "Hariyama"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Mega Lucario ex",
+      "Air Balloon"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 71,
+    "goal": [
+      "Hariyama",
+      "Air Balloon"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Mega Lucario ex",
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Mega Lucario ex",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Lillie's Determination",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Lillie's Determination",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 75,
+    "goal": [
+      "Poké Pad",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Mega Lucario ex",
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Mega Lucario ex",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Lillie's Determination",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Lillie's Determination",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 95,
+    "goal": [
+      "Poké Pad",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Mega Lucario ex",
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Mega Lucario ex",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Lillie's Determination",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Lillie's Determination",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 96,
+    "goal": [
+      "Poké Pad",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Mega Lucario ex",
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Mega Lucario ex",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Lillie's Determination",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Lillie's Determination",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 97,
+    "goal": [
+      "Poké Pad",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 111,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 111,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 112,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 112,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 114,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.3956043956043955
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 125,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.42307692307692274
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Mega Lucario ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Mega Lucario ex",
+      "Lillie's Determination"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Mega Lucario ex",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Mega Lucario ex",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Lillie's Determination",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Lillie's Determination",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "mlucario-ceruledge",
+    "node": 149,
+    "goal": [
+      "Poké Pad",
+      "Gravity Mountain"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 21,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 22,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 23,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 24,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 25,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 26,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 51,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 52,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 68,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 68,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 69,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 70,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 71,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 72,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 74,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 75,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 94,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 101,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Kadabra",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Dunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 102,
+    "goal": [
+      "Dudunsparce",
+      "Flutter Mane"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 117,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 117,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 119,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 123,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mlucario",
+    "node": 124,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 19,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 20,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 21,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 22,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 36,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 37,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 38,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 39,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 40,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 41,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 67,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 67,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 71,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 72,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 73,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 74,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 74,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Alakazam",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Alakazam",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Dudunsparce",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 81,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Alakazam",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Alakazam",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Dudunsparce",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 82,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Alakazam",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Alakazam",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Dudunsparce",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 105,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Dunsparce",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Alakazam",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 141,
+    "goal": [
+      "Dudunsparce",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Dunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Dunsparce",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Dudunsparce",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-dragapult",
+    "node": 178,
+    "goal": [
+      "Night Stretcher",
+      "Poké Pad"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 17,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 18,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 19,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 20,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 21,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 29,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 30,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 37,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 37,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 37,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 37,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 37,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 37,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 38,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 38,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 38,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 38,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 38,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 38,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 39,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 39,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 39,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 39,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 39,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 40,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 40,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 40,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 40,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 40,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 41,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 41,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 41,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 41,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 57,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 57,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 57,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 58,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 58,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 58,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 59,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 59,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 60,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 60,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 61,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 62,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 63,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 63,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 64,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 64,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 65,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 65,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 66,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 66,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 67,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 67,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.49999999999999994
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.49999999999999994
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Boss's Orders"
+    ],
+    "odds": 0.49999999999999994
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Morty's Conviction"
+    ],
+    "odds": 0.49999999999999994
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Kadabra",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.2
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Kadabra",
+      "Boss's Orders"
+    ],
+    "odds": 0.2
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Kadabra",
+      "Morty's Conviction"
+    ],
+    "odds": 0.2
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Boss's Orders"
+    ],
+    "odds": 0.2
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Morty's Conviction"
+    ],
+    "odds": 0.2
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 143,
+    "goal": [
+      "Boss's Orders",
+      "Morty's Conviction"
+    ],
+    "odds": 0.2
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Kadabra",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Dunsparce",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Dunsparce",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 145,
+    "goal": [
+      "Dudunsparce",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Morty's Conviction"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Kadabra",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Kadabra",
+      "Morty's Conviction"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Kadabra",
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Morty's Conviction"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 146,
+    "goal": [
+      "Morty's Conviction",
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Morty's Conviction"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Kadabra",
+      "Lillie's Clefairy ex"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Kadabra",
+      "Morty's Conviction"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Kadabra",
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Morty's Conviction"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-gengar",
+    "node": 147,
+    "goal": [
+      "Morty's Conviction",
+      "Enriching Energy"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 14,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 15,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 16,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 17,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 18,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 39,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Kadabra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Kadabra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 40,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Kadabra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 41,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Kadabra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 64,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Kadabra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 65,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 66,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 67,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 88,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 88,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 89,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Kadabra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 90,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Kadabra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Abra",
+      "Dudunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Abra",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 91,
+    "goal": [
+      "Dudunsparce",
+      "Night Stretcher"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 109,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 109,
+    "goal": [
+      "Kadabra",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-mirror",
+    "node": 110,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 14,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 14,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 14,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 14,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 15,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 16,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 16,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 16,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 16,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 17,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 18,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 19,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 29,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 32,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 33,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Abra",
+      "Dunsparce"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 34,
+    "goal": [
+      "Dunsparce",
+      "Alakazam"
+    ],
+    "odds": 0.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 47,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 47,
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 47,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 51,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 51,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 52,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 52,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 53,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 53,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 54,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 54,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 55,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 55,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 56,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 56,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 57,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 57,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 58,
+    "goal": [
+      "Abra"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 58,
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 80,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 80,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 81,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 81,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 82,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 82,
+    "goal": [
+      "Alakazam",
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 83,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 84,
+    "goal": [
+      "Dudunsparce"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 138,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 139,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 140,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 141,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  },
+  {
+    "game": "alakazam-hydrapple",
+    "node": 142,
+    "goal": [
+      "Alakazam"
+    ],
+    "odds": 1.0
+  }
+]

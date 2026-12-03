@@ -88,9 +88,13 @@ untracked prints, split their group for now, and both get built later (items 1b 
   record as the player knew it (`game::project` then `game::as_they_knew_it`: the Live log
   knows a prize the player didn't). Check each rule's test by loosening the rule and seeing
   it fail. `solve_leaf`'s positions include the line tree (every outcome valued).
-- **Runs.** The whole crate is about 2 minutes; the wide real-node run
-  (`cargo test --release --test solver_speed_ups -- --ignored --nocapture`) is now 32 min.
-  Revert `cargo fmt` changes to files the change doesn't touch.
+- **Runs.** The whole crate is about 2 minutes. It includes the wide real-node run's kept
+  comparisons (`solver_speed_ups`, `tests/fixtures/speed-ups-reference.json`: about 812 node
+  and goal pairs with the plain search's odds, checked with the speed-ups only), which is the
+  check after each part. The full wide run (`cargo test --release --test solver_speed_ups --
+  --ignored --nocapture`, about 32 min, 83% of it goals the fast search can't finish within
+  20,000 positions) only rewrites that list: after an engine or card-file change, and at the
+  ticket's end. Revert `cargo fmt` changes to files the change doesn't touch.
 
 ## What to build, in order
 

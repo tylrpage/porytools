@@ -4,6 +4,8 @@
 
 use std::time::Instant;
 
+use serde::{Deserialize, Serialize};
+
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Pause, Session};
 use porytools_solver::game::{self, Record};
@@ -94,6 +96,7 @@ fn compare_game(
     nodes: Option<&[usize]>,
     budget: u64,
     print: bool,
+    kept: &mut Vec<Reference>,
 ) -> (usize, usize) {
     let record = import_log(cards, game);
     let (mut compared, mut between) = (0, 0);
@@ -108,6 +111,12 @@ fn compare_game(
             };
             compared += 1;
             between += (odds > 0.0 && odds < 1.0) as usize;
+            kept.push(Reference {
+                game: game.to_string(),
+                node,
+                goal: names.clone(),
+                odds,
+            });
             if print {
                 eprintln!(
                     "{game} node {node}, {names:?}: {odds:.4}, {fast} positions with the speed-ups, {plain} plain, {:?}",
@@ -128,25 +137,94 @@ fn on_real_mid_turn_nodes_the_speed_ups_give_the_plain_searchs_odds() {
         Some(&[28, 29, 46, 49, 50, 51, 52, 53]),
         2000,
         false,
+        &mut Vec::new(),
     );
     assert!(compared >= 20, "{compared} compared");
 }
 
-/// More games and bigger searches, in release, printing each comparison:
+/// The games of the wide run.
+const GAMES: [&str; 6] = [
+    "mlucario-ceruledge",
+    "alakazam-mlucario",
+    "alakazam-dragapult",
+    "alakazam-gengar",
+    "alakazam-mirror",
+    "alakazam-hydrapple",
+];
+
+/// The wide run's budget: each search gives up past this many positions.
+const WIDE_BUDGET: u64 = 20_000;
+
+/// The wide run's comparisons, kept: every node and goal where both searches finished within
+/// `WIDE_BUDGET`, with the plain search's odds. The plain search is the reference and changes
+/// only with the engine or a card file; the goals past the budget are most of the wide run's
+/// time and compare nothing. Rewritten by the full run below.
+const REFERENCE: &str = "tests/fixtures/speed-ups-reference.json";
+
+#[derive(Serialize, Deserialize)]
+struct Reference {
+    game: String,
+    node: usize,
+    goal: Vec<String>,
+    odds: f64,
+}
+
+/// Every node of the wide run's games and every goal, the plain search beside the speed-ups,
+/// and rewrites the kept comparisons (`REFERENCE`). Run it when the engine or a card file
+/// changes (the plain odds may change), and at a milestone's end (goals the speed-ups newly
+/// finish within the budget join the list). About 30 minutes, in release, printing each:
 /// `cargo test --release --test solver_speed_ups -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn on_many_real_mid_turn_nodes_the_speed_ups_give_the_plain_searchs_odds() {
     let cards = cards();
-    for game in [
-        "mlucario-ceruledge",
-        "alakazam-mlucario",
-        "alakazam-dragapult",
-        "alakazam-gengar",
-        "alakazam-mirror",
-        "alakazam-hydrapple",
-    ] {
-        let (compared, between) = compare_game(&cards, game, None, 20_000, true);
+    let mut kept = Vec::new();
+    for game in GAMES {
+        let (compared, between) = compare_game(&cards, game, None, WIDE_BUDGET, true, &mut kept);
         eprintln!("{game}: {compared} compared, {between} strictly between 0 and 1");
+    }
+    let json = serde_json::to_string_pretty(&kept).unwrap();
+    std::fs::write(
+        REFERENCE,
+        json + "
+",
+    )
+    .unwrap();
+    eprintln!("{} comparisons kept in {REFERENCE}", kept.len());
+}
+
+/// The wide run's kept comparisons, with the speed-ups only: each still finishes within the
+/// budget and gives the plain search's odds. Seconds where the full run takes half an hour; it
+/// can't see goals the speed-ups newly finish (the full run adds them).
+#[test]
+fn on_the_wide_runs_kept_nodes_the_speed_ups_give_the_plain_searchs_odds() {
+    let cards = cards();
+    let kept: Vec<Reference> = serde_json::from_str(&std::fs::read_to_string(REFERENCE).unwrap()).unwrap();
+    assert!(kept.len() >= 800, "{} kept", kept.len());
+    for game in GAMES {
+        let record = import_log(&cards, game);
+        for reference in kept.iter().filter(|r| r.game == game) {
+            let names: Vec<&str> = reference.goal.iter().map(String::as_str).collect();
+            let goal = in_hand_all(&names);
+            let node = reference.node;
+            let (fast, _) = odds_within(
+                &cards,
+                &record,
+                Some(node),
+                &goal,
+                Horizon::ThisTurn,
+                SpeedUps::ALL,
+                WIDE_BUDGET,
+            )
+            .unwrap_or_else(|e| panic!("{game} node {node}, {names:?}: {e:?}"));
+            let GoalOdds::Odds { odds } = fast else {
+                panic!("{game} node {node}, {names:?}: {fast:?}");
+            };
+            assert!(
+                (odds - reference.odds).abs() < 1e-9,
+                "{game} node {node}, {names:?}: {odds} vs the plain search's {}",
+                reference.odds
+            );
+        }
     }
 }
