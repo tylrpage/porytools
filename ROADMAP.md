@@ -1026,6 +1026,14 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   (`rules_table`): `cargo test --release --test solver_line_rules -- --ignored --nocapture`.
   Missed line: a drawing Ability before the Supporter's shuffle (out of scope here): Draw 4
   Supporter with a Basic Fighting Energy in hand, Lunar Cycle first 76.5% vs 73.2%
+  - ☑ Weak spots (owner, 2026-12-04): two drawing Abilities competing for one Energy, the
+    better order kept by value (test-only Energy Draw 2 Pokémon; fails with the comparison
+    off); the draw/search order rules (draw first when the search finds every card still
+    short, search first when another has no search, a thin when the search finds nothing that
+    helps), each a small board equal to the reference search and a closed form; node 44 the
+    same odds, 29,486 positions. Skipped for now (owner): a test of `SolveError::NotExact`'s
+    error path (no real or test-only card reaches it; testing it needs the check pulled out
+    as a function, a new seam)
 - ☐ **[owner + me]** [06 Node 44's table reviewed](docs/tickets/m6a/06-node-44-table-review.md)
   · blocked by 05
 - ☐ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)

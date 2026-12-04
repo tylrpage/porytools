@@ -85,6 +85,7 @@ pub(super) fn attempt_traced<'a>(
         target: std::cell::RefCell::new(None),
         before_shuffle: std::cell::Cell::new(false),
         paying_for_a_draw: std::cell::Cell::new(false),
+        thinning: std::cell::Cell::new(false),
         draws_deep: std::cell::Cell::new(0),
         option_level: std::cell::Cell::new(0),
         options: std::cell::RefCell::new(Vec::new()),
@@ -128,6 +129,9 @@ struct Rules<'r, 'c> {
     /// Whether the choices being answered are a drawing Ability's cost (rule 5): it may
     /// discard the card it needs.
     paying_for_a_draw: std::cell::Cell<bool>,
+    /// Whether the choices being answered are a search played to thin the deck before a
+    /// drawing Ability (rule 5).
+    thinning: std::cell::Cell<bool>,
     /// How many draws the line being worked out has had.
     draws_deep: std::cell::Cell<u32>,
     /// How many options' lines are being valued inside one another.
@@ -247,6 +251,7 @@ impl Rules<'_, '_> {
                         break LineStep::End { reached: true };
                     }
                     self.before_shuffle.set(false);
+                    self.thinning.set(false);
                     let command = match self.decide(&s, parts, mode, kept)? {
                         Decision::Play(command) => command,
                         Decision::End => break LineStep::End { reached: false },
@@ -310,14 +315,18 @@ impl Rules<'_, '_> {
             if let Some(command) = self.search_for_a_draw(s, parts) {
                 return Ok(Decision::Play(command));
             }
-            // Rule 5: each drawing Ability usable now is an option, and so is rule 2's search
-            // first (which is better depends on the deck: neither order dominates).
+            // Rule 5: each drawing Ability usable now is an option; rule 2's search before it
+            // by the order rules (`search_or_draw`), else as one more option.
             let abilities = self.drawing_abilities(s, parts);
             if abilities.is_empty() {
                 return Ok(rule_2(s));
             }
-            let first = self.next_play(s, parts).into_iter();
-            let options = first.chain(abilities).map(Step::Command);
+            let first = match self.search_or_draw(s, parts) {
+                Order::SearchFirst(command) => return Ok(Decision::Play(command)),
+                Order::DrawFirst => None,
+                Order::Both(command) => Some(command),
+            };
+            let options = first.into_iter().chain(abilities).map(Step::Command);
             return self.best_option(s, parts, kept, "", options);
         }
         if let Some(command) = self.harmless_play(s) {
@@ -691,6 +700,113 @@ impl Rules<'_, '_> {
             .filter(|h| self.has_room(s, parts, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command)
+    }
+
+    /// Rule 5's order between rule 2's next search and a drawing Ability (owner, 2026-12-04),
+    /// where it is provable, else both valued:
+    /// - the search finds every goal card still short, and every card in the deck the draw
+    ///   could matter for (a drawing out, a card an out needs): draw first, then the search
+    ///   takes whatever is still short. Couple the two lines: when the draw would take the
+    ///   card the search took, it takes another, and the search, still free, finds anything
+    ///   that card mattered for;
+    /// - another goal card still short has no search, and the search finds one part: search
+    ///   first. It takes its card either way, and the draw then comes from a smaller deck with
+    ///   the same copies of the rest;
+    /// - no search finds a goal card or an out: a search whose filter passes a card in the deck
+    ///   that is none of those is played first, taking it out of the deck (a thin): a smaller
+    ///   deck with the same outs never lowers the draw's odds.
+    fn search_or_draw(&self, s: &Session, parts: &[Part]) -> Order {
+        let Some(command) = self.next_play(s, parts) else {
+            return self.thinning_search(s, parts).map_or(Order::DrawFirst, |c| {
+                self.thinning.set(true);
+                Order::SearchFirst(c)
+            });
+        };
+        let Some(target) = self.target.borrow().clone() else {
+            // A search for a searching out (Meowth ex): both valued.
+            return Order::Both(command);
+        };
+        let missing = self.missing(s, parts);
+        let deck = self.deck_prints(s);
+        let searches = self.searches(s);
+        let Some(search) = searches.iter().find(|h| h.command == command) else {
+            return Order::Both(command);
+        };
+        let finds = |h: &HandSearch, g: &CardGroup| deck.iter().any(|(p, c)| names(g, p, c) && h.filter_passes(c));
+        let found = missing.iter().filter(|g| finds(search, g)).count();
+        let unsearched = missing.iter().any(|g| !searches.iter().any(|h| finds(h, g)));
+        if unsearched && found == 1 {
+            return Order::SearchFirst(command);
+        }
+        if found == missing.len() {
+            let (outs, kinds) = self.outs_and_kinds(s);
+            let matters = |print: &str| {
+                outs.needed.iter().any(|p| p == print)
+                    || kinds.iter().any(|(p, kind)| p == print && *kind == OutKind::Draw)
+            };
+            let covered = deck
+                .iter()
+                .filter(|(print, _)| matters(print))
+                .all(|(_, card)| search.filter_passes(card));
+            if covered {
+                *self.target.borrow_mut() = None;
+                return Order::DrawFirst;
+            }
+        }
+        *self.target.borrow_mut() = Some(target);
+        Order::Both(command)
+    }
+
+    /// A search in the hand that finds no goal card still short and no out, but some other
+    /// card in the deck it can take out (rule 5's thin), its cost paid from spare cards: the
+    /// first by the fixed preference.
+    fn thinning_search(&self, s: &Session, parts: &[Part]) -> Option<Command> {
+        let missing = self.missing(s, parts);
+        let deck = self.deck_prints(s);
+        let (outs, _) = self.outs_and_kinds(s);
+        let useful = |print: &str, card: &Card| {
+            missing.iter().any(|g| names(g, print, card))
+                || outs.outs.iter().any(|o| o.print == print)
+                || outs.needed.iter().any(|p| p == print)
+        };
+        self.searches(s)
+            .into_iter()
+            .filter(|h| !deck.iter().any(|(p, c)| useful(p, c) && h.filter_passes(c)))
+            .filter(|h| deck.iter().any(|(p, c)| !useful(p, c) && h.filter_passes(c)))
+            .filter(|h| self.has_room(s, parts, h, None))
+            .min_by(|a, b| a.preference.cmp(&b.preference))
+            .map(|h| h.command)
+    }
+
+    /// The answer to a thinning search's choice (rule 5): its discard takes spare cards, its
+    /// search one card that is no goal card, out or needed card.
+    fn answer_thinning(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
+        if choice.kind == ChoiceKind::Search {
+            let (outs, _) = self.outs_and_kinds(s);
+            let all: Vec<Part> = alternatives(self.search.goal).into_iter().flatten().collect();
+            return choice
+                .options
+                .iter()
+                .find(|o| {
+                    let Pick::Print(print) = o else { return false };
+                    self.search.cards.of_print(print).is_some_and(|card| {
+                        !all.iter().any(|(g, _)| names(g, print, card))
+                            && !outs.outs.iter().any(|out| out.print == *print)
+                            && !outs.needed.iter().any(|p| p == print)
+                    })
+                })
+                .cloned()
+                .into_iter()
+                .collect();
+        }
+        let spare = self.spare(s, parts, None);
+        choice
+            .options
+            .iter()
+            .filter(|o| matches!(o, Pick::Card(id) if spare.contains(id)))
+            .take(choice.min as usize)
+            .cloned()
+            .collect()
     }
 
     /// Rule 5: the uses of an Ability in play whose effect is a plain draw (the player draws n,
@@ -1125,6 +1241,9 @@ impl Rules<'_, '_> {
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
     /// a discard takes spare cards.
     fn answer(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
+        if self.thinning.get() {
+            return self.answer_thinning(s, choice, parts);
+        }
         if self.before_shuffle.get() {
             return self.answer_before_shuffle(s, choice);
         }
@@ -1263,6 +1382,14 @@ impl Rules<'_, '_> {
         }
         choice.options.iter().take(min).cloned().collect()
     }
+}
+
+/// Rule 5's order between rule 2's next search and a drawing Ability (`search_or_draw`).
+enum Order {
+    SearchFirst(Command),
+    DrawFirst,
+    /// Neither order is provably better: the search is one more option.
+    Both(Command),
 }
 
 /// A search the player can make: the command that makes it, its search, and its place in the

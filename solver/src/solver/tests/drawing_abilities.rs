@@ -318,3 +318,84 @@ fn of_two_drawing_abilities_competing_for_one_energy_the_better_order_is_kept() 
     };
     assert_eq!(s.state().print_of(*pokemon), Some(LUNATONE), "Lunar Cycle goes first");
 }
+
+const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
+
+/// Going second, after a Poké Pad that found nothing (the prizes 6 Psychic Energy): Lunatone
+/// Active, Solrock on the Bench, a Basic Fighting Energy, `search` and 2 Psychic Energy in
+/// hand. A small deck of `cards` and 8 Psychic Energy (10 cards), no Basic Fighting Energy.
+fn lunar_cycle_and(search: &str, cards: [&str; 2]) -> Session<'static> {
+    let mut list = vec![
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (FIGHTING, 1),
+        (PSYCHIC, 17),
+    ];
+    for card in std::iter::once(search).chain(cards) {
+        match list.iter_mut().find(|(p, _)| *p == card) {
+            Some(entry) => entry.1 += 1,
+            None => list.push((card, 1)),
+        }
+    }
+    let deck = contents(&list);
+    let hand = [LUNATONE, SOLROCK, POKE_PAD, FIGHTING, search, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &[PSYCHIC; 6], PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 10);
+    s
+}
+
+/// The answer's odds and its first command, checked equal to `closed_form` and the reference
+/// search.
+fn first_play(s: &Session<'static>, goal: &Goal, closed_form: f64) -> crate::engine::Command {
+    let record = s.record().clone();
+    let reference = number(odds(cards(), &record, record.main_line_end(), goal, Horizon::ThisTurn).unwrap());
+    let GoalAnswer::Odds { odds, tree, .. } = answer(s, goal) else {
+        panic!("already true");
+    };
+    assert!(close(reference, closed_form), "the reference's {reference} vs {closed_form}");
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    let LineStep::Command { command, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    command.clone()
+}
+
+#[test]
+fn when_the_search_finds_every_card_still_short_the_line_draws_first() {
+    // "Riolu and Makuhita", Fighting Gong in hand (it finds either), 1 of each in the 10 cards.
+    // Lunar Cycle first, then Fighting Gong takes the one not drawn: 1 − C(8,3)/C(10,3) = 8/15
+    // (Fighting Gong first: 3/9).
+    let s = lunar_cycle_and(FIGHTING_GONG, [RIOLU, MAKUHITA]);
+    let goal = super::small_boards::all_in_hand(&["Riolu", "Makuhita"]);
+    let command = first_play(&s, &goal, 8.0 / 15.0);
+    assert!(matches!(command, crate::engine::Command::UseAbility { .. }), "{command:?}");
+}
+
+#[test]
+fn when_the_search_finds_nothing_that_helps_it_thins_the_deck_before_the_draw() {
+    // "Ultra Ball in hand", a second Poké Pad in hand: it finds a Makuhita, no goal card or out.
+    // Played first it takes a Makuhita out of the 10 cards, so Lunar Cycle draws 3 of 9: 1/3
+    // (without it 3/10).
+    let s = lunar_cycle_and(POKE_PAD, [ULTRA_BALL, MAKUHITA]);
+    let command = first_play(&s, &in_hand(ULTRA_BALL, 1), 1.0 / 3.0);
+    let crate::engine::Command::PlayCard { card } = command else {
+        panic!("{command:?}");
+    };
+    assert_eq!(s.state().print_of(card), Some(POKE_PAD));
+}
+
+#[test]
+fn when_another_card_still_short_has_no_search_the_search_goes_first() {
+    // "Riolu and Ultra Ball", Fighting Gong in hand: it finds Riolu, nothing finds Ultra Ball.
+    // Fighting Gong first takes Riolu, then Lunar Cycle draws 3 of 9 for Ultra Ball: 1/3 (the
+    // draw first: 3/10).
+    let s = lunar_cycle_and(FIGHTING_GONG, [RIOLU, ULTRA_BALL]);
+    let goal = super::small_boards::all_in_hand(&["Riolu", "Ultra Ball"]);
+    let command = first_play(&s, &goal, 1.0 / 3.0);
+    let crate::engine::Command::PlayCard { card } = command else {
+        panic!("{command:?}");
+    };
+    assert_eq!(s.state().print_of(card), Some(FIGHTING_GONG));
+}

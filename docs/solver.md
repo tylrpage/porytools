@@ -182,11 +182,20 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    the hand (the Basic Fighting Energy to discard), then its draw groups. By effect (owner,
    2026-12-03): any activated Ability whose script is a plain draw, usable now (its
    conditions met, its cost paid from spare cards, which may take the card it needs), and a
-   Basic in the hand with one, benched first when it could then use it. Each is an option, and
-   so is rule 2's next search first (neither order dominates: a search kept for after the draw
-   stays free to take whichever card is still short, a search played first takes its card out
-   of the deck the draw draws from); all are valued by their draw groups, the best kept.
-   Chained draws go to any depth.
+   Basic in the hand with one, benched first when it could then use it. Each is an option, all
+   valued by their draw groups, the best kept. Chained draws go to any depth. Against rule 2's
+   next search, by the order rules (owner, 2026-12-04), where each is provable:
+   - the search finds every goal card still short, and every card in the deck the draw could
+     matter for (a drawing out, a card an out needs): **draw first**, then search for what is
+     still short (couple the lines: when the draw would take the card the search took, it
+     takes another, and the free search finds anything that card mattered for);
+   - another goal card still short has no search, and the search finds one part: **search
+     first** (it takes its card either way; the draw then comes from a smaller deck);
+   - no search finds a goal card or an out: a search that can take some other card out of the
+     deck is played first, a **thin** (a smaller deck with the same outs never lowers the
+     draw's odds); its search takes a card that is no goal card, out or needed card.
+   Otherwise (the search finds two parts and a third has none, a search for a searching out)
+   the search first is one more option, valued.
 6. **Costs by count**: a discard takes spare cards, never what the line still needs: a goal
    card the goal still counts (up to its number), a search still needed for another missing
    card (or for an out that searches, when that card has no search of its own), or what an
@@ -241,7 +250,8 @@ Built (M6a 05, `rules.rs`): rule 5 by effect, with the prizes known or named-or-
 At a decision after the draw (no shuffle-and-draw Supporter to play, no search for one), when
 the searches' line doesn't reach and a part is short: each usable plain-draw Ability in play
 and each Basic in the hand with one that could use it once benched is an option, beside rule
-2's next search; each is played and valued, the best kept (equal: the first, the search).
+2's next search by the order rules (draw first, search first, a thin, else both valued); each
+option is played and valued, the best kept (equal: the first, the search).
 Its cost's discard may take the card an out needs (`spare_with_needed`). Its draw splits into
 groups like any draw (`Rules::draw`), so draws chain to any depth. From the first deck search
 a Live import's unnamed prizes count as in the deck here too (`known_deck`, as the engine's
