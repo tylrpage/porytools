@@ -7,10 +7,11 @@
 use std::time::Instant;
 
 use porytools_solver::card_data::Cards;
-use porytools_solver::engine::{Command, Session};
+use porytools_solver::engine::{ChanceKind, Command, Pause, Session};
+use porytools_solver::game;
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay, Question,
+    Attempt, ChanceStep, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay, Question,
     SpeedUps, rules_attempt, rules_table,
 };
 
@@ -484,4 +485,68 @@ fn node_67_lillies_groups_with_the_same_outs_are_told_apart_by_their_thinning_ca
             .count() as u32;
         assert_eq!(marked, o.thinning.unwrap_or(0), "{named:?}");
     }
+}
+
+/// Node 26 as the replay counts them (from 1): your turn 1 going second, before Lillie's
+/// Determination, with Fighting Gong in hand and no deck search yet (ticket M6a 09).
+const NODE_26: usize = 25;
+
+fn choose(n: u32, k: u32) -> f64 {
+    (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
+}
+
+#[test]
+fn node_26_before_the_first_deck_search_reaches_riolu_unless_all_3_are_prized() {
+    // "Riolu in hand": no line does better than the chance that not every unseen Riolu is
+    // prized (the ceiling), and Fighting Gong gets exactly that: its search opens the Prizes
+    // chance and takes a Riolu left in the deck. The closed form, from the unseen cards as
+    // the player knew them: 1 - C(U - 3, 6 - 3) / C(U, 6). The reference search never
+    // finished this node.
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let node = Some(NODE_26);
+    let seen = game::project(&record, 0).unwrap();
+    let known = game::as_they_knew_it(&seen, node, 0).unwrap();
+    let mut s = Session::at(&cards, known, node, None, 1).unwrap();
+    let state = s.state().clone();
+    let gong = state.players[0]
+        .hand
+        .iter()
+        .copied()
+        .find(|&id| state.print_of(id).and_then(|p| cards.of_print(p)).is_some_and(|c| c.name == "Fighting Gong"))
+        .expect("Fighting Gong in hand");
+    s.submit(Command::PlayCard { card: gong }).unwrap();
+    let Pause::Chance(chance) = s.pause().clone() else {
+        panic!("{:?}", s.pause());
+    };
+    let ChanceKind::Prizes { count, .. } = chance.kind else {
+        panic!("{:?}", chance.kind);
+    };
+    let unseen: u32 = chance.pool.iter().map(|(_, n)| n).sum();
+    let riolus: u32 = chance
+        .pool
+        .iter()
+        .filter(|(p, _)| cards.of_print(p).is_some_and(|c| c.name == "Riolu"))
+        .map(|(_, n)| n)
+        .sum();
+    assert_eq!((riolus, count), (3, 6));
+    let closed_form = 1.0 - choose(unseen - 3, 3) / choose(unseen, 6);
+
+    let goal = in_hand_all(&["Riolu"]);
+    let mut q = question(&cards, &record, &goal);
+    q.node = node;
+    let started = Instant::now();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, tree, .. },
+        positions,
+    } = rules_attempt(&q, POSITION_CAP).unwrap()
+    else {
+        panic!("no answer");
+    };
+    println!("node 26: {odds}, {positions} positions, {:?}", started.elapsed());
+    assert!((odds - closed_form).abs() < 1e-9, "{odds} vs {closed_form}");
+    let LineStep::Command { next, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    assert!(matches!(**next, LineStep::Chance { kind: ChanceStep::Prizes, .. }), "{next:?}");
 }

@@ -1,0 +1,231 @@
+//! Unknown prizes (ticket M6a 09, `docs/solver.md`, "Draw groups", "Unknown prizes"): before
+//! the player's first deck search, the line rules group a draw and the first search's `Prizes`
+//! chance by each tracked card's copies left in the deck, prized or not. Expected odds are
+//! closed forms by hand and the reference search (every outcome played out).
+
+use super::line_rules::question;
+use super::inert::{PSYCHIC, SOLROCK, contents};
+use super::small_boards::{all_in_hand, board, fighting_gongs_prizes_chance};
+use super::*;
+use crate::solver::{Attempt, ChanceStep, GoalAnswer, GroupCards, LineStep, rules_attempt};
+
+fn choose(n: u64, k: u64) -> f64 {
+    (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
+}
+
+/// The line rules' odds for an In hand goal at the end of the session's record.
+fn rules_odds(s: &Session, goal: &Goal) -> f64 {
+    let record = s.record().clone();
+    match rules_attempt(&question(&record, goal), u64::MAX).unwrap() {
+        Attempt::Answer {
+            answer: GoalAnswer::Odds { odds, .. },
+            ..
+        } => odds,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The kinds of chance step the line tree holds, each once, in the order first met.
+fn chance_kinds(s: &Session, goal: &Goal) -> Vec<ChanceStep> {
+    fn walk(step: &LineStep, out: &mut Vec<ChanceStep>) {
+        match step {
+            LineStep::Command { next, .. } | LineStep::Choice { next, .. } => walk(next, out),
+            LineStep::Options { options, .. } => options.iter().for_each(|o| walk(&o.line, out)),
+            LineStep::Chance { kind, outcomes, .. } => {
+                if !out.contains(kind) {
+                    out.push(*kind);
+                }
+                for branch in outcomes {
+                    if let Some(next) = &branch.next {
+                        walk(next, out);
+                    }
+                }
+            }
+            LineStep::End { .. } => {}
+        }
+    }
+    let record = s.record().clone();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { tree, .. },
+        ..
+    } = rules_attempt(&question(&record, goal), u64::MAX).unwrap()
+    else {
+        panic!("no line tree");
+    };
+    let mut out = Vec::new();
+    walk(&tree.root, &mut out);
+    out
+}
+
+/// The reference search's odds (every outcome played out) at the end of the session's record.
+fn reference_odds(s: &Session, goal: &Goal) -> f64 {
+    let record = s.record().clone();
+    number(odds(cards(), &record, record.main_line_end(), goal, Horizon::ThisTurn).unwrap())
+}
+
+#[test]
+fn fighting_gongs_prizes_chance_reaches_riolu_unless_all_3_are_prized() {
+    // Fighting Gong is the first look at the deck: which 6 of the 19 unseen cards are prized.
+    // It takes a Riolu left in the deck; with all 3 prized nothing can get one.
+    let s = fighting_gongs_prizes_chance();
+    let closed_form = 1.0 - choose(16, 3) / choose(19, 6);
+    let odds = rules_odds(&s, &in_hand(RIOLU, 1));
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+#[test]
+fn after_the_prizes_chance_each_group_takes_the_card_its_search_was_played_for() {
+    // Tiny deck, "Riolu and Mega Lucario ex in hand": only Ultra Ball finds Mega Lucario ex,
+    // so it goes first and opens the Prizes chance (6 of the 8 unseen cards: 2 Riolu, 2 Mega
+    // Lucario ex, Makuhita, Fighting, Ultra Ball, Poké Pad); Poké Pad then finds Riolu. Both
+    // are needed in the 2 cards left in the deck: 2 × 2 of C(8, 2).
+    let s = (board("tiny deck after the draw").build)();
+    let closed_form = 4.0 / choose(8, 2);
+    let odds = rules_odds(&s, &all_in_hand(&["Riolu", "Mega Lucario ex"]));
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+/// Going second, before any deck search: Solrock Active, the test-only Draw 2 Pokémon on the
+/// Bench, 5 Psychic Energy in hand, and 3 Riolu, 2 Poké Pad and Psychic Energy among the 12
+/// unseen cards (6 of them prizes).
+fn draw_2_before_the_first_search() -> Session<'static> {
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (DRAW_2_POKEMON, 1),
+        (RIOLU, 3),
+        (POKE_PAD, 2),
+        (PSYCHIC, 13),
+    ]);
+    let hand = [SOLROCK, DRAW_2_POKEMON, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC)
+}
+
+#[test]
+fn a_draw_from_the_unknown_deck_is_split_by_the_unseen_cards() {
+    // "Riolu in hand": Draw 2 draws 2 of the deck's 6 cards, as likely as 2 of the 12 unseen
+    // (the prizes a random 6 of them). A Riolu drawn holds; a Poké Pad drawn opens the Prizes
+    // chance and finds a Riolu left in the deck.
+    let s = draw_2_before_the_first_search();
+    let goal = in_hand(RIOLU, 1);
+    let reference = reference_odds(&s, &goal);
+    let odds = rules_odds(&s, &goal);
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
+    assert_eq!(chance_kinds(&s, &goal), [ChanceStep::Draw, ChanceStep::Prizes]);
+}
+
+/// Going second, before any deck search: Solrock Active; the test-only Draw 4 Supporter (shuffle
+/// the hand in, draw 4), Poké Pad and 4 Psychic Energy in hand; 3 Riolu, a Poké Pad and Psychic
+/// Energy among the 12 unseen cards (6 of them prizes).
+fn draw_4_before_the_first_search() -> Session<'static> {
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 3),
+        (POKE_PAD, 2),
+        (PSYCHIC, 13),
+    ]);
+    let hand = [SOLROCK, DRAW_4_SUPPORTER, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC)
+}
+
+#[test]
+fn a_draw_after_seen_cards_go_back_in_weighs_the_prizes_by_what_was_seen() {
+    // "Riolu in hand": Poké Pad played first (its search opens the Prizes chance) or kept.
+    // Kept, it goes back into the deck with the hand, so it isn't a prize: Draw 4's draw comes
+    // from a deck where the Poké Pad is likelier than an unseen card (`docs/engine.md`, "Exact
+    // after seen cards go back in").
+    let s = draw_4_before_the_first_search();
+    let goal = in_hand(RIOLU, 1);
+    let reference = reference_odds(&s, &goal);
+    let odds = rules_odds(&s, &goal);
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
+}
+
+#[test]
+fn with_only_a_shuffle_and_draw_supporter_its_draw_and_the_prizes_chance_after_are_weighed() {
+    // "Riolu in hand", as above with a Psychic Energy for the Poké Pad: the hand (5 Psychic
+    // Energy) goes back into the deck, so the deck holds them for sure, and Draw 4's draw and
+    // a drawn Poké Pad's Prizes chance both weigh the prizes by what was seen.
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 3),
+        (POKE_PAD, 2),
+        (PSYCHIC, 13),
+    ]);
+    let hand = [SOLROCK, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    let goal = in_hand(RIOLU, 1);
+    let reference = reference_odds(&s, &goal);
+    let odds = rules_odds(&s, &goal);
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
+    assert_eq!(chance_kinds(&s, &goal), [ChanceStep::Draw, ChanceStep::Prizes]);
+}
+
+#[test]
+fn a_prizes_chances_groups_are_named_by_the_goal_cards_left_in_the_deck() {
+    // Fighting Gong's Prizes chance, "Riolu in hand": whatever else is prized, a Riolu left in
+    // the deck is one entry (each part's copies left counted up to what it is short), and every
+    // Riolu prized is "No way to the goal".
+    let s = fighting_gongs_prizes_chance();
+    let goal = in_hand(RIOLU, 1);
+    let record = s.record().clone();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { tree, .. },
+        ..
+    } = rules_attempt(&question(&record, &goal), u64::MAX).unwrap()
+    else {
+        panic!("no line tree");
+    };
+    let LineStep::Command { next, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let LineStep::Chance {
+        kind: ChanceStep::Prizes,
+        outcomes,
+        no_way,
+        ..
+    } = &**next
+    else {
+        panic!("{next:?}");
+    };
+    let all_prized = choose(16, 3) / choose(19, 6);
+    assert_eq!(outcomes.len(), 1, "{outcomes:?}");
+    let left = &outcomes[0];
+    assert_eq!(
+        left.group,
+        Some(vec![GroupCards {
+            count: 1,
+            prints: vec![RIOLU.to_string()],
+            search: false,
+            one_of: false,
+        }])
+    );
+    assert!(close(left.chance, 1.0 - all_prized), "{}", left.chance);
+    assert!(close(no_way.unwrap().chance, all_prized));
+}
+
+/// Going second, before any deck search, with real cards only (the web's card data has no
+/// test-only cards): Fighting Gong, Solrock and 5 Psychic Energy in hand, 3 Riolu among the 22
+/// unseen cards (6 of them prizes).
+fn gong_before_the_first_search() -> Session<'static> {
+    const FIGHTING_GONG: &str = "ASC-187";
+    let deck = contents(&[(RIOLU, 3), (FIGHTING_GONG, 2), (SOLROCK, 3), (PSYCHIC, 22)]);
+    let hand = [SOLROCK, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, SOLROCK, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC)
+}
+
+#[test]
+fn the_web_fixture_before_a_first_search_is_answered_by_the_line_rules() {
+    // `solver-before-first-search.json`: the web's page test of an early node. "Riolu in hand":
+    // Fighting Gong takes a Riolu unless all 3 of the 22 unseen are prized.
+    let s = gong_before_the_first_search();
+    let closed_form = 1.0 - choose(19, 3) / choose(22, 6);
+    let odds = rules_odds(&s, &in_hand(RIOLU, 1));
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    super::line_rules::fixture("solver-before-first-search.json", s.record().to_json());
+}

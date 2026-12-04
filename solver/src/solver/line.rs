@@ -348,9 +348,6 @@ pub enum Attempt {
         positions: u64,
     },
     TooBig,
-    /// The node is before the player's first deck search, with their prizes unknown: the
-    /// line rules don't answer there yet (M6a 09).
-    BeforeFirstSearch,
 }
 
 /// The question's answer in one search, giving up past `max_positions` (what the site runs,

@@ -48,15 +48,6 @@ export function tooBig() {
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
 
-/** Answers the oldest run still going as before the player's first deck search. */
-export function beforeFirstSearch() {
-  const [run] = running()
-  if (!run) throw new Error('No run is going')
-  run.worker.answered++
-  const json = JSON.stringify({ kind: 'beforeFirstSearch' })
-  act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
-}
-
 /** Fails the oldest run still going, as the solver does when it throws. */
 export function fail(message: string) {
   const [run] = running()

@@ -27,6 +27,7 @@ mod setup;
 mod small_boards;
 mod sure_out_groups;
 mod thin;
+mod unknown_prizes;
 
 const RIOLU: &str = "MEG-76"; // Basic
 const MAKUHITA: &str = "MEG-72"; // Basic

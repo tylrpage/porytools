@@ -5,7 +5,7 @@ import cardsJson from '../../public/data/cards.json?raw'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
 import type { LineOption } from '../game/types/LineOption.ts'
-import { chanceTitle, groupWords, ifWords, optionWords } from './lineTree.ts'
+import { chanceTitle, groupWords, ifCaption, ifWords, optionWords } from './lineTree.ts'
 
 const db = new CardDb(JSON.parse(cardsJson) as CardData)
 
@@ -17,6 +17,16 @@ describe("the opponent's choice in the line tree", () => {
   it('names the card they choose', () => {
     expect(ifWords(db, 'opponentsChoice', { kind: 'cards', value: ['MEG-76'] }, 0.5)).toBe(
       'If your opponent chooses Riolu (50%)',
+    )
+  })
+})
+
+describe("the first deck search's Prizes chance in the line tree", () => {
+  // Its groups are named by the goal cards they leave in the deck (M6a 09).
+  it('reads as what the deck still has', () => {
+    expect(ifCaption('prizes')).toBe('If your deck still has')
+    expect(ifWords(db, 'prizes', { kind: 'cards', value: [] }, 0.979, 'Riolu')).toBe(
+      'If your deck still has Riolu (98%)',
     )
   })
 })

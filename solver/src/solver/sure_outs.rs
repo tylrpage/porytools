@@ -152,6 +152,16 @@ enum Role {
 
 /// A draw valued by sure-out groups.
 pub(super) struct Draw {
+    /// Whether the cards go to the prizes (the first deck search's `Prizes` chance), not the
+    /// hand.
+    pub(super) prizes: bool,
+    /// Whether a group may be covered: a draw from a deck the player knows.
+    can_cover: bool,
+    /// With prints seen going back into the deck before the first search: the prizes, and
+    /// each class's weight of k of its cards prized (the tracked classes', then the harmless
+    /// cards'), as the engine weighs a split (`docs/engine.md`, "Exact after seen cards go back
+    /// in").
+    weights: Option<(u32, Vec<Vec<f64>>)>,
     count: u32,
     /// Cards in the hand after the draw.
     hand: u32,
@@ -183,17 +193,39 @@ pub(super) struct Group {
 impl Search<'_> {
     /// The draw, when sure-out groups value it.
     pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
-        let ChanceKind::Cards { player, count } = chance.kind else {
-            return None;
+        self.draw_groups(s, chance, false, true)
+    }
+
+    /// A chance step of the player's in the horizon's turn split into groups by counts, for
+    /// the line rules: their draws, and with `unknown_prizes` also those before the first deck
+    /// search and that search's `Prizes` chance, whose cards go to the prizes (M6a 09). Before
+    /// the first search no group is covered: a search after it opens the `Prizes` chance.
+    /// `classes`: prints merged as the chance's outcomes merge them (alike or inert cards).
+    pub(super) fn draw_groups(
+        &self,
+        s: &Session,
+        chance: &Chance,
+        unknown_prizes: bool,
+        classes: bool,
+    ) -> Option<Draw> {
+        let (player, count, prizes) = match chance.kind {
+            ChanceKind::Cards { player, count } => (player, count, false),
+            ChanceKind::Prizes { player, count } if unknown_prizes => (player, count, true),
+            _ => return None,
         };
         if !self.speed_ups.sure_out_groups
             || player != self.player
             || s.state().turn != self.last_turn
-            || chance.unknown.is_some()
-            || self.opening_hand(s, chance)
+            || (chance.unknown.is_some() && !unknown_prizes)
+            || (!prizes && self.opening_hand(s, chance))
         {
             return None;
         }
+        // The prints seen going back into the deck, whose prize weights aren't even.
+        let listed = chance
+            .unknown
+            .as_ref()
+            .map_or(&[][..], |u| u.weights.0.as_slice());
         let goal_parts = hand_parts(self.goal)?;
         let state = s.state();
         let me = &state.players[self.player as usize];
@@ -262,11 +294,14 @@ impl Search<'_> {
                 .as_ref()
                 .is_some_and(|thin| thin.unread(self.goal, print, card))
                 && usable(card).is_none_or(harmless_script);
-            tracked_print[i] = out || !harmless;
+            // A print seen going back into the deck is tracked: its hands' later chances
+            // differ by which copies they drew.
+            let weighed = listed.iter().any(|(p, _)| p == print);
+            tracked_print[i] = out || !harmless || weighed;
         }
 
         // The classes: a class with a tracked print is tracked.
-        let mode = self.class_mode(s, chance);
+        let mode = self.class_mode(s, chance).filter(|_| classes);
         let mut classes: Vec<(Option<u32>, Vec<usize>)> = Vec::new();
         for (i, (print, _)) in pool.iter().enumerate() {
             let class = mode.map(|mode| self.keys.print_class(print, mode));
@@ -282,7 +317,8 @@ impl Search<'_> {
         let mut harmless: Vec<Class> = Vec::new();
         let mut class_of_print = vec![usize::MAX; pool.len()];
         for (_, members) in &classes {
-            if members.len() > 1 && members.iter().any(|&i| own(i)) {
+            let weighed = |i: usize| listed.iter().any(|(p, _)| *p == pool[i].0);
+            if members.len() > 1 && members.iter().any(|&i| own(i) || weighed(i)) {
                 // A goal print or a sure search's print shares its class.
                 return None;
             }
@@ -402,7 +438,10 @@ impl Search<'_> {
             .filter_map(|script| deck_search_filters(script))
             .map(|filters| finds_parts(&filters, &pool, self.cards, &part_of_print))
             .collect();
+        let weights = weights(chance, &tracked, &harmless);
         Some(Draw {
+            prizes,
+            can_cover: !prizes && chance.unknown.is_none(),
             count,
             hand: me.hand.len() as u32 + count,
             all,
@@ -411,6 +450,7 @@ impl Search<'_> {
             tracked,
             harmless,
             part_of,
+            weights,
             unread: self.thin.is_some(),
             draws_left,
             in_play_searches,
@@ -486,9 +526,8 @@ impl Draw {
         vectors_of(&sizes, 0, self.count, &mut v, &mut vectors);
         let mut groups: Vec<Group> = Vec::new();
         for v in vectors {
-            let chance = sizes.iter().zip(&v).map(|(&n, &k)| choose(n, k)).product::<f64>()
-                / choose(self.all, self.count);
-            let covered = self.covered(&v);
+            let chance = self.chance(&sizes, &v);
+            let covered = self.can_cover && self.covered(&v);
             let key: Vec<u32> = if covered {
                 let short = self.short(&v).iter().sum::<u32>();
                 self.parts
@@ -513,6 +552,29 @@ impl Draw {
             }
         }
         groups
+    }
+
+    /// A count vector's chance (the classes' sizes in `sizes`): with even weights the
+    /// multivariate hypergeometric over the pool (with the prizes unknown, the deck is the pool
+    /// less a random set of prizes). Weighed: a split of the prizes weighs the product of its
+    /// classes' weights; a draw's chance sums over the splits, each with the ways to draw `v`
+    /// from the deck it leaves; a `Prizes` chance's is its split's weight.
+    fn chance(&self, sizes: &[u32], v: &[u32]) -> f64 {
+        let Some((prizes, weights)) = &self.weights else {
+            return sizes.iter().zip(v).map(|(&n, &k)| choose(n, k)).product::<f64>()
+                / choose(self.all, self.count);
+        };
+        let all = prized(weights, *prizes, |_, _| 1.0);
+        if self.prizes {
+            let w: f64 = weights
+                .iter()
+                .zip(v)
+                .map(|(w, &k)| w.get(k as usize).copied().unwrap_or(0.0))
+                .product();
+            return w / all;
+        }
+        let ways = prized(weights, *prizes, |c, k| choose(sizes[c].saturating_sub(k), v[c]));
+        ways / all / choose(self.all - prizes, self.count)
     }
 
     /// Each part's goal cards still short after the draw.
@@ -634,7 +696,8 @@ impl Draw {
         Outcome::Cards(prints)
     }
 
-    /// A group's name by its outs (owner, 2026-12-04): the goal cards drawn (each part at most
+    /// A group's name by its outs (owner, 2026-12-04); a `Prizes` group's by the goal cards it
+    /// leaves in the deck (M6a 09). A draw group's: the goal cards drawn (each part at most
     /// what it is short), the searches by the goal parts they find (at most the cards short),
     /// the other outs, and each card an out needs as drawn or not; tracked cards that are no
     /// out are left out. Groups with the same name and odds are shown as one (`rules.rs`).
@@ -673,6 +736,15 @@ impl Draw {
                 }),
             }
         };
+        // A `Prizes` group: each part's copies left in the deck, up to what it is short (what
+        // a search can still find).
+        if self.prizes {
+            for part in &self.parts {
+                let left = part.pool - Self::of(v, &part.classes);
+                push(left.min(part.missing()), prints(&part.classes), false);
+            }
+            return name;
+        }
         // A covered group's vectors share its key, not every count: read the key there.
         let count = |c: usize| v[c];
         for (k, part) in self.parts.iter().enumerate() {
@@ -716,6 +788,10 @@ impl Draw {
         let Outcome::Cards(hand) = example else {
             return Vec::new();
         };
+        // A `Prizes` group is named by what it leaves in the deck, not by its example's cards.
+        if self.prizes {
+            return Vec::new();
+        }
         let mut counted: Vec<usize> = Vec::new();
         if group.covered {
             for (k, part) in self.parts.iter().enumerate() {
@@ -874,6 +950,59 @@ impl Draw {
         let costs: u32 = self.sures.iter().zip(&played).map(|(x, &n)| x.cost * n).sum();
         self.hand >= kept + searches + discarded.max(costs)
     }
+}
+
+/// The classes' weights (`Draw::weights`), when prints were seen going back into the deck
+/// before the first search. A tracked class weighed by the engine is one print, with its
+/// weights; every other class's prints are even, k of n prized weighing C(n, k), and the
+/// harmless cards' together C(their count, k).
+fn weights(chance: &Chance, tracked: &[Class], harmless: &[Class]) -> Option<(u32, Vec<Vec<f64>>)> {
+    let unknown = chance.unknown.as_ref().filter(|u| !u.weights.0.is_empty())?;
+    let p = unknown.prizes;
+    let even = |n: u32| (0..=p).map(|k| choose(n, k)).collect::<Vec<f64>>();
+    let mut out: Vec<Vec<f64>> = tracked
+        .iter()
+        .map(|class| {
+            let listed = class
+                .prints
+                .iter()
+                .find_map(|(print, _)| unknown.weights.0.iter().find(|(p, _)| p == print));
+            match listed {
+                Some((_, w)) => (0..=p)
+                    .map(|k| match k <= class.size {
+                        true => w.get(k as usize).copied().unwrap_or(0.0),
+                        false => 0.0,
+                    })
+                    .collect(),
+                None => even(class.size),
+            }
+        })
+        .collect();
+    out.push(even(harmless.iter().map(|c| c.size).sum()));
+    Some((p, out))
+}
+
+/// The splits of `prizes` prized cards over the classes, each weighing the product of its
+/// classes' weights times `f(class, k prized)`, summed: the coefficient of x^prizes in a
+/// product of polynomials.
+fn prized(weights: &[Vec<f64>], prizes: u32, f: impl Fn(usize, u32) -> f64) -> f64 {
+    let top = prizes as usize;
+    let mut sum = vec![0.0; top + 1];
+    sum[0] = 1.0;
+    for (c, w) in weights.iter().enumerate() {
+        let mut next = vec![0.0; top + 1];
+        for (k, &wk) in w.iter().enumerate().take(top + 1).filter(|(_, w)| **w > 0.0) {
+            let term = wk * f(c, k as u32);
+            if term == 0.0 {
+                continue;
+            }
+            for j in 0..=top - k {
+                next[j + k] += sum[j] * term;
+            }
+        }
+        sum = next;
+    }
+    sum[top]
 }
 
 /// `k` cards of a class: its first prints.

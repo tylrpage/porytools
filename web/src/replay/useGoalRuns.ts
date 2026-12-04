@@ -12,8 +12,6 @@ export type RunStatus =
   | { kind: 'done'; answer: GoalAnswer }
   /** The search passed its position cap. */
   | { kind: 'tooBig' }
-  /** Before the player's first deck search: the line rules don't answer there yet. */
-  | { kind: 'beforeFirstSearch' }
   | { kind: 'cancelled' }
   | { kind: 'failed'; message: string }
 
@@ -56,7 +54,6 @@ export function useGoalRuns(runner: AnalysisRunner) {
           onStart: () => set({ kind: 'running', since: Date.now() }),
           onDone: (answer) => done({ kind: 'done', answer }),
           onTooBig: () => done({ kind: 'tooBig' }),
-          onBeforeFirstSearch: () => done({ kind: 'beforeFirstSearch' }),
           onError: (message) => done({ kind: 'failed', message }),
         }),
       )

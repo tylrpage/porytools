@@ -24,7 +24,7 @@ use super::{
 use crate::cards::{self, CardEffect};
 use crate::engine::Trigger;
 use crate::game::knowledge::after_deck_search;
-use crate::game::queries::{has_seen_deck, supporter_played_this_turn};
+use crate::game::queries::supporter_played_this_turn;
 
 /// The question's answer by the line rules, giving up past `max_positions`.
 pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> {
@@ -38,10 +38,7 @@ pub(super) fn attempt_traced<'a>(
     max_positions: u64,
 ) -> Result<(Attempt, Option<Session<'a>>), SolveError> {
     let attempt = |a: Attempt| Ok((a, None));
-    // The setup is always before the first deck search.
-    if q.horizon.your_turn().is_some() {
-        return attempt(Attempt::BeforeFirstSearch);
-    }
+    // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
     if q.horizon != Horizon::ThisTurn || !reads_only_the_hand(q.goal) {
         return Err(SolveError::NotCovered);
     }
@@ -63,11 +60,6 @@ pub(super) fn attempt_traced<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
-    // Before the first deck search the prizes are unknown, and so is what the deck holds.
-    // From it, prizes the record doesn't name count as in the deck (`known_deck`).
-    if !has_seen_deck(s.state(), search.player, s.state().turn) {
-        return attempt(Attempt::BeforeFirstSearch);
-    }
     let rules = Rules {
         search: &search,
         max_positions,
@@ -293,7 +285,11 @@ impl Rules<'_, '_> {
         }
         let supporters = self.shuffle_and_draw(s);
         let searches = self.line(s, parts, Mode::Searches, &[])?;
-        if searches.odds() == 1.0 {
+        // The searches' line taken when no line can do better: it reaches the goal for sure,
+        // or as often as the ceiling (`ceiling.rs`), above every line, says it can be met at
+        // all (before the first deck search: Fighting Gong when not every Riolu is prized).
+        let ceiling = || self.search.ceiling_of(s, false).unwrap_or(1.0);
+        if searches.odds() == 1.0 || (searches.odds() > 0.0 && searches.odds() >= ceiling() - 1e-9) {
             return Ok(Decision::Line(searches));
         }
         if supporters.is_empty() {
@@ -314,6 +310,56 @@ impl Rules<'_, '_> {
             let options = first.into_iter().chain(abilities).map(Step::Command);
             return self.best_option(s, parts, kept, "", options);
         }
+        let shuffle = self.before_the_shuffle(s, parts, kept, supporters)?;
+        // Before the first deck search the searches' line can reach only sometimes (all the
+        // goal's copies may be prized): then it is one more option.
+        if searches.odds() == 0.0 {
+            return Ok(shuffle);
+        }
+        let shuffle = match shuffle {
+            Decision::Play(command) => self.after(s, parts, kept, "", Step::Command(command))?,
+            Decision::End => LineStep::End { reached: false },
+            Decision::Line(line) => line,
+        };
+        let (play, print) = self.first_play(s, &searches);
+        let mut lines = vec![(play, print, searches)];
+        match shuffle {
+            LineStep::Options { options, .. } => {
+                lines.extend(options.into_iter().map(|o| (o.play, o.print, *o.line)));
+            }
+            LineStep::End { .. } => {}
+            line => {
+                let (play, print) = self.first_play(s, &line);
+                lines.push((play, print, line));
+            }
+        }
+        Ok(Decision::Line(if lines.len() == 1 {
+            lines.remove(0).2
+        } else {
+            options_step(lines)
+        }))
+    }
+
+    /// What a line plays first, for its picker (`option_of`).
+    fn first_play(&self, s: &Session, line: &LineStep) -> (OptionPlay, Print) {
+        match line {
+            LineStep::Command { command, .. } => self.option_of(s, &Step::Command(command.clone())),
+            LineStep::Choice { picks, .. } => self.option_of(s, &Step::Choice(picks.clone())),
+            LineStep::Options { options, .. } => (options[0].play, options[0].print.clone()),
+            _ => (OptionPlay::Play, Print::new()),
+        }
+    }
+
+    /// Rules 3 and 4 at a decision with a shuffle-and-draw Supporter to play: every harmless
+    /// play first, then each search in the hand played first or kept, the better kept, then
+    /// each Supporter (rule 7).
+    fn before_the_shuffle(
+        &self,
+        s: &Session,
+        parts: &[Part],
+        kept: &[Id],
+        supporters: Vec<Command>,
+    ) -> Result<Decision, SolveError> {
         if let Some(command) = self.harmless_play(s) {
             return Ok(Decision::Play(command));
         }
@@ -455,19 +501,30 @@ impl Rules<'_, '_> {
         parts: &[Part],
         playing: &str,
     ) -> Result<LineStep, SolveError> {
-        let Some(draw) = self.search.sure_out_draw(s, chance) else {
-            return Ok(LineStep::End { reached: false });
-        };
         // The earlier draws' groups are exact only if this draw counts the cards each of them
         // counted as harmless all together: all harmless here, or all in one tracked class
-        // (`docs/solver.md`, "Why a draw group's value is exact for the line").
-        let split = self.harmless.borrow().iter().find_map(|earlier| {
-            let mut buckets = earlier
-                .iter()
-                .filter_map(|print| draw.bucket(print).ok().map(|b| (print, b)));
-            let (_, first) = buckets.next()?;
-            buckets.find(|(_, b)| *b != first).map(|(print, _)| print.clone())
-        });
+        // (`docs/solver.md`, "Why a draw group's value is exact for the line"). Classes (alike
+        // or inert cards) only merge prints: when they would split them (an earlier draw before
+        // the first deck search, with classes off), this one is built without.
+        let split_by = |draw: &super::sure_outs::Draw| {
+            self.harmless.borrow().iter().find_map(|earlier| {
+                let mut buckets = earlier
+                    .iter()
+                    .filter_map(|print| draw.bucket(print).ok().map(|b| (print, b)));
+                let (_, first) = buckets.next()?;
+                buckets.find(|(_, b)| *b != first).map(|(print, _)| print.clone())
+            })
+        };
+        let Some(mut draw) = self.search.draw_groups(s, chance, true, true) else {
+            return Ok(LineStep::End { reached: false });
+        };
+        let mut split = split_by(&draw);
+        if split.is_some()
+            && let Some(plain) = self.search.draw_groups(s, chance, true, false)
+        {
+            split = split_by(&plain);
+            draw = plain;
+        }
         if let Some(card) = split {
             return Err(SolveError::NotExact {
                 card: self
@@ -499,7 +556,19 @@ impl Rules<'_, '_> {
             odds: 0.0,
         };
         let mut odds = 0.0;
+        // A `Prizes` chance comes in the middle of a search's effect: each group answers its
+        // choices for the play as it was, whatever the groups before it set.
+        let playing_as = (
+            self.target.borrow().clone(),
+            self.before_shuffle.get(),
+            self.paying_for_a_draw.get(),
+            self.thinning.get(),
+        );
         for group in draw.groups() {
+            *self.target.borrow_mut() = playing_as.0.clone();
+            self.before_shuffle.set(playing_as.1);
+            self.paying_for_a_draw.set(playing_as.2);
+            self.thinning.set(playing_as.3);
             let example = draw.example(&group);
             let name = draw.name(&group);
             let mut named = draw.named(&group, &example);
@@ -511,6 +580,14 @@ impl Rules<'_, '_> {
                 reason: format!("{reason:?}"),
             })?;
             let nodes = next.record().nodes[written..].to_vec();
+            // No line reaches the goal where the ceiling (`ceiling.rs`) is 0: the group is
+            // worth 0 (every Riolu prized). Mid-effect only its part that reads where the
+            // goal's cards are, which is looser, so still above every line.
+            if self.search.ceiling_of(&next, true) == Some(0.0) {
+                no_way.count += 1;
+                no_way.chance += group.chance;
+                continue;
+            }
             self.draws_deep.set(self.draws_deep.get() + 1);
             let line = self.line(&next, parts, Mode::Any, &[]);
             self.draws_deep.set(self.draws_deep.get() - 1);
@@ -545,7 +622,11 @@ impl Rules<'_, '_> {
         let outcomes = self.shown_as_one(outcomes, parts);
         Ok(LineStep::Chance {
             odds,
-            kind: ChanceStep::Draw,
+            kind: if draw.prizes {
+                ChanceStep::Prizes
+            } else {
+                ChanceStep::Draw
+            },
             outcomes,
             others: None,
             no_way: (no_way.count > 0).then_some(no_way),

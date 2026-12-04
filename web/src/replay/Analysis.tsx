@@ -449,9 +449,6 @@ function GoalCard({
       <HorizonLine when={when} />
       {!available && <p className="goal-status muted">Not available yet</p>}
       {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
-      {status.kind === 'beforeFirstSearch' && (
-        <p className="goal-status muted">Not available yet: before your first deck search</p>
-      )}
       {status.kind === 'tooBig' && (
         <p className="goal-status">
           <span className="muted">Too big for now</span>

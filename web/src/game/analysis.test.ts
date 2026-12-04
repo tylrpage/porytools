@@ -15,7 +15,6 @@ import {
 } from './analysis.ts'
 import { cardDataFor, loadSolver } from './solver.ts'
 import type { GoalAnswer } from './types/GoalAnswer'
-import * as wasm from './wasm/porytools_solver.js'
 import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
@@ -77,14 +76,12 @@ function events() {
     started: false,
     answer: undefined as GoalAnswer | undefined,
     tooBig: false,
-    beforeFirstSearch: false,
     error: '',
   }
   const events: RunEvents = {
     onStart: () => (seen.started = true),
     onDone: (a) => (seen.answer = a),
     onTooBig: () => (seen.tooBig = true),
-    onBeforeFirstSearch: () => (seen.beforeFirstSearch = true),
     onError: (e) => (seen.error = e),
   }
   return { seen, events }
@@ -103,25 +100,6 @@ function job(atLeast: number): OddsJob {
     goal: JSON.stringify({ part: 'inHand', cards: { names: ['Makuhita'] }, atLeast }),
     horizon: 'thisTurn',
     cards: JSON.stringify(cardDataFor(db, AFTER.players[0].decklist, '')),
-  }
-}
-
-// A small deck from node 0, by your turn 1 going second: before the first deck search.
-const DECK: [string, number][] = [
-  ['MEG-72', 3], // Makuhita
-  ['MEG-73', 2], // Hariyama
-  ['MEE-14', 15], // Fighting Energy
-]
-
-function setupJob(): OddsJob {
-  const cards = JSON.stringify(cardDataFor(db, DECK, ''))
-  return {
-    record: wasm.new_game(cards, JSON.stringify(DECK)),
-    node: undefined,
-    goal: JSON.stringify({ part: 'inHand', cards: { names: ['Hariyama'] }, atLeast: 1 }),
-    horizon: 'yourTurn1',
-    cards,
-    going: 'second',
   }
 }
 
@@ -176,14 +154,5 @@ describe('the analysis runner', () => {
     expect(cancelled.seen.answer).toBeUndefined()
     expect(next.seen.answer?.kind).toBe('odds')
     expect(spawned).toHaveLength(2)
-  })
-
-  it('reports a node before the first deck search, with no answer', () => {
-    const { runner: r, drain } = runner()
-    const run = events()
-    r.run(setupJob(), run.events)
-    drain()
-    expect(run.seen.beforeFirstSearch).toBe(true)
-    expect(run.seen.answer).toBeUndefined()
   })
 })

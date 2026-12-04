@@ -222,7 +222,7 @@ is checked for the part the search is played for; a search whose discards don't 
 cards isn't played.
 A card with an unclassified effect is never played. Every step goes through
 `rules::play_step`: a refusal is `SolveError::Refused` with the card and the step. Before the
-first deck search (and from the setup) the answer is `Attempt::BeforeFirstSearch`. Tests:
+first deck search the answer was `Attempt::BeforeFirstSearch` until M6a 09 (below). Tests:
 `solver/src/solver/tests/line_rules.rs` (equal to the reference search on no-draw boards;
 never above any kept small board's odds).
 
@@ -349,6 +349,57 @@ hand's, played by the rules. That holds for every hand of the group:
 Options compared before the draw (played or kept, which Supporter) only choose a line, so
 they need no argument: each option's value is exact by its own groups.
 
+Built (M6a 09, `sure_outs.rs`, `rules.rs`): **unknown prizes**. Every node of the turn
+answers, before the player's first deck search too; the setup horizons (By your turn 1 / 2)
+are not covered yet (owner, 2026-12-04: the page marks them "Not available yet" and runs
+nothing), so `Attempt::BeforeFirstSearch` is gone. Before the first search the player's
+**pool** is the deck and the unknown prizes together (the cards not seen, and those known to
+be in the deck); a draw comes from the deck, and the first search opens the `Prizes` chance:
+which P of the pool are prized. Both split into groups the same way (`Search::draw_groups`):
+- *The key*: every tracked class's exact count, drawn or prized. No group is covered before
+  the first search (a search after the draw opens the `Prizes` chance, so it isn't sure). A
+  print listed in the prize weights (seen going back into the deck, `docs/engine.md`, "Exact
+  after seen cards go back in") is tracked, a class of its own (classes are off before the
+  first search anyway), so the harmless cards are all prints with even weights.
+- *The chance*, as the engine weighs it (`Weighed`): a split of the prizes weighs the product
+  of its classes' weights: a listed print's from the knowledge walk, any other class's k of n
+  prized C(n, k), the harmless cards' together C(their count, k) (Vandermonde: their prints'
+  binomials convolve to it). A draw's group chance sums over the splits, each with the ways
+  to draw its counts from the deck the split leaves, over C(D, n); a `Prizes` group's is its
+  split's weight. Both are a coefficient of x^P in a product of polynomials, one per class.
+  With even weights this is the multivariate hypergeometric over the pool: the deck is the
+  pool less a random set of P prizes, so a draw from it is a draw from the pool.
+- *The name* of a `Prizes` group: each goal part's copies it leaves in the deck, up to what
+  the part is short ("Riolu"); the page reads "If your deck still has Riolu".
+- *Why its value is exact.* The argument above, with the view reading the pool for the deck
+  and the prize weights too. Two hands of a draw group differ only by which harmless cards
+  they drew, all of even weight: the listed prints' weights after the draw are the same (a
+  draw reweighs them by the listed prints drawn, the same counts), and the harmless cards left
+  weigh C(their count, k) whichever they are. So every later chance, a draw or the `Prizes`
+  chance, has the same groups with the same chances, and the induction holds. The members of a
+  `Prizes` group differ only by which harmless cards are prized: after it the deck is known,
+  with the same count of every tracked class and of harmless cards, the same view. A later
+  draw after the first search may merge an earlier draw's harmless cards with a tracked card
+  (inert classes): it is then built without classes, which only splits groups, and a split
+  that remains is `SolveError::NotExact`, never a value. The `Prizes` chance comes in the
+  middle of the search's effect: each group answers the search's choices for the play as it
+  was (the part it was played for, before the shuffle or not), whatever the groups before it
+  set.
+- *Proposals* (no proof needed): with a shuffle-and-draw Supporter to play, the searches'
+  line is one more option when it reaches only sometimes (every copy of the goal card may be
+  prized), and taken outright when its odds reach the ceiling (`ceiling.rs`, above every
+  line). A group whose ceiling is 0 (its prize-only part, as mid-effect it must be) is worth 0
+  and not played out.
+
+Node 26 of the Lucario sample, "Riolu in hand" (the reference never finished it): Fighting
+Gong, 1 − C(U − 3, 3) / C(U, 6) = 99.91% with U = 52 unseen, the ceiling and so best play;
+4,809 positions, 0.08 s native. Tests: `solver/src/solver/tests/unknown_prizes.rs` (closed
+forms, the reference search with even and with uneven weights, the `Prizes` step's name),
+`solver_line_rules.rs` (node 26), and every kept small board, never above. Missed line:
+"Lunar Cycle after Fighting Gong", "Hariyama" (66.1% vs 75.4%): Fighting Gong first takes a
+second Basic Fighting Energy out of the deck, then Lunar Cycle discards the one in hand; rule
+5's thin skips a search whose filter passes a needed card, even one the hand already holds.
+
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.
 The order between plays a rule proposes is fixed by the rules, not tried both ways, except
@@ -377,10 +428,10 @@ or kept (rule 3); play Premium Power Pro and bench Lunatone (harmless plays); Li
   matching: play those sure outs, take those goal cards, discard spare cards) and played on
   one example hand by the engine, step by step. A step the engine refuses is an **error**,
   reported with the card and the step, never a value.
-- **Unknown prizes** (its own ticket, after the known-prizes case): before the first deck
-  search, a draw and the `Prizes` chance group the same way, by each out kind's copies left in
-  the deck, prized or not, with the engine's split weights (`docs/engine.md`, "Exact after
-  seen cards go back in"). The capped `Prizes` groups of M6 23 (`groups.rs`) are the start.
+- **Unknown prizes** (M6a 09, "Built (M6a 09)" above): before the first deck search, a draw
+  and the `Prizes` chance group the same way, by every tracked class's exact count drawn or
+  prized, with the engine's split weights (`docs/engine.md`, "Exact after seen cards go back
+  in").
 - Built for the expectimax and reused (M6 34, `solver/src/solver/sure_outs.rs`): groups from
   count vectors, the closed-form chances, Ultra Ball's cost by count. Recoveries (Night
   Stretcher with a goal card in the discard pile) count as sure outs later.

@@ -176,18 +176,6 @@ fn a_step_the_engine_refuses_is_an_error_naming_the_card_and_the_step() {
     assert!(err.to_string().contains("Ultra Ball"), "{err}");
 }
 
-#[test]
-fn before_the_first_deck_search_there_is_no_answer_yet() {
-    // The prizes are still unknown (owner, 2026-12-03: ticket 09 answers these).
-    let deck = contents(&[(RIOLU, 4), (FIGHTING_GONG, 4), (PSYCHIC, 52)]);
-    let hand = [RIOLU, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
-    let s = your_turn_1_going_second(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
-    let record = s.record().clone();
-    let goal = in_hand(FIGHTING_GONG, 2);
-    let attempt = rules_attempt(&question(&record, &goal), u64::MAX).unwrap();
-    assert_eq!(attempt, Attempt::BeforeFirstSearch);
-}
-
 /// Going second, after a Poké Pad that found nothing (the prizes known): Riolu Active, `hand`
 /// (5 cards) and a deck with no card that draws, so the reference's best line has no draw.
 fn no_draw_board(hand: [&str; 5]) -> Session<'static> {
@@ -264,8 +252,7 @@ fn with_no_draw_the_line_rules_match_the_reference_search() {
 #[test]
 fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is_a_listed_missed_line() {
     // Soundness: a line's odds are never above best play (`docs/solver.md`, "Missed lines").
-    // Below is a missed line, listed in `missed-lines.json` for the owner's review. Boards
-    // before the first deck search wait for ticket 09.
+    // Below is a missed line, listed in `missed-lines.json` for the owner's review.
     use crate::solver::missed_lines::{self, MissedLine, Source};
     let mut found = Vec::new();
     for kept in super::small_boards::kept_list() {
@@ -275,7 +262,6 @@ fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is
         let goal = all_in_hand(&names);
         let record = s.record().clone();
         let odds = match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
-            Attempt::BeforeFirstSearch => continue,
             Attempt::Answer {
                 answer: GoalAnswer::Odds { odds, .. },
                 ..
@@ -320,7 +306,7 @@ fn past_the_position_cap_it_is_too_big() {
 
 /// A committed fixture for the web's tests: checked against `json`, or written when
 /// `PORYTOOLS_REWRITE` is set.
-fn fixture(name: &str, json: String) {
+pub(super) fn fixture(name: &str, json: String) {
     let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
     if std::env::var_os("PORYTOOLS_REWRITE").is_some() {
         std::fs::write(&path, json + "\n").unwrap();

@@ -283,10 +283,11 @@ a single point and the scrub buttons are disabled.
   number misleads. Moving to another node doesn't cancel it.
 - Past the position cap, the card says **"Too big for now"**: no number, no estimate.
 - A goal of a kind this version can't answer (a saved Next turn, In play, Can attack or
-  Energy attached goal) says **"Not available yet"** and runs nothing.
-- At a node before the player's first deck search (prizes unknown; every setup goal), the run
-  answers **"Not available yet: before your first deck search"**: no number, no Know a better
-  line? (until M6a 09).
+  Energy attached goal, and every setup goal: By your turn 1 / 2, owner 2026-12-04, until the
+  line rules cover the opening hand and the opponent's turn) says **"Not available yet"** and
+  runs nothing. The builder still offers the setup horizons.
+- A node before the player's first deck search answers like any other (M6a 09): the first
+  search's prizes are a chance step.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
 
 ### A result
@@ -331,14 +332,18 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   Judge · 52%", "Use Lunar Cycle · 70%").
 - A **chance step** comes after the row of the play that causes it (Lillie's Determination,
   its sentence naming what the group drew; with "No way to the goal" picked, a plain "Play
-  Lillie's Determination" row). It is a picker titled "If you draw" (or "If your prizes are",
-  "If the coin flip is"; dashed and muted, for looking, not choosing): each draw
+  Lillie's Determination" row). It is a picker titled "If you draw" (or "If your deck still
+  has", "If the coin flip is"; dashed and muted, for looking, not choosing): each draw
   group by its outs with its chance and its odds after ("Riolu, a search for Solrock · 15% →
   100%", "Riolu or Solrock, Basic Fighting Energy · 3% → 70%", "Basic Fighting Energy, 1 thinning
   card · 35% → 13%", "No outs · 1% → 28%"),
   likeliest first, then "No way to the goal · 2%", which ends the line. Groups with the same
   outs, thinning cards and odds are one entry (`docs/solver.md`, "Built (M6a 07)"). Under it, "For example: …", the hand the line deals for that group, the
   cards the group's name counts in a muted orange ("2 Fighting Gong").
+- The first deck search's **prizes** (before it they are unknown, M6a 09) are a chance step
+  titled "If your deck still has": each group by the goal cards it leaves in the deck, up to
+  what the goal is short ("Riolu · 99% → 100%"), then "No way to the goal" (every Riolu
+  prized). No "For example": its example's cards would be the prizes.
 - A **play choice is one group** with the plays made only because it is picked (play Ultra
   Ball: the picker, Ultra Ball's row and benching Makuhita): a rule down its left, then a gap
   before the plays every option makes (Lillie's Determination).

@@ -42,7 +42,6 @@ fn on_the_kept_real_nodes_the_line_rules_are_never_above_and_each_one_below_is_a
                 expand: Expand::SHOWN,
             };
             let odds = match rules_attempt(&question, POSITION_CAP) {
-                Ok(Attempt::BeforeFirstSearch) => continue,
                 Ok(Attempt::Answer {
                     answer: GoalAnswer::Odds { odds, .. },
                     ..

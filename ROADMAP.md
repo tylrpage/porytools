@@ -1087,8 +1087,29 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   owner's state and notes. Added at the owner's ask (2026-12-04), to spend less time
   checking each change: the wide run split by game with stale games found by card-file
   fingerprints (above), and the review sheet for draft cards (`npm run review-sheet`)
-- ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
-  · blocked by 05
+- ☑ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
+  · built (2026-12-04): every node of the turn answers before the first deck search too
+  (`docs/solver.md`, "Built (M6a 09)", with its exactness argument). A draw from the unknown
+  deck and the first search's `Prizes` chance split into groups by every tracked class's exact
+  count, with the engine's prize weights once seen cards went back in (a print seen going in
+  is tracked; a group's chance a coefficient of a product of polynomials); a `Prizes` group is
+  named by the goal cards it leaves in the deck, and the page reads "If your deck still has
+  Riolu · 99% → 100%", no "For example". Found on the way: each `Prizes` group now answers the
+  search's choices for the play as it was (the tiny deck took Riolu where Ultra Ball was
+  played for Mega Lucario ex); the searches' line is an option beside the Supporters when it
+  reaches only sometimes, and taken when it reaches the ceiling; a group whose ceiling is 0
+  isn't played out; a later draw whose classes would split an earlier draw's harmless cards
+  is built without classes. Owner call (2026-12-04): setup goals (By your turn 1 / 2) read
+  "Not available yet" and run nothing until the line rules cover the setup, so
+  `Attempt::BeforeFirstSearch` and "Not available yet: before your first deck search" are
+  gone. Node 26, "Riolu in hand": 99.91%, the closed form 1 − C(49, 3) / C(52, 6) (the
+  ceiling), 4,809 positions, 0.08 s native. Tests: `unknown_prizes.rs` (closed forms; the
+  reference search on boards with a draw before the first search, even and uneven weights),
+  node 26 in `solver_line_rules.rs`, the kept small boards before the first search (now
+  checked: never above), the page through WASM (`Replay.before-first-search-wasm.test.tsx`).
+  Missed line listed: "Lunar Cycle after Fighting Gong", "Hariyama" (66.1% vs 75.4%), a thin
+  before Lunar Cycle with Fighting Gong taking a second Basic Fighting Energy (rule 5's thin
+  skips a search that finds a needed card)
 - ☐ [11 A drawing effect before the Supporter's shuffle](docs/tickets/m6a/11-draw-before-the-shuffle.md)
   · blocked by none (05 done). The missed line of 05 (owner, 2026-12-04): the option, thin
   right before the Supporter, groups that count playable cards by their limits, the cache

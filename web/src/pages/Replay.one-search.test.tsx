@@ -6,13 +6,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import {
-  answer,
-  beforeFirstSearch,
-  FakeWorker,
-  running,
-  tooBig,
-} from '../game/fakeAnalysisWorker.ts'
+import { answer, FakeWorker, running, tooBig } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
@@ -111,12 +105,15 @@ describe('a goal this version can not answer', () => {
     horizon: 'thisTurn',
   }
   const nextTurn: StudyGoal = { ...inHand, id: 2, horizon: 'nextTurn' }
+  // From the setup (owner, 2026-12-04): the line rules don't cover the opening hand and the
+  // opponent's turn yet.
+  const setup: StudyGoal = { ...inHand, id: 3, horizon: 'yourTurn1' }
 
   it('opens marked "Not available yet" and runs nothing', async () => {
-    seed([inPlay, nextTurn])
+    seed([inPlay, nextTurn, setup])
     const sheet = await open()
     const cards = within(sheet).getAllByRole('article')
-    expect(cards).toHaveLength(2)
+    expect(cards).toHaveLength(3)
     for (const card of cards) expect(card).toHaveTextContent('Not available yet')
     expect(running()).toHaveLength(0)
     expect(sheet).not.toHaveTextContent('Waiting')
@@ -132,15 +129,6 @@ describe('a goal this version can not answer', () => {
 })
 
 describe("the line rules' answer", () => {
-  it('reads "Not available yet: before your first deck search" there, with no feedback button', async () => {
-    seed([inHand])
-    const sheet = await open()
-    beforeFirstSearch()
-    expect(sheet).toHaveTextContent('Not available yet: before your first deck search')
-    expect(sheet.querySelector('.goal-odds')).toBeNull()
-    expect(within(sheet).queryByRole('button', { name: 'Report issue' })).toBeNull()
-  })
-
   it('shows the number with "Best line porytools found", the outs and Not considered', async () => {
     seed([inHand])
     const sheet = await open()

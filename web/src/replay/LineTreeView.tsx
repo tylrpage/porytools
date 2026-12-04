@@ -244,8 +244,10 @@ export default function LineTreeView({
           label: ifCaption(chance.kind),
           entries,
           value,
+          // A Prizes group's example cards are prizes, not what its name counts (what it
+          // leaves in the deck): none shown.
           example:
-            branch?.group && branch.outcome.kind === 'cards'
+            branch?.group && branch.outcome.kind === 'cards' && chance.kind !== 'prizes'
               ? exampleParts(db, branch.outcome.value, branch.named ?? [])
               : undefined,
         })

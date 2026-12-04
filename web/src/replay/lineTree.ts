@@ -125,7 +125,8 @@ export function ifWords(
 ): string {
   const p = wholePercent(chance)
   if (kind === 'draw') return `If you draw ${lowerFirst(what)} (${p})`
-  if (kind === 'prizes') return `If your prizes are ${what} (${p})`
+  // A Prizes group is named by the goal cards it leaves in the deck (M6a 09).
+  if (kind === 'prizes') return `If your deck still has ${what} (${p})`
   if (kind === 'opponentsChoice') return `If your opponent chooses ${what} (${p})`
   return `If it's ${what.toLowerCase()} (${p})`
 }
@@ -208,10 +209,10 @@ export function picksOdds(step: LineStep, picks: ReadonlyMap<string, number>, ke
   }
 }
 
-/** The words over a chance step's picker: "If you draw", "If your prizes are". */
+/** The words over a chance step's picker: "If you draw", "If your deck still has". */
 export function ifCaption(kind: ChanceStep): string {
   if (kind === 'draw') return 'If you draw'
-  if (kind === 'prizes') return 'If your prizes are'
+  if (kind === 'prizes') return 'If your deck still has'
   if (kind === 'opponentsChoice') return 'If your opponent chooses (each as likely)'
   return 'If the coin flip is'
 }

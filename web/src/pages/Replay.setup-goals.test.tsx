@@ -1,14 +1,15 @@
 // Setup goals in the goal builder and on a result (docs/replay-viewer.md, "The goal builder"
 // and "A result"): at node 0 of a new game, By your turn 1 / 2 and Going first / second per
 // goal; at an import's setup node, the horizon only, going first or second as the record says.
-// The solver's runs are stubbed like Replay.goals.test.tsx.
+// The line rules don't cover the setup yet (owner, 2026-12-04): a setup goal is saved and shown
+// "Not available yet", with no run. The solver's runs are stubbed like Replay.goals.test.tsx.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
-import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
+import { FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver, type GameRecord, type Solver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import type { StudyGoal } from '../replay/study.ts'
@@ -81,7 +82,7 @@ const options = (select: HTMLSelectElement) =>
     .map((o) => o.textContent)
 
 describe('at node 0 of a new game', () => {
-  it('offers By your turn 1 or 2 and going first or second, and runs and saves them', async () => {
+  it('offers By your turn 1 or 2 and going first or second, and saves them, not available yet', async () => {
     seed(newGame())
     await renderAt(0)
     const sheet = openAnalysis()
@@ -96,8 +97,8 @@ describe('at node 0 of a new game', () => {
     fireEvent.change(going, { target: { value: 'second' } })
     expect(sheet).toHaveTextContent(PASSIVE)
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(running()).toHaveLength(1)
-    expect(running()[0].job).toMatchObject({ horizon: 'yourTurn2', going: 'second' })
+    expect(running()).toHaveLength(0)
+    expect(cards(sheet)[0]).toHaveTextContent('Not available yet')
     expect(saved().goals).toMatchObject([{ node: null, horizon: 'yourTurn2', going: 'second' }])
   })
 
@@ -111,13 +112,9 @@ describe('at node 0 of a new game', () => {
     })
     seed(newGame(), [goal(0, 'first'), goal(1, 'second')])
     await renderAt(0)
-    expect(running()[0].job).toMatchObject({ horizon: 'yourTurn2', going: 'first' })
-    answer({ kind: 'odds', odds: 0.25 })
-    answer({ kind: 'odds', odds: 0.5 })
     const [first, second] = cards(openAnalysis())
     expect(first).toHaveTextContent('By your turn 2, going first')
     expect(second).toHaveTextContent('By your turn 2, going second')
-    expect(second).toHaveTextContent('50%')
   })
 })
 
@@ -130,10 +127,9 @@ describe("at an import's setup node", () => {
     expect(options(combo(sheet, 'By when')!)).toEqual(['By your turn 1', 'By your turn 2'])
     expect(combo(sheet, 'Going')).toBeNull()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(running()[0].job.horizon).toBe('yourTurn1')
-    expect(running()[0].job.going).toBeUndefined()
-    answer({ kind: 'odds', odds: 0.5 })
+    expect(running()).toHaveLength(0)
     expect(cards(sheet)[0]).toHaveTextContent('By your turn 1, going first')
+    expect(saved().goals[0].horizon).toBe('yourTurn1')
     expect(saved().goals[0]).not.toHaveProperty('going')
   })
 })
