@@ -28,3 +28,7 @@ odds, owner 2026-12-03) are pickers.
 - [ ] Picking another group or option rewrites the rows below at once (no rerun).
 - [ ] Opening a line on the board deals one hand per group, as a temporary branch.
 - [ ] No nesting; fits a phone.
+- [ ] Every step of a line is shown, even one with nothing to choose (Lunar Cycle's discard
+      with one Basic Fighting Energy in hand), and an option nested under another names its
+      parent ("Judge: Ultra Ball played before the shuffle"). From 06's review: node 44's
+      printed table shows neither.

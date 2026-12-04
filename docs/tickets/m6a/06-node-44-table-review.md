@@ -10,5 +10,5 @@ missed line (ticket 08's list), a fix to a rule, or a ruling written into the sp
 
 **Acceptance criteria:**
 
-- [ ] The owner has gone through the table.
-- [ ] Every disagreement is written down: a fix, a known missed line, or accepted.
+- [x] The owner has gone through the table.
+- [x] Every disagreement is written down: a fix, a known missed line, or accepted.

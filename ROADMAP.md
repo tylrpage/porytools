@@ -1034,8 +1034,14 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
     same odds, 29,486 positions. Skipped for now (owner): a test of `SolveError::NotExact`'s
     error path (no real or test-only card reaches it; testing it needs the check pulled out
     as a function, a new seam)
-- ☐ **[owner + me]** [06 Node 44's table reviewed](docs/tickets/m6a/06-node-44-table-review.md)
-  · blocked by 05
+- ☑ **[owner + me]** [06 Node 44's table reviewed](docs/tickets/m6a/06-node-44-table-review.md)
+  · reviewed (2026-12-04): no disagreements. 88.55%; the line, the options (Lillie's over
+  Judge, Ultra Ball played before the shuffle 88.55% over kept 87.16%) and the groups
+  (covered 73.78%; one useful card and an Energy, Lunar Cycle, 70.41%; none, 28.14%; no way
+  2.41%) accepted. Two printout notes went to 07 (a step with nothing to choose, a nested
+  option's parent). Owner: "Riolu and Solrock in play" is the more realistic question;
+  Basics in play is the next goal kind to bring to the line rules (searches before the
+  shuffle become progress, Bench room a limit), a ticket after a grill
 - ☐ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)
   · blocked by none (04 done)
 - ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
