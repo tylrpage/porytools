@@ -21,7 +21,6 @@ import {
   lineThrough,
   passiveOpponent,
   playerName,
-  turnPlayer,
   type Focus,
 } from '../game/replay.ts'
 import { parseDecklist } from '../deck/parse.ts'
@@ -40,6 +39,7 @@ import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
+import { analysisEntries, analysisFrom, goalRunSpec } from '../replay/goalJob.ts'
 import Analysis, {
   type AnalysisPlace,
   type GoalView,
@@ -94,9 +94,7 @@ import Timeline from '../replay/Timeline.tsx'
 import { useLatest, useWide } from '../replay/hooks.ts'
 import { useImport, type Imported } from '../replay/useImport.ts'
 import {
-  goalOf,
   goalWords,
-  playerEntries,
   resolveStored,
   storedRows,
   storedWords,
@@ -1152,54 +1150,26 @@ function Viewer({
   // Analysis at the node shown (docs/replay-viewer.md, The Analysis tab): always the turn
   // player's knowledge; at "Ended your turn", from just before the turn ended.
   const nodeShown: NoteAt = mAt > 0 ? mLine[mAt - 1] : null
-  const endedTurn = nodeShown !== null && shown.nodes[nodeShown].action.type === 'endTurn'
-  const from = endedTurn ? mAt - 1 : mAt
-  const fromState = mStates[from] as State | undefined
-  const mover =
-    fromState?.phase === 'play' && fromState.firstPlayer !== null
-      ? turnPlayer(fromState.turn, fromState.firstPlayer)
-      : null
-  const yourTurn = mover !== null && (record.viewpoint === 'all' || record.viewpoint === mover)
   // At node 0 of a new game or an import's setup nodes: setup goals, for the record's player
   // (Player 1 on an all-seeing record), going first or second as the record says, if it does.
-  const inSetup = fromState?.phase === 'setup'
-  const you = record.viewpoint === 'all' ? 0 : record.viewpoint
-  const analyst = yourTurn ? mover : inSetup ? you : null
-  const firstPlayer = states.at(-1)?.firstPlayer ?? null
-  const setup: SetupPlace | null = inSetup
-    ? { going: firstPlayer === null ? null : firstPlayer === you ? 'first' : 'second' }
-    : null
+  const analysisAt = analysisFrom(
+    record,
+    mLine,
+    mStates,
+    nodeShown,
+    states.at(-1)?.firstPlayer ?? null,
+  )
+  const { state: fromState, analyst } = analysisAt
+  const setup: SetupPlace | null = analysisAt.setup
   const entries = useMemo(
-    () => (fromState && analyst !== null ? playerEntries(db, record, fromState, analyst) : []),
+    () => analysisEntries(db, record, fromState, analyst),
     [db, record, fromState, analyst],
   )
   // Goals live in the Study on the main line (the start and the record's own nodes).
   const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
-  const specOf = (goal: StudyGoal): RunSpec | null => {
-    if (analyst === null || !isAvailable(goal)) return null
-    const node = from > 0 ? mLine[from - 1] : undefined
-    let unnamedPrizes = 0
-    try {
-      const known = solver.knowledge(record, node, analyst as 0 | 1)
-      unnamedPrizes = known.players[analyst].ownDeck?.unnamedPrizes ?? 0
-    } catch {
-      // No line about unnamed prizes.
-    }
-    const parts = resolveStored(entries, goal.rows, goal.groups)
-    return {
-      job: {
-        record: JSON.stringify(record),
-        node,
-        goal: JSON.stringify(goalOf(db, parts)),
-        horizon: goal.horizon,
-        cards: runCards,
-        ...(goal.going ? { going: goal.going } : {}),
-      },
-      cards: entries.map((e) => e.card),
-      unnamedPrizes,
-    }
-  }
+  const specOf = (goal: StudyGoal): RunSpec | null =>
+    goalRunSpec(db, solver, record, analysisAt, entries, goal, runCards)
   const allGoals = goalBook.goals
   const goalsHere = onMainLine ? allGoals.filter((g) => g.node === nodeShown) : []
   const canRun = analyst !== null && entries.length > 0

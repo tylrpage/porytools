@@ -428,6 +428,11 @@ versioned JSON the player sends the owner; a database can store it as-is later:
 A run that fails ("Couldn't find the odds: …") has **Copy error** instead: the same JSON with
 `"answer": null`, an `"error"` field after it holding the message, and empty `"feedback"`.
 
+A report is reproduced from its Study code (`analysis-report` skill):
+`web/scripts/repro/repro.ts` builds the job the page sent for its goal with the page's own
+code (`web/src/replay/goalJob.ts`), and `solver/tests/report.rs` runs it natively and prints
+the line tree. Fixed reports stay as regression tests in `solver/tests/fixtures/reports/`.
+
 ## The line tree
 
 The answer from a node is a **line tree**: at each of the player's decisions the options the

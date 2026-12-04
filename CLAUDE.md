@@ -55,6 +55,9 @@ The main session can't change its own model; the owner switches it with `/model`
   `docs/tickets/<milestone>/`, status only in `ROADMAP.md`). Build a ticket with the `tdd`
   skill: red → green at the agreed seams, expected values from card text, rulings and real
   logs, never from the code.
+- **Analysis reports** (the JSON from "Report issue" or "Copy error"): the
+  `analysis-report` skill. `web/scripts/repro/repro.ts` turns one into a job file and
+  `solver/tests/report.rs` runs it and prints the line tree.
 - Before UI work, read `docs/ux-guidelines.md`. UX feedback that points at a pattern: fix
   it everywhere and add a rule there.
 

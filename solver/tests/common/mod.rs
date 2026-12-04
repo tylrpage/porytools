@@ -57,3 +57,4 @@ pub fn asked_at<'r>(r: &'r ImportResult, log: &str, text: &str) -> Vec<&'r Quest
     let line = line_of(log, text, 0);
     r.questions.iter().filter(|q| q.key.line == line).collect()
 }
+pub mod report;
