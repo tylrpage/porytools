@@ -39,7 +39,7 @@ export interface TreeLines {
   onShow(line: LineShown): void
 }
 
-/** What "Know a better line?" needs of the node shown. */
+/** What "Report issue" needs of the node shown. */
 export interface FeedbackContext {
   node: StudyGoal['node']
   /** The player's turn as the UI says it ("Your turn 4"). */
@@ -538,7 +538,7 @@ function GoalCard({
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
-/** **Know a better line?** (docs/solver.md, "Missed lines"): a box for the player's line and a
+/** **Report issue** (docs/solver.md, "Missed lines"): a box for the player's line and a
  *  Copy button for the feedback JSON they send the owner. */
 function KnowBetterLine({
   goal,
@@ -566,9 +566,9 @@ function KnowBetterLine({
   }, [copied])
   if (!open)
     return (
-      <p>
+      <p className="report-issue">
         <button type="button" className="link" onClick={() => setOpen(true)}>
-          Know a better line?
+          Report issue
         </button>
       </p>
     )
@@ -608,9 +608,11 @@ function KnowBetterLine({
     })
   }
   return (
-    <div className="know-better">
+    <div className="report-issue know-better">
       <label>
-        <span className="small">The line you’d play, or what looks wrong</span>
+        <span className="small">
+          Please fill in what lines of play are missing, or what looks wrong
+        </span>
         <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="goal-actions">

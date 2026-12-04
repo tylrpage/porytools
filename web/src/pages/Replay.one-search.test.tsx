@@ -138,7 +138,7 @@ describe("the line rules' answer", () => {
     beforeFirstSearch()
     expect(sheet).toHaveTextContent('Not available yet: before your first deck search')
     expect(sheet.querySelector('.goal-odds')).toBeNull()
-    expect(within(sheet).queryByRole('button', { name: 'Know a better line?' })).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: 'Report issue' })).toBeNull()
   })
 
   it('shows the number with "Best line porytools found", the outs and Not considered', async () => {

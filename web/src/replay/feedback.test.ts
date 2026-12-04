@@ -1,4 +1,4 @@
-// "Know a better line?" (docs/solver.md, "Missed lines"): the versioned JSON the player
+// "Report issue" (docs/solver.md, "Missed lines"): the versioned JSON the player
 // sends the owner, checked field by field against the spec's example.
 import { describe, expect, it } from 'vitest'
 import { feedbackJson, type FeedbackInput } from './feedback.ts'

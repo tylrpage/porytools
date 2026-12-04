@@ -894,7 +894,8 @@
   background: var(--accent);
 }
 
-/* Goal: a ring above the bar, a little right of a note's square so both show. */
+/* Goal: a ring above the bar, centred on its node; over a note's square when the node has
+   both, so both show without leaving the node. */
 .tl-mark.goal {
   top: -0.45rem;
   width: 0.55rem;
@@ -902,7 +903,9 @@
   border: 2px solid var(--accent);
   border-radius: 50%;
   background: var(--surface);
-  transform: translateX(calc(-50% + 0.6rem));
+}
+.tl-mark.goal.over-note {
+  top: -1.1rem;
 }
 
 .tl-handle {
@@ -1769,6 +1772,9 @@
 }
 
 .more-goals .link {
+  /* An inline-block's baseline is its last line: aligned to the top, the bullet stays by the
+     first line of a label that wraps. */
+  vertical-align: top;
   padding: 0;
   border: none;
   background: none;
@@ -1893,10 +1899,16 @@
   font-weight: 600;
 }
 
+/* Report issue: apart from the answer above it. */
+.goal-card .report-issue {
+  margin-top: 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
 .know-better {
   display: grid;
   gap: 0.3rem;
-  margin: 0.3rem 0;
 }
 
 .know-better label {

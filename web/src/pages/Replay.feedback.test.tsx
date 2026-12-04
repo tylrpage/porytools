@@ -1,4 +1,4 @@
-// "Know a better line?" on the Analysis tab (docs/solver.md, "Missed lines"): on every answer
+// "Report issue" on the Analysis tab (docs/solver.md, "Missed lines"): on every answer
 // and on "Too big for now", never on "Not available yet". Runs are stubbed with a fake Worker.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -73,9 +73,9 @@ async function open() {
   return screen.getByRole('dialog', { name: 'Analysis' })
 }
 
-const KNOW = 'Know a better line?'
+const KNOW = 'Report issue'
 
-describe('Know a better line?', () => {
+describe('Report issue', () => {
   it('shows on an answer, and Copy puts the feedback JSON on the clipboard', async () => {
     seed([inHand])
     const sheet = await open()
@@ -83,7 +83,7 @@ describe('Know a better line?', () => {
     answer({ kind: 'odds', odds: 0.4567, notConsidered: ['MEG-131'] } as GoalOdds)
     fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
     const box = within(sheet).getByRole('textbox', {
-      name: 'The line you’d play, or what looks wrong',
+      name: 'Please fill in what lines of play are missing, or what looks wrong',
     })
     fireEvent.change(box, { target: { value: 'Poké Pad first' } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))

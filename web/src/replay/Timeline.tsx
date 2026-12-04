@@ -50,13 +50,23 @@ export default function Timeline({
   const startNote = notes?.get(null)
   if (startNote !== undefined) markers.push({ pos: 0, text: `Note: ${startNote}`, kind: 'note' })
   const startGoals = goals?.get(null)
-  if (startGoals !== undefined) markers.push({ pos: 0, text: `Goal: ${startGoals}`, kind: 'goal' })
+  if (startGoals !== undefined)
+    markers.push({
+      pos: 0,
+      text: `Goal: ${startGoals}`,
+      kind: startNote !== undefined ? 'goal over-note' : 'goal',
+    })
   steps.forEach((s, i) => {
     if (s.ko) markers.push({ pos: i + 1, text: s.ko.text, kind: 'ko', side: v.side(s.ko.owner) })
     const note = notes?.get(s.node)
     if (note !== undefined) markers.push({ pos: i + 1, text: `Note: ${note}`, kind: 'note' })
     const goal = goals?.get(s.node)
-    if (goal !== undefined) markers.push({ pos: i + 1, text: `Goal: ${goal}`, kind: 'goal' })
+    if (goal !== undefined)
+      markers.push({
+        pos: i + 1,
+        text: `Goal: ${goal}`,
+        kind: note !== undefined ? 'goal over-note' : 'goal',
+      })
     if (lineStart?.pos === i + 1)
       markers.push({ pos: i + 1, text: lineStart.label, kind: 'branch' })
     if (s.branches.length)

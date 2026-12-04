@@ -118,7 +118,7 @@ describe('the Analysis tab through the WASM solver', () => {
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
     await within(card).findByText('100%', {}, slow)
-    fireEvent.click(within(card).getByRole('button', { name: 'Know a better line?' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Report issue' }))
     fireEvent.click(within(card).getByRole('button', { name: 'Copy' }))
     await waitFor(() => expect(written).toHaveLength(1))
     const json = JSON.parse(written[0])

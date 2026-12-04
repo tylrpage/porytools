@@ -1,4 +1,4 @@
-// "Know a better line?" (docs/solver.md, "Missed lines"): the versioned JSON a player copies
+// "Report issue" (docs/solver.md, "Missed lines"): the versioned JSON a player copies
 // and sends the owner. A database can store it as-is later.
 import type { StudyGoal } from './study.ts'
 

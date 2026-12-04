@@ -310,8 +310,8 @@ Top to bottom:
    unknown deck).
 6. An asterisk on the number after cheats (M9).
 7. The line tree, one line with pickers ("The line tree" below).
-8. **Know a better line?** (an answer, "Already true here" and "Too big for now"; never "Not
-   available yet"): opens a box ("The line you'd play, or what looks wrong") and **Copy**,
+8. **Report issue**, apart from the rest by a rule and space (an answer, "Already true here" and "Too big for now"; never "Not
+   available yet"): opens a box ("Please fill in what lines of play are missing, or what looks wrong") and **Copy**,
    which puts the versioned feedback JSON on the clipboard (`docs/solver.md`, "Missed
    lines"; `web/src/replay/feedback.ts`). Its `answer.line` is the likeliest line in log
    sentences, `outs` the card names, the Study code the whole Study; `notConsidered` the

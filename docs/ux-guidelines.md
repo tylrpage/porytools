@@ -202,7 +202,8 @@ Studies and notes".
   options picked in the line tree, every draw weighted by its chance; looking at another draw
   group never changes it). A plain percentage labelled "Best line porytools found", never "At least" or "About"; then
   the outs and "Not considered" (cards no rule plays). Every answer, and "Too big for now",
-  has **Know a better line?**: a box for the player's line and text to copy and send. Words:
+  has **Report issue** (owner, 2026-12-04; set apart by a rule and space): a box ("Please
+  fill in what lines of play are missing, or what looks wrong") and text to copy and send. Words:
   goal, line, odds; never solver, rule, sample(d) or called.
 - **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
   survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
@@ -221,6 +222,11 @@ Studies and notes".
   is a choice of how to play ("Your play": solid, accent border); a picker of draw groups is
   for looking at what could happen ("If you draw": dashed, muted). Each has its words over
   it, never only an accessible name.
+- **A list's bullet sits by the first line of its item** (owner, 2026-12-04): a button or
+  inline-block in a list item is aligned to the top, so a label that wraps keeps its bullet
+  at the top.
+- **A timeline marker sits on its node** (owner, 2026-12-04): never offset to dodge another
+  marker (that reads as the next node); two at one node stack vertically.
 - **Secondary lists start collapsed, one line each** (owner, 2026-12-04): under a number,
   lists that support it (the outs, Not considered, card support) are each a `<details>` line
   with a count in its summary ("Outs (5, 1 unsupported)"), so the number and the line tree

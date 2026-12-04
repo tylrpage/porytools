@@ -396,8 +396,7 @@ The tests compare the solver with the reference search's kept odds (the small bo
 and the 812 real-node comparisons, In hand goals): **above** the kept odds is a failure (it
 breaks soundness); **below** is a missed line, listed for the owner's review.
 
-**Feedback** (no backend yet): each goal's answer, and "Too big for now", has **Know a better
-line?**. It opens a box ("The line you'd play, or what looks wrong") and a **Copy** button for
+**Feedback** (no backend yet): each goal's answer, and "Too big for now", has **Report issue** (was "Know a better line?", renamed by the owner 2026-12-04). It opens a box ("Please fill in what lines of play are missing, or what looks wrong") and a **Copy** button for
 versioned JSON the player sends the owner; a database can store it as-is later:
 
 ```json
@@ -474,7 +473,7 @@ runs on request.
 - A position that includes cheats gets an asterisk.
 - Each chance step shows its chance ("if you draw Rare Candy: 34%"), worked out from what the
   player knew.
-- **Know a better line?** on every answer ("Missed lines").
+- **Report issue** on every answer ("Missed lines").
 
 # Reference search (tests only)
 
