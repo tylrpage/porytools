@@ -44,4 +44,9 @@ named?: Array<string>,
 /**
  * How many draw groups it shows as one (`None`: one).
  */
-groups?: number, };
+groups?: number, 
+/**
+ * For a draw group: how many of the cards it drew its line plays to thin the deck before
+ * the next draw (`None`: none), which tells apart groups with the same outs.
+ */
+thinning?: number, };

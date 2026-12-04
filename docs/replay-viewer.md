@@ -334,9 +334,10 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   Lillie's Determination" row). It is a picker titled "If you draw" (or "If your prizes are",
   "If the coin flip is"; dashed and muted, for looking, not choosing): each draw
   group by its outs with its chance and its odds after ("Riolu, a search for Solrock · 15% →
-  100%", "Riolu or Solrock, Basic Fighting Energy · 3% → 70%", "No outs · 1% → 28%"),
+  100%", "Riolu or Solrock, Basic Fighting Energy · 3% → 70%", "Basic Fighting Energy, 1 thinning
+  card · 35% → 13%", "No outs · 1% → 28%"),
   likeliest first, then "No way to the goal · 2%", which ends the line. Groups with the same
-  outs and odds are one entry (`docs/solver.md`, "Built (M6a 07)"). Under it, "For example: …", the hand the line deals for that group, the
+  outs, thinning cards and odds are one entry (`docs/solver.md`, "Built (M6a 07)"). Under it, "For example: …", the hand the line deals for that group, the
   cards the group's name counts in a muted orange ("2 Fighting Gong").
 - A **play choice is one group** with the plays made only because it is picked (play Ultra
   Ball: the picker, Ultra Ball's row and benching Makuhita): a rule down its left, then a gap

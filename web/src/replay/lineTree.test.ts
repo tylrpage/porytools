@@ -49,6 +49,13 @@ describe("a draw group's words", () => {
       'If you draw no outs (28%)',
     )
   })
+
+  it('counts the thinning cards that tell apart groups with the same outs', () => {
+    expect(groupWords(db, [{ count: 1, prints: [riolu] }], 1)).toBe('Riolu, 1 thinning card')
+    expect(groupWords(db, [{ count: 1, prints: [riolu] }], 2)).toBe('Riolu, 2 thinning cards')
+    expect(groupWords(db, [{ count: 1, prints: [riolu] }])).toBe('Riolu')
+    expect(groupWords(db, [], 1)).toBe('No outs, 1 thinning card')
+  })
 })
 
 describe("an option's words", () => {

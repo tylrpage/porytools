@@ -277,12 +277,16 @@ draw group's branch carries its name by its outs (`GroupCards`, `Draw::name`; ow
 2026-12-04): the goal cards drawn (each part at most what it is short), the searches by the
 goal parts they find (at most the cards short), the other outs by name, and a card an out
 needs as drawn or not; tracked cards that are no out (and a class of different inert cards
-the outcomes merge) are left out; none is "No outs". The tree then shows groups with the
-same name and the same odds as one entry, and two that differ only by one goal card for
+the outcomes merge) are left out; none is "No outs". Its `thinning` counts the cards it drew
+that its line plays before the next draw and its name doesn't count (owner, 2026-12-04:
+they tell apart groups with the same outs at different odds; "Basic Fighting Energy, 1
+thinning card" at the Lucario sample's node 67, where Poké Pad thins before Lunar Cycle;
+`Rules::thinning_plays`). The tree then shows groups with the same name, the same thinning
+count and the same odds as one entry, and two that differ only by one goal card for
 another drawn as often as one too ("Riolu or Solrock", `one_of`;
 `Rules::shown_as_one`): its chance is the sum, its odds theirs, its example hand and line its
 likeliest group's, `groups` how many it holds; `named` lists the example hand's cards its
-name counts, which the page marks. An option's `steps` counts the plays at the start of its
+name counts and its thinning cards, which the page marks. An option's `steps` counts the plays at the start of its
 line made only because it was picked (owner, 2026-12-04): up to the first command another
 option's line also plays, where the lines rejoin, or its next decision or draw (play Ultra
 Ball: its play, its discard, its search and benching Makuhita, not the Lillie's Determination

@@ -429,3 +429,59 @@ fn node_67_thins_with_air_balloon_and_gravity_mountain_on_the_way_to_unfair_stam
         assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
     }
 }
+
+#[test]
+fn node_67_lillies_groups_with_the_same_outs_are_told_apart_by_their_thinning_cards() {
+    // "Unfair Stamp in hand" after Lillie's Determination: three entries draw a Basic Fighting
+    // Energy (for Lunar Cycle) and no Unfair Stamp, at different odds: they differ by how many
+    // of the cards drawn the line plays to thin the deck before Lunar Cycle draws (owner's
+    // report, 2026-12-04): none (Fighting Gong finds nothing it needs), Poké Pad, or Poké Pad
+    // and Ultra Ball.
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let goal = in_hand_all(&["Unfair Stamp"]);
+    let question = Question {
+        node: Some(67),
+        ..question(&cards, &record, &goal)
+    };
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { tree, .. },
+        ..
+    }) = rules_attempt(&question, POSITION_CAP)
+    else {
+        panic!("no answer");
+    };
+    let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
+    let (plays, _, step) = line_to_the_draw(&s, &tree.root);
+    assert_eq!(
+        plays.last().map(String::as_str),
+        Some("play Lillie's Determination")
+    );
+    let LineStep::Chance { outcomes, .. } = step else {
+        panic!("{step:?}");
+    };
+    let energy = |o: &&porytools_solver::solver::ChanceBranch| {
+        o.group.as_ref().is_some_and(|g| {
+            g.len() == 1
+                && cards
+                    .of_print(&g[0].prints[0])
+                    .is_some_and(|c| c.name == "Basic Fighting Energy")
+        })
+    };
+    let mut thinning: Vec<Option<u32>> = outcomes.iter().filter(energy).map(|o| o.thinning).collect();
+    thinning.sort();
+    assert_eq!(thinning, [None, Some(1), Some(2)]);
+    // The thinning cards are marked in the example hand with the cards the name counts.
+    for o in outcomes.iter().filter(energy) {
+        let named = o.named.clone().unwrap_or_default();
+        let marked = named
+            .iter()
+            .filter(|p| {
+                cards
+                    .of_print(p)
+                    .is_some_and(|c| ["Poké Pad", "Ultra Ball"].contains(&c.name.as_str()))
+            })
+            .count() as u32;
+        assert_eq!(marked, o.thinning.unwrap_or(0), "{named:?}");
+    }
+}

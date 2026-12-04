@@ -186,6 +186,11 @@ pub struct ChanceBranch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub groups: Option<u32>,
+    /// For a draw group: how many of the cards it drew its line plays to thin the deck before
+    /// the next draw (`None`: none), which tells apart groups with the same outs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub thinning: Option<u32>,
 }
 
 /// Cards a draw group drew (M6a 07): how many, of which cards.
@@ -581,6 +586,7 @@ impl Search<'_> {
                 group: None,
                 named: None,
                 groups: None,
+                thinning: None,
             });
         }
         let no_way: Vec<_> = no_way.into_iter().map(|(o, _, p, v)| (o, p, v)).collect();

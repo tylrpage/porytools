@@ -502,7 +502,7 @@ impl Rules<'_, '_> {
         for group in draw.groups() {
             let example = draw.example(&group);
             let name = draw.name(&group);
-            let named = draw.named(&group, &example);
+            let mut named = draw.named(&group, &example);
             let mut next = s.clone();
             let written = next.record().nodes.len();
             next.call(example.clone()).map_err(|reason| SolveError::Refused {
@@ -515,6 +515,12 @@ impl Rules<'_, '_> {
             let line = self.line(&next, parts, Mode::Any, &[]);
             self.draws_deep.set(self.draws_deep.get() - 1);
             let line = line?;
+            let thinning = self.thinning_plays(s, &next, &line, &named);
+            for (_, print) in &thinning {
+                if !named.contains(print) {
+                    named.push(print.clone());
+                }
+            }
             let value = line.odds();
             odds += group.chance * value;
             if value == 0.0 {
@@ -532,6 +538,7 @@ impl Rules<'_, '_> {
                 group: Some(name),
                 named: Some(named),
                 groups: None,
+                thinning: (!thinning.is_empty()).then_some(thinning.len() as u32),
             });
         }
         outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
@@ -545,8 +552,48 @@ impl Rules<'_, '_> {
         })
     }
 
-    /// A draw's groups as shown (owner, 2026-12-04): groups with the same name by their outs
-    /// and the same odds are one entry, and so are two that differ only by one goal card for
+    /// The cards a draw group drew that its line plays before its next draw and that its name
+    /// doesn't count: plays to thin the deck (owner, 2026-12-04: they tell apart groups with
+    /// the same outs). `before`: the session before the draw; `after`: after it.
+    fn thinning_plays(
+        &self,
+        before: &Session,
+        after: &Session,
+        line: &LineStep,
+        named: &[Print],
+    ) -> Vec<(Id, Print)> {
+        let player = self.search.player as usize;
+        let held = &before.state().players[player].hand;
+        let state = after.state();
+        let drawn: Vec<Id> = state.players[player]
+            .hand
+            .iter()
+            .filter(|id| !held.contains(id))
+            .copied()
+            .collect();
+        let mut plays = Vec::new();
+        let mut step = line;
+        loop {
+            match step {
+                LineStep::Command { command, next, .. } => {
+                    if let Command::PlayCard { card } | Command::PlayBasic { card } = command
+                        && drawn.contains(card)
+                        && let Some(print) = state.print_of(*card)
+                        && !named.iter().any(|p| p == print)
+                    {
+                        plays.push((*card, print.to_string()));
+                    }
+                    step = next;
+                }
+                LineStep::Choice { next, .. } => step = next,
+                LineStep::Options { options, .. } => step = &options[0].line,
+                LineStep::Chance { .. } | LineStep::End { .. } => return plays,
+            }
+        }
+    }
+
+    /// A draw's groups as shown (owner, 2026-12-04): groups with the same name by their outs,
+    /// the same count of thinning cards and the same odds are one entry, and so are two that differ only by one goal card for
     /// another drawn as often ("Riolu or Solrock"). An entry's chance is its groups' sum, its
     /// odds theirs; its example hand and line are its likeliest group's. Valuing is done: this
     /// only changes what the tree lists. `outcomes` likeliest first.
@@ -564,10 +611,9 @@ impl Rules<'_, '_> {
             into.groups = Some(into.groups.unwrap_or(1) + other.groups.unwrap_or(1));
         };
         for branch in outcomes {
-            match shown
-                .iter_mut()
-                .find(|s| s.group == branch.group && same_odds(s.odds, branch.odds))
-            {
+            match shown.iter_mut().find(|s| {
+                s.group == branch.group && s.thinning == branch.thinning && same_odds(s.odds, branch.odds)
+            }) {
                 Some(s) => join(s, &branch),
                 None => shown.push(branch),
             }
@@ -577,7 +623,7 @@ impl Rules<'_, '_> {
             let mut found = None;
             'pairs: for i in 0..shown.len() {
                 for j in i + 1..shown.len() {
-                    if !same_odds(shown[i].odds, shown[j].odds) {
+                    if !same_odds(shown[i].odds, shown[j].odds) || shown[i].thinning != shown[j].thinning {
                         continue;
                     }
                     let (Some(a), Some(b)) = (&shown[i].group, &shown[j].group) else {

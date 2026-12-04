@@ -83,9 +83,12 @@ export function optionWords(db: CardDb, option: LineOption): string {
 }
 
 /** A draw group by its outs: "Riolu, a search for Solrock", "2 Riolu", "No outs". A class of
- *  many alike cards (more than two names) reads "5 other cards"; the example hand names them. */
-export function groupWords(db: CardDb, group: GroupCards[]): string {
-  if (group.length === 0) return 'No outs'
+ *  many alike cards (more than two names) reads "5 other cards"; the example hand names them.
+ *  `thinning`: the cards drawn that its line plays to thin the deck ("Riolu, 1 thinning card"),
+ *  which tell apart groups with the same outs. */
+export function groupWords(db: CardDb, group: GroupCards[], thinning = 0): string {
+  const thin = thinning > 0 ? [`${thinning} thinning ${thinning === 1 ? 'card' : 'cards'}`] : []
+  if (group.length === 0) return ['No outs', ...thin].join(', ')
   const words = group.map((g) => {
     const names = [...new Set(g.prints.map((p) => db.cardOfPrint(p)?.name ?? db.printLabel(p)))]
     if (!g.search && !g.oneOf && names.length > 2)
@@ -94,13 +97,15 @@ export function groupWords(db: CardDb, group: GroupCards[]): string {
     if (g.search) return g.count === 1 ? `a search for ${of}` : `${g.count} searches for ${of}`
     return g.count === 1 ? of : `${g.count} ${of}`
   })
-  const text = words.join(', ')
+  const text = [...words, ...thin].join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** What a chance branch drew: its group by its outs, or (a tree without groups) its cards. */
 export function branchWords(db: CardDb, branch: ChanceBranch): string {
-  return branch.group ? groupWords(db, branch.group) : outcomeWords(db, branch.outcome)
+  return branch.group
+    ? groupWords(db, branch.group, branch.thinning ?? 0)
+    : outcomeWords(db, branch.outcome)
 }
 
 /** The chance row's title. */
