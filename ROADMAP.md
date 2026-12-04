@@ -963,21 +963,27 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   missed lines (reported, known), JSON feedback to copy, the line tree one line at a time
   with pickers. `docs/solver.md`, ADR 0004, `GLOSSARY.md` (line rule, draw group, missed line;
   line reuse, hint policy, estimate removed), `docs/ux-guidelines.md`
-- ☐ **[owner]** `/to-tickets` for M6a. The order agreed in the grill:
-  1. The site without the expectimax: the builder offers In hand / This turn only; other
-     saved goals open, marked "Not available yet"; the outs still shown; estimates and the
-     split across workers gone
-  2. Feedback: "Know a better line?", the box, the JSON to copy
-  3. The solver with the prizes known: draw groups, line rules 1 to 7, the position cap
-     (about 10 s, "Too big for now"), Not considered; node 44's printed table (line, options,
-     groups: chance, value, how valued) reviewed by the owner; node 26 equal to the
-     reference's kept value
-  4. The line tree from the solver: options and draw groups as pickers, one line at a time,
-     a branch dealing one hand per group
-  5. The missed-lines list (`solver/tests/fixtures/missed-lines.json`): every kept In hand
-     board and real node compared, above a failure, below listed for the owner
-  6. Unknown prizes: draws and the `Prizes` chance grouped by outs, with the split weights
-  7. **[owner]** Review
+- ☑ **[owner + me]** `/to-tickets` for M6a (2026-12-03): tickets 01–10 in
+  `docs/tickets/m6a/`. Owner calls: the solver item split into 03–05; 01 keeps the reference
+  search on the site until 03 and drops the split and estimates from the crate too; before
+  09, a node before the first deck search reads "Not available yet"
+- ☐ [01 The site runs one search per goal, In hand / This turn only](docs/tickets/m6a/01-one-search-per-goal.md)
+  · blocked by none
+- ☐ [02 Know a better line?](docs/tickets/m6a/02-know-a-better-line.md) · blocked by 01
+- ☐ [03 Line rules with no draw: search for what's missing](docs/tickets/m6a/03-line-rules-no-draw.md)
+  · blocked by 01
+- ☐ [04 Shuffle-and-draw Supporter, split into draw groups](docs/tickets/m6a/04-shuffle-and-draw-groups.md)
+  · blocked by 03
+- ☐ [05 A drawing Ability after the draw (Lunar Cycle)](docs/tickets/m6a/05-drawing-ability-after-the-draw.md)
+  · blocked by 04
+- ☐ **[owner + me]** [06 Node 44's table reviewed](docs/tickets/m6a/06-node-44-table-review.md)
+  · blocked by 05
+- ☐ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)
+  · blocked by 04
+- ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
+- ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
+  · blocked by 05
+- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best

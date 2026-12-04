@@ -1,0 +1,27 @@
+# 07: The line tree from the solver: options and draw groups as pickers
+
+**Blocked by:** 04 Shuffle-and-draw Supporter, split into draw groups
+
+**What to build:** the line tree as the grill settled it. Spec: `docs/solver.md`, "The line
+tree"; `docs/ux-guidelines.md`, "Analysis and Studies"; `docs/replay-viewer.md`, "The line
+tree". The tree's shape changes: a decision carries every option a rule offered with its odds,
+a chance step carries its draw groups (named by their outs, each with its chance, its odds
+after and one example hand). The page shows one line at a time, never nested: rows top to
+bottom, one action each in its log sentence; a decision with options and a chance step are
+pickers; picking another rewrites the rows below. The default line: the best option, and at
+each chance step the likeliest group that can still reach the goal. "No outs" ends the line.
+Opening the line on the board deals one concrete hand per group picked.
+
+**Seams:**
+- solver: the tree for node 26: options with odds, groups with chances summing to 1.
+- page: the default line; a picker rewrites the rows below; a choice that exists only under
+  one option appears only then; opening a line plays it as a branch.
+
+**Acceptance criteria:**
+
+- [ ] Node 26's tree shows its options and groups with odds, the best first.
+- [ ] The default line follows the best option and the likeliest group that can still reach
+      the goal.
+- [ ] Picking another group or option rewrites the rows below at once (no rerun).
+- [ ] Opening a line on the board deals one hand per group, as a temporary branch.
+- [ ] No nesting; fits a phone.
