@@ -469,7 +469,7 @@ function GoalCard({
       {status.kind === 'failed' && (
         <>
           <p className="goal-status problem error">Couldn&apos;t find the odds: {status.message}</p>
-          <p className="report-issue">
+          <p>
             <CopyButton
               label="Copy error"
               className="link"
@@ -484,8 +484,7 @@ function GoalCard({
                   text: '',
                 })
               }
-            />{' '}
-            <span className="muted small">and send it to the porytools owner</span>
+            />
           </p>
         </>
       )}
