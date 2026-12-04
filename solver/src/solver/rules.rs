@@ -61,6 +61,7 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
         max_positions,
         positions: std::cell::Cell::new(0),
         target: std::cell::RefCell::new(None),
+        before_shuffle: std::cell::Cell::new(false),
     };
     let root = match rules.best_line(&s) {
         Ok(root) => root,
@@ -94,6 +95,24 @@ struct Rules<'a> {
     /// The goal part rule 2 chose the last search for: its search takes that part's cards
     /// first.
     target: std::cell::RefCell<Option<CardGroup>>,
+    /// Whether the choices being answered are a search's played before a shuffle (rule 3).
+    before_shuffle: std::cell::Cell<bool>,
+}
+
+/// What a line may play at the player's decisions.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    /// Rule 2 only: searches, no shuffle-and-draw Supporter.
+    Searches,
+    /// Every rule.
+    Any,
+}
+
+/// The rules' choice at a decision: play a command, end, or a line worked out from here.
+enum Decision {
+    Play(Command),
+    End,
+    Line(LineStep),
 }
 
 /// A step of a line: a command, or the answer to the choice the engine asks.
@@ -161,7 +180,7 @@ impl Rules<'_> {
     fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
         let mut best: Option<LineStep> = None;
         for parts in alternatives(self.search.goal) {
-            let line = self.line(s, &parts)?;
+            let line = self.line(s, &parts, Mode::Any, &[])?;
             if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
                 best = Some(line);
             }
@@ -173,7 +192,8 @@ impl Rules<'_> {
 
     /// The line toward one alternative from `start`: its steps up to the goal's check, or up
     /// to a draw, which splits into its draw groups with the rules applied again in each.
-    fn line(&self, start: &Session, parts: &[Part]) -> Result<LineStep, SolveError> {
+    /// `kept`: searches the line keeps for the shuffle (rule 3).
+    fn line(&self, start: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<LineStep, SolveError> {
         let player = self.search.player;
         let mut s = start.clone();
         let mut steps = Vec::new();
@@ -187,12 +207,13 @@ impl Rules<'_> {
                     if self.search.holds(&s) {
                         break LineStep::End { reached: true };
                     }
-                    let Some(command) = self.next_play(&s, parts) else {
-                        break LineStep::End { reached: false };
+                    self.before_shuffle.set(false);
+                    let command = match self.decide(&s, parts, mode, kept)? {
+                        Decision::Play(command) => command,
+                        Decision::End => break LineStep::End { reached: false },
+                        Decision::Line(line) => break line,
                     };
-                    playing = command_card(&command)
-                        .and_then(|id| s.card(id))
-                        .map_or_else(String::new, |card| card.name.clone());
+                    playing = self.name_of(&s, &command);
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
@@ -210,6 +231,66 @@ impl Rules<'_> {
             steps.push((step, nodes));
         };
         Ok(chain(steps, end))
+    }
+
+    /// The name of the card a command plays or uses, for errors.
+    fn name_of(&self, s: &Session, command: &Command) -> String {
+        command_card(command)
+            .and_then(|id| s.card(id))
+            .map_or_else(String::new, |card| card.name.clone())
+    }
+
+    /// The rules at one of the player's decisions, the goal not holding. With a
+    /// shuffle-and-draw Supporter to play: the searches' line when it reaches the goal (rule
+    /// 2), else every harmless play first, then each search in the hand played first or kept,
+    /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
+    fn decide(&self, s: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
+        let rule_2 = |s: &Session| match self.next_play(s, parts) {
+            Some(command) => Decision::Play(command),
+            None => Decision::End,
+        };
+        let supporter = match mode {
+            Mode::Searches => None,
+            Mode::Any => self.shuffle_and_draw(s),
+        };
+        let Some(supporter) = supporter else {
+            return Ok(rule_2(s));
+        };
+        let searches = self.line(s, parts, Mode::Searches, &[])?;
+        if searches.odds() == 1.0 {
+            return Ok(Decision::Line(searches));
+        }
+        if let Some(command) = self.harmless_play(s) {
+            return Ok(Decision::Play(command));
+        }
+        let Some(search) = self.search_before_shuffle(s, kept) else {
+            return Ok(Decision::Play(supporter));
+        };
+        // Played first: it and its cost leave the deck, what it finds goes back.
+        let card = command_card(&search).expect("a search plays a card");
+        let mut after = s.clone();
+        self.before_shuffle.set(true);
+        let nodes = play_step(
+            &mut after,
+            &Step::Command(search.clone()),
+            &self.name_of(s, &search),
+        )?;
+        let rest = self.line(&after, parts, Mode::Any, kept)?;
+        let played = LineStep::Command {
+            odds: rest.odds(),
+            command: search,
+            nodes,
+            next: Box::new(rest),
+        };
+        // Kept: it goes back into the deck as an out.
+        let mut keeping = kept.to_vec();
+        keeping.push(card);
+        let kept = self.line(s, parts, Mode::Any, &keeping)?;
+        Ok(Decision::Line(if played.odds() > kept.odds() {
+            played
+        } else {
+            kept
+        }))
     }
 
     /// Rule 4: the player's draw, split into its draw groups (`sure_outs.rs`: keyed by what
@@ -242,7 +323,7 @@ impl Rules<'_> {
                 reason: format!("{reason:?}"),
             })?;
             let nodes = next.record().nodes[written..].to_vec();
-            let line = self.line(&next, parts)?;
+            let line = self.line(&next, parts, Mode::Any, &[])?;
             let value = line.odds();
             odds += group.chance * value;
             if value == 0.0 {
@@ -309,11 +390,6 @@ impl Rules<'_> {
             return Some(pick.command.clone());
         }
         *self.target.borrow_mut() = None;
-        // Rule 4: a Supporter that shuffles the hand in and draws, after every harmless play
-        // (rule 3).
-        if let Some(command) = self.shuffle_and_draw(s) {
-            return Some(self.harmless_play(s).unwrap_or(command));
-        }
         let searching_outs = self.searching_outs(s);
         searches
             .iter()
@@ -345,6 +421,64 @@ impl Rules<'_> {
                     });
                 supporter && legal.iter().any(|(c, ok)| c == command && ok.is_ok())
             })
+    }
+
+    /// Rule 3: the first search Item in the hand, by the fixed preference, the line hasn't
+    /// kept for the shuffle, whose cost can be paid from cards the shuffle can spare
+    /// (`spare_before_shuffle`).
+    fn search_before_shuffle(&self, s: &Session, kept: &[Id]) -> Option<Command> {
+        let state = s.state();
+        let spare = self.spare_before_shuffle(s);
+        let mut searches = self.searches(s);
+        searches.sort_by_key(|h| h.preference);
+        searches
+            .into_iter()
+            .filter(|h| matches!(h.command, Command::PlayCard { .. }) && !kept.contains(&h.card))
+            .find(|h| {
+                let spare: Vec<&Card> = spare
+                    .iter()
+                    .filter(|&&id| id != h.card)
+                    .filter_map(|&id| self.search.cards.of_print(state.print_of(id)?))
+                    .collect();
+                h.script.costs.iter().all(|cost| match cost {
+                    Effect::Discard {
+                        from: Zone::Hand,
+                        count,
+                        filter,
+                    } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
+                    _ => false,
+                })
+            })
+            .map(|h| h.command)
+    }
+
+    /// The cards in the hand a discard before the shuffle may take: none the goal names, no
+    /// out, nothing an out needs, no shuffle-and-draw Supporter. Every other card would only
+    /// go back into the deck as a card that doesn't help.
+    fn spare_before_shuffle(&self, s: &Session) -> Vec<Id> {
+        let state = s.state();
+        let (outs, _) = self.outs_and_kinds(s);
+        let parts: Vec<Part> = alternatives(self.search.goal).into_iter().flatten().collect();
+        state.players[self.search.player as usize]
+            .hand
+            .iter()
+            .copied()
+            .filter(|&id| {
+                let Some(print) = state.print_of(id) else {
+                    return false;
+                };
+                let Some(card) = self.search.cards.of_print(print) else {
+                    return false;
+                };
+                let shuffles = cards::of(&card.id).is_some_and(|def| {
+                    matches!(&def.effect, CardEffect::Supporter(script) if shuffle_then_draw(script).is_some())
+                });
+                !shuffles
+                    && !parts.iter().any(|(g, _)| names(g, print, card))
+                    && !outs.outs.iter().any(|o| o.print == print)
+                    && !outs.needed.iter().any(|p| p == print)
+            })
+            .collect()
     }
 
     /// Rule 3, thin before the shuffle: a legal harmless play of a card in the hand
@@ -598,6 +732,9 @@ impl Rules<'_> {
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
     /// a discard takes spare cards.
     fn answer(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
+        if self.before_shuffle.get() {
+            return self.answer_before_shuffle(s, choice);
+        }
         if choice.kind == ChoiceKind::Discard {
             let target = self.target.borrow();
             let spare = self.spare(s, parts, target.as_ref());
@@ -658,6 +795,59 @@ impl Rules<'_> {
             );
         }
         picks
+    }
+}
+
+impl Rules<'_> {
+    /// A choice of a search played before the shuffle (rule 3): its discard takes cards the
+    /// shuffle can spare; its search takes a card it can then play harmlessly (thinned), else
+    /// as few as it may, since what it finds goes back into the deck.
+    fn answer_before_shuffle(&self, s: &Session, choice: &crate::engine::Choice) -> Vec<Pick> {
+        let min = choice.min as usize;
+        if choice.kind == ChoiceKind::Discard {
+            let spare = self.spare_before_shuffle(s);
+            return choice
+                .options
+                .iter()
+                .filter(|o| matches!(o, Pick::Card(id) if spare.contains(id)))
+                .take(min)
+                .cloned()
+                .collect();
+        }
+        if choice.kind == ChoiceKind::Search && choice.max > 0 {
+            let thinned = choice.options.iter().find(|option| {
+                let mut after = s.clone();
+                if after.answer(std::slice::from_ref(*option)).is_err() {
+                    return false;
+                }
+                let before = &s.state().players[self.search.player as usize].hand;
+                let new = after.state().players[self.search.player as usize]
+                    .hand
+                    .iter()
+                    .copied()
+                    .find(|id| !before.contains(id));
+                matches!(after.pause(), Pause::Commands(_))
+                    && new.is_some_and(|card| {
+                        let bench = Command::PlayBasic { card };
+                        self.search.thin.as_ref().is_some_and(|thin| {
+                            thin.harmless_play(
+                                self.search.cards,
+                                self.search.goal,
+                                after.state(),
+                                self.search.player,
+                                &bench,
+                            )
+                        }) && after
+                            .legal_commands()
+                            .iter()
+                            .any(|(c, ok)| *c == bench && ok.is_ok())
+                    })
+            });
+            if let Some(option) = thinned {
+                return vec![option.clone()];
+            }
+        }
+        choice.options.iter().take(min).cloned().collect()
     }
 }
 

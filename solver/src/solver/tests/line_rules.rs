@@ -504,3 +504,111 @@ fn every_harmless_play_comes_before_the_shuffle() {
         tree.root
     );
 }
+
+/// Going second, after a Poké Pad that found nothing (the prizes 6 Psychic Energy) and the
+/// turn's Energy attached: `supporter`, an Ultra Ball and 3 Psychic Energy in hand, and in the
+/// deck 2 Riolu, 2 Basic Fighting Energy, `megas` Mega Lucario ex (no Riolu in play to evolve)
+/// and `psychic` Psychic Energy.
+fn ultra_ball_before_the_shuffle(supporter: &str, megas: u32, psychic: u32) -> Session<'static> {
+    let deck = contents(&[
+        (MAKUHITA, 1),
+        (POKE_PAD, 1),
+        (supporter, 1),
+        (ULTRA_BALL, 1),
+        (RIOLU, 2),
+        (FIGHTING, 2),
+        (MEGA_LUCARIO_EX, megas),
+        (PSYCHIC, psychic + 10),
+    ]);
+    let hand = [
+        MAKUHITA, POKE_PAD, supporter, ULTRA_BALL, PSYCHIC, PSYCHIC, PSYCHIC,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
+    let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+    s.submit(Command::AttachEnergy { card: energy, onto }).unwrap();
+    s
+}
+
+/// "Riolu and a Basic Fighting Energy in hand": Ultra Ball finds Riolu now, but no search
+/// finds the Energy, so the draw is needed and shuffles back whatever Ultra Ball found.
+fn riolu_and_fighting() -> Goal {
+    Goal::And {
+        parts: vec![in_hand(RIOLU, 1), in_hand(FIGHTING, 1)],
+    }
+}
+
+/// Whether the answer's line plays Ultra Ball before its draw.
+fn plays_ultra_ball(s: &Session<'static>, tree: &LineStep) -> bool {
+    let mut step = tree;
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                if let Command::PlayCard { card } = command
+                    && s.state().print_of(*card) == Some(ULTRA_BALL)
+                {
+                    return true;
+                }
+                step = next;
+            }
+            LineStep::Choice { next, .. } => step = next,
+            LineStep::Chance { .. } | LineStep::End { .. } => return false,
+        }
+    }
+}
+
+#[test]
+fn ultra_ball_kept_beats_ultra_ball_played_in_a_big_deck() {
+    // Lillie's Determination draws 8. Kept, Ultra Ball goes back as one more out for Riolu:
+    // 50 cards (2 Riolu, 2 Fighting, Ultra Ball, 45 others). Played, it and its 2 discards
+    // leave the deck, and what it found goes back: 47 cards (2 Riolu, 2 Fighting, 43 others).
+    // By hand over the hands (a Fighting drawn, and a Riolu drawn or Ultra Ball with a Riolu
+    // left): kept 21,362/189,175 ≈ 11.3%, played 5,362/59,455 ≈ 9.0%.
+    let s = ultra_ball_before_the_shuffle(LILLIES_DETERMINATION, 4, 38);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &riolu_and_fighting()) else {
+        panic!("already true");
+    };
+    assert!(close(odds, 21_362.0 / 189_175.0), "{odds}");
+    assert!(!plays_ultra_ball(&s, &tree.root));
+}
+
+#[test]
+fn ultra_ball_played_beats_ultra_ball_kept_in_a_small_deck() {
+    // The test-only Draw 4 Supporter draws 4. Played, Ultra Ball leaves 7 cards (2 Riolu, 2
+    // Fighting, 2 Mega Lucario ex and a Psychic Energy): 1 − 5/35 − 5/35 = 5/7. Kept, 10
+    // cards with Ultra Ball among them: 11/21.
+    let s = ultra_ball_before_the_shuffle(crate::cards::testing::DRAW_4_SUPPORTER, 2, 0);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &riolu_and_fighting()) else {
+        panic!("already true");
+    };
+    assert!(close(odds, 5.0 / 7.0), "{odds}");
+    assert!(plays_ultra_ball(&s, &tree.root));
+}
+
+#[test]
+fn on_the_kept_boards_with_a_shuffle_and_draw_supporter_the_line_rules_give_the_kept_odds() {
+    // The kept small boards after a first search whose best line plays Lillie's Determination
+    // or the test-only Draw 4 Supporter (rules 3 and 4). "kit cards" is left out: its best line
+    // plays the Supporter that draws until 6, a shape no line rule covers yet (a missed line).
+    let boards: [(&str, &[&str]); 9] = [
+        ("Lillie's draw", &["Riolu"]),
+        ("Lillie's draw", &["Meowth ex"]),
+        ("Lillie's draw with Ultra Ball", &["Riolu"]),
+        ("Lillie's draw with Ultra Ball", &["Meowth ex"]),
+        ("blank Items before Lillie's", &["Makuhita"]),
+        ("blank Items before Lillie's", &["Riolu", "Makuhita"]),
+        ("Lillie's or Draw 4 in hand", &["Makuhita"]),
+        ("Lillie's with Pad, Gong and Ultra Ball", &["Riolu", "Solrock"]),
+        ("Draw 4 near an empty deck", &["Riolu", "Solrock", "Makuhita"]),
+    ];
+    for (name, names) in boards {
+        let s = (super::small_boards::board(name).build)();
+        let goal = all_in_hand(names);
+        let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+            panic!("{name} {names:?}: already true");
+        };
+        let kept = super::small_boards::kept_odds(name, names);
+        assert!(close(odds, kept), "{name} {names:?}: {odds} vs the kept {kept}");
+    }
+}
