@@ -5,6 +5,7 @@
 pub mod damage_item;
 pub mod draw_2_pokemon;
 pub mod draw_4_supporter;
+pub mod energy_draw_2_pokemon;
 pub mod hand_size_supporter;
 pub mod search_2_item;
 pub mod unclassified_item;
@@ -16,6 +17,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     damage_item::def,
     draw_2_pokemon::def,
     draw_4_supporter::def,
+    energy_draw_2_pokemon::def,
     hand_size_supporter::def,
     search_2_item::def,
     unclassified_item::def,

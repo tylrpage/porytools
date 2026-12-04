@@ -270,3 +270,51 @@ fn after_the_first_search_unnamed_prizes_count_as_in_the_deck() {
     };
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }
+
+#[test]
+fn of_two_drawing_abilities_competing_for_one_energy_the_better_order_is_kept() {
+    // "Riolu in hand". Lunar Cycle (draw 3) and the test-only Energy Draw 2 Pokémon (discard a
+    // Basic Fighting Energy: draw 2) both need the one Basic Fighting Energy in hand; the
+    // second is usable only if the first draws another. 46 cards: 2 Riolu, 3 Basic Fighting
+    // Energy, 41 others. Lunar Cycle first:
+    //   P(Riolu in 3 of 46) + P(no Riolu, an Energy in 3) · P(Riolu in 2 of 43) ≈ 14.3%;
+    // Energy Draw 2 first:
+    //   P(Riolu in 2 of 46) + P(no Riolu, an Energy in 2) · P(Riolu in 3 of 44) ≈ 10.2%.
+    let first = |k1: u64, k2: u64| {
+        let c = |n: u64, k: u64| (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64);
+        let miss = c(44, k1) / c(46, k1);
+        let miss_no_energy = c(41, k1) / c(46, k1);
+        let then = 1.0 - c(44 - k1, k2) / c(46 - k1, k2);
+        (1.0 - miss) + (miss - miss_no_energy) * then
+    };
+    let (lunar_cycle_first, draw_2_first) = (first(3, 2), first(2, 3));
+    assert!(lunar_cycle_first > draw_2_first + 0.03);
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (ENERGY_DRAW_2_POKEMON, 1),
+        (POKE_PAD, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 49),
+    ]);
+    // Energy Draw 2 Pokémon Active, so it is the first option the rules list: Lunar Cycle first
+    // must win by its value.
+    let hand = [ENERGY_DRAW_2_POKEMON, LUNATONE, SOLROCK, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 2, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 46);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, lunar_cycle_first), "{odds} vs {lunar_cycle_first} (the other order {draw_2_first})");
+    let LineStep::Command {
+        command: crate::engine::Command::UseAbility { pokemon },
+        ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(s.state().print_of(*pokemon), Some(LUNATONE), "Lunar Cycle goes first");
+}

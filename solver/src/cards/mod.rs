@@ -400,6 +400,7 @@ mod tests {
             testing::DAMAGE_ITEM,
             testing::UNCLASSIFIED_ITEM,
             testing::DRAW_2_POKEMON,
+            testing::ENERGY_DRAW_2_POKEMON,
         ] {
             let card = cards.of_print(print).unwrap_or_else(|| panic!("{print}"));
             assert_eq!(status(card), Status::Supported(Review::Draft), "{print}");
