@@ -1059,6 +1059,18 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
     "With your choices: n%" under the best line's number; "Your play" pickers (solid, accent)
     told apart from "If you draw" pickers (dashed, muted); outs, Not considered and card
     support each one collapsed line. Rules added to `docs/ux-guidelines.md`
+  - ☑ Owner's review, second pass (2026-12-04): what Meowth ex takes picked after its
+    Ability's row; "No way to the goal" kept; a draw's groups named by their outs and shown as
+    one entry when the outs and odds match, "Riolu or Solrock" when they differ by one goal
+    card (node 44's Lillie's draw: 158 groups → 6 entries; the tree 3.5 MB → 90 KB). This
+    reverses the M6 ruling (2026-12-02) that rows are never merged for display
+- ☐ Draw groups: a search classed by the goal parts it finds when the rules are sure to spend
+  it on one (owner question, 2026-12-04: why Poké Pad and Fighting Gong split node 44's
+  Lunar Cycle groups). Today a group that isn't covered keys every tracked class exactly, so
+  searches with different extra finds (Fighting Gong an Energy, Poké Pad a Lunatone) are
+  apart, though the order rules spend each on a goal card. Needs its exactness argument and
+  a check, tests against the reference search, and the positions before and after (fewer
+  groups to solve, not just to show). Ticket to write
 - ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
 - ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
   · blocked by 05

@@ -131,6 +131,23 @@ struct Class {
     searches: Option<Vec<usize>>,
     /// For a sure search: the cards its cost discards.
     cost: u32,
+    /// What it is to the goal, for a draw group's name.
+    role: Role,
+}
+
+/// What a tracked class is to the goal, for a draw group's name by its outs.
+#[derive(Clone, PartialEq, Eq, Debug)]
+enum Role {
+    /// A goal part's cards.
+    Part(usize),
+    /// Searches that find these goal parts.
+    Search(Vec<usize>),
+    /// Another out (a draw, a search for an out).
+    Out,
+    /// What an out needs (the Basic Fighting Energy Lunar Cycle discards).
+    Needed,
+    /// Tracked, but no out: left out of the name.
+    Other,
 }
 
 /// A draw valued by sure-out groups.
@@ -288,7 +305,32 @@ impl Search<'_> {
                 .map(|(cost, _)| cost)
                 .max()
                 .unwrap_or(0);
+            let part = parts_prints.iter().position(|p| members.iter().any(|i| p.contains(i)));
+            let sure = sure_prints
+                .iter()
+                .find(|(p, _, _)| members.iter().any(|i| p.contains(i)))
+                .map(|(_, _, finds)| finds.clone());
+            let printed = |list: &[Print]| members.iter().any(|&i| list.contains(&pool[i].0));
+            // A class of different cards is inert ones the outcomes merge: none does anything
+            // now, so none is an out here.
+            let mut card_names: Vec<&str> = members
+                .iter()
+                .filter_map(|&i| card_of(&pool[i].0).map(|c| c.name.as_str()))
+                .collect();
+            card_names.sort_unstable();
+            card_names.dedup();
+            let inert = card_names.len() > 1;
+            let role = match (part, sure, &searches) {
+                (Some(k), _, _) => Role::Part(k),
+                (None, Some(finds), _) => Role::Search(finds),
+                (None, None, Some(finds)) if !finds.is_empty() => Role::Search(finds.clone()),
+                _ if inert => Role::Other,
+                _ if members.iter().any(|&i| outs.outs.iter().any(|o| o.print == pool[i].0)) => Role::Out,
+                _ if printed(&outs.needed) => Role::Needed,
+                _ => Role::Other,
+            };
             let class = Class {
+                role,
                 cost,
                 prints: members.iter().map(|&i| pool[i].clone()).collect(),
                 size: members.iter().map(|&i| pool[i].1).sum(),
@@ -585,10 +627,13 @@ impl Draw {
         Outcome::Cards(prints)
     }
 
-    /// A group's name by its outs: for a covered group, each goal part's cards drawn and each
-    /// kind of sure search's (at least, as the key caps them); otherwise each tracked class's
-    /// cards drawn, exactly.
+    /// A group's name by its outs (owner, 2026-12-04): the goal cards drawn (each part at most
+    /// what it is short), the searches by the goal parts they find (at most the cards short),
+    /// the other outs, and each card an out needs as drawn or not; tracked cards that are no
+    /// out are left out. Groups with the same name and odds are shown as one (`rules.rs`).
     pub(super) fn name(&self, group: &Group) -> Vec<GroupCards> {
+        let v = &group.vectors[0];
+        let short: u32 = self.parts.iter().map(Part::missing).sum();
         let prints = |classes: &[usize]| -> Vec<Print> {
             let mut out: Vec<Print> = Vec::new();
             for &c in classes {
@@ -600,42 +645,54 @@ impl Draw {
             }
             out
         };
-        let mut name = Vec::new();
+        let part_classes = |parts: &[usize]| -> Vec<usize> {
+            parts.iter().flat_map(|&p| self.parts[p].classes.iter().copied()).collect()
+        };
+        let mut name: Vec<GroupCards> = Vec::new();
+        let mut push = |count: u32, prints: Vec<Print>, search: bool| {
+            if count == 0 {
+                return;
+            }
+            match name.iter_mut().find(|g| g.prints == prints && g.search == search) {
+                Some(g) => g.count += count,
+                None => name.push(GroupCards {
+                    count,
+                    prints,
+                    search,
+                    one_of: false,
+                }),
+            }
+        };
+        // A covered group's vectors share its key, not every count: read the key there.
+        let count = |c: usize| v[c];
+        for (k, part) in self.parts.iter().enumerate() {
+            let drawn = if group.covered {
+                group.key[k]
+            } else {
+                Self::of(v, &part.classes).min(part.missing())
+            };
+            push(drawn, prints(&part.classes), false);
+        }
         if group.covered {
-            let (parts, sures) = group.key.split_at(self.parts.len());
-            for (part, &count) in self.parts.iter().zip(parts) {
-                if count > 0 {
-                    name.push(GroupCards {
-                        count,
-                        prints: prints(&part.classes),
-                        search: false,
-                    });
-                }
+            for (sure, &n) in self.sures.iter().zip(&group.key[self.parts.len()..]) {
+                push(n, prints(&part_classes(&sure.finds)), true);
             }
-            for (sure, &count) in self.sures.iter().zip(sures) {
-                if count > 0 {
-                    let finds: Vec<usize> = sure
-                        .finds
-                        .iter()
-                        .flat_map(|&p| self.parts[p].classes.iter().copied())
-                        .collect();
-                    name.push(GroupCards {
-                        count,
-                        prints: prints(&finds),
-                        search: true,
-                    });
-                }
+        }
+        let mut searches: Vec<(Vec<usize>, u32)> = Vec::new();
+        for (c, class) in self.tracked.iter().enumerate() {
+            let n = count(c);
+            match &class.role {
+                Role::Search(finds) if !group.covered => match searches.iter_mut().find(|(f, _)| f == finds) {
+                    Some((_, k)) => *k += n,
+                    None => searches.push((finds.clone(), n)),
+                },
+                Role::Out if !group.covered => push(n, prints(&[c]), false),
+                Role::Needed if !group.covered => push(n.min(1), prints(&[c]), false),
+                _ => {}
             }
-        } else {
-            for (c, &count) in group.key.iter().enumerate().take(self.tracked.len()) {
-                if count > 0 {
-                    name.push(GroupCards {
-                        count,
-                        prints: prints(&[c]),
-                        search: false,
-                    });
-                }
-            }
+        }
+        for (finds, n) in searches {
+            push(n.min(short), prints(&part_classes(&finds)), true);
         }
         name
     }

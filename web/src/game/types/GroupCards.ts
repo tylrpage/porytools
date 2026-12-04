@@ -16,4 +16,9 @@ prints: Array<string>,
  * Searches that find one of `prints` (interchangeable ones counted together), not the
  * cards themselves.
  */
-search?: boolean, };
+search?: boolean, 
+/**
+ * Any one of `prints`' cards (entries that differ only by which goal card was drawn,
+ * shown as one: "Riolu or Solrock").
+ */
+oneOf?: boolean, };

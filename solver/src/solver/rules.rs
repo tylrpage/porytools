@@ -13,7 +13,7 @@ use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
 
-use super::line::{ChanceBranch, ChanceStep, LineOption, OptionPlay, Others};
+use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, Others};
 use super::outs::{OutKind, Outs, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
 use super::thin::{draw_range, shuffle_then_draw};
@@ -525,9 +525,11 @@ impl Rules<'_, '_> {
                 nodes,
                 next: Some(Box::new(line)),
                 group: Some(name),
+                groups: None,
             });
         }
         outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
+        let outcomes = self.shown_as_one(outcomes, parts);
         Ok(LineStep::Chance {
             odds,
             kind: ChanceStep::Draw,
@@ -535,6 +537,59 @@ impl Rules<'_, '_> {
             others: None,
             no_way: (no_way.count > 0).then_some(no_way),
         })
+    }
+
+    /// A draw's groups as shown (owner, 2026-12-04): groups with the same name by their outs
+    /// and the same odds are one entry, and so are two that differ only by one goal card for
+    /// another drawn as often ("Riolu or Solrock"). An entry's chance is its groups' sum, its
+    /// odds theirs; its example hand and line are its likeliest group's. Valuing is done: this
+    /// only changes what the tree lists. `outcomes` likeliest first.
+    fn shown_as_one(&self, outcomes: Vec<ChanceBranch>, parts: &[Part]) -> Vec<ChanceBranch> {
+        let same_odds = |a: f64, b: f64| (a - b).abs() <= 1e-9;
+        let goal_card = |print: &Print| {
+            self.search
+                .cards
+                .of_print(print)
+                .is_some_and(|card| parts.iter().any(|(group, _)| names(group, print, card)))
+        };
+        let mut shown: Vec<ChanceBranch> = Vec::new();
+        let join = |into: &mut ChanceBranch, other: &ChanceBranch| {
+            into.chance += other.chance;
+            into.groups = Some(into.groups.unwrap_or(1) + other.groups.unwrap_or(1));
+        };
+        for branch in outcomes {
+            match shown
+                .iter_mut()
+                .find(|s| s.group == branch.group && same_odds(s.odds, branch.odds))
+            {
+                Some(s) => join(s, &branch),
+                None => shown.push(branch),
+            }
+        }
+        // Then the ones that differ by one goal card, until none do.
+        loop {
+            let mut found = None;
+            'pairs: for i in 0..shown.len() {
+                for j in i + 1..shown.len() {
+                    if !same_odds(shown[i].odds, shown[j].odds) {
+                        continue;
+                    }
+                    let (Some(a), Some(b)) = (&shown[i].group, &shown[j].group) else {
+                        continue;
+                    };
+                    if let Some(merged) = one_goal_card_apart(a, b, &goal_card) {
+                        found = Some((i, j, merged));
+                        break 'pairs;
+                    }
+                }
+            }
+            let Some((i, j, merged)) = found else { break };
+            let other = shown.remove(j);
+            join(&mut shown[i], &other);
+            shown[i].group = Some(merged);
+        }
+        shown.sort_by(|a, b| b.chance.total_cmp(&a.chance));
+        shown
     }
 
     fn count(&self) -> Result<(), SolveError> {
@@ -1427,6 +1482,40 @@ fn alternatives(goal: &Goal) -> Vec<Vec<Part<'_>>> {
 }
 
 /// The line tree of a line's steps, ending in `end`: each step at the odds after it.
+/// The name of two entries that differ only by one goal card for another drawn as often, as
+/// one ("Riolu or Solrock"); `None` when they differ otherwise.
+fn one_goal_card_apart(
+    a: &[GroupCards],
+    b: &[GroupCards],
+    goal_card: &dyn Fn(&Print) -> bool,
+) -> Option<Vec<GroupCards>> {
+    if a.len() != b.len() {
+        return None;
+    }
+    let only_a: Vec<&GroupCards> = a.iter().filter(|g| !b.contains(g)).collect();
+    let only_b: Vec<&GroupCards> = b.iter().filter(|g| !a.contains(g)).collect();
+    let ([x], [y]) = (only_a.as_slice(), only_b.as_slice()) else {
+        return None;
+    };
+    let goal_cards = |g: &GroupCards| !g.search && g.prints.iter().all(goal_card);
+    if x.count != y.count || !goal_cards(x) || !goal_cards(y) {
+        return None;
+    }
+    let mut prints = x.prints.clone();
+    prints.extend(y.prints.iter().filter(|p| !x.prints.contains(p)).cloned());
+    let either = GroupCards {
+        count: x.count,
+        prints,
+        search: false,
+        one_of: true,
+    };
+    Some(
+        a.iter()
+            .map(|g| if g == *x { either.clone() } else { g.clone() })
+            .collect(),
+    )
+}
+
 /// A decision's options as a step: each with its line and odds, the best first (the first of
 /// equals stays first).
 fn options_step(lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {

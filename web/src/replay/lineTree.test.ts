@@ -37,10 +37,14 @@ describe("a draw group's words", () => {
     )
   })
 
-  it('counts a class of many alike cards as other cards, and a group of none as no outs', () => {
+  it('counts a class of many alike cards as other cards, a group of none as no outs', () => {
     const alike = ['ASC-181', '30C-127', 'SSP-177']
     expect(groupWords(db, [{ count: 5, prints: alike }])).toBe('5 other cards')
     expect(groupWords(db, [])).toBe('No outs')
+    // Entries that differ by one goal card, shown as one: every card named.
+    expect(groupWords(db, [{ count: 1, prints: [riolu, solrock, 'ASC-105'], oneOf: true }])).toBe(
+      'Riolu or Solrock or Lunatone',
+    )
     expect(ifWords(db, 'draw', { kind: 'cards', value: [] }, 0.28, 'No outs')).toBe(
       'If you draw no outs (28%)',
     )

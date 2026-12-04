@@ -334,8 +334,9 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   Lillie's Determination" row). It is a picker titled "If you draw" (or "If your prizes are",
   "If the coin flip is"; dashed and muted, for looking, not choosing): each draw
   group by its outs with its chance and its odds after ("Riolu, a search for Solrock · 15% →
-  100%", "No outs · 1% → 28%"), likeliest first, then "No way to the goal · 2%", which ends
-  the line. Under it, "For example: …", the hand the line deals for that group.
+  100%", "Riolu or Solrock, Basic Fighting Energy · 3% → 70%", "No outs · 1% → 28%"),
+  likeliest first, then "No way to the goal · 2%", which ends the line. Groups with the same
+  outs and odds are one entry (`docs/solver.md`, "Built (M6a 07)"). Under it, "For example: …", the hand the line deals for that group.
 - Picking another option or group rewrites every row below at once (the solver valued them
   all up front); a picker that exists only under one option appears only then.
 - It opens on the **default line**: the best option at each decision, and at each chance step

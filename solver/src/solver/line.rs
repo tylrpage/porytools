@@ -168,10 +168,15 @@ pub struct ChanceBranch {
     /// The line from there; `None` when it isn't expanded (`line_tree_from` expands it).
     pub next: Option<Box<LineStep>>,
     /// For a draw group of the line rules: what it drew, by its outs. Empty: no out. The
-    /// outcome is one example hand of the group.
+    /// outcome is one example hand of the group (of the likeliest when several are shown as
+    /// one).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub group: Option<Vec<GroupCards>>,
+    /// How many draw groups it shows as one (`None`: one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub groups: Option<u32>,
 }
 
 /// Cards a draw group drew (M6a 07): how many, of which cards.
@@ -187,6 +192,10 @@ pub struct GroupCards {
     /// cards themselves.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub search: bool,
+    /// Any one of `prints`' cards (entries that differ only by which goal card was drawn,
+    /// shown as one: "Riolu or Solrock").
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one_of: bool,
 }
 
 /// Outcomes of a chance step summed together.
@@ -561,6 +570,7 @@ impl Search<'_> {
                 odds,
                 next: line,
                 group: None,
+                groups: None,
             });
         }
         let no_way: Vec<_> = no_way.into_iter().map(|(o, _, p, v)| (o, p, v)).collect();

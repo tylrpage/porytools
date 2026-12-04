@@ -10,7 +10,7 @@ use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Command, Session};
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, Expand, Goal, GoalAnswer, Horizon, LineOption, LineStep, OptionPlay, Question, SpeedUps, rules_attempt,
+    Attempt, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay, Question, SpeedUps, rules_attempt,
     rules_table,
 };
 
@@ -211,6 +211,76 @@ fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
         ]
     );
     assert!(chance_steps_summing_to_1(&tree.root) > 4);
+}
+
+/// A draw entry's outs in words, each item's card names sorted ("Riolu or Solrock").
+fn outs_words(cards: &Cards, group: &[GroupCards]) -> String {
+    let mut items: Vec<String> = group
+        .iter()
+        .map(|g| {
+            let mut names: Vec<String> = g.prints.iter().map(|p| cards.of_print(p).unwrap().name.clone()).collect();
+            names.sort();
+            names.dedup();
+            let names = names.join(" or ");
+            match (g.search, g.count) {
+                (true, 1) => format!("a search for {names}"),
+                (true, n) => format!("{n} searches for {names}"),
+                (false, 1) => names,
+                (false, n) => format!("{n} {names}"),
+            }
+        })
+        .collect();
+    items.sort();
+    items.join(", ")
+}
+
+#[test]
+fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
+    // The owner's call (2026-12-04): entries named by their outs only (goal cards, searches by
+    // the goal cards they find, other outs, a needed card drawn or not), merged when the outs
+    // and the odds match, and two that differ only by one goal card for another read "Riolu or
+    // Solrock". Lillie's draw at node 44 has only four odds: 100%, 70.41%, 28.14% and 0.
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let goal = in_hand_all(&["Solrock", "Riolu"]);
+    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { tree, .. },
+        ..
+    } = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
+    let (_, _, draw) = line_to_the_draw(&s, &tree.root);
+    let LineStep::Chance { outcomes, no_way, .. } = draw else {
+        panic!("{draw:?}");
+    };
+    let mut shown: Vec<(f64, f64, String)> = outcomes
+        .iter()
+        .map(|o| (o.chance * 100.0, o.odds * 100.0, outs_words(&cards, o.group.as_deref().unwrap())))
+        .collect();
+    shown.sort_by(|a, b| a.2.cmp(&b.2));
+    // The odds of each, and the covered entries' chance (73.78%), as in the reviewed table.
+    let mut expected: Vec<(f64, &str)> = vec![
+        (100.0, "2 searches for Riolu or Solrock"),
+        (100.0, "Riolu or Solrock, a search for Riolu or Solrock"),
+        (70.41, "Basic Fighting Energy, a search for Riolu or Solrock"),
+        (28.14, "Basic Fighting Energy"),
+        (100.0, "Riolu, Solrock"),
+        (70.41, "Basic Fighting Energy, Riolu or Solrock"),
+    ];
+    expected.sort_by(|a, b| a.1.cmp(b.1));
+    assert_eq!(shown.len(), expected.len(), "{shown:#?}");
+    for ((_, odds, words), (o, w)) in shown.iter().zip(&expected) {
+        assert_eq!(words, w, "{shown:#?}");
+        assert!((odds - o).abs() < 0.01, "{words}: {odds}");
+    }
+    let covered: f64 = shown.iter().filter(|s| s.1 == 100.0).map(|s| s.0).sum();
+    assert!((covered - 73.78).abs() < 0.01, "{covered}");
+    let all: f64 = shown.iter().map(|s| s.0).sum::<f64>() + no_way.unwrap().chance * 100.0;
+    assert!((all - 100.0).abs() < 1e-9, "{all}");
+    assert!((no_way.unwrap().chance * 100.0 - 2.41).abs() < 0.01);
 }
 
 #[test]

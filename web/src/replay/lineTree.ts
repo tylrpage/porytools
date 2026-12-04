@@ -69,7 +69,7 @@ export function groupWords(db: CardDb, group: GroupCards[]): string {
   if (group.length === 0) return 'No outs'
   const words = group.map((g) => {
     const names = [...new Set(g.prints.map((p) => db.cardOfPrint(p)?.name ?? db.printLabel(p)))]
-    if (!g.search && names.length > 2) return `${g.count} other ${g.count === 1 ? 'card' : 'cards'}`
+    if (!g.search && !g.oneOf && names.length > 2) return `${g.count} other ${g.count === 1 ? 'card' : 'cards'}`
     const of = names.join(' or ')
     if (g.search) return g.count === 1 ? `a search for ${of}` : `${g.count} searches for ${of}`
     return g.count === 1 ? of : `${g.count} ${of}`

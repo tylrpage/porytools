@@ -32,6 +32,11 @@ nodes: Array<Node>,
 next: LineStep | null, 
 /**
  * For a draw group of the line rules: what it drew, by its outs. Empty: no out. The
- * outcome is one example hand of the group.
+ * outcome is one example hand of the group (of the likeliest when several are shown as
+ * one).
  */
-group?: Array<GroupCards>, };
+group?: Array<GroupCards>, 
+/**
+ * How many draw groups it shows as one (`None`: one).
+ */
+groups?: number, };

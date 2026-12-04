@@ -273,15 +273,25 @@ line tree as `LineStep::Options`, each with what it plays (`OptionPlay`: play, b
 Ability, take with the search being answered, keep for the shuffle), its card, its odds and
 its line, the best first (equal: the one the rules chose before, kept before played): rule 3's
 played or kept, rule 5's orders, rule 7's Supporters from the hand or from a search's pick. A
-draw group's branch carries its name by its outs (`GroupCards`, `Draw::name`): for a covered
-group, each goal part's cards and each kind of sure search drawn, at least (the key's caps);
-otherwise each tracked class drawn, exactly; none is "No outs". Groups worth 0 stay summed
+draw group's branch carries its name by its outs (`GroupCards`, `Draw::name`; owner,
+2026-12-04): the goal cards drawn (each part at most what it is short), the searches by the
+goal parts they find (at most the cards short), the other outs by name, and a card an out
+needs as drawn or not; tracked cards that are no out (and a class of different inert cards
+the outcomes merge) are left out; none is "No outs". The tree then shows groups with the
+same name and the same odds as one entry, and two that differ only by one goal card for
+another drawn as often as one too ("Riolu or Solrock", `one_of`;
+`Rules::shown_as_one`): its chance is the sum, its odds theirs, its example hand and line its
+likeliest group's, `groups` how many it holds. Valuing is done first, so no number changes.
+Node 44's Lillie's draw: 158 groups reaching the goal shown as 6 entries (100%: two searches
+40.38%, Riolu or Solrock and a search 29.62%, Riolu and Solrock 3.78%; 70.41%: a search and
+the Energy 15.62%, Riolu or Solrock and the Energy 3.47%; 28.14%: the Energy 4.72%), and the
+tree from about 3.5 MB to 90 KB. Groups worth 0 stay summed
 into the step's no-way part ("No way to the goal" on the page, which ends the line), so a
 group named "No outs" can still reach (node 44: Lunar Cycle, 28.14%). The owner's table is read
 off the tree: the options at every level before the first draw, a nested one named after its
 parent ("Judge: play Ultra Ball"), a discard the engine answers itself (one Basic Fighting
 Energy in hand) printed as "the only choice", and each group's name. Node 44's tree: 552
-chance steps, about 3.5 MB of JSON. Tests: `line_rules.rs` (Ultra Ball played and kept with
+chance steps. Tests: `line_rules.rs` (Ultra Ball played and kept with
 their closed forms, Lillie's Determination and Judge with Judge's odds from the reference
 search, a draw's groups named with their closed-form chances), `drawing_abilities.rs` (two
 Abilities' orders, both closed forms), `solver_line_rules.rs` (node 44's options as the owner

@@ -44,7 +44,10 @@ pub fn rules_table(q: &Question, max_positions: u64) -> Result<String, SolveErro
         for branch in outcomes {
             let mut at = s.clone();
             at.call(branch.outcome.clone()).expect("a group's example");
-            let name = branch.group.as_deref().map_or_else(String::new, |g| group_words(q.cards, g));
+            let mut name = branch.group.as_deref().map_or_else(String::new, |g| group_words(q.cards, g));
+            if let Some(n) = branch.groups {
+                name = format!("{name} ({n} groups)");
+            }
             let _ = writeln!(
                 out,
                 "  {:>7}  {:>7}  {name}: {}",
@@ -164,7 +167,7 @@ fn group_words(cards: &Cards, group: &[GroupCards]) -> String {
                     names.push(name);
                 }
             }
-            if names.len() > 2 && !g.search {
+            if names.len() > 2 && !g.search && !g.one_of {
                 return format!("{} other {}", g.count, if g.count == 1 { "card" } else { "cards" });
             }
             let names = names.join(" or ");

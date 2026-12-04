@@ -243,7 +243,7 @@ _Avoid_: heuristic, macro move, strategy
 **Draw group**:
 The outcomes of a chance step (a draw, or which cards are prized) that the line rules can't
 tell apart, valued once, with one chance from the closed form. Named by its outs: "Riolu and
-a search", "No outs".
+a search", "No outs". The line tree shows groups with the same outs and odds as one entry.
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
 **Missed line**:
