@@ -8,7 +8,10 @@ use super::small_boards::all_in_hand;
 use super::*;
 use crate::engine::{Command, Outcome, Session};
 use crate::solver::rules::{Step, play_step};
-use crate::solver::{Attempt, Expand, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, SolveError, rules_attempt};
+use crate::solver::{
+    Attempt, Expand, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, SolveError,
+    rules_attempt,
+};
 
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
 const LILLIES_DETERMINATION: &str = "MEG-119";
@@ -336,7 +339,15 @@ fn the_web_fixtures_of_a_line_tree_with_options_and_groups_are_current() {
         (JUDGE, 2),
         (POKE_PAD, 3),
     ]);
-    let hand = [RIOLU, POKE_PAD, JUDGE, LILLIES_DETERMINATION, FIGHTING, FIGHTING, FIGHTING];
+    let hand = [
+        RIOLU,
+        POKE_PAD,
+        JUDGE,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
     let prizes = [MAKUHITA, FIGHTING, FIGHTING, FIGHTING, POKE_PAD, RIOLU];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
     play_first(&mut s, POKE_PAD);
@@ -356,7 +367,10 @@ fn the_web_fixtures_of_a_line_tree_with_options_and_groups_are_current() {
         assert_eq!(outcomes.len(), 2, "{outcomes:?}");
     }
     fixture("solver-options-board.json", s.record().to_json());
-    fixture("solver-options-answer.json", serde_json::to_string(&answer).unwrap());
+    fixture(
+        "solver-options-answer.json",
+        serde_json::to_string(&answer).unwrap(),
+    );
 }
 
 #[test]
@@ -807,7 +821,10 @@ fn lillies_determination_and_judge_both_reach_the_tree_with_their_odds() {
     };
     let options: Vec<_> = first_options(&tree.root).iter().map(option_words).collect();
     assert_eq!(options.len(), 2, "{options:?}");
-    assert_eq!((options[0].0, options[0].1), (OptionPlay::Play, LILLIES_DETERMINATION));
+    assert_eq!(
+        (options[0].0, options[0].1),
+        (OptionPlay::Play, LILLIES_DETERMINATION)
+    );
     assert!(close(options[0].2, lillies), "{options:?} vs {lillies}");
     assert_eq!((options[1].0, options[1].1), (OptionPlay::Play, JUDGE));
     assert!(close(options[1].2, judge), "{options:?} vs {judge}");
@@ -853,13 +870,20 @@ fn a_draws_groups_are_named_by_their_outs() {
     assert!(close(no_way.unwrap().chance, c(46, 8) / c(50, 8)));
     // The cards of each example hand its name counts: the Riolu, or the search; never the
     // Psychic Energy filling the hand.
-    let Outcome::Cards(hand) = &outcomes[0].outcome else { unreachable!() };
+    let Outcome::Cards(hand) = &outcomes[0].outcome else {
+        unreachable!()
+    };
     assert!(hand.contains(&RIOLU.to_string()));
     assert_eq!(outcomes[0].named.as_deref(), Some(&[RIOLU.to_string()][..]));
     let named = outcomes[1].named.clone().expect("the cards its name counts");
     assert_eq!(named.len(), 1, "{named:?}");
-    assert!([POKE_PAD, FIGHTING_GONG].contains(&named[0].as_str()), "{named:?}");
-    let Outcome::Cards(hand) = &outcomes[1].outcome else { unreachable!() };
+    assert!(
+        [POKE_PAD, FIGHTING_GONG].contains(&named[0].as_str()),
+        "{named:?}"
+    );
+    let Outcome::Cards(hand) = &outcomes[1].outcome else {
+        unreachable!()
+    };
     assert!(hand.contains(&named[0]));
 }
 
@@ -877,5 +901,8 @@ fn the_web_fixtures_of_a_search_picking_between_supporters_are_current() {
     assert_eq!(options.len(), 2, "{options:?}");
     assert!(options.iter().all(|o| o.play == OptionPlay::Take), "{options:?}");
     fixture("solver-meowth-board.json", s.record().to_json());
-    fixture("solver-meowth-answer.json", serde_json::to_string(&answer).unwrap());
+    fixture(
+        "solver-meowth-answer.json",
+        serde_json::to_string(&answer).unwrap(),
+    );
 }

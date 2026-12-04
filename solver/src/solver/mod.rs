@@ -42,9 +42,9 @@ mod thin;
 
 use key::{Key, Keys};
 pub use line::{
-    Attempt, ChanceBranch, ChanceStep, Expand, GoalAnswer, GroupCards, LineOption, LineStep, LineTree, Move, OptionPlay,
-    Others, Question,
-    answer, attempt, line_tree, line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
+    Attempt, ChanceBranch, ChanceStep, Expand, GoalAnswer, GroupCards, LineOption, LineStep, LineTree, Move,
+    OptionPlay, Others, Question, answer, attempt, line_tree, line_tree_from, line_tree_going,
+    line_tree_going_with, line_tree_with,
 };
 pub use outs::{Out, OutKind, Outs, outs};
 use reach::Reacher;
@@ -200,7 +200,10 @@ pub enum SolveError {
     /// A draw after a draw group counts apart cards the group counted together as harmless,
     /// so the group's value wouldn't be exact (`docs/solver.md`, "Why a draw group's value is exact for the
     /// line"): the card and the draw. A bug or a missing rule, never a value.
-    NotExact { card: String, draw: String },
+    NotExact {
+        card: String,
+        draw: String,
+    },
 }
 
 impl std::fmt::Display for SolveError {

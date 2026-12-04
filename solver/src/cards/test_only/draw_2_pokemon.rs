@@ -20,7 +20,15 @@ mod tests {
     #[test]
     fn once_during_your_turn_it_draws_2() {
         let deck: Contents = vec![(DRAW_2_POKEMON.into(), 4), (PSYCHIC.into(), 56)];
-        let hand = [DRAW_2_POKEMON, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+        let hand = [
+            DRAW_2_POKEMON,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+        ];
         let mut s = your_turn_1(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
         let pokemon = s.state().players[0].active.as_ref().unwrap().stack[0];
         s.submit(Command::UseAbility { pokemon }).unwrap();

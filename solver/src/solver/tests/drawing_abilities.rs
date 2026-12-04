@@ -5,9 +5,9 @@
 
 use super::inert::{LUNATONE, SOLROCK, contents, play_first};
 use super::line_rules::answer;
+use super::line_rules::{chances, option_words};
 use super::*;
 use crate::engine::Session;
-use super::line_rules::{chances, option_words};
 use crate::solver::{GoalAnswer, LineStep, OptionPlay};
 
 const PSYCHIC: &str = "MEE-5";
@@ -61,7 +61,15 @@ fn draw_4_then_lunar_cycle() -> Session<'static> {
         (FIGHTING, 4),
         (PSYCHIC, 14),
     ]);
-    let hand = [LUNATONE, SOLROCK, POKE_PAD, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
@@ -81,7 +89,10 @@ fn a_supporters_draw_then_lunar_cycle_matches_the_reference_search() {
         let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
             panic!("already true");
         };
-        assert!(close(odds, reference), "{goal:?}: {odds} vs the reference's {reference}");
+        assert!(
+            close(odds, reference),
+            "{goal:?}: {odds} vs the reference's {reference}"
+        );
     }
 }
 
@@ -99,7 +110,15 @@ fn a_test_only_pokemon_whose_ability_draws_2_is_used_with_no_change_to_the_rules
         (FIGHTING, 4),
         (PSYCHIC, 50),
     ]);
-    let hand = [DRAW_2_POKEMON, SOLROCK, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        DRAW_2_POKEMON,
+        SOLROCK,
+        POKE_PAD,
+        FIGHTING,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
@@ -146,7 +165,15 @@ fn a_lunatone_drawn_by_the_supporter_is_benched_and_its_lunar_cycle_used() {
         (FIGHTING, 4),
         (PSYCHIC, 14),
     ]);
-    let hand = [SOLROCK, POKE_PAD, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        SOLROCK,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
@@ -158,7 +185,10 @@ fn a_lunatone_drawn_by_the_supporter_is_benched_and_its_lunar_cycle_used() {
         let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
             panic!("already true");
         };
-        assert!(close(odds, reference), "{goal:?}: {odds} vs the reference's {reference}");
+        assert!(
+            close(odds, reference),
+            "{goal:?}: {odds} vs the reference's {reference}"
+        );
     }
 }
 
@@ -168,7 +198,11 @@ fn chance_steps_summing_to_1(step: &LineStep) -> usize {
     match step {
         LineStep::Command { next, .. } | LineStep::Choice { next, .. } => chance_steps_summing_to_1(next),
         LineStep::Chance { outcomes, .. } => {
-            assert!(close(chances(step), 1.0), "the groups' chances sum to {}", chances(step));
+            assert!(
+                close(chances(step), 1.0),
+                "the groups' chances sum to {}",
+                chances(step)
+            );
             1 + outcomes
                 .iter()
                 .filter_map(|o| o.next.as_deref())
@@ -192,7 +226,9 @@ fn deepest_chain(step: &LineStep) -> usize {
                 .max()
                 .unwrap_or(0)
         }
-        LineStep::Options { options, .. } => options.iter().map(|o| deepest_chain(&o.line)).max().unwrap_or(0),
+        LineStep::Options { options, .. } => {
+            options.iter().map(|o| deepest_chain(&o.line)).max().unwrap_or(0)
+        }
         LineStep::End { .. } => 0,
     }
 }
@@ -213,7 +249,15 @@ fn a_chain_of_three_draws_matches_the_reference_search() {
         (FIGHTING, 3),
         (PSYCHIC, 14),
     ]);
-    let hand = [LUNATONE, SOLROCK, DRAW_2_POKEMON, POKE_PAD, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC];
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        DRAW_2_POKEMON,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 2, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
@@ -225,7 +269,10 @@ fn a_chain_of_three_draws_matches_the_reference_search() {
         let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
             panic!("already true");
         };
-        assert!(close(odds, reference), "{goal:?}: {odds} vs the reference's {reference}");
+        assert!(
+            close(odds, reference),
+            "{goal:?}: {odds} vs the reference's {reference}"
+        );
         assert!(chance_steps_summing_to_1(&tree.root) > 0);
         assert_eq!(deepest_chain(&tree.root), 3, "{goal:?}");
     }
@@ -246,7 +293,15 @@ fn two_drawing_abilities_usable_at_once_are_both_used() {
         (FIGHTING, 4),
         (PSYCHIC, 49),
     ]);
-    let hand = [LUNATONE, SOLROCK, DRAW_2_POKEMON, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC];
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        DRAW_2_POKEMON,
+        POKE_PAD,
+        FIGHTING,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 2, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
@@ -302,7 +357,15 @@ fn of_two_drawing_abilities_competing_for_one_energy_the_better_order_is_kept() 
     ]);
     // Energy Draw 2 Pokémon Active, so it is the first option the rules list: Lunar Cycle first
     // must win by its value.
-    let hand = [ENERGY_DRAW_2_POKEMON, LUNATONE, SOLROCK, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC];
+    let hand = [
+        ENERGY_DRAW_2_POKEMON,
+        LUNATONE,
+        SOLROCK,
+        POKE_PAD,
+        FIGHTING,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 2, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
@@ -310,16 +373,27 @@ fn of_two_drawing_abilities_competing_for_one_energy_the_better_order_is_kept() 
     let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
         panic!("already true");
     };
-    assert!(close(odds, lunar_cycle_first), "{odds} vs {lunar_cycle_first} (the other order {draw_2_first})");
+    assert!(
+        close(odds, lunar_cycle_first),
+        "{odds} vs {lunar_cycle_first} (the other order {draw_2_first})"
+    );
     // Both orders are options with their odds, Lunar Cycle first.
     let LineStep::Options { options, .. } = &tree.root else {
         panic!("{:?}", tree.root);
     };
     let named: Vec<_> = options.iter().map(option_words).collect();
     assert_eq!(named.len(), 2, "{named:?}");
-    assert_eq!((named[0].0, named[0].1), (OptionPlay::UseAbility, LUNATONE), "{named:?}");
+    assert_eq!(
+        (named[0].0, named[0].1),
+        (OptionPlay::UseAbility, LUNATONE),
+        "{named:?}"
+    );
     assert!(close(named[0].2, lunar_cycle_first), "{named:?}");
-    assert_eq!((named[1].0, named[1].1), (OptionPlay::UseAbility, ENERGY_DRAW_2_POKEMON), "{named:?}");
+    assert_eq!(
+        (named[1].0, named[1].1),
+        (OptionPlay::UseAbility, ENERGY_DRAW_2_POKEMON),
+        "{named:?}"
+    );
     assert!(close(named[1].2, draw_2_first), "{named:?}");
 }
 
@@ -358,7 +432,10 @@ fn first_play(s: &Session<'static>, goal: &Goal, closed_form: f64) -> crate::eng
     let GoalAnswer::Odds { odds, tree, .. } = answer(s, goal) else {
         panic!("already true");
     };
-    assert!(close(reference, closed_form), "the reference's {reference} vs {closed_form}");
+    assert!(
+        close(reference, closed_form),
+        "the reference's {reference} vs {closed_form}"
+    );
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
     let LineStep::Command { command, .. } = &tree.root else {
         panic!("{:?}", tree.root);
@@ -374,7 +451,10 @@ fn when_the_search_finds_every_card_still_short_the_line_draws_first() {
     let s = lunar_cycle_and(FIGHTING_GONG, [RIOLU, MAKUHITA]);
     let goal = super::small_boards::all_in_hand(&["Riolu", "Makuhita"]);
     let command = first_play(&s, &goal, 8.0 / 15.0);
-    assert!(matches!(command, crate::engine::Command::UseAbility { .. }), "{command:?}");
+    assert!(
+        matches!(command, crate::engine::Command::UseAbility { .. }),
+        "{command:?}"
+    );
 }
 
 #[test]

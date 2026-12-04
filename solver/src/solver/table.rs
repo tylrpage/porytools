@@ -44,7 +44,10 @@ pub fn rules_table(q: &Question, max_positions: u64) -> Result<String, SolveErro
         for branch in outcomes {
             let mut at = s.clone();
             at.call(branch.outcome.clone()).expect("a group's example");
-            let mut name = branch.group.as_deref().map_or_else(String::new, |g| group_words(q.cards, g));
+            let mut name = branch
+                .group
+                .as_deref()
+                .map_or_else(String::new, |g| group_words(q.cards, g));
             if let Some(n) = branch.groups {
                 name = format!("{name} ({n} groups)");
             }
@@ -110,7 +113,14 @@ fn steps<'a, 's>(s: &Session<'s>, mut step: &'a LineStep) -> (Vec<String>, Sessi
                 break;
             }
             LineStep::End { reached } => {
-                words.push(if *reached { "the goal holds" } else { "can't reach the goal" }.into());
+                words.push(
+                    if *reached {
+                        "the goal holds"
+                    } else {
+                        "can't reach the goal"
+                    }
+                    .into(),
+                );
                 break;
             }
         }
@@ -168,7 +178,11 @@ fn group_words(cards: &Cards, group: &[GroupCards]) -> String {
                 }
             }
             if names.len() > 2 && !g.search && !g.one_of {
-                return format!("{} other {}", g.count, if g.count == 1 { "card" } else { "cards" });
+                return format!(
+                    "{} other {}",
+                    g.count,
+                    if g.count == 1 { "card" } else { "cards" }
+                );
             }
             let names = names.join(" or ");
             match (g.search, g.count) {
@@ -212,7 +226,9 @@ fn command_card(command: &Command) -> Option<crate::game::Id> {
 }
 
 fn card_name(cards: &Cards, print: &str) -> String {
-    cards.of_print(print).map_or_else(|| print.to_string(), |c| c.name.clone())
+    cards
+        .of_print(print)
+        .map_or_else(|| print.to_string(), |c| c.name.clone())
 }
 
 fn percent(p: f64) -> String {

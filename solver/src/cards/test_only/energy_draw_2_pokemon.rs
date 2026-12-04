@@ -29,7 +29,15 @@ mod tests {
 
     #[test]
     fn it_discards_a_basic_fighting_energy_and_draws_2() {
-        let hand = [ENERGY_DRAW_2_POKEMON, FIGHTING, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+        let hand = [
+            ENERGY_DRAW_2_POKEMON,
+            FIGHTING,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+        ];
         let mut s = your_turn_1(deck(), &hand, 0, &[PSYCHIC; 6], PSYCHIC);
         let pokemon = s.state().players[0].active.as_ref().unwrap().stack[0];
         let energy = in_hand(&s, FIGHTING)[0];
@@ -52,7 +60,15 @@ mod tests {
 
     #[test]
     fn without_a_basic_fighting_energy_in_hand_it_cannot_be_used() {
-        let hand = [ENERGY_DRAW_2_POKEMON, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+        let hand = [
+            ENERGY_DRAW_2_POKEMON,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+            PSYCHIC,
+        ];
         let mut s = your_turn_1(deck(), &hand, 0, &[PSYCHIC; 6], PSYCHIC);
         let pokemon = s.state().players[0].active.as_ref().unwrap().stack[0];
         assert_eq!(

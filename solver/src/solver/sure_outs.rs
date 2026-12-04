@@ -305,7 +305,9 @@ impl Search<'_> {
                 .map(|(cost, _)| cost)
                 .max()
                 .unwrap_or(0);
-            let part = parts_prints.iter().position(|p| members.iter().any(|i| p.contains(i)));
+            let part = parts_prints
+                .iter()
+                .position(|p| members.iter().any(|i| p.contains(i)));
             let sure = sure_prints
                 .iter()
                 .find(|(p, _, _)| members.iter().any(|i| p.contains(i)))
@@ -325,7 +327,12 @@ impl Search<'_> {
                 (None, Some(finds), _) => Role::Search(finds),
                 (None, None, Some(finds)) if !finds.is_empty() => Role::Search(finds.clone()),
                 _ if inert => Role::Other,
-                _ if members.iter().any(|&i| outs.outs.iter().any(|o| o.print == pool[i].0)) => Role::Out,
+                _ if members
+                    .iter()
+                    .any(|&i| outs.outs.iter().any(|o| o.print == pool[i].0)) =>
+                {
+                    Role::Out
+                }
                 _ if printed(&outs.needed) => Role::Needed,
                 _ => Role::Other,
             };
@@ -646,7 +653,10 @@ impl Draw {
             out
         };
         let part_classes = |parts: &[usize]| -> Vec<usize> {
-            parts.iter().flat_map(|&p| self.parts[p].classes.iter().copied()).collect()
+            parts
+                .iter()
+                .flat_map(|&p| self.parts[p].classes.iter().copied())
+                .collect()
         };
         let mut name: Vec<GroupCards> = Vec::new();
         let mut push = |count: u32, prints: Vec<Print>, search: bool| {
@@ -682,10 +692,12 @@ impl Draw {
         for (c, class) in self.tracked.iter().enumerate() {
             let n = count(c);
             match &class.role {
-                Role::Search(finds) if !group.covered => match searches.iter_mut().find(|(f, _)| f == finds) {
-                    Some((_, k)) => *k += n,
-                    None => searches.push((finds.clone(), n)),
-                },
+                Role::Search(finds) if !group.covered => {
+                    match searches.iter_mut().find(|(f, _)| f == finds) {
+                        Some((_, k)) => *k += n,
+                        None => searches.push((finds.clone(), n)),
+                    }
+                }
                 Role::Out if !group.covered => push(n, prints(&[c]), false),
                 Role::Needed if !group.covered => push(n.min(1), prints(&[c]), false),
                 _ => {}
