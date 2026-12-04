@@ -1033,7 +1033,11 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
 - ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
 - ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
   · blocked by 05
-- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09
+- ☐ [11 A drawing effect before the Supporter's shuffle](docs/tickets/m6a/11-draw-before-the-shuffle.md)
+  · blocked by none (05 done). The missed line of 05 (owner, 2026-12-04): the option, thin
+  right before the Supporter, groups that count playable cards by their limits, the cache
+  at a draw
+- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
