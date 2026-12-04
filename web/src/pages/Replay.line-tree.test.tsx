@@ -122,6 +122,9 @@ describe('the line tree', () => {
     ])
     expect(picked(draw)).toBe('Makuhita · 91% → 100%')
     expect(tree(sheet)).toHaveTextContent(/For example: .*Makuhita/)
+    // The cards the group is named for are marked in the example hand; the rest are not.
+    const marked = [...tree(sheet).querySelectorAll('.line-example-out')].map((e) => e.textContent)
+    expect(marked).toEqual(['Makuhita'])
     // One row per action in its log sentence: the Energy, then Lillie's with its draw, before
     // the picker over what it drew.
     const actions = rows(sheet)
@@ -213,6 +216,19 @@ describe('the line tree', () => {
     expect(card).toHaveTextContent('With your choices: 75%')
   })
 
+  it("groups a play choice with the plays made only because it's picked", async () => {
+    const sheet = await withTree()
+    const li = (el: HTMLElement) => el.closest('li')!
+    const energy = within(tree(sheet)).getByRole('button', { name: /Energy.*Show it$/ })
+    const lillies = within(tree(sheet)).getByRole('button', { name: /Lillie's.*Show it$/ })
+    // Lillie's Determination is played only if picked: in the group, which ends with it.
+    expect(li(picker(sheet, 'Your play'))).toHaveClass('in-option')
+    expect(li(lillies)).toHaveClass('in-option', 'option-end')
+    // The Energy before the choice and the draw's picker after it are not.
+    expect(li(energy)).not.toHaveClass('in-option')
+    expect(li(picker(sheet, 'If you draw'))).not.toHaveClass('in-option')
+  })
+
   it('tells your plays apart from what a draw gave', async () => {
     const sheet = await withTree()
     expect(picker(sheet, 'Your play').closest('.line-picker')).toHaveClass('choice')
@@ -243,5 +259,9 @@ describe('a search picking between options', () => {
       .getAllByRole('button', { name: /Meowth ex.*Show it$/ })
       .at(-1)!
     expect(meowth.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Both picks go on to the same plays: the group is the picker alone.
+    expect(options.closest('li')).toHaveClass('in-option', 'option-end')
+    const after = within(tree(sheet)).getAllByRole('button', { name: /Show it$/ }).at(-1)!
+    expect(after.closest('li')).not.toHaveClass('in-option')
   })
 })

@@ -1851,6 +1851,23 @@
   font: inherit;
 }
 
+/* A play choice and the plays made only because it is picked: one group, a light rule down
+   its left, and a gap after it before the plays every option makes. */
+.line-tree .in-option {
+  padding-left: 0.5rem;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.line-tree .in-option.line-picker {
+  margin-bottom: 0;
+  padding-top: 0.15rem;
+}
+
+.line-tree .option-end {
+  margin-bottom: 0.7rem;
+  padding-bottom: 0.15rem;
+}
+
 /* A play the player chooses: solid, in the accent colour. */
 .line-picker.choice label {
   color: var(--accent-text);
@@ -1874,6 +1891,12 @@
 
 .line-example {
   padding: 0 0.3rem;
+}
+
+/* The cards of an example hand the group is named for: a muted orange. */
+.line-example-out {
+  color: color-mix(in srgb, var(--accent-text) 75%, var(--muted));
+  font-weight: 600;
 }
 
 .line-end {

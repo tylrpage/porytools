@@ -222,6 +222,11 @@ Studies and notes".
   is a choice of how to play ("Your play": solid, accent border); a picker of draw groups is
   for looking at what could happen ("If you draw": dashed, muted). Each has its words over
   it, never only an accessible name.
+- **A choice is grouped with what only it does** (owner, 2026-12-04): the rows made only
+  because an option is picked sit with its picker, marked as one group, and a gap follows
+  before the rows every option leads to, so it is plain which plays are part of the choice.
+- **An example marks the cards that matter** (owner, 2026-12-04): an example hand or list
+  shows the cards its group is named for in a muted orange; the rest stay plain.
 - **A list's bullet sits by the first line of its item** (owner, 2026-12-04): a button or
   inline-block in a list item is aligned to the top, so a label that wraps keeps its bullet
   at the top.

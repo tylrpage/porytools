@@ -213,6 +213,74 @@ fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
     assert!(chance_steps_summing_to_1(&tree.root) > 4);
 }
 
+#[test]
+fn an_options_own_steps_are_the_plays_made_only_because_it_was_picked() {
+    // The owner's rule (2026-12-04): an option's own plays are the ones made only because it
+    // was picked. Under Lillie's Determination, "play Ultra Ball" is Ultra Ball's play, its
+    // discard, its search (Makuhita) and benching that Makuhita; Lillie's Determination comes
+    // in the kept line too, so it is not part of that choice. Keeping Ultra Ball plays nothing
+    // of its own; taking a Supporter is that one answer (both lines bench Lunatone next).
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let goal = in_hand_all(&["Solrock", "Riolu"]);
+    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { tree, .. },
+        ..
+    } = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    let supporters = first_options(&tree.root);
+    assert!(supporters.iter().all(|o| o.steps == 1), "{:?}", supporters.iter().map(|o| o.steps).collect::<Vec<_>>());
+    let ultra_ball = first_options(&supporters[0].line);
+    assert_eq!(ultra_ball[0].play, OptionPlay::Play);
+    assert_eq!(ultra_ball[1].play, OptionPlay::Keep);
+    assert_eq!(ultra_ball[1].steps, 0);
+    // Its own steps in words, from the session at the option.
+    let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
+    let mut at = s.clone();
+    let mut step = &tree.root;
+    // Up to the Ultra Ball options under Lillie's.
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                at.submit(command.clone()).unwrap();
+                step = next;
+            }
+            LineStep::Choice { picks, next, .. } => {
+                at.answer(picks).unwrap();
+                step = next;
+            }
+            LineStep::Options { options, .. } if options[0].play == OptionPlay::Take => step = &options[0].line,
+            LineStep::Options { .. } => break,
+            other => panic!("{other:?}"),
+        }
+    }
+    let mut own = Vec::new();
+    let mut step = &*ultra_ball[0].line;
+    for _ in 0..ultra_ball[0].steps {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                own.extend(words(&at, command));
+                at.submit(command.clone()).unwrap();
+                step = next;
+            }
+            LineStep::Choice { picks, next, .. } => {
+                own.push(format!("{} picks", picks.len()));
+                at.answer(picks).unwrap();
+                step = next;
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+    assert_eq!(own.first().map(String::as_str), Some("play Ultra Ball"), "{own:?}");
+    assert_eq!(own.last().map(String::as_str), Some("bench Makuhita"), "{own:?}");
+    // The next step is no longer the option's: Lillie's Determination.
+    let LineStep::Command { command, .. } = step else { panic!("{step:?}") };
+    assert_eq!(words(&at, command).as_deref(), Some("play Lillie's Determination"));
+}
+
 /// A draw entry's outs in words, each item's card names sorted ("Riolu or Solrock").
 fn outs_words(cards: &Cards, group: &[GroupCards]) -> String {
     let mut items: Vec<String> = group

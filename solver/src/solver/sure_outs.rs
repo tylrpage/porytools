@@ -697,6 +697,46 @@ impl Draw {
         name
     }
 
+    /// The prints of a group's example hand that its name counts (`name`): a covered group's
+    /// goal cards and sure searches, otherwise the goal cards, searches, outs and needed cards
+    /// drawn. In the hand's order, each once.
+    pub(super) fn named(&self, group: &Group, example: &Outcome) -> Vec<Print> {
+        let Outcome::Cards(hand) = example else {
+            return Vec::new();
+        };
+        let mut counted: Vec<usize> = Vec::new();
+        if group.covered {
+            for (k, part) in self.parts.iter().enumerate() {
+                if group.key[k] > 0 {
+                    counted.extend(&part.classes);
+                }
+            }
+            for (sure, &n) in self.sures.iter().zip(&group.key[self.parts.len()..]) {
+                if n > 0 {
+                    counted.extend(&sure.classes);
+                }
+            }
+        } else {
+            counted.extend(
+                self.tracked
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, class)| class.role != Role::Other)
+                    .map(|(c, _)| c),
+            );
+        }
+        let mut named: Vec<Print> = Vec::new();
+        for print in hand {
+            let in_counted = counted
+                .iter()
+                .any(|&c| self.tracked[c].prints.iter().any(|(p, _)| p == print));
+            if in_counted && !named.contains(print) {
+                named.push(print.clone());
+            }
+        }
+        named
+    }
+
     /// The hands of a count vector, one per set of classes, each with its chance.
     fn hands(&self, v: &[u32]) -> Vec<(Outcome, f64)> {
         let tracked: Vec<Print> = self

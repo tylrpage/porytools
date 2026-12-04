@@ -281,7 +281,12 @@ the outcomes merge) are left out; none is "No outs". The tree then shows groups 
 same name and the same odds as one entry, and two that differ only by one goal card for
 another drawn as often as one too ("Riolu or Solrock", `one_of`;
 `Rules::shown_as_one`): its chance is the sum, its odds theirs, its example hand and line its
-likeliest group's, `groups` how many it holds. Valuing is done first, so no number changes.
+likeliest group's, `groups` how many it holds; `named` lists the example hand's cards its
+name counts, which the page marks. An option's `steps` counts the plays at the start of its
+line made only because it was picked (owner, 2026-12-04): up to the first command another
+option's line also plays, where the lines rejoin, or its next decision or draw (play Ultra
+Ball: its play, its discard, its search and benching Makuhita, not the Lillie's Determination
+the kept line plays too). Valuing is done first, so no number changes.
 Node 44's Lillie's draw: 158 groups reaching the goal shown as 6 entries (100%: two searches
 40.38%, Riolu or Solrock and a search 29.62%, Riolu and Solrock 3.78%; 70.41%: a search and
 the Energy 15.62%, Riolu or Solrock and the Energy 3.47%; 28.14%: the Energy 4.72%), and the

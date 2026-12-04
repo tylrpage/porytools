@@ -25,8 +25,8 @@ import {
   NO_WAY,
   optionsKey,
   lineRecord,
+  exampleParts,
   optionWords,
-  outcomeWords,
   type LineShown,
 } from './lineTree.ts'
 import { cardLookup, partsText } from './steps.ts'
@@ -62,7 +62,8 @@ type Row =
       label: string
       entries: { value: number; text: string; disabled?: boolean }[]
       value: number
-      example?: string
+      /** The example hand of the group picked, each card marked when its name counts it. */
+      example?: { text: string; named: boolean }[]
     }
   | { kind: 'end'; key: string; text: string }
 
@@ -125,10 +126,25 @@ export default function LineTreeView({
   const rows: Row[] = []
   const line: Node[] = []
   const labels: string[] = []
+  // The option picked and the rows of its own plays (owner, 2026-12-04: the plays made only
+  // because it was picked), drawn as one group: how many of its steps are still to come, and
+  // whether one of them waits for a draw whose row it finishes.
+  let group: { left: number; waiting: boolean } | null = null
+  const inOption = new Set<string>()
+  const optionEnd = new Set<string>()
+  const push = (row: Row) => {
+    rows.push(row)
+    if (group) inOption.add(row.key)
+  }
+  const close = () => {
+    const last = rows.findLast((r) => inOption.has(r.key))
+    if (group && last) optionEnd.add(last.key)
+    group = null
+  }
   const actions = (nodes: Node[], key: string) => {
     for (const node of nodes) {
       line.push(node)
-      rows.push({ kind: 'action', key: `${key}:${line.length}`, upTo: [...line] })
+      push({ kind: 'action', key: `${key}:${line.length}`, upTo: [...line] })
     }
   }
   // The last play whose action is still waiting (no node yet): shown before a chance step it
@@ -140,6 +156,11 @@ export default function LineTreeView({
     switch (step.step) {
       case 'command':
       case 'choice':
+        if (group && group.left === 0) close()
+        if (group) {
+          group.left--
+          group.waiting = step.nodes.length === 0 && (step.step === 'command' || group.waiting)
+        }
         if (step.nodes.length > 0) waiting = null
         else if (step.step === 'command') waiting = playWords(step.command, line) ?? waiting
         actions(step.nodes, key)
@@ -150,15 +171,19 @@ export default function LineTreeView({
         const value = Math.min(picks.get(at) ?? 0, step.options.length - 1)
         const option: LineOption = step.options[value]
         const after = `${at}${value}`
+        close()
         // Options that answer a choice of a play in progress (a search's pick) come after
         // that play's row, which the answer finishes.
         let rest: LineStep = option.line
+        let own = option.steps
         if (rest.step === 'choice' && rest.nodes.length > 0) {
           actions(rest.nodes, after)
           waiting = null
           rest = rest.next
+          own = Math.max(0, own - 1)
         }
-        rows.push({
+        group = { left: own, waiting: false }
+        push({
           kind: 'picker',
           key: at,
           choice: true,
@@ -206,10 +231,13 @@ export default function LineTreeView({
         // The play that causes the chance comes first: its row (its sentence names what the
         // group drew), or with no node in this line, the play in words.
         const after = `${at}${value}`
+        // A play of the option that waits for this draw keeps its row in the option's group.
+        if (group && !group.waiting) close()
         if (branch?.next) actions(branch.nodes, after)
-        else if (waiting) rows.push({ kind: 'play', key: `${at}:play`, ...waiting })
+        else if (waiting) push({ kind: 'play', key: `${at}:play`, ...waiting })
         waiting = null
-        rows.push({
+        close()
+        push({
           kind: 'picker',
           key: at,
           choice: false,
@@ -218,11 +246,11 @@ export default function LineTreeView({
           value,
           example:
             branch?.group && branch.outcome.kind === 'cards'
-              ? `For example: ${outcomeWords(db, branch.outcome)}`
+              ? exampleParts(db, branch.outcome.value, branch.named ?? [])
               : undefined,
         })
         if (!branch?.next) {
-          rows.push({ kind: 'end', key: `${at}:end`, text: "Can't reach the goal" })
+          push({ kind: 'end', key: `${at}:end`, text: "Can't reach the goal" })
           step = null
           break
         }
@@ -234,7 +262,8 @@ export default function LineTreeView({
         break
       }
       case 'end':
-        rows.push({
+        close()
+        push({
           kind: 'end',
           key: `${key}:end`,
           text: step.reached ? 'Goal reached' : "Can't reach the goal",
@@ -243,8 +272,12 @@ export default function LineTreeView({
         break
     }
   }
+  close()
 
   const label = lineLabel(labels)
+  /** The classes of a row in an option's group. */
+  const grouped = (key: string) =>
+    `${inOption.has(key) ? ' in-option' : ''}${optionEnd.has(key) ? ' option-end' : ''}`
   const render = (row: Row): ReactNode => {
     switch (row.kind) {
       case 'action': {
@@ -252,7 +285,10 @@ export default function LineTreeView({
         const { text, main } = describe(row.key, row.upTo)
         const words = partsText(db, text)
         return (
-          <li key={row.key} className={`line-row${shownRow === id ? ' shown' : ''}`}>
+          <li
+            key={row.key}
+            className={`line-row${shownRow === id ? ' shown' : ''}${grouped(row.key)}`}
+          >
             <button
               type="button"
               className="line-jump"
@@ -280,7 +316,7 @@ export default function LineTreeView({
       }
       case 'play':
         return (
-          <li key={row.key} className="line-row">
+          <li key={row.key} className={`line-row${grouped(row.key)}`}>
             <span className="line-jump">
               <span className="line-thumb">
                 <CardFace db={db} print={row.print} />
@@ -291,7 +327,10 @@ export default function LineTreeView({
         )
       case 'picker':
         return (
-          <li key={row.key} className={`line-picker ${row.choice ? 'choice' : 'outcome'}`}>
+          <li
+            key={row.key}
+            className={`line-picker ${row.choice ? 'choice' : 'outcome'}${grouped(row.key)}`}
+          >
             <label htmlFor={`${goal}:${row.key}`}>{row.label}</label>
             <select
               id={`${goal}:${row.key}`}
@@ -304,7 +343,17 @@ export default function LineTreeView({
                 </option>
               ))}
             </select>
-            {row.example && <span className="line-example muted small">{row.example}</span>}
+            {row.example && (
+              <span className="line-example muted small">
+                For example:{' '}
+                {row.example.map((part, i) => (
+                  <span key={i}>
+                    {i > 0 && ', '}
+                    {part.named ? <span className="line-example-out">{part.text}</span> : part.text}
+                  </span>
+                ))}
+              </span>
+            )}
           </li>
         )
       case 'end':

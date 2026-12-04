@@ -42,6 +42,25 @@ export function outcomeWords(db: CardDb, outcome: Outcome): string {
   return [...counts].map(([name, n]) => (n === 1 ? name : `${n} ${name}`)).join(', ')
 }
 
+/** An example hand's cards by name with their counts ("2 Fighting Gong"), each marked when
+ *  the group's name counts it (`named`: the prints it counts). */
+export function exampleParts(
+  db: CardDb,
+  prints: string[],
+  named: readonly string[],
+): { text: string; named: boolean }[] {
+  const counts = new Map<string, { n: number; named: boolean }>()
+  for (const print of prints) {
+    const name = db.cardOfPrint(print)?.name ?? db.printLabel(print)
+    const seen = counts.get(name) ?? { n: 0, named: false }
+    counts.set(name, { n: seen.n + 1, named: seen.named || named.includes(print) })
+  }
+  return [...counts].map(([name, { n, named }]) => ({
+    text: n === 1 ? name : `${n} ${name}`,
+    named,
+  }))
+}
+
 /** An option's picker words: "Play Ultra Ball", "Keep Ultra Ball for the shuffle", "Use Lunar
  *  Cycle" (the Ability's name when the card has one). */
 export function optionWords(db: CardDb, option: LineOption): string {
@@ -69,7 +88,8 @@ export function groupWords(db: CardDb, group: GroupCards[]): string {
   if (group.length === 0) return 'No outs'
   const words = group.map((g) => {
     const names = [...new Set(g.prints.map((p) => db.cardOfPrint(p)?.name ?? db.printLabel(p)))]
-    if (!g.search && !g.oneOf && names.length > 2) return `${g.count} other ${g.count === 1 ? 'card' : 'cards'}`
+    if (!g.search && !g.oneOf && names.length > 2)
+      return `${g.count} other ${g.count === 1 ? 'card' : 'cards'}`
     const of = names.join(' or ')
     if (g.search) return g.count === 1 ? `a search for ${of}` : `${g.count} searches for ${of}`
     return g.count === 1 ? of : `${g.count} ${of}`

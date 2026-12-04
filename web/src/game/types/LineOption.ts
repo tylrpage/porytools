@@ -10,4 +10,10 @@ export type LineOption = { play: OptionPlay,
 /**
  * The card it plays, uses, takes or keeps.
  */
-print: string, odds: number, line: LineStep, };
+print: string, odds: number, 
+/**
+ * How many steps at the start of `line` are the option's own: the plays made only because
+ * it was picked, up to where its line rejoins another option's (a command both play), or
+ * its next decision or draw. The rest is the line after the choice.
+ */
+steps: number, line: LineStep, };

@@ -57,6 +57,7 @@ describe("an option's words", () => {
       play,
       print,
       odds: 0.5,
+      steps: 1,
       line: { step: 'end', reached: true },
     })
     expect(optionWords(db, option('keep', '30C-128'))).toBe('Keep Ultra Ball for the shuffle')

@@ -498,6 +498,7 @@ impl Rules<'_, '_> {
         for group in draw.groups() {
             let example = draw.example(&group);
             let name = draw.name(&group);
+            let named = draw.named(&group, &example);
             let mut next = s.clone();
             let written = next.record().nodes.len();
             next.call(example.clone()).map_err(|reason| SolveError::Refused {
@@ -525,6 +526,7 @@ impl Rules<'_, '_> {
                 nodes,
                 next: Some(Box::new(line)),
                 group: Some(name),
+                named: Some(named),
                 groups: None,
             });
         }
@@ -1519,9 +1521,12 @@ fn one_goal_card_apart(
 /// A decision's options as a step: each with its line and odds, the best first (the first of
 /// equals stays first).
 fn options_step(lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
+    let steps = own_steps(&lines);
     let mut options: Vec<LineOption> = lines
         .into_iter()
-        .map(|(play, print, line)| LineOption {
+        .zip(steps)
+        .map(|((play, print, line), steps)| LineOption {
+            steps,
             play,
             print,
             odds: line.odds(),
@@ -1533,6 +1538,60 @@ fn options_step(lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
         odds: options[0].odds,
         options,
     }
+}
+
+/// How many steps at the start of each option's line are its own (`LineOption::steps`; owner,
+/// 2026-12-04): the plays made only because that option was picked, up to the first command
+/// another option's line also plays (where the lines rejoin), or its next decision or draw.
+/// Ultra Ball played: its play, its choices and benching what it found, up to Lillie's
+/// Determination, which the kept line plays too.
+fn own_steps(lines: &[(OptionPlay, Print, LineStep)]) -> Vec<u32> {
+    /// The commands a line plays before its first draw, every option of it followed.
+    fn commands<'a>(step: &'a LineStep, out: &mut Vec<&'a Command>) {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                out.push(command);
+                commands(next, out);
+            }
+            LineStep::Choice { next, .. } => commands(next, out),
+            LineStep::Options { options, .. } => {
+                for option in options {
+                    commands(&option.line, out);
+                }
+            }
+            LineStep::Chance { .. } | LineStep::End { .. } => {}
+        }
+    }
+    let all: Vec<Vec<&Command>> = lines
+        .iter()
+        .map(|(_, _, line)| {
+            let mut out = Vec::new();
+            commands(line, &mut out);
+            out
+        })
+        .collect();
+    lines
+        .iter()
+        .enumerate()
+        .map(|(i, (_, _, line))| {
+            let shared = |command: &Command| {
+                all.iter()
+                    .enumerate()
+                    .any(|(j, others)| j != i && others.contains(&command))
+            };
+            let mut count = 0;
+            let mut step = line;
+            loop {
+                step = match step {
+                    LineStep::Command { command, .. } if shared(command) => break,
+                    LineStep::Command { next, .. } | LineStep::Choice { next, .. } => next,
+                    _ => break,
+                };
+                count += 1;
+            }
+            count
+        })
+        .collect()
 }
 
 fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {

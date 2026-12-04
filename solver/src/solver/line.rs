@@ -113,6 +113,10 @@ pub struct LineOption {
     /// The card it plays, uses, takes or keeps.
     pub print: Print,
     pub odds: f64,
+    /// How many steps at the start of `line` are the option's own: the plays made only because
+    /// it was picked, up to where its line rejoins another option's (a command both play), or
+    /// its next decision or draw. The rest is the line after the choice.
+    pub steps: u32,
     pub line: Box<LineStep>,
 }
 
@@ -173,6 +177,11 @@ pub struct ChanceBranch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub group: Option<Vec<GroupCards>>,
+    /// For a draw group: the prints of its example hand that its name counts (the goal
+    /// cards, searches, outs and needed cards), so the page can mark them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub named: Option<Vec<Print>>,
     /// How many draw groups it shows as one (`None`: one).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -570,6 +579,7 @@ impl Search<'_> {
                 odds,
                 next: line,
                 group: None,
+                named: None,
                 groups: None,
             });
         }

@@ -6,7 +6,7 @@
 use super::inert::{MEOWTH_EX, SOLROCK, contents, play_first};
 use super::small_boards::all_in_hand;
 use super::*;
-use crate::engine::{Command, Session};
+use crate::engine::{Command, Outcome, Session};
 use crate::solver::rules::{Step, play_step};
 use crate::solver::{Attempt, Expand, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, SolveError, rules_attempt};
 
@@ -851,6 +851,16 @@ fn a_draws_groups_are_named_by_their_outs() {
     assert_eq!(named[1].0, cards(true));
     assert!(close(named[1].1, search), "{named:?} vs {search}");
     assert!(close(no_way.unwrap().chance, c(46, 8) / c(50, 8)));
+    // The cards of each example hand its name counts: the Riolu, or the search; never the
+    // Psychic Energy filling the hand.
+    let Outcome::Cards(hand) = &outcomes[0].outcome else { unreachable!() };
+    assert!(hand.contains(&RIOLU.to_string()));
+    assert_eq!(outcomes[0].named.as_deref(), Some(&[RIOLU.to_string()][..]));
+    let named = outcomes[1].named.clone().expect("the cards its name counts");
+    assert_eq!(named.len(), 1, "{named:?}");
+    assert!([POKE_PAD, FIGHTING_GONG].contains(&named[0].as_str()), "{named:?}");
+    let Outcome::Cards(hand) = &outcomes[1].outcome else { unreachable!() };
+    assert!(hand.contains(&named[0]));
 }
 
 #[test]

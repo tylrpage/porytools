@@ -37,6 +37,11 @@ next: LineStep | null,
  */
 group?: Array<GroupCards>, 
 /**
+ * For a draw group: the prints of its example hand that its name counts (the goal
+ * cards, searches, outs and needed cards), so the page can mark them.
+ */
+named?: Array<string>, 
+/**
  * How many draw groups it shows as one (`None`: one).
  */
 groups?: number, };
