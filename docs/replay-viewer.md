@@ -275,14 +275,18 @@ a single point and the scrub buttons are disabled.
 - A goal runs when set (Find odds). Opening a Study reruns its goals only when
   you reach their node; results are kept until you leave the page, never saved.
 - **One search a goal**, in one Web Worker (`docs/solver.md`, "Running it"); no split across
-  workers, no estimates, no "About" anywhere. Until the line rules land (M6a 03) the worker
-  runs the reference search within the position cap.
+  workers, no estimates, no "About" anywhere. The worker runs the line rules (`docs/solver.md`,
+  "Line rules and draw groups") within the position cap; the site never runs the reference
+  search.
 - While it runs, its card says "Finding odds…" with the seconds so far and **Cancel**.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
   number misleads. Moving to another node doesn't cancel it.
 - Past the position cap, the card says **"Too big for now"**: no number, no estimate.
 - A goal of a kind this version can't answer (a saved Next turn, In play, Can attack or
   Energy attached goal) says **"Not available yet"** and runs nothing.
+- At a node before the player's first deck search (prizes unknown; every setup goal), the run
+  answers **"Not available yet: before your first deck search"**: no number, no Know a better
+  line? (until M6a 09).
 - A goal that already holds at the node: "Already true here", no number, no line tree.
 
 ### A result
@@ -290,9 +294,12 @@ Top to bottom:
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
 2. The number: **64%**. Whole percents; "<1%" and ">99%", never 0% or 100% unless exact.
+   Under it, "Best line porytools found".
 3. "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
    "Outs and goal-aware chance steps"), each by its card name, an unsupported one marked
-   "(unsupported)"; "Outs: none" when no card can get there (M6 22).
+   "(unsupported)"; "Outs: none" when no card can get there (M6 22). Then "Not considered:
+   …" when cards with a card file have an effect no line rule classifies: the solver never
+   plays them (`docs/solver.md`, "Outs").
 4. "Unsupported cards (treated as blank): …", and "3 cards aren't reviewed yet" when there
    are drafts.
 5. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the
@@ -304,9 +311,8 @@ Top to bottom:
    available yet"): opens a box ("The line you'd play, or what looks wrong") and **Copy**,
    which puts the versioned feedback JSON on the clipboard (`docs/solver.md`, "Missed
    lines"; `web/src/replay/feedback.ts`). Its `answer.line` is the likeliest line in log
-   sentences, `outs` the card names, the Study code the whole Study; `notConsidered` stays
-   empty until the line rules fill it (M6a 03); `cardSupport` is the card-support data
-   version.
+   sentences, `outs` the card names, the Study code the whole Study; `notConsidered` the
+   Not considered card names; `cardSupport` is the card-support data version.
 
 ### The line tree
 - An indented outline. A **decision row** is one action, in its log sentence with its

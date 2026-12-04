@@ -80,7 +80,7 @@ describe('Know a better line?', () => {
     seed([inHand])
     const sheet = await open()
     expect(within(sheet).queryByRole('button', { name: KNOW })).toBeNull()
-    answer({ kind: 'odds', odds: 0.4567 } as GoalOdds)
+    answer({ kind: 'odds', odds: 0.4567, notConsidered: ['MEG-131'] } as GoalOdds)
     fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
     const box = within(sheet).getByRole('textbox', {
       name: 'The line you’d play, or what looks wrong',
@@ -98,7 +98,7 @@ describe('Know a better line?', () => {
       goal: { node: 9, rows: inHand.rows, horizon: 'thisTurn' },
       goalText: expect.stringMatching(/in hand, this turn$/),
       answer: { odds: 0.4567, line: [] },
-      notConsidered: [],
+      notConsidered: ['Ultra Ball'],
       cardSupport: '1',
       feedback: 'Poké Pad first',
     })

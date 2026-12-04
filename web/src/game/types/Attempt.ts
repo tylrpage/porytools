@@ -4,4 +4,4 @@ import type { GoalAnswer } from "./GoalAnswer.ts";
 /**
  * One try at a question within a position cap (`attempt`): the answer, or too big.
  */
-export type Attempt = { "kind": "answer", answer: GoalAnswer, positions: number, } | { "kind": "tooBig" };
+export type Attempt = { "kind": "answer", answer: GoalAnswer, positions: number, } | { "kind": "tooBig" } | { "kind": "beforeFirstSearch" };

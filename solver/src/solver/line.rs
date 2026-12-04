@@ -28,8 +28,8 @@ use super::{
 };
 use crate::card_data::Cards;
 use crate::engine::{ChanceKind, Command, Outcome, Pause, Pick, Session};
-use crate::game::Record;
 use crate::game::record::Node;
+use crate::game::{Print, Record};
 
 /// The answer from a node, with its line tree.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
@@ -45,6 +45,10 @@ pub enum GoalAnswer {
         /// The goal's outs at the node (`outs.rs`).
         #[serde(default)]
         outs: Outs,
+        /// Prints of the decklist with a card file whose effect no line rule classifies: never
+        /// played by the solver (`docs/solver.md`, "Outs"). Empty from the reference search.
+        #[serde(default, rename = "notConsidered")]
+        not_considered: Vec<Print>,
     },
 }
 
@@ -268,6 +272,9 @@ pub enum Attempt {
         positions: u64,
     },
     TooBig,
+    /// The node is before the player's first deck search, with their prizes unknown: the
+    /// line rules don't answer there yet (M6a 09).
+    BeforeFirstSearch,
 }
 
 /// The question's answer in one search, giving up past `max_positions` (what the site runs,
@@ -311,6 +318,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             odds: tree.root.odds(),
             tree: Box::new(tree),
             outs,
+            not_considered: Vec::new(),
         },
         search.stats(),
     ))

@@ -1,0 +1,679 @@
+//! The line rules (M6a, `docs/solver.md`, "Line rules and draw groups"): the solver proposes
+//! the plays toward the goal, and the engine plays and checks each step. In hand, this turn,
+//! with the prizes known and no draw yet (ticket M6a 03): rule 1, the goal already holds;
+//! rule 2, search for what's missing; rule 6, costs by count.
+//!
+//! With the prizes known the deck's contents are known, so with no draw a search finds its
+//! card for sure: the line has no chance step, and reaches the goal or doesn't.
+
+use crate::card_data::Card;
+use crate::cards::Script;
+use crate::engine::{ChoiceKind, Command, Effect, Pause, Pick, Session};
+use crate::game::action::Zone;
+use crate::game::record::Node;
+use crate::game::{Id, Print};
+
+use super::outs::{OutKind, Outs, outs_and_kinds, usable_in_play, usable_script};
+use super::reach::{names, reads_only_the_hand};
+use super::{
+    Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
+    open,
+};
+use crate::cards::{self, CardEffect};
+use crate::engine::Trigger;
+use crate::game::queries::supporter_played_this_turn;
+
+/// The question's answer by the line rules, giving up past `max_positions`.
+pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> {
+    // The setup is always before the first deck search.
+    if q.horizon.your_turn().is_some() {
+        return Ok(Attempt::BeforeFirstSearch);
+    }
+    if q.horizon != Horizon::ThisTurn || !reads_only_the_hand(q.goal) {
+        return Err(SolveError::NotCovered);
+    }
+    let (search, s) = match open(
+        q.cards,
+        q.record,
+        q.node,
+        q.goal,
+        q.horizon,
+        q.going,
+        q.speed_ups,
+        max_positions,
+    )? {
+        Opened::AlreadyTrue => {
+            return Ok(Attempt::Answer {
+                answer: GoalAnswer::AlreadyTrue,
+                positions: 0,
+            });
+        }
+        Opened::Search(search, s) => (search, s),
+    };
+    // Before the first deck search the prizes are unknown, and so is what the deck holds.
+    if s.state().players[search.player as usize].deck.contents.is_none() {
+        return Ok(Attempt::BeforeFirstSearch);
+    }
+    let rules = Rules {
+        search: &search,
+        max_positions,
+        positions: std::cell::Cell::new(0),
+        target: std::cell::RefCell::new(None),
+    };
+    let root = match rules.best_line(&s) {
+        Ok(root) => root,
+        Err(SolveError::TooBig) => return Ok(Attempt::TooBig),
+        Err(e) => return Err(e),
+    };
+    let outs = search.outs(&s);
+    let tree = LineTree {
+        record: s.record().clone(),
+        node: q.node,
+        root,
+    };
+    Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds {
+            odds: tree.root.odds(),
+            tree: Box::new(tree),
+            outs,
+            not_considered: not_considered(q.cards, &s, search.player),
+        },
+        positions: rules.positions.get(),
+    })
+}
+
+/// A part of a conjunction: at least `n` cards of `group` in hand.
+type Part<'g> = (&'g CardGroup, u32);
+
+struct Rules<'a> {
+    search: &'a Search<'a>,
+    max_positions: u64,
+    positions: std::cell::Cell<u64>,
+    /// The goal part rule 2 chose the last search for: its search takes that part's cards
+    /// first.
+    target: std::cell::RefCell<Option<CardGroup>>,
+}
+
+/// A step of a line: a command, or the answer to the choice the engine asks.
+pub(super) enum Step {
+    Command(Command),
+    Choice(Vec<Pick>),
+}
+
+/// A step of the line as played, and the record nodes it finished.
+type Played = (Step, Vec<Node>);
+
+/// Plays a step of the line, `card` being the card it plays or whose choice it answers.
+/// Returns the record nodes it finished. A step the engine refuses is an error naming the card
+/// and the step, never a value.
+pub(super) fn play_step(s: &mut Session, step: &Step, card: &str) -> Result<Vec<Node>, SolveError> {
+    let written = s.record().nodes.len();
+    let (done, words) = match step {
+        Step::Command(command) => {
+            let words = match command {
+                Command::PlayCard { .. } => "play it".to_string(),
+                Command::PlayBasic { .. } => "bench it".to_string(),
+                Command::UseAbility { .. } => "use its Ability".to_string(),
+                other => format!("{other:?}"),
+            };
+            (s.submit(command.clone()), words)
+        }
+        Step::Choice(picks) => {
+            let words = match s.pause() {
+                Pause::Choice(choice) => choice_words(choice.kind),
+                _ => "a choice".to_string(),
+            };
+            (s.answer(picks), words)
+        }
+    };
+    done.map_err(|reason| SolveError::Refused {
+        card: card.to_string(),
+        step: words,
+        reason: format!("{reason:?}"),
+    })?;
+    Ok(s.record().nodes[written..].to_vec())
+}
+
+/// A choice in words, as a step of the card that asks it ("its discard").
+fn choice_words(kind: ChoiceKind) -> String {
+    match kind {
+        ChoiceKind::Discard => "its discard".into(),
+        ChoiceKind::Search => "its search".into(),
+        ChoiceKind::May => "whether to use its Ability".into(),
+        other => format!("its {other:?} choice"),
+    }
+}
+
+/// The card a command plays or uses.
+fn command_card(command: &Command) -> Option<Id> {
+    match command {
+        Command::PlayCard { card } | Command::PlayBasic { card } => Some(*card),
+        Command::UseAbility { pokemon } => Some(*pokemon),
+        _ => None,
+    }
+}
+
+impl Rules<'_> {
+    /// The best line the rules find: the goal's alternatives (its `or`s) tried in turn, the
+    /// first that reaches it kept.
+    fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
+        for parts in alternatives(self.search.goal) {
+            let (steps, reached) = self.line(s, &parts)?;
+            if reached {
+                return Ok(chain(steps));
+            }
+        }
+        Ok(LineStep::End { reached: false })
+    }
+
+    /// The line toward one alternative, and whether it reaches the goal.
+    fn line(&self, start: &Session, parts: &[Part]) -> Result<(Vec<Played>, bool), SolveError> {
+        let player = self.search.player;
+        let mut s = start.clone();
+        let mut steps = Vec::new();
+        // The card whose play the choices belong to, for errors.
+        let mut playing = String::new();
+        loop {
+            self.count()?;
+            let step = match s.pause().clone() {
+                Pause::Commands(p) if p == player => {
+                    // Rule 1: the goal holds, end the turn.
+                    if self.search.holds(&s) {
+                        return Ok((steps, true));
+                    }
+                    let Some(command) = self.next_play(&s, parts) else {
+                        return Ok((steps, false));
+                    };
+                    playing = command_card(&command)
+                        .and_then(|id| s.card(id))
+                        .map_or_else(String::new, |card| card.name.clone());
+                    Step::Command(command)
+                }
+                Pause::Choice(choice) if choice.player == player => {
+                    Step::Choice(self.answer(&s, &choice, parts))
+                }
+                Pause::Stopped(e) => return Err(SolveError::Engine(e)),
+                _ => return Ok((steps, self.search.holds(&s))),
+            };
+            let nodes = play_step(&mut s, &step, &playing)?;
+            steps.push((step, nodes));
+        }
+    }
+
+    fn count(&self) -> Result<(), SolveError> {
+        let n = self.positions.get() + 1;
+        self.positions.set(n);
+        if n > self.max_positions {
+            return Err(SolveError::TooBig);
+        }
+        Ok(())
+    }
+
+    /// Rule 2, search for what's missing: a search that finds a missing goal card. When
+    /// several could, no cost before a cost, then the narrowest filter; the part with the
+    /// fewest searches that can find it goes first. When none can, a search that finds an out
+    /// that searches (Ultra Ball for Meowth ex, whose Ability finds a Supporter).
+    fn next_play(&self, s: &Session, parts: &[Part]) -> Option<Command> {
+        let missing = self.missing(s, parts);
+        let searches = self.searches(s);
+        let deck = self.deck_prints(s);
+        let finds = |search: &HandSearch, wanted: &dyn Fn(&str, &Card) -> bool| {
+            deck.iter()
+                .any(|(print, card)| wanted(print, card) && search.filter_passes(card))
+        };
+        let mut best: Option<(usize, &HandSearch, &CardGroup)> = None;
+        for group in &missing {
+            let able: Vec<&HandSearch> = searches
+                .iter()
+                .filter(|h| finds(h, &|print, card| names(group, print, card)))
+                .filter(|h| self.has_room(s, parts, h, Some(group)))
+                .collect();
+            let Some(pick) = able.iter().min_by_key(|h| h.preference) else {
+                continue;
+            };
+            if best.is_none_or(|(n, b, _)| (able.len(), pick.preference) < (n, b.preference)) {
+                best = Some((able.len(), pick, group));
+            }
+        }
+        if let Some((_, pick, group)) = best {
+            *self.target.borrow_mut() = Some(group.clone());
+            return Some(pick.command.clone());
+        }
+        *self.target.borrow_mut() = None;
+        let searching_outs = self.searching_outs(s);
+        searches
+            .iter()
+            .filter(|h| finds(h, &|print, _| searching_outs.iter().any(|p| p == print)))
+            .filter(|h| self.has_room(s, parts, h, None))
+            .min_by_key(|h| h.preference)
+            .map(|h| h.command.clone())
+    }
+
+    /// The prints of the decklist that are outs by searching (`OutKind::Search`).
+    fn searching_outs(&self, s: &Session) -> Vec<Print> {
+        let (_, kinds) = self.outs_and_kinds(s);
+        kinds
+            .into_iter()
+            .filter(|(_, kind)| *kind == OutKind::Search)
+            .map(|(print, _)| print)
+            .collect()
+    }
+
+    fn outs_and_kinds(&self, s: &Session) -> (Outs, Vec<(Print, OutKind)>) {
+        let player = self.search.player;
+        let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+        outs_and_kinds(
+            self.search.cards,
+            self.search.goal,
+            s.state(),
+            player,
+            decklist,
+            self.search.speed_ups.ability_copies,
+        )
+    }
+
+    /// The groups of the parts still short in the hand.
+    fn missing<'g>(&self, s: &Session, parts: &[Part<'g>]) -> Vec<&'g CardGroup> {
+        let state = s.state();
+        let hand = &state.players[self.search.player as usize].hand;
+        parts
+            .iter()
+            .filter(|(group, n)| {
+                let have = hand
+                    .iter()
+                    .filter(|&&id| self.search.in_group(group, state, id))
+                    .count();
+                (have as u32) < *n
+            })
+            .map(|(group, _)| *group)
+            .collect()
+    }
+
+    /// The prints in the deck, with their cards.
+    fn deck_prints(&self, s: &Session) -> Vec<(Print, &Card)> {
+        let deck = &s.state().players[self.search.player as usize].deck;
+        deck.contents
+            .iter()
+            .flatten()
+            .filter(|(_, n)| *n > 0)
+            .filter_map(|(print, _)| Some((print.clone(), self.search.cards.of_print(print)?)))
+            .collect()
+    }
+
+    /// The searches into the hand the player can make now: an Item or Supporter in the hand,
+    /// a Basic Pokémon in the hand whose Ability searches when it's benched, a Pokémon in play
+    /// whose Ability searches.
+    fn searches(&self, s: &Session) -> Vec<HandSearch> {
+        let state = s.state();
+        let player = self.search.player;
+        let me = &state.players[player as usize];
+        let supporter_played = supporter_played_this_turn(state, self.search.cards, player);
+        let legal: Vec<Command> = s
+            .legal_commands()
+            .into_iter()
+            .filter(|(_, ok)| ok.is_ok())
+            .map(|(c, _)| c)
+            .collect();
+        let card_of = |id: Id| state.print_of(id).and_then(|p| self.search.cards.of_print(p));
+        let mut candidates: Vec<(Command, &'static Script, Id)> = Vec::new();
+        for &id in &me.hand {
+            let Some(card) = card_of(id) else { continue };
+            let Some(def) = cards::of(&card.id) else { continue };
+            match &def.effect {
+                CardEffect::Item(_) | CardEffect::Supporter(_) => {
+                    if let Some(script) = usable_script(card, supporter_played, &[]) {
+                        candidates.push((Command::PlayCard { card: id }, script, id));
+                    }
+                }
+                CardEffect::Pokemon(pokemon) => {
+                    if let Some(ability) = &pokemon.ability
+                        && ability.trigger == Some(Trigger::PlayedFromHandToBench)
+                    {
+                        candidates.push((Command::PlayBasic { card: id }, &ability.script, id));
+                    }
+                }
+            }
+        }
+        let usable = usable_in_play(self.search.cards, state, player);
+        for pk in me.active.iter().chain(&me.bench) {
+            let Some(card) = pk.stack.last().and_then(|&id| card_of(id)) else {
+                continue;
+            };
+            if let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|d| &d.effect)
+                && let Some(ability) = &pokemon.ability
+                && ability.trigger.is_none()
+                && usable.iter().any(|u| std::ptr::eq(*u, &ability.script))
+            {
+                candidates.push((
+                    Command::UseAbility { pokemon: pk.stack[0] },
+                    &ability.script,
+                    pk.stack[0],
+                ));
+            }
+        }
+        let deck = self.deck_prints(s);
+        candidates
+            .into_iter()
+            .enumerate()
+            .filter(|(_, (command, _, _))| legal.contains(command))
+            .filter(|(_, (_, script, _))| all_classified(script))
+            .filter_map(|(i, (command, script, id))| {
+                let effect = search_into_hand(script)?;
+                let breadth = deck.iter().filter(|(_, c)| effect_passes(effect, c)).count() as u32;
+                Some(HandSearch {
+                    command,
+                    card: id,
+                    script,
+                    effect,
+                    preference: (!script.costs.is_empty(), breadth, i),
+                })
+            })
+            .collect()
+    }
+
+    /// Rule 6, costs by count: the cards a discard may take when a search is played for
+    /// `target` (none: for a searching out). Spare is every card in the hand but what the line
+    /// still needs: the goal cards each part counts (up to its number), a search for another
+    /// missing part (or for a searching out, when another part has no search of its own), and
+    /// what an out or an Ability still to use needs. Discarding a card the line never uses
+    /// changes nothing it does, so its odds stand.
+    fn spare(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
+        let state = s.state();
+        let hand = &state.players[self.search.player as usize].hand;
+        let mut kept: Vec<Id> = Vec::new();
+        for (group, n) in parts {
+            let counted = hand
+                .iter()
+                .filter(|&&id| self.search.in_group(group, state, id))
+                .take(*n as usize);
+            kept.extend(counted);
+        }
+        let others: Vec<&CardGroup> = self
+            .missing(s, parts)
+            .into_iter()
+            .filter(|g| Some(*g) != target)
+            .collect();
+        let deck = self.deck_prints(s);
+        let searches = self.searches_in_hand(s);
+        let finds = |effect: &Effect, wanted: &dyn Fn(&str, &Card) -> bool| {
+            deck.iter()
+                .any(|(print, card)| wanted(print, card) && effect_passes(effect, card))
+        };
+        let unfound = others.iter().any(|g| {
+            !searches
+                .iter()
+                .any(|(_, e)| finds(e, &|print, card| names(g, print, card)))
+        });
+        let searching_outs = if unfound || target.is_none() {
+            self.searching_outs(s)
+        } else {
+            Vec::new()
+        };
+        for (id, effect) in &searches {
+            let for_a_part = others
+                .iter()
+                .any(|g| finds(effect, &|print, card| names(g, print, card)));
+            let for_an_out = finds(effect, &|print, _| searching_outs.iter().any(|p| p == print));
+            if for_a_part || for_an_out {
+                kept.push(*id);
+            }
+        }
+        let (outs, _) = self.outs_and_kinds(s);
+        hand.iter()
+            .copied()
+            .filter(|id| !kept.contains(id))
+            .filter(|&id| {
+                state
+                    .print_of(id)
+                    .is_none_or(|print| !outs.needed.iter().any(|p| p == print))
+            })
+            .collect()
+    }
+
+    /// The cards in the hand with a search into the hand the rules could use (a Trainer's, or
+    /// a Pokémon's Ability that searches when it's benched), and that search.
+    fn searches_in_hand(&self, s: &Session) -> Vec<(Id, &'static Effect)> {
+        let state = s.state();
+        let player = self.search.player;
+        let supporter_played = supporter_played_this_turn(state, self.search.cards, player);
+        state.players[player as usize]
+            .hand
+            .iter()
+            .filter_map(|&id| {
+                let card = self.search.cards.of_print(state.print_of(id)?)?;
+                let script = match &cards::of(&card.id)?.effect {
+                    CardEffect::Item(_) | CardEffect::Supporter(_) => {
+                        usable_script(card, supporter_played, &[])?
+                    }
+                    CardEffect::Pokemon(pokemon) => {
+                        let ability = pokemon.ability.as_ref()?;
+                        (ability.trigger == Some(Trigger::PlayedFromHandToBench))
+                            .then_some(&ability.script)?
+                    }
+                };
+                Some((id, search_into_hand(script)?))
+            })
+            .collect()
+    }
+
+    /// Whether the search's costs can be paid from spare cards (`spare`, for `target`): only
+    /// discards from the hand are paid by the rules.
+    fn has_room(&self, s: &Session, parts: &[Part], search: &HandSearch, target: Option<&CardGroup>) -> bool {
+        let state = s.state();
+        let spare: Vec<&Card> = self
+            .spare(s, parts, target)
+            .into_iter()
+            .filter(|&id| id != search.card)
+            .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
+            .collect();
+        search.script.costs.iter().all(|cost| match cost {
+            Effect::Discard {
+                from: Zone::Hand,
+                count,
+                filter,
+            } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
+            _ => false,
+        })
+    }
+
+    /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
+    /// a discard takes spare cards.
+    fn answer(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
+        if choice.kind == ChoiceKind::Discard {
+            let target = self.target.borrow();
+            let spare = self.spare(s, parts, target.as_ref());
+            return choice
+                .options
+                .iter()
+                .filter(|o| matches!(o, Pick::Card(id) if spare.contains(id)))
+                .take(choice.min as usize)
+                .cloned()
+                .collect();
+        }
+        if choice.kind == ChoiceKind::May {
+            return choice.options.clone();
+        }
+        // The part the search was chosen for first, then the other missing ones.
+        let mut missing = self.missing(s, parts);
+        if let Some(target) = self.target.borrow().as_ref()
+            && let Some(i) = missing.iter().position(|g| *g == target)
+        {
+            let first = missing.remove(i);
+            missing.insert(0, first);
+        }
+        // Each missing part takes as many copies as it is short; each option is one copy.
+        let state = s.state();
+        let hand = &state.players[self.search.player as usize].hand;
+        let mut taken = vec![false; choice.options.len()];
+        let mut picks = Vec::new();
+        for group in &missing {
+            let at_least = parts.iter().find(|(g, _)| g == group).map_or(0, |(_, n)| *n);
+            let have = hand
+                .iter()
+                .filter(|&&id| self.search.in_group(group, state, id))
+                .count() as u32;
+            let mut short = at_least.saturating_sub(have);
+            for (i, option) in choice.options.iter().enumerate() {
+                if short == 0 || picks.len() as u32 >= choice.max {
+                    break;
+                }
+                let Pick::Print(print) = option else { continue };
+                let Some(card) = self.search.cards.of_print(print) else {
+                    continue;
+                };
+                if !taken[i] && names(group, print, card) {
+                    taken[i] = true;
+                    picks.push(option.clone());
+                    short -= 1;
+                }
+            }
+        }
+        if picks.is_empty() && choice.max > 0 {
+            let searching_outs = self.searching_outs(s);
+            picks.extend(
+                choice
+                    .options
+                    .iter()
+                    .find(|o| matches!(o, Pick::Print(p) if searching_outs.contains(p)))
+                    .cloned(),
+            );
+        }
+        picks
+    }
+}
+
+/// A search the player can make: the command that makes it, its search, and its place in the fixed preference (a cost
+/// first, then how many cards in the deck its filter passes, then its place in the hand).
+struct HandSearch {
+    command: Command,
+    /// The card played, or the Pokémon whose Ability it is.
+    card: Id,
+    script: &'static Script,
+    effect: &'static Effect,
+    preference: (bool, u32, usize),
+}
+
+impl HandSearch {
+    fn filter_passes(&self, card: &Card) -> bool {
+        effect_passes(self.effect, card)
+    }
+}
+
+fn effect_passes(effect: &Effect, card: &Card) -> bool {
+    matches!(effect, Effect::Search { filter, .. } if filter.passes(card))
+}
+
+/// The script's search of the deck into the hand, if it has one.
+fn search_into_hand(script: &'static Script) -> Option<&'static Effect> {
+    script.steps.iter().find(|e| {
+        matches!(
+            e,
+            Effect::Search {
+                from: Zone::Deck,
+                to: Zone::Hand,
+                ..
+            }
+        )
+    })
+}
+
+/// The goal as alternatives (its `or`s spread out), each a list of In hand parts.
+fn alternatives(goal: &Goal) -> Vec<Vec<Part<'_>>> {
+    match goal {
+        Goal::InHand { cards, at_least } => vec![vec![(cards, *at_least)]],
+        Goal::Or { parts } => parts.iter().flat_map(alternatives).collect(),
+        Goal::And { parts } => parts.iter().fold(vec![Vec::new()], |acc, part| {
+            let alts = alternatives(part);
+            acc.iter()
+                .flat_map(|a| {
+                    alts.iter().map(move |b| {
+                        let mut both = a.clone();
+                        both.extend(b.iter().copied());
+                        both
+                    })
+                })
+                .collect()
+        }),
+        Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => vec![],
+    }
+}
+
+/// The line tree of a line that reaches the goal: each step at 100%.
+fn chain(steps: Vec<Played>) -> LineStep {
+    steps.into_iter().rev().fold(
+        LineStep::End { reached: true },
+        |next, (step, nodes)| match step {
+            Step::Command(command) => LineStep::Command {
+                odds: 1.0,
+                command,
+                nodes,
+                next: Box::new(next),
+            },
+            Step::Choice(picks) => LineStep::Choice {
+                odds: 1.0,
+                picks,
+                nodes,
+                next: Box::new(next),
+            },
+        },
+    )
+}
+
+/// Whether a line rule classifies every effect of the script. A card with an effect no rule
+/// classifies is never played (`docs/solver.md`, "Outs", Not considered).
+fn all_classified(script: &Script) -> bool {
+    script.costs.iter().chain(&script.steps).all(classified)
+}
+
+fn classified(effect: &Effect) -> bool {
+    match effect {
+        Effect::Unclassified => false,
+        Effect::When { then, .. } => classified(then),
+        Effect::FlipCoin { heads } => heads.as_deref().is_none_or(classified),
+        Effect::Discard { .. }
+        | Effect::Search { .. }
+        | Effect::ShuffleDeck
+        | Effect::SwitchActive { .. }
+        | Effect::ShuffleHandIntoDeck
+        | Effect::EvolveSkippingStage1
+        | Effect::Draw { .. }
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::SpecialCondition { .. }
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. } => true,
+    }
+}
+
+/// The prints of the player's decklist with a copy in the hand or the deck whose card file
+/// has an effect no line rule classifies (a Trainer's or an Ability's), in the decklist's
+/// order.
+fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::game::Player) -> Vec<Print> {
+    let state = s.state();
+    let me = &state.players[player as usize];
+    let Some(list) = s.record().start.players[player as usize].deck.contents.as_ref() else {
+        return Vec::new();
+    };
+    let in_deck = |print: &str| {
+        me.deck
+            .contents
+            .iter()
+            .flatten()
+            .any(|(p, n)| p == print && *n > 0)
+    };
+    let in_hand = |print: &str| me.hand.iter().any(|&id| state.print_of(id) == Some(print));
+    list.iter()
+        .map(|(print, _)| print)
+        .filter(|print| in_hand(print) || in_deck(print))
+        .filter(|print| {
+            let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
+                return false;
+            };
+            let scripts: Vec<&Script> = match &def.effect {
+                CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
+                CardEffect::Pokemon(pokemon) => pokemon.ability.iter().map(|a| &a.script).collect(),
+            };
+            scripts.iter().any(|script| !all_classified(script))
+        })
+        .cloned()
+        .collect()
+}

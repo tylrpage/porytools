@@ -449,6 +449,9 @@ function GoalCard({
       <HorizonLine when={when} />
       {!available && <p className="goal-status muted">Not available yet</p>}
       {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
+      {status.kind === 'beforeFirstSearch' && (
+        <p className="goal-status muted">Not available yet: before your first deck search</p>
+      )}
       {status.kind === 'tooBig' && (
         <p className="goal-status">
           <span className="muted">Too big for now</span>
@@ -472,7 +475,9 @@ function GoalCard({
       {status.kind === 'done' && status.answer.kind === 'odds' && run && (
         <>
           <p className="goal-odds">{wholePercent(status.answer.odds)}</p>
+          <p className="muted small">Best line porytools found</p>
           <OutsLine outs={status.answer.outs} cards={run.cards} />
+          <NotConsideredLine prints={status.answer.notConsidered} cards={run.cards} />
           <SupportLines cards={run.cards} supportDb={supportDb} />
           {run.unnamedPrizes > 0 && (
             <p className="muted small">
@@ -566,6 +571,7 @@ function KnowBetterLine({
     const status = run?.status
     let answer: { odds: number; line: string[] } | null = null
     let outs: string[] = []
+    let notConsidered: string[] = []
     if (status?.kind === 'done') {
       const a = status.answer
       if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
@@ -574,10 +580,13 @@ function KnowBetterLine({
           odds: a.odds,
           line: supportDb && 'tree' in a ? lineSentences(supportDb, lines.solver, a.tree) : [],
         }
-        outs = (a.outs?.outs ?? []).flatMap((out) => {
-          const card = run?.cards.find((c) => c.prints.includes(out.print))
-          return card ? [card.name] : []
-        })
+        const named = (prints: string[]) =>
+          prints.flatMap((print) => {
+            const card = run?.cards.find((c) => c.prints.includes(print))
+            return card ? [card.name] : []
+          })
+        outs = named((a.outs?.outs ?? []).map((out) => out.print))
+        notConsidered = named(a.notConsidered ?? [])
       }
     }
     return feedbackJson({
@@ -587,7 +596,7 @@ function KnowBetterLine({
       goalText: words,
       answer,
       outs,
-      notConsidered: [],
+      notConsidered,
       cardSupport: feedback.cardSupport,
       text,
       study: feedback.study(),
@@ -644,6 +653,27 @@ function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
               {!supported && ' (unsupported)'}
             </span>
           ))}
+    </p>
+  )
+}
+
+/** "Not considered: …": cards with a card file whose effect no line rule classifies, which the
+ *  solver never plays (docs/solver.md, "Outs"). */
+function NotConsideredLine({ prints, cards }: { prints: string[] | undefined; cards: Card[] }) {
+  const shown = (prints ?? []).flatMap((print) => {
+    const card = cards.find((c) => c.prints.includes(print))
+    return card ? [card] : []
+  })
+  if (shown.length === 0) return null
+  return (
+    <p className="muted small">
+      Not considered:{' '}
+      {shown.map((card, i) => (
+        <span key={card.id}>
+          {i > 0 && ', '}
+          <CardName card={card} />
+        </span>
+      ))}
     </p>
   )
 }

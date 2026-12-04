@@ -6,7 +6,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker, running, tooBig } from '../game/fakeAnalysisWorker.ts'
+import {
+  answer,
+  beforeFirstSearch,
+  FakeWorker,
+  running,
+  tooBig,
+} from '../game/fakeAnalysisWorker.ts'
+import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
 import type { StudyGoal } from '../replay/study.ts'
@@ -121,5 +128,31 @@ describe('a goal this version can not answer', () => {
     expect(running()).toHaveLength(1)
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
     expect(within(sheet).getAllByRole('article')[1]).toHaveTextContent('50%')
+  })
+})
+
+describe("the line rules' answer", () => {
+  it('reads "Not available yet: before your first deck search" there, with no feedback button', async () => {
+    seed([inHand])
+    const sheet = await open()
+    beforeFirstSearch()
+    expect(sheet).toHaveTextContent('Not available yet: before your first deck search')
+    expect(sheet.querySelector('.goal-odds')).toBeNull()
+    expect(within(sheet).queryByRole('button', { name: 'Know a better line?' })).toBeNull()
+  })
+
+  it('shows the number with "Best line porytools found", the outs and Not considered', async () => {
+    seed([inHand])
+    const sheet = await open()
+    answer({
+      kind: 'odds',
+      odds: 1,
+      outs: { outs: [{ print: 'POR-81', kind: 'search', supported: true }], needed: [] },
+      notConsidered: ['MEG-131'],
+    } as unknown as GoalAnswer)
+    expect(sheet.querySelector('.goal-odds')).toHaveTextContent(/^100%$/)
+    expect(sheet).toHaveTextContent('Best line porytools found')
+    expect(sheet).toHaveTextContent('Outs: Poké Pad')
+    expect(sheet).toHaveTextContent('Not considered: Ultra Ball')
   })
 })

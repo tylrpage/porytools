@@ -17,6 +17,7 @@ mod ceiling;
 mod goals;
 mod inert;
 mod keys;
+mod line_rules;
 mod line_tree;
 mod next_turn;
 mod out_classes;

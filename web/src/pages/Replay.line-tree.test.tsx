@@ -1,18 +1,18 @@
 // The line tree on the Analysis tab (docs/replay-viewer.md, "The line tree"), with the runs
 // stubbed: a fake Worker takes each run and the test answers it with a fixed tree. The tree
-// is the solver's for the tiny-deck test game at your turn 1 (`solver-tiny-deck.json`),
-// "Mega Lucario ex in hand", worked out once by the WASM solver.
+// is the reference search's for the tiny-deck test game at your turn 1
+// (`solver-tiny-deck.json`), "Mega Lucario ex in hand", kept by the solver's tests
+// (`solver-tiny-deck-reference-answer.json`): today's tree shape with chance steps.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
-import type { Attempt } from '../game/types/Attempt.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
-import * as wasm from '../game/wasm/porytools_solver.js'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
+import referenceAnswer from '../../../solver/tests/fixtures/solver-tiny-deck-reference-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 
 beforeAll(async () => {
@@ -71,14 +71,12 @@ function findOdds(sheet: HTMLElement, card: string, n = 1) {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
 }
 
-/** The tree the solver gives the run going. */
+/** The reference search's tree for the run going ("Mega Lucario ex in hand" at the end of the
+ *  tiny deck: a tree with chance steps, before the first deck search where the line rules
+ *  don't answer yet), kept by the solver's tests. */
 function solved(): GoalAnswer {
-  const [{ job }] = running()
-  const attempt = JSON.parse(
-    wasm.line_tree(job.record, job.node, job.goal, job.horizon, job.cards, job.going, undefined),
-  ) as Attempt
-  if (attempt.kind !== 'answer') throw new Error('too big')
-  return attempt.answer
+  expect(running()).toHaveLength(1)
+  return JSON.parse(referenceAnswer) as GoalAnswer
 }
 
 /** Your turn 1 with a goal's tree shown: the sheet. */

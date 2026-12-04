@@ -1,0 +1,395 @@
+//! The line rules with no draw (ticket M6a 03, `docs/solver.md`, "Line rules and draw
+//! groups"): rule 1 (the goal already holds), rule 2 (search for what's missing) and rule 6
+//! (costs by count), with the prizes known. Expected odds are from the card text (with the
+//! deck known and no draw, a search finds its card for sure) and the reference search.
+
+use super::inert::{MEOWTH_EX, SOLROCK, contents, play_first};
+use super::small_boards::all_in_hand;
+use super::*;
+use crate::engine::{Command, Session};
+use crate::solver::rules::{Step, play_step};
+use crate::solver::{Attempt, Expand, GoalAnswer, LineStep, Question, SolveError, rules_attempt};
+
+const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
+const LILLIES_DETERMINATION: &str = "MEG-119";
+const PSYCHIC: &str = "MEE-5";
+
+fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
+    Question {
+        cards: cards(),
+        record,
+        node: record.main_line_end(),
+        goal,
+        horizon: Horizon::ThisTurn,
+        going: None,
+        speed_ups: SpeedUps::ALL,
+        expand: Expand::SHOWN,
+    }
+}
+
+/// The line rules' answer for an In hand goal at the end of the session's record.
+fn answer(s: &Session, goal: &Goal) -> GoalAnswer {
+    let record = s.record().clone();
+    match rules_attempt(&question(&record, goal), u64::MAX).unwrap() {
+        Attempt::Answer { answer, .. } => answer,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// The answer's line played out: its odds, the prints of the cards it plays in order, and the
+/// session where it ends.
+fn walk(s: &Session<'static>, goal: &Goal) -> (f64, Vec<String>, Session<'static>) {
+    let GoalAnswer::Odds { odds, tree, .. } = answer(s, goal) else {
+        panic!("already true");
+    };
+    let mut plays = Vec::new();
+    let mut step = &tree.root;
+    let mut at = s.clone();
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                if let Command::PlayCard { card } | Command::PlayBasic { card } = command {
+                    plays.push(at.state().print_of(*card).unwrap().to_string());
+                }
+                at.submit(command.clone()).unwrap();
+                step = next;
+            }
+            LineStep::Choice { picks, next, .. } => {
+                at.answer(picks).unwrap();
+                step = next;
+            }
+            LineStep::Chance { .. } => panic!("no chance step without a draw"),
+            LineStep::End { .. } => break,
+        }
+    }
+    (odds, plays, at)
+}
+
+fn odds_and_plays(s: &Session<'static>, goal: &Goal) -> (f64, Vec<String>) {
+    let (odds, plays, _) = walk(s, goal);
+    (odds, plays)
+}
+
+/// The prints in the hand where the answer's line ends, sorted.
+fn hand_after(s: &Session<'static>, goal: &Goal) -> Vec<String> {
+    let (_, _, at) = walk(s, goal);
+    let state = at.state();
+    let mut hand: Vec<String> = state.players[0]
+        .hand
+        .iter()
+        .map(|&id| state.print_of(id).unwrap().to_string())
+        .collect();
+    hand.sort();
+    hand
+}
+
+/// Going second, after a Poké Pad that found nothing (the prizes known): Makuhita Active,
+/// `hand` (5 cards), and Riolu, Makuhita, Solrock, searches and Energy in the deck.
+fn after_a_first_search(hand: [&str; 5]) -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 3),
+        (MAKUHITA, 3),
+        (SOLROCK, 2),
+        (MEOWTH_EX, 1),
+        (LILLIES_DETERMINATION, 1),
+        (POKE_PAD, 2),
+        (FIGHTING_GONG, 2),
+        (ULTRA_BALL, 2),
+        (UNCLASSIFIED_ITEM, 1),
+        (PSYCHIC, 19),
+        (FIGHTING, 10),
+    ]);
+    let mut full = vec![MAKUHITA, POKE_PAD];
+    full.extend(hand);
+    let prizes = [RIOLU, MAKUHITA, PSYCHIC, PSYCHIC, PSYCHIC, FIGHTING];
+    let mut s = your_turn_1_going_second(deck, &full, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn a_missing_card_is_searched_with_no_cost_before_a_cost() {
+    // "Riolu in hand": Fighting Gong finds a Basic Fighting Pokémon with no cost, Ultra Ball
+    // only after discarding 2 (owner, 2026-12-03). Riolu is in the deck: 100%.
+    let s = after_a_first_search([ULTRA_BALL, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC]);
+    let (odds, plays) = odds_and_plays(&s, &in_hand(RIOLU, 1));
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [FIGHTING_GONG]);
+}
+
+#[test]
+fn ultra_balls_discards_never_take_a_search_the_line_still_needs() {
+    // "Meowth ex and Riolu in hand": only Ultra Ball finds Meowth ex (a Pokémon with a Rule
+    // Box, not Basic Fighting), so it goes first; its 2 discards take Energy, never Fighting
+    // Gong, which then finds Riolu. 100%.
+    let s = after_a_first_search([ULTRA_BALL, FIGHTING_GONG, PSYCHIC, PSYCHIC, FIGHTING]);
+    let goal = all_in_hand(&["Meowth ex", "Riolu"]);
+    let (odds, plays) = odds_and_plays(&s, &goal);
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [ULTRA_BALL, FIGHTING_GONG]);
+}
+
+#[test]
+fn with_no_search_for_the_goal_card_a_search_finds_a_searching_out() {
+    // "Lillie's Determination in hand": no card in the hand finds a Supporter, but Ultra Ball
+    // finds Meowth ex, whose Last-Ditch Catch, benched from the hand, finds one. 100%.
+    let s = after_a_first_search([ULTRA_BALL, PSYCHIC, PSYCHIC, FIGHTING, FIGHTING]);
+    let (odds, plays) = odds_and_plays(&s, &in_hand(LILLIES_DETERMINATION, 1));
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [ULTRA_BALL, MEOWTH_EX]);
+}
+
+#[test]
+fn a_card_no_line_rule_classifies_is_listed_under_not_considered_and_never_played() {
+    // "Riolu in hand" with the test kit's Unclassified Item in the hand: Fighting Gong finds
+    // Riolu; the Unclassified Item is never played, and the answer lists it.
+    let s = after_a_first_search([UNCLASSIFIED_ITEM, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC]);
+    let goal = in_hand(RIOLU, 1);
+    let (odds, plays) = odds_and_plays(&s, &goal);
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [FIGHTING_GONG]);
+    let GoalAnswer::Odds { not_considered, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert_eq!(not_considered, [UNCLASSIFIED_ITEM]);
+}
+
+#[test]
+fn a_step_the_engine_refuses_is_an_error_naming_the_card_and_the_step() {
+    // Ultra Ball played, then its discard answered with no cards: the engine refuses it.
+    let mut s = after_a_first_search([ULTRA_BALL, PSYCHIC, PSYCHIC, FIGHTING, FIGHTING]);
+    let ball = crate::cards::testing::in_hand(&s, ULTRA_BALL)[0];
+    s.submit(Command::PlayCard { card: ball }).unwrap();
+    let Err(err) = play_step(&mut s, &Step::Choice(Vec::new()), "Ultra Ball") else {
+        panic!("an empty discard was accepted");
+    };
+    let SolveError::Refused { card, step, .. } = &err else {
+        panic!("{err:?}");
+    };
+    assert_eq!(card, "Ultra Ball");
+    assert_eq!(step, "its discard");
+    assert!(err.to_string().contains("Ultra Ball"), "{err}");
+}
+
+#[test]
+fn before_the_first_deck_search_there_is_no_answer_yet() {
+    // The prizes are still unknown (owner, 2026-12-03: ticket 09 answers these).
+    let deck = contents(&[(RIOLU, 4), (FIGHTING_GONG, 4), (PSYCHIC, 52)]);
+    let hand = [RIOLU, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let s = your_turn_1_going_second(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
+    let record = s.record().clone();
+    let goal = in_hand(FIGHTING_GONG, 2);
+    let attempt = rules_attempt(&question(&record, &goal), u64::MAX).unwrap();
+    assert_eq!(attempt, Attempt::BeforeFirstSearch);
+}
+
+/// Going second, after a Poké Pad that found nothing (the prizes known): Riolu Active, `hand`
+/// (5 cards) and a deck with no card that draws, so the reference's best line has no draw.
+fn no_draw_board(hand: [&str; 5]) -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 3),
+        (MAKUHITA, 2),
+        (SOLROCK, 2),
+        (HARIYAMA, 2),
+        (MEGA_LUCARIO_EX, 2),
+        (POKE_PAD, 2),
+        (FIGHTING_GONG, 2),
+        (ULTRA_BALL, 2),
+        (PSYCHIC, 33),
+        (FIGHTING, 10),
+    ]);
+    let mut full = vec![RIOLU, POKE_PAD];
+    full.extend(hand);
+    let prizes = [MAKUHITA, SOLROCK, HARIYAMA, PSYCHIC, PSYCHIC, FIGHTING];
+    let mut s = your_turn_1_going_second(deck, &full, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn with_no_draw_the_line_rules_match_the_reference_search() {
+    let boards: [([&str; 5], &[&str]); 8] = [
+        (
+            [FIGHTING_GONG, ULTRA_BALL, PSYCHIC, PSYCHIC, PSYCHIC],
+            &["Makuhita"],
+        ),
+        (
+            [FIGHTING_GONG, ULTRA_BALL, PSYCHIC, PSYCHIC, PSYCHIC],
+            &["Makuhita", "Solrock"],
+        ),
+        (
+            [FIGHTING_GONG, ULTRA_BALL, PSYCHIC, PSYCHIC, PSYCHIC],
+            &["Makuhita", "Mega Lucario ex"],
+        ),
+        (
+            [POKE_PAD, FIGHTING_GONG, PSYCHIC, PSYCHIC, FIGHTING],
+            &["Hariyama", "Makuhita"],
+        ),
+        (
+            [POKE_PAD, FIGHTING_GONG, PSYCHIC, PSYCHIC, FIGHTING],
+            &["Hariyama", "Mega Lucario ex"],
+        ),
+        (
+            [ULTRA_BALL, ULTRA_BALL, PSYCHIC, PSYCHIC, FIGHTING],
+            &["Mega Lucario ex", "Hariyama"],
+        ),
+        (
+            [FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC],
+            &["Makuhita", "Solrock"],
+        ),
+        (
+            [ULTRA_BALL, MAKUHITA, PSYCHIC, PSYCHIC, PSYCHIC],
+            &["Makuhita", "Mega Lucario ex"],
+        ),
+    ];
+    for (hand, names) in boards {
+        let s = no_draw_board(hand);
+        let goal = all_in_hand(names);
+        let record = s.record().clone();
+        let reference =
+            number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+        let (rules, _) = odds_and_plays(&s, &goal);
+        assert!(
+            close(rules, reference),
+            "{names:?} from {hand:?}: {rules} vs the reference's {reference}"
+        );
+    }
+}
+
+#[test]
+fn on_every_kept_small_board_the_line_rules_are_never_above_the_reference() {
+    // Soundness: a line's odds are never above best play. Most kept boards draw, which the
+    // rules don't play yet (a missed line, below), or are before the first deck search.
+    for kept in super::small_boards::kept_list() {
+        let b = super::small_boards::board(&kept.board);
+        let s = (b.build)();
+        let names: Vec<&str> = kept.goal.iter().map(String::as_str).collect();
+        let goal = all_in_hand(&names);
+        let record = s.record().clone();
+        match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
+            Attempt::BeforeFirstSearch => {}
+            Attempt::Answer {
+                answer: GoalAnswer::Odds { odds, .. },
+                ..
+            } => assert!(
+                odds <= kept.odds + 1e-9,
+                "{} {names:?}: {odds} > {}",
+                kept.board,
+                kept.odds
+            ),
+            other => panic!("{} {names:?}: {other:?}", kept.board),
+        }
+    }
+}
+
+#[test]
+fn past_the_position_cap_it_is_too_big() {
+    // The line plays Fighting Gong, takes Riolu, and checks the goal: more than 2 positions.
+    let s = after_a_first_search([ULTRA_BALL, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC]);
+    let record = s.record().clone();
+    let goal = in_hand(RIOLU, 1);
+    assert_eq!(
+        rules_attempt(&question(&record, &goal), 2).unwrap(),
+        Attempt::TooBig
+    );
+}
+
+/// A committed fixture for the web's tests: checked against `json`, or written when
+/// `PORYTOOLS_REWRITE` is set.
+fn fixture(name: &str, json: String) {
+    let path = format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"));
+    if std::env::var_os("PORYTOOLS_REWRITE").is_some() {
+        std::fs::write(&path, json + "\n").unwrap();
+        return;
+    }
+    let kept = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    assert_eq!(
+        kept.trim_end(),
+        json,
+        "{name} is out of date: rerun with PORYTOOLS_REWRITE=1"
+    );
+}
+
+#[test]
+fn the_web_fixture_after_a_first_search_is_answered_by_the_line_rules() {
+    // `solver-after-first-search.json`: the web's runner and page tests. "Makuhita in hand":
+    // Fighting Gong finds it, 100%.
+    let s = no_draw_board([FIGHTING_GONG, ULTRA_BALL, PSYCHIC, PSYCHIC, PSYCHIC]);
+    let (odds, plays) = odds_and_plays(&s, &in_hand(MAKUHITA, 1));
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [FIGHTING_GONG]);
+    fixture("solver-after-first-search.json", s.record().to_json());
+}
+
+#[test]
+fn the_web_fixture_of_the_tiny_decks_reference_tree_is_current() {
+    // `solver-tiny-deck-reference-answer.json`: the reference search's answer for "Mega Lucario
+    // ex in hand" at the end of `solver-tiny-deck.json`, for the web's line tree tests (a tree
+    // with chance steps, today's shape until M6a 07).
+    let path = format!(
+        "{}/tests/fixtures/solver-tiny-deck.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let record = Record::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let goal = in_hand(MEGA_LUCARIO_EX, 1);
+    let (answer, _) = crate::solver::line_tree_with(
+        cards(),
+        &record,
+        record.main_line_end(),
+        &goal,
+        Horizon::ThisTurn,
+        SpeedUps::ALL,
+        Expand::SHOWN,
+    )
+    .unwrap();
+    fixture(
+        "solver-tiny-deck-reference-answer.json",
+        serde_json::to_string(&answer).unwrap(),
+    );
+}
+
+#[test]
+fn ultra_balls_discards_take_cards_the_line_no_longer_needs() {
+    // "Meowth ex and Riolu in hand", with Riolu already held twice and two Fighting Gongs
+    // (searches for Riolu, which the line no longer needs). Only Ultra Ball finds Meowth ex:
+    // its 2 discards may take the second Riolu, a Fighting Gong or the Psychic Energy drawn
+    // for the turn, never the Riolu the goal needs. 100%.
+    let s = after_a_first_search([ULTRA_BALL, RIOLU, FIGHTING_GONG, FIGHTING_GONG, RIOLU]);
+    let goal = all_in_hand(&["Meowth ex", "Riolu"]);
+    let (odds, plays) = odds_and_plays(&s, &goal);
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [ULTRA_BALL]);
+    let hand = hand_after(&s, &goal);
+    assert!(
+        hand.contains(&RIOLU.to_string()) && hand.contains(&MEOWTH_EX.to_string()),
+        "{hand:?}"
+    );
+}
+
+#[test]
+fn one_search_takes_every_copy_the_goal_still_needs() {
+    // "2 Riolu in hand" with the test kit's Search 2 Item (up to 2 Pokémon into the hand), the
+    // only search: it takes both Riolu. 100%.
+    let deck = contents(&[
+        (RIOLU, 3),
+        (MAKUHITA, 3),
+        (POKE_PAD, 1),
+        (SEARCH_2_ITEM, 1),
+        (PSYCHIC, 52),
+    ]);
+    let hand = [
+        MAKUHITA,
+        POKE_PAD,
+        SEARCH_2_ITEM,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let (odds, plays) = odds_and_plays(&s, &in_hand(RIOLU, 2));
+    assert_eq!(odds, 1.0);
+    assert_eq!(plays, [SEARCH_2_ITEM]);
+}

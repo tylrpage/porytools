@@ -978,8 +978,17 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   · built (2026-12-03): the button, box and Copy on every answer, "Already true here" and "Too
   big for now" (not "Not available yet"); `web/src/replay/feedback.ts` writes the JSON;
   `notConsidered` is empty until 03.
-- ☐ [03 Line rules with no draw: search for what's missing](docs/tickets/m6a/03-line-rules-no-draw.md)
-  · blocked by 01
+- ☑ [03 Line rules with no draw: search for what's missing](docs/tickets/m6a/03-line-rules-no-draw.md)
+  · built (2026-12-03): `solver/src/solver/rules.rs` (rules 1, 2 and 6, one line, no chance
+  step), the WASM `line_tree` runs it; `Attempt::BeforeFirstSearch` ("Not available yet:
+  before your first deck search", every setup goal too); `SolveError::Refused` names the card
+  and the step; `GoalAnswer.notConsidered`, shown as "Not considered" and in the feedback
+  JSON; "Best line porytools found" under the number. Equal to the reference search on 8
+  no-draw boards, never above any kept small board. Web tests on a new fixture after a first
+  search (`solver-after-first-search.json`); the line tree's UI tests read the reference's
+  kept tree (`solver-tiny-deck-reference-answer.json`) until 07.
+  Owner call (2026-12-03): rule 6's discards spare only what the line no longer needs (not
+  every out), and one search takes every copy a part is short (test kit: Search 2 Item).
 - ☐ [04 Shuffle-and-draw Supporter, split into draw groups](docs/tickets/m6a/04-shuffle-and-draw-groups.md)
   · blocked by 03
 - ☐ [05 A drawing Ability after the draw (Lunar Cycle)](docs/tickets/m6a/05-drawing-ability-after-the-draw.md)

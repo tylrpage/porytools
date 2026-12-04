@@ -31,6 +31,8 @@ pub const DRAW_4_SUPPORTER: &str = "TEST-5";
 pub const DAMAGE_ITEM: &str = "TEST-6";
 /// An Item whose effect (doing nothing) is of a kind no speed-up rule has classified.
 pub const UNCLASSIFIED_ITEM: &str = "TEST-7";
+/// An Item that searches up to 2 Pokémon into the hand (no real card file does yet).
+pub const SEARCH_2_ITEM: &str = "TEST-8";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -59,7 +61,9 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Damage Item", "trainer": "Item", "id": "TEST-6",
      "rules": ["During this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]},
     {"kind": "trainer", "name": "Unclassified Item", "trainer": "Item", "id": "TEST-7",
-     "rules": ["A test-only Item whose effect no speed-up rule has classified."]}
+     "rules": ["A test-only Item whose effect no speed-up rule has classified."]},
+    {"kind": "trainer", "name": "Search 2 Item", "trainer": "Item", "id": "TEST-8",
+     "rules": ["Search your deck for up to 2 Pokémon, reveal them, and put them into your hand. Then, shuffle your deck."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

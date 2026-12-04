@@ -111,9 +111,10 @@ fn parse_going(going: Option<String>) -> Result<Option<crate::solver::Going>, Js
         .transpose()?)
 }
 
-/// As `odds`, with the line tree (`docs/solver.md`, "The line tree"), in one search within
-/// `max_positions` positions (`undefined`: no cap): an `Attempt` as JSON, the answer or too
-/// big. The site's one call a goal.
+/// The answer by the line rules (`docs/solver.md`, "Line rules and draw groups"), with its line
+/// tree, within `max_positions` positions (`undefined`: no cap): an `Attempt` as JSON, the
+/// answer, too big, or before the first deck search. The site's one call a goal. Arguments as
+/// for `odds`.
 #[wasm_bindgen]
 pub fn line_tree(
     record: &str,
@@ -140,7 +141,7 @@ pub fn line_tree(
         expand: crate::solver::Expand::SHOWN,
     };
     let cap = max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64);
-    let attempt = crate::solver::attempt(&question, cap).map_err(|e| JsError::new(&e.to_string()))?;
+    let attempt = crate::solver::rules_attempt(&question, cap).map_err(|e| JsError::new(&e.to_string()))?;
     Ok(serde_json::to_string(&attempt)?)
 }
 

@@ -129,8 +129,21 @@ pub(super) fn outs_at(
     decklist: Option<&Contents>,
     ability_copies: bool,
 ) -> Outs {
+    outs_and_kinds(cards, goal, state, player, decklist, ability_copies).0
+}
+
+/// As `outs_at`, with what kind of out each print of the decklist would be wherever its
+/// copies are (an out in the hand with no copy left in the deck included).
+pub(super) fn outs_and_kinds(
+    cards: &Cards,
+    goal: &Goal,
+    state: &State,
+    player: Player,
+    decklist: Option<&Contents>,
+    ability_copies: bool,
+) -> (Outs, Vec<(Print, OutKind)>) {
     let Some(list) = decklist else {
-        return Outs::default();
+        return (Outs::default(), Vec::new());
     };
     let me = &state.players[player as usize];
     let print_count = |ids: &[Id], print: &str| {
@@ -249,10 +262,16 @@ pub(super) fn outs_at(
             }
         }
     }
-    Outs {
+    let every = all
+        .iter()
+        .zip(&kinds)
+        .filter_map(|((print, _, _), kind)| Some(((*print).clone(), (*kind)?)))
+        .collect();
+    let outs = Outs {
         outs: found.into_iter().map(|(out, _)| out).collect(),
         needed,
-    }
+    };
+    (outs, every)
 }
 
 /// Whether the goal names the card: a card of an In hand or In play part's group, the Pokémon

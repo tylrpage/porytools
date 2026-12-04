@@ -92,7 +92,12 @@ fn a_drawn_ultra_balls_discards_are_checked_in_each_outcome() {
     // As above, with Ultra Ball (discard 2 other cards: a Pokémon) in the deck too. Its sure
     // line discards two of the other cards drawn, which differ between outcomes: each outcome
     // is checked by line reuse (the line tried in it), and the odds stay the plain search's.
-    let (with, without) = rule_test_with("Lillie's draw with Ultra Ball", &["Riolu"], DRAWS_WITH, DRAWS_WITHOUT);
+    let (with, without) = rule_test_with(
+        "Lillie's draw with Ultra Ball",
+        &["Riolu"],
+        DRAWS_WITH,
+        DRAWS_WITHOUT,
+    );
     assert!(
         with * 2 < without,
         "{with} positions with capped groups vs {without} without"

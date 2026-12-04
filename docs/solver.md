@@ -180,11 +180,30 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
 4. **Play the draw**, split it into draw groups, and in each group apply the rules again.
 5. **A drawing Ability** (Lunar Cycle) when cards are still missing and what it needs is in
    the hand (the Basic Fighting Energy to discard), then its draw groups.
-6. **Costs by count**: a discard takes spare cards, never a goal card, an out, or what an
-   Ability still to use this turn needs. Ultra Ball has room when n − (goal cards kept) −
-   (searches played) ≥ 2u for its group (n drawn, u Ultra Balls used).
+6. **Costs by count**: a discard takes spare cards, never what the line still needs: a goal
+   card the goal still counts (up to its number), a search still needed for another missing
+   card (or for an out that searches, when that card has no search of its own), or what an
+   out or an Ability still to use this turn needs (owner, 2026-12-03). Discarding a card the
+   line never uses changes nothing it does, so its odds stand. Ultra Ball has room when
+   n − (goal cards kept) − (searches played) ≥ 2u for its group (n drawn, u Ultra Balls used).
 7. **More draws dominate**: between two Supporters that shuffle the hand in and draw n, the
    larger n, both from the hand and when a search picks one.
+
+Built (M6a 03, `solver/src/solver/rules.rs`): rules 1, 2 and 6 with the prizes known, as one
+line with no chance step (with the deck known and no draw, a search finds its card for sure,
+so the odds are 0% or 100%). Rule 2 takes the goal's parts (its `or`s spread out, the first
+alternative that reaches kept), the part with the fewest searches able to find it first, and
+plays the preferred search for it (an Item or Supporter, a Basic whose Ability searches when
+benched, a Pokémon in play whose Ability searches); that search takes its part's card first.
+When no search finds a goal card, a search that finds an out of kind Search (Ultra Ball for
+Meowth ex). A search takes, for each missing part, as many copies as the part is short. Rule 6
+is checked for the part the search is played for; a search whose discards don't fit in spare
+cards isn't played.
+A card with an unclassified effect is never played. Every step goes through
+`rules::play_step`: a refusal is `SolveError::Refused` with the card and the step. Before the
+first deck search (and from the setup) the answer is `Attempt::BeforeFirstSearch`. Tests:
+`solver/src/solver/tests/line_rules.rs` (equal to the reference search on no-draw boards;
+never above any kept small board's odds).
 
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.
@@ -789,4 +808,5 @@ worker. The history is in `ROADMAP.md` (M6 16, 20).
   `each_left_out`), so a new flag is covered the moment it exists. A rule's test is
   `rule_test(board, goal, without)`: the kept odds with and without it, fewer positions with
   it. The test-only kit (`cards/test_only/`: a hand-size reader, a draw-4 Supporter, a
-  damage-only Item, an unclassified effect) is for each rule's "looks safe but isn't" test.
+  damage-only Item, an unclassified effect, and since M6a 03 an Item searching up to 2 Pokémon
+  into the hand) is for each rule's "looks safe but isn't" test.

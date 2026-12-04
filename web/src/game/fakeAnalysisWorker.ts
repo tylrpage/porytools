@@ -47,3 +47,12 @@ export function tooBig() {
   const json = JSON.stringify({ kind: 'tooBig' })
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
+
+/** Answers the oldest run still going as before the player's first deck search. */
+export function beforeFirstSearch() {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  run.worker.answered++
+  const json = JSON.stringify({ kind: 'beforeFirstSearch' })
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
+}

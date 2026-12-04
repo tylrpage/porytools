@@ -33,6 +33,7 @@ mod key;
 mod line;
 mod outs;
 mod reach;
+pub(crate) mod rules;
 mod sure_outs;
 #[cfg(test)]
 mod tests;
@@ -45,6 +46,7 @@ pub use line::{
 };
 pub use outs::{Out, OutKind, Outs, outs};
 use reach::Reacher;
+pub use rules::attempt as rules_attempt;
 
 /// Cards counted together: every print of these names, and these prints.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
@@ -183,6 +185,15 @@ pub enum SolveError {
     GoingFixed,
     /// No opening hand can have a Basic Pokémon: the mulligans would never end.
     NoBasicPokemon,
+    /// The engine refused a step of a line the line rules proposed: the card it plays (or
+    /// whose choice it answers), the step, and the engine's reason.
+    Refused {
+        card: String,
+        step: String,
+        reason: String,
+    },
+    /// The line rules don't answer this goal or horizon yet (M6a: In hand, this turn).
+    NotCovered,
 }
 
 impl std::fmt::Display for SolveError {
@@ -199,6 +210,13 @@ impl std::fmt::Display for SolveError {
             SolveError::GoingFirstOrSecond => write!(f, "say whether you go first or second"),
             SolveError::GoingFixed => write!(f, "the record says who goes first"),
             SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
+            SolveError::NotCovered => write!(f, "only In hand goals, this turn, are answered yet"),
+            SolveError::Refused { card, step, reason } => {
+                write!(
+                    f,
+                    "the engine refused a step of the line: {card}, {step} ({reason})"
+                )
+            }
         }
     }
 }

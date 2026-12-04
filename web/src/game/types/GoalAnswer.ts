@@ -9,4 +9,9 @@ export type GoalAnswer = { "kind": "alreadyTrue" } | { "kind": "odds", odds: num
 /**
  * The goal's outs at the node (`outs.rs`).
  */
-outs: Outs, };
+outs: Outs, 
+/**
+ * Prints of the decklist with a card file whose effect no line rule classifies: never
+ * played by the solver (`docs/solver.md`, "Outs"). Empty from the reference search.
+ */
+notConsidered: Array<string>, };

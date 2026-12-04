@@ -52,6 +52,8 @@ export interface RunEvents {
   onDone(answer: GoalAnswer): void
   /** The search passed the position cap ("Too big for now"). */
   onTooBig(): void
+  /** The node is before the player's first deck search: no answer yet. */
+  onBeforeFirstSearch(): void
   onError(message: string): void
 }
 
@@ -101,6 +103,7 @@ export function createAnalysisRunner(spawn: () => WorkerLike, cap = POSITION_CAP
       if ('error' in data) return end(() => run.events.onError(data.error))
       const attempt = JSON.parse(data.json) as Attempt
       if (attempt.kind === 'answer') end(() => run.events.onDone(attempt.answer))
+      else if (attempt.kind === 'beforeFirstSearch') end(() => run.events.onBeforeFirstSearch())
       else end(() => run.events.onTooBig())
     }
     worker.onerror = (e) => {

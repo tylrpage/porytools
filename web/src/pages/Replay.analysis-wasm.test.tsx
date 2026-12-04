@@ -1,7 +1,7 @@
 // The Analysis tab end to end through the real WASM solver (no Worker under jsdom, so runs go
-// on the main thread), on the solver's tiny-deck test game at your turn 1, after you drew
-// Basic Fighting Energy. The fixture is `your_turn_1(TINY_DECK, TINY_HAND, 0, PRIZES_A,
-// FIGHTING)` from solver/src/solver/tests.rs, written out as JSON. A file of its own, since
+// on the main thread), on a test game going second, after a Poké Pad that found nothing (your
+// first deck search: the prizes known). The fixture, `solver-after-first-search.json`, is
+// written by the solver's tests (`line_rules.rs`, `no_draw_board`). A file of its own, since
 // the card data loads once per file.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
@@ -10,7 +10,7 @@ import App from '../App.tsx'
 import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
-import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
+import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 
 beforeAll(async () => {
@@ -24,7 +24,7 @@ beforeEach(() => {
   localStorage.clear()
   localStorage.setItem(
     'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(tinyDeck), notes: [] } }),
+    JSON.stringify({ kind: 'study', study: { record: JSON.parse(afterFirstSearch), notes: [] } }),
   )
   vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
@@ -54,23 +54,22 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
     const sheet = screen.getByRole('dialog', { name: 'Analysis' })
 
-    // In hand: Ultra Ball, Poké Pad, 3 Hariyama, Makuhita, Basic Fighting Energy. Unseen: 2
-    // Riolu, Makuhita, 2 Mega Lucario ex, Basic Fighting Energy, Ultra Ball, Poké Pad: 6 of
-    // them prizes, 2 in the deck. Only Ultra Ball finds Mega Lucario ex (Poké Pad can't: it
-    // has a Rule Box), so it's found when one of the 2 deck cards is one:
-    // 1 − C(6,2)/C(8,2) = 13/28 ≈ 46%.
-    findOdds(sheet, 'Mega Lucario ex', 1)
+    // In hand: Fighting Gong, Ultra Ball, 4 Psychic Energy; Riolu Active. The prizes are
+    // known, so the deck is too: 1 Makuhita (the other is prized), 2 Mega Lucario ex. With no
+    // draw a search finds its card for sure: Fighting Gong finds Makuhita.
+    findOdds(sheet, 'Makuhita', 1)
     const cards = () => within(sheet).getAllByRole('article')
-    expect(await within(cards()[0]).findByText('46%', {}, slow)).toBeVisible()
+    expect(await within(cards()[0]).findByText('100%', {}, slow)).toBeVisible()
+    expect(cards()[0]).toHaveTextContent('Best line porytools found')
 
-    // One search: never both copies.
+    // One Makuhita left in the deck: never two.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
-    findOdds(sheet, 'Mega Lucario ex', 2)
+    findOdds(sheet, 'Makuhita', 2)
     expect(await within(cards()[1]).findByText('0%', {}, slow)).toBeVisible()
 
-    // 3 Hariyama in hand already.
+    // Fighting Gong in hand already.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
-    findOdds(sheet, 'Hariyama', 2)
+    findOdds(sheet, 'Fighting Gong', 1)
     expect(await within(cards()[2]).findByText('Already true here', {}, slow)).toBeVisible()
   }, 20_000)
 
@@ -85,11 +84,11 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
     const sheet = screen.getByRole('dialog', { name: 'Analysis' })
 
-    // Mega Lucario ex (its attacks have no effect yet) and the Ultra Ball still unseen, which
-    // finds any Pokémon. Poké Pad can't (a Rule Box), and the Poké Pad left isn't an out.
+    // Mega Lucario ex (its attacks have no effect yet) and the Ultra Ball left in the deck,
+    // which finds any Pokémon. Poké Pad can't (a Rule Box), nor Fighting Gong (a Stage 1).
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
-    await within(card).findByText('46%', {}, slow)
+    await within(card).findByText('100%', {}, slow)
     expect(
       within(card)
         .getByText(/^Outs:/)
@@ -113,16 +112,17 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
     const sheet = screen.getByRole('dialog', { name: 'Analysis' })
 
-    // The same goal as above: 13/28, found only through Ultra Ball.
+    // Only Ultra Ball (in hand) finds Mega Lucario ex: its line.
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
-    await within(card).findByText('46%', {}, slow)
+    await within(card).findByText('100%', {}, slow)
     fireEvent.click(within(card).getByRole('button', { name: 'Know a better line?' }))
     fireEvent.click(within(card).getByRole('button', { name: 'Copy' }))
     await waitFor(() => expect(written).toHaveLength(1))
     const json = JSON.parse(written[0])
-    expect(json.answer.odds).toBeCloseTo(13 / 28)
+    expect(json.answer.odds).toBe(1)
     expect(json.answer.line.join(' ')).toMatch(/Ultra Ball/)
     expect(json.outs).toEqual(['Mega Lucario ex', 'Ultra Ball'])
+    expect(json.notConsidered).toEqual([])
   }, 20_000)
 })

@@ -414,10 +414,15 @@ pub(super) fn board(name: &str) -> &'static Board {
 
 /// A kept answer: the plain search's odds for a board's goal.
 #[derive(Serialize, Deserialize, Clone, Debug)]
-struct Kept {
-    board: String,
-    goal: Vec<String>,
-    odds: f64,
+pub(super) struct Kept {
+    pub board: String,
+    pub goal: Vec<String>,
+    pub odds: f64,
+}
+
+/// Every kept answer.
+pub(super) fn kept_list() -> Vec<Kept> {
+    read_kept()
 }
 
 fn read_kept() -> Vec<Kept> {
@@ -460,7 +465,12 @@ pub(super) fn rule_test(board_name: &str, goal: &[&str], without: SpeedUps) -> (
 
 /// `rule_test`, with the rule on in `with` (for a rule a later one takes the place of: the
 /// later one off on both sides).
-pub(super) fn rule_test_with(board_name: &str, goal: &[&str], with: SpeedUps, without: SpeedUps) -> (u64, u64) {
+pub(super) fn rule_test_with(
+    board_name: &str,
+    goal: &[&str],
+    with: SpeedUps,
+    without: SpeedUps,
+) -> (u64, u64) {
     let kept = kept_odds(board_name, goal);
     let b = board(board_name);
     let (on, with_stats) = search(b, goal, with);
