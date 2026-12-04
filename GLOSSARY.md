@@ -88,7 +88,7 @@ _Avoid_: settling question, prompt (for the whole thing)
 **Clue**:
 Something in a Live log that rules out options of a guess for certain, such as a damage
 breakdown naming a Tool, or too little damage for a Knock Out.
-_Avoid_: hint (that's the solver's hint policy)
+_Avoid_: hint
 
 **Settle**:
 To pick one of a guess's options. An import isn't finished until every guess is settled.
@@ -230,15 +230,27 @@ _Avoid_: key card, answer
 **Sure out**:
 A drawn card that by itself gets one of the goal's cards into the hand for sure: the goal card
 itself, or a search that can find one while a copy is still in the deck (Ultra Ball only when
-the hand has enough other cards to pay its cost). A draw is valued by how many sure outs it
-gives against how many goal cards are still missing.
+the hand has enough other cards to pay its cost). A draw's groups count the sure outs it
+gives against the goal cards still missing.
 _Avoid_: guaranteed out, hit
 
-**Line reuse**:
-Trying, at one outcome of a draw, a line that reached the goal for sure at another outcome:
-if every step is still allowed there and the goal holds at its end, that outcome reaches the
-goal for sure too, without being searched.
-_Avoid_: replay, retry
+**Line rule**:
+A rule that proposes plays toward a goal the way a player thinks of them, by what cards do,
+never by their names: "search for what's missing", "thin before the shuffle". The solver
+tries only the lines its line rules propose.
+_Avoid_: heuristic, macro move, strategy
+
+**Draw group**:
+The outcomes of a chance step (a draw, or which cards are prized) that the line rules can't
+tell apart, valued once, with one chance from the closed form. Named by its outs: "Riolu and
+a search", "No outs".
+_Avoid_: bucket, class (that was the old search's word), outcome group
+
+**Missed line**:
+A line that does better than the solver's answer but that no line rule proposes. **Reported**
+when a player's feedback says so; **known** once the owner confirms it or the tests find it,
+and then listed until a new line rule covers it or it is accepted.
+_Avoid_: known gap, bug (it's a missing rule)
 
 **Thinning**:
 Getting cards out of the deck the player will draw from, so a draw finds an out more often:
@@ -250,20 +262,15 @@ One sequence of play that reaches (or tries to reach) a goal, shown as a game re
 _Avoid_: path, combo, sequence
 
 **Line tree**:
-The solver's answer from a node: the best command at each of the player's decisions,
-branching at each chance step into every outcome with its chance and its best continuation,
-each with its odds of reaching the goal. Each path through it is a line.
+The solver's answer from a node: at each of the player's decisions the options its line
+rules offered, each with its odds, the best one first; at each chance step its draw groups,
+each with its chance and its best continuation. Each path through it is a line, and it is
+shown one line at a time.
 _Avoid_: plan, strategy, game tree
 
-**Estimate**:
-Odds worked out from some of each big chance step's outcomes, drawn by their chance, when
-the goal is too big to work out exactly within the budget. Shown "About 62% (±2)", with a
-95% margin; exact odds never say "About".
-_Avoid_: sample, sampled, approximation (in UI text)
-
 **Position cap**:
-The most positions a search may visit before it gives up: the budget in positions, so the
-same goal is exact or an estimate on any machine.
+The most positions the solver may visit before it gives up with "Too big for now": the budget
+in positions, so the same goal gives up or not on any machine.
 _Avoid_: timeout, limit (that's the engine's)
 
 **Goldfish**:
@@ -279,11 +286,6 @@ the end of the turn.
 **Placeholder Pokémon**:
 A made-up Basic with no attacks, Ability or Weakness, shown as "Opponent's Pokémon": the
 passive opponent's Active. The only card not from the card data.
-
-**Hint policy**:
-Fixed, goal-aware rules for playing a game the way a player could, seeing only what they
-see. Its hints only order the solver's search (speed, never results).
-_Avoid_: bot, AI
 
 **Sequencing**:
 Players' word for the order cards are played in within a turn. Not a name for goals that span

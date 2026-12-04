@@ -197,19 +197,21 @@ Studies and notes".
 - **Numbers never claim more than they are.** Whole percents, with "<1%" and ">99%"; 0% and
   100% only when exact. No partial number while a search runs: show the seconds so far and
   Cancel instead.
-- **An estimate says so, and how close it is** (M6 20). A goal too big to work out exactly
-  reads "About 62% (±2)": the margin in whole points, the number 1% to 99% (an estimate is
-  never sure). Exact answers never say "About". In its tree a step worked out from some of
-  its outcomes says so in the step's title ("Draw · 400 picked by their chance") and each
-  outcome says how many of those it was ("Rare Candy · 34 of 400 · then 72%"). Words: goal,
-  line, odds, estimate; never solver, sample(d) or called.
+- **The answer is the best line found, said once** (owner, 2026-12-03, M6a). A plain
+  percentage with "Best line porytools found" under it, never "At least" or "About"; then
+  the outs and "Not considered" (cards no rule plays). Every answer, and "Too big for now",
+  has **Know a better line?**: a box for the player's line and text to copy and send. Words:
+  goal, line, odds; never solver, rule, sample(d) or called.
 - **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
   survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
   what you look at.
-- **Trees open along the likeliest path.** A line tree unfolds each chance step's likeliest
-  outcome, shows the top 4 outcomes with "n more", and merges outcomes that can't reach the
-  goal into "No outs". A row is one action in its log sentence, never an engine
-  command.
+- **A line tree shows one line at a time; choices and draws are pickers, never nesting**
+  (owner, 2026-12-03, M6a; nesting doesn't fit a phone). Rows run top to bottom, one action
+  each in its log sentence, never an engine command. A decision with options is a picker
+  showing the option and its odds; a chance step is a picker over its draw groups, named by
+  their outs, each with its chance and odds after ("No outs" ends the line). Picking another
+  rewrites the rows below. It opens on the best option and, at each chance step, the
+  likeliest group that can still reach the goal.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
   **Back to the main line**; only goals and notes are kept, and only on the main line.
 - **The replay view never sends you to another page's tool.** The odds page links into

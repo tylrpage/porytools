@@ -1,7 +1,7 @@
 # porytools roadmap
 
 No deadlines; ordered by dependency. Each milestone ends with something shippable on
-porytools.com. Status: ☐ todo · ◐ in progress · ☑ done.
+porytools.com. Status: ☐ todo · ◐ in progress · ☑ done · ✗ cancelled.
 
 ---
 
@@ -214,6 +214,9 @@ coverage) and M6 (proper solver).
 Re-aimed with the owner (grill, 2026-11-30): analysis in the replay view, not Explore
 (`docs/adr/0003-analysis-not-explore.md`). The engine exists so the solver can enumerate
 every legal line of a turn and price its chance steps.
+Re-aimed again (grill, 2026-12-03): the solver follows line rules and values chance steps by
+draw groups (`docs/adr/0004-line-rules-not-exhaustive-search.md`); the engine plays and checks
+every step of the lines they propose.
 
 ## M4 — Engine core ☑
 - ☑ **[owner + me]** Cross-check session first: `docs/engine.md`'s loop and effect kinds
@@ -332,10 +335,13 @@ inferred without the solver. Replaces the old M5 (Explore).
   keeps options it couldn't rule out, and `MAX_PASSES` is 200,000
 - ☐ **[owner]** [07 Review](docs/tickets/m5/07-review.md) · blocked by 01–06
 
-## M6 — Solver: Odds from here ☐
+## M6 — Solver: Odds from here ☑
 Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works and which
 cards to support next (owner, 2026-11-30). Unsupported cards are treated as blank and
 listed.
+Closed (owner grill, 2026-12-03): the exhaustive expectimax never finished real turns (node
+44), so the solver moves to line rules and draw groups in M6a (ADR 0004). What's built stays
+as the tests' reference; the unfinished tickets are cancelled (✗), each with its reason.
 - ☑ **[owner + me]** UX session (2026-11-30): "Odds from here" (New from a decklist on the
   start screen, node 0 of a new record), the Analysis tab, goal builder, line tree, Studies
   and notes (Copy Study and Start over in the toolbar, Paste a Study only on the start
@@ -658,7 +664,8 @@ listed.
     record for each). Left for 17 and 20: a table kept per worker across its subproblems, or
     no split for small searches; browser timings on the owner's desktop and phone (Analysis
     tab, a goal's "Finding odds…" seconds; `navigator.hardwareConcurrency` says the workers)
-- ☐ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16, 34.
+- ✗ **[owner + me]** [17 Performance budget](docs/tickets/m6/17-performance-budget.md) · blocked by 11, 15, 16, 34.
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): the expectimax it budgeted left the site; M6a's solver keeps the 10 s aim with a position cap and "Too big for now", no estimates.
   Decided early with the owner (2026-12-01), since turn 4 with Lillie's (~69k draw outcomes)
   was ~100× too slow natively: budget about 10 s a goal on the desktop, all workers; cards
   that can't matter to the goal as one class (19); then a position cap, past which big
@@ -697,7 +704,8 @@ listed.
     so the deck it draws from): 69 different Lillie's draws in the first 5 minutes. Left for
     20's position cap and sampling; an exact speed-up would need bounds that end a position's
     search below 1 (only 0 and 1 cut now)
-- ◐ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16, 34
+- ✗ [20 A position cap, then sampled big chance steps](docs/tickets/m6/20-position-cap-and-sampled-fallback.md) · blocked by 19, 16, 34
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): estimates are dropped (chances are exact under line rules); the position cap is redone in M6a.
   Built, budget not met (2026-12-01): turn 4 took 15.4 s at ±15 and the Dragapult setup gave no answer in 14 min, so the first acceptance criterion fails; open with the owner. A goal past the cap gets an estimate (`docs/solver.md`, "Estimates"); the page
   tries in positions, not seconds (`BUDGET`, `ESTIMATES` in `web/src/game/analysis.ts`): one
   exact search capped at 20,000 positions (small goals end there, with no split: ticket 16's
@@ -797,8 +805,10 @@ listed.
   positions (35 min). Owner grill (2026-12-03): next is a new ticket, sure-out groups by
   counts with closed-form chances, thinning before a shuffle as a pruning rule, more draws
   dominating; line reuse stays as its fallback
-- ☐ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
-- ☐ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 34 (rows by sure-out
+- ✗ [24 "Played this turn" goal part](docs/tickets/m6/24-goal-played-this-turn.md) · blocked by none
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): M6a starts with In hand only; recreated when the line rules take more goal kinds.
+- ✗ [25 Grouped draws in the line tree](docs/tickets/m6/25-grouped-draws-in-the-line-tree.md) · blocked by 34 (rows by sure-out
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): M6a's line tree is built from draw groups, shown one line at a time with pickers.
   group, wording updated when it starts; owner, 2026-12-03)
 - ☑ [26 Sturdy and faster tests](docs/tickets/m6/26-sturdy-and-faster-tests.md) · blocked by none; before 22 (owner, 2026-12-02).
   Test-only blank cards (`testing::BLANK_ITEM`, `BLANK_ITEM_2`, `BLANK_SUPPORTER`, set
@@ -814,7 +824,8 @@ listed.
   before** (solver_split 2,220 s), **76 s after** (14 s compile, unit tests 41 s); a clean
   compile is 53 s instead of 24 s. Not worth cargo-nextest: no binary but the unit tests
   takes more than 5 s
-- ☐ [27 Test-only blank Pokémon](docs/tickets/m6/27-test-only-blank-pokemon.md) · blocked by 26; no rush, the guard covers it until one of the seven gets a card file (owner, 2026-12-02)
+- ✗ [27 Test-only blank Pokémon](docs/tickets/m6/27-test-only-blank-pokemon.md) · blocked by 26; no rush, the guard covers it until one of the seven gets a card file (owner, 2026-12-02)
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): only the expectimax's tests needed it; recreated if a line-rule test does.
 - ☑ **[owner + me]** Grill (2026-12-02) on skipping lines known to be worse: a position's
   **ceiling** (the goal can't beat its cards being out of the prizes, nor the Energy cap
   from the decklist) stops a decision once a command reaches it: Fighting Gong at node 26,
@@ -867,7 +878,8 @@ listed.
   promoted when Run Away Draw takes the last other Pokémon (0.8009 vs 0.8145); it now stays
   in while a card can take a Pokémon out of play. The split-estimate test's "Riolu and Poké Pad" is now an exact 0 (the
   ceiling's early exit, on with Lillie's in hand), no longer an estimate
-- ☐ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
+- ✗ [32 Try a search for a goal card before a draw; node 26 exact](docs/tickets/m6/32-search-before-draw-node-26-exact.md)
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): an expectimax speed-up; M6a's "search for what's missing" line rule covers it.
   · blocked by 31
 - ☑ [35 Cheap tests for speed-up rules](docs/tickets/m6/35-cheap-tests-for-speed-up-rules.md)
   · blocked by none; before 33 (owner, 2026-12-03: an hour of tests per rule doesn't scale).
@@ -899,15 +911,17 @@ listed.
   split goal has 5 subproblems (fewer first commands). Owner review (2026-12-03): "needed"
   also counts what an Ability in play still to use needs (node 26: Basic Fighting Energy for
   the Lunatone on the Bench), and never a name already in play (Solrock)
-- ⏸ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · paused
+- ✗ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · paused
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): the rest was expectimax work; its sure-out groups, closed-form chances and Ultra Ball's cost by count carry into M6a's draw groups.
   (owner, 2026-12-03) for a design change: a goal-directed planner in place of the expectimax
   with speed-ups, to be settled in `/grill-with-docs` (the ticket's last section is the brief).
   Built: sure-out groups for the player's draw (Lillie's board: 64 positions against 343, the
   plain search's and the hand-computed odds) and Ultra Ball's cost by count. Owner calls: no
   falling back to hands; a covered group's line built from the matching, a refused step an
   error; criterion 3 dropped; recoveries as sure outs later
-- ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 34
-- ☐ Owner calls (2026-12-01) to build:
+- ✗ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 34
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): an expectimax speed-up, no longer pursued.
+- ☑ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
     still opens, shows and edits as Next turn (solver, codec and runs untouched)
   - ☑ Start over asks first during an import in progress. Done: same confirm dialog, "This
@@ -931,12 +945,45 @@ listed.
   answer in `picks`. No supported card asks the opponent to choose yet, so the test uses the
   engine's one such choice: their promote after a Knock Out at Checkup, by Next turn (with
   your prizes already taken, since taking your own known prizes waits for M8)
-- ☐ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–25
+- ✗ **[owner]** [18 Review](docs/tickets/m6/18-review.md) · blocked by 02–25
+  **Cancelled** (owner grill, 2026-12-03; ADR 0004): it would review the solver being replaced; M6a has its own review.
 - Later: short share links for Studies (a code in the URL, Workers + KV)
 
+## M6a — Solver: line rules and draw groups ☐
+Spec: `docs/solver.md`, "Line rules and draw groups" and "The line tree";
+[ADR 0004](docs/adr/0004-line-rules-not-exhaustive-search.md). Line rules propose the lines,
+the engine checks every step, draw groups value each chance step by the closed form. A line's
+odds are exact and never over-claimed; a line no rule proposes is a missed line, found by
+feedback and the tests. Starts with In hand, this turn; more goal kinds later.
+- ☑ **[owner + me]** Grill (2026-12-03, from ticket 34's last section): the contract (sound,
+  not complete), line rules generic by effect (candidate lines, options compared, never every
+  combination), draw groups keyed by what the rules read (no fallback to hands, no line
+  reuse, a refused step an error), the expectimax kept as the tests' reference (never run
+  automatically past a minute; a bigger run with the owner's OK and a time estimate),
+  missed lines (reported, known), JSON feedback to copy, the line tree one line at a time
+  with pickers. `docs/solver.md`, ADR 0004, `GLOSSARY.md` (line rule, draw group, missed line;
+  line reuse, hint policy, estimate removed), `docs/ux-guidelines.md`
+- ☐ **[owner]** `/to-tickets` for M6a. The order agreed in the grill:
+  1. The site without the expectimax: the builder offers In hand / This turn only; other
+     saved goals open, marked "Not available yet"; the outs still shown; estimates and the
+     split across workers gone
+  2. Feedback: "Know a better line?", the box, the JSON to copy
+  3. The solver with the prizes known: draw groups, line rules 1 to 7, the position cap
+     (about 10 s, "Too big for now"), Not considered; node 44's printed table (line, options,
+     groups: chance, value, how valued) reviewed by the owner; node 26 equal to the
+     reference's kept value
+  4. The line tree from the solver: options and draw groups as pickers, one line at a time,
+     a branch dealing one hand per group
+  5. The missed-lines list (`solver/tests/fixtures/missed-lines.json`): every kept In hand
+     board and real node compared, above a failure, below listed for the owner
+  6. Unknown prizes: draws and the `Prizes` chance grouped by outs, with the split weights
+  7. **[owner]** Review
+
 ## M7 — Your play vs. best play ☐
-- ☐ For each decision the player made in a turn: the odds after their choice beside the best
-  alternative's ("You played Nest Ball first: 58%. Best: Ultra Ball first, 66%"), on request
+- ☐ For each decision the player made in a turn: the odds after their play beside the best
+  line found from before it ("You played Nest Ball first: 58%. Best line found: Ultra Ball
+  first, 66%"), on request; the solver starts from any node, so a play no line rule proposes
+  is valued from the node after it
 - ☐ **[owner]** Review
 
 ## M8 — Full rules ☐

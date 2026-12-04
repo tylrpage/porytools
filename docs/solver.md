@@ -4,8 +4,15 @@ How often a deck reaches a **goal** from a point in a game, and the lines that g
 It is the heart of **analysis** in the replay view: at any node, everything the player could
 have known, including the odds and lines toward goals they choose
 ([ADR 0003](adr/0003-analysis-not-explore.md); owner, 2026-11-30).
-Runs on the game engine (`docs/engine.md`) in Web Workers. Designed with the owner on
-2026-11-25/26; terms are in `GLOSSARY.md`.
+Runs on the game engine (`docs/engine.md`) in a Web Worker. Terms are in `GLOSSARY.md`.
+
+Since M6a ([ADR 0004](adr/0004-line-rules-not-exhaustive-search.md), owner grill
+2026-12-03) the solver follows **line rules** and values chance steps by **draw groups**
+("Line rules and draw groups" below). The exhaustive expectimax of M6 stays in the crate only
+as the tests' reference ("Reference search (tests only)", at the end); the site doesn't run
+it. Where the sections before "Line rules and draw groups" describe what the expectimax built
+(Next turn, setup goals), that is what the reference search does; line rules take each goal
+kind over in turn.
 
 ## One flow
 
@@ -100,6 +107,226 @@ end; a goal about using it names what it gets into play instead.
   attached, played this turn (M6); Knock Out and opponent's hand with the full rules (M8). No "in discard".
 - **Later**: prizes taken, damage dealt; goals spanning several turns ("A on turn 1, then B on turn 2"). Don't call those
   "sequences": players use *sequencing* for the order cards are played in.
+
+## Line rules and draw groups (M6a)
+
+Owner grill, 2026-12-03 ([ADR 0004](adr/0004-line-rules-not-exhaustive-search.md)). The
+solver doesn't search every legal command. **Line rules** propose the plays toward the goal,
+and the engine plays and checks each step. Each chance step splits into **draw groups**,
+keyed by what the line rules read, with each group's chance from the closed form. The
+positions are the groups, so their number follows the outs, not the deck.
+
+### What the number promises
+
+- **Sound.** A line's odds are exact for that line: every step went through the engine, and
+  every group's chance and value hold by a written argument. The number is never above what
+  the line really gets.
+- **Not complete.** The headline is the best line the line rules found, which can be below
+  best play. A better line no rule proposes is a **missed line** ("Missed lines" below).
+- So the rules come in two kinds. Rules that **value** a line (draw groups, their chances,
+  costs by count) need their exactness argument and tests. Rules that **propose or skip**
+  lines (thin before the shuffle, Lillie's Determination over Judge, Ultra Ball played or
+  kept) need no proof: a wrong one only misses a line.
+- **No clairvoyance**, unchanged: a play before a draw can't depend on the draw. After each
+  group the line rules choose that group's plays. Prizes stay unknown before the first deck
+  search, and deck order unknown after a shuffle.
+- Chances are exact, so there is no "About": no estimates, no sampling.
+
+### Scope
+
+M6a answers **In hand, this turn** goals, first with the prizes known (after the player's
+first deck search), then before it. Other goal parts and horizons come later, each with line
+rules of its own, so nothing in the design is specific to In hand beyond the rules. The
+builder offers only In hand and This turn; goals of other kinds saved in a Study still open
+and show, marked "Not available yet".
+
+### Outs
+
+The outs as built (M6 22 and 33, `solver/src/solver/outs.rs`; "Outs and goal-aware chance
+steps" in the reference part has the details): a card the goal names; a search that can find a
+goal card or another out still in the deck; a recovery that can find one in the discard pile;
+a draw (an Ability that draws, a Supporter that draws while the turn's Supporter isn't
+played). A second copy of an Ability limited by name isn't an out while one in play gives it.
+**Needed** cards (what an out needs before it can be used: the Basic Fighting Energy Lunar
+Cycle discards) keep their own identity. Everything else is **harmless** or counted only by
+how many (`inert::harmless_effect`). A **sure out** gets a goal card into the hand by itself.
+
+A card with a card file whose effect no line rule classifies (a new effect kind, the test
+kit's Unclassified Item) is never played by the solver, and the answer lists it under **Not
+considered**, next to the outs. Unsupported cards are listed as before.
+
+### The line rules (In hand, this turn)
+
+Generic by what effects do, never by a card's name; a card-specific rule only for an effect no
+other card shares. From any node of the turn (M7 starts the solver after a play too):
+
+1. **The goal already holds**: end the turn.
+2. **Search for what's missing.** A search in the hand, or a Pokémon with a searching Ability
+   to bench, finds a missing goal card when it can. When several could, a fixed preference,
+   not an option: no cost before a cost (Ultra Ball last), then the narrowest filter, so the
+   broader searches stay for the other cards. When no goal card is reachable, it finds the
+   best out it can: a draw Supporter (by "more draws dominate"), a Pokémon whose Ability draws
+   or searches, another search. Meowth ex is "a search that finds an out (Lillie's)".
+3. **Before a shuffle-and-draw Supporter**:
+   - make every harmless play first (rule 2 of the draw rules, "Thin before the shuffle", in
+     the reference part, with its coupling argument and the Bench room condition);
+   - offer each search in the hand **played first or kept**. Played, it and its cost leave
+     the deck and it stops being a sure out there; what it finds goes back into the deck with
+     the hand, unless it can be played harmlessly first (Ultra Ball → the second Lunatone,
+     benched: one more card thinned). Kept, it goes back as one more sure out among more
+     cards. Both are valued exactly by their draw groups and the better kept: decided by
+     the numbers, never a shortcut formula (a later draw such as Lunar Cycle depends on what
+     the first draw left).
+4. **Play the draw**, split it into draw groups, and in each group apply the rules again.
+5. **A drawing Ability** (Lunar Cycle) when cards are still missing and what it needs is in
+   the hand (the Basic Fighting Energy to discard), then its draw groups.
+6. **Costs by count**: a discard takes spare cards, never a goal card, an out, or what an
+   Ability still to use this turn needs. Ultra Ball has room when n − (goal cards kept) −
+   (searches played) ≥ 2u for its group (n drawn, u Ultra Balls used).
+7. **More draws dominate**: between two Supporters that shuffle the hand in and draw n, the
+   larger n, both from the hand and when a search picks one.
+
+Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
+option is valued and all of them reach the line tree with their odds; the best is the answer.
+The order between plays a rule proposes is fixed by the rules, not tried both ways.
+
+The owner's line at node 44 of the Lucario sample ("Solrock and Riolu in hand", without Team
+Rocket's Petrel, which has no card file), the example throughout: bench Meowth ex and take
+Lillie's Determination (rule 2, more draws over Judge); Ultra Ball discarding non-outs, played
+or kept (rule 3); play Premium Power Pro and bench Lunatone (harmless plays); Lillie's draws 8
+(rule 4); in the groups still short, Lunar Cycle with the Energy in hand (rule 5).
+
+### Draw groups
+
+- **The key is what the line rules read**: each out kind's count (sure searches that find the
+  same goal cards are one kind), each needed card, the goal cards drawn, and the rest by
+  count; plus what legality reads (Ultra Ball's room, Bench room). Two hands of a group get
+  the same proposed line, so a group's value is exact *for the solver* by construction. No
+  group ever falls back to its hands, and there is no line reuse.
+- **Capped where the rules can't tell more**: for a goal still missing two cards, a third
+  sure out changes nothing. A later draw (rule 5) keys by exact counts, since the deck it
+  draws from depends on what the first draw took (node 44: Lillie's drew a Riolu, a Solrock,
+  one search or nothing useful, each with or without the Energy).
+- **The chance** of each group is the multivariate hypergeometric over those counts, from the
+  deck as the player knew it.
+- **The line of a group** is built from the rules (for a covered group, the count check's
+  matching: play those sure outs, take those goal cards, discard spare cards) and played on
+  one example hand by the engine, step by step. A step the engine refuses is an **error**,
+  reported with the card and the step, never a value.
+- **Unknown prizes** (its own ticket, after the known-prizes case): before the first deck
+  search, a draw and the `Prizes` chance group the same way, by each out kind's copies left in
+  the deck, prized or not, with the engine's split weights (`docs/engine.md`, "Exact after
+  seen cards go back in"). The capped `Prizes` groups of M6 23 (`groups.rs`) are the start.
+- Built for the expectimax and reused (M6 34, `solver/src/solver/sure_outs.rs`): groups from
+  count vectors, the closed-form chances, Ultra Ball's cost by count. Recoveries (Night
+  Stretcher with a goal card in the discard pile) count as sure outs later.
+
+### Running it
+
+One Web Worker per goal, with Cancel, and no split across workers. A **position cap** sized to
+about 10 s a goal on the owner's desktop (the aim is much faster); reaching it reads **"Too
+big for now"** with the feedback button, and counts as a bug or a missing rule, never a guess.
+The seeded, repeatable answer stays: the same inputs give the same answer.
+
+### Missed lines
+
+A **missed line** is **reported** when a player's feedback says so, and **known** once the
+owner confirms it or the tests find it. Known ones are listed in
+`solver/tests/fixtures/missed-lines.json`: where it came from (a test board or a report), the
+board or Study and the goal, the solver's odds, the better line and its odds if known, and its
+state (known; fixed by a named line rule; accepted). A known one gets a test board when one
+runs under a minute, so the rule that fixes it has a test waiting.
+
+The tests compare the solver with the reference search's kept odds (the small boards' list
+and the 812 real-node comparisons, In hand goals): **above** the kept odds is a failure (it
+breaks soundness); **below** is a missed line, listed for the owner's review.
+
+**Feedback** (no backend yet): each goal's answer, and "Too big for now", has **Know a better
+line?**. It opens a box ("The line you'd play, or what looks wrong") and a **Copy** button for
+versioned JSON the player sends the owner; a database can store it as-is later:
+
+```json
+{
+  "format": "porytools-feedback",
+  "version": 1,
+  "node": 44,
+  "turn": "your turn 4",
+  "goal": { "...": "the Goal as the Study stores it" },
+  "goalText": "Solrock and Riolu in hand, this turn",
+  "answer": { "odds": 0.87, "line": ["Bench Meowth ex", "..."] },
+  "outs": ["Riolu", "Solrock", "Ultra Ball", "Poké Pad", "Fighting Gong"],
+  "notConsidered": ["Team Rocket's Petrel"],
+  "cardSupport": "<version>",
+  "feedback": "their text",
+  "study": "<Study code>"
+}
+```
+
+## The line tree
+
+The answer from a node is a **line tree**: at each of the player's decisions the options the
+line rules offered, each with its odds, the best first; at each chance step its draw groups,
+each with its chance and its odds after. Each path is a line, opened as a branch of the record
+in the replay viewer (chance nodes marked `called` internally; the UI says "if you draw…").
+
+**Shown one line at a time, never nested** (owner, 2026-12-03; the rule is in
+`docs/ux-guidelines.md`): rows top to bottom, one action each, in its log sentence.
+
+```
+Bench Meowth ex, take Lillie's Determination
+[ Ultra Ball before Lillie's · 87% ▾ ]     options: Keep Ultra Ball · 85%
+Ultra Ball → Lunatone
+[ Bench it · 87% ▾ ]                       options: Keep it in hand · 86%
+Play Premium Power Pro
+Play Lillie's Determination, draw 8
+[ One search, no goal card · 12% → 64% ▾ ] every group, chance then odds
+Fighting Gong → Riolu
+Lunar Cycle, draw 3
+[ A search · 41% → 100% ▾ ]
+```
+
+- A **decision** where a rule offered options is a picker: the option shown and its odds;
+  picking another rewrites every row below. A choice that exists only under one option
+  appears only when that option is picked.
+- A **chance step** is a picker over its draw groups, named by their outs ("Riolu and a
+  search", "No outs"), each with its chance and its odds after; "No outs" ends the line.
+- **The default line**: the best option at each decision, and at each chance step the
+  likeliest group that can still reach the goal.
+- The solver values every option and group up front, so switching is instant. The line shown
+  is what opens on the board, dealing one concrete hand of each group picked.
+
+A **Study** (owner, 2026-11-30) saves the goals set at a record's nodes (each with its horizon)
+with the player's notes, never the results or trees: whoever opens it reruns them, and the
+seeded solver gives the same answer as long as card support hasn't changed since.
+
+## Your play vs. best play
+
+After the line tree (M7): for each decision the player actually made in the turn, the odds
+after their play beside the best line found from before it ("You played Ultra Ball first: 58%.
+Best line found: Lillie's first, 66%"). The solver starts from any node, so a play no line
+rule would propose still gets a value, from the node after it. One solve per decision, so it
+runs on request.
+
+## Reporting
+
+- The headline is a plain percentage (whole percents, "<1%" and ">99%", 0% and 100% only when
+  exact), with "Best line porytools found" under it, then the outs and **Not considered**
+  (cards no line rule classifies, and unsupported cards, treated as blank), marked inside the
+  line tree too, and how many cards aren't reviewed yet (draft). The plain replay board shows
+  no marks.
+- A position that includes cheats gets an asterisk.
+- Each chance step shows its chance ("if you draw Rare Candy: 34%"), worked out from what the
+  player knew.
+- **Know a better line?** on every answer ("Missed lines").
+
+# Reference search (tests only)
+
+The exhaustive expectimax of M6, kept in the crate as the reference the solver is compared
+with (owner grill, 2026-12-03). It no longer runs on the site, and no new speed-up work goes
+into it. A test that runs it for more than a minute never runs automatically: a bigger run
+needs the owner's OK, with its estimated time stated first. Everything below is as M6 left it,
+including its own rules ("search the engine's full commands", "one solver stays"), which apply
+only to this reference; the line rules' are above.
 
 ## The numbers
 
@@ -519,44 +746,6 @@ file); the whole crate with the 812 kept comparisons. Node 44's timing isn't a c
 Cycle groups as the solver counts them (chance, value, how valued). Tickets: M6 33 (steps
 1 to 3), M6 34 (steps 4 and 5).
 
-## The line tree
-
-The answer from a node is a **line tree**: the best command at each of the player's
-decisions, branching at each chance step (a draw, a search with unknown prizes, a flip) into
-its outcomes, each with its chance and its odds of reaching the goal from there. Each path
-through it is a line, and opens as a branch of the record in the replay viewer (the branch's
-chance nodes are marked `called` in the record; the UI never says "called", it says "if you
-draw Rare Candy (34%)").
-
-Built (M6 08): `line_tree(…)` → `GoalAnswer` (`AlreadyTrue`, or the odds with a `LineTree`;
-WASM `line_tree`), in `solver/src/solver/line.rs`.
-- **Read off the search itself**, with every speed-up on: at each decision the command or
-  answer the search found best (`best_command`, `best_picks`), and each odds the search's own
-  value, same table. Exact even where order pruning left a value low: the root is exact, a
-  value is never above the true odds, and the best option's value equals its parent's.
-- **Merged options are concrete**: copies collapsed and alike cards keep the first command or
-  answer of their class, and alike outcomes of a chance are its first, with the sum of their
-  chances. A position reached again by transposition is expanded in place, so each step names
-  its own line's cards. `LineTree.record` is the record as the player knew it, cut at the
-  node; each step carries the record `nodes` it finished, so a path is that record with its
-  steps' nodes after it, chance nodes `called`.
-- **Size**: a chance step lists outcomes likeliest first; the first 4 with a way to the goal
-  carry their line, up to 20 are listed with chance and odds, the rest are summed in
-  `others`, and those with no way in `noWay`. `line_tree_from(…, moves)` (WASM too) expands a
-  listed outcome on its own. A position with odds 0 ends its line ("can't reach"). With
-  goal-aware chance steps (M6 21) an outcome is a class of draws, named by its outs ("Ultra
-  Ball and Poké Pad, no Riolu"), those with no way are "No outs", and a branch opened on the
-  board deals one concrete draw of its class. Outcomes are listed as the search counts them,
-  never merged for display (owner, 2026-12-02).
-- Tests: on the tiny and Lillie's decks every line passes `check`, chances sum to 1 with the
-  step's odds their average, and each decision's option is the best by the plain search; on
-  real nodes every line passes `check`, and seeded sampled play following the tree (alike
-  cards off, so outcomes match by print) agrees with its number.
-
-A **Study** (owner, 2026-11-30) saves the goals set at a record's nodes (each with its horizon)
-with the player's notes, never the results or trees: whoever opens it reruns them, and the
-seeded solver gives the same answer as long as card support hasn't changed since.
-
 ## Many workers
 
 A goal runs on one Web Worker per core (`navigator.hardwareConcurrency`, at most 8), with
@@ -636,15 +825,6 @@ on the owner's desktop, all workers). Built in M6 20 (`Sampling` in `solver/src/
 - **The tree** marks a sampled step (`samples`): its outcomes are the ones drawn, each with
   how many times (`count`) and that share as its chance. Lines still pass `check`.
 
-## Your play vs. best play
-
-After the line tree (M7): for each decision the player actually made in the turn, the odds
-after their choice beside the best alternative's ("You played Nest Ball first: 58%. Best:
-Ultra Ball first, 66%"). One solve per decision, so it runs on request.
-
-Validation: on decks with no search cards, sampled odds match the odds page's exact
-numbers.
-
 ## Search
 
 - The search runs over the engine's **full** legal commands, so no line is missed.
@@ -680,11 +860,3 @@ numbers.
   `rule_test(board, goal, without)`: the kept odds with and without it, fewer positions with
   it. The test-only kit (`cards/test_only/`: a hand-size reader, a draw-4 Supporter, a
   damage-only Item, an unclassified effect) is for each rule's "looks safe but isn't" test.
-
-## Reporting
-
-- Results list "Unsupported cards" (treated as blank), marked inside the line tree too, and
-  how many cards aren't reviewed yet (draft). The plain replay board shows no marks.
-- A position that includes cheats gets an asterisk.
-- Each chance branch of the line tree shows its chance ("if you draw Rare Candy: 34%"),
-  worked out from what the player knew.

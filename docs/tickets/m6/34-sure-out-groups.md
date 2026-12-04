@@ -128,3 +128,16 @@ commands, no macro moves" and `docs/solver.md`'s "One solver stays".
 5. M7's "Your play vs. best play" and the line tree: the planner values a given line too.
 Out: an ADR, `docs/solver.md` rewritten, `CLAUDE.md`'s non-negotiables updated, and tickets in
 place of this one's remainder and 17, 20, 25, 29 as they change.
+
+## Outcome of the grill (2026-12-03)
+
+Settled in `/grill-with-docs`: the solver moves to line rules and draw groups
+([ADR 0004](../../adr/0004-line-rules-not-exhaustive-search.md); `docs/solver.md`, "Line
+rules and draw groups"), milestone M6a in `ROADMAP.md`. The rest of this ticket is cancelled;
+the sure-out groups, closed-form chances and Ultra Ball's cost by count built here carry into
+M6a's draw groups. On the five points above: (1) the number is sound, not complete: a line's
+odds exact, missed lines allowed and found by feedback; (2) the expectimax stays as the
+tests' reference, above it a failure, below it a missed line listed, never run automatically
+past a minute; (3) as listed, with draw groups keyed by what the line rules read; (4) line
+rules generic by effect, options valued and compared (Ultra Ball played or kept);
+(5) M7 starts the solver from any node.

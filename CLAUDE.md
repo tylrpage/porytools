@@ -27,7 +27,7 @@ The main session can't change its own model; the owner switches it with `/model`
 - When the next task is routine (a card file from an approved template or close to an
   existing one, mechanical edits or renames, fixing lint/test failures, regenerating data,
   docs touch-ups), say in one line that Sonnet is enough and suggest `/model sonnet`.
-- Opus stays for design and grilling, engine rules, solver search, tricky debugging, and
+- Opus stays for design and grilling, engine rules, line rules and draw groups, tricky debugging, and
   code review.
 - Card files go to the `card-writer` agent (`.claude/agents/card-writer.md`, Sonnet) in
   batches. It skips cards that need a new DSL word, Effect, query or ruling and reports
@@ -96,7 +96,11 @@ otherwise on `main` in the main folder. Read-only work never needs one. Worktree
   Live differences go in `docs/live-differences.md`.
 - `docs/solver.md`: goals language and solver correctness. Non-negotiable: **no
   clairvoyance** (draws are chance nodes, searches are decisions, prizes unknown, order
-  unknown after a shuffle); search the engine's full commands, no macro moves.
+  unknown after a shuffle). **Line rules** propose the lines and **draw groups** value the
+  chance steps ([ADR 0004](docs/adr/0004-line-rules-not-exhaustive-search.md)): a line's
+  odds are exact and never over-claimed; a line no rule proposes is a **missed line**, fixed
+  by a new rule. The M6 expectimax is only the tests' reference: never run automatically
+  when it takes over a minute; a bigger run needs the owner's OK and a time estimate.
 - Turns are one global number internally; the UI always shows the player's own count.
 
 ## Cards
