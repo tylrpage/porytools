@@ -156,11 +156,11 @@ pub(super) struct Draw {
 }
 
 /// A group: its key, whether it is covered, its vectors and its chance.
-struct Group {
+pub(super) struct Group {
     key: Vec<u32>,
-    covered: bool,
+    pub(super) covered: bool,
     vectors: Vec<Vec<u32>>,
-    chance: f64,
+    pub(super) chance: f64,
 }
 
 impl Search<'_> {
@@ -404,7 +404,7 @@ impl Draw {
     }
 
     /// The groups, from every count vector (the tracked classes', then the harmless cards').
-    fn groups(&self) -> Vec<Group> {
+    pub(super) fn groups(&self) -> Vec<Group> {
         let mut sizes: Vec<u32> = self.tracked.iter().map(|c| c.size).collect();
         sizes.push(self.harmless.iter().map(|c| c.size).sum());
         let mut vectors = Vec::new();
@@ -526,7 +526,7 @@ impl Draw {
     /// the cheapest searches (the hand likeliest to have a sure line; the count check, not
     /// the example, answers for the dearer hands of the group), each class's cards its first
     /// prints, the harmless cards from the first classes.
-    fn example(&self, group: &Group) -> Outcome {
+    pub(super) fn example(&self, group: &Group) -> Outcome {
         let order = |v: &Vec<u32>| -> (u32, u32) {
             let sure_outs = self
                 .parts

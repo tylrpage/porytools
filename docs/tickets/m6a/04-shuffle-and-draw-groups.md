@@ -18,15 +18,22 @@ Ball's cost by count, built in M6 34, reused here).
 **Seams:**
 - solver: the groups of a draw on a known board: chances sum to 1 and match a brute-force
   count over the hands.
-- solver: node 26 of the Lucario sample against the reference's kept value.
+- solver: the kept small boards with a shuffle-and-draw Supporter after a first search
+  ("Lillie's draw", "Lillie's draw with Ultra Ball", "blank Items before Lillie's",
+  "Lillie's with Pad, Gong and Ultra Ball", "Draw 4 near an empty deck", …) against their
+  kept odds. Node 26 is before the first deck search, so it moved to ticket 09 (owner,
+  2026-12-03).
 - solver: a board where Ultra Ball kept beats Ultra Ball played, and one the other way.
 
 **Acceptance criteria:**
 
-- [ ] Node 26, "Riolu in hand", equals the reference search's kept value.
+- [ ] The kept small boards with a shuffle-and-draw Supporter after a first search give
+      their kept odds (node 26 moved to 09: owner, 2026-12-03).
 - [ ] Group chances match brute force on a small board.
 - [ ] Both Ultra Ball options are valued and the better one is the answer, decided by the
       numbers.
-- [ ] Between Lillie's Determination and Judge the line plays Lillie's.
+- [ ] Between Lillie's Determination and Judge the line plays Lillie's, with Judge's own
+      card file (owner, 2026-12-03: written in this ticket, with the Effect for the
+      opponent's shuffle and draw).
 - [ ] Every rule that values (groups, chances, costs) has its exactness argument in
       `docs/solver.md`.

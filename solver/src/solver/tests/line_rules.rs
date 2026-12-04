@@ -393,3 +393,114 @@ fn one_search_takes_every_copy_the_goal_still_needs() {
     assert_eq!(odds, 1.0);
     assert_eq!(plays, [SEARCH_2_ITEM]);
 }
+
+/// Going second, after a Poké Pad that found nothing (the prizes known: a Riolu and 5 Psychic
+/// Energy): Lillie's Determination and 5 Psychic Energy in hand. The deck holds 2 Riolu, a
+/// Poké Pad, a Fighting Gong (each finds Riolu) and 42 Psychic Energy.
+fn lillies_and_energy() -> Session<'static> {
+    let deck = contents(&[
+        (MAKUHITA, 1),
+        (POKE_PAD, 2),
+        (FIGHTING_GONG, 1),
+        (LILLIES_DETERMINATION, 1),
+        (RIOLU, 3),
+        (PSYCHIC, 52),
+    ]);
+    let hand = [
+        MAKUHITA,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+/// `lillies_and_energy` with the turn's Energy attached, so nothing is left to play before
+/// Lillie's Determination.
+fn lillies_the_only_way() -> Session<'static> {
+    let mut s = lillies_and_energy();
+    let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
+    let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+    s.submit(Command::AttachEnergy { card: energy, onto }).unwrap();
+    s
+}
+
+/// The chances of a chance step's outcomes, summed with its others and no-way outcomes.
+fn chances(step: &LineStep) -> f64 {
+    let LineStep::Chance {
+        outcomes,
+        others,
+        no_way,
+        ..
+    } = step
+    else {
+        panic!("not a chance step: {step:?}");
+    };
+    outcomes.iter().map(|o| o.chance).sum::<f64>()
+        + others.map_or(0.0, |o| o.chance)
+        + no_way.map_or(0.0, |o| o.chance)
+}
+
+#[test]
+fn a_shuffle_and_draw_supporter_is_played_and_its_draw_valued_by_its_groups() {
+    // "Riolu in hand". Lillie's Determination shuffles the 4 Energy in and draws 8 (6 prizes
+    // left) of 50: 2 Riolu, 2 searches that find Riolu (Poké Pad, Fighting Gong), 46 others.
+    // Any Riolu or search drawn gets a Riolu (one is left in the deck when a search is drawn
+    // and no Riolu): 1 − C(46,8)/C(50,8) = 1 − (42·41·40·39)/(50·49·48·47).
+    let closed_form = 1.0 - (42.0 * 41.0 * 40.0 * 39.0) / (50.0 * 49.0 * 48.0 * 47.0);
+    let s = lillies_the_only_way();
+    let goal = in_hand(RIOLU, 1);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    let LineStep::Command { command, next, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let Command::PlayCard { card } = command else {
+        panic!("{command:?}");
+    };
+    assert_eq!(s.state().print_of(*card), Some(LILLIES_DETERMINATION));
+    assert!(
+        close(chances(next), 1.0),
+        "the groups' chances sum to {}",
+        chances(next)
+    );
+    // The groups: a Riolu drawn, a search drawn and no Riolu (one per search: groups that
+    // aren't covered by the count check count each print), nothing that helps.
+    let LineStep::Chance { outcomes, .. } = &**next else {
+        unreachable!()
+    };
+    assert!(outcomes.len() <= 6, "{} groups", outcomes.len());
+}
+
+#[test]
+fn every_harmless_play_comes_before_the_shuffle() {
+    // "Riolu in hand", the turn's Energy still in hand: attached first, it leaves the deck
+    // Lillie's Determination shuffles into, so the draw is the same as with it attached
+    // (1 − C(46,8)/C(50,8)), above playing Lillie's right away (1 − C(47,8)/C(51,8)).
+    let closed_form = 1.0 - (42.0 * 41.0 * 40.0 * 39.0) / (50.0 * 49.0 * 48.0 * 47.0);
+    let s = lillies_and_energy();
+    let goal = in_hand(RIOLU, 1);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    assert!(
+        matches!(
+            tree.root,
+            LineStep::Command {
+                command: Command::AttachEnergy { .. },
+                ..
+            }
+        ),
+        "{:?}",
+        tree.root
+    );
+}

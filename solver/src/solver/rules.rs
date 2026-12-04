@@ -13,8 +13,10 @@ use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
 
+use super::line::{ChanceBranch, ChanceStep, Others};
 use super::outs::{OutKind, Outs, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
+use super::thin::shuffle_then_draw;
 use super::{
     Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
     open,
@@ -155,34 +157,38 @@ fn command_card(command: &Command) -> Option<Id> {
 
 impl Rules<'_> {
     /// The best line the rules find: the goal's alternatives (its `or`s) tried in turn, the
-    /// first that reaches it kept.
+    /// one with the best odds kept (the first of equals).
     fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
+        let mut best: Option<LineStep> = None;
         for parts in alternatives(self.search.goal) {
-            let (steps, reached) = self.line(s, &parts)?;
-            if reached {
-                return Ok(chain(steps));
+            let line = self.line(s, &parts)?;
+            if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
+                best = Some(line);
             }
         }
-        Ok(LineStep::End { reached: false })
+        Ok(best
+            .filter(|line| line.odds() > 0.0)
+            .unwrap_or(LineStep::End { reached: false }))
     }
 
-    /// The line toward one alternative, and whether it reaches the goal.
-    fn line(&self, start: &Session, parts: &[Part]) -> Result<(Vec<Played>, bool), SolveError> {
+    /// The line toward one alternative from `start`: its steps up to the goal's check, or up
+    /// to a draw, which splits into its draw groups with the rules applied again in each.
+    fn line(&self, start: &Session, parts: &[Part]) -> Result<LineStep, SolveError> {
         let player = self.search.player;
         let mut s = start.clone();
         let mut steps = Vec::new();
         // The card whose play the choices belong to, for errors.
         let mut playing = String::new();
-        loop {
+        let end = loop {
             self.count()?;
             let step = match s.pause().clone() {
                 Pause::Commands(p) if p == player => {
                     // Rule 1: the goal holds, end the turn.
                     if self.search.holds(&s) {
-                        return Ok((steps, true));
+                        break LineStep::End { reached: true };
                     }
                     let Some(command) = self.next_play(&s, parts) else {
-                        return Ok((steps, false));
+                        break LineStep::End { reached: false };
                     };
                     playing = command_card(&command)
                         .and_then(|id| s.card(id))
@@ -192,12 +198,75 @@ impl Rules<'_> {
                 Pause::Choice(choice) if choice.player == player => {
                     Step::Choice(self.answer(&s, &choice, parts))
                 }
+                Pause::Chance(chance) => break self.draw(&s, &chance, parts, &playing)?,
                 Pause::Stopped(e) => return Err(SolveError::Engine(e)),
-                _ => return Ok((steps, self.search.holds(&s))),
+                _ => {
+                    break LineStep::End {
+                        reached: self.search.holds(&s),
+                    };
+                }
             };
             let nodes = play_step(&mut s, &step, &playing)?;
             steps.push((step, nodes));
+        };
+        Ok(chain(steps, end))
+    }
+
+    /// Rule 4: the player's draw, split into its draw groups (`sure_outs.rs`: keyed by what
+    /// the rules read, each group's chance by the closed form), the rules applied again on
+    /// each group's example hand. A chance the groups don't value ends the line unreached.
+    fn draw(
+        &self,
+        s: &Session,
+        chance: &crate::engine::Chance,
+        parts: &[Part],
+        playing: &str,
+    ) -> Result<LineStep, SolveError> {
+        let Some(draw) = self.search.sure_out_draw(s, chance) else {
+            return Ok(LineStep::End { reached: false });
+        };
+        let mut outcomes = Vec::new();
+        let mut no_way = Others {
+            count: 0,
+            chance: 0.0,
+            odds: 0.0,
+        };
+        let mut odds = 0.0;
+        for group in draw.groups() {
+            let example = draw.example(&group);
+            let mut next = s.clone();
+            let written = next.record().nodes.len();
+            next.call(example.clone()).map_err(|reason| SolveError::Refused {
+                card: playing.to_string(),
+                step: "its draw".into(),
+                reason: format!("{reason:?}"),
+            })?;
+            let nodes = next.record().nodes[written..].to_vec();
+            let line = self.line(&next, parts)?;
+            let value = line.odds();
+            odds += group.chance * value;
+            if value == 0.0 {
+                no_way.count += 1;
+                no_way.chance += group.chance;
+                continue;
+            }
+            outcomes.push(ChanceBranch {
+                outcome: example,
+                picks: None,
+                chance: group.chance,
+                odds: value,
+                nodes,
+                next: Some(Box::new(line)),
+            });
         }
+        outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
+        Ok(LineStep::Chance {
+            odds,
+            kind: ChanceStep::Draw,
+            outcomes,
+            others: None,
+            no_way: (no_way.count > 0).then_some(no_way),
+        })
     }
 
     fn count(&self) -> Result<(), SolveError> {
@@ -240,6 +309,11 @@ impl Rules<'_> {
             return Some(pick.command.clone());
         }
         *self.target.borrow_mut() = None;
+        // Rule 4: a Supporter that shuffles the hand in and draws, after every harmless play
+        // (rule 3).
+        if let Some(command) = self.shuffle_and_draw(s) {
+            return Some(self.harmless_play(s).unwrap_or(command));
+        }
         let searching_outs = self.searching_outs(s);
         searches
             .iter()
@@ -247,6 +321,51 @@ impl Rules<'_> {
             .filter(|h| self.has_room(s, parts, h, None))
             .min_by_key(|h| h.preference)
             .map(|h| h.command.clone())
+    }
+
+    /// A legal play of a Supporter in the hand whose effect is "shuffle your hand into your
+    /// deck, then draw n".
+    fn shuffle_and_draw(&self, s: &Session) -> Option<Command> {
+        let state = s.state();
+        let legal = s.legal_commands();
+        state.players[self.search.player as usize]
+            .hand
+            .iter()
+            .map(|&card| Command::PlayCard { card })
+            .find(|command| {
+                let Command::PlayCard { card } = command else {
+                    return false;
+                };
+                let supporter = state
+                    .print_of(*card)
+                    .and_then(|p| self.search.cards.of_print(p))
+                    .and_then(|data| cards::of(&data.id))
+                    .is_some_and(|def| {
+                        matches!(&def.effect, CardEffect::Supporter(script) if shuffle_then_draw(script).is_some())
+                    });
+                supporter && legal.iter().any(|(c, ok)| c == command && ok.is_ok())
+            })
+    }
+
+    /// Rule 3, thin before the shuffle: a legal harmless play of a card in the hand
+    /// (`Thin::harmless_play`, its coupling argument and Bench room condition in `thin.rs`).
+    /// None when the decklist reads the hand's or the deck's size.
+    fn harmless_play(&self, s: &Session) -> Option<Command> {
+        let thin = self.search.thin.as_ref()?;
+        let state = s.state();
+        s.legal_commands()
+            .into_iter()
+            .filter(|(_, ok)| ok.is_ok())
+            .map(|(command, _)| command)
+            .find(|command| {
+                thin.harmless_play(
+                    self.search.cards,
+                    self.search.goal,
+                    state,
+                    self.search.player,
+                    command,
+                )
+            })
     }
 
     /// The prints of the decklist that are outs by searching (`OutKind::Search`).
@@ -598,25 +717,25 @@ fn alternatives(goal: &Goal) -> Vec<Vec<Part<'_>>> {
     }
 }
 
-/// The line tree of a line that reaches the goal: each step at 100%.
-fn chain(steps: Vec<Played>) -> LineStep {
-    steps.into_iter().rev().fold(
-        LineStep::End { reached: true },
-        |next, (step, nodes)| match step {
+/// The line tree of a line's steps, ending in `end`: each step at the odds after it.
+fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {
+    steps.into_iter().rev().fold(end, |next, (step, nodes)| {
+        let odds = next.odds();
+        match step {
             Step::Command(command) => LineStep::Command {
-                odds: 1.0,
+                odds,
                 command,
                 nodes,
                 next: Box::new(next),
             },
             Step::Choice(picks) => LineStep::Choice {
-                odds: 1.0,
+                odds,
                 picks,
                 nodes,
                 next: Box::new(next),
             },
-        },
-    )
+        }
+    })
 }
 
 /// Whether a line rule classifies every effect of the script. A card with an effect no rule
