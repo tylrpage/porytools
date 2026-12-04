@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
+import { answer, fail, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
 import { decodeStudy, type StudyGoal } from '../replay/study.ts'
@@ -126,6 +126,27 @@ describe('Report issue', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
     await waitFor(() => expect(written).toHaveLength(1))
     expect(JSON.parse(written[0]).answer).toEqual({ odds: 1, line: [] })
+  })
+
+  it('on a failed run, Copy error puts the feedback JSON with the error on the clipboard', async () => {
+    seed([inHand])
+    const sheet = await open()
+    fail('the engine refused a step of the line')
+    expect(sheet).toHaveTextContent("Couldn't find the odds: the engine refused a step of the line")
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy error' }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    const json = JSON.parse(written[0])
+    expect(json).toMatchObject({
+      format: 'porytools-feedback',
+      node: 9,
+      goal: { node: 9, rows: inHand.rows, horizon: 'thisTurn' },
+      goalText: expect.stringMatching(/in hand, this turn$/),
+      answer: null,
+      error: 'the engine refused a step of the line',
+      cardSupport: '1',
+    })
+    const decoded = decodeStudy(json.study)
+    expect('study' in decoded && decoded.study.goals[0].rows).toEqual(inHand.rows)
   })
 
   it('never shows on "Not available yet"', async () => {

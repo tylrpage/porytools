@@ -467,7 +467,27 @@ function GoalCard({
         </p>
       )}
       {status.kind === 'failed' && (
-        <p className="goal-status problem error">Couldn&apos;t find the odds: {status.message}</p>
+        <>
+          <p className="goal-status problem error">Couldn&apos;t find the odds: {status.message}</p>
+          <p className="report-issue">
+            <CopyButton
+              label="Copy error"
+              className="link"
+              text={() =>
+                goalFeedback({
+                  goal,
+                  words: `${words}, ${lowerFirst(horizonWords(when))}`,
+                  run,
+                  feedback,
+                  lines,
+                  supportDb,
+                  text: '',
+                })
+              }
+            />{' '}
+            <span className="muted small">and send it to the porytools owner</span>
+          </p>
+        </>
       )}
       {status.kind === 'done' && status.answer.kind === 'alreadyTrue' && (
         <p className="goal-status">Already true here</p>
@@ -558,12 +578,6 @@ function KnowBetterLine({
 }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
-  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
-  useEffect(() => {
-    if (!copied) return
-    const t = setTimeout(() => setCopied(null), 2000)
-    return () => clearTimeout(t)
-  }, [copied])
   if (!open)
     return (
       <p className="report-issue">
@@ -572,41 +586,6 @@ function KnowBetterLine({
         </button>
       </p>
     )
-  const json = () => {
-    const status = run?.status
-    let answer: { odds: number; line: string[] } | null = null
-    let outs: string[] = []
-    let notConsidered: string[] = []
-    if (status?.kind === 'done') {
-      const a = status.answer
-      if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
-      else {
-        answer = {
-          odds: a.odds,
-          line: supportDb && 'tree' in a ? lineSentences(supportDb, lines.solver, a.tree) : [],
-        }
-        const named = (prints: string[]) =>
-          prints.flatMap((print) => {
-            const card = run?.cards.find((c) => c.prints.includes(print))
-            return card ? [card.name] : []
-          })
-        outs = named((a.outs?.outs ?? []).map((out) => out.print))
-        notConsidered = named(a.notConsidered ?? [])
-      }
-    }
-    return feedbackJson({
-      node: feedback.node,
-      turn: feedback.turn,
-      goal,
-      goalText: words,
-      answer,
-      outs,
-      notConsidered,
-      cardSupport: feedback.cardSupport,
-      text,
-      study: feedback.study(),
-    })
-  }
   return (
     <div className="report-issue know-better">
       <label>
@@ -619,20 +598,100 @@ function KnowBetterLine({
         <button type="button" onClick={() => setOpen(false)}>
           Close
         </button>
-        <button
-          type="button"
+        <CopyButton
+          label="Copy"
           className="primary"
-          onClick={() =>
-            navigator.clipboard.writeText(json()).then(
-              () => setCopied('yes'),
-              () => setCopied('failed'),
-            )
-          }
-        >
-          {copied === 'yes' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : 'Copy'}
-        </button>
+          text={() => goalFeedback({ goal, words, run, feedback, lines, supportDb, text })}
+        />
       </div>
     </div>
+  )
+}
+
+/** The feedback JSON for a goal card: Report issue's, and Copy error's (with the error and
+ *  no text of the player's). */
+function goalFeedback({
+  goal,
+  words,
+  run,
+  feedback,
+  lines,
+  supportDb,
+  text,
+}: {
+  goal: StudyGoal
+  words: string
+  run: GoalRun | undefined
+  feedback: FeedbackContext
+  lines: TreeLines
+  supportDb: CardDb | null
+  text: string
+}): string {
+  const status = run?.status
+  let answer: { odds: number; line: string[] } | null = null
+  let outs: string[] = []
+  let notConsidered: string[] = []
+  if (status?.kind === 'done') {
+    const a = status.answer
+    if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
+    else {
+      answer = {
+        odds: a.odds,
+        line: supportDb && 'tree' in a ? lineSentences(supportDb, lines.solver, a.tree) : [],
+      }
+      const named = (prints: string[]) =>
+        prints.flatMap((print) => {
+          const card = run?.cards.find((c) => c.prints.includes(print))
+          return card ? [card.name] : []
+        })
+      outs = named((a.outs?.outs ?? []).map((out) => out.print))
+      notConsidered = named(a.notConsidered ?? [])
+    }
+  }
+  return feedbackJson({
+    node: feedback.node,
+    turn: feedback.turn,
+    goal,
+    goalText: words,
+    answer,
+    error: status?.kind === 'failed' ? status.message : undefined,
+    outs,
+    notConsidered,
+    cardSupport: feedback.cardSupport,
+    text,
+    study: feedback.study(),
+  })
+}
+
+/** A button that copies text worked out on click, and says for a moment whether it could. */
+function CopyButton({
+  label,
+  className,
+  text,
+}: {
+  label: string
+  className?: string
+  text(): string
+}) {
+  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(null), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={() =>
+        navigator.clipboard.writeText(text()).then(
+          () => setCopied('yes'),
+          () => setCopied('failed'),
+        )
+      }
+    >
+      {copied === 'yes' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : label}
+    </button>
   )
 }
 

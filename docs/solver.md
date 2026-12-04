@@ -421,6 +421,9 @@ versioned JSON the player sends the owner; a database can store it as-is later:
 }
 ```
 
+A run that fails ("Couldn't find the odds: …") has **Copy error** instead: the same JSON with
+`"answer": null`, an `"error"` field after it holding the message, and empty `"feedback"`.
+
 ## The line tree
 
 The answer from a node is a **line tree**: at each of the player's decisions the options the

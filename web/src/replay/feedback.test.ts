@@ -85,6 +85,12 @@ describe('the feedback JSON', () => {
     expect(json.goalText).toBe('Solrock and Riolu in hand, this turn')
   })
 
+  it('has the error after the answer when the run failed', () => {
+    const json = JSON.parse(feedbackJson({ ...input, answer: null, text: '', error: 'refused' }))
+    expect(json.error).toBe('refused')
+    expect(Object.keys(json).slice(6, 8)).toEqual(['answer', 'error'])
+  })
+
   it('has a null node at the start of a new game', () => {
     expect(JSON.parse(feedbackJson({ ...input, node: null, turn: 'Setup' })).node).toBeNull()
   })

@@ -13,6 +13,8 @@ export interface FeedbackInput {
   goalText: string
   /** The answer's odds and line as log sentences; null for "Too big for now". */
   answer: { odds: number; line: string[] } | null
+  /** The run's error message, when it failed ("Copy error"). */
+  error?: string
   /** The outs by card name. */
   outs: string[]
   /** Cards with a card file whose effect no line rule classifies (ticket 03 fills it). */
@@ -38,6 +40,7 @@ export function feedbackJson(input: FeedbackInput): string {
       goal,
       goalText: input.goalText,
       answer: input.answer,
+      ...(input.error !== undefined && { error: input.error }),
       outs: input.outs,
       notConsidered: input.notConsidered,
       cardSupport: input.cardSupport,
