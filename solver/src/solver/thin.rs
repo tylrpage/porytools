@@ -119,22 +119,7 @@ impl Thin {
         if goal.may_tell_apart(print, data) {
             return None;
         }
-        let Some(CardEffect::Supporter(script)) = cards::of(&data.id).map(|def| &def.effect) else {
-            return None;
-        };
-        let (count, instead) = shuffle_then_draw(script)?;
-        Some(match instead {
-            None => (count, count),
-            Some((Condition::PrizesRemaining(k), n)) => {
-                let n = if prizes_remaining(state, player) == k {
-                    n
-                } else {
-                    count
-                };
-                (n, n)
-            }
-            Some((Condition::DrewCards | Condition::InPlayNamed(_), n)) => (count.min(n), count.max(n)),
-        })
+        draw_range(cards, state, player, print)
     }
 
     /// Whether the print draws fewer than another of these (`draws`) does for sure.
@@ -267,6 +252,28 @@ impl Thin {
         }
         me.bench.len() + 1 + wanted <= bench_limit(state, player)
     }
+}
+
+/// The fewest and most cards the print draws, worked out now, if it is a Supporter whose
+/// effect is "shuffle your hand into your deck, then draw n".
+pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &str) -> Option<(u32, u32)> {
+    let data = cards.of_print(print)?;
+    let Some(CardEffect::Supporter(script)) = cards::of(&data.id).map(|def| &def.effect) else {
+        return None;
+    };
+    let (count, instead) = shuffle_then_draw(script)?;
+    Some(match instead {
+        None => (count, count),
+        Some((Condition::PrizesRemaining(k), n)) => {
+            let n = if prizes_remaining(state, player) == k {
+                n
+            } else {
+                count
+            };
+            (n, n)
+        }
+        Some((Condition::DrewCards | Condition::InPlayNamed(_), n)) => (count.min(n), count.max(n)),
+    })
 }
 
 /// The draw of a script that is "shuffle your hand into your deck, then draw n": its count

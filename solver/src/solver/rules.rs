@@ -16,7 +16,7 @@ use crate::game::{Id, Print};
 use super::line::{ChanceBranch, ChanceStep, Others};
 use super::outs::{OutKind, Outs, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
-use super::thin::shuffle_then_draw;
+use super::thin::{draw_range, shuffle_then_draw};
 use super::{
     Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
     open,
@@ -253,13 +253,19 @@ impl Rules<'_> {
             Mode::Searches => None,
             Mode::Any => self.shuffle_and_draw(s),
         };
-        let Some(supporter) = supporter else {
+        if mode == Mode::Searches {
             return Ok(rule_2(s));
-        };
+        }
         let searches = self.line(s, parts, Mode::Searches, &[])?;
         if searches.odds() == 1.0 {
             return Ok(Decision::Line(searches));
         }
+        let Some(supporter) = supporter else {
+            return Ok(match self.search_for_a_draw(s, parts) {
+                Some(command) => Decision::Play(command),
+                None => rule_2(s),
+            });
+        };
         if let Some(command) = self.harmless_play(s) {
             return Ok(Decision::Play(command));
         }
@@ -400,27 +406,55 @@ impl Rules<'_> {
     }
 
     /// A legal play of a Supporter in the hand whose effect is "shuffle your hand into your
-    /// deck, then draw n".
+    /// deck, then draw n": the one that draws the most (rule 7, more draws dominate), the
+    /// first of equals.
     fn shuffle_and_draw(&self, s: &Session) -> Option<Command> {
         let state = s.state();
         let legal = s.legal_commands();
-        state.players[self.search.player as usize]
-            .hand
-            .iter()
-            .map(|&card| Command::PlayCard { card })
-            .find(|command| {
-                let Command::PlayCard { card } = command else {
-                    return false;
-                };
-                let supporter = state
-                    .print_of(*card)
-                    .and_then(|p| self.search.cards.of_print(p))
-                    .and_then(|data| cards::of(&data.id))
-                    .is_some_and(|def| {
-                        matches!(&def.effect, CardEffect::Supporter(script) if shuffle_then_draw(script).is_some())
-                    });
-                supporter && legal.iter().any(|(c, ok)| c == command && ok.is_ok())
+        let mut best: Option<(Command, (u32, u32))> = None;
+        for &card in &state.players[self.search.player as usize].hand {
+            let command = Command::PlayCard { card };
+            let Some(draws) = self.draws(s, card) else {
+                continue;
+            };
+            if legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
+                && best.as_ref().is_none_or(|(_, most)| draws > *most)
+            {
+                best = Some((command, draws));
+            }
+        }
+        best.map(|(command, _)| command)
+    }
+
+    /// The fewest and most cards a card draws, worked out now, if it is a shuffle-and-draw
+    /// Supporter.
+    fn draws(&self, s: &Session, card: Id) -> Option<(u32, u32)> {
+        let print = s.state().print_of(card)?;
+        self.draws_of(s, print)
+    }
+
+    fn draws_of(&self, s: &Session, print: &str) -> Option<(u32, u32)> {
+        draw_range(self.search.cards, s.state(), self.search.player, print)
+    }
+
+    /// Rule 2's search for a draw: with no shuffle-and-draw Supporter in the hand and the
+    /// turn's Supporter not played, the preferred search that can find one in the deck
+    /// (Meowth ex's Last-Ditch Catch). Its search takes the one that draws the most (rule 7).
+    fn search_for_a_draw(&self, s: &Session, parts: &[Part]) -> Option<Command> {
+        let state = s.state();
+        if supporter_played_this_turn(state, self.search.cards, self.search.player) {
+            return None;
+        }
+        let deck = self.deck_prints(s);
+        self.searches(s)
+            .into_iter()
+            .filter(|h| {
+                deck.iter()
+                    .any(|(print, card)| h.filter_passes(card) && self.draws_of(s, print).is_some())
             })
+            .filter(|h| self.has_room(s, parts, h, None))
+            .min_by_key(|h| h.preference)
+            .map(|h| h.command)
     }
 
     /// Rule 3: the first search Item in the hand, by the fixed preference, the line hasn't
@@ -785,6 +819,23 @@ impl Rules<'_> {
             }
         }
         if picks.is_empty() && choice.max > 0 {
+            // A shuffle-and-draw Supporter, the one that draws the most (rule 7).
+            let supporter = choice
+                .options
+                .iter()
+                .filter_map(|o| match o {
+                    Pick::Print(print) => Some((o, self.draws_of(s, print)?)),
+                    _ => None,
+                })
+                .fold(None::<(&Pick, (u32, u32))>, |best, (o, draws)| match best {
+                    Some((_, most)) if most >= draws => best,
+                    _ => Some((o, draws)),
+                });
+            if let Some((option, _)) = supporter
+                && !supporter_played_this_turn(state, self.search.cards, self.search.player)
+            {
+                return vec![option.clone()];
+            }
             let searching_outs = self.searching_outs(s);
             picks.extend(
                 choice

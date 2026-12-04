@@ -612,3 +612,86 @@ fn on_the_kept_boards_with_a_shuffle_and_draw_supporter_the_line_rules_give_the_
         assert!(close(odds, kept), "{name} {names:?}: {odds} vs the kept {kept}");
     }
 }
+
+/// The deck of "Lillie's or Draw 4 in hand" (`small_boards.rs`), going second after a Poké
+/// Pad that found nothing, with `hand` (Riolu Active, Poké Pad played first).
+fn lillies_or_draw_4_with(hand: [&str; 7]) -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 2),
+        (MAKUHITA, 3),
+        (FIGHTING, 10),
+        (LILLIES_DETERMINATION, 2),
+        (crate::cards::testing::DRAW_4_SUPPORTER, 2),
+        (MEOWTH_EX, 1),
+        (POKE_PAD, 2),
+    ]);
+    let prizes = [MAKUHITA, FIGHTING, FIGHTING, FIGHTING, POKE_PAD, RIOLU];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+/// The prints of the Supporters the answer's line plays, in order, up to its first draw.
+fn supporters_played(s: &Session<'static>, tree: &LineStep) -> Vec<String> {
+    let mut at = s.clone();
+    let mut played = Vec::new();
+    let mut step = tree;
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                if let Command::PlayCard { card } = command {
+                    let print = at.state().print_of(*card).unwrap().to_string();
+                    if at.card(*card).unwrap().trainer.as_deref() == Some("Supporter") {
+                        played.push(print);
+                    }
+                }
+                at.submit(command.clone()).unwrap();
+                step = next;
+            }
+            LineStep::Choice { picks, next, .. } => {
+                at.answer(picks).unwrap();
+                step = next;
+            }
+            LineStep::Chance { .. } | LineStep::End { .. } => return played,
+        }
+    }
+}
+
+#[test]
+fn of_two_shuffle_and_draw_supporters_in_hand_the_line_plays_the_one_that_draws_more() {
+    // "Makuhita in hand", Draw 4 Supporter before Lillie's Determination in the hand: Lillie's
+    // draws 8 (6 prizes), the first 4 of which are Draw 4's whole draw (rule 7). The kept odds
+    // of "Lillie's or Draw 4 in hand", the same board in another order.
+    let draw_4 = crate::cards::testing::DRAW_4_SUPPORTER;
+    let s = lillies_or_draw_4_with([
+        RIOLU,
+        POKE_PAD,
+        draw_4,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ]);
+    let goal = in_hand(MAKUHITA, 1);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    let kept = super::small_boards::kept_odds("Lillie's or Draw 4 in hand", &["Makuhita"]);
+    assert!(close(odds, kept), "{odds} vs the kept {kept}");
+    assert_eq!(supporters_played(&s, &tree.root), [LILLIES_DETERMINATION]);
+}
+
+#[test]
+fn a_search_for_a_supporter_takes_the_one_that_draws_more() {
+    // "Makuhita in hand", Meowth ex in hand and no Supporter: benched, its Last-Ditch Catch
+    // finds a Supporter, and takes Lillie's Determination over Draw 4 Supporter (rule 7). The
+    // kept odds of "Meowth ex picks Lillie's or Draw 4".
+    let s = (super::small_boards::board("Meowth ex picks Lillie's or Draw 4").build)();
+    let goal = in_hand(MAKUHITA, 1);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    let kept = super::small_boards::kept_odds("Meowth ex picks Lillie's or Draw 4", &["Makuhita"]);
+    assert!(close(odds, kept), "{odds} vs the kept {kept}");
+    assert_eq!(supporters_played(&s, &tree.root), [LILLIES_DETERMINATION]);
+}
