@@ -616,12 +616,17 @@ fn on_the_kept_boards_with_a_shuffle_and_draw_supporter_the_line_rules_give_the_
 /// The deck of "Lillie's or Draw 4 in hand" (`small_boards.rs`), going second after a Poké
 /// Pad that found nothing, with `hand` (Riolu Active, Poké Pad played first).
 fn lillies_or_draw_4_with(hand: [&str; 7]) -> Session<'static> {
+    lillies_or_draws_4_with(crate::cards::testing::DRAW_4_SUPPORTER, hand)
+}
+
+/// As `lillies_or_draw_4_with`, with `draws_4` (Draw 4 Supporter or Judge) in its place.
+fn lillies_or_draws_4_with(draws_4: &str, hand: [&str; 7]) -> Session<'static> {
     let deck = contents(&[
         (RIOLU, 2),
         (MAKUHITA, 3),
         (FIGHTING, 10),
         (LILLIES_DETERMINATION, 2),
-        (crate::cards::testing::DRAW_4_SUPPORTER, 2),
+        (draws_4, 2),
         (MEOWTH_EX, 1),
         (POKE_PAD, 2),
     ]);
@@ -692,6 +697,34 @@ fn a_search_for_a_supporter_takes_the_one_that_draws_more() {
         panic!("already true");
     };
     let kept = super::small_boards::kept_odds("Meowth ex picks Lillie's or Draw 4", &["Makuhita"]);
+    assert!(close(odds, kept), "{odds} vs the kept {kept}");
+    assert_eq!(supporters_played(&s, &tree.root), [LILLIES_DETERMINATION]);
+}
+
+#[test]
+fn between_lillies_determination_and_judge_the_line_plays_lillies() {
+    // "Makuhita in hand", Judge before Lillie's Determination in the hand. Judge draws 4 (and
+    // the passive opponent shuffles and draws 4, which no In hand goal reads); Lillie's draws
+    // 8 (rule 7). The deck is "Lillie's or Draw 4 in hand"'s with Judge for Draw 4, a dead
+    // card either way once Lillie's is played: its kept odds.
+    const JUDGE: &str = "POR-76";
+    let s = lillies_or_draws_4_with(
+        JUDGE,
+        [
+            RIOLU,
+            POKE_PAD,
+            JUDGE,
+            LILLIES_DETERMINATION,
+            FIGHTING,
+            FIGHTING,
+            FIGHTING,
+        ],
+    );
+    let goal = in_hand(MAKUHITA, 1);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    let kept = super::small_boards::kept_odds("Lillie's or Draw 4 in hand", &["Makuhita"]);
     assert!(close(odds, kept), "{odds} vs the kept {kept}");
     assert_eq!(supporters_played(&s, &tree.root), [LILLIES_DETERMINATION]);
 }

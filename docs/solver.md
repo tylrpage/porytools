@@ -205,6 +205,44 @@ first deck search (and from the setup) the answer is `Attempt::BeforeFirstSearch
 `solver/src/solver/tests/line_rules.rs` (equal to the reference search on no-draw boards;
 never above any kept small board's odds).
 
+Built (M6a 04, `rules.rs`): rules 3, 4 and 7 with the prizes known. At a decision with a
+shuffle-and-draw Supporter to play, the searches' line (rule 2 alone) is taken when it reaches
+the goal; otherwise every harmless play first (`Thin::harmless_play`), then each search Item
+in the hand, by the fixed preference, played first or kept, both lines valued and the better
+kept (equal: kept), then the Supporter that draws the most. A search played first discards
+only cards the shuffle can spare (no goal card, out, needed card or shuffle-and-draw
+Supporter) and takes a card it can then bench harmlessly, else as few as it may. With no
+such Supporter in hand and the turn's Supporter not played, a search that can find one
+(Meowth ex) is played and takes the one that draws the most. The draw splits into the M6 34
+groups (`sure_outs.rs`: `Draw::groups`, `Draw::example`), and the rules run again on each
+group's example hand; a group whose line is worth 0 is summed into the step's no-way part.
+A draw the groups don't value ends the line unreached (0, never above). Judge has its card
+file (`.each_player()`, `docs/engine.md`). Tests: `line_rules.rs` (closed forms by hand, Ultra
+Ball kept beating played in a big deck and the other way in a small one, Lillie's over Draw 4
+Supporter and Judge from the hand and when Meowth ex picks, and the kept small boards with a
+shuffle-and-draw Supporter after a first search, all equal). Missed: "kit cards", whose best
+line plays the Supporter that draws until 6 (no rule for that shape yet).
+
+**Why a draw group's value is exact for the line.** The step's chance is the sum of its
+groups' chances (the multivariate hypergeometric over the classes' counts, `sure_outs.rs`).
+Each group's value is its example hand's, played by the rules. That holds for every hand of
+the group:
+- *Covered group* (the count check's matching, `sure_outs.rs`, "Why a covered group is worth
+  1"): every hand reaches the goal by playing its matched sure searches, taking the goal
+  cards still short and discarding spare cards by count. Its value is at most 1, and 1 when
+  the example's line reaches.
+- *Group not covered*: its hands have the same count of every tracked class in the hand and
+  the deck and differ only by which harmless cards they drew. After the draw the turn's
+  Supporter is played, so the rules play only searches (rule 2), and they read a hand only
+  through tracked classes and counts: the goal's parts and the searches are tracked; spare
+  cards are taken by count, and a harmless card passes every discard filter that takes it
+  (it passes no filter that isn't "any card"); legality reads the Bench and the deck's
+  tracked cards, the same in every hand; the fixed preference reads the decklist and the
+  search's print, never the deck or the hand's order. So every hand gets the same line (but
+  for which spare cards it discards), and it reaches the goal in all of them or in none.
+Options compared before the draw (played or kept, which Supporter) only choose a line, so
+they need no argument: each option's value is exact by its own groups.
+
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.
 The order between plays a rule proposes is fixed by the rules, not tried both ways.

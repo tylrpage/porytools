@@ -397,7 +397,11 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   fewer), with `.instead(m, condition)` for "draw m cards instead" when the condition holds
   as the draw happens (`prizes_remaining(6)`: exactly 6 Prize cards left). Lillie's
   Determination would do nothing only with no other card in hand and an empty deck (owner,
-  2026-11-28).
+  2026-11-28). M6a 04 adds `.each_player()` on both ("Each player shuffles their hand into
+  their deck and draws 4 cards", Judge): your hand then your opponent's into their decks,
+  each with its `shuffle`; then your draw (the chance), then theirs (unknown cards from the
+  passive opponent's deck, a chance from one with a known deck). It does nothing only when
+  neither player has a card to shuffle in, or neither deck a card to draw.
   M4 09 adds `evolve_skipping_stage_1()` (Rare Candy): the player chooses 1 of their Basic
   Pokémon in play (an `InPlay` choice, by bottom card; none with one option), then a Stage
   2 from the hand that evolves from it through a Stage 1 of that name in `cards.json` (an

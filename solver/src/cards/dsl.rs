@@ -218,7 +218,7 @@ pub fn shuffle_deck() -> Effect {
 /// The player's hand (without the played card, which is pending) into their deck, then a
 /// shuffle.
 pub fn shuffle_hand_into_deck() -> Effect {
-    Effect::ShuffleHandIntoDeck
+    Effect::ShuffleHandIntoDeck { each_player: false }
 }
 
 /// Draw `n` cards (as many as the deck has, if fewer).
@@ -226,6 +226,7 @@ pub fn draw(n: u32) -> Effect {
     Effect::Draw {
         count: n,
         instead: None,
+        each_player: false,
     }
 }
 
@@ -299,11 +300,28 @@ impl Effect {
     /// "draw `n` cards instead" when `condition` holds as the draw happens.
     pub fn instead(self, n: u32, condition: Condition) -> Effect {
         match self {
-            Effect::Draw { count, .. } => Effect::Draw {
+            Effect::Draw {
+                count, each_player, ..
+            } => Effect::Draw {
                 count,
                 instead: Some((condition, n)),
+                each_player,
             },
             step => panic!("only a draw has an instead count, not {step:?}"),
+        }
+    }
+
+    /// "Each player …": the shuffle of the hand into the deck, or the draw, for both players,
+    /// yours first (Judge).
+    pub fn each_player(self) -> Effect {
+        match self {
+            Effect::ShuffleHandIntoDeck { .. } => Effect::ShuffleHandIntoDeck { each_player: true },
+            Effect::Draw { count, instead, .. } => Effect::Draw {
+                count,
+                instead,
+                each_player: true,
+            },
+            step => panic!("only a shuffle of the hand or a draw is for each player, not {step:?}"),
         }
     }
 }

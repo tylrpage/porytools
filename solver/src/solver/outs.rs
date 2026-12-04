@@ -385,7 +385,7 @@ impl Finds<'_> {
             Effect::Discard { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck
+            | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::ShuffleThisPokemonIntoDeck
             | Effect::MoreDamageThisTurn { .. }
@@ -415,7 +415,7 @@ fn needs(script: &Script, card: &Card, in_play: &[&str]) -> bool {
             Effect::Search { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck
+            | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::ShuffleThisPokemonIntoDeck

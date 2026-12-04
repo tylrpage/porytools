@@ -384,10 +384,10 @@ impl Rules<'_> {
                 .filter(|h| finds(h, &|print, card| names(group, print, card)))
                 .filter(|h| self.has_room(s, parts, h, Some(group)))
                 .collect();
-            let Some(pick) = able.iter().min_by_key(|h| h.preference) else {
+            let Some(pick) = able.iter().min_by(|a, b| a.preference.cmp(&b.preference)) else {
                 continue;
             };
-            if best.is_none_or(|(n, b, _)| (able.len(), pick.preference) < (n, b.preference)) {
+            if best.is_none_or(|(n, b, _)| (able.len(), &pick.preference) < (n, &b.preference)) {
                 best = Some((able.len(), pick, group));
             }
         }
@@ -401,7 +401,7 @@ impl Rules<'_> {
             .iter()
             .filter(|h| finds(h, &|print, _| searching_outs.iter().any(|p| p == print)))
             .filter(|h| self.has_room(s, parts, h, None))
-            .min_by_key(|h| h.preference)
+            .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command.clone())
     }
 
@@ -453,7 +453,7 @@ impl Rules<'_> {
                     .any(|(print, card)| h.filter_passes(card) && self.draws_of(s, print).is_some())
             })
             .filter(|h| self.has_room(s, parts, h, None))
-            .min_by_key(|h| h.preference)
+            .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command)
     }
 
@@ -464,7 +464,7 @@ impl Rules<'_> {
         let state = s.state();
         let spare = self.spare_before_shuffle(s);
         let mut searches = self.searches(s);
-        searches.sort_by_key(|h| h.preference);
+        searches.sort_by(|a, b| a.preference.cmp(&b.preference));
         searches
             .into_iter()
             .filter(|h| matches!(h.command, Command::PlayCard { .. }) && !kept.contains(&h.card))
@@ -638,7 +638,16 @@ impl Rules<'_> {
                 ));
             }
         }
-        let deck = self.deck_prints(s);
+        // The preference reads only the decklist and the search's print, never the deck or the
+        // hand's order: two hands of a draw group get the same line (`docs/solver.md`, "Draw
+        // groups").
+        let list: Vec<&Card> = s.record().start.players[player as usize]
+            .deck
+            .contents
+            .iter()
+            .flatten()
+            .filter_map(|(print, _)| self.search.cards.of_print(print))
+            .collect();
         candidates
             .into_iter()
             .enumerate()
@@ -646,13 +655,14 @@ impl Rules<'_> {
             .filter(|(_, (_, script, _))| all_classified(script))
             .filter_map(|(i, (command, script, id))| {
                 let effect = search_into_hand(script)?;
-                let breadth = deck.iter().filter(|(_, c)| effect_passes(effect, c)).count() as u32;
+                let breadth = list.iter().filter(|c| effect_passes(effect, c)).count() as u32;
+                let print = state.print_of(id).unwrap_or_default().to_string();
                 Some(HandSearch {
                     command,
                     card: id,
                     script,
                     effect,
-                    preference: (!script.costs.is_empty(), breadth, i),
+                    preference: (!script.costs.is_empty(), breadth, print, i),
                 })
             })
             .collect()
@@ -902,15 +912,16 @@ impl Rules<'_> {
     }
 }
 
-/// A search the player can make: the command that makes it, its search, and its place in the fixed preference (a cost
-/// first, then how many cards in the deck its filter passes, then its place in the hand).
+/// A search the player can make: the command that makes it, its search, and its place in the
+/// fixed preference (a cost first, then how many of the decklist's prints its filter passes,
+/// then its print, then its place in the hand).
 struct HandSearch {
     command: Command,
     /// The card played, or the Pokémon whose Ability it is.
     card: Id,
     script: &'static Script,
     effect: &'static Effect,
-    preference: (bool, u32, usize),
+    preference: (bool, u32, String, usize),
 }
 
 impl HandSearch {
@@ -994,7 +1005,7 @@ fn classified(effect: &Effect) -> bool {
         | Effect::Search { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::EvolveSkippingStage1
         | Effect::Draw { .. }
         | Effect::ShuffleThisPokemonIntoDeck

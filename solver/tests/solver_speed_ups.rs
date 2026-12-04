@@ -152,6 +152,12 @@ const GAMES: [&str; 6] = [
     "alakazam-hydrapple",
 ];
 
+/// Games whose kept comparisons are stale: a card file added since the full run changed the
+/// plain search's odds there. Skipped by the kept-nodes test until the full run rewrites the
+/// list, at M6a's end (owner, 2026-12-03: more of this game's cards are coming).
+/// mlucario-ceruledge: Judge's card file (M6a 04), node 95 "Mega Lucario ex" 0 → 0.509.
+const STALE: [&str; 1] = ["mlucario-ceruledge"];
+
 /// The wide run's budget: each search gives up past this many positions.
 const WIDE_BUDGET: u64 = 20_000;
 
@@ -210,7 +216,7 @@ fn on_the_wide_runs_kept_nodes_the_speed_ups_give_the_plain_searchs_odds() {
     );
     std::thread::scope(|scope| {
         for (which, speed_ups) in &each {
-            for game in GAMES {
+            for game in GAMES.into_iter().filter(|g| !STALE.contains(g)) {
                 let kept = &kept;
                 scope.spawn(move || check_kept(kept, game, which, *speed_ups));
             }

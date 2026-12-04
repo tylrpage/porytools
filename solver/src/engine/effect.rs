@@ -50,16 +50,21 @@ pub enum Effect {
     SwitchActive {
         whose: Whose,
     },
-    /// The player's hand into their deck, then a shuffle.
-    ShuffleHandIntoDeck,
+    /// The player's hand into their deck, then a shuffle; each player's in turn when
+    /// `each_player` (Judge).
+    ShuffleHandIntoDeck {
+        each_player: bool,
+    },
     /// The player chooses 1 of their Basic Pokémon in play and evolves it with a Stage 2
     /// from their hand that evolves from it, skipping the Stage 1 (Rare Candy).
     EvolveSkippingStage1,
     /// The player draws `count` cards, or the instead count while its condition holds (as
-    /// many as the deck has, if fewer).
+    /// many as the deck has, if fewer); then their opponent draws as many when `each_player`
+    /// (Judge).
     Draw {
         count: u32,
         instead: Option<(Condition, u32)>,
+        each_player: bool,
     },
     /// `then` runs only if `condition` holds when its turn comes.
     When {
@@ -479,8 +484,18 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
             side.active.is_none() || side.bench.is_empty()
         }
         // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
-        Effect::ShuffleHandIntoDeck => me.hand.iter().all(|&id| id == card),
-        Effect::Draw { .. } => me.deck.size() == 0,
+        // Judge: nor in the opponent's hand or deck.
+        Effect::ShuffleHandIntoDeck { each_player } => {
+            me.hand.iter().all(|&id| id == card)
+                && (!each_player
+                    || s.state.players[Whose::Opponents.of(player) as usize]
+                        .hand
+                        .is_empty())
+        }
+        Effect::Draw { each_player, .. } => {
+            me.deck.size() == 0
+                && (!each_player || s.state.players[Whose::Opponents.of(player) as usize].deck.size() == 0)
+        }
         // Its condition already asks for a Basic to evolve and a Stage 2 to do it with.
         Effect::EvolveSkippingStage1 => false,
         Effect::When { condition, then } => {
@@ -747,22 +762,41 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
-            Effect::ShuffleHandIntoDeck => {
-                let hand = s.state.players[player as usize].hand.clone();
-                if !hand.is_empty() {
-                    s.change(ChangeKind::ToDeck {
-                        cards: hand,
-                        pos: DeckPos::Pool,
-                    })?;
+            Effect::ShuffleHandIntoDeck { each_player } => {
+                let players = if each_player {
+                    vec![player, Whose::Opponents.of(player)]
+                } else {
+                    vec![player]
+                };
+                for p in players {
+                    let hand = s.state.players[p as usize].hand.clone();
+                    if !hand.is_empty() {
+                        s.change(ChangeKind::ToDeck {
+                            cards: hand,
+                            pos: DeckPos::Pool,
+                        })?;
+                    }
+                    s.change(ChangeKind::Shuffle { player: p })?;
                 }
-                s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
-            Effect::Draw { count, instead } => {
+            Effect::Draw {
+                count,
+                instead,
+                each_player,
+            } => {
                 let count = match instead {
                     Some((condition, n)) if condition.holds(s, player) => n,
                     _ => count,
                 };
+                // Queued at the front: the opponent's draw first, so it comes after yours.
+                if each_player {
+                    let them = Whose::Opponents.of(player);
+                    let theirs = count.min(s.state.players[them as usize].deck.size());
+                    if theirs > 0 {
+                        s.queue.push_front(cards_step(them, theirs, Zone::Hand));
+                    }
+                }
                 let count = count.min(s.state.players[player as usize].deck.size());
                 if count > 0 {
                     s.queue.push_front(cards_step(player, count, Zone::Hand));
@@ -948,7 +982,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         }
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::When { .. }
@@ -1081,7 +1115,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             Ok(())
         }
         Effect::ShuffleDeck
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::When { .. }
         | Effect::ShuffleThisPokemonIntoDeck

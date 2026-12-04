@@ -989,14 +989,31 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   kept tree (`solver-tiny-deck-reference-answer.json`) until 07.
   Owner call (2026-12-03): rule 6's discards spare only what the line no longer needs (not
   every out), and one search takes every copy a part is short (test kit: Search 2 Item).
-- ☐ [04 Shuffle-and-draw Supporter, split into draw groups](docs/tickets/m6a/04-shuffle-and-draw-groups.md)
-  · blocked by 03
+- ☑ [04 Shuffle-and-draw Supporter, split into draw groups](docs/tickets/m6a/04-shuffle-and-draw-groups.md)
+  · built (2026-12-03): rules 3, 4 and 7 in `rules.rs` (`docs/solver.md`, "Built (M6a 04)",
+  with why a draw group's value is exact for the line). The line is a tree: the draw splits
+  into the M6 34 groups, the rules run again on each group's example hand. Before the
+  shuffle: the searches' line when it reaches, else harmless plays, each search Item played
+  first or kept (both valued, the better kept), then the Supporter that draws the most; with
+  none in hand, a search that finds one (Meowth ex). Rule 2's preference now reads the
+  decklist and the print, never the deck or the hand's order. Judge's card file
+  (`.each_player()` on the shuffle and the draw; Team Rocket's Petrel is the unsupported
+  Supporter in `unsupported.rs` now). Owner calls (2026-12-03): node 26 is before the first
+  deck search, so it moved to 09 (the kept small boards with a shuffle-and-draw Supporter
+  after a first search are the reference here, all equal); Judge written in this ticket.
+  Missed line: "kit cards", whose best line plays the draw-until-6 Supporter. With Judge
+  playable the wide run's kept odds for mlucario-ceruledge are stale (node 95 "Mega Lucario
+  ex" 0 → 0.509): skipped by the kept-nodes test (`STALE` in `solver_speed_ups.rs`) until the
+  rerun below
+- ☐ Rerun the wide run at M6a's end and drop `STALE` (owner, 2026-12-03: more of the
+  Lucario game's cards are coming first): `cargo test --release --test solver_speed_ups --
+  --ignored --nocapture`, about 30 minutes, in the background with a log
 - ☐ [05 A drawing Ability after the draw (Lunar Cycle)](docs/tickets/m6a/05-drawing-ability-after-the-draw.md)
-  · blocked by 04
+  · blocked by none (04 done)
 - ☐ **[owner + me]** [06 Node 44's table reviewed](docs/tickets/m6a/06-node-44-table-review.md)
   · blocked by 05
 - ☐ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)
-  · blocked by 04
+  · blocked by none (04 done)
 - ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
 - ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
   · blocked by 05

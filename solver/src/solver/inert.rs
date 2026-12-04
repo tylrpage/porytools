@@ -340,7 +340,7 @@ pub(super) fn harmless_effect(e: &Effect) -> bool {
         Effect::FlipCoin { heads } => heads.as_deref().is_none_or(harmless_effect),
         Effect::Search { .. }
         | Effect::Discard { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
@@ -389,7 +389,7 @@ fn takes_back(effect: &Effect) -> bool {
         Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
@@ -449,7 +449,7 @@ fn read(effect: &Effect, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, 
         Effect::Discard { filter, .. } => note(filter, filters),
         Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::DrawUntil { .. }

@@ -283,7 +283,10 @@ pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Conditi
         return None;
     }
     match script.steps.as_slice() {
-        [Effect::ShuffleHandIntoDeck, Effect::Draw { count, instead }] => Some((*count, *instead)),
+        [
+            Effect::ShuffleHandIntoDeck { .. },
+            Effect::Draw { count, instead, .. },
+        ] => Some((*count, *instead)),
         _ => None,
     }
 }
@@ -298,7 +301,7 @@ fn reads_sizes(effect: &Effect) -> bool {
         | Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
@@ -325,7 +328,7 @@ fn discard_filters(effect: &Effect, found: &mut Vec<Filter>) {
         Effect::Search { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck

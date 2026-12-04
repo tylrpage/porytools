@@ -117,7 +117,7 @@ pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<&'static
             | Effect::Search { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck
+            | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::ShuffleThisPokemonIntoDeck
@@ -233,7 +233,7 @@ impl Returns {
             Effect::Discard { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck
+            | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::DrawUntil { .. }
@@ -610,7 +610,7 @@ pub(super) fn shuffles_hand(script: &Script) -> bool {
 /// a hand with one more card apart the same way).
 pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
     match e {
-        Effect::ShuffleHandIntoDeck => true,
+        Effect::ShuffleHandIntoDeck { .. } => true,
         Effect::When { then, .. } => shuffles_hand_effect(then),
         Effect::FlipCoin { heads } => heads.as_deref().is_some_and(shuffles_hand_effect),
         // Reads the hand's size: keeping a card changes what it draws, as a shuffle-in does.
@@ -645,7 +645,7 @@ fn attach_most(cards: &Cards, list: &Contents) -> u32 {
             | Effect::Discard { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck
+            | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::Draw { .. }
             | Effect::ShuffleThisPokemonIntoDeck
@@ -673,7 +673,7 @@ fn attach_most(cards: &Cards, list: &Contents) -> u32 {
 fn fills_deck(script: &Script) -> bool {
     fn effect(e: &Effect) -> bool {
         match e {
-            Effect::ShuffleHandIntoDeck | Effect::ShuffleThisPokemonIntoDeck => true,
+            Effect::ShuffleHandIntoDeck { .. } | Effect::ShuffleThisPokemonIntoDeck => true,
             Effect::When { then, .. } => effect(then),
             Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
             Effect::Discard { .. }
@@ -698,7 +698,7 @@ pub(super) fn takes_from_play(script: &Script) -> bool {
             Effect::ShuffleThisPokemonIntoDeck => true,
             Effect::When { then, .. } => effect(then),
             Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
-            Effect::ShuffleHandIntoDeck
+            Effect::ShuffleHandIntoDeck { .. }
             | Effect::Discard { .. }
             | Effect::Search { .. }
             | Effect::ShuffleDeck
@@ -724,7 +724,7 @@ fn moves_cards(script: &Script) -> bool {
             Effect::Discard { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck
+            | Effect::ShuffleHandIntoDeck { .. }
             | Effect::EvolveSkippingStage1
             | Effect::ShuffleThisPokemonIntoDeck
             | Effect::MoreDamageThisTurn { .. }
@@ -768,7 +768,7 @@ fn effect_brings(effect: &Effect, group: &[&Card], able: &[&Card], reach: &mut R
         Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck
+        | Effect::ShuffleHandIntoDeck { .. }
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::MoreDamageThisTurn { .. }

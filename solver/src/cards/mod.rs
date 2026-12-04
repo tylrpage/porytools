@@ -120,6 +120,7 @@ const ALL: &[fn() -> CardDef] = &[
     meg::rare_candy::def,
     pfl::gligar::def,
     pre::dudunsparce::def,
+    por::judge::def,
     por::meowth_ex::def,
     ssp::fuecoco::def,
     ssp::precious_trolley::def,
