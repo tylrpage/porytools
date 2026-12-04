@@ -1064,6 +1064,11 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
     one entry when the outs and odds match, "Riolu or Solrock" when they differ by one goal
     card (node 44's Lillie's draw: 158 groups → 6 entries; the tree 3.5 MB → 90 KB). This
     reverses the M6 ruling (2026-12-02) that rows are never merged for display
+  - ☑ Owner's review, third pass (2026-12-04): "Report issue" (was "Know a better line?"),
+    set apart; goal list bullets by the first line; goal markers centred on their node; a
+    play choice grouped with the plays made only because it is picked (`LineOption.steps`);
+    an example hand's named cards in a muted orange (`ChanceBranch.named`). Accepted by the
+    owner: ticket done
 - ☐ Draw groups: a search classed by the goal parts it finds when the rules are sure to spend
   it on one (owner question, 2026-12-04: why Poké Pad and Fighting Gong split node 44's
   Lunar Cycle groups). Today a group that isn't covered keys every tracked class exactly, so
