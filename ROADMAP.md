@@ -899,8 +899,13 @@ listed.
   split goal has 5 subproblems (fewer first commands). Owner review (2026-12-03): "needed"
   also counts what an Ability in play still to use needs (node 26: Basic Fighting Energy for
   the Lunatone on the Bench), and never a name already in play (Solrock)
-- ☐ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · blocked
-  by 33 (steps 4 and 5; ends with the owner's review of node 44's draws as counted)
+- ⏸ [34 Sure-out groups, then the later draw](docs/tickets/m6/34-sure-out-groups.md) · paused
+  (owner, 2026-12-03) for a design change: a goal-directed planner in place of the expectimax
+  with speed-ups, to be settled in `/grill-with-docs` (the ticket's last section is the brief).
+  Built: sure-out groups for the player's draw (Lillie's board: 64 positions against 343, the
+  plain search's and the hand-computed odds) and Ultra Ball's cost by count. Owner calls: no
+  falling back to hands; a covered group's line built from the matching, a refused step an
+  error; criterion 3 dropped; recoveries as sure outs later
 - ☐ [29 Bound pruning (only when measured)](docs/tickets/m6/29-bound-pruning.md) · blocked by 28, 34
 - ☐ Owner calls (2026-12-01) to build:
   - ☑ Hide Next turn. Done: the builder has no "By when" choice; a stored Next turn goal
