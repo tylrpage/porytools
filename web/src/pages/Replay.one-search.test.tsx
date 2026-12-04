@@ -152,7 +152,14 @@ describe("the line rules' answer", () => {
     } as unknown as GoalAnswer)
     expect(sheet.querySelector('.goal-odds')).toHaveTextContent(/^100%$/)
     expect(sheet).toHaveTextContent('Best line porytools found')
-    expect(sheet).toHaveTextContent('Outs: Poké Pad')
-    expect(sheet).toHaveTextContent('Not considered: Ultra Ball')
+    // Each a collapsed line of its own.
+    const details = [...sheet.querySelectorAll('details.goal-more')]
+    expect(details.map((d) => d.querySelector('summary')!.textContent)).toEqual([
+      'Outs (1)',
+      'Not considered (1)',
+    ])
+    expect(details.every((d) => !(d as HTMLDetailsElement).open)).toBe(true)
+    expect(details[0]).toHaveTextContent('Poké Pad')
+    expect(details[1]).toHaveTextContent('Cards porytools never plays here: Ultra Ball')
   })
 })

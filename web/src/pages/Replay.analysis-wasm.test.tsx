@@ -89,11 +89,13 @@ describe('the Analysis tab through the WASM solver', () => {
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
     await within(card).findByText('100%', {}, slow)
-    expect(
-      within(card)
-        .getByText(/^Outs:/)
-        .closest('p'),
-    ).toHaveTextContent('Outs: Mega Lucario ex (unsupported), Ultra Ball')
+    // One collapsed line, the outs listed when opened.
+    const outs = within(card)
+      .getByText(/^Outs \(/)
+      .closest('details')!
+    expect(outs).toHaveTextContent(
+      'Outs (2, 1 unsupported)Mega Lucario ex (unsupported), Ultra Ball',
+    )
   }, 20_000)
 
   it("copies the answer's line and outs as feedback", async () => {

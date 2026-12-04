@@ -27,7 +27,7 @@ import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
 import LineTreeView, { type TreePicks } from './LineTreeView.tsx'
 import { feedbackJson } from './feedback.ts'
-import { lineSentences } from './lineTree.ts'
+import { lineSentences, picksOdds } from './lineTree.ts'
 
 /** What the goal cards' line trees need: their picks (kept by the page, so a phone's sheet
  *  reopens where it was), and the line on the board. */
@@ -474,8 +474,13 @@ function GoalCard({
       )}
       {status.kind === 'done' && status.answer.kind === 'odds' && run && (
         <>
+          <p className="goal-odds-label muted small">Best line porytools found</p>
           <p className="goal-odds">{wholePercent(status.answer.odds)}</p>
-          <p className="muted small">Best line porytools found</p>
+          {'tree' in status.answer && (
+            <p className="goal-picked small">
+              {`With your choices: ${wholePercent(picksOdds(status.answer.tree.root, lines.picks(goal.id)))}`}
+            </p>
+          )}
           <OutsLine outs={status.answer.outs} cards={run.cards} />
           <NotConsideredLine prints={status.answer.notConsidered} cards={run.cards} />
           <SupportLines cards={run.cards} supportDb={supportDb} />
@@ -641,19 +646,24 @@ function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
     const card = cards.find((c) => c.prints.includes(out.print))
     return card ? [{ card, supported: out.supported }] : []
   })
+  if (shown.length === 0) return <p className="muted small">Outs: none</p>
+  const unsupported = shown.filter((s) => !s.supported).length
   return (
-    <p className="muted small">
-      Outs:{' '}
-      {shown.length === 0
-        ? 'none'
-        : shown.map(({ card, supported }, i) => (
-            <span key={card.id}>
-              {i > 0 && ', '}
-              <CardName card={card} />
-              {!supported && ' (unsupported)'}
-            </span>
-          ))}
-    </p>
+    <details className="goal-more small">
+      <summary>
+        Outs ({shown.length}
+        {unsupported > 0 && `, ${unsupported} unsupported`})
+      </summary>
+      <p>
+        {shown.map(({ card, supported }, i) => (
+          <span key={card.id}>
+            {i > 0 && ', '}
+            <CardName card={card} />
+            {!supported && ' (unsupported)'}
+          </span>
+        ))}
+      </p>
+    </details>
   )
 }
 
@@ -666,15 +676,18 @@ function NotConsideredLine({ prints, cards }: { prints: string[] | undefined; ca
   })
   if (shown.length === 0) return null
   return (
-    <p className="muted small">
-      Not considered:{' '}
-      {shown.map((card, i) => (
-        <span key={card.id}>
-          {i > 0 && ', '}
-          <CardName card={card} />
-        </span>
-      ))}
-    </p>
+    <details className="goal-more small">
+      <summary>Not considered ({shown.length})</summary>
+      <p>
+        Cards porytools never plays here:{' '}
+        {shown.map((card, i) => (
+          <span key={card.id}>
+            {i > 0 && ', '}
+            <CardName card={card} />
+          </span>
+        ))}
+      </p>
+    </details>
   )
 }
 
@@ -686,18 +699,25 @@ function SupportLines({ cards, supportDb }: { cards: Card[]; supportDb: CardDb |
     const support = supportDb.support(c)
     return support !== undefined && 'review' in support && support.review === 'draft'
   }).length
+  if (unsupported.length === 0 && drafts === 0) return null
+  const summary = [
+    unsupported.length > 0 &&
+      `${unsupported.length} unsupported ${plural(unsupported.length, 'card', 'cards')}`,
+    drafts > 0 && `${drafts} not reviewed yet`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   return (
-    <>
+    <details className="goal-more small">
+      <summary>Card support: {summary}</summary>
       {unsupported.length > 0 && (
-        <p className="muted small">
-          Unsupported cards (treated as blank): {unsupported.map((c) => c.name).join(', ')}
-        </p>
+        <p>Unsupported cards (treated as blank): {unsupported.map((c) => c.name).join(', ')}</p>
       )}
       {drafts > 0 && (
-        <p className="muted small">
+        <p>
           {drafts} {plural(drafts, "card isn't", "cards aren't")} reviewed yet
         </p>
       )}
-    </>
+    </details>
   )
 }

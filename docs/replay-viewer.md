@@ -293,15 +293,18 @@ a single point and the scrub buttons are disabled.
 Top to bottom:
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
-2. The number: **64%**. Whole percents; "<1%" and ">99%", never 0% or 100% unless exact.
-   Under it, "Best line porytools found".
-3. "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
+2. "Best line porytools found" over the number: **64%**. Whole percents; "<1%" and ">99%",
+   never 0% or 100% unless exact. Under it, "With your choices: 52%": the odds with the
+   options picked in the line tree (the best where none is picked), every draw group weighted
+   by its chance; picking a draw group doesn't change it (M6a 07, owner 2026-12-04).
+3. Each of the next lists is one collapsed line (`<details>`) with a count: "Outs (4, 1
+   unsupported)" opens to "Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
    "Outs and goal-aware chance steps"), each by its card name, an unsupported one marked
-   "(unsupported)"; "Outs: none" when no card can get there (M6 22). Then "Not considered:
-   …" when cards with a card file have an effect no line rule classifies: the solver never
-   plays them (`docs/solver.md`, "Outs").
-4. "Unsupported cards (treated as blank): …", and "3 cards aren't reviewed yet" when there
-   are drafts.
+   "(unsupported)"; "Outs: none" (not collapsed) when no card can get there (M6 22). Then "Not
+   considered (1)" when cards with a card file have an effect no line rule classifies: the
+   solver never plays them (`docs/solver.md`, "Outs").
+4. "Card support: 2 unsupported cards · 3 not reviewed yet", opening to "Unsupported cards
+   (treated as blank): …" and "3 cards aren't reviewed yet".
 5. "Includes 2 prizes the log doesn't name: the odds count them as in your deck." when the
    record leaves prizes unnamed after the first search (`docs/engine.md`, Draws from an
    unknown deck).
@@ -322,10 +325,14 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   card's play and its choices are one row, never a row per engine command. Every action of
   the line has its row, a choice with one answer included (Lunar Cycle's discard with one
   Basic Fighting Energy in hand is in its row's sentence).
-- A **decision with options** is a picker ("Options"): each option in words with its odds,
+- A **decision with options** is a picker titled "Your play" (solid, accent border): each
+  option in words with its odds,
   the best first ("Play Ultra Ball · 89%", "Keep Ultra Ball for the shuffle · 87%", "Take
   Judge · 52%", "Use Lunar Cycle · 70%").
-- A **chance step** is a picker titled "Draw" (or "Your prizes", "Coin flip"): each draw
+- A **chance step** comes after the row of the play that causes it (Lillie's Determination,
+  its sentence naming what the group drew; with "No way to the goal" picked, a plain "Play
+  Lillie's Determination" row). It is a picker titled "If you draw" (or "If your prizes are",
+  "If the coin flip is"; dashed and muted, for looking, not choosing): each draw
   group by its outs with its chance and its odds after ("Riolu, a search for Solrock · 15% →
   100%", "No outs · 1% → 28%"), likeliest first, then "No way to the goal · 2%", which ends
   the line. Under it, "For example: …", the hand the line deals for that group.

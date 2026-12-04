@@ -149,3 +149,44 @@ function lowerFirst(text: string): string {
     ? text.charAt(0).toLowerCase() + text.slice(1)
     : text
 }
+
+/** A picker's entry with no way to the goal (a chance step's "No way to the goal"). */
+export const NO_WAY = -1
+
+/** The key of the picker at an options step (`key` the line's key there) and of its option. */
+export const optionsKey = (key: string) => `${key}o`
+/** The key of the picker at a chance step and of its group. */
+export const chanceKey = (key: string) => `${key}c`
+
+/** The odds with the options picked (`picks` by picker key; the best where none is picked),
+ *  every draw group weighted by its chance: the odds of playing the way the player chose. */
+export function picksOdds(step: LineStep, picks: ReadonlyMap<string, number>, key = 'r'): number {
+  switch (step.step) {
+    case 'command':
+    case 'choice':
+      return picksOdds(step.next, picks, key)
+    case 'options': {
+      const at = optionsKey(key)
+      const value = Math.min(picks.get(at) ?? 0, step.options.length - 1)
+      return picksOdds(step.options[value].line, picks, `${at}${value}`)
+    }
+    case 'chance': {
+      const at = chanceKey(key)
+      const groups = step.outcomes.reduce(
+        (sum, o, i) => sum + o.chance * (o.next ? picksOdds(o.next, picks, `${at}${i}`) : o.odds),
+        0,
+      )
+      return groups + (step.others ? step.others.chance * step.others.odds : 0)
+    }
+    case 'end':
+      return step.reached ? 1 : 0
+  }
+}
+
+/** The words over a chance step's picker: "If you draw", "If your prizes are". */
+export function ifCaption(kind: ChanceStep): string {
+  if (kind === 'draw') return 'If you draw'
+  if (kind === 'prizes') return 'If your prizes are'
+  if (kind === 'opponentsChoice') return 'If your opponent chooses (each as likely)'
+  return 'If the coin flip is'
+}

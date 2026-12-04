@@ -217,10 +217,14 @@ describe('a result', () => {
     findOdds(sheet, 'Mega Lucario ex')
     answer({ kind: 'odds', odds: 0.5 })
     const [card] = goalCards(sheet)
-    expect(
-      await within(card).findByText('Unsupported cards (treated as blank): Hariyama, Poké Pad'),
-    ).toBeVisible()
-    expect(card).toHaveTextContent("1 card isn't reviewed yet")
+    // One collapsed line, the cards listed when opened.
+    const summary = await within(card).findByText(
+      'Card support: 2 unsupported cards · 1 not reviewed yet',
+    )
+    expect(summary).toBeVisible()
+    const details = summary.closest('details')!
+    expect(details).toHaveTextContent('Unsupported cards (treated as blank): Hariyama, Poké Pad')
+    expect(details).toHaveTextContent("1 card isn't reviewed yet")
     expect(card).not.toHaveTextContent("prizes the log doesn't name")
   })
 })

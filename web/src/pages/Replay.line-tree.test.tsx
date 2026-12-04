@@ -108,10 +108,10 @@ const rows = (sheet: HTMLElement) =>
 describe('the line tree', () => {
   it('shows the default line: the best option, then the likeliest group that can reach', async () => {
     const sheet = await withTree()
-    const options = picker(sheet, 'Options')
+    const options = picker(sheet, 'Your play')
     expect(choices(options)).toEqual(["Play Lillie's Determination · 98%", 'Play Judge · 75%'])
     expect(picked(options)).toBe("Play Lillie's Determination · 98%")
-    const draw = picker(sheet, 'Draw')
+    const draw = picker(sheet, 'If you draw')
     // Every group, likeliest first, with its chance and its odds after; the rest has no way.
     expect(choices(draw)).toEqual([
       'Makuhita · 91% → 100%',
@@ -120,11 +120,14 @@ describe('the line tree', () => {
     ])
     expect(picked(draw)).toBe('Makuhita · 91% → 100%')
     expect(tree(sheet)).toHaveTextContent(/For example: .*Makuhita/)
-    // One row per action in its log sentence: the Energy, then Lillie's with its draw.
+    // One row per action in its log sentence: the Energy, then Lillie's with its draw, before
+    // the picker over what it drew.
     const actions = rows(sheet)
     expect(actions).toHaveLength(2)
     expect(actions[0]).toMatch(/Energy/)
     expect(actions[1]).toMatch(/Lillie's Determination/)
+    const lillies = within(tree(sheet)).getByRole('button', { name: /Lillie's.*Show it$/ })
+    expect(lillies.compareDocumentPosition(draw) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(tree(sheet)).toHaveTextContent('Goal reached')
     // No nesting: the tree is one flat list.
     expect(tree(sheet).querySelector('ul')).toBeNull()
@@ -133,16 +136,18 @@ describe('the line tree', () => {
   it('rewrites the rows below a picker at once, with no rerun', async () => {
     const sheet = await withTree()
     const runs = FakeWorker.all.reduce((n, w) => n + w.posted.length, 0)
-    pick(picker(sheet, 'Options'), 'Play Judge · 75%')
+    pick(picker(sheet, 'Your play'), 'Play Judge · 75%')
     // Judge's draw, its own groups: Lillie's row and draw are gone.
     expect(rows(sheet).at(-1)).toMatch(/Judge/)
     expect(rows(sheet).some((r) => /Lillie's/.test(r!))).toBe(false)
-    expect(choices(picker(sheet, 'Draw'))[0]).toBe('Makuhita · 58% → 100%')
+    expect(choices(picker(sheet, 'If you draw'))[0]).toBe('Makuhita · 58% → 100%')
     // A group whose line plays a search: its row appears only under that group.
-    pick(picker(sheet, 'Draw'), 'A search for Makuhita · 17% → 100%')
+    pick(picker(sheet, 'If you draw'), 'A search for Makuhita · 17% → 100%')
     expect(rows(sheet).at(-1)).toMatch(/Poké Pad/)
-    pick(picker(sheet, 'Draw'), 'No way to the goal · 25%')
+    pick(picker(sheet, 'If you draw'), 'No way to the goal · 25%')
     expect(rows(sheet).some((r) => /Poké Pad/.test(r!))).toBe(false)
+    // With no node for Judge in that line, its play still comes before the picker.
+    expect(tree(sheet)).toHaveTextContent(/Play Judge\s*If you draw/)
     expect(tree(sheet)).toHaveTextContent("Can't reach the goal")
     expect(FakeWorker.all.reduce((n, w) => n + w.posted.length, 0)).toBe(runs)
   })
@@ -151,7 +156,7 @@ describe('the line tree', () => {
     const sheet = await withTree()
     const study = localStorage.getItem('porytools.replay.session')
     const before = slider().getAttribute('aria-valuetext')
-    pick(picker(sheet, 'Draw'), 'A search for Makuhita · 7% → 100%')
+    pick(picker(sheet, 'If you draw'), 'A search for Makuhita · 7% → 100%')
     const pad = within(tree(sheet)).getByRole('button', { name: /Poké Pad.*Show it$/ })
     fireEvent.click(pad)
     // On a phone the sheet closes to show the board there.
@@ -167,7 +172,7 @@ describe('the line tree', () => {
     fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
     // The row shown is highlighted, the picks kept.
     const again = openAnalysis()
-    expect(picked(picker(again, 'Draw'))).toBe('A search for Makuhita · 7% → 100%')
+    expect(picked(picker(again, 'If you draw'))).toBe('A search for Makuhita · 7% → 100%')
     expect(within(tree(again)).getByRole('button', { name: /Poké Pad.*Show it$/ })).toHaveAttribute(
       'aria-current',
       'true',
@@ -182,14 +187,33 @@ describe('the line tree', () => {
 
   it('reopens the sheet at the same picks and scroll', async () => {
     const sheet = await withTree()
-    pick(picker(sheet, 'Options'), 'Play Judge · 75%')
+    pick(picker(sheet, 'Your play'), 'Play Judge · 75%')
     const box = sheet.querySelector<HTMLElement>('.analysis')!
     box.scrollTop = 120
     fireEvent.scroll(box)
     fireEvent.click(within(tree(sheet)).getAllByRole('button', { name: /Show it$/ })[0])
     expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
     const again = openAnalysis()
-    expect(picked(picker(again, 'Options'))).toBe('Play Judge · 75%')
+    expect(picked(picker(again, 'Your play'))).toBe('Play Judge · 75%')
     expect(again.querySelector<HTMLElement>('.analysis')!.scrollTop).toBe(120)
+  })
+
+  it('shows the best line odds, and the odds with the options picked', async () => {
+    const sheet = await withTree()
+    const card = within(sheet).getByRole('article', { name: /Makuhita/ })
+    expect(card).toHaveTextContent(/Best line porytools found\s*98%/)
+    expect(card).toHaveTextContent('With your choices: 98%')
+    pick(picker(sheet, 'Your play'), 'Play Judge · 75%')
+    expect(card).toHaveTextContent(/Best line porytools found\s*98%/)
+    expect(card).toHaveTextContent('With your choices: 75%')
+    // Looking at another group changes nothing about how you play.
+    pick(picker(sheet, 'If you draw'), 'No way to the goal · 25%')
+    expect(card).toHaveTextContent('With your choices: 75%')
+  })
+
+  it('tells your plays apart from what a draw gave', async () => {
+    const sheet = await withTree()
+    expect(picker(sheet, 'Your play').closest('.line-picker')).toHaveClass('choice')
+    expect(picker(sheet, 'If you draw').closest('.line-picker')).toHaveClass('outcome')
   })
 })

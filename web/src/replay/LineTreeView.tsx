@@ -9,6 +9,7 @@ import { Describer, type CardRef, type Part } from '../game/replay.ts'
 import type { CardDb } from '../cards/db.ts'
 import type { Solver } from '../game/solver.ts'
 import type { Outcome } from '../game/types/Outcome.ts'
+import type { Command } from '../game/types/Command.ts'
 import type { LineOption } from '../game/types/LineOption.ts'
 import type { LineStep } from '../game/types/LineStep.ts'
 import type { LineTree } from '../game/types/LineTree.ts'
@@ -18,8 +19,11 @@ import CardFace from './CardFace.tsx'
 import { useViewer } from './context.ts'
 import {
   branchWords,
-  chanceTitle,
+  chanceKey,
+  ifCaption,
   ifWords,
+  NO_WAY,
+  optionsKey,
   lineRecord,
   optionWords,
   outcomeWords,
@@ -44,15 +48,17 @@ function descriptions(tree: LineTree): Map<string, Description> {
  *  option, the likeliest group that can reach the goal). A chance step's "no way" is -1. */
 export type TreePicks = ReadonlyMap<string, number>
 
-/** A picker's entry with no way to the goal. */
-const NO_WAY = -1
-
 /** One row of the line: an action, a picker, or the line's end. */
 type Row =
   | { kind: 'action'; key: string; upTo: Node[] }
+  /** A play whose action waits for a chance step, with no record node in this line ("No way
+   *  to the goal" picked): its card, in words. */
+  | { kind: 'play'; key: string; print: string; text: string }
   | {
       kind: 'picker'
       key: string
+      /** A decision the player makes (options), or a chance step's groups to look at. */
+      choice: boolean
       label: string
       entries: { value: number; text: string; disabled?: boolean }[]
       value: number
@@ -95,6 +101,26 @@ export default function LineTreeView({
     return out
   }
 
+  /** A command's play in words ("Play Lillie's Determination"), from the board after `nodes`. */
+  const playWords = (command: Command, nodes: Node[]) => {
+    const id =
+      command.command === 'playCard' || command.command === 'playBasic'
+        ? command.card
+        : command.command === 'useAbility'
+          ? command.pokemon
+          : null
+    if (id === null) return null
+    const print = solver.fold(lineRecord(tree, nodes)).cards[id]?.card
+    if (!print) return null
+    const name = db.cardOfPrint(print)?.name ?? db.printLabel(print)
+    const verb =
+      command.command === 'playCard' ? 'Play' : command.command === 'playBasic' ? 'Bench' : 'Use'
+    return {
+      print,
+      text: command.command === 'useAbility' ? `Use ${name}'s Ability` : `${verb} ${name}`,
+    }
+  }
+
   // The line as picked: its rows, every node along it, and what was picked on the way.
   const rows: Row[] = []
   const line: Node[] = []
@@ -105,23 +131,29 @@ export default function LineTreeView({
       rows.push({ kind: 'action', key: `${key}:${line.length}`, upTo: [...line] })
     }
   }
+  // The last play whose action is still waiting (no node yet): shown before a chance step it
+  // causes when the line picked has no node for it.
+  let waiting: { print: string; text: string } | null = null
   let step: LineStep | null = tree.root
   let key = 'r'
   while (step) {
     switch (step.step) {
       case 'command':
       case 'choice':
+        if (step.nodes.length > 0) waiting = null
+        else if (step.step === 'command') waiting = playWords(step.command, line) ?? waiting
         actions(step.nodes, key)
         step = step.next
         break
       case 'options': {
-        const at = `${key}o`
+        const at = optionsKey(key)
         const value = Math.min(picks.get(at) ?? 0, step.options.length - 1)
         const option: LineOption = step.options[value]
         rows.push({
           kind: 'picker',
           key: at,
-          label: 'Options',
+          choice: true,
+          label: 'Your play',
           entries: step.options.map((o, i) => ({
             value: i,
             text: `${optionWords(db, o)} · ${wholePercent(o.odds)}`,
@@ -134,7 +166,7 @@ export default function LineTreeView({
         break
       }
       case 'chance': {
-        const at = `${key}c`
+        const at = chanceKey(key)
         const chance: Extract<LineStep, { step: 'chance' }> = step
         const entries: Extract<Row, { kind: 'picker' }>['entries'] = chance.outcomes.map(
           (o, i) => ({
@@ -162,10 +194,17 @@ export default function LineTreeView({
               ? asked
               : chance.outcomes.findIndex((o) => o.next)
         const branch = value >= 0 ? chance.outcomes[value] : undefined
+        // The play that causes the chance comes first: its row (its sentence names what the
+        // group drew), or with no node in this line, the play in words.
+        const after = `${at}${value}`
+        if (branch?.next) actions(branch.nodes, after)
+        else if (waiting) rows.push({ kind: 'play', key: `${at}:play`, ...waiting })
+        waiting = null
         rows.push({
           kind: 'picker',
           key: at,
-          label: chanceTitle(chance.kind),
+          choice: false,
+          label: ifCaption(chance.kind),
           entries,
           value,
           example:
@@ -181,8 +220,7 @@ export default function LineTreeView({
         labels.push(
           ifWords(db, chance.kind, branch.outcome, branch.chance, branchWords(db, branch)),
         )
-        key = `${at}${value}`
-        actions(branch.nodes, key)
+        key = after
         step = branch.next
         break
       }
@@ -231,11 +269,23 @@ export default function LineTreeView({
           </li>
         )
       }
+      case 'play':
+        return (
+          <li key={row.key} className="line-row">
+            <span className="line-jump">
+              <span className="line-thumb">
+                <CardFace db={db} print={row.print} />
+              </span>
+              <span>{row.text}</span>
+            </span>
+          </li>
+        )
       case 'picker':
         return (
-          <li key={row.key} className="line-picker">
+          <li key={row.key} className={`line-picker ${row.choice ? 'choice' : 'outcome'}`}>
+            <label htmlFor={`${goal}:${row.key}`}>{row.label}</label>
             <select
-              aria-label={row.label}
+              id={`${goal}:${row.key}`}
               value={row.value}
               onChange={(e) => onPick(row.key, Number(e.target.value))}
             >

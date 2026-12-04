@@ -1713,8 +1713,28 @@
 .goal-odds {
   font-size: 1.8rem;
   font-weight: 700;
+  line-height: 1.1;
   color: var(--accent-text);
   font-variant-numeric: tabular-nums;
+}
+
+.goal-card .goal-odds-label {
+  margin-top: 0.4rem;
+}
+
+.goal-picked {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Outs, Not considered, card support: one collapsed line each. */
+.goal-more summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.goal-more p {
+  margin: 0.15rem 0 0.3rem 1rem;
 }
 
 .goal-status {
@@ -1810,11 +1830,40 @@
   margin: 0.25rem 0;
 }
 
+.line-picker label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
 .line-picker select {
   width: 100%;
   max-width: 100%;
+  padding: 0.3rem 0.4rem;
+  border-radius: 0.375rem;
   font: inherit;
+}
+
+/* A play the player chooses: solid, in the accent colour. */
+.line-picker.choice label {
+  color: var(--accent-text);
+}
+
+.line-picker.choice select {
+  border: 2px solid var(--accent);
   font-weight: 600;
+}
+
+/* What a chance step drew, to look at: dashed and muted. */
+.line-picker.outcome label {
+  color: var(--muted);
+}
+
+.line-picker.outcome select {
+  border: 1px dashed var(--muted);
+  background: var(--row-hover);
+  color: inherit;
 }
 
 .line-example {

@@ -1055,6 +1055,10 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   groups); the reference tree fixture is gone. Wording call to check (owner): "No outs" names a
   group that drew no outs and can still reach (Lunar Cycle); the groups worth 0 are "No way to
   the goal"
+  - ☑ Owner's desktop review (2026-12-04): a draw's picker after the play that causes it;
+    "With your choices: n%" under the best line's number; "Your play" pickers (solid, accent)
+    told apart from "If you draw" pickers (dashed, muted); outs, Not considered and card
+    support each one collapsed line. Rules added to `docs/ux-guidelines.md`
 - ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
 - ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
   · blocked by 05

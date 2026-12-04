@@ -197,8 +197,10 @@ Studies and notes".
 - **Numbers never claim more than they are.** Whole percents, with "<1%" and ">99%"; 0% and
   100% only when exact. No partial number while a search runs: show the seconds so far and
   Cancel instead.
-- **The answer is the best line found, said once** (owner, 2026-12-03, M6a). A plain
-  percentage with "Best line porytools found" under it, never "At least" or "About"; then
+- **The answer is the best line found, said once** (owner, 2026-12-03, M6a; 2026-12-04: the
+  label above the number, and "With your choices: n%" under it, the odds of playing the
+  options picked in the line tree, every draw weighted by its chance; looking at another draw
+  group never changes it). A plain percentage labelled "Best line porytools found", never "At least" or "About"; then
   the outs and "Not considered" (cards no rule plays). Every answer, and "Too big for now",
   has **Know a better line?**: a box for the player's line and text to copy and send. Words:
   goal, line, odds; never solver, rule, sample(d) or called.
@@ -211,7 +213,17 @@ Studies and notes".
   showing the option and its odds; a chance step is a picker over its draw groups, named by
   their outs, each with its chance and odds after; the groups with no way are one entry, "No
   way to the goal", which ends the line. Pickers are native selects, full width, so they fit
-  a phone. Picking another rewrites the rows below. It opens on the best option and, at each chance step, the
+  a phone. Picking another rewrites the rows below.
+- **A random step comes after the play that causes it** (owner, 2026-12-04): the row of the
+  card played (Lillie's Determination) is above the picker over what it drew, never below.
+- **Your plays and what chance gave look different** (owner, 2026-12-04): a picker of options
+  is a choice of how to play ("Your play": solid, accent border); a picker of draw groups is
+  for looking at what could happen ("If you draw": dashed, muted). Each has its words over
+  it, never only an accessible name.
+- **Secondary lists start collapsed, one line each** (owner, 2026-12-04): under a number,
+  lists that support it (the outs, Not considered, card support) are each a `<details>` line
+  with a count in its summary ("Outs (5, 1 unsupported)"), so the number and the line tree
+  stay near the top. It opens on the best option and, at each chance step, the
   likeliest group that can still reach the goal.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
   **Back to the main line**; only goals and notes are kept, and only on the main line.
