@@ -115,3 +115,7 @@ otherwise on `main` in the main folder. Read-only work never needs one. Worktree
   Write them with the `card-file` skill, and keep it current when the DSL or test helpers
   change. Statuses (support, review) reach the site via `web/public/data/card-support.json`,
   written by `cargo test`: after `npm run cards`, run `cargo test`.
+- The owner reviews draft cards in batches from `npm run review-sheet` (a local
+  `review-sheet.html`: printed text, card file, tests). After a card file changes, run
+  `cargo test --test solver_speed_ups stale -- --ignored --nocapture` and tell the owner
+  which wide-run games went stale; rerun them only when the owner says.

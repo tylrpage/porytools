@@ -403,7 +403,15 @@ runs under a minute, so the rule that fixes it has a test waiting.
 
 The tests compare the solver with the reference search's kept odds (the small boards' list
 and the 812 real-node comparisons, In hand goals): **above** the kept odds is a failure (it
-breaks soundness); **below** is a missed line, listed for the owner's review.
+breaks soundness); **below** is a missed line, listed for the owner's review. Both run in
+the default `cargo test` (the real nodes in about 1.5 s) and fail when the list is out of
+date: a new missed line, changed odds, or one that's gone because a rule now finds the line
+(the test board the ticket asks for is the kept comparison itself). `PORYTOOLS_REWRITE=1`
+rewrites the list, keeping every report added by hand and the owner's fields (`state`:
+`known`, `fixedBy` a rule, or `accepted`; `betterLine`; `note`) of the entries it finds
+again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` is
+`{"kind": "report", "report": "<its file>"}`, its `referenceOdds` left out when unknown).
+Stale games of the wide run (below) are skipped, and their entries kept as they are.
 
 **Feedback** (no backend yet): each goal's answer, and "Too big for now", has **Report issue** (was "Know a better line?", renamed by the owner 2026-12-04). It opens a box ("Please fill in what lines of play are missing, or what looks wrong") and a **Copy** button for
 versioned JSON the player sends the owner; a database can store it as-is later:
@@ -958,7 +966,12 @@ worker. The history is in `ROADMAP.md` (M6 16, 20).
   cards), the closed form, and seeded Monte Carlo.
 - **Testing a speed-up** (M6 35). The plain search is the reference, but it runs only when
   a kept list is rewritten (after an engine or card-file change, and at a milestone's end):
-  the wide run's 812 real-node comparisons (`solver/tests/fixtures/speed-ups-reference.json`)
+  the wide run's 812 real-node comparisons (`solver/tests/fixtures/speed-ups-reference.json`,
+  rerun by game: `GAME=a,b`; each game's card files fingerprinted in
+  `speed-ups-reference-cards.json`, so a game whose card files changed since its run is
+  **stale**, skipped by the tests on the kept odds and named by `print_the_stale_games`;
+  rerun by hand only, since a shared card makes many games stale at once (owner,
+  2026-12-04); an engine change still needs the whole run)
   and the small boards' (`solver/src/solver/tests/small_boards.rs`, kept in
   `small-boards-reference.json`: Lillie's and searches before a draw, Ultra Ball, Lunar
   Cycle, playable blank Items, a `Prizes` chance, the test-only kit; about 2 minutes to

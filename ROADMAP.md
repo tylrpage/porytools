@@ -1008,9 +1008,11 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
 - ☑ Rule 7 as options (owner, 2026-12-03): each shuffle-and-draw Supporter in the hand, and
   each one a search can pick, is played and valued by its own draw groups, the best kept
   (Lillie's Determination for every In hand goal). Every option reaches the tree since 07 (Judge with its odds beside Lillie's)
-- ☐ Rerun the wide run at M6a's end and drop `STALE` (owner, 2026-12-03: more of the
-  Lucario game's cards are coming first): `cargo test --release --test solver_speed_ups --
-  --ignored --nocapture`, about 30 minutes, in the background with a log
+- ☐ Rerun the wide run's stale games at M6a's end (owner, 2026-12-03: more of the Lucario
+  game's cards are coming first). `STALE` is gone (08): each game keeps a fingerprint of the
+  card files its record uses, and `print_the_stale_games` names the stale ones with the
+  command that reruns just them (`GAME=…`), by hand, never automatically (owner,
+  2026-12-04). mlucario-ceruledge is stale since Judge
 - ☑ [05 A drawing Ability after the draw (Lunar Cycle)](docs/tickets/m6a/05-drawing-ability-after-the-draw.md)
   · built (2026-12-04): rule 5 in `rules.rs` (`docs/solver.md`, "Built (M6a 05)"), by effect:
   each usable plain-draw Ability in play, and a Basic in the hand with one (benched first), is
@@ -1076,7 +1078,15 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   apart, though the order rules spend each on a goal card. Needs its exactness argument and
   a check, tests against the reference search, and the positions before and after (fewer
   groups to solve, not just to show). Ticket to write
-- ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
+- ☑ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05.
+  `solver/tests/fixtures/missed-lines.json` (`solver::missed_lines`), checked by the small
+  boards' test and the real nodes' (`solver_missed_lines.rs`, 1.4 s for the kept
+  comparisons): nothing above the kept odds; 42 missed lines listed, the "kit cards" board's
+  2 and 40 on 16 nodes of the five current Alakazam games, all at 0 where the reference
+  finds a line. Rewritten with `PORYTOOLS_REWRITE=1`, keeping reports added by hand and the
+  owner's state and notes. Added at the owner's ask (2026-12-04), to spend less time
+  checking each change: the wide run split by game with stale games found by card-file
+  fingerprints (above), and the review sheet for draft cards (`npm run review-sheet`)
 - ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
   · blocked by 05
 - ☐ [11 A drawing effect before the Supporter's shuffle](docs/tickets/m6a/11-draw-before-the-shuffle.md)

@@ -205,7 +205,8 @@ fn step(out: &mut String, cards: &Cards, s: &Session, at: &LineStep, depth: usiz
                     let group = branch.group.as_ref().map(|g| {
                         g.iter()
                             .map(|c| {
-                                let names: Vec<String> = c.prints.iter().map(|p| print_name(cards, p)).collect();
+                                let names: Vec<String> =
+                                    c.prints.iter().map(|p| print_name(cards, p)).collect();
                                 let what = if c.one_of {
                                     names.join(" or ")
                                 } else {

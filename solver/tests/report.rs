@@ -78,7 +78,11 @@ fn lucario_node_67_plays_air_balloon_and_gravity_mountain_before_lillies() {
     // Supporter's shuffle.
     let report = Report::load("tests/fixtures/reports/lucario-node-67-air-balloon.job.json");
     let plays = plays_to_the_draw(&report);
-    for play in ["play Air Balloon", "play Gravity Mountain", "play Lillie's Determination"] {
+    for play in [
+        "play Air Balloon",
+        "play Gravity Mountain",
+        "play Lillie's Determination",
+    ] {
         assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
     }
 }

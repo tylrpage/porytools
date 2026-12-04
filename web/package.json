@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "cards": "node scripts/cards/build-cards.ts",
     "fetch-decklists": "node scripts/decklists/fetch-decklists.ts",
+    "review-sheet": "node scripts/review/review-sheet.ts",
     "wasm": "node scripts/wasm/build-wasm.ts",
     "wasm:dev": "node scripts/wasm/build-wasm.ts --dev"
   },

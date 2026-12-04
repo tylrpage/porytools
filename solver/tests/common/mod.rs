@@ -3,6 +3,7 @@
 
 pub mod engine;
 pub mod solver;
+pub mod wide_run;
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::import::{Answer, ImportResult, Question};

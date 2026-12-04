@@ -31,6 +31,7 @@ mod groups;
 mod inert;
 mod key;
 mod line;
+pub mod missed_lines;
 mod outs;
 mod reach;
 pub(crate) mod rules;

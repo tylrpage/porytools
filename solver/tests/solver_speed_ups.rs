@@ -4,8 +4,6 @@
 
 use std::time::Instant;
 
-use serde::{Deserialize, Serialize};
-
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Pause, Session};
 use porytools_solver::game::{self, Record};
@@ -14,6 +12,7 @@ use porytools_solver::solver::{GoalOdds, Horizon, SolveError, SpeedUps, odds_wit
 mod common;
 use common::cards;
 use common::solver::{import_log, in_hand_all};
+use common::wide_run::{FINGERPRINTS, GAMES, REFERENCE, Reference, fingerprint, kept, kept_fingerprints};
 
 /// Goals for cards in your deck at the node (each of up to 4 names, and each pair of them), if
 /// it's a node of your turn where you have a command. Before your first deck search, the
@@ -142,72 +141,92 @@ fn on_real_mid_turn_nodes_the_speed_ups_give_the_plain_searchs_odds() {
     assert!(compared >= 20, "{compared} compared");
 }
 
-/// The games of the wide run.
-const GAMES: [&str; 6] = [
-    "mlucario-ceruledge",
-    "alakazam-mlucario",
-    "alakazam-dragapult",
-    "alakazam-gengar",
-    "alakazam-mirror",
-    "alakazam-hydrapple",
-];
-
-/// Games whose kept comparisons are stale: a card file added since the full run changed the
-/// plain search's odds there. Skipped by the kept-nodes test until the full run rewrites the
-/// list, at M6a's end (owner, 2026-12-03: more of this game's cards are coming).
-/// mlucario-ceruledge: Judge's card file (M6a 04), node 95 "Mega Lucario ex" 0 → 0.509.
-const STALE: [&str; 1] = ["mlucario-ceruledge"];
-
 /// The wide run's budget: each search gives up past this many positions.
 const WIDE_BUDGET: u64 = 20_000;
 
-/// The wide run's comparisons, kept: every node and goal where both searches finished within
-/// `WIDE_BUDGET`, with the plain search's odds. The plain search is the reference and changes
-/// only with the engine or a card file; the goals past the budget are most of the wide run's
-/// time and compare nothing. Rewritten by the full run below.
-const REFERENCE: &str = "tests/fixtures/speed-ups-reference.json";
-
-#[derive(Serialize, Deserialize)]
-struct Reference {
-    game: String,
-    node: usize,
-    goal: Vec<String>,
-    odds: f64,
+/// The games whose card files changed since their run (`wide_run`): their kept odds may be
+/// out of date, so the tests on them skip these until they're rerun.
+fn stale_games(cards: &Cards) -> Vec<&'static str> {
+    let kept = kept_fingerprints();
+    GAMES
+        .into_iter()
+        .filter(|game| kept.get(*game) != Some(&fingerprint(&import_log(cards, game))))
+        .collect()
 }
 
 /// Every node of the wide run's games and every goal, the plain search beside the speed-ups,
-/// and rewrites the kept comparisons (`REFERENCE`). Run it when the engine or a card file
-/// changes (the plain odds may change), and at a milestone's end (goals the speed-ups newly
-/// finish within the budget join the list). About 30 minutes, in release, printing each:
-/// `cargo test --release --test solver_speed_ups -- --ignored --nocapture`.
+/// and rewrites their kept comparisons (`REFERENCE`) and card files' fingerprints
+/// (`FINGERPRINTS`). Only the games in `GAME` (comma-separated), when set: rerun a stale game
+/// this way (`print_the_stale_games`). All of them after an engine change, and at a
+/// milestone's end (goals the speed-ups newly finish within the budget join the list). About
+/// 30 minutes for all six, in release, printing each:
+/// `GAME=mlucario-ceruledge cargo test --release --test solver_speed_ups -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn on_many_real_mid_turn_nodes_the_speed_ups_give_the_plain_searchs_odds() {
     let cards = cards();
-    let mut kept = Vec::new();
-    for game in GAMES {
+    let only = std::env::var("GAME").ok();
+    let run: Vec<&str> = GAMES
+        .into_iter()
+        .filter(|g| {
+            only.as_deref()
+                .is_none_or(|only| only.split(',').any(|o| o.trim() == *g))
+        })
+        .collect();
+    assert!(!run.is_empty(), "no game of the wide run in GAME={only:?}");
+    let mut kept: Vec<Reference> = kept()
+        .into_iter()
+        .filter(|r| !run.contains(&r.game.as_str()))
+        .collect();
+    let mut prints = kept_fingerprints();
+    for game in run {
         let (compared, between) = compare_game(&cards, game, None, WIDE_BUDGET, true, &mut kept);
         eprintln!("{game}: {compared} compared, {between} strictly between 0 and 1");
+        prints.insert(game.to_string(), fingerprint(&import_log(&cards, game)));
     }
-    let json = serde_json::to_string_pretty(&kept).unwrap();
-    std::fs::write(
-        REFERENCE,
-        json + "
+    kept.sort_by_key(|r| (GAMES.iter().position(|g| *g == r.game), r.node));
+    let write = |path: &str, json: String| {
+        std::fs::write(
+            format!("{}/{path}", env!("CARGO_MANIFEST_DIR")),
+            json + "
 ",
-    )
-    .unwrap();
+        )
+        .unwrap()
+    };
+    write(REFERENCE, serde_json::to_string_pretty(&kept).unwrap());
+    write(FINGERPRINTS, serde_json::to_string_pretty(&prints).unwrap());
     eprintln!("{} comparisons kept in {REFERENCE}", kept.len());
+}
+
+/// Prints the wide run's games that are stale (their card files changed since their run),
+/// with the command that reruns them:
+/// `cargo test --test solver_speed_ups stale -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn print_the_stale_games() {
+    let stale = stale_games(&cards());
+    if stale.is_empty() {
+        eprintln!("Every game of the wide run is current.");
+    } else {
+        eprintln!(
+            "Stale: {}. Rerun (about 5 minutes a game):
+GAME={} cargo test --release --test solver_speed_ups -- --ignored --nocapture on_many",
+            stale.join(", "),
+            stale.join(",")
+        );
+    }
 }
 
 /// The wide run's kept comparisons, with the speed-ups only: each still finishes within the
 /// budget and gives the plain search's odds, with every speed-up and with each left out (the
 /// flags taken from `SpeedUps` itself, so a new one is checked here at once), side by side.
 /// Seconds where the full run takes half an hour; it can't see goals the speed-ups newly
-/// finish (the full run adds them).
+/// finish (the full run adds them). Stale games are skipped.
 #[test]
 fn on_the_wide_runs_kept_nodes_the_speed_ups_give_the_plain_searchs_odds() {
-    let kept: Vec<Reference> = serde_json::from_str(&std::fs::read_to_string(REFERENCE).unwrap()).unwrap();
+    let kept = kept();
     assert!(kept.len() >= 800, "{} kept", kept.len());
+    let stale = stale_games(&cards());
     let mut each = vec![("none left out".to_string(), SpeedUps::ALL)];
     each.extend(
         SpeedUps::each_left_out()
@@ -216,7 +235,7 @@ fn on_the_wide_runs_kept_nodes_the_speed_ups_give_the_plain_searchs_odds() {
     );
     std::thread::scope(|scope| {
         for (which, speed_ups) in &each {
-            for game in GAMES.into_iter().filter(|g| !STALE.contains(g)) {
+            for game in GAMES.into_iter().filter(|g| !stale.contains(g)) {
                 let kept = &kept;
                 scope.spawn(move || check_kept(kept, game, which, *speed_ups));
             }

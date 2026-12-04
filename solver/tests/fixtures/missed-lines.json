@@ -1,0 +1,567 @@
+[
+  {
+    "source": {
+      "kind": "smallBoard",
+      "board": "kit cards"
+    },
+    "goal": [
+      "Makuhita"
+    ],
+    "solverOdds": 0.35238095238095235,
+    "referenceOdds": 0.45,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "smallBoard",
+      "board": "kit cards"
+    },
+    "goal": [
+      "Riolu",
+      "Makuhita"
+    ],
+    "solverOdds": 0.12514619883040934,
+    "referenceOdds": 0.20824175824175822,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-dragapult",
+      "node": 74
+    },
+    "goal": [
+      "Kadabra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-dragapult",
+      "node": 74
+    },
+    "goal": [
+      "Kadabra",
+      "Dunsparce"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Boss's Orders"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.49999999999999994,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Boss's Orders",
+      "Morty's Conviction"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.2,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Kadabra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.49999999999999994,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Kadabra",
+      "Boss's Orders"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.2,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Kadabra",
+      "Lillie's Clefairy ex"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.2,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Kadabra",
+      "Morty's Conviction"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.2,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Lillie's Clefairy ex"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.49999999999999994,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Boss's Orders"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.2,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Lillie's Clefairy ex",
+      "Morty's Conviction"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.2,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-gengar",
+      "node": 143
+    },
+    "goal": [
+      "Morty's Conviction"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 0.49999999999999994,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 47
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 47
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 47
+    },
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 51
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 51
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 52
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 52
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 53
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 53
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 55
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 55
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 56
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 56
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 57
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 57
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 58
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-hydrapple",
+      "node": 58
+    },
+    "goal": [
+      "Abra",
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 66
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 66
+    },
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 67
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 67
+    },
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 88
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 88
+    },
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 89
+    },
+    "goal": [
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mirror",
+      "node": 89
+    },
+    "goal": [
+      "Kadabra",
+      "Abra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mlucario",
+      "node": 94
+    },
+    "goal": [
+      "Kadabra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mlucario",
+      "node": 117
+    },
+    "goal": [
+      "Alakazam"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  },
+  {
+    "source": {
+      "kind": "realNode",
+      "game": "alakazam-mlucario",
+      "node": 117
+    },
+    "goal": [
+      "Kadabra"
+    ],
+    "solverOdds": 0.0,
+    "referenceOdds": 1.0,
+    "state": "known"
+  }
+]

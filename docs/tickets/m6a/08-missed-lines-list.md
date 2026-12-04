@@ -20,3 +20,10 @@ board and goal, the solver's odds, the reference's odds, and its state.
 - [ ] A known one with a board that runs under a minute has a test board waiting for its
       rule.
 - [ ] Reports from feedback can be added by hand in the same format.
+
+**Added by the owner (2026-12-04)**, to spend less time checking each change:
+
+- [ ] The wide run split by game (`GAME=`), and `STALE` replaced by each game's card-file
+      fingerprint: a stale game is skipped and named, never rerun automatically.
+- [ ] A review sheet for draft cards (`npm run review-sheet`): printed text beside the card
+      file and its tests, to review in batches.

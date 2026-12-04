@@ -262,29 +262,48 @@ fn with_no_draw_the_line_rules_match_the_reference_search() {
 }
 
 #[test]
-fn on_every_kept_small_board_the_line_rules_are_never_above_the_reference() {
-    // Soundness: a line's odds are never above best play. Most kept boards draw, which the
-    // rules don't play yet (a missed line, below), or are before the first deck search.
+fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is_a_listed_missed_line() {
+    // Soundness: a line's odds are never above best play (`docs/solver.md`, "Missed lines").
+    // Below is a missed line, listed in `missed-lines.json` for the owner's review. Boards
+    // before the first deck search wait for ticket 09.
+    use crate::solver::missed_lines::{self, MissedLine, Source};
+    let mut found = Vec::new();
     for kept in super::small_boards::kept_list() {
         let b = super::small_boards::board(&kept.board);
         let s = (b.build)();
         let names: Vec<&str> = kept.goal.iter().map(String::as_str).collect();
         let goal = all_in_hand(&names);
         let record = s.record().clone();
-        match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
-            Attempt::BeforeFirstSearch => {}
+        let odds = match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
+            Attempt::BeforeFirstSearch => continue,
             Attempt::Answer {
                 answer: GoalAnswer::Odds { odds, .. },
                 ..
-            } => assert!(
-                odds <= kept.odds + 1e-9,
-                "{} {names:?}: {odds} > {}",
-                kept.board,
-                kept.odds
-            ),
+            } => odds,
             other => panic!("{} {names:?}: {other:?}", kept.board),
+        };
+        assert!(
+            odds <= kept.odds + 1e-9,
+            "{} {names:?}: {odds} above the kept {}",
+            kept.board,
+            kept.odds
+        );
+        if odds < kept.odds - 1e-9 {
+            found.push(MissedLine {
+                source: Source::SmallBoard {
+                    board: kept.board.clone(),
+                },
+                goal: kept.goal.clone(),
+                solver_odds: odds,
+                reference_odds: Some(kept.odds),
+                better_line: None,
+                state: Default::default(),
+                note: None,
+            });
         }
     }
+    let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), missed_lines::PATH);
+    missed_lines::check_file(&path, |s| matches!(s, Source::SmallBoard { .. }), &found);
 }
 
 #[test]
