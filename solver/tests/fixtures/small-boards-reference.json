@@ -129,5 +129,14 @@
       "Solrock"
     ],
     "odds": 0.8167420814479635
+  },
+  {
+    "board": "Draw 4 near an empty deck",
+    "goal": [
+      "Riolu",
+      "Solrock",
+      "Makuhita"
+    ],
+    "odds": 0.3714285714285715
   }
 ]

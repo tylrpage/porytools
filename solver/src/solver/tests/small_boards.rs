@@ -302,6 +302,47 @@ fn lillies_with_searches() -> Session<'static> {
     s
 }
 
+/// Going second, after a Poké Pad that found nothing: Riolu and Solrock in hand, Makuhita
+/// short, and the test-only Draw 4 Supporter (shuffle the hand in, draw 4) the only way on.
+/// It draws 4 of the 8 cards then in the deck (Makuhita, a Poké Pad, an Ultra Ball, Riolu,
+/// Solrock, 2 Mega Lucario ex, a Psychic Energy; 7 with the Energy attached first): a hand of
+/// Riolu, Solrock
+/// and a Poké Pad is covered, one with an Ultra Ball in its place isn't (its two discards
+/// would take a goal card).
+fn draw_4_near_an_empty_deck() -> Session<'static> {
+    let deck = contents(&[
+        (RIOLU, 1),
+        (SOLROCK, 1),
+        (MAKUHITA, 2),
+        (POKE_PAD, 2),
+        (ULTRA_BALL, 1),
+        (FIGHTING_GONG, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (MEGA_LUCARIO_EX, 4),
+        (PSYCHIC, 4),
+    ]);
+    let hand = [
+        MAKUHITA,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        RIOLU,
+        SOLROCK,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+    ];
+    let prizes = [
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        FIGHTING_GONG,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
 pub(super) const BOARDS: &[Board] = &[
     Board {
         name: "tiny deck after the draw",
@@ -356,6 +397,11 @@ pub(super) const BOARDS: &[Board] = &[
         name: "Lillie's with Pad, Gong and Ultra Ball",
         build: lillies_with_searches,
         goals: &[&["Riolu", "Solrock"]],
+    },
+    Board {
+        name: "Draw 4 near an empty deck",
+        build: draw_4_near_an_empty_deck,
+        goals: &[&["Riolu", "Solrock", "Makuhita"]],
     },
 ];
 

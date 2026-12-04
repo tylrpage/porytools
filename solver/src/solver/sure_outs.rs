@@ -130,6 +130,8 @@ struct Class {
     in_hand: u32,
     /// For a card that can search the deck: the parts its searches find.
     searches: Option<Vec<usize>>,
+    /// For a sure search: the cards its cost discards.
+    cost: u32,
 }
 
 /// A draw valued by sure-out groups.
@@ -283,7 +285,14 @@ impl Search<'_> {
                     searches = Some(found);
                 }
             }
+            let cost = members
+                .iter()
+                .filter_map(|&i| card_of(&pool[i].0).and_then(sure_search))
+                .map(|(cost, _)| cost)
+                .max()
+                .unwrap_or(0);
             let class = Class {
+                cost,
                 prints: members.iter().map(|&i| pool[i].clone()).collect(),
                 size: members.iter().map(|&i| pool[i].1).sum(),
                 in_hand: members.iter().map(|&i| in_hand(&pool[i].0)).sum(),
@@ -527,20 +536,30 @@ impl Draw {
             .all(finds_short)
     }
 
-    /// A group's example hand: its vector with the fewest goal cards and sure searches, each
-    /// class's cards its first prints, the harmless cards from the first classes.
+    /// A group's example hand: its vector with the fewest goal cards and sure searches, then
+    /// the cheapest searches (the hand likeliest to have a sure line; the count check, not
+    /// the example, answers for the dearer hands of the group), each class's cards its first
+    /// prints, the harmless cards from the first classes.
     fn example(&self, group: &Group) -> Outcome {
-        let sure_outs = |v: &Vec<u32>| -> u32 {
-            self.parts
+        let order = |v: &Vec<u32>| -> (u32, u32) {
+            let sure_outs = self
+                .parts
                 .iter()
                 .map(|p| Self::of(v, &p.classes))
                 .chain(self.sures.iter().map(|x| Self::of(v, &x.classes)))
-                .sum()
+                .sum();
+            let cost = self
+                .tracked
+                .iter()
+                .zip(v.iter())
+                .map(|(class, &k)| class.cost * k)
+                .sum();
+            (sure_outs, cost)
         };
         let v = group
             .vectors
             .iter()
-            .min_by_key(|v| sure_outs(v))
+            .min_by_key(|v| order(v))
             .expect("a group has a vector");
         let mut prints = Vec::new();
         for (class, &k) in self.tracked.iter().zip(v.iter()) {
