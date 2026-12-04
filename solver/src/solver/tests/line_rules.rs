@@ -851,3 +851,20 @@ fn a_draws_groups_are_named_by_their_outs() {
     assert!(close(named[1].1, search), "{named:?} vs {search}");
     assert!(close(no_way.unwrap().chance, c(46, 8) / c(50, 8)));
 }
+
+#[test]
+fn the_web_fixtures_of_a_search_picking_between_supporters_are_current() {
+    // `solver-meowth-board.json` and `solver-meowth-answer.json`: the web's line tree tests.
+    // "Makuhita in hand" on "Meowth ex picks Lillie's or Draw 4": Meowth ex's search takes
+    // either Supporter, two options of the search being answered.
+    let s = (super::small_boards::board("Meowth ex picks Lillie's or Draw 4").build)();
+    let answer = answer(&s, &in_hand(MAKUHITA, 1));
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        panic!("already true");
+    };
+    let options = first_options(&tree.root);
+    assert_eq!(options.len(), 2, "{options:?}");
+    assert!(options.iter().all(|o| o.play == OptionPlay::Take), "{options:?}");
+    fixture("solver-meowth-board.json", s.record().to_json());
+    fixture("solver-meowth-answer.json", serde_json::to_string(&answer).unwrap());
+}

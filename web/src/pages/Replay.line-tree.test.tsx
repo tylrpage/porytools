@@ -13,6 +13,8 @@ import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import board from '../../../solver/tests/fixtures/solver-options-board.json?raw'
 import optionsAnswer from '../../../solver/tests/fixtures/solver-options-answer.json?raw'
+import meowthBoard from '../../../solver/tests/fixtures/solver-meowth-board.json?raw'
+import meowthAnswer from '../../../solver/tests/fixtures/solver-meowth-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 
 beforeAll(async () => {
@@ -215,5 +217,31 @@ describe('the line tree', () => {
     const sheet = await withTree()
     expect(picker(sheet, 'Your play').closest('.line-picker')).toHaveClass('choice')
     expect(picker(sheet, 'If you draw').closest('.line-picker')).toHaveClass('outcome')
+  })
+})
+
+describe('a search picking between options', () => {
+  beforeEach(() => {
+    localStorage.setItem(
+      'porytools.replay.session',
+      JSON.stringify({ kind: 'study', study: { record: JSON.parse(meowthBoard), notes: [] } }),
+    )
+  })
+
+  it("comes after the row of the play whose search it answers (Meowth ex's Ability)", async () => {
+    await renderReplay()
+    const sheet = openAnalysis()
+    findOdds(sheet, 'Makuhita')
+    answer(JSON.parse(meowthAnswer) as GoalAnswer)
+    const options = picker(sheet, 'Your play')
+    expect(choices(options)).toEqual([
+      "Take Lillie's Determination · 95%",
+      // The test-only Draw 4 Supporter has no entry in cards.json: its print's label.
+      'Take TEST 5 · 62%',
+    ])
+    const meowth = within(tree(sheet))
+      .getAllByRole('button', { name: /Meowth ex.*Show it$/ })
+      .at(-1)!
+    expect(meowth.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

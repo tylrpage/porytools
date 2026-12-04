@@ -214,8 +214,9 @@ Studies and notes".
   their outs, each with its chance and odds after; the groups with no way are one entry, "No
   way to the goal", which ends the line. Pickers are native selects, full width, so they fit
   a phone. Picking another rewrites the rows below.
-- **A random step comes after the play that causes it** (owner, 2026-12-04): the row of the
-  card played (Lillie's Determination) is above the picker over what it drew, never below.
+- **A picker comes after the play it belongs to** (owner, 2026-12-04): the row of the card
+  played is above the picker over what it drew (Lillie's Determination), and above the
+  options that answer its choice (what Meowth ex's Last-Ditch Catch takes), never below.
 - **Your plays and what chance gave look different** (owner, 2026-12-04): a picker of options
   is a choice of how to play ("Your play": solid, accent border); a picker of draw groups is
   for looking at what could happen ("If you draw": dashed, muted). Each has its words over

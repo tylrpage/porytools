@@ -149,6 +149,15 @@ export default function LineTreeView({
         const at = optionsKey(key)
         const value = Math.min(picks.get(at) ?? 0, step.options.length - 1)
         const option: LineOption = step.options[value]
+        const after = `${at}${value}`
+        // Options that answer a choice of a play in progress (a search's pick) come after
+        // that play's row, which the answer finishes.
+        let rest: LineStep = option.line
+        if (rest.step === 'choice' && rest.nodes.length > 0) {
+          actions(rest.nodes, after)
+          waiting = null
+          rest = rest.next
+        }
         rows.push({
           kind: 'picker',
           key: at,
@@ -161,8 +170,8 @@ export default function LineTreeView({
           value,
         })
         labels.push(optionWords(db, option))
-        key = `${at}${value}`
-        step = option.line
+        key = after
+        step = rest
         break
       }
       case 'chance': {
