@@ -1114,7 +1114,11 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   · blocked by none (05 done). The missed line of 05 (owner, 2026-12-04): the option, thin
   right before the Supporter, groups that count playable cards by their limits, the cache
   at a draw
-- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11
+- ☐ [12 A thin may take a needed card the hand already holds enough of](docs/tickets/m6a/12-thin-past-needed-cards.md)
+  · blocked by none. The missed line of 09 (owner, 2026-12-04, option 1): rule 5's thin
+  counts a needed card as useful only while the hand is short of it ("Lunar Cycle after
+  Fighting Gong", "Hariyama": 66.1% → the reference's 75.4%)
+- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
