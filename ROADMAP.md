@@ -1012,8 +1012,20 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
 - ☐ Rerun the wide run at M6a's end and drop `STALE` (owner, 2026-12-03: more of the
   Lucario game's cards are coming first): `cargo test --release --test solver_speed_ups --
   --ignored --nocapture`, about 30 minutes, in the background with a log
-- ☐ [05 A drawing Ability after the draw (Lunar Cycle)](docs/tickets/m6a/05-drawing-ability-after-the-draw.md)
-  · blocked by none (04 done)
+- ☑ [05 A drawing Ability after the draw (Lunar Cycle)](docs/tickets/m6a/05-drawing-ability-after-the-draw.md)
+  · built (2026-12-04): rule 5 in `rules.rs` (`docs/solver.md`, "Built (M6a 05)"), by effect:
+  each usable plain-draw Ability in play, and a Basic in the hand with one (benched first), is
+  an option beside rule 2's next search, all valued by their draw groups, the best kept;
+  draws chain to any depth. The exactness argument is rewritten for any number of draws
+  after a group, with a check at every later draw (`SolveError::NotExact`). The test-only
+  Draw 2 Pokémon (`cards/test_only/`). Owner call (2026-12-04): a Live import's unnamed
+  prizes count as in the deck for the line rules too, so node 44 (4 of 6 prizes named)
+  answers: "before your first deck search" now reads `has_seen_deck`. Node 44, "Solrock and
+  Riolu in hand": the owner's line, 88.55%, 30,782 positions, 1.3 s native and WASM (about
+  24k positions a second: the site's 250,000 cap is about 10 s, unchanged). Its table
+  (`rules_table`): `cargo test --release --test solver_line_rules -- --ignored --nocapture`.
+  Missed line: a drawing Ability before the Supporter's shuffle (out of scope here): Draw 4
+  Supporter with a Basic Fighting Energy in hand, Lunar Cycle first 76.5% vs 73.2%
 - ☐ **[owner + me]** [06 Node 44's table reviewed](docs/tickets/m6a/06-node-44-table-review.md)
   · blocked by 05
 - ☐ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)

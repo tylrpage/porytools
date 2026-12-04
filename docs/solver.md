@@ -179,7 +179,14 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      the first draw left).
 4. **Play the draw**, split it into draw groups, and in each group apply the rules again.
 5. **A drawing Ability** (Lunar Cycle) when cards are still missing and what it needs is in
-   the hand (the Basic Fighting Energy to discard), then its draw groups.
+   the hand (the Basic Fighting Energy to discard), then its draw groups. By effect (owner,
+   2026-12-03): any activated Ability whose script is a plain draw, usable now (its
+   conditions met, its cost paid from spare cards, which may take the card it needs), and a
+   Basic in the hand with one, benched first when it could then use it. Each is an option, and
+   so is rule 2's next search first (neither order dominates: a search kept for after the draw
+   stays free to take whichever card is still short, a search played first takes its card out
+   of the deck the draw draws from); all are valued by their draw groups, the best kept.
+   Chained draws go to any depth.
 6. **Costs by count**: a discard takes spare cards, never what the line still needs: a goal
    card the goal still counts (up to its number), a search still needed for another missing
    card (or for an out that searches, when that card has no search of its own), or what an
@@ -230,29 +237,74 @@ Supporter and Judge from the hand and when Meowth ex picks, and the kept small b
 shuffle-and-draw Supporter after a first search, all equal). Missed: "kit cards", whose best
 line plays the Supporter that draws until 6 (no rule for that shape yet).
 
-**Why a draw group's value is exact for the line.** The step's chance is the sum of its
-groups' chances (the multivariate hypergeometric over the classes' counts, `sure_outs.rs`).
-Each group's value is its example hand's, played by the rules. That holds for every hand of
-the group:
+Built (M6a 05, `rules.rs`): rule 5 by effect, with the prizes known or named-or-in-the-deck.
+At a decision after the draw (no shuffle-and-draw Supporter to play, no search for one), when
+the searches' line doesn't reach and a part is short: each usable plain-draw Ability in play
+and each Basic in the hand with one that could use it once benched is an option, beside rule
+2's next search; each is played and valued, the best kept (equal: the first, the search).
+Its cost's discard may take the card an out needs (`spare_with_needed`). Its draw splits into
+groups like any draw (`Rules::draw`), so draws chain to any depth. From the first deck search
+a Live import's unnamed prizes count as in the deck here too (`known_deck`, as the engine's
+draws and searches count them; "before your first deck search" now reads `has_seen_deck`).
+The table for the owner (`rules_table`, `solver/src/solver/table.rs`): the line, the options
+valued before its first draw with their odds, and the draw's groups (chance, value, an
+example hand, the group's line); printed by `print_node_44s_table` in
+`solver/tests/solver_line_rules.rs` (ignored by default). Node 44, "Solrock and Riolu in
+hand": 88.55%, 30,782 positions, 1.3 s native and in WASM (about 24k positions a second, so
+the site's 250,000 cap is about 10 s). Tests: `solver/src/solver/tests/drawing_abilities.rs`
+(closed forms by hand; Draw 4 Supporter then Lunar Cycle, a Lunatone drawn and benched, and a
+chain of three draws, each equal to the reference search; the test-only Draw 2 Pokémon) and
+`solver_line_rules.rs` (node 44's line). Missed: a drawing Ability used before the
+Supporter's shuffle (out of scope for 05): with Draw 4 Supporter and a Basic Fighting Energy
+in hand, the reference uses Lunar Cycle first, 76.5% to the rules' 73.2%.
+
+**Why a draw group's value is exact for the line** (M6a 05: with any number of draws after
+the group). The step's chance is the sum of its groups' chances (the multivariate
+hypergeometric over the classes' counts, `sure_outs.rs`). Each group's value is its example
+hand's, played by the rules. That holds for every hand of the group:
 - *Covered group* (the count check's matching, `sure_outs.rs`, "Why a covered group is worth
   1"): every hand reaches the goal by playing its matched sure searches, taking the goal
   cards still short and discarding spare cards by count. Its value is at most 1, and 1 when
-  the example's line reaches.
-- *Group not covered*: its hands have the same count of every tracked class in the hand and
-  the deck and differ only by which harmless cards they drew. After the draw the turn's
-  Supporter is played, so the rules play only searches (rule 2), and they read a hand only
-  through tracked classes and counts: the goal's parts and the searches are tracked; spare
-  cards are taken by count, and a harmless card passes every discard filter that takes it
-  (it passes no filter that isn't "any card"); legality reads the Bench and the deck's
-  tracked cards, the same in every hand; the fixed preference reads the decklist and the
-  search's print, never the deck or the hand's order. So every hand gets the same line (but
-  for which spare cards it discards), and it reaches the goal in all of them or in none.
+  the example's line reaches. The rules take the searches' line whenever it reaches, so no
+  covered group draws again.
+- *Group not covered*: call a position's **view** what the rules can read of it: the count
+  of every tracked class in the hand and in the deck, the deck's count of harmless cards, the
+  board (in play, the discard pile's tracked cards, the Bench room) and what the turn has
+  used (the Supporter, the Energy, each Ability). The hands of a group have the same view
+  (they differ only by which harmless cards they drew). Claim: two positions of the turn with
+  the same view get the same line from the rules, up to which harmless cards it discards,
+  and the same value. By induction on the cards left in the deck (each draw takes at least
+  one, so the line ends):
+  - *Decisions read only the view.* Rule 2 as before: the goal's parts and the searches are
+    tracked; spare cards are taken by count, and a harmless card passes every discard filter
+    that takes it (it passes no filter that isn't "any card"); legality reads the Bench and
+    the deck's tracked cards; the fixed preference reads the decklist and the search's
+    print, never the deck or the hand's order. Rule 5: a drawing Ability's use reads the
+    board (in play, its conditions), the turn (once per turn, the name's limit), the deck's
+    size, and its cost's filter, which takes a tracked card (the needed Basic Fighting
+    Energy) or any card by count; a Basic benched to use one is an out, tracked. Where rule 5
+    compares options, it compares values, the same in both positions by the induction.
+  - *A later draw is the same chance step.* Its pool has the same count of every tracked
+    class and of harmless cards in both positions, so it splits into the same groups with
+    the same chances (the closed form reads only counts; the later draw keys its groups by
+    exact counts, "Draw groups"). Each group's example, played from either position, gives
+    positions with the same view, of the same value by the induction. For this the later
+    draw must count the cards the earlier one counted as harmless all together: all harmless
+    again, or all in one tracked class (once the turn's Supporter is spent, the inert classes
+    put a Basic Psychic Energy with the Basic Fighting Energy), so the hands' differences fall
+    in no count it reads. What makes a card tracked (the goal naming it, an out, a card an out
+    still needs, an effect that reads it in play, a discard filter) only goes away as the
+    turn goes on, so this holds; the rules check it at every later draw, and a draw that
+    splits them is an error (`SolveError::NotExact`), never a value.
+  So every hand of the group gets the same line (but for which spare cards it discards),
+  with the same chances at every later draw, and the same value.
 Options compared before the draw (played or kept, which Supporter) only choose a line, so
 they need no argument: each option's value is exact by its own groups.
 
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.
-The order between plays a rule proposes is fixed by the rules, not tried both ways.
+The order between plays a rule proposes is fixed by the rules, not tried both ways, except
+rule 5's: a drawing Ability or the next search first, both valued.
 
 The owner's line at node 44 of the Lucario sample ("Solrock and Riolu in hand", without Team
 Rocket's Petrel, which has no card file), the example throughout: bench Meowth ex and take

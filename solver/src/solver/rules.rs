@@ -23,13 +23,34 @@ use super::{
 };
 use crate::cards::{self, CardEffect};
 use crate::engine::Trigger;
-use crate::game::queries::supporter_played_this_turn;
+use crate::game::knowledge::after_deck_search;
+use crate::game::queries::{has_seen_deck, supporter_played_this_turn};
 
 /// The question's answer by the line rules, giving up past `max_positions`.
 pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> {
+    Ok(attempt_traced(q, max_positions)?.0)
+}
+
+/// An option the rules valued before the line's first draw (`table`): how deep among the
+/// options valued it sits, what it plays, its odds, and whether it was kept.
+#[derive(Clone, Debug)]
+pub(super) struct OptionNote {
+    pub level: u32,
+    pub label: String,
+    pub odds: f64,
+    pub kept: bool,
+}
+
+/// The question's answer by the line rules, as `attempt`, with the options valued before the
+/// first draw, and the session the line starts from.
+pub(super) fn attempt_traced<'a>(
+    q: &Question<'a>,
+    max_positions: u64,
+) -> Result<(Attempt, Vec<OptionNote>, Option<Session<'a>>), SolveError> {
+    let attempt = |a: Attempt| Ok((a, Vec::new(), None));
     // The setup is always before the first deck search.
     if q.horizon.your_turn().is_some() {
-        return Ok(Attempt::BeforeFirstSearch);
+        return attempt(Attempt::BeforeFirstSearch);
     }
     if q.horizon != Horizon::ThisTurn || !reads_only_the_hand(q.goal) {
         return Err(SolveError::NotCovered);
@@ -45,7 +66,7 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
         max_positions,
     )? {
         Opened::AlreadyTrue => {
-            return Ok(Attempt::Answer {
+            return attempt(Attempt::Answer {
                 answer: GoalAnswer::AlreadyTrue,
                 positions: 0,
             });
@@ -53,8 +74,9 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
         Opened::Search(search, s) => (search, s),
     };
     // Before the first deck search the prizes are unknown, and so is what the deck holds.
-    if s.state().players[search.player as usize].deck.contents.is_none() {
-        return Ok(Attempt::BeforeFirstSearch);
+    // From it, prizes the record doesn't name count as in the deck (`known_deck`).
+    if !has_seen_deck(s.state(), search.player, s.state().turn) {
+        return attempt(Attempt::BeforeFirstSearch);
     }
     let rules = Rules {
         search: &search,
@@ -62,10 +84,15 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
         positions: std::cell::Cell::new(0),
         target: std::cell::RefCell::new(None),
         before_shuffle: std::cell::Cell::new(false),
+        paying_for_a_draw: std::cell::Cell::new(false),
+        draws_deep: std::cell::Cell::new(0),
+        option_level: std::cell::Cell::new(0),
+        options: std::cell::RefCell::new(Vec::new()),
+        harmless: std::cell::RefCell::new(Vec::new()),
     };
     let root = match rules.best_line(&s) {
         Ok(root) => root,
-        Err(SolveError::TooBig) => return Ok(Attempt::TooBig),
+        Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
         Err(e) => return Err(e),
     };
     let outs = search.outs(&s);
@@ -74,7 +101,7 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
         node: q.node,
         root,
     };
-    Ok(Attempt::Answer {
+    let answer = Attempt::Answer {
         answer: GoalAnswer::Odds {
             odds: tree.root.odds(),
             tree: Box::new(tree),
@@ -82,14 +109,15 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
             not_considered: not_considered(q.cards, &s, search.player),
         },
         positions: rules.positions.get(),
-    })
+    };
+    Ok((answer, rules.options.into_inner(), Some(s)))
 }
 
 /// A part of a conjunction: at least `n` cards of `group` in hand.
 type Part<'g> = (&'g CardGroup, u32);
 
-struct Rules<'a> {
-    search: &'a Search<'a>,
+struct Rules<'r, 'c> {
+    search: &'r Search<'c>,
     max_positions: u64,
     positions: std::cell::Cell<u64>,
     /// The goal part rule 2 chose the last search for: its search takes that part's cards
@@ -97,6 +125,17 @@ struct Rules<'a> {
     target: std::cell::RefCell<Option<CardGroup>>,
     /// Whether the choices being answered are a search's played before a shuffle (rule 3).
     before_shuffle: std::cell::Cell<bool>,
+    /// Whether the choices being answered are a drawing Ability's cost (rule 5): it may
+    /// discard the card it needs.
+    paying_for_a_draw: std::cell::Cell<bool>,
+    /// How many draws the line being worked out has had.
+    draws_deep: std::cell::Cell<u32>,
+    /// How many options' lines are being valued inside one another.
+    option_level: std::cell::Cell<u32>,
+    /// The options valued before the first draw, for the table.
+    options: std::cell::RefCell<Vec<OptionNote>>,
+    /// The prints each draw the line is inside counted as harmless, outermost first.
+    harmless: std::cell::RefCell<Vec<Vec<Print>>>,
 }
 
 /// What a line may play at the player's decisions.
@@ -174,7 +213,7 @@ fn command_card(command: &Command) -> Option<Id> {
     }
 }
 
-impl Rules<'_> {
+impl Rules<'_, '_> {
     /// The best line the rules find: the goal's alternatives (its `or`s) tried in turn, the
     /// one with the best odds kept (the first of equals).
     fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
@@ -214,6 +253,7 @@ impl Rules<'_> {
                         Decision::Line(line) => break line,
                     };
                     playing = self.name_of(&s, &command);
+                    self.paying_for_a_draw.set(self.draws_by_ability(&s, &command));
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
@@ -267,10 +307,18 @@ impl Rules<'_> {
             return Ok(Decision::Line(searches));
         }
         if supporters.is_empty() {
-            return Ok(match self.search_for_a_draw(s, parts) {
-                Some(command) => Decision::Play(command),
-                None => rule_2(s),
-            });
+            if let Some(command) = self.search_for_a_draw(s, parts) {
+                return Ok(Decision::Play(command));
+            }
+            // Rule 5: each drawing Ability usable now is an option, and so is rule 2's search
+            // first (which is better depends on the deck: neither order dominates).
+            let abilities = self.drawing_abilities(s, parts);
+            if abilities.is_empty() {
+                return Ok(rule_2(s));
+            }
+            let first = self.next_play(s, parts).into_iter();
+            let options = first.chain(abilities).map(Step::Command);
+            return self.best_option(s, parts, kept, "", options);
         }
         if let Some(command) = self.harmless_play(s) {
             return Ok(Decision::Play(command));
@@ -287,7 +335,8 @@ impl Rules<'_> {
             &Step::Command(search.clone()),
             &self.name_of(s, &search),
         )?;
-        let rest = self.line(&after, parts, Mode::Any, kept)?;
+        let name = self.name_of(s, &search);
+        let rest = self.valuing(|| self.line(&after, parts, Mode::Any, kept))?;
         let played = LineStep::Command {
             odds: rest.odds(),
             command: search,
@@ -297,12 +346,11 @@ impl Rules<'_> {
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
         keeping.push(card);
-        let kept = self.line(s, parts, Mode::Any, &keeping)?;
-        Ok(Decision::Line(if played.odds() > kept.odds() {
-            played
-        } else {
-            kept
-        }))
+        let kept = self.valuing(|| self.line(s, parts, Mode::Any, &keeping))?;
+        let play_it = played.odds() > kept.odds();
+        self.note(format!("{name} played before the shuffle"), played.odds(), play_it);
+        self.note(format!("{name} kept for the shuffle"), kept.odds(), !play_it);
+        Ok(Decision::Line(if play_it { played } else { kept }))
     }
 
     /// The options at a decision, each played and its line valued: the best, the first of
@@ -323,11 +371,21 @@ impl Rules<'_> {
             });
         }
         let mut best: Option<LineStep> = None;
+        let mut notes = Vec::new();
         for option in options {
-            let line = self.after(s, parts, kept, playing, option)?;
+            let label = self.label(s, playing, &option);
+            let line = self.valuing(|| self.after(s, parts, kept, playing, option))?;
+            notes.push((label, line.odds()));
             if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
                 best = Some(line);
             }
+        }
+        let best_odds = best.as_ref().map(LineStep::odds);
+        let mut marked = false;
+        for (label, odds) in notes {
+            let kept = !marked && Some(odds) == best_odds;
+            marked |= kept;
+            self.note(label, odds, kept);
         }
         Ok(best.map_or(Decision::End, Decision::Line))
     }
@@ -343,7 +401,10 @@ impl Rules<'_> {
     ) -> Result<LineStep, SolveError> {
         let mut next = s.clone();
         let card = match &step {
-            Step::Command(command) => self.name_of(s, command),
+            Step::Command(command) => {
+                self.paying_for_a_draw.set(self.draws_by_ability(s, command));
+                self.name_of(s, command)
+            }
             Step::Choice(_) => playing.to_string(),
         };
         let nodes = play_step(&mut next, &step, &card)?;
@@ -378,6 +439,40 @@ impl Rules<'_> {
         let Some(draw) = self.search.sure_out_draw(s, chance) else {
             return Ok(LineStep::End { reached: false });
         };
+        // The earlier draws' groups are exact only if this draw counts the cards each of them
+        // counted as harmless all together: all harmless here, or all in one tracked class
+        // (`docs/solver.md`, "Why a draw group's value is exact for the line").
+        let split = self.harmless.borrow().iter().find_map(|earlier| {
+            let mut buckets = earlier
+                .iter()
+                .filter_map(|print| draw.bucket(print).ok().map(|b| (print, b)));
+            let (_, first) = buckets.next()?;
+            buckets.find(|(_, b)| *b != first).map(|(print, _)| print.clone())
+        });
+        if let Some(card) = split {
+            return Err(SolveError::NotExact {
+                card: self
+                    .search
+                    .cards
+                    .of_print(&card)
+                    .map_or_else(|| card.clone(), |c| c.name.clone()),
+                draw: playing.to_string(),
+            });
+        }
+        self.harmless.borrow_mut().push(draw.harmless_prints());
+        let line = self.groups_of(s, &draw, parts, playing);
+        self.harmless.borrow_mut().pop();
+        line
+    }
+
+    /// Rule 4's draw split into its groups (`draw`).
+    fn groups_of(
+        &self,
+        s: &Session,
+        draw: &super::sure_outs::Draw,
+        parts: &[Part],
+        playing: &str,
+    ) -> Result<LineStep, SolveError> {
         let mut outcomes = Vec::new();
         let mut no_way = Others {
             count: 0,
@@ -395,7 +490,10 @@ impl Rules<'_> {
                 reason: format!("{reason:?}"),
             })?;
             let nodes = next.record().nodes[written..].to_vec();
-            let line = self.line(&next, parts, Mode::Any, &[])?;
+            self.draws_deep.set(self.draws_deep.get() + 1);
+            let line = self.line(&next, parts, Mode::Any, &[]);
+            self.draws_deep.set(self.draws_deep.get() - 1);
+            let line = line?;
             let value = line.odds();
             odds += group.chance * value;
             if value == 0.0 {
@@ -420,6 +518,54 @@ impl Rules<'_> {
             others: None,
             no_way: (no_way.count > 0).then_some(no_way),
         })
+    }
+
+    /// Values an option's line, one level deeper among the options (for the table).
+    fn valuing<T>(&self, f: impl FnOnce() -> Result<T, SolveError>) -> Result<T, SolveError> {
+        self.option_level.set(self.option_level.get() + 1);
+        let out = f();
+        self.option_level.set(self.option_level.get() - 1);
+        out
+    }
+
+    /// Notes an option valued before the first draw, for the table.
+    fn note(&self, label: String, odds: f64, kept: bool) {
+        if self.draws_deep.get() == 0 {
+            self.options.borrow_mut().push(OptionNote {
+                level: self.option_level.get(),
+                label,
+                odds,
+                kept,
+            });
+        }
+    }
+
+    /// An option in words: the card it plays, or the cards a choice takes.
+    fn label(&self, s: &Session, playing: &str, step: &Step) -> String {
+        match step {
+            Step::Command(command) => {
+                let name = self.name_of(s, command);
+                match command {
+                    Command::PlayBasic { .. } => format!("bench {name}"),
+                    Command::UseAbility { .. } => format!("use {name}'s Ability"),
+                    _ => format!("play {name}"),
+                }
+            }
+            Step::Choice(picks) => {
+                let names: Vec<String> = picks
+                    .iter()
+                    .map(|pick| match pick {
+                        Pick::Print(print) => self
+                            .search
+                            .cards
+                            .of_print(print)
+                            .map_or_else(|| print.clone(), |c| c.name.clone()),
+                        other => format!("{other:?}"),
+                    })
+                    .collect();
+                format!("{playing}: take {}", names.join(", "))
+            }
+        }
     }
 
     fn count(&self) -> Result<(), SolveError> {
@@ -547,6 +693,115 @@ impl Rules<'_> {
             .map(|h| h.command)
     }
 
+    /// Rule 5: the uses of an Ability in play whose effect is a plain draw (the player draws n,
+    /// nothing else), legal now, whose costs (discards from the hand) are paid from spare
+    /// cards; and the Basic Pokémon in the hand with such an Ability that could use it once
+    /// benched. One per print. Read by effect, never by card name.
+    fn drawing_abilities(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
+        if self.missing(s, parts).is_empty() {
+            return Vec::new();
+        }
+        let mut found = self.drawing_abilities_in_play(s, parts);
+        let state = s.state();
+        let legal = s.legal_commands();
+        let mut benched: Vec<&str> = Vec::new();
+        for &card in &state.players[self.search.player as usize].hand {
+            let command = Command::PlayBasic { card };
+            let Some(print) = state.print_of(card) else { continue };
+            if benched.contains(&print)
+                || self.plain_draw_ability(print).is_none()
+                || !legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
+            {
+                continue;
+            }
+            let mut after = s.clone();
+            if after.submit(command.clone()).is_err() || !matches!(after.pause(), Pause::Commands(_)) {
+                continue;
+            }
+            let usable = self
+                .drawing_abilities_in_play(&after, parts)
+                .contains(&Command::UseAbility { pokemon: card });
+            if usable {
+                benched.push(print);
+                found.push(command);
+            }
+        }
+        found
+    }
+
+    /// Rule 5's uses of an Ability in play (`drawing_abilities`).
+    fn drawing_abilities_in_play(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
+        let state = s.state();
+        let me = &state.players[self.search.player as usize];
+        let legal = s.legal_commands();
+        let spare: Vec<&Card> = self
+            .spare_with_needed(s, parts, None)
+            .into_iter()
+            .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
+            .collect();
+        let mut found: Vec<(Command, &str)> = Vec::new();
+        for pk in me.active.iter().chain(&me.bench) {
+            let command = Command::UseAbility { pokemon: pk.stack[0] };
+            let Some(print) = pk.stack.last().and_then(|&id| state.print_of(id)) else {
+                continue;
+            };
+            let Some(script) = self.plain_draw_ability(print) else {
+                continue;
+            };
+            let paid = script.costs.iter().all(|cost| match cost {
+                Effect::Discard {
+                    from: Zone::Hand,
+                    count,
+                    filter,
+                } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
+                _ => false,
+            });
+            if paid
+                && legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
+                && !found.iter().any(|(_, p)| *p == print)
+            {
+                found.push((command, print));
+            }
+        }
+        found.into_iter().map(|(command, _)| command).collect()
+    }
+
+    /// The script of the print's activated Ability, if its effect is a plain draw (rule 5).
+    fn plain_draw_ability(&self, print: &str) -> Option<&'static Script> {
+        let card = self.search.cards.of_print(print)?;
+        let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
+            return None;
+        };
+        let ability = pokemon.ability.as_ref().filter(|a| a.trigger.is_none())?;
+        let script = &ability.script;
+        let plain = !script.steps.is_empty()
+            && script.steps.iter().all(|e| {
+                matches!(
+                    e,
+                    Effect::Draw {
+                        each_player: false,
+                        ..
+                    }
+                )
+            });
+        (plain && all_classified(script)).then_some(script)
+    }
+
+    /// Whether the command uses a drawing Ability (rule 5).
+    fn draws_by_ability(&self, s: &Session, command: &Command) -> bool {
+        let Command::UseAbility { pokemon } = command else {
+            return false;
+        };
+        let state = s.state();
+        let me = &state.players[self.search.player as usize];
+        me.active
+            .iter()
+            .chain(&me.bench)
+            .find(|pk| pk.stack[0] == *pokemon)
+            .and_then(|pk| state.print_of(*pk.stack.last()?))
+            .is_some_and(|print| self.plain_draw_ability(print).is_some())
+    }
+
     /// Rule 3: the first search Item in the hand, by the fixed preference, the line hasn't
     /// kept for the shuffle, whose cost can be paid from cards the shuffle can spare
     /// (`spare_before_shuffle`).
@@ -666,12 +921,10 @@ impl Rules<'_> {
             .collect()
     }
 
-    /// The prints in the deck, with their cards.
+    /// The prints in the deck, with their cards (`known_deck`).
     fn deck_prints(&self, s: &Session) -> Vec<(Print, &Card)> {
-        let deck = &s.state().players[self.search.player as usize].deck;
-        deck.contents
+        known_deck(s, self.search.player)
             .iter()
-            .flatten()
             .filter(|(_, n)| *n > 0)
             .filter_map(|(print, _)| Some((print.clone(), self.search.cards.of_print(print)?)))
             .collect()
@@ -766,6 +1019,21 @@ impl Rules<'_> {
     /// changes nothing it does, so its odds stand.
     fn spare(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
         let state = s.state();
+        let (outs, _) = self.outs_and_kinds(s);
+        self.spare_with_needed(s, parts, target)
+            .into_iter()
+            .filter(|&id| {
+                state
+                    .print_of(id)
+                    .is_none_or(|print| !outs.needed.iter().any(|p| p == print))
+            })
+            .collect()
+    }
+
+    /// `spare`, with the cards an out needs counted spare too: what a drawing Ability's cost
+    /// may take (the Basic Fighting Energy Lunar Cycle discards).
+    fn spare_with_needed(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
+        let state = s.state();
         let hand = &state.players[self.search.player as usize].hand;
         let mut kept: Vec<Id> = Vec::new();
         for (group, n) in parts {
@@ -805,16 +1073,7 @@ impl Rules<'_> {
                 kept.push(*id);
             }
         }
-        let (outs, _) = self.outs_and_kinds(s);
-        hand.iter()
-            .copied()
-            .filter(|id| !kept.contains(id))
-            .filter(|&id| {
-                state
-                    .print_of(id)
-                    .is_none_or(|print| !outs.needed.iter().any(|p| p == print))
-            })
-            .collect()
+        hand.iter().copied().filter(|id| !kept.contains(id)).collect()
     }
 
     /// The cards in the hand with a search into the hand the rules could use (a Trainer's, or
@@ -871,7 +1130,11 @@ impl Rules<'_> {
         }
         if choice.kind == ChoiceKind::Discard {
             let target = self.target.borrow();
-            let spare = self.spare(s, parts, target.as_ref());
+            let spare = if self.paying_for_a_draw.get() {
+                self.spare_with_needed(s, parts, None)
+            } else {
+                self.spare(s, parts, target.as_ref())
+            };
             return choice
                 .options
                 .iter()
@@ -949,7 +1212,7 @@ impl Rules<'_> {
     }
 }
 
-impl Rules<'_> {
+impl Rules<'_, '_> {
     /// A choice of a search played before the shuffle (rule 3): its discard takes cards the
     /// shuffle can spare; its search takes a card it can then play harmlessly (thinned), else
     /// as few as it may, since what it finds goes back into the deck.
@@ -1036,6 +1299,23 @@ fn search_into_hand(script: &'static Script) -> Option<&'static Effect> {
             }
         )
     })
+}
+
+/// The deck's pool as the player knew it, from their first deck search: its contents, or,
+/// when the record doesn't name some prizes (a Live import), every unseen card, those prizes
+/// counted as in the deck (`docs/engine.md`, "Draws from an unknown deck"), as the engine's
+/// draws and searches count them.
+fn known_deck(s: &Session, player: crate::game::Player) -> crate::game::record::Contents {
+    let state = s.state();
+    if let Some(contents) = &state.players[player as usize].deck.contents {
+        return contents.clone();
+    }
+    s.record().start.players[player as usize]
+        .deck
+        .contents
+        .as_ref()
+        .map(|decklist| after_deck_search(decklist, state, state, player).known_in_deck)
+        .unwrap_or_default()
 }
 
 /// The goal as alternatives (its `or`s spread out), each a list of In hand parts.

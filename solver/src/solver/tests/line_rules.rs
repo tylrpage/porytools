@@ -14,7 +14,7 @@ const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic
 const LILLIES_DETERMINATION: &str = "MEG-119";
 const PSYCHIC: &str = "MEE-5";
 
-fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
+pub(super) fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
     Question {
         cards: cards(),
         record,
@@ -28,7 +28,7 @@ fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
 }
 
 /// The line rules' answer for an In hand goal at the end of the session's record.
-fn answer(s: &Session, goal: &Goal) -> GoalAnswer {
+pub(super) fn answer(s: &Session, goal: &Goal) -> GoalAnswer {
     let record = s.record().clone();
     match rules_attempt(&question(&record, goal), u64::MAX).unwrap() {
         Attempt::Answer { answer, .. } => answer,
@@ -432,7 +432,7 @@ fn lillies_the_only_way() -> Session<'static> {
 }
 
 /// The chances of a chance step's outcomes, summed with its others and no-way outcomes.
-fn chances(step: &LineStep) -> f64 {
+pub(super) fn chances(step: &LineStep) -> f64 {
     let LineStep::Chance {
         outcomes,
         others,

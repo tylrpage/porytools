@@ -67,8 +67,9 @@ export interface AnalysisRunner {
 
 /** The position cap of one search (docs/solver.md, "Running it"): a goal answers in about
  *  10 s on the owner's desktop. Counted in positions searched, not seconds, so a goal gets
- *  the same answer on every machine (about 20,000 to 35,000 positions a second; ROADMAP.md,
- *  M6 20). To retune after the owner's browser timings. */
+ *  the same answer on every machine. The line rules run about 24,000 positions a second in
+ *  WASM on the owner's desktop (node 44 of the Lucario sample: 30,782 in 1.3 s; M6a 05), so
+ *  this is about 10 s. To retune after the owner's browser timings. */
 export const POSITION_CAP = 250_000
 
 interface Pending {

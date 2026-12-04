@@ -14,6 +14,7 @@ use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
 mod capped_groups;
 mod ceiling;
+mod drawing_abilities;
 mod goals;
 mod inert;
 mod keys;

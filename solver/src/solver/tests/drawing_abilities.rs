@@ -1,0 +1,272 @@
+//! Rule 5, a drawing Ability (ticket M6a 05, `docs/solver.md`, "The line rules"): any
+//! activated Ability whose script draws, usable now, then its draw groups; chained draws to any
+//! depth. Expected odds are from the card text, worked by hand (closed forms over the deck as
+//! the player knows it), and the reference search.
+
+use super::inert::{LUNATONE, SOLROCK, contents, play_first};
+use super::line_rules::answer;
+use super::*;
+use crate::engine::Session;
+use super::line_rules::chances;
+use crate::solver::{GoalAnswer, LineStep};
+
+const PSYCHIC: &str = "MEE-5";
+
+/// Going second, after a Poké Pad that found nothing (the prizes a Riolu and 5 Psychic
+/// Energy): Lunatone Active, Solrock on the Bench, a Basic Fighting Energy and 3 Psychic
+/// Energy in hand, and no Supporter anywhere. The deck: 2 Riolu, 3 Basic Fighting Energy, 41
+/// Psychic Energy (46 cards).
+fn lunar_cycle_and_no_supporter() -> Session<'static> {
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 50),
+    ]);
+    let hand = [LUNATONE, SOLROCK, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn with_no_supporter_lunar_cycle_is_used_and_its_draw_valued() {
+    // "Riolu in hand": no search, no Supporter. Lunar Cycle discards the Basic Fighting Energy
+    // and draws 3 of 46 with 2 Riolu: 1 − C(44,3)/C(46,3) = 1 − (43·42)/(46·45).
+    let closed_form = 1.0 - (43.0 * 42.0) / (46.0 * 45.0);
+    let s = lunar_cycle_and_no_supporter();
+    assert_eq!(s.state().players[0].deck.size(), 46);
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+/// Going second, after a Poké Pad that found nothing (the prizes a Riolu and 5 Psychic
+/// Energy): Lunatone Active, Solrock on the Bench, the test-only Draw 4 Supporter and 4
+/// Psychic Energy in hand. A small deck: 2 Riolu, 4 Basic Fighting Energy and 5 Psychic Energy
+/// (11 cards). With no Basic Fighting Energy in hand, Lunar Cycle can't come before the
+/// Supporter's shuffle (that line is out of scope, a missed line: with the Energy in hand the
+/// reference uses Lunar Cycle first).
+fn draw_4_then_lunar_cycle() -> Session<'static> {
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 14),
+    ]);
+    let hand = [LUNATONE, SOLROCK, POKE_PAD, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn a_supporters_draw_then_lunar_cycle_matches_the_reference_search() {
+    let s = draw_4_then_lunar_cycle();
+    assert_eq!(s.state().players[0].deck.size(), 11);
+    for goal in [in_hand(RIOLU, 1), in_hand(RIOLU, 2)] {
+        let record = s.record().clone();
+        let started = std::time::Instant::now();
+        let reference =
+            number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+        eprintln!("reference: {reference} in {:?}", started.elapsed());
+        let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+            panic!("already true");
+        };
+        assert!(close(odds, reference), "{goal:?}: {odds} vs the reference's {reference}");
+    }
+}
+
+#[test]
+fn a_test_only_pokemon_whose_ability_draws_2_is_used_with_no_change_to_the_rules() {
+    // "Riolu in hand", as `lunar_cycle_and_no_supporter` with the test-only Draw 2 Pokémon
+    // Active for Lunatone (its Ability: "Once during your turn, you may draw 2 cards"): 46
+    // cards with 2 Riolu, 1 − C(44,2)/C(46,2) = 1 − (44·43)/(46·45).
+    let closed_form = 1.0 - (44.0 * 43.0) / (46.0 * 45.0);
+    let deck = contents(&[
+        (DRAW_2_POKEMON, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 50),
+    ]);
+    let hand = [DRAW_2_POKEMON, SOLROCK, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+#[test]
+fn a_lunatone_in_hand_is_benched_then_its_lunar_cycle_used() {
+    // "Riolu in hand", as `lunar_cycle_and_no_supporter` with Solrock Active and Lunatone
+    // still in hand: benched, its Lunar Cycle draws 3 of the same 46 cards.
+    let closed_form = 1.0 - (43.0 * 42.0) / (46.0 * 45.0);
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 50),
+    ]);
+    let hand = [SOLROCK, LUNATONE, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+#[test]
+fn a_lunatone_drawn_by_the_supporter_is_benched_and_its_lunar_cycle_used() {
+    // Solrock Active, the test-only Draw 4 Supporter and 4 Psychic Energy in hand; a small deck
+    // of Lunatone, 2 Riolu, 4 Basic Fighting Energy and 4 Psychic Energy. When Draw 4 draws
+    // Lunatone and an Energy but no Riolu, the line benches Lunatone and uses Lunar Cycle.
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 14),
+    ]);
+    let hand = [SOLROCK, POKE_PAD, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 11);
+    for goal in [in_hand(RIOLU, 1), in_hand(RIOLU, 2)] {
+        let record = s.record().clone();
+        let reference =
+            number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+        let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+            panic!("already true");
+        };
+        assert!(close(odds, reference), "{goal:?}: {odds} vs the reference's {reference}");
+    }
+}
+
+/// The number of chance steps in the line tree, each checked to have its groups' chances sum
+/// to 1.
+fn chance_steps_summing_to_1(step: &LineStep) -> usize {
+    match step {
+        LineStep::Command { next, .. } | LineStep::Choice { next, .. } => chance_steps_summing_to_1(next),
+        LineStep::Chance { outcomes, .. } => {
+            assert!(close(chances(step), 1.0), "the groups' chances sum to {}", chances(step));
+            1 + outcomes
+                .iter()
+                .filter_map(|o| o.next.as_deref())
+                .map(chance_steps_summing_to_1)
+                .sum::<usize>()
+        }
+        LineStep::End { .. } => 0,
+    }
+}
+
+/// The most chance steps on one path of the line tree.
+fn deepest_chain(step: &LineStep) -> usize {
+    match step {
+        LineStep::Command { next, .. } | LineStep::Choice { next, .. } => deepest_chain(next),
+        LineStep::Chance { outcomes, .. } => {
+            1 + outcomes
+                .iter()
+                .filter_map(|o| o.next.as_deref())
+                .map(deepest_chain)
+                .max()
+                .unwrap_or(0)
+        }
+        LineStep::End { .. } => 0,
+    }
+}
+
+#[test]
+fn a_chain_of_three_draws_matches_the_reference_search() {
+    // Lunatone Active, Solrock and the test-only Draw 2 Pokémon on the Bench, the Draw 4
+    // Supporter and 3 Psychic Energy in hand; a small deck of 2 Riolu, 3 Basic Fighting Energy
+    // and 6 Psychic Energy. The Supporter draws 4, then Lunar Cycle (an Energy drawn) and Draw
+    // 2, in the order the numbers pick.
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (DRAW_2_POKEMON, 1),
+        (POKE_PAD, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 3),
+        (FIGHTING, 3),
+        (PSYCHIC, 14),
+    ]);
+    let hand = [LUNATONE, SOLROCK, DRAW_2_POKEMON, POKE_PAD, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 2, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 11);
+    for goal in [in_hand(RIOLU, 1), in_hand(RIOLU, 2)] {
+        let record = s.record().clone();
+        let reference =
+            number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+        let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+            panic!("already true");
+        };
+        assert!(close(odds, reference), "{goal:?}: {odds} vs the reference's {reference}");
+        assert!(chance_steps_summing_to_1(&tree.root) > 0);
+        assert_eq!(deepest_chain(&tree.root), 3, "{goal:?}");
+    }
+}
+
+#[test]
+fn two_drawing_abilities_usable_at_once_are_both_used() {
+    // "2 Riolu in hand", as `lunar_cycle_and_no_supporter` with the test-only Draw 2 Pokémon on
+    // the Bench too: Lunar Cycle and Draw 2 both usable, in either order 5 cards of the 46,
+    // with 2 Riolu: C(44,3)/C(46,5).
+    let closed_form = (44.0 * 43.0 * 42.0 / 6.0) / (46.0 * 45.0 * 44.0 * 43.0 * 42.0 / 120.0);
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (DRAW_2_POKEMON, 1),
+        (POKE_PAD, 1),
+        (RIOLU, 3),
+        (FIGHTING, 4),
+        (PSYCHIC, 49),
+    ]);
+    let hand = [LUNATONE, SOLROCK, DRAW_2_POKEMON, POKE_PAD, FIGHTING, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 2, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 46);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &in_hand(RIOLU, 2)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    assert_eq!(deepest_chain(&tree.root), 2);
+}
+
+#[test]
+fn after_the_first_search_unnamed_prizes_count_as_in_the_deck() {
+    // `lunar_cycle_and_no_supporter` as a Live import holds it: the Poké Pad's look at the deck
+    // kept no contents and no prize named. The player knew their prizes, so the line rules
+    // answer, counting the 6 unnamed prizes as in the deck (owner, 2026-11-30): Lunar Cycle
+    // draws 3 of 52 with 3 Riolu, 1 − C(49,3)/C(52,3).
+    let closed_form = 1.0 - (49.0 * 48.0 * 47.0) / (52.0 * 51.0 * 50.0);
+    let s = crate::cards::testing::as_a_log_saw_it(&lunar_cycle_and_no_supporter(), 0);
+    assert_eq!(s.state().players[0].deck.contents, None);
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}

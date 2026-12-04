@@ -33,6 +33,9 @@ pub const DAMAGE_ITEM: &str = "TEST-6";
 pub const UNCLASSIFIED_ITEM: &str = "TEST-7";
 /// An Item that searches up to 2 Pokémon into the hand (no real card file does yet).
 pub const SEARCH_2_ITEM: &str = "TEST-8";
+/// A Basic Pokémon whose Ability is a plain draw: "Once during your turn, you may draw 2
+/// cards." (the line rules read a drawing Ability by its effect, not Lunar Cycle's name).
+pub const DRAW_2_POKEMON: &str = "TEST-9";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -63,7 +66,10 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Unclassified Item", "trainer": "Item", "id": "TEST-7",
      "rules": ["A test-only Item whose effect no speed-up rule has classified."]},
     {"kind": "trainer", "name": "Search 2 Item", "trainer": "Item", "id": "TEST-8",
-     "rules": ["Search your deck for up to 2 Pokémon, reveal them, and put them into your hand. Then, shuffle your deck."]}
+     "rules": ["Search your deck for up to 2 Pokémon, reveal them, and put them into your hand. Then, shuffle your deck."]},
+    {"kind": "pokemon", "name": "Draw 2 Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Draw 2", "text": "Once during your turn, you may draw 2 cards."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-9"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

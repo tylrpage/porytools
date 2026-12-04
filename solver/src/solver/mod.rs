@@ -35,6 +35,7 @@ mod outs;
 mod reach;
 pub(crate) mod rules;
 mod sure_outs;
+mod table;
 #[cfg(test)]
 mod tests;
 mod thin;
@@ -47,6 +48,7 @@ pub use line::{
 pub use outs::{Out, OutKind, Outs, outs};
 use reach::Reacher;
 pub use rules::attempt as rules_attempt;
+pub use table::rules_table;
 
 /// Cards counted together: every print of these names, and these prints.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
@@ -194,6 +196,10 @@ pub enum SolveError {
     },
     /// The line rules don't answer this goal or horizon yet (M6a: In hand, this turn).
     NotCovered,
+    /// A draw after a draw group counts apart cards the group counted together as harmless,
+    /// so the group's value wouldn't be exact (`docs/solver.md`, "Why a draw group's value is exact for the
+    /// line"): the card and the draw. A bug or a missing rule, never a value.
+    NotExact { card: String, draw: String },
 }
 
 impl std::fmt::Display for SolveError {
@@ -211,6 +217,10 @@ impl std::fmt::Display for SolveError {
             SolveError::GoingFixed => write!(f, "the record says who goes first"),
             SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
             SolveError::NotCovered => write!(f, "only In hand goals, this turn, are answered yet"),
+            SolveError::NotExact { card, draw } => write!(
+                f,
+                "{draw}'s draw counts {card} apart from cards an earlier draw counted with it as harmless"
+            ),
             SolveError::Refused { card, step, reason } => {
                 write!(
                     f,

@@ -1022,6 +1022,11 @@ impl<'c> Session<'c> {
             })
     }
 
+    /// The card data the session plays with.
+    pub fn card_data(&self) -> &'c Cards {
+        self.cards
+    }
+
     /// The card data of an instance the viewer knows.
     pub fn card(&self, id: Id) -> Option<&Card> {
         match self.state.print_of(id)? {

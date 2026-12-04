@@ -398,6 +398,31 @@ impl Search<'_> {
 }
 
 impl Draw {
+    /// The prints of the harmless classes, counted together.
+    pub(super) fn harmless_prints(&self) -> Vec<Print> {
+        self.harmless
+            .iter()
+            .flat_map(|c| c.prints.iter().map(|(p, _)| p.clone()))
+            .collect()
+    }
+
+    /// What a print of the pool is counted with: its tracked class, or the harmless cards
+    /// (`None`); `Err` when it isn't in the pool.
+    pub(super) fn bucket(&self, print: &str) -> Result<Option<usize>, ()> {
+        if let Some(i) = self
+            .tracked
+            .iter()
+            .position(|c| c.prints.iter().any(|(p, n)| p == print && *n > 0))
+        {
+            return Ok(Some(i));
+        }
+        let harmless = self
+            .harmless
+            .iter()
+            .any(|c| c.prints.iter().any(|(p, n)| p == print && *n > 0));
+        if harmless { Ok(None) } else { Err(()) }
+    }
+
     /// A vector's count of a part's cards, or of a kind of sure search's.
     fn of(v: &[u32], classes: &[usize]) -> u32 {
         classes.iter().map(|&c| v[c]).sum()
