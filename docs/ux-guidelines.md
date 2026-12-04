@@ -209,8 +209,9 @@ Studies and notes".
   (owner, 2026-12-03, M6a; nesting doesn't fit a phone). Rows run top to bottom, one action
   each in its log sentence, never an engine command. A decision with options is a picker
   showing the option and its odds; a chance step is a picker over its draw groups, named by
-  their outs, each with its chance and odds after ("No outs" ends the line). Picking another
-  rewrites the rows below. It opens on the best option and, at each chance step, the
+  their outs, each with its chance and odds after; the groups with no way are one entry, "No
+  way to the goal", which ends the line. Pickers are native selects, full width, so they fit
+  a phone. Picking another rewrites the rows below. It opens on the best option and, at each chance step, the
   likeliest group that can still reach the goal.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
   **Back to the main line**; only goals and notes are kept, and only on the main line.

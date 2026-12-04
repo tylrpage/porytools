@@ -1757,17 +1757,13 @@
   text-decoration: underline;
 }
 
-/* The line tree (docs/replay-viewer.md, "The line tree"): an indented outline. */
+/* The line tree (docs/replay-viewer.md, "The line tree"): one line, rows top to bottom, its
+   decisions and chance steps as pickers. */
 
-.line-tree,
-.line-tree ul {
+.line-tree {
   margin: 0.3rem 0 0;
   padding: 0;
   list-style: none;
-}
-
-.line-tree ul {
-  padding-left: 1rem;
 }
 
 .line-row {
@@ -1807,33 +1803,22 @@
   width: 1.6rem;
 }
 
-.line-fold {
-  flex: none;
-  width: 1.5rem;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
+.line-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin: 0.25rem 0;
 }
 
-.line-chance-title {
-  display: block;
-  margin-top: 0.2rem;
+.line-picker select {
+  width: 100%;
+  max-width: 100%;
+  font: inherit;
   font-weight: 600;
 }
 
-.line-plain {
-  display: block;
-  padding: 0.15rem 0.3rem 0.15rem 1.7rem;
-}
-
-.line-outcome .link {
-  margin-left: 1.4rem;
-  padding: 0.15rem 0.3rem;
-  border: none;
-  background: none;
-  color: var(--accent-text);
-  text-decoration: underline;
+.line-example {
+  padding: 0 0.3rem;
 }
 
 .line-end {

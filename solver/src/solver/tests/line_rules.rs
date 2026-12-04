@@ -323,30 +323,40 @@ fn the_web_fixture_after_a_first_search_is_answered_by_the_line_rules() {
 }
 
 #[test]
-fn the_web_fixture_of_the_tiny_decks_reference_tree_is_current() {
-    // `solver-tiny-deck-reference-answer.json`: the reference search's answer for "Mega Lucario
-    // ex in hand" at the end of `solver-tiny-deck.json`, for the web's line tree tests (a tree
-    // with chance steps, today's shape until M6a 07).
-    let path = format!(
-        "{}/tests/fixtures/solver-tiny-deck.json",
-        env!("CARGO_MANIFEST_DIR")
-    );
-    let record = Record::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let goal = in_hand(MEGA_LUCARIO_EX, 1);
-    let (answer, _) = crate::solver::line_tree_with(
-        cards(),
-        &record,
-        record.main_line_end(),
-        &goal,
-        Horizon::ThisTurn,
-        SpeedUps::ALL,
-        Expand::SHOWN,
-    )
-    .unwrap();
-    fixture(
-        "solver-tiny-deck-reference-answer.json",
-        serde_json::to_string(&answer).unwrap(),
-    );
+fn the_web_fixtures_of_a_line_tree_with_options_and_groups_are_current() {
+    // `solver-options-board.json` and `solver-options-answer.json`: the web's line tree tests.
+    // "Makuhita in hand" with Lillie's Determination and Judge in the hand: two options, each
+    // with its own draw's groups (a Makuhita drawn, or a Poké Pad to find one).
+    const JUDGE: &str = "POR-76";
+    let deck = contents(&[
+        (RIOLU, 2),
+        (MAKUHITA, 3),
+        (FIGHTING, 10),
+        (LILLIES_DETERMINATION, 2),
+        (JUDGE, 2),
+        (POKE_PAD, 3),
+    ]);
+    let hand = [RIOLU, POKE_PAD, JUDGE, LILLIES_DETERMINATION, FIGHTING, FIGHTING, FIGHTING];
+    let prizes = [MAKUHITA, FIGHTING, FIGHTING, FIGHTING, POKE_PAD, RIOLU];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    let answer = answer(&s, &in_hand(MAKUHITA, 1));
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        panic!("already true");
+    };
+    let options = first_options(&tree.root);
+    assert_eq!(options.len(), 2, "{options:?}");
+    for option in options {
+        let LineStep::Command { next, .. } = &*option.line else {
+            panic!("{option:?}");
+        };
+        let LineStep::Chance { outcomes, .. } = &**next else {
+            panic!("{next:?}");
+        };
+        assert_eq!(outcomes.len(), 2, "{outcomes:?}");
+    }
+    fixture("solver-options-board.json", s.record().to_json());
+    fixture("solver-options-answer.json", serde_json::to_string(&answer).unwrap());
 }
 
 #[test]

@@ -25,16 +25,16 @@ import type { GoalGoing, GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './
 import type { GoalRun } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
-import LineTreeView, { type TreeOpen } from './LineTreeView.tsx'
+import LineTreeView, { type TreePicks } from './LineTreeView.tsx'
 import { feedbackJson } from './feedback.ts'
 import { lineSentences } from './lineTree.ts'
 
-/** What the goal cards' line trees need: their folding (kept by the page, so a phone's sheet
+/** What the goal cards' line trees need: their picks (kept by the page, so a phone's sheet
  *  reopens where it was), and the line on the board. */
 export interface TreeLines {
   solver: Solver
-  open(goal: number): TreeOpen
-  toggle(goal: number, key: string, open: boolean): void
+  picks(goal: number): TreePicks
+  pick(goal: number, key: string, value: number): void
   shown: LineShown | null
   onShow(line: LineShown): void
 }
@@ -491,8 +491,8 @@ function GoalCard({
               goal={goal.id}
               tree={status.answer.tree}
               solver={lines.solver}
-              open={lines.open(goal.id)}
-              onToggle={(key, open) => lines.toggle(goal.id, key, open)}
+              picks={lines.picks(goal.id)}
+              onPick={(key, value) => lines.pick(goal.id, key, value)}
               shownRow={lines.shown?.goal === goal.id ? lines.shown.row : null}
               onShow={lines.onShow}
             />

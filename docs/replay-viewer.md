@@ -306,7 +306,7 @@ Top to bottom:
    record leaves prizes unnamed after the first search (`docs/engine.md`, Draws from an
    unknown deck).
 6. An asterisk on the number after cheats (M9).
-7. The line tree.
+7. The line tree, one line with pickers ("The line tree" below).
 8. **Know a better line?** (an answer, "Already true here" and "Too big for now"; never "Not
    available yet"): opens a box ("The line you'd play, or what looks wrong") and **Copy**,
    which puts the versioned feedback JSON on the clipboard (`docs/solver.md`, "Missed
@@ -315,23 +315,32 @@ Top to bottom:
    Not considered card names; `cardSupport` is the card-support data version.
 
 ### The line tree
-- An indented outline. A **decision row** is one action, in its log sentence with its
-  thumbnail ("Played Ultra Ball, discarding Drakloak and Iono; put Dreepy into your
-  hand"): a card's play and its choices are one row, never a row per engine command.
-- A **chance row** ("Draw for turn") has one outcome per result, likeliest first: "Rare
-  Candy · 34% · then 72%". The top 4 show, the rest behind "6 more draws"; outcomes with no
-  way to the goal merge into one "No outs · 41% · 0%". A draw counted by its outs (M6 23)
-  names them: "Riolu · 38% · then 100%", "Ultra Ball, no Riolu or Poké Pad · 23% · then
-  99%", "Ultra Ball and Poké Pad, no Riolu · 6% · then 99%". One row per outcome as the
-  search counts it, each combination of outs its own row; rows are never merged for display,
-  even when their odds match (owner, 2026-12-02). Only "No outs" merges.
-- It opens along the **likeliest line** (each chance step's likeliest outcome unfolded),
-  the others folded. A line ends "Goal reached" or "Can't reach the goal".
-- **Clicking a row** puts the board there: the line opens as a branch of the record, shown
-  in the log as branches are ("↳ If you draw Rare Candy (34%)") and as a branch marker on
-  the timeline; the row shown is highlighted in the tree. **Back to the main line** (or
-  Esc) returns to the goal's node. Lines are temporary: never in the Study, gone on
-  reload or Start over, and they take no notes.
+One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the rule is in
+`docs/ux-guidelines.md`):
+- Rows run top to bottom. An **action row** is one action, in its log sentence with its
+  thumbnail ("Played Ultra Ball, discarding Drakloak and Iono; put Dreepy into your hand"): a
+  card's play and its choices are one row, never a row per engine command. Every action of
+  the line has its row, a choice with one answer included (Lunar Cycle's discard with one
+  Basic Fighting Energy in hand is in its row's sentence).
+- A **decision with options** is a picker ("Options"): each option in words with its odds,
+  the best first ("Play Ultra Ball · 89%", "Keep Ultra Ball for the shuffle · 87%", "Take
+  Judge · 52%", "Use Lunar Cycle · 70%").
+- A **chance step** is a picker titled "Draw" (or "Your prizes", "Coin flip"): each draw
+  group by its outs with its chance and its odds after ("Riolu, a search for Solrock · 15% →
+  100%", "No outs · 1% → 28%"), likeliest first, then "No way to the goal · 2%", which ends
+  the line. Under it, "For example: …", the hand the line deals for that group.
+- Picking another option or group rewrites every row below at once (the solver valued them
+  all up front); a picker that exists only under one option appears only then.
+- It opens on the **default line**: the best option at each decision, and at each chance step
+  the likeliest group that can still reach the goal. A line ends "Goal reached" or "Can't
+  reach the goal".
+- **Clicking an action row** puts the board there: the line as picked opens as a branch of
+  the record, dealing the example hand of each group picked, shown in the log as branches are
+  ("↳ Play Judge, then if you draw Riolu (34%)") and as a branch marker on the timeline; the
+  row shown is highlighted. **Back to the main line** (or Esc) returns to the goal's node.
+  Lines are temporary: never in the Study, gone on reload or Start over, and they take no
+  notes. The picks and the tab's scroll are kept by the page, so a phone's sheet reopens
+  where it was.
 
 ### Goals and notes
 - A goal card has **Edit** (reopens the builder with its goal and horizon; Find odds
@@ -365,18 +374,16 @@ Top to bottom:
   (what a run could draw), not only the cards a run touched. A run that fails says
   "Couldn't find the odds:" and why (the opponent has a choice, a card the engine can't run).
 
-- The line tree (M6 09, `replay/LineTreeView.tsx`): a decision row is the log sentence of
-  the action the solver's steps finish (a card whose action waits for a chance, as Ultra
-  Ball's at your first search, shows its row under the outcome, after the chance row). Chance
-  rows are titled "Draw", "Your prizes" or "Coin flip"; prize outcomes list the prized cards
-  by name. Outcomes past the top 4 are listed with their chance and odds but no line of
-  their own (the solver writes out the top 4's; expanding one on request is
-  `line_tree_from`, not wired yet). A line opens on its own record (the record as you knew
-  it, cut at the goal's node, with the line after it), never the Study's: the board, log and
-  timeline show it, with "Line: If your prizes are … (14%)" and **Back to the main line**
-  above the board, "↳" the same label in the log and a branch marker on the timeline. Its
-  label is every outcome on its way ("…, then …"); with none, "The best line". The trees'
-  folding and the tab's scroll are kept by the page, so a phone's sheet reopens there.
+- The line tree (M6 09, redone in M6a 07, `replay/LineTreeView.tsx`): an action row is the
+  log sentence of a record node of the line; a card whose action waits for a chance (Lillie's
+  Determination's draw) shows its row under the chance step's picker, since its sentence
+  depends on the group. Pickers are native selects (`aria-label` "Options", or the chance
+  step's title). A line opens on its own record (the record as you knew it, cut at the goal's
+  node, with the line after it), never the Study's, labelled by what was picked on its way
+  ("Play Judge, then if you draw a search for Makuhita (17%)"; with nothing to pick, "The best
+  line"). A class of many alike cards in a group's name reads "5 other cards"; the example
+  hand names them. A tree from the reference search (no groups) names each outcome by its
+  cards, and an outcome it lists without a line can't be picked.
 
 - Goals in the Study (M6 07): a goal is stored as the builder's rows (typed parts, so Edit
   reopens it exactly) with its horizon and note; results are never stored. A code with a goal

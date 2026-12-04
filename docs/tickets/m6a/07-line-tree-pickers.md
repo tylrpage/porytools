@@ -22,13 +22,14 @@ odds, owner 2026-12-03) are pickers.
 
 **Acceptance criteria:**
 
-- [ ] Node 26's tree shows its options and groups with odds, the best first.
-- [ ] The default line follows the best option and the likeliest group that can still reach
+- [x] Node 26's tree shows its options and groups with odds, the best first (node 44's: node 26
+      moved to 09, before the first deck search).
+- [x] The default line follows the best option and the likeliest group that can still reach
       the goal.
-- [ ] Picking another group or option rewrites the rows below at once (no rerun).
-- [ ] Opening a line on the board deals one hand per group, as a temporary branch.
-- [ ] No nesting; fits a phone.
-- [ ] Every step of a line is shown, even one with nothing to choose (Lunar Cycle's discard
+- [x] Picking another group or option rewrites the rows below at once (no rerun).
+- [x] Opening a line on the board deals one hand per group, as a temporary branch.
+- [x] No nesting; fits a phone.
+- [x] Every step of a line is shown, even one with nothing to choose (Lunar Cycle's discard
       with one Basic Fighting Energy in hand), and an option nested under another names its
       parent ("Judge: Ultra Ball played before the shuffle"). From 06's review: node 44's
       printed table shows neither.

@@ -1,8 +1,8 @@
 // The line tree on the Analysis tab (docs/replay-viewer.md, "The line tree"), with the runs
 // stubbed: a fake Worker takes each run and the test answers it with a fixed tree. The tree
-// is the reference search's for the tiny-deck test game at your turn 1
-// (`solver-tiny-deck.json`), "Mega Lucario ex in hand", kept by the solver's tests
-// (`solver-tiny-deck-reference-answer.json`): today's tree shape with chance steps.
+// is the line rules' for "Makuhita in hand" with Lillie's Determination and Judge in the hand
+// (`solver-options-board.json`, `solver-options-answer.json`, kept by the solver's tests): a
+// decision with two options, each with its own draw's groups.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,8 +11,8 @@ import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
-import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
-import referenceAnswer from '../../../solver/tests/fixtures/solver-tiny-deck-reference-answer.json?raw'
+import board from '../../../solver/tests/fixtures/solver-options-board.json?raw'
+import optionsAnswer from '../../../solver/tests/fixtures/solver-options-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 
 beforeAll(async () => {
@@ -27,7 +27,7 @@ beforeEach(() => {
   localStorage.clear()
   localStorage.setItem(
     'porytools.replay.session',
-    JSON.stringify({ kind: 'study', study: { record: JSON.parse(tinyDeck), notes: [] } }),
+    JSON.stringify({ kind: 'study', study: { record: JSON.parse(board), notes: [] } }),
   )
   vi.stubGlobal('Worker', FakeWorker)
   vi.stubGlobal(
@@ -71,116 +71,125 @@ function findOdds(sheet: HTMLElement, card: string, n = 1) {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
 }
 
-/** The reference search's tree for the run going ("Mega Lucario ex in hand" at the end of the
- *  tiny deck: a tree with chance steps, before the first deck search where the line rules
- *  don't answer yet), kept by the solver's tests. */
+/** The line rules' tree for the run going, kept by the solver's tests. */
 function solved(): GoalAnswer {
   expect(running()).toHaveLength(1)
-  return JSON.parse(referenceAnswer) as GoalAnswer
+  return JSON.parse(optionsAnswer) as GoalAnswer
 }
 
-/** Your turn 1 with a goal's tree shown: the sheet. */
+/** The board with "Makuhita in hand"'s tree shown: the sheet. */
 async function withTree() {
   await renderReplay()
   const sheet = openAnalysis()
-  findOdds(sheet, 'Mega Lucario ex')
+  findOdds(sheet, 'Makuhita')
   answer(solved())
   return sheet
 }
 
 const tree = (sheet: HTMLElement) => within(sheet).getByRole('list', { name: 'Line tree' })
 const slider = () => screen.getByRole('slider', { name: 'Action' })
-const folds = (sheet: HTMLElement) =>
-  within(tree(sheet)).getAllByRole('button', { name: /^(Fold|Unfold) / })
-const outcomeRows = (sheet: HTMLElement) =>
-  within(tree(sheet)).getAllByRole('button', { name: / · \d+% · then / })
-const ultraBall = (sheet: HTMLElement) =>
-  within(tree(sheet)).getAllByRole('button', { name: /Ultra Ball.*Show it$/ })
+const picker = (sheet: HTMLElement, name: string) =>
+  within(tree(sheet)).getByRole('combobox', { name }) as HTMLSelectElement
+const picked = (select: HTMLSelectElement) => select.selectedOptions[0].textContent
+const choices = (select: HTMLSelectElement) =>
+  within(select)
+    .getAllByRole('option')
+    .map((o) => o.textContent)
+const pick = (select: HTMLSelectElement, text: string) => {
+  const option = within(select).getByRole('option', { name: text }) as HTMLOptionElement
+  fireEvent.change(select, { target: { value: option.value } })
+}
+/** The line's rows that show the board, in order, by their sentence. */
+const rows = (sheet: HTMLElement) =>
+  within(tree(sheet))
+    .queryAllByRole('button', { name: /Show it$/ })
+    .map((b) => b.textContent)
 
 describe('the line tree', () => {
-  it('opens along the likeliest line: a chance step, its outcome, the play and the goal', async () => {
+  it('shows the default line: the best option, then the likeliest group that can reach', async () => {
     const sheet = await withTree()
-    const t = tree(sheet)
-    expect(within(t).getByText('Your prizes')).toBeVisible()
-    // Outcomes likeliest first, the likeliest unfolded, the others folded. The likeliest
-    // leaves Mega Lucario ex in the deck: 6 of the 8 unseen cards are prizes.
-    expect(folds(sheet).map((b) => b.getAttribute('aria-expanded'))).toEqual([
-      'true',
-      'false',
-      'false',
-      'false',
+    const options = picker(sheet, 'Options')
+    expect(choices(options)).toEqual(["Play Lillie's Determination · 98%", 'Play Judge · 75%'])
+    expect(picked(options)).toBe("Play Lillie's Determination · 98%")
+    const draw = picker(sheet, 'Draw')
+    // Every group, likeliest first, with its chance and its odds after; the rest has no way.
+    expect(choices(draw)).toEqual([
+      'Makuhita · 91% → 100%',
+      'A search for Makuhita · 7% → 100%',
+      'No way to the goal · 2%',
     ])
-    const outcomes = outcomeRows(sheet).map((b) => b.textContent!)
-    expect(outcomes[0]).toMatch(/ · 14% · then 100%$/)
-    const chances = outcomes.map((o) => Number(/ · (\d+)% · then/.exec(o)![1]))
-    expect([...chances].sort((a, b) => b - a)).toEqual(chances)
-    // Ultra Ball's play, with its discards and its search, is one row in its log sentence.
-    expect(within(t).getAllByRole('button', { name: /Show it$/ })).toEqual(ultraBall(sheet))
-    expect(ultraBall(sheet)).toHaveLength(1)
-    expect(t).toHaveTextContent('Goal reached')
+    expect(picked(draw)).toBe('Makuhita · 91% → 100%')
+    expect(tree(sheet)).toHaveTextContent(/For example: .*Makuhita/)
+    // One row per action in its log sentence: the Energy, then Lillie's with its draw.
+    const actions = rows(sheet)
+    expect(actions).toHaveLength(2)
+    expect(actions[0]).toMatch(/Energy/)
+    expect(actions[1]).toMatch(/Lillie's Determination/)
+    expect(tree(sheet)).toHaveTextContent('Goal reached')
+    // No nesting: the tree is one flat list.
+    expect(tree(sheet).querySelector('ul')).toBeNull()
   })
 
-  it('shows the top 4 outcomes, the rest behind "n more", and merges the ones with no way', async () => {
+  it('rewrites the rows below a picker at once, with no rerun', async () => {
     const sheet = await withTree()
-    expect(folds(sheet)).toHaveLength(4)
-    // 6 unseen cards, 2 of them Mega Lucario ex: both prized C(6,4)/C(8,6) = 15/28.
-    expect(tree(sheet)).toHaveTextContent('Anything else · 54% · 0%')
-    fireEvent.click(within(tree(sheet)).getByRole('button', { name: '2 more prize sets' }))
-    // The 2 more, listed with their chance and odds.
-    expect(tree(sheet).textContent!.match(/ · then /g)).toHaveLength(6)
-    expect(within(tree(sheet)).queryByRole('button', { name: /more prize sets/ })).toBeNull()
+    const runs = FakeWorker.all.reduce((n, w) => n + w.posted.length, 0)
+    pick(picker(sheet, 'Options'), 'Play Judge · 75%')
+    // Judge's draw, its own groups: Lillie's row and draw are gone.
+    expect(rows(sheet).at(-1)).toMatch(/Judge/)
+    expect(rows(sheet).some((r) => /Lillie's/.test(r!))).toBe(false)
+    expect(choices(picker(sheet, 'Draw'))[0]).toBe('Makuhita · 58% → 100%')
+    // A group whose line plays a search: its row appears only under that group.
+    pick(picker(sheet, 'Draw'), 'A search for Makuhita · 17% → 100%')
+    expect(rows(sheet).at(-1)).toMatch(/Poké Pad/)
+    pick(picker(sheet, 'Draw'), 'No way to the goal · 25%')
+    expect(rows(sheet).some((r) => /Poké Pad/.test(r!))).toBe(false)
+    expect(tree(sheet)).toHaveTextContent("Can't reach the goal")
+    expect(FakeWorker.all.reduce((n, w) => n + w.posted.length, 0)).toBe(runs)
   })
 
-  it('shows a row on the board as a line; Back to the main line and Esc return', async () => {
+  it('opens the line shown on the board as a branch, dealing the group picked', async () => {
     const sheet = await withTree()
     const study = localStorage.getItem('porytools.replay.session')
     const before = slider().getAttribute('aria-valuetext')
-    fireEvent.click(ultraBall(sheet)[0])
+    pick(picker(sheet, 'Draw'), 'A search for Makuhita · 7% → 100%')
+    const pad = within(tree(sheet)).getByRole('button', { name: /Poké Pad.*Show it$/ })
+    fireEvent.click(pad)
     // On a phone the sheet closes to show the board there.
     expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
-    expect(screen.getByText(/^Line:/)).toHaveTextContent(/If your prizes are .* \(14%\)/)
+    expect(screen.getByText(/^Line:/)).toHaveTextContent(
+      "Play Lillie's Determination, then if you draw a search for Makuhita (7%)",
+    )
     expect(slider().getAttribute('aria-valuetext')).not.toBe(before)
     expect(document.querySelector('.tl-mark.branch')).not.toBeNull()
-    // The log shows the line as a branch.
     fireEvent.click(screen.getByRole('button', { name: 'Log' }))
     const log = screen.getByRole('dialog', { name: 'Log' })
-    expect(log).toHaveTextContent(/↳ If your prizes are .* \(14%\)/)
+    expect(log).toHaveTextContent(/↳ .*if you draw a search for Makuhita \(7%\)/)
     fireEvent.click(within(log).getByRole('button', { name: 'Close' }))
-    // The row shown is highlighted.
-    let again = openAnalysis()
-    expect(ultraBall(again)[0]).toHaveAttribute('aria-current', 'true')
+    // The row shown is highlighted, the picks kept.
+    const again = openAnalysis()
+    expect(picked(picker(again, 'Draw'))).toBe('A search for Makuhita · 7% → 100%')
+    expect(within(tree(again)).getByRole('button', { name: /Poké Pad.*Show it$/ })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
     fireEvent.click(within(again).getByRole('button', { name: 'Close' }))
-
     fireEvent.click(screen.getByRole('button', { name: 'Back to the main line' }))
-    expect(screen.queryByText(/^Line:/)).toBeNull()
-    expect(slider().getAttribute('aria-valuetext')).toBe(before)
-
-    // A chance outcome's row shows its line too; Esc returns.
-    again = openAnalysis()
-    fireEvent.click(outcomeRows(again)[1])
-    expect(screen.getByText(/^Line:/)).toHaveTextContent(/\(7%\)/)
-    fireEvent.keyDown(window, { key: 'Escape' })
     expect(screen.queryByText(/^Line:/)).toBeNull()
     expect(slider().getAttribute('aria-valuetext')).toBe(before)
     // Lines are never in the Study.
     expect(localStorage.getItem('porytools.replay.session')).toBe(study)
   })
 
-  it('reopens the sheet at the same place in the tree, scroll included', async () => {
+  it('reopens the sheet at the same picks and scroll', async () => {
     const sheet = await withTree()
-    fireEvent.click(within(tree(sheet)).getAllByRole('button', { name: /^Unfold / })[0])
+    pick(picker(sheet, 'Options'), 'Play Judge · 75%')
     const box = sheet.querySelector<HTMLElement>('.analysis')!
     box.scrollTop = 120
     fireEvent.scroll(box)
-    fireEvent.click(ultraBall(sheet)[0])
+    fireEvent.click(within(tree(sheet)).getAllByRole('button', { name: /Show it$/ })[0])
     expect(screen.queryByRole('dialog', { name: 'Analysis' })).toBeNull()
     const again = openAnalysis()
-    expect(folds(again).map((b) => b.getAttribute('aria-expanded'))).toEqual([
-      'true',
-      'true',
-      'false',
-      'false',
-    ])
+    expect(picked(picker(again, 'Options'))).toBe('Play Judge · 75%')
     expect(again.querySelector<HTMLElement>('.analysis')!.scrollTop).toBe(120)
   })
 })

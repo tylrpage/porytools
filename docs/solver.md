@@ -235,8 +235,8 @@ and the best kept (equal: the one that draws more). A search played first discar
 only cards the shuffle can spare (no goal card, out, needed card or shuffle-and-draw
 Supporter) and takes a card it can then bench harmlessly, else as few as it may. With no
 such Supporter in hand and the turn's Supporter not played, a search that can find one
-(Meowth ex) is played, and each Supporter it can take is an option, valued alike. Until
-ticket 07 gives the tree its options, only the best option's line reaches it. The draw splits into the M6 34
+(Meowth ex) is played, and each Supporter it can take is an option, valued alike. Every
+option reaches the tree (M6a 07, below). The draw splits into the M6 34
 groups (`sure_outs.rs`: `Draw::groups`, `Draw::example`), and the rules run again on each
 group's example hand; a group whose line is worth 0 is summed into the step's no-way part.
 A draw the groups don't value ends the line unreached (0, never above). Judge has its card
@@ -267,6 +267,25 @@ chain of three draws, each equal to the reference search; the test-only Draw 2 P
 `solver_line_rules.rs` (node 44's line). Missed: a drawing Ability used before the
 Supporter's shuffle (out of scope for 05): with Draw 4 Supporter and a Basic Fighting Energy
 in hand, the reference uses Lunar Cycle first, 76.5% to the rules' 73.2%.
+
+Built (M6a 07, `line.rs`, `rules.rs`, `table.rs`): every option a rule valued reaches the
+line tree as `LineStep::Options`, each with what it plays (`OptionPlay`: play, bench, use an
+Ability, take with the search being answered, keep for the shuffle), its card, its odds and
+its line, the best first (equal: the one the rules chose before, kept before played): rule 3's
+played or kept, rule 5's orders, rule 7's Supporters from the hand or from a search's pick. A
+draw group's branch carries its name by its outs (`GroupCards`, `Draw::name`): for a covered
+group, each goal part's cards and each kind of sure search drawn, at least (the key's caps);
+otherwise each tracked class drawn, exactly; none is "No outs". Groups worth 0 stay summed
+into the step's no-way part ("No way to the goal" on the page, which ends the line), so a
+group named "No outs" can still reach (node 44: Lunar Cycle, 28.14%). The owner's table is read
+off the tree: the options at every level before the first draw, a nested one named after its
+parent ("Judge: play Ultra Ball"), a discard the engine answers itself (one Basic Fighting
+Energy in hand) printed as "the only choice", and each group's name. Node 44's tree: 552
+chance steps, about 3.5 MB of JSON. Tests: `line_rules.rs` (Ultra Ball played and kept with
+their closed forms, Lillie's Determination and Judge with Judge's odds from the reference
+search, a draw's groups named with their closed-form chances), `drawing_abilities.rs` (two
+Abilities' orders, both closed forms), `solver_line_rules.rs` (node 44's options as the owner
+reviewed them, every chance step's groups summing to 1 with different names).
 
 **Why a draw group's value is exact for the line** (M6a 05: with any number of draws after
 the group). The step's chance is the sum of its groups' chances (the multivariate
@@ -414,8 +433,10 @@ Lunar Cycle, draw 3
 - A **decision** where a rule offered options is a picker: the option shown and its odds;
   picking another rewrites every row below. A choice that exists only under one option
   appears only when that option is picked.
-- A **chance step** is a picker over its draw groups, named by their outs ("Riolu and a
-  search", "No outs"), each with its chance and its odds after; "No outs" ends the line.
+- A **chance step** is a picker over its draw groups, named by their outs ("Riolu, a search
+  for Solrock", "No outs"), each with its chance and its odds after, and one example hand
+  under the picker. The groups with no way to the goal are one entry, "No way to the goal",
+  which ends the line; a group with no outs drawn can still reach (a drawing Ability).
 - **The default line**: the best option at each decision, and at each chance step the
   likeliest group that can still reach the goal.
 - The solver values every option and group up front, so switching is instant. The line shown

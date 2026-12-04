@@ -4,19 +4,60 @@ import { describe, expect, it } from 'vitest'
 import cardsJson from '../../public/data/cards.json?raw'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
-import { chanceMore, chanceTitle, ifWords } from './lineTree.ts'
+import type { LineOption } from '../game/types/LineOption.ts'
+import { chanceTitle, groupWords, ifWords, optionWords } from './lineTree.ts'
 
 const db = new CardDb(JSON.parse(cardsJson) as CardData)
 
 describe("the opponent's choice in the line tree", () => {
   it('is titled as their choice, each answer as likely', () => {
     expect(chanceTitle('opponentsChoice')).toBe("Your opponent's choice (each as likely)")
-    expect(chanceMore('opponentsChoice', 2)).toBe('2 more choices')
   })
 
   it('names the card they choose', () => {
     expect(ifWords(db, 'opponentsChoice', { kind: 'cards', value: ['MEG-76'] }, 0.5)).toBe(
       'If your opponent chooses Riolu (50%)',
     )
+  })
+})
+
+describe("a draw group's words", () => {
+  const riolu = 'ASC-112'
+  const solrock = 'ASC-106'
+  it('names the cards drawn with their counts, and the searches by what they find', () => {
+    expect(groupWords(db, [{ count: 2, prints: [riolu] }])).toBe('2 Riolu')
+    expect(
+      groupWords(db, [
+        { count: 1, prints: [riolu] },
+        { count: 2, prints: [solrock, riolu], search: true },
+      ]),
+    ).toBe('Riolu, 2 searches for Solrock or Riolu')
+    expect(groupWords(db, [{ count: 1, prints: [solrock], search: true }])).toBe(
+      'A search for Solrock',
+    )
+  })
+
+  it('counts a class of many alike cards as other cards, and a group of none as no outs', () => {
+    const alike = ['ASC-181', '30C-127', 'SSP-177']
+    expect(groupWords(db, [{ count: 5, prints: alike }])).toBe('5 other cards')
+    expect(groupWords(db, [])).toBe('No outs')
+    expect(ifWords(db, 'draw', { kind: 'cards', value: [] }, 0.28, 'No outs')).toBe(
+      'If you draw no outs (28%)',
+    )
+  })
+})
+
+describe("an option's words", () => {
+  it('says what it plays, an Ability by its name, a search kept for the shuffle', () => {
+    const option = (play: LineOption['play'], print: string): LineOption => ({
+      play,
+      print,
+      odds: 0.5,
+      line: { step: 'end', reached: true },
+    })
+    expect(optionWords(db, option('keep', '30C-128'))).toBe('Keep Ultra Ball for the shuffle')
+    expect(optionWords(db, option('useAbility', 'ASC-105'))).toBe('Use Lunar Cycle')
+    expect(optionWords(db, option('bench', 'ASC-105'))).toBe('Bench Lunatone')
+    expect(optionWords(db, option('take', '30C-128'))).toBe('Take Ultra Ball')
   })
 })

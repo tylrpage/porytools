@@ -6,7 +6,10 @@ import { Describer } from '../game/replay.ts'
 import type { Solver } from '../game/solver.ts'
 import { cardLookup, partsText } from './steps.ts'
 import type { GameRecord } from '../game/solver.ts'
+import type { ChanceBranch } from '../game/types/ChanceBranch.ts'
 import type { ChanceStep } from '../game/types/ChanceStep.ts'
+import type { GroupCards } from '../game/types/GroupCards.ts'
+import type { LineOption } from '../game/types/LineOption.ts'
 import type { LineStep } from '../game/types/LineStep.ts'
 import type { LineTree } from '../game/types/LineTree.ts'
 import type { Node } from '../game/types/Node.ts'
@@ -23,7 +26,7 @@ export interface LineShown {
   count: number
   /** How many of the line's nodes after the analysed node are played at the row. */
   at: number
-  /** "If you draw Rare Candy (34%)". */
+  /** What was picked on its way: "Play Judge, then if you draw Riolu (34%)". */
   label: string
 }
 
@@ -39,30 +42,64 @@ export function outcomeWords(db: CardDb, outcome: Outcome): string {
   return [...counts].map(([name, n]) => (n === 1 ? name : `${n} ${name}`)).join(', ')
 }
 
+/** An option's picker words: "Play Ultra Ball", "Keep Ultra Ball for the shuffle", "Use Lunar
+ *  Cycle" (the Ability's name when the card has one). */
+export function optionWords(db: CardDb, option: LineOption): string {
+  const card = db.cardOfPrint(option.print)
+  const name = card?.name ?? db.printLabel(option.print)
+  switch (option.play) {
+    case 'play':
+      return `Play ${name}`
+    case 'bench':
+      return `Bench ${name}`
+    case 'useAbility':
+      return card && 'abilities' in card && card.abilities.length === 1
+        ? `Use ${card.abilities[0].name}`
+        : `Use ${name}'s Ability`
+    case 'take':
+      return `Take ${name}`
+    case 'keep':
+      return `Keep ${name} for the shuffle`
+  }
+}
+
+/** A draw group by its outs: "Riolu, a search for Solrock", "2 Riolu", "No outs". A class of
+ *  many alike cards (more than two names) reads "5 other cards"; the example hand names them. */
+export function groupWords(db: CardDb, group: GroupCards[]): string {
+  if (group.length === 0) return 'No outs'
+  const words = group.map((g) => {
+    const names = [...new Set(g.prints.map((p) => db.cardOfPrint(p)?.name ?? db.printLabel(p)))]
+    if (!g.search && names.length > 2) return `${g.count} other ${g.count === 1 ? 'card' : 'cards'}`
+    const of = names.join(' or ')
+    if (g.search) return g.count === 1 ? `a search for ${of}` : `${g.count} searches for ${of}`
+    return g.count === 1 ? of : `${g.count} ${of}`
+  })
+  const text = words.join(', ')
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** What a chance branch drew: its group by its outs, or (a tree without groups) its cards. */
+export function branchWords(db: CardDb, branch: ChanceBranch): string {
+  return branch.group ? groupWords(db, branch.group) : outcomeWords(db, branch.outcome)
+}
+
 /** The chance row's title. */
 export function chanceTitle(kind: ChanceStep): string {
   if (kind === 'opponentsChoice') return "Your opponent's choice (each as likely)"
   return kind === 'draw' ? 'Draw' : kind === 'prizes' ? 'Your prizes' : 'Coin flip'
 }
 
-/** "draws", "prize sets" or "flips": what "n more" counts. */
-export function chanceMore(kind: ChanceStep, n: number): string {
-  const word =
-    kind === 'draw'
-      ? 'draw'
-      : kind === 'prizes'
-        ? 'prize set'
-        : kind === 'opponentsChoice'
-          ? 'choice'
-          : 'flip'
-  return `${n} more ${n === 1 ? word : `${word}s`}`
-}
-
-/** "If you draw Rare Candy (34%)", for the log's branch and the line's label. */
-export function ifWords(db: CardDb, kind: ChanceStep, outcome: Outcome, chance: number): string {
-  const what = outcomeWords(db, outcome)
+/** "If you draw Rare Candy (34%)", for the log's branch and the line's label. `what`: the
+ *  outcome's words, when not its cards (a draw group's name). */
+export function ifWords(
+  db: CardDb,
+  kind: ChanceStep,
+  outcome: Outcome,
+  chance: number,
+  what = outcomeWords(db, outcome),
+): string {
   const p = wholePercent(chance)
-  if (kind === 'draw') return `If you draw ${what} (${p})`
+  if (kind === 'draw') return `If you draw ${lowerFirst(what)} (${p})`
   if (kind === 'prizes') return `If your prizes are ${what} (${p})`
   if (kind === 'opponentsChoice') return `If your opponent chooses ${what} (${p})`
   return `If it's ${what.toLowerCase()} (${p})`
@@ -103,4 +140,12 @@ export function lineSentences(db: CardDb, solver: Solver, tree: LineTree): strin
     const d = new Describer(record.viewpoint, before, after, cardLookup(db))
     return partsText(db, d.action(record.nodes[at].action))
   })
+}
+
+/** The text with its first letter lower case ("A search for Riolu" → "a search for Riolu"). A
+ *  card name never starts a group's words lower case: only its "A search" / "No outs". */
+function lowerFirst(text: string): string {
+  return /^(A search|No outs|\d+ searches)/.test(text)
+    ? text.charAt(0).toLowerCase() + text.slice(1)
+    : text
 }

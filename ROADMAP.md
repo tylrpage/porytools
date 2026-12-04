@@ -986,7 +986,7 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   JSON; "Best line porytools found" under the number. Equal to the reference search on 8
   no-draw boards, never above any kept small board. Web tests on a new fixture after a first
   search (`solver-after-first-search.json`); the line tree's UI tests read the reference's
-  kept tree (`solver-tiny-deck-reference-answer.json`) until 07.
+  kept tree until 07 (now `solver-options-answer.json`, the line rules').
   Owner call (2026-12-03): rule 6's discards spare only what the line no longer needs (not
   every out), and one search takes every copy a part is short (test kit: Search 2 Item).
 - ☑ [04 Shuffle-and-draw Supporter, split into draw groups](docs/tickets/m6a/04-shuffle-and-draw-groups.md)
@@ -1007,8 +1007,7 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   rerun below
 - ☑ Rule 7 as options (owner, 2026-12-03): each shuffle-and-draw Supporter in the hand, and
   each one a search can pick, is played and valued by its own draw groups, the best kept
-  (Lillie's Determination for every In hand goal). Only the best reaches the tree until 07
-  shows options (Judge with its odds beside Lillie's)
+  (Lillie's Determination for every In hand goal). Every option reaches the tree since 07 (Judge with its odds beside Lillie's)
 - ☐ Rerun the wide run at M6a's end and drop `STALE` (owner, 2026-12-03: more of the
   Lucario game's cards are coming first): `cargo test --release --test solver_speed_ups --
   --ignored --nocapture`, about 30 minutes, in the background with a log
@@ -1042,8 +1041,20 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   option's parent). Owner: "Riolu and Solrock in play" is the more realistic question;
   Basics in play is the next goal kind to bring to the line rules (searches before the
   shuffle become progress, Bench room a limit), a ticket after a grill
-- ☐ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)
-  · blocked by none (04 done)
+- ☑ [07 The line tree from the solver: options and draw groups as pickers](docs/tickets/m6a/07-line-tree-pickers.md)
+  · built (2026-12-04): `LineStep::Options` (every option a rule valued, with what it plays,
+  its odds and its line, the best first) and each draw group named by its outs (`GroupCards`;
+  `docs/solver.md`, "Built (M6a 07)"). The page shows one line: action rows in log sentences,
+  native-select pickers for options and groups ("For example: …" under a group), "No way to
+  the goal" ending the line; the default line is the best option and the likeliest group that
+  can reach; a pick rewrites the rows below at once, kept by the page; a row opens the line as
+  picked on the board. The owner's table is read off the tree (options at every level, a
+  nested one naming its parent, a forced discard printed). Node 26 is before the first deck
+  search (moved to 09), so node 44 is the seam: its options as reviewed in 06. Web tests on
+  `solver-options-board.json` / `solver-options-answer.json` (Lillie's or Judge, each draw's
+  groups); the reference tree fixture is gone. Wording call to check (owner): "No outs" names a
+  group that drew no outs and can still reach (Lunar Cycle); the groups worth 0 are "No way to
+  the goal"
 - ☐ [08 The missed-lines list](docs/tickets/m6a/08-missed-lines-list.md) · blocked by 05
 - ☐ [09 Unknown prizes: draws and the Prizes chance grouped by outs](docs/tickets/m6a/09-unknown-prizes.md)
   · blocked by 05

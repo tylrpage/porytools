@@ -49,7 +49,7 @@ import Analysis, {
   type TreeLines,
 } from '../replay/Analysis.tsx'
 import type { LineShown } from '../replay/lineTree.ts'
-import type { TreeOpen } from '../replay/LineTreeView.tsx'
+import type { TreePicks } from '../replay/LineTreeView.tsx'
 import { useGoalRuns, type RunSpec } from '../replay/useGoalRuns.ts'
 import Board from '../replay/Board.tsx'
 import CardFace from '../replay/CardFace.tsx'
@@ -1041,7 +1041,7 @@ function Viewer({
   const [linePos, setLinePos] = useState(0)
   // The trees' folding, by goal, and where the Analysis tab was scrolled to: kept here so a
   // phone's sheet reopens where it was.
-  const [treeOpen, setTreeOpen] = useState<ReadonlyMap<number, TreeOpen>>(new Map())
+  const [treePicks, setTreePicks] = useState<ReadonlyMap<number, TreePicks>>(new Map())
   const analysisScroll = useRef(0)
   const lineView = useMemo(() => {
     if (!lineShown) return null
@@ -1488,9 +1488,9 @@ function Viewer({
   )
   const treeLines: TreeLines = {
     solver,
-    open: (goal) => treeOpen.get(goal) ?? new Map(),
-    toggle: (goal, key, open) =>
-      setTreeOpen((m) => new Map(m).set(goal, new Map(m.get(goal)).set(key, open))),
+    picks: (goal) => treePicks.get(goal) ?? new Map(),
+    pick: (goal, key, value) =>
+      setTreePicks((m) => new Map(m).set(goal, new Map(m.get(goal)).set(key, value))),
     shown: lineShown,
     onShow: showLine,
   }
