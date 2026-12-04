@@ -5,7 +5,7 @@ import type { Outs } from "./Outs.ts";
 /**
  * The answer from a node, with its line tree.
  */
-export type GoalAnswer = { "kind": "alreadyTrue" } | { "kind": "odds", odds: number, tree: LineTree, margin?: number, 
+export type GoalAnswer = { "kind": "alreadyTrue" } | { "kind": "odds", odds: number, tree: LineTree, 
 /**
  * The goal's outs at the node (`outs.rs`).
  */

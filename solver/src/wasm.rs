@@ -111,7 +111,9 @@ fn parse_going(going: Option<String>) -> Result<Option<crate::solver::Going>, Js
         .transpose()?)
 }
 
-/// As `odds`, with the line tree (`docs/solver.md`, "The line tree"): a `GoalAnswer` as JSON.
+/// As `odds`, with the line tree (`docs/solver.md`, "The line tree"), in one search within
+/// `max_positions` positions (`undefined`: no cap): an `Attempt` as JSON, the answer or too
+/// big. The site's one call a goal.
 #[wasm_bindgen]
 pub fn line_tree(
     record: &str,
@@ -120,16 +122,26 @@ pub fn line_tree(
     horizon: &str,
     cards: &str,
     going: Option<String>,
+    max_positions: Option<f64>,
 ) -> Result<String, JsError> {
     let going = parse_going(going)?;
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
     let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
     let cards = crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?;
-    let node = node.map(|n| n as usize);
-    let answer = crate::solver::line_tree_going(&cards, &record, node, &goal, horizon, going)
-        .map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&answer)?)
+    let question = crate::solver::Question {
+        cards: &cards,
+        record: &record,
+        node: node.map(|n| n as usize),
+        goal: &goal,
+        horizon,
+        going,
+        speed_ups: crate::solver::SpeedUps::ALL,
+        expand: crate::solver::Expand::SHOWN,
+    };
+    let cap = max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64);
+    let attempt = crate::solver::attempt(&question, cap).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(serde_json::to_string(&attempt)?)
 }
 
 /// The line tree from where a line's moves (`Move[]` as JSON) reach, for a chance outcome the
@@ -193,147 +205,4 @@ pub fn prize_question(log: &str, cards: &str, input: &str) -> Result<String, JsE
     Ok(serde_json::to_string(&crate::import::prize_question(
         log, &cards, &input,
     ))?)
-}
-
-/// The arguments every split call takes, parsed: as for `line_tree`, and `sampling` (a
-/// `Sampling` as JSON, `undefined` for the exact search).
-struct Asked {
-    record: Record,
-    node: Option<usize>,
-    goal: crate::solver::Goal,
-    horizon: crate::solver::Horizon,
-    cards: crate::card_data::Cards,
-    going: Option<crate::solver::Going>,
-    sampling: Option<crate::solver::Sampling>,
-}
-
-impl Asked {
-    #[allow(clippy::too_many_arguments)]
-    fn parse(
-        record: &str,
-        node: Option<u32>,
-        goal: &str,
-        horizon: &str,
-        cards: &str,
-        going: Option<String>,
-        sampling: Option<String>,
-    ) -> Result<Asked, JsError> {
-        Ok(Asked {
-            record: parse(record)?,
-            node: node.map(|n| n as usize),
-            goal: serde_json::from_str(goal)?,
-            horizon: serde_json::from_value(serde_json::Value::String(horizon.into()))?,
-            cards: crate::card_data::Cards::from_json(cards).map_err(|e| JsError::new(&e))?,
-            going: parse_going(going)?,
-            sampling: sampling.map(|s| serde_json::from_str(&s)).transpose()?,
-        })
-    }
-
-    fn question(&self) -> crate::solver::Question<'_> {
-        crate::solver::Question {
-            cards: &self.cards,
-            record: &self.record,
-            node: self.node,
-            goal: &self.goal,
-            horizon: self.horizon,
-            going: self.going,
-            speed_ups: crate::solver::SpeedUps::ALL,
-            expand: crate::solver::Expand::SHOWN,
-            sampling: self.sampling,
-        }
-    }
-}
-
-/// A position cap from JS (`undefined`: none).
-fn cap(max_positions: Option<f64>) -> u64 {
-    max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64)
-}
-
-/// The answer in one search within `max_positions` positions (`undefined`: no cap), exact or
-/// an estimate (`sampling`): an `Attempt` as JSON. Other arguments as for `line_tree`.
-#[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn attempt(
-    record: &str,
-    node: Option<u32>,
-    goal: &str,
-    horizon: &str,
-    cards: &str,
-    going: Option<String>,
-    sampling: Option<String>,
-    max_positions: Option<f64>,
-) -> Result<String, JsError> {
-    let asked = Asked::parse(record, node, goal, horizon, cards, going, sampling)?;
-    let attempt = crate::solver::attempt(&asked.question(), cap(max_positions))
-        .map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&attempt)?)
-}
-
-/// `line_tree`'s search split into at least `target` subproblems for workers
-/// (`solver/split.rs`): a `Split` as JSON. Other arguments as for `attempt`.
-#[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn split(
-    record: &str,
-    node: Option<u32>,
-    goal: &str,
-    horizon: &str,
-    cards: &str,
-    going: Option<String>,
-    sampling: Option<String>,
-    target: u32,
-) -> Result<String, JsError> {
-    let asked = Asked::parse(record, node, goal, horizon, cards, going, sampling)?;
-    let split =
-        crate::solver::split(&asked.question(), target as usize).map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&split)?)
-}
-
-/// One subproblem's answer (`leaf`: a `Leaf` as JSON from `split`) within `max_positions`
-/// (`undefined`: no cap): a `LeafAnswer` as JSON. The worker keeps its table for the
-/// question's next subproblem.
-#[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn solve_leaf(
-    record: &str,
-    node: Option<u32>,
-    goal: &str,
-    horizon: &str,
-    cards: &str,
-    going: Option<String>,
-    sampling: Option<String>,
-    leaf: &str,
-    max_positions: Option<f64>,
-) -> Result<String, JsError> {
-    let asked = Asked::parse(record, node, goal, horizon, cards, going, sampling)?;
-    let leaf: crate::solver::Leaf = serde_json::from_str(leaf)?;
-    let answer = crate::solver::solve_leaf(&asked.question(), &leaf, cap(max_positions))
-        .map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&answer)?)
-}
-
-/// The answer from the subproblems' answers so far, as `line_tree` gives it, or the subproblems
-/// it may still need: a `Combined` as JSON.
-/// `depth` and `leaves` (`Leaf[]` as JSON) from `split`; `answers`: each leaf's `LeafAnswer`,
-/// in the same order (`null` while it has none), as a JSON array.
-#[wasm_bindgen]
-#[allow(clippy::too_many_arguments)]
-pub fn combine(
-    record: &str,
-    node: Option<u32>,
-    goal: &str,
-    horizon: &str,
-    cards: &str,
-    going: Option<String>,
-    sampling: Option<String>,
-    depth: u32,
-    leaves: &str,
-    answers: &str,
-) -> Result<String, JsError> {
-    let asked = Asked::parse(record, node, goal, horizon, cards, going, sampling)?;
-    let leaves: Vec<crate::solver::Leaf> = serde_json::from_str(leaves)?;
-    let answers: Vec<Option<crate::solver::LeafAnswer>> = serde_json::from_str(answers)?;
-    let (answer, _) = crate::solver::combine(&asked.question(), depth, &leaves, &answers)
-        .map_err(|e| JsError::new(&e.to_string()))?;
-    Ok(serde_json::to_string(&answer)?)
 }

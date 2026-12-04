@@ -8,6 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import App from '../App.tsx'
 import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
+import type { Attempt } from '../game/types/Attempt.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import * as wasm from '../game/wasm/porytools_solver.js'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
@@ -73,9 +74,11 @@ function findOdds(sheet: HTMLElement, card: string, n = 1) {
 /** The tree the solver gives the run going. */
 function solved(): GoalAnswer {
   const [{ job }] = running()
-  return JSON.parse(
-    wasm.line_tree(job.record, job.node, job.goal, job.horizon, job.cards),
-  ) as GoalAnswer
+  const attempt = JSON.parse(
+    wasm.line_tree(job.record, job.node, job.goal, job.horizon, job.cards, job.going, undefined),
+  ) as Attempt
+  if (attempt.kind !== 'answer') throw new Error('too big')
+  return attempt.answer
 }
 
 /** Your turn 1 with a goal's tree shown: the sheet. */

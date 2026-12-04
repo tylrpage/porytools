@@ -247,20 +247,21 @@ a single point and the scrub buttons are disabled.
 ### The goal builder
 - The odds page's form: rows of conditions, "or" within a group, "and" between groups
   (`(A or B) and C`). Each row starts with a **part**, and the rest of the row follows it:
-  - **In hand**: at least N of a card or group (`CardSelect`).
-  - **In play**: at least N of a card or group, and where: In play / Active / Bench. A
-    Stadium is In play only.
-  - **Can attack**: a Pokémon name from your deck, then one of its attacks.
-  - **Energy attached**: at least N Energy of a type (or Any) on a Pokémon name.
-  - **Played this turn**: at least N of a Trainer card or an Ability, picked from the
-    decklist's Trainers and Abilities (M6 22).
+  - **In hand**: at least N of a card or group (`CardSelect`). The only part the builder
+    offers in M6a (`docs/solver.md`, "Scope"); more come with their line rules.
+  - Kept for goals saved in a Study, which still open, read in words and reopen on Edit with
+    their part, but are marked **Not available yet** and run nothing: **In play** (at
+    least N of a card or group, and where: In play / Active / Bench; a Stadium is In play
+    only), **Can attack** (a Pokémon name from your deck, then one of its attacks), **Energy
+    attached** (at least N Energy of a type, or Any, on a Pokémon name), and **Played this
+    turn** (M6 22).
 - Pokémon are picked **by name**, never as a card on the board: a goal is about the next
   Dragapult ex as much as the one in play, and node 0 has no cards in play.
 - **Groups:** the built-ins (Pokémon, Basic Pokémon…) and custom groups made in the
   builder (**New group**), saved in the Study with the goal.
-- **Horizon:** **This turn** (default) or **Next turn**; "by the end of" goes without
-  saying. Next turn adds a small line: "If your opponent does nothing on their turn" (built
-  M6 14). At
+- **Horizon:** **This turn**; "by the end of" goes without saying. Next turn is shelved
+  (M6a): a stored Next turn goal keeps its horizon and its small line, "If your opponent does
+  nothing on their turn" (built M6 14), but isn't answered. At
   the "Ended your turn" node, This turn analyses from just before the turn ended ("what
   could I still have done"). At node 0 and an import's setup nodes: **By your turn 1** /
   **By your turn 2**, and **Going first** / **Going second** per goal, so one setup
@@ -273,9 +274,15 @@ a single point and the scrub buttons are disabled.
 ### Running
 - A goal runs when set (Find odds). Opening a Study reruns its goals only when
   you reach their node; results are kept until you leave the page, never saved.
+- **One search a goal**, in one Web Worker (`docs/solver.md`, "Running it"); no split across
+  workers, no estimates, no "About" anywhere. Until the line rules land (M6a 03) the worker
+  runs the reference search within the position cap.
 - While it runs, its card says "Finding odds…" with the seconds so far and **Cancel**.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
-  expectimax number misleads. Moving to another node doesn't cancel it.
+  number misleads. Moving to another node doesn't cancel it.
+- Past the position cap, the card says **"Too big for now"**: no number, no estimate.
+- A goal of a kind this version can't answer (a saved Next turn, In play, Can attack or
+  Energy attached goal) says **"Not available yet"** and runs nothing.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
 
 ### A result
@@ -283,9 +290,6 @@ Top to bottom:
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
 2. The number: **64%**. Whole percents; "<1%" and ">99%", never 0% or 100% unless exact.
-   An estimate (a goal past the position cap, `docs/solver.md` "Estimates") reads **About
-   62% (±2)**, and its tree's sampled steps read "Draw · 400 picked by their chance", each
-   outcome "Rare Candy · 34 of 400 · then 72%".
 3. "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
    "Outs and goal-aware chance steps"), each by its card name, an unsupported one marked
    "(unsupported)"; "Outs: none" when no card can get there (M6 22).

@@ -2,7 +2,7 @@
 //! record, playing the best line. Expectimax over the engine's full legal commands, from the
 //! record projected to the turn player's view: at each of their decisions the best option, at
 //! each chance step the average over its outcomes (a draw as one outcome per set of prints).
-//! Exact, not sampled.
+//! Exact.
 //!
 //! So far: In hand goals by the end of this turn (M6 05), In play (M6 12), Can attack and
 //! Energy attached (M6 13), with the speed-ups of M6 10: copies collapsed, order pruning and a transposition
@@ -18,7 +18,7 @@ use ts_rs::TS;
 use crate::card_data::{Cards, Kind};
 use crate::cards;
 use crate::engine::{
-    Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Outcome, Pause, Pick, Rng, Session,
+    Chance, ChanceKind, Choice, ChoiceKind, Command, EngineError, Outcome, Pause, Pick, Session,
 };
 use crate::game::action::Coin;
 use crate::game::knowledge::PrizeWeights;
@@ -33,7 +33,6 @@ mod key;
 mod line;
 mod outs;
 mod reach;
-mod split;
 mod sure_outs;
 #[cfg(test)]
 mod tests;
@@ -41,14 +40,11 @@ mod thin;
 
 use key::{Key, Keys};
 pub use line::{
-    ChanceBranch, ChanceStep, Expand, GoalAnswer, LineStep, LineTree, Move, Others, answer, line_tree,
-    line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
+    Attempt, ChanceBranch, ChanceStep, Expand, GoalAnswer, LineStep, LineTree, Move, Others, Question,
+    answer, attempt, line_tree, line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
 };
 pub use outs::{Out, OutKind, Outs, outs};
 use reach::Reacher;
-pub use split::{
-    Attempt, Combined, Leaf, LeafAnswer, Question, Split, attempt, combine, solve_in_order, solve_leaf, split,
-};
 
 /// Cards counted together: every print of these names, and these prints.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
@@ -187,8 +183,6 @@ pub enum SolveError {
     GoingFixed,
     /// No opening hand can have a Basic Pokémon: the mulligans would never end.
     NoBasicPokemon,
-    /// A subproblem of a split search stopped (`split.rs`): why, as its worker said.
-    Leaf(String),
 }
 
 impl std::fmt::Display for SolveError {
@@ -205,7 +199,6 @@ impl std::fmt::Display for SolveError {
             SolveError::GoingFirstOrSecond => write!(f, "say whether you go first or second"),
             SolveError::GoingFixed => write!(f, "the record says who goes first"),
             SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
-            SolveError::Leaf(e) => write!(f, "{e}"),
         }
     }
 }
@@ -379,63 +372,6 @@ impl Default for SpeedUps {
     }
 }
 
-/// The fallback for a goal too big to search exactly (`docs/solver.md`, "Estimates"): each
-/// chance step with more than `above` outcomes is searched over `samples` of them, drawn by
-/// their chance; the rest of the search is exact. The draws are seeded from the question and
-/// the chance step itself, so a rerun, or the same search split across workers, gives the same
-/// estimate.
-#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub struct Sampling {
-    pub above: u32,
-    pub samples: u32,
-    /// Mixed into the seed: 0 on the site; the tests vary it to see the estimates' spread.
-    #[serde(default, skip_serializing)]
-    #[ts(skip)]
-    pub seed: u64,
-}
-
-impl Sampling {
-    /// The outcomes drawn at a sampled step under `depth` others: a quarter as many for each
-    /// (at least 4). Each is averaged over the draws of the steps above it, so its own noise
-    /// counts for less, and nested steps would otherwise multiply their draws.
-    pub fn at_depth(&self, depth: u32) -> u32 {
-        (self.samples >> (2 * depth.min(15))).max(4).min(self.samples)
-    }
-}
-
-/// A position's odds as the search worked them out: exact, or an estimate with its variance
-/// (`Sampling`).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Est {
-    pub odds: f64,
-    /// The variance of `odds` as an estimate: 0 when nothing below it was sampled.
-    pub var: f64,
-    /// Whether a sampled chance step went into it.
-    pub sampled: bool,
-}
-
-impl Est {
-    fn exact(odds: f64) -> Est {
-        Est {
-            odds,
-            var: 0.0,
-            sampled: false,
-        }
-    }
-
-    /// The margin in whole percentage points of a 95% interval round the estimate (at least
-    /// 1), or `None` when it's exact.
-    pub fn margin(&self) -> Option<u32> {
-        if !self.sampled {
-            return None;
-        }
-        let points = (196.0 * self.var.max(0.0).sqrt() - 1e-9).ceil();
-        Some((points as u32).max(1))
-    }
-}
-
 /// What a search did, for timings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SearchStats {
@@ -560,35 +496,6 @@ enum Opened<'a> {
 
 #[allow(clippy::too_many_arguments)]
 fn open<'a>(
-    cards: &'a Cards,
-    record: &Record,
-    node: Option<usize>,
-    goal: &'a Goal,
-    horizon: Horizon,
-    going: Option<Going>,
-    speed_ups: SpeedUps,
-    max_positions: u64,
-) -> Result<Opened<'a>, SolveError> {
-    let mut opened = open_at(
-        cards,
-        record,
-        node,
-        goal,
-        horizon,
-        going,
-        speed_ups,
-        max_positions,
-    )?;
-    if let Opened::Search(search, _) = &mut opened {
-        // The estimates' draws are seeded from the whole question.
-        let asked = format!("{horizon:?}|{going:?}");
-        search.seed = asked.bytes().fold(seed(record, node, goal), fnv);
-    }
-    Ok(opened)
-}
-
-#[allow(clippy::too_many_arguments)]
-fn open_at<'a>(
     cards: &'a Cards,
     record: &Record,
     node: Option<usize>,
@@ -752,22 +659,9 @@ struct Search<'a> {
     thin: Option<thin::Thin>,
     /// The transposition table: the odds from each position of the player's commands
     /// searched with nothing pruned by order, and from each chance step (`chance_key`).
-    table: RefCell<HashMap<Key, Est>>,
-    /// Estimating instead of searching big chance steps exactly, and the question's seed for
-    /// their draws.
-    sampling: Option<Sampling>,
-    seed: u64,
-    /// How many sampled chance steps the line to this position passed: a step under one
-    /// draws fewer outcomes (`Sampling::at_depth`), so it's part of the key.
-    sampled_depth: Cell<u32>,
+    table: RefCell<HashMap<Key, f64>>,
     positions: Cell<u64>,
     lookups: Cell<u64>,
-    /// Splitting the search into subproblems, or combining their answers (`split.rs`).
-    frontier: RefCell<Option<split::Frontier>>,
-    /// While splitting or combining: moves from the node, and the moves down to the
-    /// subproblems.
-    depth: Cell<usize>,
-    path: RefCell<Vec<line::Move>>,
 }
 
 impl<'a> Search<'a> {
@@ -813,14 +707,8 @@ impl<'a> Search<'a> {
             reacher,
             thin,
             table: RefCell::new(HashMap::new()),
-            sampling: None,
-            seed: 0,
-            sampled_depth: Cell::new(0),
             positions: Cell::new(0),
             lookups: Cell::new(0),
-            frontier: RefCell::new(None),
-            depth: Cell::new(0),
-            path: RefCell::new(Vec::new()),
         }
     }
 
@@ -998,21 +886,13 @@ impl<'a> Search<'a> {
     /// The odds from this point of the turn, playing the best line. `asleep`: commands that
     /// order pruning skips here, since a line already tried plays them in another order.
     fn value(&self, s: &Session, asleep: &[Command]) -> Result<f64, SolveError> {
-        self.estimate(s, asleep).map(|e| e.odds)
-    }
-
-    /// As `value`, with how good an estimate it is when big chance steps are sampled.
-    fn estimate(&self, s: &Session, asleep: &[Command]) -> Result<Est, SolveError> {
         self.positions.set(self.positions.get() + 1);
         if self.positions.get() > self.max_positions {
             return Err(SolveError::TooBig);
         }
         if s.state().turn > self.last_turn {
             // The horizon's turn ended on the way (an effect that ends it).
-            return Ok(Est::exact(self.checked(s)));
-        }
-        if let Some(value) = self.leaf_value(s, asleep) {
-            return value;
+            return Ok(self.checked(s));
         }
         match s.pause() {
             Pause::Commands(player) if *player == self.player => {
@@ -1020,14 +900,14 @@ impl<'a> Search<'a> {
                 // end, and the next turn's draw brings a card.
                 if self.speed_ups.early_exit && s.state().turn == self.last_turn {
                     if self.holds(s) {
-                        return Ok(Est::exact(1.0));
+                        return Ok(1.0);
                     }
                     if !self.reacher.possible(self.goal, s.state()) {
-                        return Ok(Est::exact(0.0));
+                        return Ok(0.0);
                     }
                 }
-                let key = if self.speed_ups.transpositions && !self.splitting() {
-                    let key = self.position_key(s);
+                let key = if self.speed_ups.transpositions {
+                    let key = self.keys.position(s, self.player);
                     if let Some(odds) = key.as_ref().and_then(|k| self.table.borrow().get(k).copied()) {
                         // Stored from a search with nothing pruned by order: its odds are at
                         // least what a pruned search would give here, and never more than this
@@ -1041,7 +921,7 @@ impl<'a> Search<'a> {
                 };
                 let ceiling = self.ceiling_here(s);
                 if ceiling == Some(0.0) {
-                    return Ok(Est::exact(0.0));
+                    return Ok(0.0);
                 }
                 let (best, _) = self.best_command(s, asleep, ceiling)?;
                 if let Some(key) = key
@@ -1051,10 +931,10 @@ impl<'a> Search<'a> {
                 }
                 Ok(best)
             }
-            Pause::Commands(_) => Ok(Est::exact(self.checked(s))),
+            Pause::Commands(_) => Ok(self.checked(s)),
             // The game ended before the end of the horizon's turn (no Pokémon left, the
             // opponent's last prize): the goal isn't reached.
-            Pause::Ended => Ok(Est::exact(0.0)),
+            Pause::Ended => Ok(0.0),
             Pause::Choice(choice) if choice.player == self.player => {
                 self.best_picks(s, choice).map(|(best, _)| best)
             }
@@ -1064,12 +944,9 @@ impl<'a> Search<'a> {
                 for (picks, p) in their_answers(choice)? {
                     let mut next = s.clone();
                     next.answer(&picks).expect("an allowed answer");
-                    sum.add(
-                        p,
-                        self.deeper(|| line::Move::Choice { picks }, || self.estimate(&next, &[]))?,
-                    );
+                    sum.add(p, self.value(&next, &[])?);
                 }
-                Ok(sum.exact())
+                Ok(sum.total())
             }
             Pause::Chance(chance) => {
                 // Sure-out groups are built from counts, before any outcome is listed.
@@ -1079,11 +956,11 @@ impl<'a> Search<'a> {
                         self.lookups.set(self.lookups.get() + 1);
                         return Ok(odds);
                     }
-                    let est = self.by_sure_out_groups(s, &draw)?;
+                    let odds = self.by_sure_out_groups(s, &draw)?;
                     if let Some(key) = key {
-                        self.remember(key, est);
+                        self.remember(key, odds);
                     }
-                    return Ok(est);
+                    return Ok(odds);
                 }
                 let outcomes = self.chance_outcomes(s, chance)?;
                 let key = self.chance_key(s, chance);
@@ -1091,105 +968,44 @@ impl<'a> Search<'a> {
                     self.lookups.set(self.lookups.get() + 1);
                     return Ok(odds);
                 }
-                let groups = outcomes
-                    .samples
-                    .is_none()
-                    .then(|| self.groups(s, chance, &outcomes.list))
-                    .flatten();
-                let by_lines = outcomes.samples.is_none() && self.draw_by_line_reuse(s, chance);
+                let groups = self.groups(s, chance, &outcomes);
+                let by_lines = self.draw_by_line_reuse(s, chance);
                 if groups.is_some() || by_lines {
-                    let est = match groups {
-                        Some(groups) => self.grouped(s, outcomes.list, groups)?,
-                        None => self.by_line_reuse(s, outcomes.list)?,
+                    let odds = match groups {
+                        Some(groups) => self.grouped(s, outcomes, groups)?,
+                        None => self.by_line_reuse(s, outcomes)?,
                     };
                     if let Some(key) = key {
-                        self.remember(key, est);
+                        self.remember(key, odds);
                     }
-                    return Ok(est);
+                    return Ok(odds);
                 }
                 let mut sum = Sum::default();
-                let sampled = outcomes.samples.is_some();
-                for (outcome, p, _) in outcomes.list {
+                for (outcome, p) in outcomes {
                     let mut next = s.clone();
-                    next.call(outcome.clone()).expect("a possible outcome");
-                    let est = self.below(sampled, || {
-                        self.deeper(|| line::Move::Chance { outcome }, || self.estimate(&next, &[]))
-                    })?;
-                    sum.add(p, est);
+                    next.call(outcome).expect("a possible outcome");
+                    sum.add(p, self.value(&next, &[])?);
                 }
-                let est = match outcomes.samples {
-                    None => sum.exact(),
-                    Some(n) => sum.sampled(n),
-                };
+                let odds = sum.total();
                 if let Some(key) = key {
-                    self.remember(key, est);
+                    self.remember(key, odds);
                 }
-                Ok(est)
+                Ok(odds)
             }
             Pause::Stopped(e) => Err(SolveError::Engine(e.clone())),
         }
     }
 
-    /// A chance step's outcomes as the search takes them: each with its chance, or, sampling
-    /// (`Sampling`) a step with more than `above` outcomes, the outcomes drawn, each with its
-    /// share of the draws and how many times it was drawn. Planning a split, a step with too
-    /// many outcomes to walk is `TooBig`.
-    fn chance_outcomes(&self, s: &Session, chance: &Chance) -> Result<Outcomes, SolveError> {
-        let Some(sampling) = self.sampling.filter(|_| self.sampled_step(s, chance)) else {
-            // Each outcome is at least a position: past the cap before listing them (a 60-card
-            // opening hand has over a million).
-            let left = self.max_positions.saturating_sub(self.positions.get());
-            if self.too_many_to_plan(chance) || self.outcome_count(s, chance) > left as f64 {
-                return Err(SolveError::TooBig);
-            }
-            let list = self
-                .outcomes(s, chance)
-                .into_iter()
-                .map(|(o, p)| (o, p, 0))
-                .collect();
-            return Ok(Outcomes { list, samples: None });
-        };
-        // Seeded from the step itself, not the line to it, so a position's estimate is the same
-        // from every line (the transposition table and a split keep it): from the turn and
-        // whose cards they are, with each card's place fixed in advance (`draw_in_order`).
-        let whose = match chance.kind {
-            ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player.to_string(),
-            ChanceKind::CoinFlip => "coin".to_string(),
-        };
-        let step = format!("{}|{}|{whose}", sampling.seed, s.state().turn)
-            .bytes()
-            .fold(self.seed, fnv);
-        let opening = self.opening_hand(s, chance);
-        let mut drawn: Vec<(Outcome, u32)> = Vec::new();
-        let samples = sampling.at_depth(self.sampled_depth.get());
-        for j in 0..samples {
-            let mut tries = 0u32;
-            let outcome = loop {
-                let outcome = draw_in_order(chance, step, j, tries);
-                tries += 1;
-                // The opening hand only from the hands with a Basic Pokémon (`outcomes`).
-                if !opening || self.has_basic(&outcome) {
-                    break outcome;
-                }
-            };
-            let outcome = self.canonical(s, chance, outcome);
-            match drawn.iter_mut().find(|(o, _)| *o == outcome) {
-                Some((_, n)) => *n += 1,
-                None => drawn.push((outcome, 1)),
-            }
+    /// A chance step's outcomes as the search takes them, each with its chance. A step with
+    /// more outcomes than the positions left under the cap is `TooBig`.
+    fn chance_outcomes(&self, s: &Session, chance: &Chance) -> Result<Vec<(Outcome, f64)>, SolveError> {
+        // Each outcome is at least a position: past the cap before listing them (a 60-card
+        // opening hand has over a million).
+        let left = self.max_positions.saturating_sub(self.positions.get());
+        if self.outcome_count(s, chance) > left as f64 {
+            return Err(SolveError::TooBig);
         }
-        let share = |n: u32| n as f64 / samples as f64;
-        let list = drawn.into_iter().map(|(o, n)| (o, share(n), n)).collect();
-        Ok(Outcomes {
-            list,
-            samples: Some(samples),
-        })
-    }
-
-    /// Whether an estimate samples this chance step: more than `Sampling::above` outcomes.
-    fn sampled_step(&self, s: &Session, chance: &Chance) -> bool {
-        self.sampling
-            .is_some_and(|sampling| self.outcome_count(s, chance) > sampling.above as f64)
+        Ok(self.outcomes(s, chance))
     }
 
     /// How many outcomes `outcomes` gives the chance (sets of classes where alike or inert
@@ -1237,40 +1053,6 @@ impl<'a> Search<'a> {
         Some(self.keys.mode(s)).filter(|mode| *mode != key::Mode::Off)
     }
 
-    /// A drawn outcome as the one `outcomes` stands it for: with classes and a pool that is
-    /// the deck, the first prints of each class in the pool (as `class_sets`); else its cards
-    /// in pool order (a set of cards, in any order, is one outcome).
-    fn canonical(&self, s: &Session, chance: &Chance, outcome: Outcome) -> Outcome {
-        let Outcome::Cards(mut prints) = outcome else {
-            return outcome;
-        };
-        let place = |print: &Print| chance.pool.iter().position(|(p, _)| p == print);
-        let whole_pool = chance.unknown.is_none();
-        match self.class_mode(s, chance).filter(|_| whole_pool) {
-            None => prints.sort_by_key(|print| place(print)),
-            Some(mode) => {
-                let mut wanted: Vec<(u32, u32)> = Vec::new();
-                for print in &prints {
-                    let class = self.keys.print_class(print, mode);
-                    match wanted.iter_mut().find(|(c, _)| *c == class) {
-                        Some((_, n)) => *n += 1,
-                        None => wanted.push((class, 1)),
-                    }
-                }
-                prints.clear();
-                for (print, n) in chance.pool.iter().filter(|(_, n)| *n > 0) {
-                    let class = self.keys.print_class(print, mode);
-                    if let Some((_, left)) = wanted.iter_mut().find(|(c, _)| *c == class) {
-                        let take = (*left).min(*n);
-                        prints.extend(std::iter::repeat_n(print.clone(), take as usize));
-                        *left -= take;
-                    }
-                }
-            }
-        }
-        Outcome::Cards(prints)
-    }
-
     fn has_basic(&self, outcome: &Outcome) -> bool {
         match outcome {
             Outcome::Cards(prints) => prints
@@ -1283,33 +1065,12 @@ impl<'a> Search<'a> {
     /// Stores a position's odds in the transposition table. Past `MOST_ENTRIES` the table
     /// starts again empty, so a worker's memory stays bounded (a search past that many is
     /// slower, never different: every stored value is its key's).
-    fn remember(&self, key: Key, est: Est) {
+    fn remember(&self, key: Key, odds: f64) {
         let mut table = self.table.borrow_mut();
         if table.len() >= MOST_ENTRIES {
             table.clear();
         }
-        table.insert(key, est);
-    }
-
-    /// A position's transposition key: with sampling, with how many sampled steps are above
-    /// it (they set how many outcomes the steps below draw).
-    fn position_key(&self, s: &Session) -> Option<Key> {
-        let mut key = self.keys.position(s, self.player)?;
-        if self.sampling.is_some() {
-            key.push(self.sampled_depth.get());
-        }
-        Some(key)
-    }
-
-    /// Searching below an outcome of a chance step, sampled or not.
-    fn below<T>(&self, sampled: bool, f: impl FnOnce() -> T) -> T {
-        if !sampled {
-            return f();
-        }
-        self.sampled_depth.set(self.sampled_depth.get() + 1);
-        let out = f();
-        self.sampled_depth.set(self.sampled_depth.get() - 1);
-        out
+        table.insert(key, odds);
     }
 
     /// A chance step's transposition key (lines reaching the same draw, e.g. Lillie's
@@ -1318,10 +1079,10 @@ impl<'a> Search<'a> {
     /// played, so two equal keys have the same outcomes and the same steps after each. A
     /// chance's value is its outcomes' average, never pruned, so a stored one is exact.
     fn chance_key(&self, s: &Session, chance: &Chance) -> Option<Key> {
-        if !self.speed_ups.transpositions || self.splitting() {
+        if !self.speed_ups.transpositions {
             return None;
         }
-        let position = self.position_key(s)?;
+        let position = self.keys.position(s, self.player)?;
         let mut key: Key = vec![CHANCE_KEY];
         key.extend(position);
         key.extend(format!("{chance:?}|{}", s.work_left()).bytes().map(u32::from));
@@ -1468,15 +1229,14 @@ impl<'a> Search<'a> {
         s: &Session<'s>,
         asleep: &[Command],
         ceiling: Option<f64>,
-    ) -> Result<(Est, Option<Chosen<'s>>), SolveError> {
+    ) -> Result<(f64, Option<Chosen<'s>>), SolveError> {
         let last = s.state().turn == self.last_turn;
-        let mut best = Est::exact(if last { self.checked(s) } else { 0.0 });
-        let mut sampled = false;
+        let mut best = if last { self.checked(s) } else { 0.0 };
         let mut chosen = None;
         // No line beats the ceiling; the search's sums and the ceiling's closed form may
         // differ in the last bits.
         let stop = ceiling.map_or(1.0, |c| c - CEILING_SLACK);
-        if best.odds >= stop {
+        if best >= stop {
             return Ok((best, chosen));
         }
         let state = s.state();
@@ -1563,14 +1323,8 @@ impl<'a> Search<'a> {
             } else {
                 Vec::new()
             };
-            let odds = self.deeper(
-                || line::Move::Command {
-                    command: command.clone(),
-                },
-                || self.estimate(&next, &sleeping),
-            )?;
-            sampled |= odds.sampled;
-            if odds.odds > best.odds {
+            let odds = self.value(&next, &sleeping)?;
+            if odds > best {
                 best = odds;
                 chosen = Some(Chosen {
                     command: command.clone(),
@@ -1578,15 +1332,13 @@ impl<'a> Search<'a> {
                     asleep: sleeping,
                 });
             }
-            if best.odds >= stop {
+            if best >= stop {
                 break;
             }
             if one_action {
                 plain.push(command);
             }
         }
-        // An estimate if any option's was: the best was picked from them.
-        best.sampled |= sampled;
         Ok((best, chosen))
     }
 
@@ -1596,9 +1348,8 @@ impl<'a> Search<'a> {
         &self,
         s: &Session<'s>,
         choice: &Choice,
-    ) -> Result<(Est, Option<Picked<'s>>), SolveError> {
-        let mut best = Est::exact(0.0);
-        let mut sampled = false;
+    ) -> Result<(f64, Option<Picked<'s>>), SolveError> {
+        let mut best = 0.0;
         let mut chosen = None;
         let picks = if self.speed_ups.copies_collapse {
             let state = s.state();
@@ -1652,7 +1403,7 @@ impl<'a> Search<'a> {
             }
         }
         for picks in picks {
-            if best.odds == 1.0 {
+            if best == 1.0 {
                 break;
             }
             if let Some(thin) = thin {
@@ -1670,17 +1421,12 @@ impl<'a> Search<'a> {
             }
             let mut next = s.clone();
             next.answer(&picks).expect("an allowed answer");
-            let odds = self.deeper(
-                || line::Move::Choice { picks: picks.clone() },
-                || self.estimate(&next, &[]),
-            )?;
-            sampled |= odds.sampled;
-            if odds.odds > best.odds {
+            let odds = self.value(&next, &[])?;
+            if odds > best {
                 best = odds;
                 chosen = Some((picks, next));
             }
         }
-        best.sampled |= sampled;
         Ok((best, chosen))
     }
 
@@ -1736,64 +1482,20 @@ fn deck_knowledge_unsure(state: &State, player: Player) -> bool {
         })
 }
 
-/// A chance step's outcomes as the search takes them (`Search::chance_outcomes`): each with
-/// its weight (its chance, or its share of the draws) and how many times it was drawn.
-/// `samples`: how many were drawn, for a sampled step.
-struct Outcomes {
-    list: Vec<(Outcome, f64, u32)>,
-    samples: Option<u32>,
-}
-
-/// A chance step's odds added up over its outcomes, with the variance of the estimate.
+/// A chance step's odds added up over its outcomes.
 #[derive(Default)]
 struct Sum {
     odds: f64,
-    /// The outcomes' own variances, weighted.
-    var: f64,
-    sampled: bool,
-    /// Each outcome's weight and odds.
-    terms: Vec<(f64, f64)>,
 }
 
 impl Sum {
-    fn add(&mut self, weight: f64, est: Est) {
-        self.odds += weight * est.odds;
-        self.var += weight * weight * est.var;
-        self.sampled |= est.sampled;
-        self.terms.push((weight, est.odds));
+    fn add(&mut self, weight: f64, odds: f64) {
+        self.odds += weight * odds;
     }
 
-    /// Every outcome with its chance.
-    fn exact(&self) -> Est {
-        Est {
-            // Chances summed in another order can end a rounding error above 1.
-            odds: at_most_1(self.odds),
-            var: self.var,
-            sampled: self.sampled,
-        }
-    }
-
-    /// `n` outcomes drawn, each weighted by its share of the draws: the mean of the draws, and
-    /// its variance from their spread (the sample variance over `n`), plus their own. The
-    /// spread counts two more draws, one worth 0 and one worth 1 (as the "plus two" interval
-    /// of a proportion does), so draws that all came out alike still leave a margin.
-    fn sampled(&self, n: u32) -> Est {
-        let n = n as f64;
-        let mean = self.odds;
-        let padded = (n * mean + 1.0) / (n + 2.0);
-        let squares: f64 = self
-            .terms
-            .iter()
-            .map(|(w, v)| w * n * (v - padded) * (v - padded))
-            .sum::<f64>()
-            + padded * padded
-            + (1.0 - padded) * (1.0 - padded);
-        let spread = squares / (n + 1.0) / n;
-        Est {
-            odds: at_most_1(mean),
-            var: self.var + spread,
-            sampled: true,
-        }
+    /// The sum: chances summed in another order can end a rounding error above 1.
+    fn total(&self) -> f64 {
+        at_most_1(self.odds)
     }
 }
 
@@ -1913,7 +1615,7 @@ fn pick_sets_by_class(options: &[Pick], classes: &[Key], min: u32, max: u32) -> 
 }
 
 /// `x`, or 1 when it's above (a sum of chances a rounding error over). Unlike `f64::min`, an
-/// unknown value (NaN, `split.rs`) stays unknown.
+/// unknown value (NaN) stays unknown.
 fn at_most_1(x: f64) -> f64 {
     if x > 1.0 { 1.0 } else { x }
 }
@@ -1924,95 +1626,6 @@ fn choose(n: u32, k: u32) -> f64 {
         return 0.0;
     }
     (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
-}
-
-/// Draw `j` of a sampled chance step (`Search::chance_outcomes`), its `tries`th try (the
-/// opening hand tries until it has a Basic Pokémon), from the turn's seed `step`.
-///
-/// The player's cards in the order fixed in advance for draw `j`: each copy of a print gets
-/// two numbers from the seed, its print and which copy it is. Where it lies (`m`): the prizes
-/// are the copies of the pool with the lowest, and a deck whose contents the player doesn't
-/// know holds the cards known there and the maybe copies with the highest. Its place in the
-/// deck (`o`): a draw takes the deck's cards with the lowest. So the lines of a decision
-/// that reach a draw from decks that differ by a few cards (a card benched or discarded
-/// first, the prizes found by a search or not) mostly see the same cards. A coin flip from
-/// the draw's seed.
-fn draw_in_order(chance: &Chance, step: u64, j: u32, tries: u32) -> Outcome {
-    let seed = format!("{j}|{tries}").bytes().fold(step, fnv);
-    let number = |what: &str, print: &str, k: u32| {
-        Rng::new(format!("{what}|{print}|{k}").bytes().fold(seed, fnv)).next_u64()
-    };
-    let lowest = |mut cards: Vec<(u64, Print)>, count: u32| {
-        cards.sort_unstable();
-        cards
-            .into_iter()
-            .take(count as usize)
-            .map(|(_, p)| p)
-            .collect::<Vec<_>>()
-    };
-    match &chance.kind {
-        ChanceKind::CoinFlip => chance.draw(&mut Rng::new(seed)),
-        ChanceKind::Prizes { count, .. } => {
-            let counts = prized_in_order(chance, *count, &number);
-            let prized = chance
-                .pool
-                .iter()
-                .zip(counts)
-                .flat_map(|((print, _), k)| std::iter::repeat_n(print.clone(), k as usize))
-                .collect();
-            Outcome::Cards(prized)
-        }
-        ChanceKind::Cards { count, .. } => {
-            // The deck: the pool less the prizes. Of each print, the copies that can't be
-            // prizes come first, then the ones that may be, numbered as `prized_in_order` does.
-            let (prized, room) = match &chance.unknown {
-                None => (vec![0; chance.pool.len()], vec![0; chance.pool.len()]),
-                Some(unknown) => (
-                    prized_in_order(chance, unknown.prizes, &number),
-                    chance.prize_room(),
-                ),
-            };
-            let mut deck: Vec<(u64, Print)> = Vec::new();
-            for (i, (print, n)) in chance.pool.iter().enumerate() {
-                let known = n - room[i];
-                deck.extend((0..known).map(|k| (number("o", print, k), print.clone())));
-                let mut maybe: Vec<(u64, u32)> = (0..room[i]).map(|k| (number("m", print, k), k)).collect();
-                maybe.sort_unstable();
-                for (_, k) in maybe.into_iter().skip(prized[i] as usize) {
-                    deck.push((number("o", print, known + k), print.clone()));
-                }
-            }
-            Outcome::Cards(lowest(deck, *count))
-        }
-    }
-}
-
-/// The prizes for `draw_in_order`, as how many of each pool entry: of the copies that may be
-/// prizes (`Chance::prize_room`), those with the lowest numbers; with uneven weights, tried
-/// again with new numbers until `Chance::prize_acceptance` takes them.
-fn prized_in_order(chance: &Chance, count: u32, number: &dyn Fn(&str, &str, u32) -> u64) -> Vec<u32> {
-    let room = chance.prize_room();
-    let mut counts = vec![0; chance.pool.len()];
-    for t in 0..1000 {
-        let m = if t == 0 { "m".to_string() } else { format!("m{t}") };
-        let mut cards: Vec<(u64, usize)> = chance
-            .pool
-            .iter()
-            .enumerate()
-            .flat_map(|(i, (print, _))| (0..room[i]).map(move |k| (i, print, k)))
-            .map(|(i, print, k)| (number(&m, print, k), i))
-            .collect();
-        cards.sort_unstable();
-        counts = vec![0; chance.pool.len()];
-        for (_, i) in cards.into_iter().take(count as usize) {
-            counts[i] += 1;
-        }
-        let u = (number(&format!("a{t}"), "", 0) >> 11) as f64 / (1u64 << 53) as f64;
-        if u < chance.prize_acceptance(&counts) {
-            break;
-        }
-    }
-    counts
 }
 
 /// A seed from the inputs, so a rerun on the same inputs is the same run.

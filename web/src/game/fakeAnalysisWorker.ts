@@ -38,3 +38,12 @@ export function answer(odds: GoalOdds | GoalAnswer) {
   const json = JSON.stringify({ kind: 'answer', answer: odds, positions: 1 })
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
+
+/** Answers the oldest run still going as past its position cap ("Too big for now"). */
+export function tooBig() {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  run.worker.answered++
+  const json = JSON.stringify({ kind: 'tooBig' })
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
+}

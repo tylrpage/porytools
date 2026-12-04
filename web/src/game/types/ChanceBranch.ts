@@ -18,10 +18,6 @@ outcome: Outcome,
  */
 picks?: Array<ChoicePick>, chance: number, 
 /**
- * For a sampled step: how many of its draws were this outcome.
- */
-count?: number, 
-/**
  * The odds after it.
  */
 odds: number, 

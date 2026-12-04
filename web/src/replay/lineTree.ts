@@ -36,20 +36,10 @@ export function outcomeWords(db: CardDb, outcome: Outcome): string {
   return [...counts].map(([name, n]) => (n === 1 ? name : `${n} ${name}`)).join(', ')
 }
 
-/** The chance row's title. `samples`: an estimate's step worked out from that many of its
- *  outcomes, drawn by their chance ("Draw · 400 picked by their chance"). */
-export function chanceTitle(kind: ChanceStep, samples?: number): string {
+/** The chance row's title. */
+export function chanceTitle(kind: ChanceStep): string {
   if (kind === 'opponentsChoice') return "Your opponent's choice (each as likely)"
-  const title = kind === 'draw' ? 'Draw' : kind === 'prizes' ? 'Your prizes' : 'Coin flip'
-  return samples === undefined ? title : `${title} · ${samples} picked by their chance`
-}
-
-/** An outcome's chance as a row shows it: "34%", or in an estimate's step how many of its
- *  picks it was ("3 of 400"). */
-export function chanceWords(chance: number, samples?: number): string {
-  return samples === undefined
-    ? wholePercent(chance)
-    : `${Math.round(chance * samples)} of ${samples}`
+  return kind === 'draw' ? 'Draw' : kind === 'prizes' ? 'Your prizes' : 'Coin flip'
 }
 
 /** "draws", "prize sets" or "flips": what "n more" counts. */
@@ -66,15 +56,9 @@ export function chanceMore(kind: ChanceStep, n: number): string {
 }
 
 /** "If you draw Rare Candy (34%)", for the log's branch and the line's label. */
-export function ifWords(
-  db: CardDb,
-  kind: ChanceStep,
-  outcome: Outcome,
-  chance: number,
-  samples?: number,
-): string {
+export function ifWords(db: CardDb, kind: ChanceStep, outcome: Outcome, chance: number): string {
   const what = outcomeWords(db, outcome)
-  const p = chanceWords(chance, samples)
+  const p = wholePercent(chance)
   if (kind === 'draw') return `If you draw ${what} (${p})`
   if (kind === 'prizes') return `If your prizes are ${what} (${p})`
   if (kind === 'opponentsChoice') return `If your opponent chooses ${what} (${p})`

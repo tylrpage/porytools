@@ -1,6 +1,5 @@
 // A Web Worker for the solver's odds and line tree (`analysisRunner` in analysis.ts): one
-// message at a time (a whole run, or a step of a split one), with its own copy of the WASM
-// solver. Messages: `AnalysisMessage` in, `AnalysisReply` out.
+// message, a whole run, with its own copy of the WASM solver. Messages: `AnalysisMessage` in, `AnalysisReply` out.
 import { answerMessage, type AnalysisMessage, type AnalysisReply } from './analysis.ts'
 import init from './wasm/porytools_solver.js'
 

@@ -10,8 +10,7 @@
 //! searches that find the same parts are **interchangeable**: one kind.
 //!
 //! **Which draws.** The player's, in the horizon's turn, not the opening hand, from a deck
-//! whose contents the player knows (so a goal card not drawn is in the deck); not while
-//! splitting, nor in an estimate.
+//! whose contents the player knows (so a goal card not drawn is in the deck).
 //!
 //! **Tracked cards.** The goal's prints, the sure searches, the other outs and the cards an
 //! out needs (`outs.rs`), and every card that isn't **harmless here**: a card whose use this
@@ -91,7 +90,7 @@ use super::groups::Step;
 use super::inert::{harmless_script, supporter_spent_or_playing};
 use super::outs::{given_in_play, outs_at, usable_in_play, usable_script};
 use super::reach::names;
-use super::{CardGroup, Est, Goal, Search, SolveError, Sum, choose, line};
+use super::{CardGroup, Goal, Search, SolveError, Sum, choose};
 
 /// A goal part in the hand.
 struct Part {
@@ -172,8 +171,6 @@ impl Search<'_> {
         };
         if !self.speed_ups.sure_out_groups
             || player != self.player
-            || self.splitting()
-            || self.sampling.is_some()
             || s.state().turn != self.last_turn
             || chance.unknown.is_some()
             || self.opening_hand(s, chance)
@@ -372,7 +369,7 @@ impl Search<'_> {
     }
 
     /// The draw's value by its groups (above).
-    pub(super) fn by_sure_out_groups(&self, s: &Session, draw: &Draw) -> Result<Est, SolveError> {
+    pub(super) fn by_sure_out_groups(&self, s: &Session, draw: &Draw) -> Result<f64, SolveError> {
         let mut sum = Sum::default();
         for group in draw.groups() {
             let by_example = group.covered || draw.harmless_cant_matter(&group.vectors[0]);
@@ -380,34 +377,23 @@ impl Search<'_> {
                 let example = draw.example(&group);
                 let mut next = s.clone();
                 next.call(example.clone()).expect("a possible outcome");
-                let est = self.deeper(
-                    || line::Move::Chance {
-                        outcome: example.clone(),
-                    },
-                    || self.estimate(&next, &[]),
-                )?;
+                let odds = self.value(&next, &[])?;
                 if !group.covered {
-                    sum.add(group.chance, est);
+                    sum.add(group.chance, odds);
                     continue;
                 }
-                if est.odds == 1.0
-                    && !est.sampled
+                if odds == 1.0
                     && let Some(line) = self.sure_line(&next)?
                     && draw.line_reads_counts(&next, &line, &group.key)
                 {
-                    sum.add(group.chance, Est::exact(1.0));
+                    sum.add(group.chance, 1.0);
                     continue;
                 }
             }
-            let members = group
-                .vectors
-                .iter()
-                .flat_map(|v| draw.hands(v))
-                .map(|(o, p)| (o, p, 0))
-                .collect();
+            let members = group.vectors.iter().flat_map(|v| draw.hands(v)).collect();
             self.add_by_line_reuse(s, members, &mut sum)?;
         }
-        Ok(sum.exact())
+        Ok(sum.total())
     }
 }
 

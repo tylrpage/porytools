@@ -42,12 +42,6 @@ function findOdds(sheet: HTMLElement, card: string, n: number) {
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
 }
 
-function choose(sheet: HTMLElement, name: string, label: string) {
-  const select = within(sheet).getAllByRole('combobox', { name }).at(-1)!
-  const option = within(select).getByRole('option', { name: label }) as HTMLOptionElement
-  fireEvent.change(select, { target: { value: option.value } })
-}
-
 describe('the Analysis tab through the WASM solver', () => {
   it('shows the odds the solver finds', async () => {
     render(
@@ -78,32 +72,6 @@ describe('the Analysis tab through the WASM solver', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
     findOdds(sheet, 'Hariyama', 2)
     expect(await within(cards()[2]).findByText('Already true here', {}, slow)).toBeVisible()
-
-    // Riolu Active, going first on turn 1: attaching the Fighting in hand pays Accelerating
-    // Stab {F}, and Can attack ignores the going-first rule.
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
-    choose(sheet, 'Part', 'Can attack')
-    choose(sheet, 'Pokémon', 'Riolu')
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(await within(cards()[3]).findByText('100%', {}, slow)).toBeVisible()
-
-    // One Energy a turn: never 2 on Riolu.
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
-    choose(sheet, 'Part', 'Energy attached')
-    fireEvent.change(within(sheet).getAllByRole('combobox', { name: 'How many' }).at(-1)!, {
-      target: { value: '2' },
-    })
-    choose(sheet, 'Pokémon', 'Riolu')
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(await within(cards()[4]).findByText('0%', {}, slow)).toBeVisible()
-
-    // Makuhita from your hand onto the Bench.
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Add a goal' }))
-    choose(sheet, 'Part', 'In play')
-    choose(sheet, 'Card or group', 'Makuhita')
-    choose(sheet, 'Where', 'On the Bench')
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    expect(await within(cards()[5]).findByText('100%', {}, slow)).toBeVisible()
   }, 20_000)
 
   it("lists the goal's outs on a result, an unsupported one marked", async () => {
@@ -122,8 +90,10 @@ describe('the Analysis tab through the WASM solver', () => {
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
     await within(card).findByText('46%', {}, slow)
-    expect(within(card).getByText(/^Outs:/).closest('p')).toHaveTextContent(
-      'Outs: Mega Lucario ex (unsupported), Ultra Ball',
-    )
+    expect(
+      within(card)
+        .getByText(/^Outs:/)
+        .closest('p'),
+    ).toHaveTextContent('Outs: Mega Lucario ex (unsupported), Ultra Ball')
   }, 20_000)
 })

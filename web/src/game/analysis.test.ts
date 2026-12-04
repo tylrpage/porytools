@@ -1,13 +1,11 @@
-// The analysis runner over many workers (M6 16): stand-in workers that run the real WASM, one
-// message at a time as the test lets them. The pool gives one worker's answer, Cancel stops
-// every worker of a run, and a queued goal waits for the whole pool.
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+// The analysis runner (M6a 01): stand-in workers that run the real WASM, one message at a
+// time as the test lets them. One goal is one worker call within a position cap; Cancel stops
+// the worker, and a queued goal waits for the run before it.
+import { beforeAll, describe, expect, it } from 'vitest'
 import { CardDb } from '../cards/db.ts'
 import type { CardData } from '../cards/types.ts'
 import {
   answerMessage,
-  BUDGET,
-  ESTIMATES,
   createAnalysisRunner,
   type AnalysisMessage,
   type AnalysisReply,
@@ -57,34 +55,40 @@ class StandIn implements WorkerLike {
   }
 }
 
-function pool(workers: number) {
+function runner(cap?: number) {
   const spawned: StandIn[] = []
-  const runner = createAnalysisRunner(() => {
+  const run = createAnalysisRunner(() => {
     const w = new StandIn()
     spawned.push(w)
     return w
-  }, workers)
+  }, cap)
   const live = () => spawned.filter((w) => !w.terminated)
-  /** Each live worker answers in turn until none has a message left. */
+  /** The live worker answers until none has a message left. */
   const drain = () => {
     while (live().some((w) => w.inbox.length > 0)) for (const w of live()) w.step()
   }
-  return { runner, spawned, live, drain }
+  return { runner: run, spawned, live, drain }
 }
 
 /** Records a run's events. */
 function events() {
-  const seen = { started: false, answer: undefined as GoalAnswer | undefined, error: '' }
+  const seen = {
+    started: false,
+    answer: undefined as GoalAnswer | undefined,
+    tooBig: false,
+    error: '',
+  }
   const events: RunEvents = {
     onStart: () => (seen.started = true),
     onDone: (a) => (seen.answer = a),
+    onTooBig: () => (seen.tooBig = true),
     onError: (e) => (seen.error = e),
   }
   return { seen, events }
 }
 
 // One Lillie's Determination in a small deck, from node 0 by your turn 1 going second: the
-// opening hand and the turn's draws give the split plenty of subproblems.
+// opening hand and the turn's draws give the search something to do.
 const DECK: [string, number][] = [
   ['MEG-72', 3], // Makuhita
   ['MEG-73', 2], // Hariyama
@@ -104,102 +108,56 @@ function job(atLeast: number): OddsJob {
   }
 }
 
-describe('the analysis runner over many workers', () => {
-  // These goals are small: past a first search of 1 position, they split.
-  const budget = { ...BUDGET }
-  beforeEach(() => Object.assign(BUDGET, budget, { first: 1 }))
-  afterEach(() => Object.assign(BUDGET, budget))
-
-  it('answers a small goal in one search, with no split', () => {
-    Object.assign(BUDGET, budget)
-    const { runner, spawned, drain } = pool(4)
+describe('the analysis runner', () => {
+  it('answers a goal in one worker call', () => {
+    const { runner: r, spawned, drain } = runner()
     const run = events()
-    runner.run(job(1), run.events)
+    r.run(job(1), run.events)
     drain()
     expect(run.seen.answer?.kind).toBe('odds')
     expect(spawned).toHaveLength(1)
+    expect(spawned[0].terminated).toBe(true)
   })
 
-  it('past the cap, estimates instead: "About", the same from many workers as from one', () => {
-    // Every exact try and every estimate but the last over the cap.
-    const tiny = { leaf: 1, total: 1 }
-    Object.assign(BUDGET, { first: 1, exact: tiny, estimate: tiny })
-    // Every draw estimated, on this small deck.
-    const estimates = ESTIMATES.splice(0, ESTIMATES.length, { above: 2, samples: 8 })
-    const one = pool(1)
-    const alone = events()
-    one.runner.run(job(1), alone.events)
-    one.drain()
-    const answer = alone.seen.answer
-    expect(answer?.kind === 'odds' && answer.margin).toBeGreaterThan(0)
-
-    const many = pool(4)
-    const split = events()
-    many.runner.run(job(1), split.events)
-    many.drain()
-    expect(split.seen.error).toBe('')
-    expect(split.seen.answer).toEqual(answer)
-    ESTIMATES.splice(0, ESTIMATES.length, ...estimates)
+  it('says too big past the position cap, and tries nothing else', () => {
+    const { runner: r, spawned, drain } = runner(1)
+    const run = events()
+    r.run(job(1), run.events)
+    drain()
+    expect(run.seen.tooBig).toBe(true)
+    expect(run.seen.answer).toBeUndefined()
+    expect(run.seen.error).toBe('')
+    expect(spawned).toHaveLength(1)
   })
 
-  it('gives the same odds and line tree as one worker', () => {
-    const one = pool(1)
-    const alone = events()
-    one.runner.run(job(1), alone.events)
-    one.drain()
-    expect(alone.seen.answer?.kind).toBe('odds')
-
-    const many = pool(4)
-    const split = events()
-    many.runner.run(job(1), split.events)
-    many.drain()
-    expect(split.seen.error).toBe('')
-    expect(split.seen.answer).toEqual(alone.seen.answer)
-    expect(many.spawned).toHaveLength(4)
-  })
-
-  it('makes a queued goal wait for the whole pool', () => {
-    const { runner, live, drain } = pool(4)
+  it('makes a queued goal wait for the run before it', () => {
+    const { runner: r, live, drain } = runner()
     const first = events()
     const second = events()
-    runner.run(job(1), first.events)
-    runner.run(job(2), second.events)
+    r.run(job(1), first.events)
+    r.run(job(2), second.events)
     expect(first.seen.started).toBe(true)
     expect(second.seen.started).toBe(false)
-    // The first search past its cap, the split, then a subproblem on each worker: all four
-    // busy with the first goal.
     live()[0].step()
-    live()[0].step()
-    expect(live().filter((w) => w.inbox.length > 0)).toHaveLength(4)
-    expect(second.seen.started).toBe(false)
-    drain()
     expect(first.seen.answer?.kind).toBe('odds')
+    expect(second.seen.started).toBe(true)
+    drain()
     expect(second.seen.answer?.kind).toBe('odds')
   })
 
-  it('stops every worker on Cancel, then runs the next goal', () => {
-    const { runner, spawned, live, drain } = pool(4)
+  it('stops the worker on Cancel, then runs the next goal in a fresh one', () => {
+    const { runner: r, spawned, drain } = runner()
     const cancelled = events()
     const next = events()
-    const cancel = runner.run(job(1), cancelled.events)
-    runner.run(job(2), next.events)
-    // The first search past its cap, then the split.
-    live()[0].step()
-    live()[0].step()
-    const busy = live()
-    expect(busy).toHaveLength(4)
+    const cancel = r.run(job(1), cancelled.events)
+    r.run(job(2), next.events)
+    const busy = spawned[0]
     cancel()
-    expect(busy.every((w) => w.terminated)).toBe(true)
+    expect(busy.terminated).toBe(true)
     expect(next.seen.started).toBe(true)
     drain()
     expect(cancelled.seen.answer).toBeUndefined()
     expect(next.seen.answer?.kind).toBe('odds')
-    expect(spawned.length).toBe(8)
-
-    const alone = pool(1)
-    const one = events()
-    alone.runner.run(job(2), one.events)
-    alone.drain()
-    expect(next.seen.answer).toEqual(one.seen.answer)
+    expect(spawned).toHaveLength(2)
   })
 })

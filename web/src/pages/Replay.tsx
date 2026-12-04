@@ -79,6 +79,7 @@ import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
   encodeStudy,
+  isAvailable,
   studyHasWork,
   type NoteAt,
   type Study,
@@ -1176,7 +1177,7 @@ function Viewer({
   const onMainLine = nodeShown === null || mainLine.has(nodeShown)
   /** What a run of these rows needs, at the node shown. */
   const specOf = (goal: StudyGoal): RunSpec | null => {
-    if (analyst === null) return null
+    if (analyst === null || !isAvailable(goal)) return null
     const node = from > 0 ? mLine[from - 1] : undefined
     let unnamedPrizes = 0
     try {
@@ -1247,6 +1248,7 @@ function Viewer({
     words: canRun
       ? goalWords(resolveStored(entries, goal.rows, goal.groups))
       : storedWords(db, goal.rows, goal.groups),
+    available: isAvailable(goal),
     run: goals.runs.get(goal.id),
   }))
   const otherGoals: OtherGoal[] = allGoals

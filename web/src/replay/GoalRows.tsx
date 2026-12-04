@@ -29,9 +29,10 @@ export default function GoalRows({
 }) {
   const groups = choices.groups
   const count = rows.reduce((n, row) => n + row.length, 0)
-  const parts = PARTS.filter(
-    (p) => p.part !== 'canAttack' || choices.pokemon.some((x) => x.attacks.length > 0),
-  )
+  // Only In hand is offered (M6a, docs/solver.md, "Scope"); a stored goal of another kind
+  // keeps its kind while it's edited.
+  const held = new Set(rows.flat().map((p) => p.part))
+  const parts = PARTS.filter((p) => p.part === 'inHand' || held.has(p.part))
   const fresh = () => freshPart('inHand', choices)
   const update = (i: number, j: number, p: GoalPart) =>
     onChange(rows.map((row, ri) => (ri === i ? row.map((old, ci) => (ci === j ? p : old)) : row)))

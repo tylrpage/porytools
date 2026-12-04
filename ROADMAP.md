@@ -967,8 +967,13 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   `docs/tickets/m6a/`. Owner calls: the solver item split into 03–05; 01 keeps the reference
   search on the site until 03 and drops the split and estimates from the crate too; before
   09, a node before the first deck search reads "Not available yet"
-- ☐ [01 The site runs one search per goal, In hand / This turn only](docs/tickets/m6a/01-one-search-per-goal.md)
-  · blocked by none
+- ☑ [01 The site runs one search per goal, In hand / This turn only](docs/tickets/m6a/01-one-search-per-goal.md)
+  · built (2026-12-03): the builder offers In hand only; a stored Next turn / In play / Can
+  attack / Energy attached goal opens "Not available yet" and runs nothing (setup horizons
+  stay, In hand only); one worker a goal (`createAnalysisRunner`, `POSITION_CAP` 250,000, the
+  WASM `line_tree` takes the cap and returns an `Attempt`); "Too big for now" past it; `split`,
+  `Sampling`, `Est`, `margin`, `samples`, `count`, `aboutPercent` and the split tests are gone
+  from the crate and the page. The reference search stays, now exact only.
 - ☐ [02 Know a better line?](docs/tickets/m6a/02-know-a-better-line.md) · blocked by 01
 - ☐ [03 Line rules with no draw: search for what's missing](docs/tickets/m6a/03-line-rules-no-draw.md)
   · blocked by 01

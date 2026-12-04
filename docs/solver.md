@@ -335,14 +335,15 @@ only to this reference; the line rules' are above.
 At each of the player's decisions take the best option; at each chance step average over
 what could happen given what the player knows (prizes unknown, deck order unknown after any
 shuffle; draws from an unknown deck as in `docs/engine.md`, "Draws from an unknown deck").
-It is exact up to the budget's position cap; past it, an **estimate** ("Estimates" below).
+It is exact; the site runs one search a goal within a position cap ("Running it", above).
 The headline is this optimal-play number, with its **line tree**.
 No range (owner, grill 2026-11-30): the hint policy only orders the search, and there is no
 clairvoyant search. The answer is seeded from its inputs (record, node, goal, horizon), so a
 rerun gives the same answer. Validation: sampled play of the line tree agrees with its
 number; on decks with no search cards it matches the odds page's exact numbers; brute force
 on tiny decks. The fallbacks decided with the owner (2026-12-01, ticket 17): cards that
-can't matter to the goal as one class (M6 19, exact), then estimates (M6 20).
+can't matter to the goal as one class (M6 19, exact). Estimates by sampling (M6 20) and the
+split across workers (M6 16) left the crate in M6a 01.
 
 In code (M6 05): `solver/src/solver/`, `odds(cards, record, node, goal, horizon)` →
 `Answer` (`AlreadyTrue`, or `Odds`); WASM `odds`. It opens an engine session at the node of
@@ -746,84 +747,13 @@ file); the whole crate with the 812 kept comparisons. Node 44's timing isn't a c
 Cycle groups as the solver counts them (chance, value, how valued). Tickets: M6 33 (steps
 1 to 3), M6 34 (steps 4 and 5).
 
-## Many workers
+## Split and estimates (removed)
 
-A goal runs on one Web Worker per core (`navigator.hardwareConcurrency`, at most 8), with
-the same answer and line tree as one search (M6 16; `solver/src/solver/split.rs`,
-`web/src/game/analysis.ts`). One goal at a time has the whole pool; the next waits.
-- **Split**: one worker walks the search from the node a few steps deep (its first
-  commands, choices and chance outcomes) and lists each position there as a **subproblem**:
-  the steps from the node and what order pruning puts to sleep there. It goes as deep as it
-  takes to have 8 subproblems a worker (at most 8 steps, 4,096 subproblems). The walk has
-  no transposition table and counts each subproblem 0, so it only ends a decision early
-  where the whole search would too (a sure line found without one).
-- **Solve**: the workers take subproblems from a queue in order (their sizes vary a lot),
-  each played from the node and searched with a table of its own: its odds and its line
-  tree.
-- **Combine**: one worker walks the same steps again with the subproblems' answers in
-  place: the best option at each decision by the same rule and order (the first of the
-  best), the chances summed in the same order at each chance step, the tree's outcomes,
-  `others` and `noWay` as the whole search writes them. Answers cross as the JSON the worker
-  wrote (Rust's `float_roundtrip`), so no number changes on the way.
-- **Only what's needed**: the whole search stops trying commands once one reaches the goal
-  for sure, and the subproblems after it can be huge (on turn 4 of the real game, lines
-  through Lillie's Determination that the whole search never opens). So the combined walk
-  also runs on the answers so far, an unanswered subproblem counting as unknown (NaN: no
-  comparison picks it, every sum keeps it), and lists the subproblems the answer may still
-  need. The page asks after each answer of exactly 1 (only those can end a decision) and
-  when nothing is left to take; workers on subproblems no longer needed stop, and the queue
-  drops them. A subproblem that stopped (an engine stop) is an error once no unanswered one
-  comes before it.
-- **Exact**: each subproblem's odds are its position's true odds, as in the whole search.
-  The one difference is the table: a worker can't use what another worker's search stored,
-  so it searches again what the whole search would look up. A worker keeps its own table
-  from one subproblem of a goal to the next (M6 20), with the numbers its keys name prints
-  by (each search numbers prints as it meets them, so a key means nothing to another
-  search without them): what it stored is still its key's odds. A value looked up there can
-  come from another position with the same key, so its chances could in principle add up in
-  another order and differ in the last bit (under 1e-12); the tests compare exactly and find
-  none, on the oracles, the Lillie's deck, setup goals and real nodes.
-- **Small goals aren't split** (M6 20): the page first runs one exact search with a small
-  position cap, and splits only when it hits it (on node 28 the split cost 3 ms → 20 ms).
-- `solve_leaf` takes a position cap and each answer says how many positions it took, for
-  the budget across workers ("Estimates").
-- Cancel stops every worker of the run; the next goal gets fresh ones.
-
-## Estimates
-
-Every goal gets an answer within the budget (owner, 2026-12-01, ticket 17: about 10 s a goal
-on the owner's desktop, all workers). Built in M6 20 (`Sampling` in `solver/src/solver/`,
-`BUDGET` and `ESTIMATES` in `web/src/game/analysis.ts`).
-- **Tries, in positions**: one exact search with a small cap (`BUDGET.first`); then the
-  exact search split across workers, a subproblem and all of them capped (`BUDGET.leaf`,
-  `BUDGET.total`); then each estimate in `ESTIMATES` under the same caps, each cheaper than
-  the last, the last with no cap, so no goal is left without an answer. Caps count
-  positions, not seconds, so the answer doesn't depend on the machine. A worker's kept table
-  makes a subproblem's count depend a little on which worker took what before it, so a goal
-  right at a cap could come out exact one run and estimated the next.
-- **An estimate**: each chance step with more than `above` outcomes (counted by class, as
-  the search takes them) is searched over `samples` outcomes drawn by their chance (with
-  repeats); everything else is exact, decisions included. A sampled step under another one
-  draws a quarter as many (at least 4; `Sampling::at_depth`): nested steps would multiply
-  their draws, and its noise is averaged over the draws above it. How many sampled steps are
-  above a position is part of its key. No clairvoyance: a drawn outcome is still only seen
-  after its step, and the decision before it takes the average.
-- **Seeded from the step**, not the line to it: from the question (record, node, goal,
-  horizon, going), the turn and whose cards they are. Each card's place is fixed in advance
-  per draw number (where it lies: prize or deck; its place in the deck), and a step's
-  outcome is read off that. So a position's estimate depends only on the position (the
-  transposition table and the split keep it: split and one search give the same estimate to
-  the last bit), and the options of a decision that reach draws from decks differing by a
-  few cards mostly see the same cards. That keeps the best-of over noisy estimates from
-  leaning high (common random numbers): on the oracles it leans under 2 points with 24
-  draws, where independent draws leaned 8 to 11.
-- **The margin**: the estimate's variance, from the draws' spread at each sampled step
-  (the sample variance over the draws, counting one more draw worth 0 and one worth 1 as the
-  "plus two" interval of a proportion does) plus the outcomes' own, carried up (at a decision
-  the chosen option's). The answer says "About 62% (±2)": the 95% interval, rounded up to
-  whole points, at least 1. On the oracles the exact odds lie inside it 94% of the time.
-- **The tree** marks a sampled step (`samples`): its outcomes are the ones drawn, each with
-  how many times (`count`) and that share as its chance. Lines still pass `check`.
+The split of one search across workers (M6 16) and the estimates by sampling big chance steps
+(M6 20: "About 62% (±2)") were built for the expectimax and left the site and the crate in
+M6a 01 (owner, 2026-12-03; [ADR 0004](adr/0004-line-rules-not-exhaustive-search.md)): the
+line rules' chances are exact, so there are no estimates, and one goal is one search in one
+worker. The history is in `ROADMAP.md` (M6 16, 20).
 
 ## Search
 

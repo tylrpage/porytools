@@ -7,9 +7,8 @@
 //! **Which chance steps.** For now the player's `Prizes` chance in the horizon's turn (their
 //! first look at their deck): its outcomes differ only by which of the unseen cards are the
 //! face-down prizes, so the members of a group differ only by which cards are left in the
-//! deck. Their hands, discard piles and Pokémon in play are the same. Not while splitting
-//! (the plan counts every outcome), nor at a sampled step. The player's draws are below
-//! ("Draws").
+//! deck. Their hands, discard piles and Pokémon in play are the same. The player's draws are
+//! below ("Draws").
 //!
 //! **The key.** For each tracked print, how many copies are left in the deck, capped: a print
 //! the goal's ceiling counts (`ceiling_cap`) at the goal's highest count, an out or a card an
@@ -83,7 +82,7 @@ use crate::game::Print;
 
 use super::outs::outs_at;
 use super::reach::names;
-use super::{Est, Goal, Search, SolveError, Sum, line};
+use super::{Goal, Search, SolveError, Sum};
 
 /// The most sure lines a draw keeps for line reuse (`by_line_reuse`).
 const REUSED_LINES: usize = 16;
@@ -134,22 +133,18 @@ impl Search<'_> {
         &self,
         s: &Session,
         chance: &Chance,
-        outcomes: &[(Outcome, f64, u32)],
+        outcomes: &[(Outcome, f64)],
     ) -> Option<Vec<Group>> {
         let ChanceKind::Prizes { player, .. } = chance.kind else {
             return None;
         };
-        if !self.speed_ups.capped_groups
-            || player != self.player
-            || self.splitting()
-            || s.state().turn != self.last_turn
-        {
+        if !self.speed_ups.capped_groups || player != self.player || s.state().turn != self.last_turn {
             return None;
         }
         let tracked = self.tracked(s, chance)?;
         let mut index: HashMap<Vec<u32>, usize> = HashMap::new();
         let mut groups: Vec<Group> = Vec::new();
-        for (i, (outcome, _, _)) in outcomes.iter().enumerate() {
+        for (i, (outcome, _)) in outcomes.iter().enumerate() {
             let Outcome::Cards(prized) = outcome else {
                 return None;
             };
@@ -227,10 +222,10 @@ impl Search<'_> {
     pub(super) fn grouped(
         &self,
         s: &Session,
-        outcomes: Vec<(Outcome, f64, u32)>,
+        outcomes: Vec<(Outcome, f64)>,
         groups: Vec<Group>,
-    ) -> Result<Est, SolveError> {
-        let mut values: Vec<Option<Est>> = vec![None; outcomes.len()];
+    ) -> Result<f64, SolveError> {
+        let mut values: Vec<Option<f64>> = vec![None; outcomes.len()];
         for group in groups {
             let first = &outcomes[group.members[0]].0;
             let mut next = s.clone();
@@ -239,25 +234,20 @@ impl Search<'_> {
             let prizes_known = next.state().players[self.player as usize].deck.contents.is_some();
             if many && prizes_known && self.ceiling_of(&next, true) == Some(0.0) {
                 for &i in &group.members {
-                    values[i] = Some(Est::exact(0.0));
+                    values[i] = Some(0.0);
                 }
                 continue;
             }
-            let est = self.deeper(
-                || line::Move::Chance {
-                    outcome: first.clone(),
-                },
-                || self.estimate(&next, &[]),
-            )?;
-            values[group.members[0]] = Some(est);
-            let sure = if many && est.odds == 1.0 && !est.sampled {
+            let odds = self.value(&next, &[])?;
+            values[group.members[0]] = Some(odds);
+            let sure = if many && odds == 1.0 {
                 self.sure_line(&next)?
             } else {
                 None
             };
             if sure.is_some_and(|line| sure_line_is_the_groups(&line, &group.left)) {
                 for &i in &group.members[1..] {
-                    values[i] = Some(est);
+                    values[i] = Some(odds);
                 }
                 continue;
             }
@@ -265,20 +255,14 @@ impl Search<'_> {
                 let outcome = &outcomes[i].0;
                 let mut next = s.clone();
                 next.call(outcome.clone()).expect("a possible outcome");
-                let est = self.deeper(
-                    || line::Move::Chance {
-                        outcome: outcome.clone(),
-                    },
-                    || self.estimate(&next, &[]),
-                )?;
-                values[i] = Some(est);
+                values[i] = Some(self.value(&next, &[])?);
             }
         }
         let mut sum = Sum::default();
-        for ((_, p, _), est) in outcomes.iter().zip(values) {
-            sum.add(*p, est.expect("every outcome valued"));
+        for ((_, p), odds) in outcomes.iter().zip(values) {
+            sum.add(*p, odds.expect("every outcome valued"));
         }
-        Ok(sum.exact())
+        Ok(sum.total())
     }
 
     /// Whether a draw is valued by line reuse (`by_line_reuse`): the player's, in the
@@ -286,7 +270,6 @@ impl Search<'_> {
     pub(super) fn draw_by_line_reuse(&self, s: &Session, chance: &Chance) -> bool {
         matches!(chance.kind, ChanceKind::Cards { player, .. } if player == self.player)
             && self.speed_ups.capped_groups
-            && !self.splitting()
             && s.state().turn == self.last_turn
             && !self.opening_hand(s, chance)
     }
@@ -297,22 +280,22 @@ impl Search<'_> {
     pub(super) fn by_line_reuse(
         &self,
         s: &Session,
-        outcomes: Vec<(Outcome, f64, u32)>,
-    ) -> Result<Est, SolveError> {
+        outcomes: Vec<(Outcome, f64)>,
+    ) -> Result<f64, SolveError> {
         let mut sum = Sum::default();
         self.add_by_line_reuse(s, outcomes, &mut sum)?;
-        Ok(sum.exact())
+        Ok(sum.total())
     }
 
     /// `by_line_reuse`'s outcomes, each added to `sum` with its chance.
     pub(super) fn add_by_line_reuse(
         &self,
         s: &Session,
-        outcomes: Vec<(Outcome, f64, u32)>,
+        outcomes: Vec<(Outcome, f64)>,
         sum: &mut Sum,
     ) -> Result<(), SolveError> {
         let mut lines: Vec<Reused> = Vec::new();
-        for (outcome, p, _) in outcomes {
+        for (outcome, p) in outcomes {
             let reused = lines.iter().position(|kept| {
                 if !kept.fits(&outcome) {
                     return false;
@@ -325,19 +308,13 @@ impl Search<'_> {
             if let Some(i) = reused {
                 let line = lines.remove(i);
                 lines.insert(0, line);
-                sum.add(p, Est::exact(1.0));
+                sum.add(p, 1.0);
                 continue;
             }
             let mut next = s.clone();
             next.call(outcome.clone()).expect("a possible outcome");
-            let est = self.deeper(
-                || line::Move::Chance {
-                    outcome: outcome.clone(),
-                },
-                || self.estimate(&next, &[]),
-            )?;
-            if est.odds == 1.0
-                && !est.sampled
+            let odds = self.value(&next, &[])?;
+            if odds == 1.0
                 && let Some(line) = self.sure_line(&next)?
             {
                 let plays = drawn_plays(s, &next, &line);
@@ -351,7 +328,7 @@ impl Search<'_> {
                     },
                 );
             }
-            sum.add(p, est);
+            sum.add(p, odds);
         }
         Ok(())
     }
@@ -373,7 +350,7 @@ impl Search<'_> {
                         return Ok(Some(line));
                     }
                     let (best, chosen) = self.best_command(&s, &asleep, None)?;
-                    let Some(chosen) = chosen.filter(|_| best.odds == 1.0 && !best.sampled) else {
+                    let Some(chosen) = chosen.filter(|_| best == 1.0) else {
                         return Ok(None);
                     };
                     line.push(Step::Command(chosen.command));
@@ -382,7 +359,7 @@ impl Search<'_> {
                 }
                 Pause::Choice(choice) if choice.player == self.player => {
                     let (best, picked) = self.best_picks(&s, &choice)?;
-                    let Some((picks, next)) = picked.filter(|_| best.odds == 1.0 && !best.sampled) else {
+                    let Some((picks, next)) = picked.filter(|_| best == 1.0) else {
                         return Ok(None);
                     };
                     line.push(Step::Picks { choice, picks });

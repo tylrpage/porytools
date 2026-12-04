@@ -3,7 +3,7 @@
 
 use porytools_solver::engine::{ChanceKind, Command, Pause, Session};
 use porytools_solver::game;
-use porytools_solver::solver::{Expand, Horizon, Leaf, LeafAnswer, Move, Question, SpeedUps, solve_leaf};
+use porytools_solver::solver::{Expand, Horizon, Move, line_tree_from};
 
 mod common;
 use common::cards;
@@ -63,24 +63,17 @@ fn at_node_26_fighting_gongs_prizes_chance_is_two_groups() {
     let closed_form = 1.0 - choose(all - riolus, count - riolus) / choose(all, count);
 
     let goal = in_hand_all(&["Riolu"]);
-    let q = Question {
-        cards: &cards,
-        record: &record,
+    let odds = line_tree_from(
+        &cards,
+        &record,
         node,
-        goal: &goal,
-        horizon: Horizon::ThisTurn,
-        going: None,
-        speed_ups: SpeedUps::ALL,
-        expand: Expand::SHOWN,
-        sampling: None,
-    };
-    let leaf = Leaf {
-        moves: vec![Move::Command { command }],
-        asleep: Vec::new(),
-    };
-    let LeafAnswer::Solved { odds, sampled, .. } = solve_leaf(&q, &leaf, u64::MAX).unwrap() else {
-        panic!("not solved");
-    };
-    assert!(!sampled);
+        &goal,
+        Horizon::ThisTurn,
+        None,
+        &[Move::Command { command }],
+        Expand::SHOWN,
+    )
+    .unwrap()
+    .odds();
     assert!((odds - closed_form).abs() < 1e-9, "{odds} vs {closed_form}");
 }

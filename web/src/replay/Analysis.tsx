@@ -7,7 +7,7 @@ import CardName from '../components/CardName.tsx'
 import type { Outs } from '../game/types/Outs'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
-import { aboutPercent, wholePercent } from '../odds/format.ts'
+import { wholePercent } from '../odds/format.ts'
 import Dialog from './Dialog.tsx'
 import GroupEditor from '../components/GroupEditor.tsx'
 import { newGroup, type NamedGroup } from '../odds/groups.ts'
@@ -66,6 +66,8 @@ export type AnalysisPlace =
 export interface GoalView {
   goal: StudyGoal
   words: string
+  /** Whether this version can answer it (`isAvailable`); if not, it has no run. */
+  available: boolean
   run: GoalRun | undefined
 }
 
@@ -407,7 +409,7 @@ function GoalCard({
   onNoting(on: boolean): void
   onNote(text: string | null): void
 }) {
-  const { goal, words, run } = view
+  const { goal, words, run, available } = view
   const when: GoalWhen = { horizon: goal.horizon, going: goal.going ?? setup?.going ?? undefined }
   const status = run?.status ?? { kind: 'waiting' as const }
   if (editing)
@@ -427,7 +429,13 @@ function GoalCard({
       <p className="goal-words">{words}</p>
       <p className="muted small">{horizonWords(when)}</p>
       <HorizonLine when={when} />
-      {status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
+      {!available && <p className="goal-status muted">Not available yet</p>}
+      {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
+      {status.kind === 'tooBig' && (
+        <p className="goal-status">
+          <span className="muted">Too big for now</span>
+        </p>
+      )}
       {status.kind === 'running' && <Running since={status.since} onCancel={onCancel} />}
       {status.kind === 'cancelled' && (
         <p className="goal-status">
@@ -445,11 +453,7 @@ function GoalCard({
       )}
       {status.kind === 'done' && status.answer.kind === 'odds' && run && (
         <>
-          <p className="goal-odds">
-            {status.answer.margin === undefined
-              ? wholePercent(status.answer.odds)
-              : aboutPercent(status.answer.odds, status.answer.margin)}
-          </p>
+          <p className="goal-odds">{wholePercent(status.answer.odds)}</p>
           <OutsLine outs={status.answer.outs} cards={run.cards} />
           <SupportLines cards={run.cards} supportDb={supportDb} />
           {run.unnamedPrizes > 0 && (
