@@ -125,7 +125,7 @@ positions are the groups, so their number follows the outs, not the deck.
   best play. A better line no rule proposes is a **missed line** ("Missed lines" below).
 - So the rules come in two kinds. Rules that **value** a line (draw groups, their chances,
   costs by count) need their exactness argument and tests. Rules that **propose or skip**
-  lines (thin before the shuffle, Lillie's Determination over Judge, Ultra Ball played or
+  lines (thin before the shuffle, which shuffle-and-draw Supporter, Ultra Ball played or
   kept) need no proof: a wrong one only misses a line.
 - **No clairvoyance**, unchanged: a play before a draw can't depend on the draw. After each
   group the line rules choose that group's plays. Prizes stay unknown before the first deck
@@ -186,8 +186,13 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    out or an Ability still to use this turn needs (owner, 2026-12-03). Discarding a card the
    line never uses changes nothing it does, so its odds stand. Ultra Ball has room when
    n − (goal cards kept) − (searches played) ≥ 2u for its group (n drawn, u Ultra Balls used).
-7. **More draws dominate**: between two Supporters that shuffle the hand in and draw n, the
-   larger n, both from the hand and when a search picks one.
+7. **Each shuffle-and-draw Supporter is an option** (owner, 2026-12-03; was "more draws
+   dominate"): each one in the hand, and each a search can pick (Meowth ex), is played and
+   valued by its own draw groups; the best is the answer, the one that draws more first among
+   equals. For an In hand goal the larger draw always wins (extra cards never lower an "at
+   least" goal, and the passive opponent's hand is never read), but Judge's line still reaches
+   the line tree with its odds: its shuffle of the opponent's hand counts for goals that read
+   it later.
 
 Built (M6a 03, `solver/src/solver/rules.rs`): rules 1, 2 and 6 with the prizes known, as one
 line with no chance step (with the deck known and no draw, a search finds its card for sure,
@@ -209,11 +214,13 @@ Built (M6a 04, `rules.rs`): rules 3, 4 and 7 with the prizes known. At a decisio
 shuffle-and-draw Supporter to play, the searches' line (rule 2 alone) is taken when it reaches
 the goal; otherwise every harmless play first (`Thin::harmless_play`), then each search Item
 in the hand, by the fixed preference, played first or kept, both lines valued and the better
-kept (equal: kept), then the Supporter that draws the most. A search played first discards
+kept (equal: kept), then each shuffle-and-draw Supporter in the hand as an option, valued
+and the best kept (equal: the one that draws more). A search played first discards
 only cards the shuffle can spare (no goal card, out, needed card or shuffle-and-draw
 Supporter) and takes a card it can then bench harmlessly, else as few as it may. With no
 such Supporter in hand and the turn's Supporter not played, a search that can find one
-(Meowth ex) is played and takes the one that draws the most. The draw splits into the M6 34
+(Meowth ex) is played, and each Supporter it can take is an option, valued alike. Until
+ticket 07 gives the tree its options, only the best option's line reaches it. The draw splits into the M6 34
 groups (`sure_outs.rs`: `Draw::groups`, `Draw::example`), and the rules run again on each
 group's example hand; a group whose line is worth 0 is summed into the step's no-way part.
 A draw the groups don't value ends the line unreached (0, never above). Judge has its card

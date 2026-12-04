@@ -217,7 +217,16 @@ impl Rules<'_> {
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
-                    Step::Choice(self.answer(&s, &choice, parts))
+                    let picks = self.answer(&s, &choice, parts);
+                    let supporters = self.supporter_options(&s, &choice, &picks);
+                    if supporters.len() > 1 {
+                        let options = supporters.into_iter().map(|pick| Step::Choice(vec![pick]));
+                        match self.best_option(&s, parts, kept, &playing, options)? {
+                            Decision::Line(line) => break line,
+                            _ => break LineStep::End { reached: false },
+                        }
+                    }
+                    Step::Choice(picks)
                 }
                 Pause::Chance(chance) => break self.draw(&s, &chance, parts, &playing)?,
                 Pause::Stopped(e) => return Err(SolveError::Engine(e)),
@@ -249,28 +258,25 @@ impl Rules<'_> {
             Some(command) => Decision::Play(command),
             None => Decision::End,
         };
-        let supporter = match mode {
-            Mode::Searches => None,
-            Mode::Any => self.shuffle_and_draw(s),
-        };
         if mode == Mode::Searches {
             return Ok(rule_2(s));
         }
+        let supporters = self.shuffle_and_draw(s);
         let searches = self.line(s, parts, Mode::Searches, &[])?;
         if searches.odds() == 1.0 {
             return Ok(Decision::Line(searches));
         }
-        let Some(supporter) = supporter else {
+        if supporters.is_empty() {
             return Ok(match self.search_for_a_draw(s, parts) {
                 Some(command) => Decision::Play(command),
                 None => rule_2(s),
             });
-        };
+        }
         if let Some(command) = self.harmless_play(s) {
             return Ok(Decision::Play(command));
         }
         let Some(search) = self.search_before_shuffle(s, kept) else {
-            return Ok(Decision::Play(supporter));
+            return self.best_option(s, parts, kept, "", supporters.into_iter().map(Step::Command));
         };
         // Played first: it and its cost leave the deck, what it finds goes back.
         let card = command_card(&search).expect("a search plays a card");
@@ -297,6 +303,66 @@ impl Rules<'_> {
         } else {
             kept
         }))
+    }
+
+    /// The options at a decision, each played and its line valued: the best, the first of
+    /// equals. One option is just played. `playing`: the card whose choice it is, for errors.
+    fn best_option(
+        &self,
+        s: &Session,
+        parts: &[Part],
+        kept: &[Id],
+        playing: &str,
+        options: impl Iterator<Item = Step>,
+    ) -> Result<Decision, SolveError> {
+        let mut options: Vec<Step> = options.collect();
+        if options.len() == 1 {
+            return Ok(match options.remove(0) {
+                Step::Command(command) => Decision::Play(command),
+                choice @ Step::Choice(_) => Decision::Line(self.after(s, parts, kept, playing, choice)?),
+            });
+        }
+        let mut best: Option<LineStep> = None;
+        for option in options {
+            let line = self.after(s, parts, kept, playing, option)?;
+            if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
+                best = Some(line);
+            }
+        }
+        Ok(best.map_or(Decision::End, Decision::Line))
+    }
+
+    /// The line that plays `step` from `s`, then follows the rules.
+    fn after(
+        &self,
+        s: &Session,
+        parts: &[Part],
+        kept: &[Id],
+        playing: &str,
+        step: Step,
+    ) -> Result<LineStep, SolveError> {
+        let mut next = s.clone();
+        let card = match &step {
+            Step::Command(command) => self.name_of(s, command),
+            Step::Choice(_) => playing.to_string(),
+        };
+        let nodes = play_step(&mut next, &step, &card)?;
+        let rest = self.line(&next, parts, Mode::Any, kept)?;
+        let odds = rest.odds();
+        Ok(match step {
+            Step::Command(command) => LineStep::Command {
+                odds,
+                command,
+                nodes,
+                next: Box::new(rest),
+            },
+            Step::Choice(picks) => LineStep::Choice {
+                odds,
+                picks,
+                nodes,
+                next: Box::new(rest),
+            },
+        })
     }
 
     /// Rule 4: the player's draw, split into its draw groups (`sure_outs.rs`: keyed by what
@@ -405,25 +471,49 @@ impl Rules<'_> {
             .map(|h| h.command.clone())
     }
 
-    /// A legal play of a Supporter in the hand whose effect is "shuffle your hand into your
-    /// deck, then draw n": the one that draws the most (rule 7, more draws dominate), the
-    /// first of equals.
-    fn shuffle_and_draw(&self, s: &Session) -> Option<Command> {
+    /// The legal plays of a Supporter in the hand whose effect is "shuffle your hand into your
+    /// deck, then draw n", one per print, the one that draws the most first (rule 7: each is
+    /// an option, valued by its own draw groups).
+    fn shuffle_and_draw(&self, s: &Session) -> Vec<Command> {
         let state = s.state();
         let legal = s.legal_commands();
-        let mut best: Option<(Command, (u32, u32))> = None;
+        let mut found: Vec<(Command, (u32, u32), &str)> = Vec::new();
         for &card in &state.players[self.search.player as usize].hand {
             let command = Command::PlayCard { card };
-            let Some(draws) = self.draws(s, card) else {
+            let (Some(draws), Some(print)) = (self.draws(s, card), state.print_of(card)) else {
                 continue;
             };
             if legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
-                && best.as_ref().is_none_or(|(_, most)| draws > *most)
+                && !found.iter().any(|(_, _, p)| *p == print)
             {
-                best = Some((command, draws));
+                found.push((command, draws, print));
             }
         }
-        best.map(|(command, _)| command)
+        // Stable: the first of equals stays first.
+        found.sort_by_key(|f| std::cmp::Reverse(f.1));
+        found.into_iter().map(|(command, _, _)| command).collect()
+    }
+
+    /// When the rules' answer to a search takes a shuffle-and-draw Supporter: every such
+    /// Supporter the search offers, the one that draws the most first (rule 7's options).
+    fn supporter_options(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick]) -> Vec<Pick> {
+        let [Pick::Print(taken)] = picks else {
+            return Vec::new();
+        };
+        if choice.kind != ChoiceKind::Search || self.draws_of(s, taken).is_none() {
+            return Vec::new();
+        }
+        let mut options: Vec<(Pick, (u32, u32))> = choice
+            .options
+            .iter()
+            .filter_map(|o| match o {
+                Pick::Print(print) => Some((o.clone(), self.draws_of(s, print)?)),
+                _ => None,
+            })
+            .collect();
+        options.sort_by_key(|o| std::cmp::Reverse(o.1));
+        options.dedup_by(|a, b| a.0 == b.0);
+        options.into_iter().map(|(pick, _)| pick).collect()
     }
 
     /// The fewest and most cards a card draws, worked out now, if it is a shuffle-and-draw

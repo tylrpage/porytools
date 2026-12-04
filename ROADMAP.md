@@ -1005,6 +1005,10 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   playable the wide run's kept odds for mlucario-ceruledge are stale (node 95 "Mega Lucario
   ex" 0 → 0.509): skipped by the kept-nodes test (`STALE` in `solver_speed_ups.rs`) until the
   rerun below
+- ☑ Rule 7 as options (owner, 2026-12-03): each shuffle-and-draw Supporter in the hand, and
+  each one a search can pick, is played and valued by its own draw groups, the best kept
+  (Lillie's Determination for every In hand goal). Only the best reaches the tree until 07
+  shows options (Judge with its odds beside Lillie's)
 - ☐ Rerun the wide run at M6a's end and drop `STALE` (owner, 2026-12-03: more of the
   Lucario game's cards are coming first): `cargo test --release --test solver_speed_ups --
   --ignored --nocapture`, about 30 minutes, in the background with a log

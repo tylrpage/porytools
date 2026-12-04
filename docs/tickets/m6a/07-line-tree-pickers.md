@@ -10,7 +10,10 @@ after and one example hand). The page shows one line at a time, never nested: ro
 bottom, one action each in its log sentence; a decision with options and a chance step are
 pickers; picking another rewrites the rows below. The default line: the best option, and at
 each chance step the likeliest group that can still reach the goal. "No outs" ends the line.
-Opening the line on the board deals one concrete hand per group picked.
+Opening the line on the board deals one concrete hand per group picked. The options rule 3
+and rule 7 already value (a search played first or kept; each shuffle-and-draw Supporter,
+from the hand or picked by a search: Lillie's Determination and Judge both shown with their
+odds, owner 2026-12-03) are pickers.
 
 **Seams:**
 - solver: the tree for node 26: options with odds, groups with chances summing to 1.
