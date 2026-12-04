@@ -974,7 +974,10 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   WASM `line_tree` takes the cap and returns an `Attempt`); "Too big for now" past it; `split`,
   `Sampling`, `Est`, `margin`, `samples`, `count`, `aboutPercent` and the split tests are gone
   from the crate and the page. The reference search stays, now exact only.
-- ☐ [02 Know a better line?](docs/tickets/m6a/02-know-a-better-line.md) · blocked by 01
+- ☑ [02 Know a better line?](docs/tickets/m6a/02-know-a-better-line.md)
+  · built (2026-12-03): the button, box and Copy on every answer, "Already true here" and "Too
+  big for now" (not "Not available yet"); `web/src/replay/feedback.ts` writes the JSON;
+  `notConsidered` is empty until 03.
 - ☐ [03 Line rules with no draw: search for what's missing](docs/tickets/m6a/03-line-rules-no-draw.md)
   · blocked by 01
 - ☐ [04 Shuffle-and-draw Supporter, split into draw groups](docs/tickets/m6a/04-shuffle-and-draw-groups.md)

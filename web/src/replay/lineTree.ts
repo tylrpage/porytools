@@ -2,6 +2,9 @@
 // outcome says, and a line as a record to show on the board.
 import type { CardDb } from '../cards/db.ts'
 import { wholePercent } from '../odds/format.ts'
+import { Describer } from '../game/replay.ts'
+import type { Solver } from '../game/solver.ts'
+import { cardLookup, partsText } from './steps.ts'
 import type { GameRecord } from '../game/solver.ts'
 import type { ChanceStep } from '../game/types/ChanceStep.ts'
 import type { LineStep } from '../game/types/LineStep.ts'
@@ -83,4 +86,19 @@ export function likeliestNodes(step: LineStep): Node[] {
 /** The tree's record with `nodes` after it. */
 export function lineRecord(tree: LineTree, nodes: Node[]): GameRecord {
   return { ...tree.record, nodes: [...tree.record.nodes, ...nodes] }
+}
+
+/** The line's actions as log sentences, following each chance step's likeliest outcome (the
+ *  feedback JSON's `answer.line`). */
+export function lineSentences(db: CardDb, solver: Solver, tree: LineTree): string[] {
+  const nodes = likeliestNodes(tree.root)
+  const record = lineRecord(tree, nodes)
+  const first = tree.record.nodes.length
+  return nodes.map((_, j) => {
+    const at = first + j
+    const before = at === 0 ? solver.fold({ ...record, nodes: [] }) : solver.fold(record, at - 1)
+    const after = solver.fold(record, at)
+    const d = new Describer(record.viewpoint, before, after, cardLookup(db))
+    return partsText(db, d.action(record.nodes[at].action))
+  })
 }

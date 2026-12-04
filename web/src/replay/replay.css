@@ -1858,3 +1858,19 @@
   margin-bottom: 0.2rem;
   font-weight: 600;
 }
+
+.know-better {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.3rem 0;
+}
+
+.know-better label {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.know-better textarea {
+  width: 100%;
+  box-sizing: border-box;
+}

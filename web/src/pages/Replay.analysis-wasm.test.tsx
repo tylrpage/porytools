@@ -3,7 +3,7 @@
 // Basic Fighting Energy. The fixture is `your_turn_1(TINY_DECK, TINY_HAND, 0, PRIZES_A,
 // FIGHTING)` from solver/src/solver/tests.rs, written out as JSON. A file of its own, since
 // the card data loads once per file.
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
@@ -95,5 +95,34 @@ describe('the Analysis tab through the WASM solver', () => {
         .getByText(/^Outs:/)
         .closest('p'),
     ).toHaveTextContent('Outs: Mega Lucario ex (unsupported), Ultra Ball')
+  }, 20_000)
+
+  it("copies the answer's line and outs as feedback", async () => {
+    const written: string[] = []
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: (t: string) => (written.push(t), Promise.resolve()) },
+    })
+    render(
+      <MemoryRouter initialEntries={['/replay']}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.keyDown(window, { key: 'End' })
+    fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+    const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+
+    // The same goal as above: 13/28, found only through Ultra Ball.
+    findOdds(sheet, 'Mega Lucario ex', 1)
+    const card = within(sheet).getAllByRole('article')[0]
+    await within(card).findByText('46%', {}, slow)
+    fireEvent.click(within(card).getByRole('button', { name: 'Know a better line?' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    const json = JSON.parse(written[0])
+    expect(json.answer.odds).toBeCloseTo(13 / 28)
+    expect(json.answer.line.join(' ')).toMatch(/Ultra Ball/)
+    expect(json.outs).toEqual(['Mega Lucario ex', 'Ultra Ball'])
   }, 20_000)
 })

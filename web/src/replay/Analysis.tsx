@@ -26,6 +26,8 @@ import type { GoalRun } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
 import LineTreeView, { type TreeOpen } from './LineTreeView.tsx'
+import { feedbackJson } from './feedback.ts'
+import { lineSentences } from './lineTree.ts'
 
 /** What the goal cards' line trees need: their folding (kept by the page, so a phone's sheet
  *  reopens where it was), and the line on the board. */
@@ -35,6 +37,17 @@ export interface TreeLines {
   toggle(goal: number, key: string, open: boolean): void
   shown: LineShown | null
   onShow(line: LineShown): void
+}
+
+/** What "Know a better line?" needs of the node shown. */
+export interface FeedbackContext {
+  node: StudyGoal['node']
+  /** The player's turn as the UI says it ("Your turn 4"). */
+  turn: string
+  /** The card-support data version. */
+  cardSupport: string
+  /** The Study's code, worked out when the player copies. */
+  study(): string
 }
 
 /** A goal's horizon and, for a setup goal at node 0, going first or second. */
@@ -89,6 +102,7 @@ export default function Analysis({
   onNote,
   onJump,
   lines,
+  feedback,
   scroll,
 }: {
   place: AnalysisPlace
@@ -106,6 +120,7 @@ export default function Analysis({
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
   lines: TreeLines
+  feedback: FeedbackContext
   /** Where the tab was scrolled to, kept by the page (a phone's sheet reopens there). */
   scroll?: { top(): number; onScroll(top: number): void }
 }) {
@@ -174,6 +189,7 @@ export default function Analysis({
             editing={editing === id}
             noting={noting === id}
             lines={lines}
+            feedback={feedback}
             onCancel={() => onCancel(id)}
             onRerun={() => onRerun(id)}
             onEdit={() => setEditing(id)}
@@ -384,6 +400,7 @@ function GoalCard({
   editing,
   noting,
   lines,
+  feedback,
   onCancel,
   onRerun,
   onEdit,
@@ -400,6 +417,7 @@ function GoalCard({
   editing: boolean
   noting: boolean
   lines: TreeLines
+  feedback: FeedbackContext
   onCancel(): void
   onRerun(): void
   onEdit(): void
@@ -476,6 +494,16 @@ function GoalCard({
           )}
         </>
       )}
+      {(status.kind === 'tooBig' || (status.kind === 'done' && run)) && (
+        <KnowBetterLine
+          goal={goal}
+          words={`${words}, ${lowerFirst(horizonWords(when))}`}
+          run={run}
+          feedback={feedback}
+          lines={lines}
+          supportDb={supportDb}
+        />
+      )}
       {noting ? (
         <NoteEditor initial={goal.note ?? ''} onSave={onNote} onCancel={() => onNoting(false)} />
       ) : goal.note ? (
@@ -495,6 +523,100 @@ function GoalCard({
         )}
       </div>
     </article>
+  )
+}
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/** **Know a better line?** (docs/solver.md, "Missed lines"): a box for the player's line and a
+ *  Copy button for the feedback JSON they send the owner. */
+function KnowBetterLine({
+  goal,
+  words,
+  run,
+  feedback,
+  lines,
+  supportDb,
+}: {
+  goal: StudyGoal
+  /** The goal and its horizon in words. */
+  words: string
+  run: GoalRun | undefined
+  feedback: FeedbackContext
+  lines: TreeLines
+  supportDb: CardDb | null
+}) {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(null), 2000)
+    return () => clearTimeout(t)
+  }, [copied])
+  if (!open)
+    return (
+      <p>
+        <button type="button" className="link" onClick={() => setOpen(true)}>
+          Know a better line?
+        </button>
+      </p>
+    )
+  const json = () => {
+    const status = run?.status
+    let answer: { odds: number; line: string[] } | null = null
+    let outs: string[] = []
+    if (status?.kind === 'done') {
+      const a = status.answer
+      if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
+      else {
+        answer = {
+          odds: a.odds,
+          line: supportDb && 'tree' in a ? lineSentences(supportDb, lines.solver, a.tree) : [],
+        }
+        outs = (a.outs?.outs ?? []).flatMap((out) => {
+          const card = run?.cards.find((c) => c.prints.includes(out.print))
+          return card ? [card.name] : []
+        })
+      }
+    }
+    return feedbackJson({
+      node: feedback.node,
+      turn: feedback.turn,
+      goal,
+      goalText: words,
+      answer,
+      outs,
+      notConsidered: [],
+      cardSupport: feedback.cardSupport,
+      text,
+      study: feedback.study(),
+    })
+  }
+  return (
+    <div className="know-better">
+      <label>
+        <span className="small">The line you’d play, or what looks wrong</span>
+        <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="goal-actions">
+        <button type="button" onClick={() => setOpen(false)}>
+          Close
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() =>
+            navigator.clipboard.writeText(json()).then(
+              () => setCopied('yes'),
+              () => setCopied('failed'),
+            )
+          }
+        >
+          {copied === 'yes' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : 'Copy'}
+        </button>
+      </div>
+    </div>
   )
 }
 

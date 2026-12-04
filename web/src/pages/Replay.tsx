@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useSearchParams } from 'react-router'
-import { loadCardDbWithSupport, type CardDb } from '../cards/db.ts'
+import { loadCardDbWithSupport, SUPPORT_DATA_VERSION, type CardDb } from '../cards/db.ts'
 import { useCardDb } from '../cards/useCardDb.ts'
 import { analysisCards, analysisRunner } from '../game/analysis.ts'
 import {
@@ -1508,6 +1508,12 @@ function Viewer({
       onNote={noteGoal}
       onJump={jumpToGoal}
       lines={treeLines}
+      feedback={{
+        node: nodeShown,
+        turn: mSteps.find((s) => s.node === nodeShown)?.turnText ?? 'Setup',
+        cardSupport: String(SUPPORT_DATA_VERSION),
+        study: () => encodeStudy({ record, notes: studyNotes?.notes ?? [], goals: allGoals }),
+      }}
       scroll={{
         top: () => analysisScroll.current,
         onScroll: (top) => {

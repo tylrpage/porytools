@@ -1,0 +1,137 @@
+// "Know a better line?" on the Analysis tab (docs/solver.md, "Missed lines"): on every answer
+// and on "Too big for now", never on "Not available yet". Runs are stubbed with a fake Worker.
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.tsx'
+import { answer, FakeWorker, tooBig } from '../game/fakeAnalysisWorker.ts'
+import { loadSolver } from '../game/solver.ts'
+import type { GoalOdds } from '../game/types/GoalOdds.ts'
+import { decodeStudy, type StudyGoal } from '../replay/study.ts'
+import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import tinyDeck from '../../../solver/tests/fixtures/solver-tiny-deck.json?raw'
+import cardsJson from '../../public/data/cards.json?raw'
+
+beforeAll(async () => {
+  const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
+    c.charCodeAt(0),
+  )
+  await loadSolver(bytes)
+})
+
+const seed = (goals: StudyGoal[]) =>
+  localStorage.setItem(
+    'porytools.replay.session',
+    JSON.stringify({ kind: 'study', study: { record: JSON.parse(tinyDeck), notes: [], goals } }),
+  )
+
+const written: string[] = []
+
+beforeEach(() => {
+  FakeWorker.all = []
+  written.length = 0
+  localStorage.clear()
+  vi.stubGlobal('Worker', FakeWorker)
+  vi.stubGlobal('navigator', {
+    ...navigator,
+    clipboard: {
+      writeText: (text: string) => {
+        written.push(text)
+        return Promise.resolve()
+      },
+    },
+  })
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async (url: string) =>
+        new Response(url.endsWith('card-support.json') ? '{"version":1,"cards":{}}' : cardsJson),
+    ),
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const inHand: StudyGoal = {
+  id: 0,
+  node: 9,
+  rows: [[{ part: 'inHand', key: 'card:ASC-113', atLeast: 1 }]],
+  horizon: 'thisTurn',
+}
+
+async function open() {
+  render(
+    <MemoryRouter initialEntries={['/replay']}>
+      <App />
+    </MemoryRouter>,
+  )
+  const slider = await screen.findByRole('slider', { name: 'Action' })
+  fireEvent.keyDown(slider, { key: 'End' })
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  return screen.getByRole('dialog', { name: 'Analysis' })
+}
+
+const KNOW = 'Know a better line?'
+
+describe('Know a better line?', () => {
+  it('shows on an answer, and Copy puts the feedback JSON on the clipboard', async () => {
+    seed([inHand])
+    const sheet = await open()
+    expect(within(sheet).queryByRole('button', { name: KNOW })).toBeNull()
+    answer({ kind: 'odds', odds: 0.4567 } as GoalOdds)
+    fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
+    const box = within(sheet).getByRole('textbox', {
+      name: 'The line you’d play, or what looks wrong',
+    })
+    fireEvent.change(box, { target: { value: 'Poké Pad first' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    const json = JSON.parse(written[0])
+    expect(json).toMatchObject({
+      format: 'porytools-feedback',
+      version: 1,
+      node: 9,
+      // The fixture is all-seeing, so the UI counts by player.
+      turn: "Player 1's turn 1",
+      goal: { node: 9, rows: inHand.rows, horizon: 'thisTurn' },
+      goalText: expect.stringMatching(/in hand, this turn$/),
+      answer: { odds: 0.4567, line: [] },
+      notConsidered: [],
+      cardSupport: '1',
+      feedback: 'Poké Pad first',
+    })
+    expect(json.goal).not.toHaveProperty('id')
+    // The Study code opens the same game and goal.
+    const decoded = decodeStudy(json.study)
+    expect('study' in decoded && decoded.study.goals[0].rows).toEqual(inHand.rows)
+  })
+
+  it('shows on "Too big for now", with no answer', async () => {
+    seed([inHand])
+    const sheet = await open()
+    tooBig()
+    fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    expect(JSON.parse(written[0]).answer).toBeNull()
+  })
+
+  it('shows on "Already true here"', async () => {
+    seed([inHand])
+    const sheet = await open()
+    answer({ kind: 'alreadyTrue' } as GoalOdds)
+    fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    expect(JSON.parse(written[0]).answer).toEqual({ odds: 1, line: [] })
+  })
+
+  it('never shows on "Not available yet"', async () => {
+    seed([{ ...inHand, horizon: 'nextTurn' }])
+    const sheet = await open()
+    expect(sheet).toHaveTextContent('Not available yet')
+    expect(within(sheet).queryByRole('button', { name: KNOW })).toBeNull()
+  })
+})
