@@ -90,7 +90,7 @@ use super::groups::Step;
 use super::inert::{harmless_script, supporter_spent_or_playing};
 use super::outs::{given_in_play, outs_at, usable_in_play, usable_script};
 use super::reach::names;
-use super::{CardGroup, Goal, Search, SolveError, Sum, choose};
+use super::{CardGroup, Goal, GroupCards, Search, SolveError, Sum, choose};
 
 /// A goal part in the hand.
 struct Part {
@@ -583,6 +583,61 @@ impl Draw {
             prints.extend(class_cards(class, take));
         }
         Outcome::Cards(prints)
+    }
+
+    /// A group's name by its outs: for a covered group, each goal part's cards drawn and each
+    /// kind of sure search's (at least, as the key caps them); otherwise each tracked class's
+    /// cards drawn, exactly.
+    pub(super) fn name(&self, group: &Group) -> Vec<GroupCards> {
+        let prints = |classes: &[usize]| -> Vec<Print> {
+            let mut out: Vec<Print> = Vec::new();
+            for &c in classes {
+                for (print, _) in &self.tracked[c].prints {
+                    if !out.contains(print) {
+                        out.push(print.clone());
+                    }
+                }
+            }
+            out
+        };
+        let mut name = Vec::new();
+        if group.covered {
+            let (parts, sures) = group.key.split_at(self.parts.len());
+            for (part, &count) in self.parts.iter().zip(parts) {
+                if count > 0 {
+                    name.push(GroupCards {
+                        count,
+                        prints: prints(&part.classes),
+                        search: false,
+                    });
+                }
+            }
+            for (sure, &count) in self.sures.iter().zip(sures) {
+                if count > 0 {
+                    let finds: Vec<usize> = sure
+                        .finds
+                        .iter()
+                        .flat_map(|&p| self.parts[p].classes.iter().copied())
+                        .collect();
+                    name.push(GroupCards {
+                        count,
+                        prints: prints(&finds),
+                        search: true,
+                    });
+                }
+            }
+        } else {
+            for (c, &count) in group.key.iter().enumerate().take(self.tracked.len()) {
+                if count > 0 {
+                    name.push(GroupCards {
+                        count,
+                        prints: prints(&[c]),
+                        search: false,
+                    });
+                }
+            }
+        }
+        name
     }
 
     /// The hands of a count vector, one per set of classes, each with its chance.

@@ -3,10 +3,11 @@ import type { ChanceBranch } from "./ChanceBranch.ts";
 import type { ChanceStep } from "./ChanceStep.ts";
 import type { ChoicePick } from "./ChoicePick.ts";
 import type { Command } from "./Command.ts";
+import type { LineOption } from "./LineOption.ts";
 import type { Node } from "./Node.ts";
 import type { Others } from "./Others.ts";
 
 /**
  * One step of a line, from the position before it.
  */
-export type LineStep = { "step": "command", odds: number, command: Command, nodes: Array<Node>, next: LineStep, } | { "step": "choice", odds: number, picks: Array<ChoicePick>, nodes: Array<Node>, next: LineStep, } | { "step": "chance", odds: number, kind: ChanceStep, outcomes: Array<ChanceBranch>, others: Others | null, noWay: Others | null, } | { "step": "end", reached: boolean, };
+export type LineStep = { "step": "command", odds: number, command: Command, nodes: Array<Node>, next: LineStep, } | { "step": "choice", odds: number, picks: Array<ChoicePick>, nodes: Array<Node>, next: LineStep, } | { "step": "chance", odds: number, kind: ChanceStep, outcomes: Array<ChanceBranch>, others: Others | null, noWay: Others | null, } | { "step": "options", odds: number, options: Array<LineOption>, } | { "step": "end", reached: boolean, };

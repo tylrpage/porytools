@@ -42,7 +42,8 @@ mod thin;
 
 use key::{Key, Keys};
 pub use line::{
-    Attempt, ChanceBranch, ChanceStep, Expand, GoalAnswer, LineStep, LineTree, Move, Others, Question,
+    Attempt, ChanceBranch, ChanceStep, Expand, GoalAnswer, GroupCards, LineOption, LineStep, LineTree, Move, OptionPlay,
+    Others, Question,
     answer, attempt, line_tree, line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
 };
 pub use outs::{Out, OutKind, Outs, outs};

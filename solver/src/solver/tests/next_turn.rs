@@ -270,7 +270,7 @@ fn the_line_tree_shows_the_opponents_choice_as_a_chance_step() {
                 ..
             } => break (outcomes, *odds),
             LineStep::Chance { outcomes, .. } => outcomes[0].next.as_ref().unwrap(),
-            LineStep::End { .. } => panic!("no opponent's choice"),
+            LineStep::Options { .. } | LineStep::End { .. } => panic!("no opponent's choice"),
         };
     };
     let mut named: Vec<(&Outcome, f64)> = outcomes.iter().map(|o| (&o.outcome, o.chance)).collect();

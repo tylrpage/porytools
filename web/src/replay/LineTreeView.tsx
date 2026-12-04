@@ -107,6 +107,8 @@ export default function LineTreeView({
         ]
       case 'chance':
         return [chanceRow(step, path, key, labels)]
+      case 'options':
+        return rows(step.options[0].line, path, key, labels)
     }
   }
 

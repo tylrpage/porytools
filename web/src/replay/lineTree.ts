@@ -78,6 +78,8 @@ export function likeliestNodes(step: LineStep): Node[] {
       const first = step.outcomes[0]
       return first?.next ? [...first.nodes, ...likeliestNodes(first.next)] : []
     }
+    case 'options':
+      return likeliestNodes(step.options[0].line)
     case 'end':
       return []
   }

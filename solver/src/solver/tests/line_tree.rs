@@ -175,6 +175,7 @@ impl Walk<'_> {
                     self.step(next, &after, chances + 1);
                 }
             }
+            LineStep::Options { .. } => panic!("the reference search offers no options"),
             LineStep::End { reached } => {
                 self.lines += 1;
                 // The line, written as a branch of the record, passes check, and its chance
@@ -317,6 +318,7 @@ fn a_chance_step_lists_its_top_outcomes_lines_and_sums_the_rest() {
                     });
                     step = outcomes[0].next.as_ref().unwrap();
                 }
+                LineStep::Options { .. } => panic!("the reference search offers no options"),
                 LineStep::End { .. } => break,
             }
         }

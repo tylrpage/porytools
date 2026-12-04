@@ -69,6 +69,11 @@ fn lines(tree: &LineTree) -> Vec<(Record, bool)> {
             LineStep::Command { nodes, next, .. } | LineStep::Choice { nodes, next, .. } => {
                 go(next, &with(nodes), out)
             }
+            LineStep::Options { options, .. } => {
+                for option in options {
+                    go(&option.line, record, out);
+                }
+            }
             LineStep::Chance {
                 odds,
                 outcomes,
@@ -245,6 +250,7 @@ fn play(cards: &Cards, tree: &LineTree, names: &[&str], rng: &mut Rng) -> bool {
                 s.answer(picks).unwrap();
                 step = next;
             }
+            LineStep::Options { options, .. } => step = &options[0].line,
             LineStep::Chance { outcomes, no_way, .. } => {
                 let Pause::Chance(chance) = s.pause() else {
                     panic!("no chance here");

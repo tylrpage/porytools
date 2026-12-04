@@ -10,7 +10,8 @@ use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Command, Session};
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, Expand, Goal, GoalAnswer, Horizon, LineStep, Question, SpeedUps, rules_attempt, rules_table,
+    Attempt, Expand, Goal, GoalAnswer, Horizon, LineOption, LineStep, OptionPlay, Question, SpeedUps, rules_attempt,
+    rules_table,
 };
 
 mod common;
@@ -63,6 +64,7 @@ fn line_to_the_draw<'a>(s: &Session<'a>, mut step: &'a LineStep) -> (Vec<String>
                 s.answer(picks).unwrap();
                 step = next;
             }
+            LineStep::Options { options, .. } => step = &options[0].line,
             LineStep::Chance { .. } | LineStep::End { .. } => return (plays, s, step),
         }
     }
@@ -108,6 +110,107 @@ fn node_44_answers_within_the_cap_with_the_owners_line() {
         plays.iter().any(|p| p == "use Lunatone")
     });
     assert!(lunar_cycle, "no group uses Lunar Cycle");
+}
+
+/// The options of the first decision with options along the line (the best followed).
+fn first_options(step: &LineStep) -> &[LineOption] {
+    match step {
+        LineStep::Command { next, .. } | LineStep::Choice { next, .. } => first_options(next),
+        LineStep::Options { options, .. } => options,
+        LineStep::Chance { .. } | LineStep::End { .. } => panic!("no options before {step:?}"),
+    }
+}
+
+/// Every chance step of the tree, every option followed, checked to have its groups' chances
+/// sum to 1, its odds their chance-weighted sum, and its groups' names all different; how
+/// many there are.
+fn chance_steps_summing_to_1(step: &LineStep) -> usize {
+    match step {
+        LineStep::Command { next, .. } | LineStep::Choice { next, .. } => chance_steps_summing_to_1(next),
+        LineStep::Options { odds, options } => {
+            assert_eq!(*odds, options[0].odds);
+            assert!(options.windows(2).all(|w| w[0].odds >= w[1].odds), "the best first");
+            options.iter().map(|o| chance_steps_summing_to_1(&o.line)).sum()
+        }
+        LineStep::Chance {
+            odds,
+            outcomes,
+            others,
+            no_way,
+            ..
+        } => {
+            let rest = [others, no_way].into_iter().flatten();
+            let total = outcomes.iter().map(|o| o.chance).sum::<f64>() + rest.clone().map(|o| o.chance).sum::<f64>();
+            assert!((total - 1.0).abs() < 1e-9, "the groups' chances sum to {total}");
+            let weighted = outcomes.iter().map(|o| o.chance * o.odds).sum::<f64>()
+                + rest.map(|o| o.chance * o.odds).sum::<f64>();
+            assert!((weighted - odds).abs() < 1e-9, "{weighted} vs {odds}");
+            let names: Vec<_> = outcomes.iter().map(|o| o.group.clone().expect("a group's name")).collect();
+            for (i, name) in names.iter().enumerate() {
+                assert!(!names[..i].contains(name), "two groups named {name:?}");
+            }
+            1 + outcomes
+                .iter()
+                .map(|o| chance_steps_summing_to_1(o.next.as_deref().expect("every group has its line")))
+                .sum::<usize>()
+        }
+        LineStep::End { .. } => 0,
+    }
+}
+
+/// Odds as the owner's reviewed table prints them (two decimals of a percent).
+fn percent(p: f64) -> String {
+    format!("{:.2}%", p * 100.0)
+}
+
+#[test]
+fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
+    // The table the owner reviewed (ticket 06): Meowth ex takes Lillie's Determination
+    // (88.55%) or Judge (52.17%); under each, Ultra Ball played before the shuffle or kept
+    // (88.55% / 87.16% under Lillie's, 52.17% / 49.69% under Judge).
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let goal = in_hand_all(&["Solrock", "Riolu"]);
+    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, tree, .. },
+        ..
+    } = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    assert_eq!(percent(odds), "88.55%");
+    let name = |print: &str| cards.of_print(print).unwrap().name.clone();
+    let words = |options: &[LineOption]| -> Vec<(OptionPlay, String, String)> {
+        options
+            .iter()
+            .map(|o| (o.play, name(&o.print), percent(o.odds)))
+            .collect()
+    };
+    let supporters = first_options(&tree.root);
+    assert_eq!(
+        words(supporters),
+        [
+            (OptionPlay::Take, "Lillie's Determination".into(), "88.55%".into()),
+            (OptionPlay::Take, "Judge".into(), "52.17%".into()),
+        ]
+    );
+    let under = |i: usize| words(first_options(&supporters[i].line));
+    assert_eq!(
+        under(0),
+        [
+            (OptionPlay::Play, "Ultra Ball".into(), "88.55%".into()),
+            (OptionPlay::Keep, "Ultra Ball".into(), "87.16%".into()),
+        ]
+    );
+    assert_eq!(
+        under(1),
+        [
+            (OptionPlay::Play, "Ultra Ball".into(), "52.17%".into()),
+            (OptionPlay::Keep, "Ultra Ball".into(), "49.69%".into()),
+        ]
+    );
+    assert!(chance_steps_summing_to_1(&tree.root) > 4);
 }
 
 #[test]

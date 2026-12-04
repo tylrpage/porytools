@@ -7,8 +7,8 @@ use super::inert::{LUNATONE, SOLROCK, contents, play_first};
 use super::line_rules::answer;
 use super::*;
 use crate::engine::Session;
-use super::line_rules::chances;
-use crate::solver::{GoalAnswer, LineStep};
+use super::line_rules::{chances, option_words};
+use crate::solver::{GoalAnswer, LineStep, OptionPlay};
 
 const PSYCHIC: &str = "MEE-5";
 
@@ -175,6 +175,7 @@ fn chance_steps_summing_to_1(step: &LineStep) -> usize {
                 .map(chance_steps_summing_to_1)
                 .sum::<usize>()
         }
+        LineStep::Options { options, .. } => options.iter().map(|o| chance_steps_summing_to_1(&o.line)).sum(),
         LineStep::End { .. } => 0,
     }
 }
@@ -191,6 +192,7 @@ fn deepest_chain(step: &LineStep) -> usize {
                 .max()
                 .unwrap_or(0)
         }
+        LineStep::Options { options, .. } => options.iter().map(|o| deepest_chain(&o.line)).max().unwrap_or(0),
         LineStep::End { .. } => 0,
     }
 }
@@ -309,14 +311,16 @@ fn of_two_drawing_abilities_competing_for_one_energy_the_better_order_is_kept() 
         panic!("already true");
     };
     assert!(close(odds, lunar_cycle_first), "{odds} vs {lunar_cycle_first} (the other order {draw_2_first})");
-    let LineStep::Command {
-        command: crate::engine::Command::UseAbility { pokemon },
-        ..
-    } = &tree.root
-    else {
+    // Both orders are options with their odds, Lunar Cycle first.
+    let LineStep::Options { options, .. } = &tree.root else {
         panic!("{:?}", tree.root);
     };
-    assert_eq!(s.state().print_of(*pokemon), Some(LUNATONE), "Lunar Cycle goes first");
+    let named: Vec<_> = options.iter().map(option_words).collect();
+    assert_eq!(named.len(), 2, "{named:?}");
+    assert_eq!((named[0].0, named[0].1), (OptionPlay::UseAbility, LUNATONE), "{named:?}");
+    assert!(close(named[0].2, lunar_cycle_first), "{named:?}");
+    assert_eq!((named[1].0, named[1].1), (OptionPlay::UseAbility, ENERGY_DRAW_2_POKEMON), "{named:?}");
+    assert!(close(named[1].2, draw_2_first), "{named:?}");
 }
 
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon

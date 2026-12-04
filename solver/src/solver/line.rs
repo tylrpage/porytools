@@ -95,9 +95,42 @@ pub enum LineStep {
         others: Option<Others>,
         no_way: Option<Others>,
     },
+    /// A decision where the line rules offered options (M6a 07): each with its line and odds,
+    /// the best first; `odds` is the best's.
+    Options { odds: f64, options: Vec<LineOption> },
     /// The goal's check (the player attacks or ends the turn, or the horizon's turn is over),
     /// or a position with no way left to the goal: the line ends here.
     End { reached: bool },
+}
+
+/// One option at a decision: what it plays, its odds and its line (which starts with that
+/// play, except for a search kept).
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LineOption {
+    pub play: OptionPlay,
+    /// The card it plays, uses, takes or keeps.
+    pub print: Print,
+    pub odds: f64,
+    pub line: Box<LineStep>,
+}
+
+/// What an option does, for its picker's name.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OptionPlay {
+    /// Plays the card from the hand.
+    Play,
+    /// Benches the Basic.
+    Bench,
+    /// Uses the Pokémon's Ability.
+    UseAbility,
+    /// Takes the card with the search being answered.
+    Take,
+    /// Keeps the search in the hand for the Supporter's shuffle (rule 3).
+    Keep,
 }
 
 /// What a chance step is.
@@ -134,6 +167,26 @@ pub struct ChanceBranch {
     pub nodes: Vec<Node>,
     /// The line from there; `None` when it isn't expanded (`line_tree_from` expands it).
     pub next: Option<Box<LineStep>>,
+    /// For a draw group of the line rules: what it drew, by its outs. Empty: no out. The
+    /// outcome is one example hand of the group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub group: Option<Vec<GroupCards>>,
+}
+
+/// Cards a draw group drew (M6a 07): how many, of which cards.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GroupCards {
+    /// Exactly this many, or for a group that reaches by its searches alone (covered), at least.
+    pub count: u32,
+    /// The cards counted together: one card's prints, or a goal part's.
+    pub prints: Vec<Print>,
+    /// Searches that find one of `prints` (interchangeable ones counted together), not the
+    /// cards themselves.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub search: bool,
 }
 
 /// Outcomes of a chance step summed together.
@@ -359,7 +412,8 @@ impl LineStep {
         match self {
             LineStep::Command { odds, .. }
             | LineStep::Choice { odds, .. }
-            | LineStep::Chance { odds, .. } => *odds,
+            | LineStep::Chance { odds, .. }
+            | LineStep::Options { odds, .. } => *odds,
             LineStep::End { reached } => {
                 if *reached {
                     1.0
@@ -506,6 +560,7 @@ impl Search<'_> {
                 chance,
                 odds,
                 next: line,
+                group: None,
             });
         }
         let no_way: Vec<_> = no_way.into_iter().map(|(o, _, p, v)| (o, p, v)).collect();

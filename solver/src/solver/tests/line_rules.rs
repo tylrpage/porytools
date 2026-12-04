@@ -8,7 +8,7 @@ use super::small_boards::all_in_hand;
 use super::*;
 use crate::engine::{Command, Session};
 use crate::solver::rules::{Step, play_step};
-use crate::solver::{Attempt, Expand, GoalAnswer, LineStep, Question, SolveError, rules_attempt};
+use crate::solver::{Attempt, Expand, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, SolveError, rules_attempt};
 
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
 const LILLIES_DETERMINATION: &str = "MEG-119";
@@ -58,6 +58,7 @@ fn walk(s: &Session<'static>, goal: &Goal) -> (f64, Vec<String>, Session<'static
                 at.answer(picks).unwrap();
                 step = next;
             }
+            LineStep::Options { options, .. } => step = &options[0].line,
             LineStep::Chance { .. } => panic!("no chance step without a draw"),
             LineStep::End { .. } => break,
         }
@@ -553,6 +554,7 @@ fn plays_ultra_ball(s: &Session<'static>, tree: &LineStep) -> bool {
                 step = next;
             }
             LineStep::Choice { next, .. } => step = next,
+            LineStep::Options { options, .. } => step = &options[0].line,
             LineStep::Chance { .. } | LineStep::End { .. } => return false,
         }
     }
@@ -584,6 +586,41 @@ fn ultra_ball_played_beats_ultra_ball_kept_in_a_small_deck() {
     };
     assert!(close(odds, 5.0 / 7.0), "{odds}");
     assert!(plays_ultra_ball(&s, &tree.root));
+}
+
+/// The options of the first decision with options along the line (the best option followed).
+pub(super) fn first_options(step: &LineStep) -> &[LineOption] {
+    match step {
+        LineStep::Command { next, .. } | LineStep::Choice { next, .. } => first_options(next),
+        LineStep::Options { options, .. } => options,
+        LineStep::Chance { .. } | LineStep::End { .. } => panic!("no options before {step:?}"),
+    }
+}
+
+/// An option as its play, its card and its odds.
+pub(super) fn option_words(option: &LineOption) -> (OptionPlay, &str, f64) {
+    (option.play, option.print.as_str(), option.odds)
+}
+
+#[test]
+fn ultra_ball_played_and_kept_are_both_options_with_their_odds_the_better_first() {
+    // As `ultra_ball_played_beats_ultra_ball_kept_in_a_small_deck`: played 5/7, kept 11/21.
+    let s = ultra_ball_before_the_shuffle(crate::cards::testing::DRAW_4_SUPPORTER, 2, 0);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &riolu_and_fighting()) else {
+        panic!("already true");
+    };
+    let options: Vec<_> = first_options(&tree.root).iter().map(option_words).collect();
+    assert_eq!(options.len(), 2, "{options:?}");
+    assert_eq!(options[0].0, OptionPlay::Play);
+    assert_eq!(options[0].1, ULTRA_BALL);
+    assert!(close(options[0].2, 5.0 / 7.0), "{options:?}");
+    assert_eq!(options[1].0, OptionPlay::Keep);
+    assert_eq!(options[1].1, ULTRA_BALL);
+    assert!(close(options[1].2, 11.0 / 21.0), "{options:?}");
+    assert!(close(odds, 5.0 / 7.0));
+    // The played option's line starts by playing it; the kept one's doesn't.
+    let first = &first_options(&tree.root)[0];
+    assert!(plays_ultra_ball(&s, &first.line));
 }
 
 #[test]
@@ -657,6 +694,7 @@ fn supporters_played(s: &Session<'static>, tree: &LineStep) -> Vec<String> {
                 at.answer(picks).unwrap();
                 step = next;
             }
+            LineStep::Options { options, .. } => step = &options[0].line,
             LineStep::Chance { .. } | LineStep::End { .. } => return played,
         }
     }
@@ -727,4 +765,79 @@ fn between_lillies_determination_and_judge_the_line_plays_lillies() {
     let kept = super::small_boards::kept_odds("Lillie's or Draw 4 in hand", &["Makuhita"]);
     assert!(close(odds, kept), "{odds} vs the kept {kept}");
     assert_eq!(supporters_played(&s, &tree.root), [LILLIES_DETERMINATION]);
+}
+
+#[test]
+fn lillies_determination_and_judge_both_reach_the_tree_with_their_odds() {
+    // The board of `between_lillies_determination_and_judge_the_line_plays_lillies`. Lillie's:
+    // the kept odds. Judge: the reference search's odds on the same board with a Basic
+    // Fighting Energy for Lillie's in the hand, where Judge is the only Supporter to play.
+    const JUDGE: &str = "POR-76";
+    let hand = |supporter| [RIOLU, POKE_PAD, JUDGE, supporter, FIGHTING, FIGHTING, FIGHTING];
+    let s = lillies_or_draws_4_with(JUDGE, hand(LILLIES_DETERMINATION));
+    let goal = in_hand(MAKUHITA, 1);
+    let GoalAnswer::Odds { tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    let lillies = super::small_boards::kept_odds("Lillie's or Draw 4 in hand", &["Makuhita"]);
+    let judge_only = lillies_or_draws_4_with(JUDGE, hand(FIGHTING));
+    let record = judge_only.record().clone();
+    let (reference, _) = crate::solver::line_tree_with(
+        cards(),
+        &record,
+        record.main_line_end(),
+        &goal,
+        Horizon::ThisTurn,
+        SpeedUps::ALL,
+        Expand::SHOWN,
+    )
+    .unwrap();
+    let GoalAnswer::Odds { odds: judge, .. } = reference else {
+        panic!("already true");
+    };
+    let options: Vec<_> = first_options(&tree.root).iter().map(option_words).collect();
+    assert_eq!(options.len(), 2, "{options:?}");
+    assert_eq!((options[0].0, options[0].1), (OptionPlay::Play, LILLIES_DETERMINATION));
+    assert!(close(options[0].2, lillies), "{options:?} vs {lillies}");
+    assert_eq!((options[1].0, options[1].1), (OptionPlay::Play, JUDGE));
+    assert!(close(options[1].2, judge), "{options:?} vs {judge}");
+    assert!(judge < lillies);
+}
+
+#[test]
+fn a_draws_groups_are_named_by_their_outs() {
+    // "Riolu in hand" on `lillies_the_only_way`: Lillie's Determination draws 8 of 50, with 2
+    // Riolu and 2 searches that find it (Poké Pad, Fighting Gong). Two groups reach: a Riolu
+    // drawn, 1 − C(48,8)/C(50,8); no Riolu but a search, (C(48,8) − C(46,8))/C(50,8). The
+    // rest (neither) has no way.
+    let c = |n: u64, k: u64| (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64);
+    let riolu = 1.0 - c(48, 8) / c(50, 8);
+    let search = (c(48, 8) - c(46, 8)) / c(50, 8);
+    let s = lillies_the_only_way();
+    let GoalAnswer::Odds { tree, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
+        panic!("already true");
+    };
+    let LineStep::Command { next, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let LineStep::Chance { outcomes, no_way, .. } = &**next else {
+        panic!("{next:?}");
+    };
+    let named: Vec<_> = outcomes
+        .iter()
+        .map(|o| (o.group.clone().expect("a draw group has its name"), o.chance))
+        .collect();
+    let cards = |search: bool| {
+        vec![GroupCards {
+            count: 1,
+            prints: vec![RIOLU.to_string()],
+            search,
+        }]
+    };
+    assert_eq!(named.len(), 2, "{named:?}");
+    assert_eq!(named[0].0, cards(false));
+    assert!(close(named[0].1, riolu), "{named:?} vs {riolu}");
+    assert_eq!(named[1].0, cards(true));
+    assert!(close(named[1].1, search), "{named:?} vs {search}");
+    assert!(close(no_way.unwrap().chance, c(46, 8) / c(50, 8)));
 }

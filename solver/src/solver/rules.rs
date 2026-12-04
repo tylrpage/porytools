@@ -13,7 +13,7 @@ use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
 
-use super::line::{ChanceBranch, ChanceStep, Others};
+use super::line::{ChanceBranch, ChanceStep, LineOption, OptionPlay, Others};
 use super::outs::{OutKind, Outs, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
 use super::thin::{draw_range, shuffle_then_draw};
@@ -31,23 +31,13 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
     Ok(attempt_traced(q, max_positions)?.0)
 }
 
-/// An option the rules valued before the line's first draw (`table`): how deep among the
-/// options valued it sits, what it plays, its odds, and whether it was kept.
-#[derive(Clone, Debug)]
-pub(super) struct OptionNote {
-    pub level: u32,
-    pub label: String,
-    pub odds: f64,
-    pub kept: bool,
-}
-
-/// The question's answer by the line rules, as `attempt`, with the options valued before the
-/// first draw, and the session the line starts from.
+/// The question's answer by the line rules, as `attempt`, and the session the line starts
+/// from.
 pub(super) fn attempt_traced<'a>(
     q: &Question<'a>,
     max_positions: u64,
-) -> Result<(Attempt, Vec<OptionNote>, Option<Session<'a>>), SolveError> {
-    let attempt = |a: Attempt| Ok((a, Vec::new(), None));
+) -> Result<(Attempt, Option<Session<'a>>), SolveError> {
+    let attempt = |a: Attempt| Ok((a, None));
     // The setup is always before the first deck search.
     if q.horizon.your_turn().is_some() {
         return attempt(Attempt::BeforeFirstSearch);
@@ -87,8 +77,6 @@ pub(super) fn attempt_traced<'a>(
         paying_for_a_draw: std::cell::Cell::new(false),
         thinning: std::cell::Cell::new(false),
         draws_deep: std::cell::Cell::new(0),
-        option_level: std::cell::Cell::new(0),
-        options: std::cell::RefCell::new(Vec::new()),
         harmless: std::cell::RefCell::new(Vec::new()),
     };
     let root = match rules.best_line(&s) {
@@ -111,7 +99,7 @@ pub(super) fn attempt_traced<'a>(
         },
         positions: rules.positions.get(),
     };
-    Ok((answer, rules.options.into_inner(), Some(s)))
+    Ok((answer, Some(s)))
 }
 
 /// A part of a conjunction: at least `n` cards of `group` in hand.
@@ -134,10 +122,6 @@ struct Rules<'r, 'c> {
     thinning: std::cell::Cell<bool>,
     /// How many draws the line being worked out has had.
     draws_deep: std::cell::Cell<u32>,
-    /// How many options' lines are being valued inside one another.
-    option_level: std::cell::Cell<u32>,
-    /// The options valued before the first draw, for the table.
-    options: std::cell::RefCell<Vec<OptionNote>>,
     /// The prints each draw the line is inside counted as harmless, outermost first.
     harmless: std::cell::RefCell<Vec<Vec<Print>>>,
 }
@@ -344,8 +328,7 @@ impl Rules<'_, '_> {
             &Step::Command(search.clone()),
             &self.name_of(s, &search),
         )?;
-        let name = self.name_of(s, &search);
-        let rest = self.valuing(|| self.line(&after, parts, Mode::Any, kept))?;
+        let rest = self.line(&after, parts, Mode::Any, kept)?;
         let played = LineStep::Command {
             odds: rest.odds(),
             command: search,
@@ -355,11 +338,13 @@ impl Rules<'_, '_> {
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
         keeping.push(card);
-        let kept = self.valuing(|| self.line(s, parts, Mode::Any, &keeping))?;
-        let play_it = played.odds() > kept.odds();
-        self.note(format!("{name} played before the shuffle"), played.odds(), play_it);
-        self.note(format!("{name} kept for the shuffle"), kept.odds(), !play_it);
-        Ok(Decision::Line(if play_it { played } else { kept }))
+        let kept = self.line(s, parts, Mode::Any, &keeping)?;
+        let print = s.state().print_of(card).expect("a card in the hand").to_string();
+        // Kept first, so it stays first when they're equal.
+        Ok(Decision::Line(options_step(vec![
+            (OptionPlay::Keep, print.clone(), kept),
+            (OptionPlay::Play, print, played),
+        ])))
     }
 
     /// The options at a decision, each played and its line valued: the best, the first of
@@ -379,24 +364,45 @@ impl Rules<'_, '_> {
                 choice @ Step::Choice(_) => Decision::Line(self.after(s, parts, kept, playing, choice)?),
             });
         }
-        let mut best: Option<LineStep> = None;
-        let mut notes = Vec::new();
+        let mut lines = Vec::new();
         for option in options {
-            let label = self.label(s, playing, &option);
-            let line = self.valuing(|| self.after(s, parts, kept, playing, option))?;
-            notes.push((label, line.odds()));
-            if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
-                best = Some(line);
+            let (play, print) = self.option_of(s, &option);
+            let line = self.after(s, parts, kept, playing, option)?;
+            lines.push((play, print, line));
+        }
+        Ok(if lines.is_empty() {
+            Decision::End
+        } else {
+            Decision::Line(options_step(lines))
+        })
+    }
+
+    /// What an option plays, for its picker: the play and the card.
+    fn option_of(&self, s: &Session, step: &Step) -> (OptionPlay, Print) {
+        let state = s.state();
+        let print = |id: Id| state.print_of(id).unwrap_or_default().to_string();
+        match step {
+            Step::Command(Command::PlayBasic { card }) => (OptionPlay::Bench, print(*card)),
+            Step::Command(Command::UseAbility { pokemon }) => {
+                let top = state
+                    .players
+                    .iter()
+                    .flat_map(|p| p.active.iter().chain(&p.bench))
+                    .find(|pk| pk.stack[0] == *pokemon)
+                    .and_then(|pk| pk.stack.last().copied())
+                    .unwrap_or(*pokemon);
+                (OptionPlay::UseAbility, print(top))
+            }
+            Step::Command(command) => (OptionPlay::Play, command_card(command).map(print).unwrap_or_default()),
+            Step::Choice(picks) => {
+                let taken = picks.iter().find_map(|pick| match pick {
+                    Pick::Print(p) => Some(p.clone()),
+                    Pick::Card(id) => Some(print(*id)),
+                    _ => None,
+                });
+                (OptionPlay::Take, taken.unwrap_or_default())
             }
         }
-        let best_odds = best.as_ref().map(LineStep::odds);
-        let mut marked = false;
-        for (label, odds) in notes {
-            let kept = !marked && Some(odds) == best_odds;
-            marked |= kept;
-            self.note(label, odds, kept);
-        }
-        Ok(best.map_or(Decision::End, Decision::Line))
     }
 
     /// The line that plays `step` from `s`, then follows the rules.
@@ -491,6 +497,7 @@ impl Rules<'_, '_> {
         let mut odds = 0.0;
         for group in draw.groups() {
             let example = draw.example(&group);
+            let name = draw.name(&group);
             let mut next = s.clone();
             let written = next.record().nodes.len();
             next.call(example.clone()).map_err(|reason| SolveError::Refused {
@@ -517,6 +524,7 @@ impl Rules<'_, '_> {
                 odds: value,
                 nodes,
                 next: Some(Box::new(line)),
+                group: Some(name),
             });
         }
         outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
@@ -527,54 +535,6 @@ impl Rules<'_, '_> {
             others: None,
             no_way: (no_way.count > 0).then_some(no_way),
         })
-    }
-
-    /// Values an option's line, one level deeper among the options (for the table).
-    fn valuing<T>(&self, f: impl FnOnce() -> Result<T, SolveError>) -> Result<T, SolveError> {
-        self.option_level.set(self.option_level.get() + 1);
-        let out = f();
-        self.option_level.set(self.option_level.get() - 1);
-        out
-    }
-
-    /// Notes an option valued before the first draw, for the table.
-    fn note(&self, label: String, odds: f64, kept: bool) {
-        if self.draws_deep.get() == 0 {
-            self.options.borrow_mut().push(OptionNote {
-                level: self.option_level.get(),
-                label,
-                odds,
-                kept,
-            });
-        }
-    }
-
-    /// An option in words: the card it plays, or the cards a choice takes.
-    fn label(&self, s: &Session, playing: &str, step: &Step) -> String {
-        match step {
-            Step::Command(command) => {
-                let name = self.name_of(s, command);
-                match command {
-                    Command::PlayBasic { .. } => format!("bench {name}"),
-                    Command::UseAbility { .. } => format!("use {name}'s Ability"),
-                    _ => format!("play {name}"),
-                }
-            }
-            Step::Choice(picks) => {
-                let names: Vec<String> = picks
-                    .iter()
-                    .map(|pick| match pick {
-                        Pick::Print(print) => self
-                            .search
-                            .cards
-                            .of_print(print)
-                            .map_or_else(|| print.clone(), |c| c.name.clone()),
-                        other => format!("{other:?}"),
-                    })
-                    .collect();
-                format!("{playing}: take {}", names.join(", "))
-            }
-        }
     }
 
     fn count(&self) -> Result<(), SolveError> {
@@ -1467,6 +1427,25 @@ fn alternatives(goal: &Goal) -> Vec<Vec<Part<'_>>> {
 }
 
 /// The line tree of a line's steps, ending in `end`: each step at the odds after it.
+/// A decision's options as a step: each with its line and odds, the best first (the first of
+/// equals stays first).
+fn options_step(lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
+    let mut options: Vec<LineOption> = lines
+        .into_iter()
+        .map(|(play, print, line)| LineOption {
+            play,
+            print,
+            odds: line.odds(),
+            line: Box::new(line),
+        })
+        .collect();
+    options.sort_by(|a, b| b.odds.total_cmp(&a.odds));
+    LineStep::Options {
+        odds: options[0].odds,
+        options,
+    }
+}
+
 fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {
     steps.into_iter().rev().fold(end, |next, (step, nodes)| {
         let odds = next.odds();
