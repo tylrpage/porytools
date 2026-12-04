@@ -10,8 +10,8 @@ use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Command, Session};
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay, Question, SpeedUps, rules_attempt,
-    rules_table,
+    Attempt, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay, Question,
+    SpeedUps, rules_attempt, rules_table,
 };
 
 mod common;
@@ -89,7 +89,11 @@ fn node_44_answers_within_the_cap_with_the_owners_line() {
     let (plays, at, draw) = line_to_the_draw(&s, &tree.root);
     // Bench Meowth ex and take Lillie's Determination; the harmless plays and Ultra Ball (played
     // or kept); then Lillie's.
-    assert_eq!(plays.first().map(String::as_str), Some("bench Meowth ex"), "{plays:?}");
+    assert_eq!(
+        plays.first().map(String::as_str),
+        Some("bench Meowth ex"),
+        "{plays:?}"
+    );
     for play in ["bench Lunatone", "play Premium Power Pro"] {
         assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
     }
@@ -129,7 +133,10 @@ fn chance_steps_summing_to_1(step: &LineStep) -> usize {
         LineStep::Command { next, .. } | LineStep::Choice { next, .. } => chance_steps_summing_to_1(next),
         LineStep::Options { odds, options } => {
             assert_eq!(*odds, options[0].odds);
-            assert!(options.windows(2).all(|w| w[0].odds >= w[1].odds), "the best first");
+            assert!(
+                options.windows(2).all(|w| w[0].odds >= w[1].odds),
+                "the best first"
+            );
             options.iter().map(|o| chance_steps_summing_to_1(&o.line)).sum()
         }
         LineStep::Chance {
@@ -140,12 +147,16 @@ fn chance_steps_summing_to_1(step: &LineStep) -> usize {
             ..
         } => {
             let rest = [others, no_way].into_iter().flatten();
-            let total = outcomes.iter().map(|o| o.chance).sum::<f64>() + rest.clone().map(|o| o.chance).sum::<f64>();
+            let total =
+                outcomes.iter().map(|o| o.chance).sum::<f64>() + rest.clone().map(|o| o.chance).sum::<f64>();
             assert!((total - 1.0).abs() < 1e-9, "the groups' chances sum to {total}");
             let weighted = outcomes.iter().map(|o| o.chance * o.odds).sum::<f64>()
                 + rest.map(|o| o.chance * o.odds).sum::<f64>();
             assert!((weighted - odds).abs() < 1e-9, "{weighted} vs {odds}");
-            let names: Vec<_> = outcomes.iter().map(|o| o.group.clone().expect("a group's name")).collect();
+            let names: Vec<_> = outcomes
+                .iter()
+                .map(|o| o.group.clone().expect("a group's name"))
+                .collect();
             for (i, name) in names.iter().enumerate() {
                 assert!(!names[..i].contains(name), "two groups named {name:?}");
             }
@@ -232,7 +243,11 @@ fn an_options_own_steps_are_the_plays_made_only_because_it_was_picked() {
         panic!("{attempt:?}");
     };
     let supporters = first_options(&tree.root);
-    assert!(supporters.iter().all(|o| o.steps == 1), "{:?}", supporters.iter().map(|o| o.steps).collect::<Vec<_>>());
+    assert!(
+        supporters.iter().all(|o| o.steps == 1),
+        "{:?}",
+        supporters.iter().map(|o| o.steps).collect::<Vec<_>>()
+    );
     let ultra_ball = first_options(&supporters[0].line);
     assert_eq!(ultra_ball[0].play, OptionPlay::Play);
     assert_eq!(ultra_ball[1].play, OptionPlay::Keep);
@@ -252,7 +267,9 @@ fn an_options_own_steps_are_the_plays_made_only_because_it_was_picked() {
                 at.answer(picks).unwrap();
                 step = next;
             }
-            LineStep::Options { options, .. } if options[0].play == OptionPlay::Take => step = &options[0].line,
+            LineStep::Options { options, .. } if options[0].play == OptionPlay::Take => {
+                step = &options[0].line
+            }
             LineStep::Options { .. } => break,
             other => panic!("{other:?}"),
         }
@@ -274,11 +291,20 @@ fn an_options_own_steps_are_the_plays_made_only_because_it_was_picked() {
             other => panic!("{other:?}"),
         }
     }
-    assert_eq!(own.first().map(String::as_str), Some("play Ultra Ball"), "{own:?}");
+    assert_eq!(
+        own.first().map(String::as_str),
+        Some("play Ultra Ball"),
+        "{own:?}"
+    );
     assert_eq!(own.last().map(String::as_str), Some("bench Makuhita"), "{own:?}");
     // The next step is no longer the option's: Lillie's Determination.
-    let LineStep::Command { command, .. } = step else { panic!("{step:?}") };
-    assert_eq!(words(&at, command).as_deref(), Some("play Lillie's Determination"));
+    let LineStep::Command { command, .. } = step else {
+        panic!("{step:?}")
+    };
+    assert_eq!(
+        words(&at, command).as_deref(),
+        Some("play Lillie's Determination")
+    );
 }
 
 /// A draw entry's outs in words, each item's card names sorted ("Riolu or Solrock").
@@ -286,7 +312,11 @@ fn outs_words(cards: &Cards, group: &[GroupCards]) -> String {
     let mut items: Vec<String> = group
         .iter()
         .map(|g| {
-            let mut names: Vec<String> = g.prints.iter().map(|p| cards.of_print(p).unwrap().name.clone()).collect();
+            let mut names: Vec<String> = g
+                .prints
+                .iter()
+                .map(|p| cards.of_print(p).unwrap().name.clone())
+                .collect();
             names.sort();
             names.dedup();
             let names = names.join(" or ");
@@ -326,7 +356,13 @@ fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
     };
     let mut shown: Vec<(f64, f64, String)> = outcomes
         .iter()
-        .map(|o| (o.chance * 100.0, o.odds * 100.0, outs_words(&cards, o.group.as_deref().unwrap())))
+        .map(|o| {
+            (
+                o.chance * 100.0,
+                o.odds * 100.0,
+                outs_words(&cards, o.group.as_deref().unwrap()),
+            )
+        })
         .collect();
     shown.sort_by(|a, b| a.2.cmp(&b.2));
     // The odds of each, and the covered entries' chance (73.78%), as in the reviewed table.
@@ -359,5 +395,33 @@ fn print_node_44s_table() {
     let goal = in_hand_all(&["Solrock", "Riolu"]);
     let started = Instant::now();
     let table = rules_table(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
-    eprintln!("Node {NODE}, \"Solrock and Riolu in hand\", this turn ({:?})\n{table}", started.elapsed());
+    eprintln!(
+        "Node {NODE}, \"Solrock and Riolu in hand\", this turn ({:?})\n{table}",
+        started.elapsed()
+    );
+}
+
+#[test]
+fn node_67_plays_air_balloon_onto_a_pokemon_on_the_way_to_unfair_stamp() {
+    // Your turn 3 with Air Balloon in the hand and two Pokémon in play: playing it asks
+    // which one it goes onto, which doesn't change an In hand goal (owner's report,
+    // 2026-12-04: the engine refused an empty answer).
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let goal = in_hand_all(&["Unfair Stamp"]);
+    let question = Question {
+        node: Some(67),
+        ..question(&cards, &record, &goal)
+    };
+    let attempt = rules_attempt(&question, POSITION_CAP);
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { tree, .. },
+        ..
+    }) = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
+    let (plays, _, _) = line_to_the_draw(&s, &tree.root);
+    assert!(plays.iter().any(|p| p == "play Air Balloon"), "{plays:?}");
 }
