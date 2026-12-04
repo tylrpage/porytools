@@ -16,6 +16,7 @@ use crate::solver::{
 const FIGHTING_GONG: &str = "ASC-187"; // Item: a Basic Fighting Energy or Basic Fighting Pokémon
 const LILLIES_DETERMINATION: &str = "MEG-119";
 const PSYCHIC: &str = "MEE-5";
+const GRAVITY_MOUNTAIN: &str = "SSP-177"; // Stadium, no card file
 
 pub(super) fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
     Question {
@@ -528,6 +529,52 @@ fn every_harmless_play_comes_before_the_shuffle() {
         "{:?}",
         tree.root
     );
+}
+
+#[test]
+fn a_stadium_with_no_card_file_is_played_before_the_shuffle() {
+    // "Riolu in hand", the turn's Energy attached, Gravity Mountain and 3 Energy in the hand:
+    // played first, it leaves the deck Lillie's Determination shuffles into, so the draw of 8
+    // is from 49 with 4 outs (2 Riolu, 2 searches): 1 − C(45,8)/C(49,8), above
+    // 1 − C(46,8)/C(50,8) with it shuffled in.
+    let closed_form = 1.0 - (41.0 * 40.0 * 39.0 * 38.0) / (49.0 * 48.0 * 47.0 * 46.0);
+    let deck = contents(&[
+        (MAKUHITA, 1),
+        (POKE_PAD, 2),
+        (FIGHTING_GONG, 1),
+        (LILLIES_DETERMINATION, 1),
+        (RIOLU, 3),
+        (GRAVITY_MOUNTAIN, 1),
+        (PSYCHIC, 51),
+    ]);
+    let hand = [
+        MAKUHITA,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        GRAVITY_MOUNTAIN,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
+    let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+    s.submit(Command::AttachEnergy { card: energy, onto }).unwrap();
+    let goal = in_hand(RIOLU, 1);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    let LineStep::Command {
+        command: Command::PlayCard { card },
+        ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(s.state().print_of(*card), Some(GRAVITY_MOUNTAIN));
 }
 
 /// Going second, after a Poké Pad that found nothing (the prizes 6 Psychic Energy) and the

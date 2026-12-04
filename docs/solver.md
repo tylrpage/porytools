@@ -796,6 +796,11 @@ the 8 cards cover what's missing.
      Effects on damage, switching an Active, Special Conditions and a deck shuffle alone
      are harmless; a new kind of effect isn't until it is classified. So Premium Power Pro
      stays harmless when it gets a card file. Inert cards use the same rule.
+   - A **Stadium** with no card file is a harmless play (owner, 2026-12-04: Gravity Mountain
+     before Lillie's) while every Stadium of the decklist and the one in play has none: it
+     then takes the turn's Stadium play from no card with an effect and discards none. A
+     Stadium with a card file waits for its effect to be classified (Gravity Mountain's
+     −30 HP: harmless only while it Knocks Out no Stage 2, since a Knock Out takes a Prize).
    - Holds only while nothing the player may still use this turn reads the hand's or the
      deck's size (a "draw until you have n cards", a deck-size count); none is in the
      decklists today, and a test card that reads it keeps the rule off.

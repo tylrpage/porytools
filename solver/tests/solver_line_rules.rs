@@ -402,7 +402,7 @@ fn print_node_44s_table() {
 }
 
 #[test]
-fn node_67_plays_air_balloon_onto_a_pokemon_on_the_way_to_unfair_stamp() {
+fn node_67_thins_with_air_balloon_and_gravity_mountain_on_the_way_to_unfair_stamp() {
     // Your turn 3 with Air Balloon in the hand and two Pokémon in play: playing it asks
     // which one it goes onto, which doesn't change an In hand goal (owner's report,
     // 2026-12-04: the engine refused an empty answer).
@@ -423,5 +423,9 @@ fn node_67_plays_air_balloon_onto_a_pokemon_on_the_way_to_unfair_stamp() {
     };
     let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
     let (plays, _, _) = line_to_the_draw(&s, &tree.root);
-    assert!(plays.iter().any(|p| p == "play Air Balloon"), "{plays:?}");
+    // Gravity Mountain, a Stadium with no card file, thins the hand before Lillie's too
+    // (owner, 2026-12-04).
+    for play in ["play Air Balloon", "play Gravity Mountain"] {
+        assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
+    }
 }

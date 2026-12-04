@@ -17,6 +17,9 @@
 //!   played to no effect. It passes no discard filter of the decklist that isn't "any card",
 //!   the goal doesn't name it, and its play has no effect that moves a card between zones
 //!   (`inert::harmless_effect`) and puts nothing into play that an effect reads there.
+//! - A Stadium with no card file plays to no effect while every Stadium of the decklist and
+//!   the one in play has none: the turn's one Stadium play and the Stadium it discards could
+//!   only have gone to a blank one (`stadiums_blank`).
 //! - A search that would take x from the deck into the hand only trades the search card for
 //!   x, a card that only counts: keeping the search card in the hand does as much.
 //! - A later draw from the deck with x in it is the same coupling again.
@@ -176,6 +179,9 @@ impl Thin {
         }
         let effect = cards::of(&data.id).map(|def| &def.effect);
         match command {
+            Command::PlayCard { .. } if data.is_stadium() => {
+                effect.is_none() && self.stadiums_blank(cards, state)
+            }
             Command::PlayCard { .. } => {
                 (data.trainer.as_deref() == Some("Item") || data.is_tool())
                     && match effect {
@@ -201,6 +207,22 @@ impl Thin {
             Command::AttachEnergy { .. } => data.kind == Kind::Energy,
             _ => false,
         }
+    }
+
+    /// Whether every Stadium of the decklist and the one in play has no card file: playing a
+    /// blank Stadium then neither takes the turn's Stadium play from one with an effect nor
+    /// discards one.
+    fn stadiums_blank(&self, cards: &Cards, state: &State) -> bool {
+        let blank = |card: &Card| !card.is_stadium() || cards::of(&card.id).is_none();
+        self.list
+            .iter()
+            .all(|(print, _)| cards.of_print(print).is_none_or(blank))
+            && state.stadium.iter().all(|&id| {
+                state
+                    .print_of(id)
+                    .and_then(|p| cards.of_print(p))
+                    .is_none_or(blank)
+            })
     }
 
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
