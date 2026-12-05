@@ -134,6 +134,29 @@ A continuous effect that changes, sets or ignores one value (damage, a cost, HP,
 limit…). Worked out each time, never stored.
 _Avoid_: buff, status effect
 
+**Continuous effect**:
+An effect that holds while its source is there (a Tool or Special Energy attached, an
+Ability of a Pokémon in play, the Stadium in play): a modifier or a restriction, applied to
+the Pokémon or players it names.
+_Avoid_: static effect, aura, passive
+
+**Restriction**:
+A continuous or lasting effect that makes a command illegal ("has no Abilities", "can't play
+ACE SPEC cards", "can't retreat"). Changes no value, unlike a modifier.
+_Avoid_: lock (alone), block, ban
+
+**Lockout**:
+A lasting restriction from an attack on a Pokémon or player for a later turn ("during your
+next turn, this Pokémon can't use Mega Brave", "can't attack during your opponent's next
+turn"). On a Pokémon it ends when that Pokémon moves to the Bench or evolves.
+_Avoid_: cooldown, attack lock
+
+**Provides**:
+What an attached Energy card counts as for costs: one or more units, each paying a symbol of
+the types it allows (Basic Fighting Energy provides one Fighting; Mist Energy one Colorless).
+Worked out each time, from the card and what it's attached to.
+_Avoid_: gives, counts as, energy value
+
 **Limit**:
 How many times something may happen in a turn, or how many fit (one Supporter, a Bench of
 5). A query that modifiers can change.
@@ -325,8 +348,10 @@ _Avoid_: card ID (in UI text), version
 
 **Support**:
 Whether porytools models a card's effect: supported, or unsupported (treated as blank: it can
-be played but does nothing). Shown to users. A Pokémon is unsupported as a card when any part
-(its Ability, an attack) has no effect; only those parts are blank, and the site names them.
+be played but does nothing). Shown to users. A card is supported when every part an offered
+analysis could read has its effect ([ADR 0006](docs/adr/0006-support-relative-to-offered-analyses.md));
+a Pokémon with such a part missing (its Ability, an attack) is unsupported, only those parts
+are blank, and the site names them.
 _Avoid_: card status (it has two parts), unmodeled (in UI text)
 
 **Vanilla**:

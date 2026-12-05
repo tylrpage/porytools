@@ -114,7 +114,7 @@ otherwise on `main` in the main folder. Read-only work never needs one. Worktree
 - Effects: never parse card text with an LLM at runtime. One Rust file per card under
   `solver/src/cards/<set>/` in the `card!` DSL ([ADR 0002](docs/adr/0002-card-effects-as-rust.md)).
   Write them with the `card-file` skill, and keep it current when the DSL or test helpers
-  change. Statuses (support, review) reach the site via `web/public/data/card-support.json`,
+  change. Statuses (support, review; support is relative to the analyses offered, [ADR 0006](docs/adr/0006-support-relative-to-offered-analyses.md)) reach the site via `web/public/data/card-support.json`,
   written by `cargo test`: after `npm run cards`, run `cargo test`.
 - The owner reviews draft cards in batches from `npm run review-sheet` (a local
   `review-sheet.html`: printed text, card file, tests). After a card file changes, run

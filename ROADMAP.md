@@ -1188,6 +1188,37 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   76.48%)
 - ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12, 14–17
 
+## M6b — Can attack goal ☐
+Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
+Provides, restrictions, lockouts (M6b)"; [ADR 0005](docs/adr/0005-outs-are-ways-with-requirements.md)
+(extended), [ADR 0006](docs/adr/0006-support-relative-to-offered-analyses.md). Tickets
+01–07 (engine and DSL) go before the M6a review; 08–12 build on M6a's line rules and wait for
+it (owner, 2026-12-05). Takes from M8 the cost and provision halves of continuous effects and Special Energy;
+damage, HP, Weakness, prevention and prize kinds are declared from here and applied in M8.
+- ☑ **[owner + me]** Grill (2026-12-05): Can attack stays one part (going-first rule and
+  attack text ignored); Provides as units with type sets (attack costs a matching, Retreat
+  Costs by minimal sets, Energy attached by units); one continuous-effect declaration (source,
+  target by role, condition, kind); cost modifiers set → additions → reductions, floored at 0;
+  rulings on Ability removal (a cycle is `Unsupported`), lockouts ending on the Bench or
+  evolving (the opponent's included), Festival Grounds; the opponent's real public board from a
+  replay node; `attachEnergy` holds attach triggers; the goal as missing pieces with ways,
+  shared limits and pruning by facts of the turn; the builder offers In hand, In play, Energy
+  attached and Can attack, combined; support relative to the analyses offered (ADR 0006).
+  `GLOSSARY.md` (continuous effect, restriction, lockout, provides; support reworded)
+- ☐ [01 Provides: Energy units pay attack and Retreat Costs](docs/tickets/m6b/01-provides.md)
+- ☐ [02 Continuous effects in the DSL; cost modifiers](docs/tickets/m6b/02-continuous-effects.md) · blocked by 01
+- ☐ [03 Support against the analyses offered](docs/tickets/m6b/03-support-against-offered-analyses.md) · blocked by 02
+- ☐ [04 Restrictions: Ability removal, ACE SPEC, Special Conditions](docs/tickets/m6b/04-restrictions.md) · blocked by 02
+- ☐ [05 Lockouts from attacks](docs/tickets/m6b/05-lockouts.md) · blocked by 02
+- ☐ [06 Attach trigger](docs/tickets/m6b/06-attach-trigger.md) · blocked by 01
+- ☐ [07 "Choose 1" modes](docs/tickets/m6b/07-choose-one-modes.md) · blocked by 02
+- ☐ [08 Pieces, ways and outs, with no draw](docs/tickets/m6b/08-pieces-and-ways-no-draw.md) · blocked by 01, 02, M6a 10
+- ☐ [09 The In play piece](docs/tickets/m6b/09-in-play-piece.md) · blocked by 08
+- ☐ [10 Draws on pieces](docs/tickets/m6b/10-draws-on-pieces.md) · blocked by 09
+- ☐ [11 Turning effects off and clearing conditions as ways](docs/tickets/m6b/11-turning-effects-off.md) · blocked by 04, 05, 10
+- ☐ [12 Builder and page](docs/tickets/m6b/12-builder-and-page.md) · blocked by 11
+- ☐ **[owner]** [13 Review](docs/tickets/m6b/13-review.md) · blocked by 01–12
+
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
   line found from before it ("You played Nest Ball first: 58%. Best line found: Ultra Ball
@@ -1202,19 +1233,23 @@ Prioritised by what analysis of real turns needs (the M6 unsupported lists show 
   Mega ex), promote
 - ☐ Rules layer 4: Knock Outs from Checkup, win and lose (prizes, no Pokémon, deck-out,
   Sudden Death); Special Conditions and Checkup are M4 tickets 13–14
-- ☐ Continuous and replacement effects in the DSL (Tools, Stadiums, prevention)
+- ☐ Continuous and replacement effects: apply the damage, HP, Weakness/Resistance,
+  prevention and Prize kinds that card files declare from M6b (the declaration, cost and
+  Retreat Cost modifiers and restrictions are M6b); a damage goal's ticket names the kinds it
+  reads (ADR 0006)
 - ☐ Non-flat attack damage ("200+", "30×", "150-"): the attack's text works out the base
   damage; damage-changing coin flips come before the damage (owner, 2026-11-29). Important:
   it blocks the most-played unsupported card (Mega Kangaskhan ex's Rapid-Fire Combo)
-- ☐ Special Energy: provides Energy by its card file, for attack costs and Retreat Costs
-  (M4 pays both with Basic Energy only; owner, 2026-11-29)
+- ☐ Special Energy: provision moved to M6b (01); M8 applies their damage, HP and prevention
+  parts (Mist Energy, Growing Grass Energy, Double Turbo-style)
 - ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
   where Live has a one-off), the log lines it writes, in our own words in
   `docs/live-import.md`. Then the importer reads card effects by kind instead of learning
   each card from a real log; real logs stay as the tests that check it. Unblocked
   (2026-11-28): Live writes its log from generic match actions, one line template per
   kind, not per card (moved from M4, owner, 2026-11-29)
-- ☐ Goal parts 5–6: Knock Out a chosen opponent's Pokémon; opponent's hand at most N cards
+- ☐ Goal parts 5–6: Knock Out a chosen opponent's Pokémon (Can attack's pieces plus damage
+  pieces, `docs/solver.md` "Can attack goal"); opponent's hand at most N cards
   at the end of your turn ("disrupt their hand": Iono, Unfair Stamp, Judge…)
 
 ## M9 — Cheats toolbox ☐

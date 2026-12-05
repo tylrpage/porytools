@@ -296,6 +296,65 @@ per Pokémon are **limits**: a query that starts at the rule's number and that m
 change or set (Area Zero Underdepths raises the Bench to 8). The count so far comes from
 the history. "Take another turn" belongs to the same family.
 
+### Continuous effects, Provides, restrictions, lockouts (M6b)
+
+Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
+
+- **Provides.** What an attached Energy card provides is a query, `energy_provided(card,
+  pokémon)`: a list of **units**, each a set of types it can pay (Basic Fighting Energy:
+  {Fighting}; Mist Energy: {Colorless}; an "every type" card: all types). Conditions come from
+  the card file (what it's attached to, what else is attached). Never stored. An attack's cost
+  is met by a matching of units to symbols (typed symbols first, {C} by any unit left). A
+  Retreat Cost is paid by discarding Energy cards whose units add up to at least the cost; the
+  `RetreatCost` choice offers only **minimal** sets (no card could be left out and still
+  cover it): cost 1 with a 2-unit Energy and a Basic attached, either one, never both. The
+  Energy attached goal part counts units that can pay a type (a Colorless-only unit counts for
+  no type; an "every type" unit for each); **Any** counts Energy cards. M8's "for each Energy
+  attached" reads the same query.
+- **One declaration.** A Tool, a Special Energy, an Ability or a Stadium states each continuous
+  effect in its card file as a **modifier** or a **restriction** with: a **source** (attached
+  to a Pokémon, the Ability of a Pokémon in play, the Stadium in play), a **target** by role
+  (the holder, your Pokémon, the opponent's Active, each Tera Pokémon in play; M8 adds the
+  attacker and the Defending Pokémon), a **condition** ("has a Tool attached", "no Rule Box",
+  "has Energy attached") and a **kind**. Each value's query collects the effects that apply.
+  An Ability's effects apply only while its Pokémon has the Ability (after removal, below).
+- **Kinds built in M6b**: attack cost, Retreat Cost, restrictions. **Declared from M6b,
+  applied in M8**: damage done (step 2), damage taken (step 5), prevention (step 6), HP,
+  Weakness and Resistance, Prize cards. Brave Bangle (holder has no Rule Box, target the
+  opponent's Active ex, damage done) and Fairy Zone (Weakness of the opponent's Dragon
+  Pokémon) fit as written, so M8 applies kinds card files already declare and never reopens
+  them. Checkup Knock Outs read printed HP until then.
+- **Cost modifiers** (attack cost and Retreat Cost): a **set** wins over changes; then
+  **additions** (Nighttime Mine: +{C} for each Tera Pokémon's attacks, both players'); then
+  **reductions**, removing {C} unless the text names a type; a reduction with nothing left to
+  remove does nothing, and no symbol goes below 0. An attack's own "costs {C} less for each…"
+  is a modifier whose source is the attack. Air Balloon: Retreat Cost {C}{C} less.
+- **Restrictions** make a command illegal (a reason of its own), never change a value: "has no
+  Abilities" (Flutter Mane PRE-43: the opponent's Active, except Midnight Fluttering), "lose
+  any Ability that requires the Pokémon to Knock Out itself" (Psyduck ASC-39's Damp, by DSL
+  word on the Ability's script), "can't play ACE SPEC cards" (Genesect SFA-40 with a Tool
+  attached), "can't be affected by Special Conditions" (Festival Grounds: a Pokémon with any
+  Energy attached recovers from all of them and can't get one). **Ability removal** is worked
+  out first: an Ability that removes Abilities works unless removed by another that works.
+  Your Active Flutter Mane facing their Active Psyduck: Psyduck has no Abilities, so Damp stops.
+  Their Active Flutter Mane removes your Active's Abilities. Two removers that would remove
+  each other: `Unsupported`, never a guess.
+- **Lockouts** are lasting effects from an attack, read from the history (the turn and its
+  boundary, "The turn and when effects end"): "during your next turn, this Pokémon can't use
+  Mega Brave" (Mega Lucario ex ASC-113, Riolu ASC-112) and the opponent's ("the Defending
+  Pokémon can't attack / retreat during your opponent's next turn", "can't play Items"), when
+  that card has a card file. A lockout on a Pokémon ends when it moves to the Bench or evolves
+  (Mega Brave again after Switch and back; Riolu evolved is free).
+- **The opponent's board.** From a replay node, restrictions and modifiers come from the
+  opponent's real public board (their Active, Tools, Stadium, last attack); their unknown hand
+  is never read. From a decklist or the setup horizons the placeholder has no effects.
+- **Attach trigger.** "When you attach this card from your hand to a Pokémon": fires only on
+  the `attachEnergy` command, never on an attachment by an effect. Its changes go inside that
+  `attachEnergy` action, as a played card's script sits inside its `playCard`; a choice
+  (Telepathic Psychic Energy's "up to 2") pauses inside it. Enriching Energy draws 4.
+- **"Choose 1" modes**: a card file offers its modes as a choice (Kieran: switch, or +30
+  damage this turn to the opponent's Active ex and V, the latter applied in M8).
+
 ### The turn and when effects end
 
 A turn ends in this order:
@@ -530,7 +589,11 @@ shares. The same order sorts card options in the UI (guess options, card pickers
 ### Status: support and review
 
 Two separate things, together `cards::status(card)` (M4 15): `Supported(Verified | Draft)`
-or `Unsupported`. A card is supported when every part of it has an effect: a Pokémon's
+or `Unsupported`. A card is supported when every part of it has an effect (until M6b; from M6b,
+every part an offered analysis could read, [ADR 0006](adr/0006-support-relative-to-offered-analyses.md):
+each declared part names what it can affect, one exhaustive function maps that to the goal
+kinds and horizons that read it, and `cargo test` writes the statuses against the offered
+list): a Pokémon's
 Ability (from its card file) and each of its attacks (`cards::attack_script`), a Trainer's
 card file, a Basic Energy's type. Its review is its card file's if it has one (a card file
 wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Eerie Wave in

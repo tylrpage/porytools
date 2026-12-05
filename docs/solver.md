@@ -220,7 +220,8 @@ groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is s
   limit), never by card name: Lunar Cycle's live in Lunatone's card file. A new requirement
   adds a DSL word (the `card-file` skill) and its reader once; every later card that uses it
   needs nothing more.
-- In hand goals only for now; other goal kinds add their requirements with their line rules.
+- In hand goals only for now; other goal kinds add their requirements with their line rules
+  (Can attack: pieces and ways, "Can attack goal (M6b)").
 
 A card with a card file whose effect no line rule classifies (a new effect kind, the test
 kit's Unclassified Item) is never played by the solver, and the answer lists it under **Not
@@ -699,6 +700,80 @@ A report is reproduced from its Study code (`analysis-report` skill):
 `web/scripts/repro/repro.ts` builds the job the page sent for its goal with the page's own
 code (`web/src/replay/goalJob.ts`), and `solver/tests/report.rs` runs it natively and prints
 the line tree. Fixed reports stay as regression tests in `solver/tests/fixtures/reports/`.
+
+## Can attack goal (M6b)
+
+Owner grill, 2026-12-05 (ADR 0005's extension, [ADR 0006](adr/0006-support-relative-to-offered-analyses.md),
+rules in `docs/engine.md`). The goal part stays **Can attack** (the UI may word it "Use
+attack…"): the Pokémon X is Active, attack Y's cost is paid from its attached Energy, and
+nothing stops it, ignoring only the going-first turn 1 rule and whether the engine can run the
+attack's text. The goal is checked when the player would attack, so "could declare Y now" and
+"uses Y" are the same check. This turn only; Next turn stays shelved.
+
+**What the builder offers** (M6b): In hand, In play (in play, Active or Bench), Energy
+attached and Can attack, combined by `and` / `or`. An `and` unites the parts' pieces; an `or`
+is spread out as M6a does.
+
+### Pieces and ways
+
+The goal turns into **missing pieces**, worked out again at every node:
+- **(a) In play**: X in play (or its Basic and evolution cards, or Rare Candy for a Stage 2).
+- **(b) Active**: X in the Active Spot.
+- **(c) Energy**: the units X is short of for Y's cost, by type (Provides, `docs/engine.md`),
+  after cost modifiers.
+- **(d) Nothing stops it**: not Asleep or Paralyzed, no lockout on Y, no restriction.
+
+Each piece has **ways**, each with requirements (ADR 0005), read from card files by DSL word,
+never by card name:
+
+| Piece | Ways |
+|---|---|
+| In play | already in play; the evolve chain step by step; Rare Candy (Basic → Stage 2); the In hand searches aimed at the chain's cards |
+| Active | already Active; retreat; any "switch your Active with a Benched Pokémon" effect (Switch, Kieran's first mode); the Active leaving play, then a promote |
+| Energy | units already attached; the turn's manual attachment; any effect whose script attaches Energy to a Pokémon (Abilities, Trainers) |
+| Nothing stops it | evolving X; an effect that removes Special Conditions; Festival Grounds with Energy on X (played, or attaching while it's in play); switching X out and back |
+
+**Turning an effect off** is a way too, offered only when what it turns off blocks a piece or
+an out: replacing the Stadium (Nighttime Mine's +{C}), discarding a Tool (Tool Scrapper on
+their Genesect, so your ACE SPEC out can be played), switching your Active out of Flutter
+Mane's "no Abilities". A lockout on X (Mega Brave used last turn) makes the piece "X moved to
+the Bench this turn" (switch or retreat), then the Active piece again.
+
+**Shared limits.** Ways compete for the turn's limits: the one manual attachment, the one
+retreat, the Supporter. **Pruning:** a way that a fact of the turn rules out is dropped, the
+same kind of fact as spent (no later play undoes it). Lucario on the Bench short one Fighting,
+the Active needing one more Energy to retreat, and no acceleration in the decklist: both need
+the one attachment, so retreat is dead and the Active piece's only way is a switching card.
+The tracked cards are those of the ways left, so the draw groups keep Switch apart and stop
+tracking a second Fighting Energy beyond the one needed. Exact by "Why spent is exact",
+extended to ways. When some piece has no way left, the answer is 0% at once, and the page says
+which in one line ("No way to get 2 more Energy onto Mega Lucario ex this turn").
+
+### Line rules
+
+M6a's rules run on the pieces unchanged (search for what's missing, draws, thin, outs with
+requirements, draw groups keyed by the pieces' cards), plus board rules:
+- **Evolve** toward X.
+- **Attach**: the turn's Energy where a short unit is. Each Energy card in the hand that fills
+  a short unit on X is an option, valued; cards with the same units and no trigger count as
+  one. Attaching to the Active for its Retreat Cost is the retreat way's requirement.
+- **Accelerate** with effects that attach Energy.
+- **Get X Active**: retreat (paid with Energy X doesn't need) or a switching effect.
+- **Turn an effect off**, as above.
+- **Which Pokémon is X**: each candidate (two Riolu, a Basic X in the hand to bench and switch
+  in) is an option, valued. One put into play this turn can't evolve (the engine's rule), so
+  its evolve ways are dropped.
+
+An attach trigger is an out of the kind it fits: Enriching Energy a draw, Telepathic Psychic
+Energy a search that can find X or its Basic. Both spend the turn's attachment, which the
+rules weigh.
+
+**M8 check:** a Knock Out goal is "Can attack + damage at least the HP left"; damage modifiers
+(Brave Bangle, Kieran's +30) become more pieces of the same kind, and their card files already
+declare them.
+
+**The page** is In hand's: one outs list, the line tree, Not considered; plus the 0% piece
+line above.
 
 ## The line tree
 

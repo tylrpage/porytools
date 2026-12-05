@@ -33,3 +33,12 @@ Lunatone's card file). Requirements by count (Ultra Ball's two discards, Bench r
 by any card; no card becomes an out by paying them. The page's outs list adds Abilities in
 play not spent and cards in the hand, and drops spent outs. Built for In hand goals first;
 other goal kinds add their requirements (an attack's Energy) when the line rules take them.
+
+**Extended for the Can attack goal** (owner grill, 2026-12-05, M6b; `docs/solver.md`, "Can
+attack goal"): a goal of another kind turns into **missing pieces** (the Pokémon in play, in
+the Active Spot, Energy units of types attached to it, nothing stopping it), each with
+**ways** that have requirements, as outs do. Ways compete for the turn's limits (the one
+manual attachment, the one retreat, the Supporter). A way that a fact of the turn rules out
+(as for spent: no later play undoes it) is dropped, and only the ways left make outs. "Only
+one attachment and no acceleration in the decklist, and the retreat needs it too: a switching
+card is needed" is such a fact.

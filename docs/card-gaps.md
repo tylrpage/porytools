@@ -10,7 +10,7 @@ file lands.
   Alakazam MEG-56 (Powerful Hand, counters per card in hand). Alakazam's Psychic Draw is
   covered (`when_played_from_hand_to_evolve`, as Kadabra's).
 - **Attack lockout, "can't use this attack next turn"** (2): Riolu ASC-112 (Accelerating
-  Stab), Mega Lucario ex ASC-113 (Mega Brave).
+  Stab), Mega Lucario ex ASC-113 (Mega Brave). M6b 05.
 - **Attach several Energy from the discard pile in any way you like** (1): Mega Lucario ex
   ASC-113 (Aura Jab); nearest word attaches one card to one Pokémon.
 - **Look at the top N cards, take some** (1): Bug Catching Set PRE-102.
@@ -21,7 +21,7 @@ file lands.
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 - **Nullify an attack unless a Pokémon is on the Bench, and ignore Weakness/Resistance** (1):
   Solrock ASC-106 (Cosmic Beam).
-- **"Choose 1" modes** (1): Kieran PRE-113.
+- **"Choose 1" modes** (1): Kieran PRE-113. M6b 07.
 
 Closed 2026-12-04 (words in `docs/engine.md`, "Words from card-gaps.md"): the evolve trigger,
 a discard-pile search into the deck, one-of-each searches (no word: one search per kind),
@@ -30,26 +30,24 @@ the Stage, Evolution and Energy filters, draws for each Benched Pokémon or disc
 
 ## Rules layer (needs a ruling or engine layer, not just a word)
 
-- **Special Energy** (3): Mist Energy TEF-161 (prevents attack effects), Enriching Energy
-  SSP-191 (attach trigger, draw 4), Telepathic Psychic Energy POR-88 (attach trigger, Bench
-  search).
-- **Stadium effects** (2): Nighttime Mine ASC-197 (attack cost modifier), Battle Cage PFL-85
-  (damage-counter prevention on the Bench).
-- **Static Ability / restriction layer** (3): Flutter Mane PRE-43 (opponent's Active has no
-  Abilities), Genesect SFA-40 (no ACE SPEC while a Tool is attached), Lillie's Clefairy ex
-  ASC-76 (Fairy Zone Weakness modifier).
-- **Non-flat damage** (1): Lillie's Clefairy ex ASC-76 (Full Moon Rondo, 20+ per Benched).
-- **Prize-modifying Knock Out effect (M8) + Tool** (1): Lillie's Pearl JTG-151.
-- **Tool effects** (4): Air Balloon ASC-181 (retreat cost), Brave Bangle WHT-80 (damage
-  modifier), Tool Scrapper ASC-212 (discards Tools in play); Genesect SFA-40 and Lillie's
-  Pearl JTG-151 above also need Tools.
-- **Stadium effects, more** (1): Festival Grounds PRE-108 (blocks Special Conditions).
-- **Festival Lead (double attack, Stadium check, Knock Out re-attack)** (3): Dipplin PRE-10,
-  Goldeen PRE-20, Seaking PRE-21 (its Rapid Draw is fine on its own).
-- **Special Energy, more** (1): Growing Grass Energy POR-86 (+20 HP to Grass Pokémon).
-- **Damage prevention / static Ability** (3): Shaymin DRI-10 (Flower Curtain), Rabsca TEF-24
-  (Spherical Shield), Psyduck ASC-39 (Damp, removes other Abilities).
-- **Non-flat damage, more** (3): Riolu PRE-50 (Quick Attack, 10+ on heads), Dipplin PRE-10
-  (Do the Wave, 20x), Rabsca TEF-24 (Psychic, 10+ per opponent Energy).
-- **Damage modifiers** (3): Gladion's Final Battle PBL-77 (+80, last card in hand),
-  Brave Bangle WHT-80, Kieran PRE-113 (+30 to Active ex and V).
+Split by the M6b grill (2026-12-05): a card goes to M6b when any part touches costs, the
+Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait for M8.
+
+**M6b** (ticket in brackets; written once its layer lands, by the card-writer where possible):
+- Mist Energy TEF-161 (01; prevention declared), Growing Grass Energy POR-86 (01; +20 HP declared)
+- Nighttime Mine ASC-197, Air Balloon ASC-181 (02)
+- Brave Bangle WHT-80 (03: supported, its damage declared)
+- Flutter Mane PRE-43 (04; Hex Hurl stays a DSL gap), Psyduck ASC-39, Genesect SFA-40,
+  Festival Grounds PRE-108, Tool Scrapper ASC-212 (04)
+- Riolu ASC-112, Mega Lucario ex ASC-113 Mega Brave (05; Aura Jab stays a DSL gap)
+- Enriching Energy SSP-191, Telepathic Psychic Energy POR-88 (06)
+- Kieran PRE-113 (07)
+
+**M8:**
+- **Damage, prevention, prizes**: Lillie's Pearl JTG-151 (prizes), Battle Cage PFL-85,
+  Shaymin DRI-10 (Flower Curtain), Rabsca TEF-24 (Spherical Shield; Psychic is 10+),
+  Gladion's Final Battle PBL-77, Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness; Full
+  Moon Rondo 20+).
+- **Non-flat damage**: Riolu PRE-50 (10+ on heads), Dipplin PRE-10 (20x).
+- **Festival Lead (double attack, Knock Out re-attack)**: Dipplin PRE-10, Goldeen PRE-20,
+  Seaking PRE-21 (its Rapid Draw is fine on its own).

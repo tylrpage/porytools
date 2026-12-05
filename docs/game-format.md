@@ -93,7 +93,7 @@ Every action and change may also have:
 | `playCard` | `player`, `card` | Item, Supporter, Stadium, or Tool. |
 | `playBasic` | `player`, `card` | To the Bench from hand. |
 | `evolve` | `player`, `card`, `onto` | |
-| `attachEnergy` | `player`, `card`, `onto` | The once-per-turn attachment from hand. Attachments by effects are changes inside other actions. |
+| `attachEnergy` | `player`, `card`, `onto` | The once-per-turn attachment from hand. Attachments by effects are changes inside other actions. An attach trigger's changes (Enriching Energy's draw, M6b) go inside it. |
 | `retreat` | `player`, `pokemon`, `to` | |
 | `useAbility` | `player`, `pokemon` | The Ability of the Pokémon's top card (at most one per card). |
 | `trigger` | `player`, `card` | Effects that fire by themselves (on play, on KO…). |
@@ -296,7 +296,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Query | Reads | Needed by |
 |---|---|---|
 | Supporter played (`supporter_played_this_turn`) / Stadium played (`stadium_played_this_turn`, M4 16), Energy attached (`energy_attached_this_turn`), retreated this turn (`retreated_this_turn`) | This turn's actions | Once-per-turn rules; `supporter_played_this_turn` (M4 07) is a `playCard` of a Supporter card (card data); `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects; `retreated_this_turn` (M4 04) only the `retreat` action, not a switch by an effect |
-| Attack cost met (engine, `turn.rs`) | The Active's `attached` + card data (Basic Energy `provides`) | Attacking; Special Energy provides nothing until its card is supported |
+| Attack cost met (engine, `turn.rs`) | The Active's `attached` + card data (Basic Energy `provides`) | Attacking; Special Energy provides nothing until its card is supported (M6b: Energy provided, and the attack cost query) |
 | Turn a Pokémon came into play / last evolved (`entered_play_turn`, `last_evolved_turn`) | Changes that moved its bottom card into play from outside it (moving within play doesn't count), then cards onto its stack | No evolving on its first turn in play or twice in a turn (M4 04), by `Evolve` or Rare Candy (M4 09); no evolving on either player's first turn is the global turn alone |
 | Devolved this turn (`devolved_this_turn`) | Changes this turn that moved some cards of its stack out of play while the rest stayed (stacks followed through the whole history) | "That Pokémon can't evolve this turn" (Strange Timepiece): `DevolvedThisTurn` for `Evolve` and Rare Candy |
 | Ability used this turn, per Pokémon (`abilities_used_this_turn`) | This turn's `useAbility`, since the Pokémon last evolved or entered play (a card back to the hand and played again is a new Pokémon, owner 2026-11-29) | "Once during your turn" (`once_per_turn` in a card file, `AbilityAlreadyUsed`, M4 10: Dudunsparce) |
@@ -311,6 +311,11 @@ on the table). The card-effect authoring skill (M4) points here.
 | Tool limit (`tool_limit`) | 1 by the rules (effects that change it come with their cards) | Playing a Tool (M4 16) |
 | Pokémon in play by name (`Condition::InPlayNamed`, engine `effect.rs`) | The top card's name of the player's Active and each Benched Pokémon | "If you have Solrock in play" (Lunatone's Lunar Cycle, M6 21) |
 | More damage this turn (engine `more_damage_this_turn`, `turn.rs`) | This turn's `playCard` actions of the player, and each card's card file: the N of every `more_damage_this_turn(N)` step it always runs | Attack damage, step 2 (M6 35: the test-only Damage Item; Premium Power Pro later) |
+| Energy provided (`energy_provided`, M6b) | The Energy card, the Pokémon it's attached to, the card file's conditions | Attack costs, Retreat Costs, the Energy attached goal part (units, `docs/engine.md` "Continuous effects"); M8 "for each Energy attached" |
+| Attack cost / Retreat Cost (M6b) | The top card's printed cost, then the continuous effects of that kind that apply (sets, additions, reductions; never below 0) | Attacking, retreating, the Can attack goal |
+| Has Ability (M6b) | The top card's Abilities less those removed by restrictions that work (worked out first; a cycle is `Unsupported`) | Using an Ability, an Ability's continuous effects |
+| Restrictions (M6b) | The continuous effects of both players' public boards, plus lockouts from the history | Command legality (no Abilities, no ACE SPEC, no Special Conditions, can't attack / retreat / play Items) |
+| Lockouts (M6b) | Attacks in the history with a lasting "can't" effect and its boundary; on a Pokémon, ended by it moving to the Bench or evolving since | "Can't use Mega Brave during your next turn", the opponent's "can't attack / retreat" |
 | Prizes remaining (`prizes_remaining`) | `PlayerState.prizes` | Lillie's Determination (8 cards with exactly 6 left, M4 07) |
 | Unseen cards (`unseen(state, deck, player)`) | The player's deck at the start less every known instance of theirs | A search with unknown prizes: the `Prizes` chance's pool (M4 18, `docs/engine.md`) |
 | Has seen their deck (`hasSeenDeck(player, turn)`) | Any `lookAtDeck` by that player so far (the engine writes one for every search of the deck, M4 05; the importer for every whole-deck search, one that finds nothing included, M5 01). Not a look at the top N, nor the opponent looking at their deck (no `lookAtDeck` is written for either) | Analysis: from then on the player knows their prizes (`docs/live-import.md`); replay knowledge |
