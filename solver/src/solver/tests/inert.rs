@@ -277,6 +277,21 @@ fn an_energy_a_discard_cost_can_tell_apart_is_never_in_one_class_with_other_ener
 }
 
 #[test]
+fn a_kind_of_effect_no_reader_knows_is_read_conservatively() {
+    // The test kit's Unclassified Item (M6 35, ticket cards 01): its kind has an arm only in
+    // the facts, which give the conservative answer to each. With it in the decklist no card
+    // is inert, its effect isn't harmless, and no line rule classifies it.
+    let list = contents(&[(RIOLU, 4), (testing::UNCLASSIFIED_ITEM, 4), (FIGHTING, 52)]);
+    let goal = in_hand(RIOLU, 1);
+    assert!(crate::solver::inert::Inert::new(cards(), &goal, Some(&list), true).is_none());
+    let facts = crate::engine::Effect::Unclassified.facts();
+    assert!(!facts.known && !facts.harmless && !facts.classified);
+    assert!(facts.shuffles_hand && facts.fills_deck && facts.takes_from_play && facts.reads_sizes);
+    assert!(facts.draws && facts.moves_cards && facts.returns_from_play && facts.changes_pokemon_in_play);
+    assert_eq!(facts.attaches, u32::MAX);
+}
+
+#[test]
 fn a_pokemon_an_attach_or_devolve_reads_in_play_is_read_in_play() {
     // Energy Attach Item reads Benched Fighting Pokémon, Devolve Item evolved Fighting ones:
     // putting one into play can let them be used, so it's never a play that only moves a card

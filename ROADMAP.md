@@ -1246,8 +1246,9 @@ Prioritised by what analysis of real turns needs (the M6 unsupported lists show 
   batches there. Moved from the old Explore milestone (owner, 2026-11-30)
 - ☐ Live differences recorded in `docs/live-differences.md` as they turn up
 - ☐ The M3.5 importer's per-card table moves into the card files
-- ☐ [cards 01 The solver reads each effect kind in one place](docs/tickets/cards/01-effect-facts.md):
-  a new DSL word touches the engine and one facts function, not ~25 solver matches
+- ☑ [cards 01 The solver reads each effect kind in one place](docs/tickets/cards/01-effect-facts.md):
+  a new DSL word touches the engine and one facts function (`solver/facts.rs`), not ~25
+  solver matches
 - ☐ [cards 02 Each DSL word documented once](docs/tickets/cards/02-word-docs-in-dsl.md): the
   existing words move to doc comments in `dsl.rs` plus the skill's table (owner, 2026-12-05)
 

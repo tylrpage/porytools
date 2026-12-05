@@ -284,21 +284,17 @@ pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &s
     let (count, instead) = shuffle_then_draw(script)?;
     Some(match instead {
         None => (count, count),
-        Some((Condition::PrizesRemaining(k), n)) => {
-            let n = if prizes_remaining(state, player) == k {
-                n
-            } else {
-                count
-            };
-            (n, n)
-        }
-        Some((
-            Condition::DrewCards
-            | Condition::InPlayNamed(_)
-            | Condition::PrizesAtMost { .. }
-            | Condition::PutAnyInDeck,
-            n,
-        )) => (count.min(n), count.max(n)),
+        Some((condition, n)) => match condition.prizes_exactly() {
+            Some(k) => {
+                let n = if prizes_remaining(state, player) == k {
+                    n
+                } else {
+                    count
+                };
+                (n, n)
+            }
+            None => (count.min(n), count.max(n)),
+        },
     })
 }
 
@@ -317,27 +313,7 @@ pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Conditi
     }
 }
 
-/// Whether the effect reads the hand's or the deck's size. Every kind says.
+/// Whether the effect reads the hand's or the deck's size.
 fn reads_sizes(effect: &Effect) -> bool {
-    match effect {
-        Effect::DrawUntil { .. } => true,
-        Effect::When { then, .. } => reads_sizes(then),
-        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(reads_sizes),
-        Effect::DrawFor { .. }
-        | Effect::Attach { .. }
-        | Effect::Devolve { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Search { .. }
-        | Effect::Discard { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::Draw { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => false,
-    }
+    effect.walk().any(|f| f.reads_sizes)
 }

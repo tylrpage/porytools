@@ -46,11 +46,13 @@ No behaviour change: the solver gives the same odds, lines and positions.
 
 **Acceptance criteria:**
 
-- [ ] One function gives every fact the solver reads of an effect, condition and trigger kind.
-- [ ] No `match` on `Effect` variants is left in `solver/` outside it, but the listed
+- [x] One function gives every fact the solver reads of an effect, condition and trigger kind.
+- [x] No `match` on `Effect` variants is left in `solver/` outside it, but the listed
       script-shape exceptions.
-- [ ] Adding an `Effect` variant fails to compile only in `engine/effect.rs` (its run) and the
+- [x] Adding an `Effect` variant fails to compile only in `engine/effect.rs` (its run) and the
       facts.
 - [ ] All solver tests pass unchanged; `cargo test --test solver_speed_ups stale -- --ignored`
-      lists no stale game.
-- [ ] The card-file skill's "Adding a word" checklist shrinks to the engine and the facts.
+      lists no stale game. (Tests pass. The stale list shows all six games, stale before
+      this change from the card files of 603e2ae–59ebc0d: the fingerprints read card files,
+      not solver code. Ticks when the owner has them rerun.)
+- [x] The card-file skill's "Adding a word" checklist shrinks to the engine and the facts.

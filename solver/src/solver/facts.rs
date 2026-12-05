@@ -1,0 +1,342 @@
+//! What the solver reads of each kind of effect, condition and trigger, in one place (ticket
+//! cards 01). The speed-ups and line rules ask these facts instead of matching on the kinds,
+//! so a new `Effect` variant needs one arm here (plus its run in `engine/effect.rs`).
+//!
+//! A kind with no facts of its own (`Effect::Unclassified`, the test-only stand-in) gets
+//! `EffectFacts::UNKNOWN`: the conservative answer to each fact. It is never harmless, makes
+//! no card inert, isn't classified by the line rules, and may shuffle, draw, fill the deck or
+//! take cards back from anywhere.
+//!
+//! Facts that depend on a card (does this search find it?) carry filters and zones, not
+//! answers. `When` and `FlipCoin` carry their inner effect, and `Effect::walk` yields the
+//! facts of an effect and of every effect inside it, so readers never recurse themselves.
+//!
+//! Readers that match a whole script's shape keep their own match, as the facts can't say it:
+//! - `thin::shuffle_then_draw`: a Supporter that is exactly "shuffle your hand into your deck,
+//!   then draw n" (its count and condition).
+//! - `rules::Rules::plain_draw_ability`: an Ability whose every step is a plain draw.
+//! - `sure_outs::sure_search`: an Item that is exactly "discard n, search your deck for up to
+//!   1 card, then shuffle".
+
+use std::sync::LazyLock;
+
+use crate::cards::{self, Script};
+use crate::engine::{Condition, Count, Effect, Filter, Trigger, Whose};
+use crate::game::action::Zone;
+
+/// Every card passes: what an unknown kind may read or take.
+static ANY: Filter = Filter {
+    all: Vec::new(),
+    or: None,
+};
+
+/// Evolution Pokémon cards: what a devolve puts back into the hand.
+static EVOLUTIONS: LazyLock<Filter> = LazyLock::new(cards::dsl::evolution_pokemon);
+
+/// A discard: the player picks cards that pass `filter` from `from`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DiscardFact<'a> {
+    pub(crate) from: Zone,
+    pub(crate) count: Count,
+    pub(crate) filter: &'a Filter,
+}
+
+/// A search: the player picks cards that pass `filter` from `from` and puts them into `to`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct SearchFact<'a> {
+    pub(crate) from: Zone,
+    pub(crate) to: Zone,
+    pub(crate) filter: &'a Filter,
+}
+
+/// What the solver reads of one effect, not counting the effect inside it (`inner`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct EffectFacts<'a> {
+    /// The facts below are the kind's own; `false`: the conservative answers of an unknown kind.
+    pub(crate) known: bool,
+    /// A line rule reads this kind (`docs/solver.md`, "Outs", Not considered): a card with an
+    /// effect no rule classifies is never played by the rules.
+    pub(crate) classified: bool,
+    /// Harmless for a goal in the hand (owner, 2026-12-03): it can't move a card between zones
+    /// (effects on damage, switching an Active, Special Conditions and a deck shuffle alone).
+    pub(crate) harmless: bool,
+    /// The effect that runs inside this one (`When`'s `then`, `FlipCoin`'s `heads`).
+    pub(crate) inner: Option<&'a Effect>,
+    /// A condition the effect reads (`When`'s, or a draw's count instead).
+    pub(crate) condition: Option<Condition>,
+    pub(crate) discard: Option<DiscardFact<'a>>,
+    pub(crate) search: Option<SearchFact<'a>>,
+    /// The filter of the cards an attach picks.
+    pub(crate) attach: Option<&'a Filter>,
+    /// A filter it reads the player's Pokémon in play by (an attach's target, a devolve's).
+    pub(crate) reads_in_play: Option<&'a Filter>,
+    /// It takes cards that pass this filter from the discard pile.
+    pub(crate) from_discard: Option<&'a Filter>,
+    /// It takes cards in play back to the hand or the deck.
+    pub(crate) returns_from_play: bool,
+    /// It takes a Pokémon out of play (devolving keeps it in play).
+    pub(crate) takes_from_play: bool,
+    /// It puts cards in play that pass this filter back into the hand (a devolve).
+    pub(crate) to_hand_from_play: Option<&'a Filter>,
+    /// It puts a Pokémon into play other than into the hand, evolves one from the hand, or
+    /// devolves one.
+    pub(crate) changes_pokemon_in_play: bool,
+    /// It shuffles the player's hand into the deck, or reads the hand's size (which tells a
+    /// hand with one more card apart the same way); the hand to the deck's bottom counts.
+    pub(crate) shuffles_hand: bool,
+    /// It changes the opponent's hand.
+    pub(crate) touches_opponents_hand: bool,
+    /// It reads the hand's or the deck's size.
+    pub(crate) reads_sizes: bool,
+    /// It puts cards into the deck.
+    pub(crate) fills_deck: bool,
+    /// It may put cards into the hand or into play: a draw, a search, an attach, a devolve.
+    pub(crate) moves_cards: bool,
+    /// It draws cards (any card may come).
+    pub(crate) draws: bool,
+    /// The most Energy it attaches (`u32::MAX`: no most).
+    pub(crate) attaches: u32,
+}
+
+impl EffectFacts<'static> {
+    /// An effect that does nothing the solver reads.
+    const QUIET: EffectFacts<'static> = EffectFacts {
+        known: true,
+        classified: true,
+        harmless: true,
+        inner: None,
+        condition: None,
+        discard: None,
+        search: None,
+        attach: None,
+        reads_in_play: None,
+        from_discard: None,
+        returns_from_play: false,
+        takes_from_play: false,
+        to_hand_from_play: None,
+        changes_pokemon_in_play: false,
+        shuffles_hand: false,
+        touches_opponents_hand: false,
+        reads_sizes: false,
+        fills_deck: false,
+        moves_cards: false,
+        draws: false,
+        attaches: 0,
+    };
+
+    /// A kind no reader knows: the conservative answer to each fact.
+    pub(crate) const UNKNOWN: EffectFacts<'static> = EffectFacts {
+        known: false,
+        classified: false,
+        harmless: false,
+        inner: None,
+        condition: None,
+        discard: None,
+        search: None,
+        attach: None,
+        reads_in_play: Some(&ANY),
+        from_discard: Some(&ANY),
+        returns_from_play: true,
+        takes_from_play: true,
+        to_hand_from_play: Some(&ANY),
+        changes_pokemon_in_play: true,
+        shuffles_hand: true,
+        touches_opponents_hand: true,
+        reads_sizes: true,
+        fills_deck: true,
+        moves_cards: true,
+        draws: true,
+        attaches: u32::MAX,
+    };
+}
+
+impl Effect {
+    /// The facts the solver reads of this effect (not of the one inside it: see `walk`).
+    pub(crate) fn facts(&self) -> EffectFacts<'_> {
+        let q = EffectFacts::QUIET;
+        match self {
+            Effect::Discard { from, count, filter } => EffectFacts {
+                harmless: false,
+                discard: Some(DiscardFact {
+                    from: *from,
+                    count: *count,
+                    filter,
+                }),
+                ..q
+            },
+            Effect::Search {
+                from,
+                filter,
+                count,
+                to,
+                ..
+            } => EffectFacts {
+                harmless: false,
+                // Back into the deck (Sacred Ash): no rule reads it yet.
+                classified: *to != Zone::Deck,
+                search: Some(SearchFact {
+                    from: *from,
+                    to: *to,
+                    filter,
+                }),
+                from_discard: match from {
+                    Zone::Deck => None,
+                    Zone::Discard => Some(filter),
+                    _ => Some(&ANY),
+                },
+                returns_from_play: !matches!(from, Zone::Deck | Zone::Discard),
+                changes_pokemon_in_play: *to != Zone::Hand,
+                fills_deck: *to == Zone::Deck,
+                moves_cards: true,
+                attaches: if matches!(to, Zone::Attached { .. }) {
+                    count.max
+                } else {
+                    0
+                },
+                ..q
+            },
+            Effect::ShuffleDeck
+            | Effect::SwitchActive { .. }
+            | Effect::SpecialCondition { .. }
+            | Effect::MoreDamageThisTurn { .. } => q,
+            Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
+                harmless: false,
+                shuffles_hand: true,
+                touches_opponents_hand: *each_player,
+                fills_deck: true,
+                ..q
+            },
+            Effect::EvolveSkippingStage1 => EffectFacts {
+                harmless: false,
+                changes_pokemon_in_play: true,
+                ..q
+            },
+            Effect::Draw {
+                instead, each_player, ..
+            } => EffectFacts {
+                harmless: false,
+                condition: instead.map(|(c, _)| c),
+                touches_opponents_hand: *each_player,
+                moves_cards: true,
+                draws: true,
+                ..q
+            },
+            Effect::When { condition, then } => EffectFacts {
+                inner: Some(then),
+                condition: Some(*condition),
+                ..q
+            },
+            Effect::FlipCoin { heads } => EffectFacts {
+                inner: heads.as_deref(),
+                ..q
+            },
+            Effect::ShuffleThisPokemonIntoDeck => EffectFacts {
+                harmless: false,
+                returns_from_play: true,
+                takes_from_play: true,
+                fills_deck: true,
+                ..q
+            },
+            Effect::DrawUntil { .. } => EffectFacts {
+                harmless: false,
+                // Reads the hand's size: keeping a card changes what it draws.
+                shuffles_hand: true,
+                reads_sizes: true,
+                moves_cards: true,
+                draws: true,
+                ..q
+            },
+            Effect::DrawFor { .. } => EffectFacts {
+                harmless: false,
+                classified: false,
+                moves_cards: true,
+                draws: true,
+                ..q
+            },
+            Effect::Attach {
+                from, filter, onto, ..
+            } => EffectFacts {
+                harmless: false,
+                classified: false,
+                attach: Some(filter),
+                reads_in_play: Some(onto),
+                from_discard: Some(if *from == Zone::Discard { filter } else { &ANY }),
+                returns_from_play: *from != Zone::Discard,
+                moves_cards: true,
+                attaches: 1,
+                ..q
+            },
+            Effect::Devolve { filter } => EffectFacts {
+                harmless: false,
+                classified: false,
+                reads_in_play: Some(filter),
+                returns_from_play: true,
+                to_hand_from_play: Some(&EVOLUTIONS),
+                changes_pokemon_in_play: true,
+                moves_cards: true,
+                ..q
+            },
+            Effect::HandToDeckBottom { whose } => EffectFacts {
+                harmless: false,
+                classified: false,
+                // Your own hand to the bottom of your deck works as a shuffle-in.
+                shuffles_hand: *whose == Whose::Yours,
+                touches_opponents_hand: *whose == Whose::Opponents,
+                fills_deck: *whose == Whose::Yours,
+                ..q
+            },
+            Effect::OpponentDraws { .. } => EffectFacts {
+                harmless: false,
+                classified: false,
+                touches_opponents_hand: true,
+                ..q
+            },
+            Effect::Unclassified => EffectFacts::UNKNOWN,
+        }
+    }
+
+    /// The facts of this effect, then of each effect inside it.
+    pub(crate) fn walk(&self) -> impl Iterator<Item = EffectFacts<'_>> {
+        std::iter::successors(Some(self.facts()), |f| f.inner.map(Effect::facts))
+    }
+}
+
+/// The facts of every effect of the script, costs then steps, each walked.
+pub(crate) fn of_script(script: &Script) -> impl Iterator<Item = EffectFacts<'_>> {
+    script.costs.iter().chain(&script.steps).flat_map(Effect::walk)
+}
+
+impl Condition {
+    /// The name of the player's Pokémon in play the condition reads, if it reads one.
+    pub(crate) fn named_in_play(self) -> Option<&'static str> {
+        match self {
+            Condition::InPlayNamed(name) => Some(name),
+            Condition::PrizesRemaining(_)
+            | Condition::PrizesAtMost { .. }
+            | Condition::DrewCards
+            | Condition::PutAnyInDeck => None,
+        }
+    }
+
+    /// `Some(n)` when the condition holds exactly while the player has `n` Prize cards left.
+    pub(crate) fn prizes_exactly(self) -> Option<u32> {
+        match self {
+            Condition::PrizesRemaining(n) => Some(n),
+            Condition::InPlayNamed(_)
+            | Condition::PrizesAtMost { .. }
+            | Condition::DrewCards
+            | Condition::PutAnyInDeck => None,
+        }
+    }
+}
+
+impl Trigger {
+    /// Whether the trigger fires only on the Pokémon being benched from the hand (one that
+    /// might fire on a card moving from the hand otherwise breaks the rules that read it).
+    pub(crate) fn only_benched_from_hand(self) -> bool {
+        match self {
+            Trigger::PlayedFromHandToBench => true,
+            Trigger::PlayedFromHandToEvolve => false,
+        }
+    }
+}

@@ -47,6 +47,7 @@ use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn}
 use crate::game::record::Contents;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
+use super::facts::{self, EffectFacts};
 use super::reach::{names, reads_only_the_hand};
 use super::{Goal, Search, SolveError};
 use crate::engine::Session;
@@ -728,37 +729,9 @@ pub(super) fn required<'c>(
 
 /// Whether the effect can take the card back from the discard pile.
 fn takes_back(effect: &Effect, card: &Card) -> bool {
-    match effect {
-        Effect::Search {
-            from: Zone::Discard,
-            filter,
-            ..
-        }
-        | Effect::Attach {
-            from: Zone::Discard,
-            filter,
-            ..
-        } => filter.passes(card),
-        Effect::When { then, .. } => takes_back(then, card),
-        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| takes_back(e, card)),
-        Effect::Attach { .. }
-        | Effect::DrawFor { .. }
-        | Effect::Devolve { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Search { .. }
-        | Effect::Discard { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::Draw { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::DrawUntil { .. }
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => false,
-    }
+    effect
+        .walk()
+        .any(|f| f.from_discard.is_some_and(|filter| filter.passes(card)))
 }
 
 /// The names of the player's Pokémon in play.
@@ -924,41 +897,30 @@ impl Finds<'_> {
     }
 
     fn effect(&self, effect: &Effect) -> Option<OutKind> {
-        match effect {
-            Effect::Search { from, filter, to, .. } => {
-                let into = match to {
-                    Zone::Hand => true,
-                    // Back into the deck (Sacred Ash) finds nothing for the turn.
-                    Zone::Deck => false,
-                    _ => self.to_play,
-                };
-                let pool = match from {
-                    Zone::Deck => (self.in_deck, OutKind::Search),
-                    Zone::Discard => (self.in_discard, OutKind::Recovery),
-                    _ => return None,
-                };
-                (into && pool.0.iter().any(|card| filter.passes(card))).then_some(pool.1)
-            }
-            Effect::Draw { .. } => Some(OutKind::Draw),
-            Effect::When { then, .. } => self.effect(then),
-            Effect::FlipCoin { heads } => heads.as_deref().and_then(|e| self.effect(e)),
-            Effect::DrawUntil { .. } => Some(OutKind::Draw),
-            // Not classified (`rules::classified`): never played by the rules yet.
-            Effect::DrawFor { .. }
-            | Effect::Attach { .. }
-            | Effect::Devolve { .. }
-            | Effect::HandToDeckBottom { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::Discard { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => None,
+        effect.walk().find_map(|f| self.facts(&f))
+    }
+
+    fn facts(&self, f: &EffectFacts) -> Option<OutKind> {
+        // Not classified (`rules::classified`): never played by the rules yet.
+        if !f.classified {
+            return None;
         }
+        if f.draws {
+            return Some(OutKind::Draw);
+        }
+        let search = f.search?;
+        let into = match search.to {
+            Zone::Hand => true,
+            // Back into the deck (Sacred Ash) finds nothing for the turn.
+            Zone::Deck => false,
+            _ => self.to_play,
+        };
+        let pool = match search.from {
+            Zone::Deck => (self.in_deck, OutKind::Search),
+            Zone::Discard => (self.in_discard, OutKind::Recovery),
+            _ => return None,
+        };
+        (into && pool.0.iter().any(|card| search.filter.passes(card))).then_some(pool.1)
     }
 }
 
@@ -967,46 +929,12 @@ impl Finds<'_> {
 /// requires none), or a condition that reads its name in play while none of that name is
 /// (`in_play`).
 fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
-    let condition = |c: &Condition| match c {
-        Condition::InPlayNamed(name) => card.name == *name && !in_play.contains(name),
-        Condition::PrizesRemaining(_)
-        | Condition::PrizesAtMost { .. }
-        | Condition::DrewCards
-        | Condition::PutAnyInDeck => false,
-    };
-    fn effect(e: &Effect, card: &Card, condition: &dyn Fn(&Condition) -> bool) -> bool {
-        match e {
-            Effect::Discard { filter, .. } => !filter.is_any() && filter.passes(card),
-            Effect::When { condition: c, then } => condition(c) || effect(then, card, condition),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| effect(e, card, condition)),
-            Effect::Draw {
-                instead: Some((c, _)),
-                ..
-            } => condition(c),
-            Effect::DrawFor { .. }
-            | Effect::Attach { .. }
-            | Effect::Devolve { .. }
-            | Effect::HandToDeckBottom { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::Search { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::DrawUntil { .. }
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => false,
-        }
-    }
+    let condition = |c: &Condition| c.named_in_play().is_some_and(|name| card.name == name && !in_play.contains(&name));
     script.conditions.iter().any(condition)
-        || script
-            .costs
-            .iter()
-            .chain(&script.steps)
-            .any(|e| effect(e, card, &condition))
+        || facts::of_script(script).any(|f| {
+            f.condition.as_ref().is_some_and(condition)
+                || f.discard.is_some_and(|d| !d.filter.is_any() && d.filter.passes(card))
+        })
 }
 
 /// The scripts of the activated Abilities of the player's Pokémon in play that can still be

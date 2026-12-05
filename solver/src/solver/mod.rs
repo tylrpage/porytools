@@ -27,6 +27,7 @@ use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
 mod ceiling;
+mod facts;
 mod groups;
 mod inert;
 mod key;

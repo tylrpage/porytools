@@ -87,6 +87,7 @@ use crate::engine::{Chance, ChanceKind, ChoiceKind, Command, Effect, Filter, Out
 use crate::game::Print;
 use crate::game::action::Zone;
 
+use super::facts;
 use super::groups::Step;
 use super::inert::{harmless_script, supporter_spent_or_playing};
 use super::outs::{OutKind, given_in_play, outs_at, usable_in_play, usable_script};
@@ -243,13 +244,11 @@ impl Search<'_> {
         // The filter of the thin's search the `Prizes` chance opens: what it can take.
         let thin_filter = (thinning && prizes)
             .then(|| {
-                s.effects_ahead().find_map(|e| match e {
-                    Effect::Search {
-                        from: Zone::Deck,
-                        filter,
-                        ..
-                    } => Some(filter.clone()),
-                    _ => None,
+                s.effects_ahead().find_map(|e| {
+                    e.facts()
+                        .search
+                        .filter(|search| search.from == Zone::Deck)
+                        .map(|search| search.filter.clone())
                 })
             })
             .flatten();
@@ -619,7 +618,7 @@ impl Search<'_> {
         let touches_the_opponent = matches!(
             crate::cards::of(&card.id).map(|def| &def.effect),
             Some(crate::cards::CardEffect::Supporter(script))
-                if script.steps.iter().any(|e| matches!(e, crate::engine::Effect::ShuffleHandIntoDeck { each_player: true }))
+                if script.steps.iter().any(|e| e.facts().touches_opponents_hand)
         );
         if touches_the_opponent {
             return false;
@@ -1343,22 +1342,9 @@ fn sure_search(card: &Card) -> Option<(u32, &'static Filter)> {
 
 /// The filters of a script's searches of the deck, if it has any.
 fn deck_search_filters(script: &Script) -> Option<Vec<&Filter>> {
-    fn go<'e>(e: &'e Effect, out: &mut Vec<&'e Filter>) {
-        match e {
-            Effect::Search {
-                from: Zone::Deck,
-                filter,
-                ..
-            } => out.push(filter),
-            Effect::When { then, .. } => go(then, out),
-            Effect::FlipCoin { heads: Some(heads) } => go(heads, out),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    for e in script.costs.iter().chain(&script.steps) {
-        go(e, &mut out);
-    }
+    let out: Vec<&Filter> = facts::of_script(script)
+        .filter_map(|f| f.search.filter(|search| search.from == Zone::Deck).map(|search| search.filter))
+        .collect();
     (!out.is_empty()).then_some(out)
 }
 
@@ -1382,15 +1368,7 @@ fn finds_parts(
     found
 }
 
-/// Whether a script draws.
+/// Whether a script draws, by a kind the line rules play.
 fn draws(script: &Script) -> bool {
-    fn go(e: &Effect) -> bool {
-        match e {
-            Effect::Draw { .. } | Effect::DrawUntil { .. } => true,
-            Effect::When { then, .. } => go(then),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(go),
-            _ => false,
-        }
-    }
-    script.costs.iter().chain(&script.steps).any(go)
+    facts::of_script(script).any(|f| f.draws && f.classified)
 }

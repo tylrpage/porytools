@@ -56,12 +56,13 @@ use std::collections::HashMap;
 
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
-use crate::engine::{Command, Condition, Effect, Filter, Trigger, Whose};
+use crate::engine::{Command, Condition, Effect};
 use crate::game::action::Zone;
 use crate::game::queries::supporter_played_this_turn;
 use crate::game::record::Contents;
 use crate::game::{Id, Player, State};
 
+use super::facts;
 use super::{CardGroup, Goal};
 
 impl Goal {
@@ -97,42 +98,8 @@ pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
 /// out of the hand.
 pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<String> {
     fn read(condition: &Condition, names: &mut Vec<String>) {
-        match *condition {
-            Condition::InPlayNamed(name) => names.push(name.to_string()),
-            Condition::PrizesRemaining(_)
-            | Condition::PrizesAtMost { .. }
-            | Condition::DrewCards
-            | Condition::PutAnyInDeck => {}
-        }
-    }
-    // `kinds`: filters an effect reads Pokémon in play by (Wondrous Patch's "Benched Psychic
-    // Pokémon"); every name in the decklist that passes one counts as read.
-    fn effect(e: &Effect, names: &mut Vec<String>, kinds: &mut Vec<Filter>) {
-        match e {
-            Effect::When { condition, then } => {
-                read(condition, names);
-                effect(then, names, kinds);
-            }
-            Effect::Draw {
-                instead: Some((condition, _)),
-                ..
-            } => read(condition, names),
-            Effect::FlipCoin { heads: Some(heads) } => effect(heads, names, kinds),
-            Effect::Attach { onto: filter, .. } | Effect::Devolve { filter } => kinds.push(filter.clone()),
-            Effect::DrawFor { .. } | Effect::HandToDeckBottom { .. } | Effect::OpponentDraws { .. } => {}
-            Effect::Discard { .. }
-            | Effect::Search { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::DrawUntil { .. }
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. }
-            | Effect::FlipCoin { .. } => {}
+        if let Some(name) = condition.named_in_play() {
+            names.push(name.to_string());
         }
     }
     let mut names = Vec::new();
@@ -143,11 +110,16 @@ pub(super) fn names_read_in_play(cards: &Cards, list: &Contents) -> Vec<String> 
         };
         for script in scripts_of(&def.effect) {
             script.conditions.iter().for_each(|c| read(c, &mut names));
-            script
-                .costs
-                .iter()
-                .chain(&script.steps)
-                .for_each(|e| effect(e, &mut names, &mut kinds));
+            // `kinds`: filters an effect reads Pokémon in play by (Wondrous Patch's "Benched
+            // Psychic Pokémon"); every name in the decklist that passes one counts as read.
+            for f in facts::of_script(script) {
+                if let Some(c) = &f.condition {
+                    read(c, &mut names);
+                }
+                if let Some(filter) = f.reads_in_play {
+                    kinds.push(filter.clone());
+                }
+            }
         }
     }
     for (print, _) in list {
@@ -229,43 +201,9 @@ impl Returns {
     }
 
     fn read(&mut self, effect: &Effect) {
-        match effect {
-            Effect::Search { from, .. } => match from {
-                Zone::Deck => {}
-                Zone::Discard => self.discard = true,
-                _ => {
-                    self.discard = true;
-                    self.play = true;
-                }
-            },
-            Effect::Attach { from, .. } => match from {
-                Zone::Discard => self.discard = true,
-                _ => {
-                    self.discard = true;
-                    self.play = true;
-                }
-            },
-            // Evolution cards from play back to the hand.
-            Effect::ShuffleThisPokemonIntoDeck | Effect::Devolve { .. } => self.play = true,
-            Effect::When { then, .. } => self.read(then),
-            Effect::FlipCoin { heads } => {
-                if let Some(e) = heads {
-                    self.read(e);
-                }
-            }
-            Effect::Discard { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::DrawUntil { .. }
-            | Effect::DrawFor { .. }
-            | Effect::HandToDeckBottom { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => {}
+        for f in effect.walk() {
+            self.discard |= f.from_discard.is_some();
+            self.play |= f.returns_from_play;
         }
     }
 }
@@ -294,10 +232,7 @@ pub(super) fn hand_shufflers(cards: &Cards, list: &Contents) -> Shufflers {
                 found.pokemon |= pokemon.ability.as_ref().is_some_and(|a| {
                     // A trigger other than being benched from the hand might fire on a
                     // card moving from the hand: then the rule doesn't hold.
-                    let other_trigger = match a.trigger {
-                        None | Some(Trigger::PlayedFromHandToBench) => false,
-                        Some(Trigger::PlayedFromHandToEvolve) => true,
-                    };
+                    let other_trigger = a.trigger.is_some_and(|t| !t.only_benched_from_hand());
                     other_trigger || shuffles_hand(&a.script)
                 })
             }
@@ -634,71 +569,21 @@ pub(super) fn shuffles_hand(script: &Script) -> bool {
 /// Whether the effect shuffles the hand into the deck, or reads the hand's size (which tells
 /// a hand with one more card apart the same way).
 pub(super) fn shuffles_hand_effect(e: &Effect) -> bool {
-    match e {
-        Effect::ShuffleHandIntoDeck { .. } => true,
-        Effect::When { then, .. } => shuffles_hand_effect(then),
-        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(shuffles_hand_effect),
-        // Reads the hand's size: keeping a card changes what it draws, as a shuffle-in does.
-        Effect::DrawUntil { .. } => true,
-        // Your own hand to the bottom of your deck works as a shuffle-in.
-        Effect::HandToDeckBottom { whose } => *whose == Whose::Yours,
-        Effect::DrawFor { .. }
-        | Effect::Attach { .. }
-        | Effect::Devolve { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Discard { .. }
-        | Effect::Search { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::Draw { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => false,
-    }
+    e.walk().any(|f| f.shuffles_hand)
 }
 
 /// The most Energy the decklist's card files can attach in a turn (`docs/solver.md`, "The
 /// Energy cap"): for each card whose effects attach Energy, the most they attach times its
 /// copies (over-counting is fine); `u32::MAX` when an effect has no most.
 fn attach_most(cards: &Cards, list: &Contents) -> u32 {
-    fn most(e: &Effect) -> u32 {
-        match e {
-            Effect::Search {
-                to: Zone::Attached { .. },
-                count,
-                ..
-            } => count.max,
-            Effect::Attach { .. } => 1,
-            Effect::When { then, .. } => most(then),
-            Effect::FlipCoin { heads } => heads.as_deref().map_or(0, most),
-            Effect::DrawFor { .. }
-            | Effect::Devolve { .. }
-            | Effect::HandToDeckBottom { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::Search { .. }
-            | Effect::Discard { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::DrawUntil { .. }
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => 0,
-        }
-    }
     let mut total = 0u32;
     for (print, n) in list {
         let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
             continue;
         };
         for script in scripts_of(&def.effect) {
-            for e in script.costs.iter().chain(&script.steps) {
-                total = total.saturating_add(most(e).saturating_mul(*n));
+            for f in facts::of_script(script) {
+                total = total.saturating_add(f.attaches.saturating_mul(*n));
             }
         }
     }
@@ -707,135 +592,43 @@ fn attach_most(cards: &Cards, list: &Contents) -> u32 {
 
 /// Whether the script puts cards into the deck: shuffling the hand or a Pokémon in.
 fn fills_deck(script: &Script) -> bool {
-    fn effect(e: &Effect) -> bool {
-        match e {
-            Effect::ShuffleHandIntoDeck { .. }
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::Search { to: Zone::Deck, .. } => true,
-            Effect::HandToDeckBottom { whose } => *whose == Whose::Yours,
-            Effect::When { then, .. } => effect(then),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
-            Effect::DrawFor { .. }
-            | Effect::Attach { .. }
-            | Effect::Devolve { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::Discard { .. }
-            | Effect::Search { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::DrawUntil { .. }
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => false,
-        }
-    }
-    script.costs.iter().chain(&script.steps).any(effect)
+    facts::of_script(script).any(|f| f.fills_deck)
 }
 
 /// Whether the script may take a Pokémon out of play.
 pub(super) fn takes_from_play(script: &Script) -> bool {
-    fn effect(e: &Effect) -> bool {
-        match e {
-            Effect::ShuffleThisPokemonIntoDeck => true,
-            Effect::When { then, .. } => effect(then),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
-            // Devolving keeps the Pokémon in play.
-            Effect::DrawFor { .. }
-            | Effect::Attach { .. }
-            | Effect::Devolve { .. }
-            | Effect::HandToDeckBottom { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::Discard { .. }
-            | Effect::Search { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::Draw { .. }
-            | Effect::DrawUntil { .. }
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => false,
-        }
-    }
-    script.costs.iter().chain(&script.steps).any(effect)
+    facts::of_script(script).any(|f| f.takes_from_play)
 }
 
 /// Whether the script's effects may put cards into the hand or into play: a draw or a search.
 fn moves_cards(script: &Script) -> bool {
-    fn effect(e: &Effect) -> bool {
-        match e {
-            Effect::Draw { .. }
-            | Effect::DrawUntil { .. }
-            | Effect::Search { .. }
-            | Effect::DrawFor { .. }
-            | Effect::Attach { .. }
-            | Effect::Devolve { .. } => true,
-            Effect::When { then, .. } => effect(then),
-            Effect::FlipCoin { heads } => heads.as_deref().is_some_and(effect),
-            Effect::HandToDeckBottom { .. }
-            | Effect::OpponentDraws { .. }
-            | Effect::Discard { .. }
-            | Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
-            | Effect::ShuffleHandIntoDeck { .. }
-            | Effect::EvolveSkippingStage1
-            | Effect::ShuffleThisPokemonIntoDeck
-            | Effect::MoreDamageThisTurn { .. }
-            | Effect::Unclassified
-            | Effect::SpecialCondition { .. } => false,
-        }
-    }
-    script.costs.iter().chain(&script.steps).any(effect)
+    facts::of_script(script).any(|f| f.moves_cards)
 }
 
 /// Whether the effect can put one of `group` (their cards) into the hand; draws, bringing
 /// Pokémon into play from the deck, and searching the hand for one of `able` (Pokémon with an
 /// Ability) set `reach.any` (they may bring anything).
 fn effect_brings(effect: &Effect, group: &[&Card], able: &[&Card], reach: &mut Reach) -> bool {
-    match effect {
-        Effect::Draw { .. } => {
+    let mut found = false;
+    for f in effect.walk() {
+        if f.draws {
             reach.any = true;
-            false
         }
-        Effect::Search { filter, to, .. } => match to {
-            Zone::Hand => {
-                if able.iter().any(|card| filter.passes(card)) {
+        if let Some(search) = f.search {
+            if search.to == Zone::Hand {
+                if able.iter().any(|card| search.filter.passes(card)) {
                     reach.any = true;
                 }
-                group.iter().any(|card| filter.passes(card))
-            }
-            // Into play (the Bench): a Pokémon there may have an Ability that does.
-            _ => {
+                found |= group.iter().any(|card| search.filter.passes(card));
+            } else {
+                // Into play (the Bench): a Pokémon there may have an Ability that does.
                 reach.any = true;
-                false
             }
-        },
-        Effect::When { then, .. } => effect_brings(then, group, able, reach),
-        Effect::FlipCoin { heads } => heads
-            .as_ref()
-            .is_some_and(|e| effect_brings(e, group, able, reach)),
-        Effect::DrawUntil { .. } | Effect::DrawFor { .. } => {
-            reach.any = true;
-            false
         }
         // The Evolution cards of a Pokémon in play back to the hand.
-        Effect::Devolve { .. } => group
-            .iter()
-            .any(|card| cards::dsl::evolution_pokemon().passes(card)),
-        Effect::Attach { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Discard { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => false,
+        if let Some(filter) = f.to_hand_from_play {
+            found |= group.iter().any(|card| filter.passes(card));
+        }
     }
+    found
 }

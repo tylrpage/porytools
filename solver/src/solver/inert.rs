@@ -68,12 +68,12 @@
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect};
 use crate::engine::{Effect, Filter, Session};
-use crate::game::action::Zone;
 use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
 use crate::game::{Player, Print, State};
 
 use super::Goal;
+use super::facts::EffectFacts;
 use super::reach::{
     Shufflers, hand_shufflers, names_read_in_play, reads_only_the_hand, shuffles_hand_effect,
 };
@@ -160,9 +160,15 @@ impl Inert {
             for (script, by) in uses(&def.effect) {
                 for effect in script.costs.iter().chain(&script.steps) {
                     let mut read_here = Vec::new();
-                    read(effect, &mut filters, &mut read_here, &mut pokemon);
-                    recovers |= takes_back(effect);
-                    returns_pokemon |= matches!(effect, Effect::ShuffleThisPokemonIntoDeck);
+                    for f in effect.walk() {
+                        // A kind no reader knows may tell any card apart: none is inert.
+                        if !f.known {
+                            return None;
+                        }
+                        read(&f, &mut filters, &mut read_here, &mut pokemon);
+                        recovers |= f.from_discard.is_some();
+                        returns_pokemon |= f.takes_from_play;
+                    }
                     carriers.resize_with(filters.len(), Vec::new);
                     for i in read_here {
                         if !carriers[i].iter().any(|c| c.print == *print && c.by == by) {
@@ -325,33 +331,10 @@ pub(super) fn harmless_script(script: &crate::cards::Script) -> bool {
     script.costs.iter().chain(&script.steps).all(harmless_effect)
 }
 
-/// Whether an effect is harmless for a goal in the hand (owner, 2026-12-03): it can't move a
-/// card between zones (draw, search, discard, shuffle the hand or a Pokémon into the deck,
-/// put a card into play, take one back from the discard pile). Effects on damage, switching
-/// an Active, Special Conditions and a deck shuffle alone are harmless. Every kind says, so a
-/// new kind isn't harmless until it is classified here.
+/// Whether an effect is harmless for a goal in the hand (`EffectFacts::harmless`), and every
+/// effect inside it.
 pub(super) fn harmless_effect(e: &Effect) -> bool {
-    match e {
-        Effect::SwitchActive { .. }
-        | Effect::SpecialCondition { .. }
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::ShuffleDeck => true,
-        Effect::When { then, .. } => harmless_effect(then),
-        Effect::FlipCoin { heads } => heads.as_deref().is_none_or(harmless_effect),
-        Effect::Search { .. }
-        | Effect::Discard { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::Draw { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::DrawUntil { .. }
-        | Effect::DrawFor { .. }
-        | Effect::Attach { .. }
-        | Effect::Devolve { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Unclassified => false,
-    }
+    e.walk().all(|f| f.harmless)
 }
 
 /// The player's Supporter for the turn is played, or is being played.
@@ -385,30 +368,6 @@ fn uses(effect: &'static CardEffect) -> Vec<(&'static crate::cards::Script, Use)
     }
 }
 
-/// Whether the effect takes cards from the discard pile.
-fn takes_back(effect: &Effect) -> bool {
-    match effect {
-        Effect::Search { from, .. } | Effect::Attach { from, .. } => *from == Zone::Discard,
-        Effect::When { then, .. } => takes_back(then),
-        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(takes_back),
-        Effect::DrawFor { .. }
-        | Effect::Devolve { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::Discard { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::Draw { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::DrawUntil { .. }
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => false,
-    }
-}
-
 /// The player's Supporter for the turn is played, or is being played with no shuffle of the
 /// hand left in its effect.
 fn supporter_spent(s: &Session, cards: &Cards, player: Player) -> bool {
@@ -425,12 +384,12 @@ fn supporter_spent(s: &Session, cards: &Cards, player: Player) -> bool {
     playing && !s.effects_ahead().any(shuffles_hand_effect)
 }
 
-/// Notes what an effect means for inert cards: its search and discard filters (each one's
-/// index in `read_here`), and whether it puts Pokémon into play or evolves one from the hand.
-/// Every kind says.
-fn read(effect: &Effect, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, pokemon: &mut bool) {
-    let mut note = |filter: &Filter, filters: &mut Vec<Filter>| {
-        let i = match filters.iter().position(|f| f == filter) {
+/// Notes what an effect means for inert cards: its search, attach and discard filters (each
+/// one's index in `read_here`), and whether it puts Pokémon into play or evolves one from the
+/// hand.
+fn read(f: &EffectFacts, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, pokemon: &mut bool) {
+    let mut note = |filter: &Filter| {
+        let i = match filters.iter().position(|g| g == filter) {
             Some(i) => i,
             None => {
                 filters.push(filter.clone());
@@ -439,36 +398,19 @@ fn read(effect: &Effect, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, 
         };
         read_here.push(i);
     };
-    match effect {
-        Effect::Search { filter, to, .. } => {
-            if *to != Zone::Hand {
-                *pokemon = false;
-            }
-            note(filter, filters);
-        }
-        // Evolution cards from play back to the hand.
-        Effect::EvolveSkippingStage1 | Effect::Devolve { .. } => *pokemon = false,
-        Effect::Attach { filter, .. } => note(filter, filters),
-        Effect::When { then, .. } => read(then, filters, read_here, pokemon),
-        Effect::FlipCoin { heads } => {
-            if let Some(e) = heads {
-                read(e, filters, read_here, pokemon);
-            }
-        }
-        // Any card: counts only.
-        Effect::Discard { filter, .. } if filter.is_any() => {}
-        Effect::Discard { filter, .. } => note(filter, filters),
-        Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::Draw { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::DrawUntil { .. }
-        | Effect::DrawFor { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. }
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => {}
+    if f.changes_pokemon_in_play {
+        *pokemon = false;
+    }
+    if let Some(search) = f.search {
+        note(search.filter);
+    }
+    if let Some(filter) = f.attach {
+        note(filter);
+    }
+    // A discard of any card: counts only.
+    if let Some(discard) = f.discard
+        && !discard.filter.is_any()
+    {
+        note(discard.filter);
     }
 }

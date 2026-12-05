@@ -233,7 +233,8 @@ Add the least that says the card's text, as plain data, named after the text, no
   called), and the `unsupported` list. A `Property` needs `Filter::passes`; a `Condition`
   needs `holds` and `cannot_hold`.
 - No closures, no card-name checks in the engine, nothing the solver caches.
-- The solver reads every `Effect`, `Condition` and `Trigger` kind: see "Adding a word" below.
+- The solver reads every `Effect`, `Condition` and `Trigger` kind through its facts
+  (`solver/facts.rs`): see "Adding a word" below.
   A word that reads something new (a name or kind of Pokémon in play, a kind of card in the
   hand) must say so there, or dominance pruning and inert cards stop being exact.
 - A new fact about the table or history the card needs (once-per-turn by name, "if you
@@ -263,22 +264,15 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    like `Stage2Onto`, `AttachOnto`. A new `ChoiceKind` needs an arm in
    `solver/tests/common/engine.rs`.
 2. **DSL** (`cards/dsl.rs`): the word, with its doc comment.
-3. **Solver.** Until ticket `docs/tickets/cards/01` collects these into one function, a new
-   `Effect` variant fails to compile at each of these; give each the safe answer:
-   - `rules.rs` `classified`: `false` (the card is "not considered" until a line rule reads
-     it). This makes most other answers matter only for the plain search and speed-ups.
-   - `reach.rs`: `names_read_in_play` (push the filters it reads on Pokémon in play),
-     `Returns::read` (from the discard pile: `discard`; back from play: `play`),
-     `shuffles_hand_effect` / `fills_deck` (true if it moves your hand or cards into your
-     deck), `attach_most` (how many Energy it attaches), `takes_from_play`, `moves_cards`
-     (true if it puts cards into the hand or play), `effect_brings` (a draw: `reach.any`).
-   - `inert.rs`: `harmless_effect` (false if it moves any card), `takes_back`, `read` (note
-     any filter it reads; `*pokemon = false` if Pokémon move between hand and play).
-   - `outs.rs`: `takes_back`, `Finds::effect` (`None` while unclassified), `requires`.
-   - `thin.rs`: `reads_sizes`; `sure_outs.rs` reads by shape (`_ =>` arms, usually nothing).
-   - A new `Condition`: `reach.rs` `names_read_in_play`, `outs.rs` `requires`, `thin.rs`
-     `draw_range`. A new `Trigger`: `reach.rs` `hand_shufflers` (true unless it's benched
-     from the hand).
+3. **Solver facts** (`solver/facts.rs`): a new `Effect` variant fails to compile only in
+   `Effect::facts`. Give it one arm: start from `..q` (does nothing the solver reads) and set
+   each fact the effect has (each field's doc comment says what it means). Leave
+   `classified: false` (the card is "not considered" until a line rule reads it), and set
+   `harmless: false` if it moves any card. Unsure of a fact? Return `EffectFacts::UNKNOWN`,
+   the conservative answer to every one. A wrapper (like `When`) sets `inner`; `walk`
+   recurses. A new `Condition` needs its arms in `named_in_play` and `prizes_exactly`; a new
+   `Trigger`, in `only_benched_from_hand`. A fact no field says yet is a new field, read by the
+   solver where it needs it.
 4. **History.** A word whose legality or effect reads a new fact about the history is a query
    (registry row), and the position key (`solver/key.rs` `table`) must hold it, or
    `keys::equal_keys_give_equal_legal_commands` fails. Run `cargo test --lib keys` early.

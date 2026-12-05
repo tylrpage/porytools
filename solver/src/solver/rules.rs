@@ -1369,14 +1369,7 @@ impl Rules<'_, '_> {
             let Some(script) = self.plain_draw_ability(print) else {
                 continue;
             };
-            let paid = script.costs.iter().all(|cost| match cost {
-                Effect::Discard {
-                    from: Zone::Hand,
-                    count,
-                    filter,
-                } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= count.min,
-                _ => false,
-            });
+            let paid = costs_paid(script, &spare);
             if paid && legal.contains(&command) && !found.iter().any(|(_, p)| *p == print) {
                 found.push((command, print));
             }
@@ -1437,14 +1430,7 @@ impl Rules<'_, '_> {
                     .filter(|&&id| id != h.card)
                     .filter_map(|&id| self.search.cards.of_print(state.print_of(id)?))
                     .collect();
-                h.script.costs.iter().all(|cost| match cost {
-                    Effect::Discard {
-                        from: Zone::Hand,
-                        count,
-                        filter,
-                    } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= count.min,
-                    _ => false,
-                })
+                costs_paid(h.script, &spare)
             })
             .map(|h| h.command)
     }
@@ -1779,14 +1765,7 @@ impl Rules<'_, '_> {
             .filter(|&id| id != search.card)
             .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
             .collect();
-        search.script.costs.iter().all(|cost| match cost {
-            Effect::Discard {
-                from: Zone::Hand,
-                count,
-                filter,
-            } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= count.min,
-            _ => false,
-        })
+        costs_paid(search.script, &spare)
     }
 
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
@@ -1961,20 +1940,26 @@ impl HandSearch {
 }
 
 fn effect_passes(effect: &Effect, card: &Card) -> bool {
-    matches!(effect, Effect::Search { filter, .. } if filter.passes(card))
+    effect.facts().search.is_some_and(|search| search.filter.passes(card))
+}
+
+/// Whether the script's costs can all be paid from `spare`: only discards from the hand are
+/// paid by the rules.
+fn costs_paid(script: &Script, spare: &[&Card]) -> bool {
+    script.costs.iter().all(|cost| match cost.facts().discard {
+        Some(d) if d.from == Zone::Hand => {
+            spare.iter().filter(|c| d.filter.passes(c)).count() as u32 >= d.count.min
+        }
+        _ => false,
+    })
 }
 
 /// The script's search of the deck into the hand, if it has one.
 fn search_into_hand(script: &'static Script) -> Option<&'static Effect> {
     script.steps.iter().find(|e| {
-        matches!(
-            e,
-            Effect::Search {
-                from: Zone::Deck,
-                to: Zone::Hand,
-                ..
-            }
-        )
+        e.facts()
+            .search
+            .is_some_and(|search| search.from == Zone::Deck && search.to == Zone::Hand)
     })
 }
 
@@ -2180,29 +2165,7 @@ fn all_classified(script: &Script) -> bool {
 }
 
 fn classified(effect: &Effect) -> bool {
-    match effect {
-        Effect::Unclassified => false,
-        Effect::When { then, .. } => classified(then),
-        Effect::FlipCoin { heads } => heads.as_deref().is_none_or(classified),
-        // Back into the deck (Sacred Ash), and the kinds no rule reads yet.
-        Effect::Search { to: Zone::Deck, .. }
-        | Effect::DrawFor { .. }
-        | Effect::Attach { .. }
-        | Effect::Devolve { .. }
-        | Effect::HandToDeckBottom { .. }
-        | Effect::OpponentDraws { .. } => false,
-        Effect::Discard { .. }
-        | Effect::Search { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::Draw { .. }
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::SpecialCondition { .. }
-        | Effect::DrawUntil { .. }
-        | Effect::MoreDamageThisTurn { .. } => true,
-    }
+    effect.walk().all(|f| f.classified)
 }
 
 /// The prints of the player's decklist with a copy in the hand or the deck whose card file
