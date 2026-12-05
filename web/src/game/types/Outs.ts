@@ -2,14 +2,10 @@
 import type { Out } from "./Out.ts";
 
 /**
- * The goal's outs at a node, and the cards those outs need.
+ * The goal's outs at a node.
  */
 export type Outs = { 
 /**
  * By kind, then in the decklist's order.
  */
-outs: Array<Out>, 
-/**
- * Prints of the decklist an out needs before it can be used, not outs themselves.
- */
-needed: Array<string>, };
+outs: Array<Out>, };

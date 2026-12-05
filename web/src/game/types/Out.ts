@@ -2,7 +2,8 @@
 import type { OutKind } from "./OutKind.ts";
 
 /**
- * A card of the decklist that, drawn, can get the player to the goal this turn.
+ * A card of the decklist that, drawn, can get the player to the goal this turn, or that an
+ * out not spent still requires.
  */
 export type Out = { print: string, kind: OutKind, 
 /**

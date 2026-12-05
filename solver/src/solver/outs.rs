@@ -9,18 +9,21 @@
 //!   the hand, or into play for a goal that reads more than the hand): Poké Pad for a Pokémon
 //!   without a Rule Box the goal names, Meowth ex while a Supporter it can find is an out;
 //! - a **recovery** whose filter can find a goal card or an out in the discard pile;
-//! - a **draw**.
+//! - a **draw**;
+//! - a **requirement** (ADR 0005): a card that meets an out's unmet requirement of a kind or
+//!   name.
 //!
 //! Only cards the player could use this turn with the card drawn: an Item's effect, a
 //! Supporter's while the turn's Supporter isn't played, a Pokémon's Ability (benched from the
 //! hand, it can use it). Searches that find outs make it a least fixpoint: a card is an out
 //! only through cards already outs, so a search never makes itself one by finding its own
-//! copies. **Needed by an out**: what an out's costs and conditions read by kind or name (the
-//! Basic Fighting Energy Lunar Cycle discards, Solrock in play for it), less the outs
-//! themselves and the names already in play; and so is what an Ability of a Pokémon in play
-//! still to use this turn needs, when it can bring a goal card or an out (the Lunatone on the
-//! Bench drawing after Lillie's Determination). A cost that reads only a count (Ultra Ball's
-//! two discards) needs nothing.
+//! copies. **Requirements**: what an out's costs and conditions read by kind or name (the
+//! Basic Fighting Energy Lunar Cycle discards, Solrock in play for it), less the other outs
+//! and the names already in play; and so is what an Ability of a Pokémon in play still to use
+//! this turn requires, when it can bring a goal card or an out (the Lunatone on the Bench
+//! drawing after Lillie's Determination). Read from the scripts by DSL word (`requires`),
+//! never by card name. A cost that reads only a count (Ultra Ball's two discards) makes no
+//! card an out.
 //!
 //! A card listed as an out that can't help in some line only costs ticket 23 speed, never
 //! exactness: classes kept apart are always exact.
@@ -48,18 +51,24 @@ use super::reach::{names, reads_only_the_hand};
 use super::{Goal, Search, SolveError};
 use crate::engine::Session;
 
-/// The goal's outs at a node, and the cards those outs need.
+/// The goal's outs at a node.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Outs {
     /// By kind, then in the decklist's order.
     pub outs: Vec<Out>,
-    /// Prints of the decklist an out needs before it can be used, not outs themselves.
-    pub needed: Vec<Print>,
 }
 
-/// A card of the decklist that, drawn, can get the player to the goal this turn.
+impl Outs {
+    /// What kind of out the print is, if it is one.
+    pub fn kind_of(&self, print: &str) -> Option<OutKind> {
+        self.outs.iter().find(|o| o.print == print).map(|o| o.kind)
+    }
+}
+
+/// A card of the decklist that, drawn, can get the player to the goal this turn, or that an
+/// out not spent still requires.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -83,6 +92,9 @@ pub enum OutKind {
     Recovery,
     /// Draws.
     Draw,
+    /// Meets an unmet requirement of an out not spent, of a kind or name (the Basic Fighting
+    /// Energy Lunar Cycle discards, Solrock in play for it).
+    Requirement,
 }
 
 /// The goal's outs at `node` of `record` (`None`: its start), from what the turn player knew
@@ -185,7 +197,7 @@ pub(super) fn outs_and_kinds(
         .map(|(print, card, _)| names_card(goal, print, card).then_some(OutKind::Named))
         .collect();
     // The Abilities of the player's Pokémon in play still to use this turn that can bring a
-    // goal card or an out (Lunar Cycle draws): what they need is needed too.
+    // goal card or an out (Lunar Cycle draws): what they require is an out too.
     let in_play_scripts: Vec<&Script> = loop {
         let in_deck: Vec<&Card> = all
             .iter()
@@ -238,9 +250,9 @@ pub(super) fn outs_and_kinds(
         .collect();
     found.sort_by_key(|(out, _)| out.kind);
 
-    // A name already in play is never needed.
+    // A name already in play is never required.
     let in_play = names_in_play(cards, state, player);
-    let mut needed: Vec<Print> = Vec::new();
+    let mut required: Vec<Out> = Vec::new();
     let scripts = found
         .iter()
         .filter_map(|(_, script)| *script)
@@ -250,20 +262,29 @@ pub(super) fn outs_and_kinds(
             .iter()
             .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
         {
-            let is_out = found.iter().any(|(out, _)| out.print == *print);
-            if !is_out && !needed.contains(print) && needs(script, card, &in_play) {
-                needed.push(print.clone());
+            let is_out = found.iter().any(|(out, _)| out.print == *print)
+                || required.iter().any(|out| out.print == *print);
+            if !is_out && requires(script, card, &in_play) {
+                required.push(Out {
+                    print: print.clone(),
+                    kind: OutKind::Requirement,
+                    supported: matches!(cards::status(card), Status::Supported(_)),
+                });
             }
         }
     }
-    let every = all
+    let mut every: Vec<(Print, OutKind)> = all
         .iter()
         .zip(&kinds)
         .filter_map(|((print, _, _), kind)| Some(((*print).clone(), (*kind)?)))
         .collect();
+    for out in &required {
+        if !every.iter().any(|(print, _)| *print == out.print) {
+            every.push((out.print.clone(), out.kind));
+        }
+    }
     let outs = Outs {
-        outs: found.into_iter().map(|(out, _)| out).collect(),
-        needed,
+        outs: found.into_iter().map(|(out, _)| out).chain(required).collect(),
     };
     (outs, every)
 }
@@ -279,8 +300,8 @@ fn names_in_play<'c>(cards: &'c Cards, state: &State, player: Player) -> Vec<&'c
         .collect()
 }
 
-/// Whether the hand already holds every copy of a needed card (`print`, `card`) the turn can
-/// still use (rule 5's thin, ticket M6a 12): no out still in the deck needs it, and the hand
+/// Whether the hand already covers a requirement card (`print`, `card`) for every use the turn
+/// has left (rule 5's thin, ticket M6a 12): no other out still in the deck requires it, and the hand
 /// has at least as many copies as the uses left this turn that need it: each activated Ability
 /// in play not yet used, and each of `more` (Abilities the line could still bring into play),
 /// an Ability limited by name counted once.
@@ -301,18 +322,19 @@ pub(super) fn hand_covers(
         Some(list) if ability_copies => given_in_play(cards, state, player, list),
         _ => Vec::new(),
     };
-    let needed_by_an_out = outs
+    let required_by_an_out = outs
         .outs
         .iter()
+        .filter(|o| o.kind != OutKind::Requirement)
         .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given))
-        .any(|script| needs(script, card, &in_play));
-    if needed_by_an_out {
+        .any(|script| requires(script, card, &in_play));
+    if required_by_an_out {
         return false;
     }
     let mut named: Vec<&str> = Vec::new();
     let mut uses = 0;
     for &(script, name) in usable_in_play_named(cards, state, player).iter().chain(more) {
-        if !needs(script, card, &in_play) {
+        if !requires(script, card, &in_play) {
             continue;
         }
         match name {
@@ -454,10 +476,11 @@ impl Finds<'_> {
     }
 }
 
-/// Whether the script needs this card before it can be used: a cost or step that discards
-/// one of its kind, or a condition that reads its name in play while none of that name is
+/// Whether the script requires this card before it can be used, read by DSL word: a cost or
+/// step that discards one of its kind (a discard with a filter; a discard by count, any card,
+/// requires none), or a condition that reads its name in play while none of that name is
 /// (`in_play`).
-fn needs(script: &Script, card: &Card, in_play: &[&str]) -> bool {
+fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
     let condition = |c: &Condition| match c {
         Condition::InPlayNamed(name) => card.name == *name && !in_play.contains(name),
         Condition::PrizesRemaining(_) | Condition::DrewCards => false,

@@ -122,6 +122,7 @@ fn a_result_carries_the_goals_outs() {
         panic!("already true");
     };
     assert_eq!(shown, outs(cards(), record, at, &goal).unwrap());
+    // Ultra Ball's two discards are a cost by count: no Energy is an out by paying it.
     let prints: Vec<&str> = shown.outs.iter().map(|o| o.print.as_str()).collect();
     assert_eq!(prints, [RIOLU, ULTRA_BALL]);
 }
@@ -159,10 +160,10 @@ fn a_second_lunatone_left_out_of_the_outs_gives_the_same_odds() {
 }
 
 #[test]
-fn an_ability_in_play_still_to_use_needs_its_cards_until_it_is_used() {
+fn the_energy_lunar_cycle_discards_is_an_out_until_lunar_cycle_is_used() {
     // Solrock Active, Lunatone on the Bench: Lunar Cycle can still be used this turn, so the
-    // Basic Fighting Energy it discards is needed (Solrock, already in play, isn't). Once used,
-    // it isn't any more.
+    // Basic Fighting Energy it discards is an out of its own kind, a requirement (Solrock,
+    // already in play, isn't). Once Lunar Cycle is used, the Energy isn't an out any more.
     const LUNATONE: &str = "ASC-105";
     const SOLROCK: &str = "MEG-75";
     let deck = deck_with(&[(LUNATONE, 1), (SOLROCK, 1)]);
@@ -170,13 +171,14 @@ fn an_ability_in_play_still_to_use_needs_its_cards_until_it_is_used() {
         SOLROCK, LUNATONE, FIGHTING, FIGHTING, MAKUHITA, MAKUHITA, MAKUHITA,
     ];
     let mut s = your_turn_1(deck, &hand, 1, &[FIGHTING; 6], FIGHTING);
-    let needed = |s: &Session| {
-        let record = s.record();
-        outs(cards(), record, record.main_line_end(), &in_hand(RIOLU, 1))
-            .unwrap()
-            .needed
+    let requirements = |s: &Session| -> Vec<String> {
+        outs_now(s, &in_hand(RIOLU, 1))
+            .into_iter()
+            .filter(|(_, kind)| *kind == OutKind::Requirement)
+            .map(|(print, _)| print)
+            .collect()
     };
-    assert_eq!(needed(&s), [FIGHTING.to_string()]);
+    assert_eq!(requirements(&s), [FIGHTING.to_string()]);
     let pokemon = s.state().players[0].bench[0].stack[0];
     s.submit(Command::UseAbility { pokemon }).unwrap();
     // Discard the Energy, then draw 3.
@@ -188,5 +190,29 @@ fn an_ability_in_play_still_to_use_needs_its_cards_until_it_is_used() {
     )))
     .unwrap();
     assert!(matches!(s.pause(), crate::engine::Pause::Commands(_)));
-    assert!(needed(&s).is_empty(), "{:?}", needed(&s));
+    assert!(!is_out(&s, &in_hand(RIOLU, 1), FIGHTING), "{:?}", outs_now(&s, &in_hand(RIOLU, 1)));
+}
+
+#[test]
+fn the_web_fixtures_of_an_answer_with_a_requirement_out_are_current() {
+    // `solver-lunar-cycle-board.json` and `solver-lunar-cycle-answer.json`: the web's outs line
+    // test. Solrock Active, Lunatone on the Bench with Lunar Cycle still to use, "Riolu in
+    // hand": the Basic Fighting Energy Lunar Cycle discards is among the outs.
+    const LUNATONE: &str = "ASC-105";
+    const SOLROCK: &str = "MEG-75";
+    let deck = deck_with(&[(LUNATONE, 1), (SOLROCK, 1)]);
+    let hand = [
+        SOLROCK, LUNATONE, FIGHTING, FIGHTING, MAKUHITA, MAKUHITA, MAKUHITA,
+    ];
+    let s = your_turn_1(deck, &hand, 1, &[FIGHTING; 6], FIGHTING);
+    let answer = super::line_rules::answer(&s, &in_hand(RIOLU, 1));
+    let crate::solver::GoalAnswer::Odds { outs: shown, .. } = &answer else {
+        panic!("already true");
+    };
+    assert_eq!(shown.kind_of(FIGHTING), Some(OutKind::Requirement));
+    super::line_rules::fixture("solver-lunar-cycle-board.json", s.record().to_json());
+    super::line_rules::fixture(
+        "solver-lunar-cycle-answer.json",
+        serde_json::to_string(&answer).unwrap(),
+    );
 }

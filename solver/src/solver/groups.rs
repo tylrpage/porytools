@@ -195,7 +195,7 @@ impl Search<'_> {
         let mut tracked = Vec::new();
         for (print, n) in &pool {
             let card = self.cards.of_print(print)?;
-            let out = outs.outs.iter().any(|o| o.print == *print) || outs.needed.contains(print);
+            let out = outs.kind_of(print).is_some();
             let cap = match ceiling_cap(self.goal, print, card) {
                 Some(cap) => cap,
                 None if out => 1,

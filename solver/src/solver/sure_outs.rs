@@ -88,7 +88,7 @@ use crate::game::action::Zone;
 
 use super::groups::Step;
 use super::inert::{harmless_script, supporter_spent_or_playing};
-use super::outs::{given_in_play, outs_at, usable_in_play, usable_script};
+use super::outs::{OutKind, given_in_play, outs_at, usable_in_play, usable_script};
 use super::reach::names;
 use super::{CardGroup, Goal, GroupCards, Search, SolveError, Sum, choose};
 
@@ -147,8 +147,8 @@ enum Role {
     Search(Vec<usize>),
     /// Another out (a draw, a search for an out).
     Out,
-    /// What an out needs (the Basic Fighting Energy Lunar Cycle discards).
-    Needed,
+    /// A requirement card (the Basic Fighting Energy Lunar Cycle discards).
+    Requirement,
     /// Tracked, but no out: left out of the name.
     Other,
 }
@@ -331,8 +331,7 @@ impl Search<'_> {
             let spent_out = playable
                 && (spent && card.is_supporter()
                     || limits.is_some() && self.drawing_no_more(state, print, card));
-            let out =
-                !spent_out && (outs.outs.iter().any(|o| o.print == **print) || outs.needed.contains(print));
+            let out = !spent_out && outs.kind_of(print).is_some();
             let harmless = harmless_card(print, card)
                 || spent_out
                     && self
@@ -396,7 +395,6 @@ impl Search<'_> {
                 .iter()
                 .find(|(p, _, _)| members.iter().any(|i| p.contains(i)))
                 .map(|(_, _, finds)| finds.clone());
-            let printed = |list: &[Print]| members.iter().any(|&i| list.contains(&pool[i].0));
             // A class of different cards is inert ones the outcomes merge: none does anything
             // now, so none is an out here.
             let mut card_names: Vec<&str> = members
@@ -411,13 +409,19 @@ impl Search<'_> {
                 (None, Some(finds), _) => Role::Search(finds),
                 (None, None, Some(finds)) if !finds.is_empty() => Role::Search(finds.clone()),
                 _ if inert => Role::Other,
-                _ if members
-                    .iter()
-                    .any(|&i| outs.outs.iter().any(|o| o.print == pool[i].0)) =>
+                _ if members.iter().any(|&i| {
+                    outs.kind_of(&pool[i].0)
+                        .is_some_and(|kind| kind != OutKind::Requirement)
+                }) =>
                 {
                     Role::Out
                 }
-                _ if printed(&outs.needed) => Role::Needed,
+                _ if members
+                    .iter()
+                    .any(|&i| outs.kind_of(&pool[i].0) == Some(OutKind::Requirement)) =>
+                {
+                    Role::Requirement
+                }
                 _ => Role::Other,
             };
             // While a shuffle is still to come, harmless cards the line plays before it are
@@ -987,7 +991,7 @@ impl Draw {
                     }
                 }
                 Role::Out if !group.covered => push(n, prints(&[c]), false),
-                Role::Needed if !group.covered => push(n.min(1), prints(&[c]), false),
+                Role::Requirement if !group.covered => push(n.min(1), prints(&[c]), false),
                 _ => {}
             }
         }
@@ -998,7 +1002,7 @@ impl Draw {
     }
 
     /// The prints of a group's example hand that its name counts (`name`): a covered group's
-    /// goal cards and sure searches, otherwise the goal cards, searches, outs and needed cards
+    /// goal cards and sure searches, otherwise the goal cards, searches and outs
     /// drawn. In the hand's order, each once.
     pub(super) fn named(&self, group: &Group, example: &Outcome) -> Vec<Print> {
         let Outcome::Cards(hand) = example else {

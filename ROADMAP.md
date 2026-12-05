@@ -1143,8 +1143,15 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
 - ☑ **[owner + me]** Outs are ways with requirements (owner grill and `/to-tickets`,
   2026-12-04, [ADR 0005](docs/adr/0005-outs-are-ways-with-requirements.md), `docs/solver.md`
   "Outs"): tickets 14–17; replaces ticket 13, whose seams carry over to 15
-- ☐ [14 Requirement cards are outs](docs/tickets/m6a/14-requirement-cards-are-outs.md)
-  · blocked by none (a prefactor: no odds change)
+- ☑ [14 Requirement cards are outs](docs/tickets/m6a/14-requirement-cards-are-outs.md)
+  · blocked by none (a prefactor: no odds change). Done (2026-12-04): `OutKind::Requirement`
+  (`outs.rs`, read by DSL word in `requires`: a discard with a filter, a condition on a name
+  in play; a discard by count requires none), `Outs::kind_of`; `Outs.needed` gone, and the
+  draw groups, sure outs, rule 2's order, rule 5's thin and the spare cards read the
+  requirement outs instead. Every odds test unchanged (nodes 44, 26, 67 and the reference
+  checks). Tests: the Energy Lunar Cycle discards is an out until it is used, Ultra Ball's
+  cost by count makes none, node 26's outs (`solver_outs.rs`), and the page's outs line
+  (`Replay.outs.test.tsx`, fixtures `solver-lunar-cycle-*.json`)
 - ☐ [15 Spent outs stop tracking cards](docs/tickets/m6a/15-spent-outs-stop-tracking.md)
   · blocked by 14
 - ☐ [16 Rule 2 searches for any kind of out](docs/tickets/m6a/16-rule-2-searches-for-any-kind-of-out.md)

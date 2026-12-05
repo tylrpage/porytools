@@ -1085,7 +1085,7 @@ impl Rules<'_, '_> {
         if found == missing.len() {
             let (outs, kinds) = self.outs_and_kinds(s);
             let matters = |print: &str| {
-                outs.needed.iter().any(|p| p == print)
+                outs.kind_of(print) == Some(OutKind::Requirement)
                     || kinds.iter().any(|(p, kind)| p == print && *kind == OutKind::Draw)
             };
             let covered = deck
@@ -1102,7 +1102,7 @@ impl Rules<'_, '_> {
     }
 
     /// A search in the hand that finds no useful card in the deck (a goal card still short, an
-    /// out, or a needed card the hand is short of), but some other card it can take out (rule
+    /// out, or a requirement card the hand doesn't cover), but some other card it can take out (rule
     /// 5's thin), its cost paid from spare cards: the first by the fixed preference.
     fn thinning_search(&self, s: &Session, parts: &[Part]) -> Option<Command> {
         let missing = self.missing(s, parts);
@@ -1110,8 +1110,10 @@ impl Rules<'_, '_> {
         let (outs, _) = self.outs_and_kinds(s);
         let useful = |print: &str, card: &Card| {
             missing.iter().any(|g| names(g, print, card))
-                || outs.outs.iter().any(|o| o.print == print)
-                || (outs.needed.iter().any(|p| p == print) && !self.hand_covers(s, &outs, print, card))
+                || match outs.kind_of(print) {
+                    Some(OutKind::Requirement) => !self.hand_covers(s, &outs, print, card),
+                    kind => kind.is_some(),
+                }
         };
         self.searches(s)
             .into_iter()
@@ -1123,19 +1125,21 @@ impl Rules<'_, '_> {
     }
 
     /// The answer to a thinning search's choice (rule 5): its discard takes spare cards, its
-    /// search one card that is no goal card, out or needed card, else a needed card the hand
-    /// already covers.
+    /// search one card that is no goal card or out, else a requirement card the hand already
+    /// covers.
     fn answer_thinning(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
         if choice.kind == ChoiceKind::Search {
             let (outs, _) = self.outs_and_kinds(s);
             let all: Vec<Part> = alternatives(self.search.goal).into_iter().flatten().collect();
-            let takes = |o: &&Pick, spare_needed: bool| {
+            let takes = |o: &&Pick, covered: bool| {
                 let Pick::Print(print) = o else { return false };
                 self.search.cards.of_print(print).is_some_and(|card| {
-                    let needed = outs.needed.iter().any(|p| p == print);
                     !all.iter().any(|(g, _)| names(g, print, card))
-                        && !outs.outs.iter().any(|out| out.print == *print)
-                        && (!needed || spare_needed && self.hand_covers(s, &outs, print, card))
+                        && match outs.kind_of(print) {
+                            None => true,
+                            Some(OutKind::Requirement) => covered && self.hand_covers(s, &outs, print, card),
+                            Some(_) => false,
+                        }
                 })
             };
             return choice
@@ -1157,7 +1161,7 @@ impl Rules<'_, '_> {
             .collect()
     }
 
-    /// Whether the hand already holds every copy of a needed card the rest of the turn can use
+    /// Whether the hand already covers a requirement card for every use the rest of the turn has
     /// (`outs::hand_covers`), counting each Basic in the hand whose drawing Ability rule 5
     /// could bench and use.
     fn hand_covers(&self, s: &Session, outs: &Outs, print: &str, card: &Card) -> bool {
@@ -1235,7 +1239,7 @@ impl Rules<'_, '_> {
         let me = &state.players[self.search.player as usize];
         let legal = self.legal(s);
         let spare: Vec<&Card> = self
-            .spare_with_needed(s, parts, None)
+            .spare_with_requirements(s, parts, None)
             .into_iter()
             .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
             .collect();
@@ -1351,8 +1355,7 @@ impl Rules<'_, '_> {
                 });
                 !shuffles
                     && !parts.iter().any(|(g, _)| names(g, print, card))
-                    && !outs.outs.iter().any(|o| o.print == print)
-                    && !outs.needed.iter().any(|p| p == print)
+                    && outs.kind_of(print).is_none()
             })
             .collect()
     }
@@ -1565,19 +1568,19 @@ impl Rules<'_, '_> {
     fn spare(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
         let state = s.state();
         let (outs, _) = self.outs_and_kinds(s);
-        self.spare_with_needed(s, parts, target)
+        self.spare_with_requirements(s, parts, target)
             .into_iter()
             .filter(|&id| {
                 state
                     .print_of(id)
-                    .is_none_or(|print| !outs.needed.iter().any(|p| p == print))
+                    .is_none_or(|print| outs.kind_of(print) != Some(OutKind::Requirement))
             })
             .collect()
     }
 
-    /// `spare`, with the cards an out needs counted spare too: what a drawing Ability's cost
+    /// `spare`, with requirement cards counted spare too: what a drawing Ability's cost
     /// may take (the Basic Fighting Energy Lunar Cycle discards).
-    fn spare_with_needed(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
+    fn spare_with_requirements(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
         let state = s.state();
         let hand = &state.players[self.search.player as usize].hand;
         let mut kept: Vec<Id> = Vec::new();
@@ -1684,7 +1687,7 @@ impl Rules<'_, '_> {
         if choice.kind == ChoiceKind::Discard {
             let target = self.target.borrow();
             let spare = if self.paying_for_a_draw.get() {
-                self.spare_with_needed(s, parts, None)
+                self.spare_with_requirements(s, parts, None)
             } else {
                 self.spare(s, parts, target.as_ref())
             };

@@ -25,8 +25,8 @@ a cost with a filter, a cost by count, a once-a-turn limit), never by card name.
 
 **Acceptance criteria:**
 
-- [ ] The result's outs include requirement cards as their own kind; the needed list is gone.
-- [ ] Every odds test passes unchanged.
-- [ ] The outs line on the page shows requirement cards.
-- [ ] Requirements are read from the card files' scripts by DSL word; no card name or print in
+- [x] The result's outs include requirement cards as their own kind; the needed list is gone.
+- [x] Every odds test passes unchanged.
+- [x] The outs line on the page shows requirement cards.
+- [x] Requirements are read from the card files' scripts by DSL word; no card name or print in
       the out code.

@@ -147,8 +147,9 @@ steps" in the reference part has the details): a card the goal names; a search t
 goal card or another out still in the deck; a recovery that can find one in the discard pile;
 a draw (an Ability that draws, a Supporter that draws while the turn's Supporter isn't
 played). A second copy of an Ability limited by name isn't an out while one in play gives it.
-**Needed** cards (what an out needs before it can be used: the Basic Fighting Energy Lunar
-Cycle discards) keep their own identity. Everything else is **harmless** or counted only by
+A **requirement** card (what an out not spent needs before it can be used, of a kind or name:
+the Basic Fighting Energy Lunar Cycle discards) is an out of its own kind (`OutKind::Requirement`,
+M6a 14; there is no separate needed list). Everything else is **harmless** or counted only by
 how many (`inert::harmless_effect`). A **sure out** gets a goal card into the hand by itself.
 
 **Outs are ways with requirements** (owner grill, 2026-12-04, [ADR
@@ -241,11 +242,11 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      takes another, and the free search finds anything that card mattered for);
    - another goal card still short has no search, and the search finds one part: **search
      first** (it takes its card either way; the draw then comes from a smaller deck);
-   - no search finds a useful card (a goal card still short, an out, or a needed card the hand
-     is short of): a search that can take some other card out of the deck is played first, a
+   - no search finds a useful card (a goal card still short, an out of another kind, or a
+     requirement card the hand doesn't cover): a search that can take some other card out of the deck is played first, a
      **thin** (a smaller deck with the same outs never lowers the draw's odds); its search
-     takes a card that is no goal card, out or needed card, else a needed card the hand
-     already covers. A needed card is useful only **while the hand is short of it** (M6a 12):
+     takes a card that is no goal card or out, else a requirement card the hand already
+     covers. A requirement card is useful only **while the hand is short of it** (M6a 12):
      an out still in the deck needs it, or the hand holds fewer copies than the uses left this
      turn that need it (each Ability in play not yet used, and each Basic in the hand whose
      drawing Ability rule 5 could bench and use, an Ability limited by name counted once). A
@@ -290,7 +291,7 @@ the goal; otherwise every harmless play first (`Thin::harmless_play`), then each
 in the hand, by the fixed preference, played first or kept, both lines valued and the better
 kept (equal: kept), then each shuffle-and-draw Supporter in the hand as an option, valued
 and the best kept (equal: the one that draws more). A search played first discards
-only cards the shuffle can spare (no goal card, out, needed card or shuffle-and-draw
+only cards the shuffle can spare (no goal card, out of any kind or shuffle-and-draw
 Supporter) and takes a card it can then bench harmlessly, else as few as it may. With no
 such Supporter in hand and the turn's Supporter not played, a search that can find one
 (Meowth ex) is played, and each Supporter it can take is an option, valued alike. Every
@@ -310,7 +311,7 @@ the searches' line doesn't reach and a part is short: each usable plain-draw Abi
 and each Basic in the hand with one that could use it once benched is an option, beside rule
 2's next search by the order rules (draw first, search first, a thin, else both valued); each
 option is played and valued, the best kept (equal: the first, the search).
-Its cost's discard may take the card an out needs (`spare_with_needed`). Its draw splits into
+Its cost's discard may take a requirement card (`spare_with_requirements`). Its draw splits into
 groups like any draw (`Rules::draw`), so draws chain to any depth. From the first deck search
 a Live import's unnamed prizes count as in the deck here too (`known_deck`, as the engine's
 draws and searches count them; "before your first deck search" now reads `has_seen_deck`).
@@ -894,7 +895,8 @@ disagree with the line tree). The closed form becomes how a chance step is count
 - **The result shows the outs**: "Outs: Riolu, Ultra Ball, Poké Pad, Fighting Gong", an
   unsupported card among them marked, so the player can spot a missing one.
 - Built (M6 22): `outs(…)` → `Outs` (each `Out` with its print, kind and support, and the
-  prints `needed` by an out) in `solver/src/solver/outs.rs`, and `GoalAnswer::Odds.outs`.
+  prints `needed` by an out; since M6a 14 outs of the kind `Requirement`) in
+  `solver/src/solver/outs.rs`, and `GoalAnswer::Odds.outs`.
   An out needs a copy still in the deck as the player knew it. An Ability counts as usable
   once its Pokémon is benched, so Lunatone is an out by its card. Searches finding outs are a
   least fixpoint, so a search never counts by finding its own copies. Every out is listed,

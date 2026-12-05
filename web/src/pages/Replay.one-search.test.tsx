@@ -135,7 +135,7 @@ describe("the line rules' answer", () => {
     answer({
       kind: 'odds',
       odds: 1,
-      outs: { outs: [{ print: 'POR-81', kind: 'search', supported: true }], needed: [] },
+      outs: { outs: [{ print: 'POR-81', kind: 'search', supported: true }] },
       notConsidered: ['MEG-131'],
     } as unknown as GoalAnswer)
     expect(sheet.querySelector('.goal-odds')).toHaveTextContent(/^100%$/)

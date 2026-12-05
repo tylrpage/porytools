@@ -180,7 +180,7 @@ pub struct ChanceBranch {
     #[ts(optional)]
     pub group: Option<Vec<GroupCards>>,
     /// For a draw group: the prints of its example hand that its name counts (the goal
-    /// cards, searches, outs and needed cards), so the page can mark them.
+    /// cards, searches and outs), so the page can mark them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub named: Option<Vec<Print>>,
