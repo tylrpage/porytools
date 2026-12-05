@@ -74,8 +74,9 @@ pub const HAND_BOTTOM_ITEM: &str = "TEST-19";
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
 pub const USED_AS_BLANK: &[&str] = &[
-    "MEG-55",  // Kadabra
     "MEG-56",  // Alakazam
+    "ASC-159", // Drakloak
+    "ASC-160", // Dragapult ex
     "MEG-73",  // Hariyama
     "MEG-75",  // Solrock
     "MEG-76",  // Riolu

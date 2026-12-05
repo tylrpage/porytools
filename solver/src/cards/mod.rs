@@ -84,8 +84,11 @@ pub(crate) mod testing;
 mod unsupported;
 
 mod asc;
+mod cri;
+mod dri;
 mod jtg;
 mod meg;
+mod pbl;
 mod pfl;
 mod por;
 mod pre;
@@ -93,6 +96,7 @@ mod pre;
 mod set_30c;
 mod ssp;
 mod tef;
+mod wht;
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
@@ -117,17 +121,24 @@ const ALL: &[fn() -> CardDef] = &[
     asc::lillies_determination::def,
     asc::lunatone::def,
     asc::night_stretcher::def,
+    cri::special_red_card::def,
+    dri::sacred_ash::def,
     jtg::dunsparce::def,
     meg::abra::def,
+    meg::kadabra::def,
     meg::rare_candy::def,
+    pbl::gwynn::def,
+    pfl::wondrous_patch::def,
     pfl::gligar::def,
     pre::dudunsparce::def,
     por::judge::def,
     por::meowth_ex::def,
     ssp::fuecoco::def,
     ssp::precious_trolley::def,
+    tef::morty_s_conviction::def,
     tef::mr_mime::def,
     tef::zeraora::def,
+    wht::hilda::def,
 ];
 
 /// A card file's effect, keyed by the card's display print.

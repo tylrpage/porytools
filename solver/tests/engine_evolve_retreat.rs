@@ -255,6 +255,8 @@ fn a_pokemon_evolves_only_from_the_one_its_card_names() {
     // Nor does a card that isn't an Evolution card.
     assert_eq!(s.submit(evolve(ball, abra)), Err(Reason::DoesNotEvolveFrom));
     s.submit(evolve(kadabra, abra)).unwrap();
+    // Kadabra's Psychic Draw asks first: declined.
+    s.answer(&[]).unwrap();
     // The next turn, the Stage 2 goes onto the Stage 1.
     next_turn(&mut s, ULTRA_BALL);
     s.submit(evolve(alakazam, abra)).unwrap();
@@ -318,6 +320,8 @@ fn a_pokemon_cannot_evolve_twice_in_one_turn() {
         onto: abra,
     })
     .unwrap();
+    // Kadabra's Psychic Draw asks first: declined.
+    s.answer(&[]).unwrap();
     let evolve = Command::Evolve {
         card: in_hand(&s, ALAKAZAM)[0],
         onto: abra,
