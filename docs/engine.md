@@ -377,156 +377,37 @@ card! {
 #[cfg(test)] mod tests { #[test] fn discards_the_2_chosen_cards_then_… () { … } }
 ```
 
-The DSL (M4 05, `solver/src/cards/dsl.rs`) is a handful of plain functions that build the
-engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
+The DSL (`solver/src/cards/dsl.rs`) is a handful of plain functions that build the engine's
+step data (`engine::Effect`), so a half-run effect stays cloneable. **Each word is documented
+in its doc comment in `dsl.rs` (the card text it means, its choices, the changes it writes,
+when it would do nothing or can't be played) and in one row of the table in the card-file
+skill (`.claude/skills/card-file/SKILL.md`, section 5). Not here.** This section keeps the
+general rules:
 - A **script** is steps run in order, joined with `.then(…)`. `only_if(step)` marks a
   **cost**: the card's text makes it a condition of playing the card, so the check fails
   with `ConditionNotMet` when it can't be paid, and doing it is part of playing the card.
-- Steps so far: `discard(Hand, n)` (a `Discard` choice of exactly n other cards; no choice
-  when the hand holds exactly n), `search(Deck, filter, up_to(n), Hand | Bench)` with
-  `.reveal()` ("reveal it": `fromDeck` with `seen: all`; onto the Bench needs none, it's
-  public), `shuffle_deck()`, and `switch_active()` (M4 06: a `Benched` choice of 1 Benched
-  Pokémon, none when there's only one; one `switch`, and the fold clears the old Active's
-  Special Conditions; it isn't the turn's retreat), and `switch_in_opponents_benched()`
-  (M4 08, Boss's Orders: the same on the opponent's side, an `OpponentsBenched` choice for
-  the player; `WouldHaveNoEffect` when the opponent has no Benched Pokémon, so never legal
-  against the passive opponent; it is still listed in `legal_commands` with that verdict.
-  Owner, 2026-11-29). M4 07 adds `shuffle_hand_into_deck()`
-  (`toDeck` of the hand, without the pending card, then `shuffle`; with an empty hand just
-  the `shuffle`) and `draw(n)` (a chance, rolled or called; as many as the deck has, if
-  fewer), with `.instead(m, condition)` for "draw m cards instead" when the condition holds
-  as the draw happens (`prizes_remaining(6)`: exactly 6 Prize cards left). Lillie's
-  Determination would do nothing only with no other card in hand and an empty deck (owner,
-  2026-11-28). M6a 04 adds `.each_player()` on both ("Each player shuffles their hand into
-  their deck and draws 4 cards", Judge): your hand then your opponent's into their decks,
-  each with its `shuffle`; then your draw (the chance), then theirs (unknown cards from the
-  passive opponent's deck, a chance from one with a known deck). It does nothing only when
-  neither player has a card to shuffle in, or neither deck a card to draw.
-  M4 09 adds `evolve_skipping_stage_1()` (Rare Candy): the player chooses 1 of their Basic
-  Pokémon in play (an `InPlay` choice, by bottom card; none with one option), then a Stage
-  2 from the hand that evolves from it through a Stage 1 of that name in `cards.json` (an
-  `Evolution` choice, one option per print; none with one), and one `move` onto its stack
-  inside the `playCard`. The options are only Basics with a Stage 2 in hand that pass the
-  evolving timing rules (`FirstTurn`, `PutIntoPlayThisTurn`, `EvolvedThisTurn`, shared with
-  `Evolve`); with none the card can't be played (`ConditionNotMet`: the text's conditions,
-  checked from the player's own view, hand included). The Pokémon then counts as evolved
-  this turn (`last_evolved_turn`), keeps its Energy, Tools and damage, and recovers from
-  Special Conditions.
+  `provided(condition)` is a condition of playing it, checked first (`ConditionNotMet`).
 - A Supporter's card file says `supporter: …` instead of `item: …`; a Pokémon's activated
-  Ability says `ability: …` (M4 10), usually `once_per_turn(script)` for "Once during your
-  turn" (each Pokémon once a turn; one that evolved or came into play since is a new
-  Pokémon). M4 10 also adds `when(condition, step)` ("If …, …": the step runs only if the
-  condition holds as its turn comes; it would do nothing when the public table shows the
-  condition can't hold), `drew_any()` ("If you drew any cards in this way": an earlier step
-  of this action drew a card; never with an empty deck), and
-  `shuffle_this_pokemon_into_deck()` ("shuffle this Pokémon and all attached cards into your
-  deck": one `toDeck` of its whole stack and attached cards, then `shuffle`; it leaves
-  play, and a new Active is promoted if it was the Active). Dudunsparce's Run Away Draw
-  can't be used with an empty deck (`WouldHaveNoEffect`, the card rule applied to Abilities),
-  and the Active can use it with an empty Bench: its player then has no Pokémon in play and
-  loses (owner, 2026-11-29).
-  M4 13 adds **attack effects**: a Pokémon's card file gives each attack with text by its
-  printed name, `attack "Poison Jab": script` (after its `ability:`, if it has one; a test
-  checks the name is one of the card's attacks). The engine places the attack's damage
-  first, then runs the script's steps in the `attack` action (coin flips: owner,
-  2026-11-29, below); an attack's script has no
-  costs or "would do nothing" check (an attack is legal whatever its effect does). Copied
-  attacks and damage modifiers will use the same script, looked up by card and name. Steps:
-  `opponents_active_is_now(Poisoned)` (or `Burned`, `Asleep`, `Confused`, `Paralyzed`: one
-  `condition` change with `add`; the fold makes Asleep, Confused and Paralyzed replace each
-  other, Poisoned and Burned stack), and `flip_a_coin().if_heads(step)` (a `CoinFlip`
-  chance, rolled or called; one `coinFlip` change, then the step on heads).
+  Ability says `ability: …`. The card rule above applies to Abilities too, activated and
+  triggered: one that would do nothing can't be used or isn't offered (Dudunsparce's Run Away
+  Draw with an empty deck).
+- **Attack effects**: a Pokémon's card file gives each attack with text by its printed name,
+  `attack "Poison Jab": script` (after its `ability:`, if it has one; a test checks the name
+  is one of the card's attacks). The engine places the attack's damage first, then runs the
+  script's steps in the `attack` action; an attack's script has no costs or "would do
+  nothing" check (an attack is legal whatever its effect does). Copied attacks and damage
+  modifiers will use the same script, looked up by card and name.
   **Coin flips in an attack** (owner, 2026-11-29): a flip that changes the attack's damage
   ("If heads, this attack does 30 more damage", "If tails, this attack does nothing") comes
   before the damage; a flip for a side effect ("If heads, … is now Paralyzed") stays after
   it, as Zeraora's Shocking Knuckle does. Confusion's flip comes before the attack. The
   rule for when non-flat damage is built; only side-effect flips exist so far.
-  M4 11 adds triggered Abilities: `.when_played_from_hand_to_bench()` on an `Ability`
-  (Meowth ex: "when you play this Pokémon from your hand onto your Bench"), `.may()` ("you
-  may use this Ability"), and `.only_one_per_turn_named(part)` ("You can't use more than 1
-  Ability that has "Last-Ditch" in its name each turn": `NamedAbilityUsed`, from the
-  `ability_uses_this_turn` query and the names of the cards that used them). Meowth ex's
-  Last-Ditch Catch isn't offered with an empty deck (the search would do nothing), as for
-  Dudunsparce. Also `supporter()` (a filter) and `any_number()` (a count: Precious Trolley's
-  "any number of Basic Pokémon", up to the free Bench spaces).
-- **Words for the test-only kit** (M6 35, owner 2026-12-03), each generic for real cards
-  later: `draw_until(n)` ("Draw cards until you have n cards in your hand": n less the hand,
-  the card being played not counted, as many as the deck has; it would do nothing with an
-  empty deck or n other cards already in hand); `more_damage_this_turn(n)` ("During this
-  turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon":
-  nothing happens as it runs; step 2 of the damage order adds n for each `playCard` of the
-  player's this turn whose card file has the step, before Weakness and Resistance, and only
-  to an attack that does damage; several stack; Premium Power Pro's shape without its
-  type); and `unclassified()`, test-only, an effect that does nothing and that no speed-up
-  rule lists as safe (no real card file may use it). The solver counts `draw_until` as a
-  draw for outs, and as reading the hand's size: like a shuffle-in, it keeps dominance
-  pruning and inert cards off while it may be used.
-- Filters: `pokemon()`, `basic_pokemon()`, `.without_rule_box()` (no Pokémon ex),
-  `.hp_at_most(n)` (printed HP). Every property must hold. Night Stretcher adds
-  `basic_energy()` and `.or(filter)` ("a Pokémon or a Basic Energy card": either passes;
-  a property after `.or` panics as ambiguous). M6 21 adds `.of_type(Fighting)` (a Pokémon of
-  that type, or an Energy that provides it: "a Basic Fighting Energy card or a Basic Fighting
-  Pokémon", Fighting Gong), taking any type.
-- **Words for Lunatone's Lunar Cycle** (M6 21), each generic: `provided(condition)` before
-  the costs, a condition of playing the card or using the Ability (`ConditionNotMet` when it
-  doesn't hold), with `in_play_named("Solrock")` ("if you have Solrock in play": a Pokémon of
-  yours, Active or Benched, whose top card has that name); `.of(filter)` on a discard
-  ("discard a Basic Fighting Energy card from your hand": the `Discard` choice offers only the
-  cards that pass, none when exactly that many do, and as a cost it can't be paid without
-  them); and `.only_one_per_turn_named("Lunar Cycle")` (M4 11's word: "You can't use more
-  than 1 Lunar Cycle Ability each turn", so with two Lunatone in play still one a turn,
-  owner 2026-12-02). Written `provided(in_play_named("Solrock")).only_if(discard(Hand,
-  1).of(basic_energy().of_type(Fighting))).then(draw(3))`. The solver keeps both exact: a
-  Pokémon whose name an effect reads in play is never skipped by dominance pruning or inert,
-  and a discard's filter splits inert cards as a search's does (`solver/reach.rs`,
-  `solver/inert.rs`).
-- **A search of the discard pile** (Night Stretcher): `search(Discard, filter,
-  exactly(n), Hand)`. The pile is public, so `exactly(n)` (min n, fewer only when the pile
-  has fewer) and the `Search` choice's options are the cards themselves (`Pick::Card`, in
-  pile order; no choice when every match must be taken); one `move` into the hand, no
-  `lookAtDeck`. It would do nothing (`WouldHaveNoEffect`) when no card in the pile passes
-  the filter. Only into the hand so far. Night Stretcher must take a card when one is
-  eligible, takes it with no choice when there's only one, can't be played without a
-  Pokémon or Basic Energy in the pile, and any Pokémon counts, Pokémon ex included (owner,
-  2026-11-29; the card file stays a draft until reviewed on the test board).
-- **Words from `card-gaps.md`** (2026-12-04), each tested with a test-only card
-  (`cards/test_only/`, TEST-12 to TEST-19) and kept out of the line rules until a rule reads
-  it (`rules::classified`: the card is "not considered"):
-  - Filters `pokemon().of_stage(Stage1)` (or `Stage2`; `basic_pokemon()` is the Basic stage),
-    `evolution_pokemon()` (Stage 1 or Stage 2), `energy()` (Basic or Special).
-  - `discard(Hand, up_to(n))`: a `Discard` choice of 0 to n (a number still means exactly n).
-    It would do nothing with no card in hand that passes its filter.
-  - `draw(n).for_each(opponents_benched_pokemon())` (Morty's Conviction, counted as it draws;
-    nothing to do with an empty Bench there) and `draw(n).for_each(card_discarded())` (Gwynn:
-    the cards this action's earlier steps moved to the discard pile; nothing to do when no
-    earlier discard can take a card).
-  - `search(Discard, filter, up_to(n), Deck)` (Sacred Ash): a `toDeck` into the pool, then
-    `shuffle_deck()`; "up to" may take none.
-  - `attach(Discard, filter, Bench, onto)` (Wondrous Patch): a `Search` choice of the card,
-    then a `Benched` choice of a Pokémon whose top card passes `onto` (none with one option);
-    one `move` onto it. Not the turn's Energy attachment.
-  - `devolve(filter)` (Strange Timepiece): an `InPlay` choice of an evolved Pokémon whose top
-    card passes, then a `Devolve` choice of the card left on top; one `move` of the cards above
-    it into the hand. The fold clears its Special Conditions (devolving, owner 2026-12-04), and
-    it can't evolve again this turn (`DevolvedThisTurn`, the `devolved_this_turn` query).
-  - `provided(opponent_has_prizes_at_most(3))`, `hand_to_bottom_of_deck(Opponents)` (a `toDeck`
-    to the bottom, listed in hand order: shuffled, so no one knows it), `when(put_any_in_deck(),
-    opponent_draws(3))` (Special Red Card).
-  - `.when_played_from_hand_to_evolve()` (Kadabra's Psychic Draw): fires on an `evolve`, or on
-    a card effect putting the card from the hand onto a Pokémon (Rare Candy, owner 2026-12-04).
-  - Dawn and Hilda need no word: one `search(Deck, …, up_to(1), Hand).reveal()` per kind.
-  The solver counts the Pokémon an `attach` or `devolve` filter reads in play as read in play
-  (`names_read_in_play`), so dominance pruning never skips benching one.
-- A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy
-  Poffin with 4 Benched Pokémon offers 1.
-- A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice
-  among what it found, one option per copy, by print (`Pick::Print`: cards in the pool
-  have no instance until they leave the deck). Finding nothing is always allowed: a search
-  for cards with a property can fail even when the deck has some, because the deck is
-  hidden. With nothing found there is no choice. When the session knows the deck's pool
-  (an all-seeing game, a player-view record with all six prizes filled in, or any search
-  after one that settled it), nothing is random here: the choice is among the pool, never a
-  prized copy.
+- A word kept out of the solver's line rules until a rule reads it is "not considered"
+  (`rules::classified`; the solver reads every word through `solver/facts.rs`).
+- The deck's search, draws and shuffles follow the rules below for a deck the session doesn't
+  fully know. When the session knows the deck's pool (an all-seeing game, a player-view
+  record with all six prizes filled in, or any search after one that settled it), nothing is
+  random: a search's choice is among the pool, never a prized copy.
 - **Unknown prizes** (M4 18, owner 2026-11-28). When the session doesn't know the pool (a
   player-view record with prizes not filled in, as projection or a Live import gives), the
   search starts with a `Prizes` chance: which `count` of the player's **unseen** cards (the

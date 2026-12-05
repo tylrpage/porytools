@@ -26,7 +26,7 @@ one row in the card-file skill's table. This moves the existing words to the sam
 
 **Acceptance criteria:**
 
-- [ ] Every public function in `dsl.rs` has a doc comment as above.
-- [ ] `docs/engine.md` has no per-word list; nothing it dropped is lost (each fact is in
+- [x] Every public function in `dsl.rs` has a doc comment as above.
+- [x] `docs/engine.md` has no per-word list; nothing it dropped is lost (each fact is in
       `dsl.rs`, the skill, or a card file).
-- [ ] The skill's table has a row for every word in `dsl.rs`.
+- [x] The skill's table has a row for every word in `dsl.rs`.

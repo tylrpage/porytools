@@ -1,5 +1,8 @@
 // Boss's Orders (ASC-183): "Switch in 1 of your opponent's Benched Pokémon to the Active
 // Spot."
+// Owner, 2026-11-29: with no Benched Pokémon on the opponent's side it would do nothing, so it
+// can't be played: never legal against the passive opponent, and still listed in
+// `legal_commands` with that verdict.
 
 card! {
     name: "Boss's Orders",

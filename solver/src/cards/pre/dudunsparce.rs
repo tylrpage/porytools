@@ -1,6 +1,8 @@
 // Dudunsparce (PRE-80), Ability Run Away Draw: "Once during your turn, you may draw 3 cards.
 // If you drew any cards in this way, shuffle this Pokémon and all attached cards into your
 // deck."
+// Owner, 2026-11-29: it can't be used with an empty deck (the draw would do nothing). The Active
+// can use it with an empty Bench: its player then has no Pokémon in play and loses.
 
 card! {
     name: "Dudunsparce",

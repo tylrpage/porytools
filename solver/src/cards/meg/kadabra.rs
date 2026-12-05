@@ -1,6 +1,8 @@
 // Kadabra (MEG-55), Ability Psychic Draw: "Once during your turn, when you play this Pokémon
 // from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 2 cards."
 // Its attack Super Psy Bolt {P}, 30 is vanilla (no text).
+// Owner, 2026-12-04: it also fires when a card effect puts Kadabra from the hand onto a
+// Pokémon (Rare Candy).
 
 card! {
     name: "Kadabra",

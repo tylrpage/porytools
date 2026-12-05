@@ -130,50 +130,97 @@ use this card only if you discard 2 other cards": `ConditionNotMet` when it can'
 A condition of playing it comes before them: `provided(in_play_named("Solrock"))` ("if you
 have Solrock in play", any name), then `.only_if(cost)`, then `.then(…)` (Lunatone).
 
-| Word | Text it means |
-|---|---|
-| `discard(Hand, n)`, `.of(filter)` | discard n other cards (… of that kind: "a Basic Fighting Energy card") (a choice; none when the hand holds exactly n that qualify) |
-| `discard(Hand, up_to(n))` | discard up to n cards (a choice of 0 to n) |
-| `search(Deck, filter, count, Hand \| Bench)`, `.reveal()` | search your deck for …, (reveal it,) put into hand / onto your Bench (Bench: at most the free spaces) |
-| `search(Discard, filter, exactly(n), Hand)` | put n … from your discard pile into your hand (Night Stretcher) |
-| `search(Discard, filter, up_to(n), Deck)` + `.then(shuffle_deck())` | shuffle up to n … from your discard pile into your deck (Sacred Ash) |
-| one `search(Deck, …, up_to(1), Hand).reveal()` per kind | "a Basic Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon" (Dawn, Hilda) |
-| `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon (Wondrous Patch) |
-| `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand (Strange Timepiece; it can't evolve this turn) |
-| `hand_to_bottom_of_deck(Opponents)` | your opponent shuffles their hand and puts it on the bottom of their deck |
-| `opponent_draws(n)`, `put_any_in_deck()` | they draw n cards / "If they put any cards on the bottom of their deck in this way" |
-| `provided(opponent_has_prizes_at_most(n))` | only if your opponent has n or fewer Prize cards remaining |
-| `shuffle_deck()` | Then, shuffle your deck. |
-| `shuffle_hand_into_deck()` | shuffle your hand into your deck |
-| `draw(n)`, `.instead(m, prizes_remaining(k))` | draw n cards (… m instead if you have exactly k Prize cards left) |
-| `draw(n).for_each(opponents_benched_pokemon())` / `.for_each(card_discarded())` | draw n cards for each of your opponent's Benched Pokémon / for each card you discarded in this way |
-| `switch_active()` | switch your Active with 1 of your Benched Pokémon |
-| `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon |
-| `evolve_skipping_stage_1()` | Rare Candy |
-| `when(condition, step)`, `drew_any()` | If …, step / "If you drew any cards in this way" |
-| `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck |
-| `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition |
-| `flip_a_coin().if_heads(step)` | Flip a coin. If heads, … |
+Every word is in `dsl.rs` with a doc comment: the text it means, its choices, the changes it
+writes, and when it would do nothing or can't be played. This table has one row each, with the
+card that added it. Read the doc comment before using a word.
 
-- Filters (every property must hold): `pokemon()`, `basic_pokemon()`, `evolution_pokemon()`
-  (Stage 1 or 2), `supporter()`, `basic_energy()`, `energy()` (Basic or Special), then
-  `.of_stage(Stage1)` (or `Stage2`), `.without_rule_box()`, `.hp_at_most(n)` (printed HP),
-  `.of_type(Fighting)` (any type: a Pokémon of it, an Energy that provides it), and
-  `.or(filter)` ("a Pokémon or a Basic Energy card": either passes; one `.or` per filter, and
-  a property added after `.or` panics as ambiguous). The `Property` variants behind them
-  (`engine/effect.rs`): `Pokemon`, `Stage(s)`, `Evolution`, `Energy`, `HpAtMost(n)`,
-  `NoRuleBox`, `Supporter`, `BasicEnergy`, `OfType(t)`. Build a `Filter` only with these words in `dsl.rs`, never by its fields.
-- Counts: `up_to(n)` ("a" / "up to n": min 0, a deck search may always find nothing, the
-  deck is hidden), `exactly(n)` (min n, for a public zone such as the discard pile: fewer
-  only when it has fewer), `any_number()`.
-- Abilities: `once_per_turn(script)` ("Once during your turn"; each Pokémon once, a newly
-  evolved or played one is a new Pokémon). A bare script converts to an Ability with no
-  limit. Triggered: `.when_played_from_hand_to_bench()`, `.when_played_from_hand_to_evolve()`
-  ("when you play this Pokémon from your hand to evolve 1 of your Pokémon"; Rare Candy too); `.may()` ("you may use this
-  Ability", a `May` choice when it fires, only for triggered Abilities: an activated "you
-  may" is just the command, as Dudunsparce has none); `.only_one_per_turn_named("Last-Ditch")`
-  ("more than 1 Ability that has "Last-Ditch" in its name", or the whole name: "more than 1
-  Lunar Cycle Ability each turn").
+**Script and costs**
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `.then(…)` (on a step or script) | "…. Then, …": the next steps | Ultra Ball |
+| `only_if(step)` | "You can use this card only if you discard 2 other cards" (a cost) | Ultra Ball |
+| `provided(condition)` | "if you have Solrock in play" (a condition of playing it) | Lunatone |
+| `in_play_named("Solrock")` | a Pokémon of yours in play with that name | Lunatone |
+| `when(condition, step)` | "If …, step" | Dudunsparce |
+
+**Conditions**
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `drew_any()` | "If you drew any cards in this way" | Dudunsparce |
+| `put_any_in_deck()` | "If they put any cards on the bottom of their deck in this way" | Special Red Card |
+| `prizes_remaining(n)` | "If you have exactly n Prize cards remaining" | Lillie's Determination |
+| `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
+
+**Steps**
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `discard(Hand, n)` | discard n other cards from your hand (a choice; none when the hand holds exactly n that qualify) | Ultra Ball |
+| `discard(Hand, up_to(n))` | discard up to n cards (a choice of 0 to n) | Gwynn |
+| `.of(filter)` (on a discard) | "a Basic Fighting Energy card" (only cards that pass) | Lunatone |
+| `search(Deck, filter, count, Hand \| Bench)` | search your deck for …, put into hand / onto your Bench (Bench: at most the free spaces) | Ultra Ball (Bench: Buddy-Buddy Poffin) |
+| `.reveal()` (on a search) | "reveal it" | Ultra Ball |
+| `search(Discard, filter, exactly(n), Hand)` | put n … from your discard pile into your hand | Night Stretcher |
+| `search(Discard, filter, up_to(n), Deck)` + `shuffle_deck()` | shuffle up to n … from your discard pile into your deck | Sacred Ash |
+| one `search(Deck, …, up_to(1), Hand).reveal()` per kind | "a Basic Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon" (no word of its own) | Dawn, Hilda |
+| `shuffle_deck()` | Then, shuffle your deck. | Ultra Ball |
+| `shuffle_hand_into_deck()` | shuffle your hand into your deck | Lillie's Determination |
+| `.each_player()` (on a shuffle of the hand or a draw) | "Each player …", yours first | Judge |
+| `draw(n)` | draw n cards | Lillie's Determination |
+| `.instead(m, condition)` (on a draw) | draw m cards instead if … | Lillie's Determination |
+| `.for_each(each)` (on a draw) | draw n cards for each … | Morty's Conviction, Gwynn |
+| `opponents_benched_pokemon()` | "for each of your opponent's Benched Pokémon" | Morty's Conviction |
+| `card_discarded()` | "for each card you discarded in this way" | Gwynn |
+| `draw_until(n)` | draw cards until you have n cards in your hand | test-only kit (M6 35) |
+| `opponent_draws(n)` | your opponent draws n cards | Special Red Card |
+| `hand_to_bottom_of_deck(whose)` | your opponent shuffles their hand and puts it on the bottom of their deck | Special Red Card |
+| `switch_active()` | switch your Active with 1 of your Benched Pokémon | Switch |
+| `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon | Boss's Orders |
+| `evolve_skipping_stage_1()` | Rare Candy's evolve | Rare Candy |
+| `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon | Wondrous Patch |
+| `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand | Strange Timepiece |
+| `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck | Dudunsparce |
+| `more_damage_this_turn(n)` | "During this turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon" | test-only kit (M6 35) |
+| `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
+| `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |
+| `flip_a_coin()` | Flip a coin. | Zeraora |
+| `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
+
+**Filters** (every property must hold; build a `Filter` only with these words, never by its fields)
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `pokemon()` | a Pokémon | Ultra Ball |
+| `basic_pokemon()` | a Basic Pokémon | Buddy-Buddy Poffin |
+| `evolution_pokemon()` | an Evolution Pokémon (Stage 1 or 2) | Hilda |
+| `supporter()` | a Supporter | Meowth ex |
+| `basic_energy()` | a Basic Energy card | Night Stretcher |
+| `energy()` | an Energy card (Basic or Special) | Hilda |
+| `.of_stage(Stage1)` (or `Stage2`) | a Stage 1 Pokémon | Dawn |
+| `.without_rule_box()` | "that doesn't have a Rule Box" | Poké Pad |
+| `.hp_at_most(n)` | "with 70 HP or less" (printed HP) | Buddy-Buddy Poffin |
+| `.of_type(Fighting)` | "a Basic Fighting Energy card", "a Basic Fighting Pokémon" (any type) | Fighting Gong |
+| `.or(filter)` | "a Pokémon or a Basic Energy card" (one `.or` per filter; a property after it panics) | Night Stretcher |
+
+**Counts**
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `up_to(n)` | "a" / "up to n" (min 0; a deck search may always find nothing) | Ultra Ball |
+| `exactly(n)` | exactly n (min n; for a public zone such as the discard pile) | Night Stretcher |
+| `any_number()` | "any number" (min 0, up to the room) | Precious Trolley |
+
+**Ability words**
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `once_per_turn(script)` | "Once during your turn" (each Pokémon once; a bare script is an Ability with no limit) | Dudunsparce |
+| `.when_played_from_hand_to_bench()` | "when you play this Pokémon from your hand onto your Bench" | Meowth ex |
+| `.when_played_from_hand_to_evolve()` | "when you play this Pokémon from your hand to evolve 1 of your Pokémon" (Rare Candy too) | Kadabra |
+| `.may()` | "you may use this Ability" (a `May` choice; triggered Abilities only) | Meowth ex |
+| `.only_one_per_turn_named("Last-Ditch")` | "more than 1 Ability that has "Last-Ditch" in its name", or the whole name ("more than 1 Lunar Cycle Ability each turn") | Meowth ex |
 
 Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal), Buddy-Buddy
 Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Boss's Orders

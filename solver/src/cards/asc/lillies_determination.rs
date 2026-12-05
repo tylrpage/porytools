@@ -1,5 +1,7 @@
 // Lillie's Determination (ASC-192): "Shuffle your hand into your deck. Then, draw 6 cards. If
 // you have exactly 6 Prize cards remaining, draw 8 cards instead."
+// Owner, 2026-11-28: it would do nothing, so can't be played, only with no other card in hand
+// and an empty deck.
 
 card! {
     name: "Lillie's Determination",

@@ -4,6 +4,14 @@
 //! A script is a list of steps run in order. `only_if(…)` marks a cost the card's text makes
 //! a condition of playing it ("You can use this card only if you discard 2 other cards"):
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
+//!
+//! This file is where a word is documented (and in one row of the card-file skill's table).
+//! A word's doc comment says the card text it means, its choices (kind, options, min to max;
+//! "none" when there is one option), the changes it writes, and when it would do nothing
+//! (`WouldHaveNoEffect`) or can't be played (`ConditionNotMet`). A card or Ability whose
+//! steps would all do nothing can't be played; an attack has no such check. The check reads
+//! only what both players can see, never the deck's contents or the prizes. The general
+//! rules are in `docs/engine.md`, "Card files".
 
 pub use crate::engine::Stage::{Stage1, Stage2};
 pub use crate::engine::Type::{
@@ -20,15 +28,18 @@ use crate::game::action::{ConditionKind, Zone};
 /// activated (a command); with one it fires when the trigger's event happens.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ability {
-    /// Each Pokémon can use it only once during your turn.
+    /// Each Pokémon can use it only once during your turn (`AbilityAlreadyUsed` after).
     pub once_per_turn: bool,
     /// What makes it fire, for a triggered Ability.
     pub trigger: Option<Trigger>,
     /// "You may use this Ability": when it fires, the player chooses whether to use it.
     pub may: bool,
     /// "You can't use more than 1 Ability that has "…" in its name each turn": the player's
-    /// limit, by this part of the name.
+    /// limit, by this part of the name (`NamedAbilityUsed` after).
     pub one_per_turn_named: Option<&'static str>,
+    /// Its conditions, costs and steps. The card rule applies as for a card: it can't be used
+    /// when its conditions or costs fail (`ConditionNotMet`) or every step would do nothing
+    /// (`WouldHaveNoEffect`).
     pub script: Script,
 }
 
@@ -45,7 +56,8 @@ impl From<Script> for Ability {
 }
 
 /// "Once during your turn": each Pokémon with the Ability can use it once a turn (an evolved
-/// or newly played Pokémon is a new Pokémon).
+/// or newly played Pokémon is a new Pokémon). A second use is `AbilityAlreadyUsed`. No choice,
+/// no change written. A bare script converts to an Ability with no limit.
 pub fn once_per_turn(script: impl Into<Script>) -> Ability {
     Ability {
         once_per_turn: true,
@@ -55,7 +67,9 @@ pub fn once_per_turn(script: impl Into<Script>) -> Ability {
 
 impl Ability {
     /// "When you play this Pokémon from your hand onto your Bench": it fires on a `playBasic`
-    /// of this Pokémon, never when an effect puts it onto the Bench or in the setup.
+    /// of this Pokémon, never when an effect puts it onto the Bench (Precious Trolley) or in
+    /// the setup. Not offered when its script would do nothing (Meowth ex's search with an
+    /// empty deck).
     pub fn when_played_from_hand_to_bench(mut self) -> Ability {
         self.trigger = Some(Trigger::PlayedFromHandToBench);
         self
@@ -63,20 +77,24 @@ impl Ability {
 
     /// "When you play this Pokémon from your hand to evolve 1 of your Pokémon": it fires on an
     /// `evolve` of this Pokémon, or when a card effect puts it from the hand onto a Pokémon
-    /// (Rare Candy).
+    /// (Rare Candy, owner 2026-12-04). Not offered when its script would do nothing.
     pub fn when_played_from_hand_to_evolve(mut self) -> Ability {
         self.trigger = Some(Trigger::PlayedFromHandToEvolve);
         self
     }
 
-    /// "You may use this Ability": a choice when it fires.
+    /// "You may use this Ability": a `May` choice when it fires (yes or no). Only for a
+    /// triggered Ability: an activated "you may" is just the command, with no word.
     pub fn may(mut self) -> Ability {
         self.may = true;
         self
     }
 
     /// "You can't use more than 1 Ability that has "`part`" in its name each turn", or "more
-    /// than 1 Lunar Cycle Ability each turn" (the whole name).
+    /// than 1 Lunar Cycle Ability each turn" (the whole name). It counts the Abilities the
+    /// player used this turn by the names of the cards that used them (the
+    /// `ability_uses_this_turn` query), so two Lunatone in play still give one Lunar Cycle a
+    /// turn (owner 2026-12-02). Using another is `NamedAbilityUsed`.
     pub fn only_one_per_turn_named(mut self, part: &'static str) -> Ability {
         self.one_per_turn_named = Some(part);
         self
@@ -88,12 +106,15 @@ impl Ability {
 pub struct Script {
     /// What must hold to play the card or use the Ability ("if you have Solrock in play").
     pub conditions: Vec<Condition>,
+    /// Costs, paid before the steps (`only_if`).
     pub costs: Vec<Effect>,
+    /// The effect, run in order.
     pub steps: Vec<Effect>,
 }
 
 impl Script {
-    /// This script, then `next`'s steps.
+    /// This script, then `next`'s steps ("…. Then, …"). It writes nothing itself. `next` must
+    /// have no conditions or costs: they come first.
     pub fn then(mut self, next: impl Into<Script>) -> Script {
         let next = next.into();
         assert!(
@@ -116,11 +137,14 @@ impl From<Effect> for Script {
 }
 
 impl Effect {
+    /// This step, then `next`: starts a script.
     pub fn then(self, next: impl Into<Script>) -> Script {
         Script::from(self).then(next)
     }
 
-    /// The found cards are revealed to both players ("reveal it").
+    /// "Reveal it": the cards a search of the deck finds are seen by both players (`fromDeck`
+    /// with `seen: all`). A search of a public zone needs none. It adds no choice and doesn't
+    /// change when the search would do nothing. Only a `search` takes it.
     pub fn reveal(self) -> Effect {
         match self {
             Effect::Search {
@@ -141,14 +165,18 @@ impl Effect {
     }
 }
 
-/// A cost: the card can be played only if this can be done, and doing it is part of
-/// playing the card.
+/// A cost: "You can use this card only if you discard 2 other cards from your hand". The
+/// card can be played only if the cost can be paid (`ConditionNotMet` otherwise), and paying
+/// it is part of playing the card. Only a `discard` from the hand can be a cost so far. Its
+/// choices and changes are the step's own.
 pub fn only_if(cost: Effect) -> Script {
     Script::default().only_if(cost)
 }
 
 /// "If you have Solrock in play, …": the card can be played (or the Ability used) only while
-/// `condition` holds (`ConditionNotMet` otherwise).
+/// `condition` holds (`ConditionNotMet` otherwise). It goes before the costs:
+/// `provided(…).only_if(cost).then(…)`. No choice, no change. Not a step: `when` is the
+/// condition inside a step.
 pub fn provided(condition: Condition) -> Script {
     Script {
         conditions: vec![condition],
@@ -157,7 +185,7 @@ pub fn provided(condition: Condition) -> Script {
 }
 
 impl Script {
-    /// A cost after the conditions: `provided(…).only_if(cost)`.
+    /// A cost after the conditions: `provided(…).only_if(cost)`. It goes before the steps.
     pub fn only_if(mut self, cost: Effect) -> Script {
         assert!(self.steps.is_empty(), "costs come before the steps");
         self.costs.push(cost);
@@ -165,14 +193,24 @@ impl Script {
     }
 }
 
-/// "if you have Solrock in play": a Pokémon of yours (Active or Benched) with this name.
+/// "if you have Solrock in play": a Pokémon of yours (Active or Benched) whose top card has
+/// this name. For `provided` or `when`. A `when` never counts it as unable to hold, since an
+/// earlier step may change the table.
 pub fn in_play_named(name: &'static str) -> Condition {
     Condition::InPlayNamed(name)
 }
 
-/// Discard `count` cards of the player's choice from `from` (the played card is already
-/// pending, so these are "other" cards): a number for exactly that many, `up_to(n)` for "up
-/// to n".
+/// "Discard 2 other cards from your hand", "Discard up to 2 …": `count` cards of the player's
+/// choice from `from` (the played card is already pending, so these are "other" cards). A
+/// number is exactly that many, `up_to(n)` is "up to n". Only from the hand so far.
+///
+/// Choice: `Discard`, the cards of the hand that pass the filter, min to max from the count
+/// (at most as many as pass). None when exactly the minimum pass: they are all discarded. With
+/// `up_to`, no card chosen writes nothing. Writes one `move` to the discard pile.
+///
+/// It would do nothing when fewer cards pass the filter than the count's minimum, or none do.
+/// As a cost (`only_if`) it can't be paid then (`ConditionNotMet`). An attack's discard takes
+/// what it can.
 pub fn discard(from: Zone, count: impl Into<Count>) -> Effect {
     Effect::Discard {
         from,
@@ -181,6 +219,7 @@ pub fn discard(from: Zone, count: impl Into<Count>) -> Effect {
     }
 }
 
+/// A bare number is `exactly(n)`.
 impl From<u32> for Count {
     fn from(n: u32) -> Count {
         exactly(n)
@@ -188,7 +227,9 @@ impl From<u32> for Count {
 }
 
 impl Effect {
-    /// "discard a Basic Fighting Energy card": only cards that pass `filter`.
+    /// "discard a Basic Fighting Energy card from your hand": only cards that pass `filter`
+    /// are options. Only a `discard` takes it. The discard's choice, changes and when it does
+    /// nothing are as `discard`'s, with the filter.
     pub fn of(self, filter: Filter) -> Effect {
         match self {
             Effect::Discard { from, count, .. } => Effect::Discard { from, count, filter },
@@ -197,7 +238,29 @@ impl Effect {
     }
 }
 
-/// Search `from` for cards that pass `filter`, and put the ones chosen into `to`.
+/// "Search your deck for a Pokémon, … and put it into your hand", or "Put a Pokémon … from
+/// your discard pile into your hand": cards that pass `filter` from `from` (the deck or the
+/// discard pile) into `to` (from the deck: `Hand` or `Bench`; from the discard pile: `Hand` or
+/// `Deck`). Add `.reveal()` for "reveal it", and `shuffle_deck()` after a deck search or a
+/// put into the deck ("Then, shuffle your deck"). One search per kind of card for "a Basic
+/// Pokémon, a Stage 1 Pokémon, and a Stage 2 Pokémon" (Dawn, Hilda).
+///
+/// Of the deck: writes `lookAtDeck` (the player sees their deck), then asks a `Search` choice
+/// among what it found, one option per copy by print, min to max from the count (at most the
+/// free Bench spaces for `Bench`: Buddy-Buddy Poffin with 4 Benched Pokémon offers 1). Finding
+/// nothing is always allowed with `up_to`: the deck is hidden, so a search for cards with a
+/// property can fail. With nothing found there is no choice. Writes one `fromDeck`. When the
+/// session doesn't know the deck's pool, it first asks the `Prizes` chance (`docs/engine.md`,
+/// "Unknown prizes"). It would do nothing when the deck has no card or `to` has no room, never
+/// from what the deck holds (Poké Pad plays with no Pokémon left in it). A deck the session
+/// doesn't know (the opponent's in a player-view record) is `EngineError::Unsupported`.
+///
+/// Of the discard pile (public): a `Search` choice among the cards themselves, in pile order,
+/// min to max from the count. None when exactly the minimum pass (`exactly(n)` takes them
+/// all). With `up_to`, no card chosen writes nothing. Writes one `move` into the hand or one
+/// `toDeck` into the deck's pool, and no `lookAtDeck`. It would do nothing when no card in the
+/// pile passes the filter, or `to` has no room. Night Stretcher (owner 2026-11-29): any
+/// Pokémon counts, it takes a card when one passes, so it can't be played without one.
 pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
     Effect::Search {
         from,
@@ -209,12 +272,22 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
 }
 
 /// "Switch your Active Pokémon with 1 of your Benched Pokémon": the player chooses which.
+///
+/// Choice: `Benched`, the Benched Pokémon (by bottom card), exactly 1; none when there is
+/// only one. Writes one `switch`; the fold clears the old Active's Special Conditions. It is
+/// not the turn's retreat. It would do nothing with an empty Bench or no Active Pokémon (an
+/// attack's switch with an empty Bench does nothing, with no check).
 pub fn switch_active() -> Effect {
     Effect::SwitchActive { whose: Whose::Yours }
 }
 
 /// "Switch in 1 of your opponent's Benched Pokémon to the Active Spot": the player chooses
 /// which; the opponent's old Active goes to the Bench.
+///
+/// Choice: `OpponentsBenched`, the opponent's Benched Pokémon, exactly 1; none when there is
+/// only one. Writes one `switch` on the opponent's side. It would do nothing when the
+/// opponent has no Benched Pokémon, so it is never legal against the passive opponent; it is
+/// still listed in `legal_commands` with that verdict (owner, 2026-11-29).
 pub fn switch_in_opponents_benched() -> Effect {
     Effect::SwitchActive {
         whose: Whose::Opponents,
@@ -224,21 +297,47 @@ pub fn switch_in_opponents_benched() -> Effect {
 /// "Choose 1 of your Basic Pokémon in play. If you have a Stage 2 card in your hand that
 /// evolves from that Pokémon, put that card onto the Basic Pokémon to evolve it, skipping
 /// the Stage 1" (Rare Candy), with the usual evolving limits.
+///
+/// Choices: an `InPlay` choice of 1 Basic Pokémon (by bottom card; none with one option),
+/// then an `Evolution` choice of 1 Stage 2 card from the hand that evolves from it through a
+/// Stage 1 of that name in `cards.json` (one option per print; none with one). The options
+/// are only Basics that pass the evolving timing rules (`FirstTurn`, `PutIntoPlayThisTurn`,
+/// `EvolvedThisTurn`, shared with `Evolve`) and have such a Stage 2 in hand. Writes one `move`
+/// onto its stack. The Pokémon counts as evolved this turn (`last_evolved_turn`), keeps its
+/// Energy, Tools and damage, and recovers from Special Conditions. With no such Basic and
+/// Stage 2 the card can't be played (`ConditionNotMet`, read from the player's own view, hand
+/// included); it never gives `WouldHaveNoEffect`.
 pub fn evolve_skipping_stage_1() -> Effect {
     Effect::EvolveSkippingStage1
 }
 
+/// "Then, shuffle your deck." Writes one `shuffle`. No choice. On its own it isn't an effect:
+/// it never makes a card playable, so the shuffle after a search adds nothing to when the
+/// card would do nothing.
 pub fn shuffle_deck() -> Effect {
     Effect::ShuffleDeck
 }
 
-/// The player's hand (without the played card, which is pending) into their deck, then a
-/// shuffle.
+/// "Shuffle your hand into your deck": the player's hand (without the played card, which is
+/// pending) into their deck, then a shuffle. `.each_player()` for "Each player shuffles their
+/// hand into their deck" (Judge).
+///
+/// No choice. Writes one `toDeck` of the hand (into the deck's pool), then `shuffle`; with an
+/// empty hand just the `shuffle`. It would do nothing with no other card in hand (with
+/// `.each_player()`, and no card in the opponent's hand either).
 pub fn shuffle_hand_into_deck() -> Effect {
     Effect::ShuffleHandIntoDeck { each_player: false }
 }
 
-/// Draw `n` cards (as many as the deck has, if fewer).
+/// "Draw `n` cards" (as many as the deck has, if fewer). Add `.instead(m, condition)` for
+/// "draw m cards instead", `.for_each(…)` for "draw n cards for each …", `.each_player()` for
+/// "each player draws".
+///
+/// A chance (`Cards`), rolled or called; no chance when the deck is empty. From the player's
+/// own deck with the contents unknown, the odds are over only the cards drawn
+/// (`docs/engine.md`, "Draws from an unknown deck"). It would do nothing with an empty deck
+/// (public): Lillie's Determination does nothing only with no other card in hand and an empty
+/// deck (owner, 2026-11-28).
 pub fn draw(n: u32) -> Effect {
     Effect::Draw {
         count: n,
@@ -249,7 +348,10 @@ pub fn draw(n: u32) -> Effect {
 
 impl Effect {
     /// "draw `n` cards for each …", after `draw(n)`: `opponents_benched_pokemon()`,
-    /// `card_discarded()`.
+    /// `card_discarded()`. Draws n times the count, as many as the deck has. A chance as
+    /// `draw`'s. It would do nothing with an empty deck, or with nothing to count: an empty
+    /// Bench for `opponents_benched_pokemon()`, no earlier discard that can take a card for
+    /// `card_discarded()`. Only a plain `draw` takes it.
     pub fn for_each(self, each: Each) -> Effect {
         match self {
             Effect::Draw {
@@ -262,34 +364,44 @@ impl Effect {
     }
 }
 
-/// "for each of your opponent's Benched Pokémon", counted as the draw happens.
+/// "for each of your opponent's Benched Pokémon" (Morty's Conviction), counted as the draw
+/// happens. For `for_each`.
 pub fn opponents_benched_pokemon() -> Each {
     Each::Benched(Whose::Opponents)
 }
 
-/// "for each card you discarded in this way": the cards this card's earlier steps discarded.
+/// "for each card you discarded in this way" (Gwynn): the cards this card's earlier steps
+/// moved to the player's discard pile (the played card moves there only at the end). For
+/// `for_each`.
 pub fn card_discarded() -> Each {
     Each::Discarded
 }
 
-/// "Your opponent draws `n` cards" (as many as their deck has, if fewer).
+/// "Your opponent draws `n` cards" (as many as their deck has, if fewer). No choice; the
+/// draw is the opponent's, as in `.each_player()` on a draw. It would do nothing when the
+/// opponent's deck is empty.
 pub fn opponent_draws(n: u32) -> Effect {
     Effect::OpponentDraws { count: n }
 }
 
 /// "Your opponent shuffles their hand and puts it on the bottom of their deck" (`Opponents`),
-/// or your own hand (`Yours`).
+/// or your own hand (`Yours`). No choice. Writes one `toDeck` to the bottom, listing the
+/// cards in hand order (they are shuffled, so no one knows it). It would do nothing when that
+/// hand is empty. It is not a `shuffle` of the deck.
 pub fn hand_to_bottom_of_deck(whose: Whose) -> Effect {
     Effect::HandToDeckBottom { whose }
 }
 
-/// "If they put any cards on the bottom of their deck in this way": an earlier step of this
-/// effect put a card into a deck.
+/// "If they put any cards on the bottom of their deck in this way" (Special Red Card): holds
+/// when an earlier step of this effect wrote a `toDeck` with a card in it. For `when`, which
+/// would do nothing when every earlier step does nothing.
 pub fn put_any_in_deck() -> Condition {
     Condition::PutAnyInDeck
 }
 
-/// "If your opponent has `n` or fewer Prize cards remaining".
+/// "If your opponent has `n` or fewer Prize cards remaining" (Special Red Card, with
+/// `provided`: the card can't be played otherwise, `ConditionNotMet`). The prize count is
+/// public. No choice, no change.
 pub fn opponent_has_prizes_at_most(n: u32) -> Condition {
     Condition::PrizesAtMost {
         whose: Whose::Opponents,
@@ -299,8 +411,13 @@ pub fn opponent_has_prizes_at_most(n: u32) -> Condition {
 
 /// "Attach a Basic Psychic Energy card from your discard pile to 1 of your Benched Psychic
 /// Pokémon": `attach(Discard, basic_energy().of_type(Psychic), Bench, pokemon().of_type(Psychic))`.
-/// A choice of the card (by card, in pile order), then of the Pokémon (by bottom card); none
-/// with one option. `to` is `Bench` ("Benched") or `Active`.
+///
+/// Choices: a `Search` choice of the card (by card, in pile order; exactly 1; none with one),
+/// then a choice of the Pokémon in `to` whose top card passes `onto` (by bottom card; exactly
+/// 1; none with one): `Benched` for `Bench`, `InPlay` otherwise. `to` is `Bench` ("Benched")
+/// or `Active`. Writes one `move` onto the Pokémon. It is not the turn's Energy attachment.
+/// It would do nothing when no card in the pile passes `filter` or no Pokémon passes `onto`.
+/// Only from the discard pile so far.
 pub fn attach(from: Zone, filter: Filter, to: Zone, onto: Filter) -> Effect {
     Effect::Attach {
         from,
@@ -312,29 +429,47 @@ pub fn attach(from: Zone, filter: Filter, to: Zone, onto: Filter) -> Effect {
 
 /// "Devolve 1 of your evolved Psychic Pokémon by putting any number of Evolution cards on it
 /// into your hand. (That Pokémon can't evolve this turn.)": `devolve(pokemon().of_type(Psychic))`.
-/// A choice of the Pokémon, then of the card of its stack left on top (at least 1 Evolution
-/// card goes).
+///
+/// Choices: an `InPlay` choice of an evolved Pokémon (2 or more cards) whose top card passes
+/// `filter` (by bottom card, the Active first; exactly 1; none with one), then a `Devolve`
+/// choice of the card of its stack left on top (every card below the top, top first; exactly
+/// 1; none with one), so at least 1 Evolution card goes. Writes one `move` of the cards above
+/// it into the hand. The fold clears its Special Conditions (devolving, owner 2026-12-04), and
+/// it can't evolve again this turn (`DevolvedThisTurn`, the `devolved_this_turn` query). It
+/// would do nothing when no Pokémon passes.
 pub fn devolve(filter: Filter) -> Effect {
     Effect::Devolve { filter }
 }
 
-/// "Draw cards until you have `n` cards in your hand."
+/// "Draw cards until you have `n` cards in your hand": `n` less the hand (the card being
+/// played isn't in it), as many as the deck has. A chance as `draw`'s. It would do nothing
+/// with an empty deck or `n` other cards already in hand. Added for the test-only kit
+/// (M6 35, owner 2026-12-03). The solver counts it as a draw for outs and as reading the
+/// hand's size.
 pub fn draw_until(n: u32) -> Effect {
     Effect::DrawUntil { hand_size: n }
 }
 
 /// "During this turn, your Pokémon's attacks do `n` more damage to your opponent's Active
-/// Pokémon (before applying Weakness and Resistance)."
+/// Pokémon (before applying Weakness and Resistance)." Premium Power Pro's shape without its
+/// type. Nothing happens as it runs and it never does nothing. Step 2 of the damage order
+/// adds `n` for each `playCard` this turn by the player whose card file has the step,
+/// before Weakness and Resistance, only to an attack that does damage; several stack. Added
+/// for the test-only kit (M6 35, owner 2026-12-03).
 pub fn more_damage_this_turn(n: u32) -> Effect {
     Effect::MoreDamageThisTurn { amount: n }
 }
 
-/// Test-only (M6 35): an effect no speed-up rule has classified (it does nothing).
+/// Test-only (M6 35): an effect no speed-up rule has classified. It does nothing, and no
+/// speed-up rule lists it as safe. No real card file may use it.
 pub fn unclassified() -> Effect {
     Effect::Unclassified
 }
 
-/// "If …, <step>": the step runs only if `condition` holds when its turn comes.
+/// "If …, `step`": the step runs only if `condition` holds when its turn comes. No choice or
+/// change of its own. It would do nothing when the public table shows the condition can't
+/// hold (`drew_any` with an empty deck; `put_any_in_deck` when every earlier step does
+/// nothing), or the step would do nothing.
 pub fn when(condition: Condition, then: Effect) -> Effect {
     Effect::When {
         condition,
@@ -342,7 +477,8 @@ pub fn when(condition: Condition, then: Effect) -> Effect {
     }
 }
 
-/// "If you drew any cards in this way": an earlier step of this effect drew a card.
+/// "If you drew any cards in this way": holds when an earlier step of this effect wrote a
+/// draw of at least 1 card. Never with an empty deck. For `when`.
 pub fn drew_any() -> Condition {
     Condition::DrewCards
 }
@@ -350,11 +486,19 @@ pub fn drew_any() -> Condition {
 /// "Shuffle this Pokémon and all attached cards into your deck": every card of the Pokémon
 /// using the effect (its whole stack and what's attached to it) into the deck, then a shuffle.
 /// It leaves play; if it was the Active, a new Active is promoted.
+///
+/// No choice. Writes one `toDeck` (into the deck's pool) of its stack and attached cards, then
+/// `shuffle`. Only in an Ability: elsewhere it is `EngineError::Unsupported`. It never does
+/// nothing. Dudunsparce's Run Away Draw with an empty Bench leaves its player with no Pokémon,
+/// and they lose (owner, 2026-11-29).
 pub fn shuffle_this_pokemon_into_deck() -> Effect {
     Effect::ShuffleThisPokemonIntoDeck
 }
 
-/// "Your opponent's Active Pokémon is now Poisoned" (or another Special Condition).
+/// "Your opponent's Active Pokémon is now Poisoned" (or Burned, Asleep, Confused, Paralyzed).
+/// No choice. Writes one `condition` change with `add`; the fold makes Asleep, Confused and
+/// Paralyzed replace each other, and Poisoned and Burned stack with them. It does nothing with
+/// no Active Pokémon.
 pub fn opponents_active_is_now(condition: ConditionKind) -> Effect {
     Effect::SpecialCondition {
         whose: Whose::Opponents,
@@ -362,13 +506,17 @@ pub fn opponents_active_is_now(condition: ConditionKind) -> Effect {
     }
 }
 
-/// "Flip a coin.": a chance, rolled or called. `.if_heads(step)` says what heads does.
+/// "Flip a coin.": a chance (`CoinFlip`), rolled or called. `.if_heads(step)` says what heads
+/// does. Writes one `coinFlip` change, then the step on heads. It never does nothing. In an
+/// attack, a flip that changes the damage comes before the damage and a flip for a side
+/// effect after it (`docs/engine.md`, "Card files").
 pub fn flip_a_coin() -> Effect {
     Effect::FlipCoin { heads: None }
 }
 
 impl Effect {
-    /// "If heads, <step>", after `flip_a_coin()`.
+    /// "If heads, `step`", after `flip_a_coin()`: the step runs on heads. Only a coin flip
+    /// takes it.
     pub fn if_heads(self, step: Effect) -> Effect {
         match self {
             Effect::FlipCoin { heads: None } => Effect::FlipCoin {
@@ -379,13 +527,16 @@ impl Effect {
     }
 }
 
-/// "If you have exactly `n` Prize cards remaining".
+/// "If you have exactly `n` Prize cards remaining": your prize count is public. For `instead`
+/// or `when`. Never counted as unable to hold.
 pub fn prizes_remaining(n: u32) -> Condition {
     Condition::PrizesRemaining(n)
 }
 
 impl Effect {
-    /// "draw `n` cards instead" when `condition` holds as the draw happens.
+    /// "draw `n` cards instead" when `condition` holds as the draw happens
+    /// (`prizes_remaining(6)`, Lillie's Determination). Only a draw takes it. Choices, changes
+    /// and when it does nothing are as `draw`'s.
     pub fn instead(self, n: u32, condition: Condition) -> Effect {
         match self {
             Effect::Draw {
@@ -400,7 +551,11 @@ impl Effect {
     }
 
     /// "Each player …": the shuffle of the hand into the deck, or the draw, for both players,
-    /// yours first (Judge).
+    /// yours first (Judge). Your hand then the opponent's go into their decks, each with its
+    /// `shuffle`; then your draw (a chance), then theirs (unknown cards from the passive
+    /// opponent's deck, a chance from one with a known deck). It does nothing only when neither
+    /// player has a card to shuffle in, or neither deck has a card to draw. Only a shuffle of
+    /// the hand or a draw takes it.
     pub fn each_player(self) -> Effect {
         match self {
             Effect::ShuffleHandIntoDeck { .. } => Effect::ShuffleHandIntoDeck { each_player: true },
@@ -414,19 +569,22 @@ impl Effect {
     }
 }
 
-/// Between 0 and `n`. A search for cards with a property ("a Pokémon") may find none even
-/// when the deck has some (the rulebook: the deck is hidden, so no one could check).
+/// "A" or "up to n": min 0, max `n`. A search for cards with a property ("a Pokémon") may
+/// find none even when the deck has some (the rulebook: the deck is hidden, so no one could
+/// check). A discard with it may take none.
 pub fn up_to(n: u32) -> Count {
     Count { min: 0, max: n }
 }
 
 /// Exactly `n` (fewer when there aren't that many): for a search of a public zone, such as
-/// the discard pile ("Put a Pokémon … from your discard pile into your hand").
+/// the discard pile ("Put a Pokémon … from your discard pile into your hand"). Also what a
+/// bare number means. The player must take that many when they can.
 pub fn exactly(n: u32) -> Count {
     Count { min: n, max: n }
 }
 
-/// "Any number": as many as the player likes (and the destination has room for).
+/// "Any number": min 0, max as many as the player likes (and the destination has room for:
+/// Precious Trolley puts up to the free Bench spaces).
 pub fn any_number() -> Count {
     Count {
         min: 0,
@@ -434,6 +592,7 @@ pub fn any_number() -> Count {
     }
 }
 
+/// "a Pokémon": a Pokémon card. Every property of a filter must hold.
 pub fn pokemon() -> Filter {
     Filter {
         all: vec![Property::Pokemon],
@@ -441,6 +600,7 @@ pub fn pokemon() -> Filter {
     }
 }
 
+/// "a Supporter": a Supporter card.
 pub fn supporter() -> Filter {
     Filter {
         all: vec![Property::Supporter],
@@ -448,6 +608,7 @@ pub fn supporter() -> Filter {
     }
 }
 
+/// "a Basic Pokémon": a Pokémon card of the Basic stage.
 pub fn basic_pokemon() -> Filter {
     Filter {
         all: vec![Property::Pokemon, Property::Stage(Stage::Basic)],
@@ -480,7 +641,8 @@ pub fn energy() -> Filter {
 }
 
 impl Filter {
-    /// "a Pokémon or a Basic Energy card": passes when this filter or `other` does.
+    /// "a Pokémon or a Basic Energy card": passes when this filter or `other` does. One `.or`
+    /// per filter, and a property added after it panics as ambiguous.
     pub fn or(mut self, other: Filter) -> Filter {
         assert!(self.or.is_none(), "one .or(…) per filter");
         self.or = Some(Box::new(other));
@@ -502,14 +664,15 @@ impl Filter {
         self
     }
 
-    /// "a Stage 1 Pokémon": `pokemon().of_stage(Stage1)` (or `Stage2`).
+    /// "a Stage 1 Pokémon": `pokemon().of_stage(Stage1)` (or `Stage2`; `basic_pokemon()` is
+    /// the Basic stage).
     pub fn of_stage(mut self, stage: Stage) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::Stage(stage));
         self
     }
 
-    /// "that doesn't have a Rule Box" (Pokémon ex, …).
+    /// "that doesn't have a Rule Box" (Pokémon ex, Mega Evolution Pokémon ex, …).
     pub fn without_rule_box(mut self) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::NoRuleBox);

@@ -1249,7 +1249,7 @@ Prioritised by what analysis of real turns needs (the M6 unsupported lists show 
 - ☑ [cards 01 The solver reads each effect kind in one place](docs/tickets/cards/01-effect-facts.md):
   a new DSL word touches the engine and one facts function (`solver/facts.rs`), not ~25
   solver matches
-- ☐ [cards 02 Each DSL word documented once](docs/tickets/cards/02-word-docs-in-dsl.md): the
+- ☑ [cards 02 Each DSL word documented once](docs/tickets/cards/02-word-docs-in-dsl.md): the
   existing words move to doc comments in `dsl.rs` plus the skill's table (owner, 2026-12-05)
 
 ## M11 — Real-deck regression suite (internal) ☐

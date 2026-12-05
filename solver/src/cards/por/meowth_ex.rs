@@ -4,6 +4,7 @@
 // more than 1 Ability that has "Last-Ditch" in its name each turn." Its attack, Tuck Tail,
 // isn't supported yet. Kept as a test of a triggered Ability (owner, 2026-11-29): the card
 // stays unsupported until Tuck Tail can be built.
+// It isn't offered with an empty deck (the search would do nothing), as for Dudunsparce.
 
 card! {
     name: "Meowth ex",
