@@ -483,3 +483,166 @@ fn when_another_card_still_short_has_no_search_the_search_goes_first() {
     };
     assert_eq!(s.state().print_of(card), Some(FIGHTING_GONG));
 }
+
+#[test]
+fn a_search_that_finds_only_a_spare_needed_card_thins_the_deck_before_the_draw() {
+    // "Hariyama in hand" on the kept board "Lunar Cycle after Fighting Gong" (ticket M6a 12):
+    // Fighting Gong finds only Basic Fighting Energy, which Lunar Cycle needs, but the hand's
+    // one Energy already pays the only Lunar Cycle this turn. Fighting Gong first takes one
+    // out, then Lunar Cycle draws 3 of 4: the reference's kept odds.
+    let board = "Lunar Cycle after Fighting Gong";
+    let kept = super::small_boards::kept_odds(board, &["Hariyama"]);
+    let s = (super::small_boards::board(board).build)();
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &in_hand(HARIYAMA, 1)) else {
+        panic!("already true");
+    };
+    assert!(close(odds, kept), "{odds} vs the kept {kept}");
+    let LineStep::Command {
+        command: crate::engine::Command::PlayCard { card },
+        ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(s.state().print_of(*card), Some(FIGHTING_GONG));
+}
+
+/// As the kept board "Lunar Cycle after Fighting Gong" with `fighting` Basic Fighting Energy in
+/// the hand (the rest Mega Lucario ex, which can't be played): Solrock and Lunatone in play,
+/// Fighting Gong in hand, 5 cards in the deck.
+fn lunar_cycle_after_fighting_gong_with(fighting: usize) -> Session<'static> {
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (LUNATONE, 2),
+        (FIGHTING_GONG, 1),
+        (FIGHTING, 3),
+        (MEGA_LUCARIO_EX, 9),
+        (HARIYAMA, 3),
+    ]);
+    let mut hand = vec![SOLROCK, LUNATONE, FIGHTING_GONG];
+    hand.extend(std::iter::repeat_n(FIGHTING, fighting));
+    hand.resize(7, MEGA_LUCARIO_EX);
+    let prizes = [
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        HARIYAMA,
+        FIGHTING,
+    ];
+    your_turn_1_going_second(deck, &hand, 1, &prizes, MEGA_LUCARIO_EX)
+}
+
+/// The reference search's odds.
+fn reference(s: &Session<'static>, goal: &Goal) -> f64 {
+    let record = s.record();
+    number(odds(cards(), record, record.main_line_end(), goal, Horizon::ThisTurn).unwrap())
+}
+
+/// The line rules' odds and the reference search's, checked equal.
+fn equal_to_the_reference(s: &Session<'static>, goal: &Goal) -> GoalAnswer {
+    let reference = reference(s, goal);
+    let answer = answer(s, goal);
+    let GoalAnswer::Odds { odds, .. } = &answer else {
+        panic!("already true");
+    };
+    assert!(close(*odds, reference), "{odds} vs the reference's {reference}");
+    answer
+}
+
+#[test]
+fn with_no_energy_in_hand_a_search_that_finds_the_energy_lunar_cycle_needs_is_no_thin() {
+    // "Hariyama in hand" with no Basic Fighting Energy in the hand: the Energy in the deck is
+    // still needed (Lunar Cycle can't be used without it), so Fighting Gong isn't a thin. No
+    // rule searches for what a drawing Ability needs, so the line ends unreached: a missed
+    // line (the reference's 65.4%: Fighting Gong takes the Energy, then Lunar Cycle), out of
+    // this ticket's scope.
+    let s = lunar_cycle_after_fighting_gong_with(0);
+    let goal = in_hand(HARIYAMA, 1);
+    let reference = reference(&s, &goal);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(
+        odds <= reference + 1e-9,
+        "{odds} above the reference's {reference}"
+    );
+    assert!(
+        !matches!(tree.root, LineStep::Command { .. }),
+        "Fighting Gong played as a thin: {:?}",
+        tree.root
+    );
+}
+
+/// Going second: Energy Draw 2 Pokémon Active, Lunatone and Solrock on the Bench (two drawing
+/// Abilities that each discard a Basic Fighting Energy), Fighting Gong and `fighting` Basic
+/// Fighting Energy in hand, the rest Mega Lucario ex. 5 cards in the deck.
+fn two_energy_draws_with(fighting: usize) -> Session<'static> {
+    let deck = contents(&[
+        (ENERGY_DRAW_2_POKEMON, 1),
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (FIGHTING_GONG, 1),
+        (FIGHTING, 4),
+        (MEGA_LUCARIO_EX, 8),
+        (HARIYAMA, 3),
+    ]);
+    let mut hand = vec![ENERGY_DRAW_2_POKEMON, LUNATONE, SOLROCK, FIGHTING_GONG];
+    hand.extend(std::iter::repeat_n(FIGHTING, fighting));
+    hand.resize(7, MEGA_LUCARIO_EX);
+    let prizes = [
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        HARIYAMA,
+        FIGHTING,
+    ];
+    let s = your_turn_1_going_second(deck, &hand, 2, &prizes, MEGA_LUCARIO_EX);
+    assert_eq!(s.state().players[0].deck.size(), 5);
+    s
+}
+
+#[test]
+fn with_one_energy_for_two_drawing_abilities_a_search_that_finds_the_energy_is_no_thin() {
+    // "Hariyama in hand": one Energy in hand pays for one of the two Abilities, so the Energy
+    // in the deck is still needed and Fighting Gong isn't a thin: an Ability first. (Fighting
+    // Gong taking the Energy for the second Ability is the missed line of the board above.)
+    let s = two_energy_draws_with(1);
+    let goal = in_hand(HARIYAMA, 1);
+    let reference = reference(&s, &goal);
+    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(
+        odds <= reference + 1e-9,
+        "{odds} above the reference's {reference}"
+    );
+    let plays_gong = |step: &LineStep| {
+        matches!(step, LineStep::Command { command: crate::engine::Command::PlayCard { card }, .. }
+            if s.state().print_of(*card) == Some(FIGHTING_GONG))
+    };
+    let first = match &tree.root {
+        LineStep::Options { options, .. } => &options[0].line,
+        step => step,
+    };
+    assert!(!plays_gong(first), "Fighting Gong played as a thin: {first:?}");
+}
+
+#[test]
+fn with_an_energy_for_each_drawing_ability_a_search_that_finds_only_energy_thins_the_deck() {
+    // "Hariyama in hand": two Energy in hand pay for both Abilities, so Fighting Gong is a
+    // thin: played first, it takes an Energy out of the deck before the draws.
+    let s = two_energy_draws_with(2);
+    let GoalAnswer::Odds { tree, .. } = equal_to_the_reference(&s, &in_hand(HARIYAMA, 1)) else {
+        unreachable!()
+    };
+    let LineStep::Command {
+        command: crate::engine::Command::PlayCard { card },
+        ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(s.state().print_of(*card), Some(FIGHTING_GONG));
+}

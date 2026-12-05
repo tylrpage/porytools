@@ -199,7 +199,7 @@ pub(super) struct Group {
 impl Search<'_> {
     /// The draw, when sure-out groups value it.
     pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
-        self.draw_groups(s, chance, false, true, false)
+        self.draw_groups(s, chance, false, true, false, false)
     }
 
     /// A chance step of the player's in the horizon's turn split into groups by counts, for
@@ -210,6 +210,8 @@ impl Search<'_> {
     /// `playable`: while a shuffle-and-draw Supporter is still to come, harmless cards the line
     /// plays before it are counted by class, each up to its limit (`Playable`, M6a 11); `None`
     /// when a class merges different cards that would need it (build without classes).
+    /// `thinning`: the `Prizes` chance of rule 5's thin, whose search takes a card its filter
+    /// passes by print (M6a 12): each such print keeps its own identity.
     pub(super) fn draw_groups(
         &self,
         s: &Session,
@@ -217,6 +219,7 @@ impl Search<'_> {
         unknown_prizes: bool,
         classes: bool,
         playable: bool,
+        thinning: bool,
     ) -> Option<Draw> {
         let (player, count, prizes) = match chance.kind {
             ChanceKind::Cards { player, count } => (player, count, false),
@@ -236,6 +239,19 @@ impl Search<'_> {
             .unknown
             .as_ref()
             .map_or(&[][..], |u| u.weights.0.as_slice());
+        // The filter of the thin's search the `Prizes` chance opens: what it can take.
+        let thin_filter = (thinning && prizes)
+            .then(|| {
+                s.effects_ahead().find_map(|e| match e {
+                    Effect::Search {
+                        from: Zone::Deck,
+                        filter,
+                        ..
+                    } => Some(filter.clone()),
+                    _ => None,
+                })
+            })
+            .flatten();
         let goal_parts = hand_parts(self.goal)?;
         let state = s.state();
         let me = &state.players[self.player as usize];
@@ -275,6 +291,8 @@ impl Search<'_> {
         let limits = (playable && !prizes)
             .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card))
             .flatten();
+
+        let thin_takes = |card: &Card| thin_filter.as_ref().is_some_and(|f| f.passes(card));
 
         // Each print's goal part, and its sure search's cost and filter.
         let part_of_print =
@@ -322,8 +340,8 @@ impl Search<'_> {
                         .as_ref()
                         .is_some_and(|thin| thin.unread(self.goal, print, card));
             // A print seen going back into the deck is tracked: its hands' later chances
-            // differ by which copies they drew.
-            let weighed = listed.iter().any(|(p, _)| p == print);
+            // differ by which copies they drew. So is one the thin's search can take.
+            let weighed = listed.iter().any(|(p, _)| p == print) || thin_takes(card);
             tracked_print[i] = out || !harmless || weighed;
         }
 
@@ -345,7 +363,9 @@ impl Search<'_> {
         let mut capped: Vec<Print> = Vec::new();
         let mut class_of_print = vec![usize::MAX; pool.len()];
         for (_, members) in &classes {
-            let weighed = |i: usize| listed.iter().any(|(p, _)| *p == pool[i].0);
+            let weighed = |i: usize| {
+                listed.iter().any(|(p, _)| *p == pool[i].0) || card_of(&pool[i].0).is_some_and(thin_takes)
+            };
             if members.len() > 1 && members.iter().any(|&i| own(i) || weighed(i)) {
                 // A goal print or a sure search's print shares its class.
                 return None;

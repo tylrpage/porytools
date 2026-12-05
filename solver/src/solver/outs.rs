@@ -239,13 +239,7 @@ pub(super) fn outs_and_kinds(
     found.sort_by_key(|(out, _)| out.kind);
 
     // A name already in play is never needed.
-    let in_play: Vec<&str> = me
-        .active
-        .iter()
-        .chain(&me.bench)
-        .filter_map(|pk| cards.of_print(state.print_of(*pk.stack.last()?)?))
-        .map(|card| card.name.as_str())
-        .collect();
+    let in_play = names_in_play(cards, state, player);
     let mut needed: Vec<Print> = Vec::new();
     let scripts = found
         .iter()
@@ -272,6 +266,71 @@ pub(super) fn outs_and_kinds(
         needed,
     };
     (outs, every)
+}
+
+/// The names of the player's Pokémon in play.
+fn names_in_play<'c>(cards: &'c Cards, state: &State, player: Player) -> Vec<&'c str> {
+    let me = &state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .filter_map(|pk| cards.of_print(state.print_of(*pk.stack.last()?)?))
+        .map(|card| card.name.as_str())
+        .collect()
+}
+
+/// Whether the hand already holds every copy of a needed card (`print`, `card`) the turn can
+/// still use (rule 5's thin, ticket M6a 12): no out still in the deck needs it, and the hand
+/// has at least as many copies as the uses left this turn that need it: each activated Ability
+/// in play not yet used, and each of `more` (Abilities the line could still bring into play),
+/// an Ability limited by name counted once.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn hand_covers(
+    cards: &Cards,
+    state: &State,
+    player: Player,
+    decklist: Option<&Contents>,
+    ability_copies: bool,
+    outs: &Outs,
+    (print, card): (&str, &Card),
+    more: &[(&Script, Option<&'static str>)],
+) -> bool {
+    let in_play = names_in_play(cards, state, player);
+    let supporter_played = supporter_played_this_turn(state, cards, player);
+    let given = match decklist {
+        Some(list) if ability_copies => given_in_play(cards, state, player, list),
+        _ => Vec::new(),
+    };
+    let needed_by_an_out = outs
+        .outs
+        .iter()
+        .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given))
+        .any(|script| needs(script, card, &in_play));
+    if needed_by_an_out {
+        return false;
+    }
+    let mut named: Vec<&str> = Vec::new();
+    let mut uses = 0;
+    for &(script, name) in usable_in_play_named(cards, state, player).iter().chain(more) {
+        if !needs(script, card, &in_play) {
+            continue;
+        }
+        match name {
+            Some(name) if named.contains(&name) => {}
+            Some(name) => {
+                named.push(name);
+                uses += 1;
+            }
+            None => uses += 1,
+        }
+    }
+    let me = &state.players[player as usize];
+    let held = me
+        .hand
+        .iter()
+        .filter(|&&id| state.print_of(id) == Some(print))
+        .count();
+    held >= uses
 }
 
 /// Whether the goal names the card: a card of an In hand or In play part's group, the Pokémon
@@ -436,6 +495,18 @@ fn needs(script: &Script, card: &Card, in_play: &[&str]) -> bool {
 /// The scripts of the activated Abilities of the player's Pokémon in play that can still be
 /// used this turn: that Pokémon hasn't used it, nor any Pokémon one of the same name limit.
 pub(super) fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Vec<&'static Script> {
+    usable_in_play_named(cards, state, player)
+        .into_iter()
+        .map(|(script, _)| script)
+        .collect()
+}
+
+/// As `usable_in_play`, each with the name its Ability is limited to once a turn by, if any.
+fn usable_in_play_named(
+    cards: &Cards,
+    state: &State,
+    player: Player,
+) -> Vec<(&'static Script, Option<&'static str>)> {
     let me = &state.players[player as usize];
     let used = abilities_used_this_turn(state);
     let ability_of = |pk: &crate::game::state::Pokemon| {
@@ -456,6 +527,6 @@ pub(super) fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Ve
         .filter(|pk| !used.contains(&pk.stack[0]))
         .filter_map(|pk| ability_of(pk))
         .filter(|a| !a.one_per_turn_named.is_some_and(limit_used))
-        .map(|a| &a.script)
+        .map(|a| (&a.script, a.one_per_turn_named))
         .collect()
 }

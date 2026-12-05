@@ -2,18 +2,6 @@
   {
     "source": {
       "kind": "smallBoard",
-      "board": "Lunar Cycle after Fighting Gong"
-    },
-    "goal": [
-      "Hariyama"
-    ],
-    "solverOdds": 0.6606060606060605,
-    "referenceOdds": 0.7537878787878787,
-    "state": "known"
-  },
-  {
-    "source": {
-      "kind": "smallBoard",
       "board": "kit cards"
     },
     "goal": [

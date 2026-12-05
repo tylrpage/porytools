@@ -1130,10 +1130,16 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   drawn Basic Fighting Energy could be attached before the shuffle, but its discard filter
   keeps it tracked all turn (76.10% vs the reference's 76.48%). Fixing it means a filter
   whose effect is spent reads nothing, a rule of its own (ticket 13)
-- ☐ [12 A thin may take a needed card the hand already holds enough of](docs/tickets/m6a/12-thin-past-needed-cards.md)
-  · blocked by none. The missed line of 09 (owner, 2026-12-04, option 1): rule 5's thin
-  counts a needed card as useful only while the hand is short of it ("Lunar Cycle after
-  Fighting Gong", "Hariyama": 66.1% → the reference's 75.4%)
+- ☑ [12 A thin may take a needed card the hand already holds enough of](docs/tickets/m6a/12-thin-past-needed-cards.md)
+  · built (2026-12-04; `docs/solver.md`, "Built (M6a 12)"). Rule 5's thin counts a needed
+  card as useful only while the hand is short of it: an out in the deck needs it, or the hand
+  holds fewer copies than the uses left this turn (Abilities in play not yet used, drawing
+  Basics in the hand rule 5 could bench; limited by name counted once). "Lunar Cycle after
+  Fighting Gong", "Hariyama": 66.1% → the reference's 75.4%, gone from `missed-lines.json`;
+  the thin's `Prizes` chance now keeps apart each print its search can take (Lunatone had
+  been merged as harmless). Node 67, "Unfair Stamp": 33.72% → 34.09% (Fighting Gong thins
+  too); nodes 44 and 26 unchanged. Missed line found (not on a kept board): no rule searches
+  for a card a drawing Ability needs (that board with no Energy in hand: 0% vs 65.4%)
 - ☐ [13 Tracking reads what the rest of the turn can still use](docs/tickets/m6a/13-tracking-reads-what-the-turn-can-still-use.md)
   · blocked by none (11 done). The missed line of 11 (owner, 2026-12-04), generalized: a
   discard filter or an in-play read tracks a card only while an effect with it can still be

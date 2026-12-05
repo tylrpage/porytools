@@ -196,9 +196,17 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      takes another, and the free search finds anything that card mattered for);
    - another goal card still short has no search, and the search finds one part: **search
      first** (it takes its card either way; the draw then comes from a smaller deck);
-   - no search finds a goal card or an out: a search that can take some other card out of the
-     deck is played first, a **thin** (a smaller deck with the same outs never lowers the
-     draw's odds); its search takes a card that is no goal card, out or needed card.
+   - no search finds a useful card (a goal card still short, an out, or a needed card the hand
+     is short of): a search that can take some other card out of the deck is played first, a
+     **thin** (a smaller deck with the same outs never lowers the draw's odds); its search
+     takes a card that is no goal card, out or needed card, else a needed card the hand
+     already covers. A needed card is useful only **while the hand is short of it** (M6a 12):
+     an out still in the deck needs it, or the hand holds fewer copies than the uses left this
+     turn that need it (each Ability in play not yet used, and each Basic in the hand whose
+     drawing Ability rule 5 could bench and use, an Ability limited by name counted once). A
+     covered card stays tracked for the draw groups; this only changes which line is proposed.
+     The thin's `Prizes` chance (its search the first look at the deck) keeps each print the
+     search's filter passes apart, since the search takes one by print.
    Otherwise (the search finds two parts and a third has none, a search for a searching out)
    the search first is one more option, valued.
 6. **Costs by count**: a discard takes spare cards, never what the line still needs: a goal
@@ -404,7 +412,8 @@ forms, the reference search with even and with uneven weights, the `Prizes` step
 `solver_line_rules.rs` (node 26), and every kept small board, never above. Missed line:
 "Lunar Cycle after Fighting Gong", "Hariyama" (66.1% vs 75.4%): Fighting Gong first takes a
 second Basic Fighting Energy out of the deck, then Lunar Cycle discards the one in hand; rule
-5's thin skips a search whose filter passes a needed card, even one the hand already holds.
+5's thin skipped a search whose filter passes a needed card, even one the hand already holds.
+Fixed in M6a 12 (below).
 
 Built (M6a 11, `rules.rs`, `sure_outs.rs`, `key.rs`): **a drawing effect before the
 Supporter's shuffle**. At a decision with a shuffle-and-draw Supporter to play
@@ -466,6 +475,21 @@ before the Supporter's shuffle (one card thinned); the rules keep it tracked, si
 Cycle's discard filter reads it all turn (the Lunar Cycle board with Blank Supporters and 3
 Fighting Energy in the deck: 76.10% vs 76.48%, "2 Riolu" 16.14% vs 17.20%). A filter whose
 effect can't be used again this turn would read nothing: a rule of its own.
+
+Built (M6a 12, `rules.rs`, `outs.rs`, `sure_outs.rs`): **a thin may take a needed card the
+hand already holds enough of** (rule 5's thin, above). "Lunar Cycle after Fighting Gong",
+"Hariyama": 75.38%, the reference's (Fighting Gong takes the second Energy, or Lunatone when
+the deck holds no Energy, then Lunar Cycle draws 3 of 4). That needed the thin's `Prizes`
+chance to tell a deck with Lunatone from one without: its groups had merged them as harmless,
+though the thin's search reads them. Node 67 of the Lucario sample, "Unfair Stamp in hand":
+33.72% → 34.09%, Lillie's groups with an Energy now thinning with Fighting Gong too (1 to 6
+cards thinned). Node 44 (88.55%) and node 26 (99.91%) unchanged. Tests:
+`solver/src/solver/tests/drawing_abilities.rs` (the kept board; two drawing Abilities that
+each discard the Energy, two in hand: a thin, equal to the reference; one in hand, or none on
+the kept board: no thin). Missed line found (not on a kept board, so not in the list): no
+rule searches for a card a drawing Ability needs (the kept board with no Energy in hand: 0%
+vs the reference's 65.42%, Fighting Gong taking the Energy for Lunar Cycle; with two drawing
+Abilities and one Energy, the second Energy for the second Ability).
 
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.

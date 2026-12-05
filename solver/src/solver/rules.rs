@@ -14,7 +14,7 @@ use crate::game::record::Node;
 use crate::game::{Id, Print};
 
 use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, Others};
-use super::outs::{OutKind, Outs, outs_and_kinds, usable_in_play, usable_script};
+use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
 use super::thin::{draw_range, shuffle_then_draw};
 use super::{
@@ -645,16 +645,17 @@ impl Rules<'_, '_> {
         // While a shuffle is still to come, the harmless cards the line plays before it are
         // counted by class up to their limits; a class merging different cards of them is
         // built without classes.
+        let thinning = self.thinning.get();
         let Some(mut draw) = self
             .search
-            .draw_groups(s, chance, true, true, true)
-            .or_else(|| self.search.draw_groups(s, chance, true, false, true))
+            .draw_groups(s, chance, true, true, true, thinning)
+            .or_else(|| self.search.draw_groups(s, chance, true, false, true, thinning))
         else {
             return Ok(LineStep::End { reached: false });
         };
         let mut split = split_by(&draw);
         if split.is_some()
-            && let Some(plain) = self.search.draw_groups(s, chance, true, false, true)
+            && let Some(plain) = self.search.draw_groups(s, chance, true, false, true, thinning)
         {
             split = split_by(&plain);
             draw = plain;
@@ -1100,9 +1101,9 @@ impl Rules<'_, '_> {
         Order::Both(command)
     }
 
-    /// A search in the hand that finds no goal card still short and no out, but some other
-    /// card in the deck it can take out (rule 5's thin), its cost paid from spare cards: the
-    /// first by the fixed preference.
+    /// A search in the hand that finds no useful card in the deck (a goal card still short, an
+    /// out, or a needed card the hand is short of), but some other card it can take out (rule
+    /// 5's thin), its cost paid from spare cards: the first by the fixed preference.
     fn thinning_search(&self, s: &Session, parts: &[Part]) -> Option<Command> {
         let missing = self.missing(s, parts);
         let deck = self.deck_prints(s);
@@ -1110,7 +1111,7 @@ impl Rules<'_, '_> {
         let useful = |print: &str, card: &Card| {
             missing.iter().any(|g| names(g, print, card))
                 || outs.outs.iter().any(|o| o.print == print)
-                || outs.needed.iter().any(|p| p == print)
+                || (outs.needed.iter().any(|p| p == print) && !self.hand_covers(s, &outs, print, card))
         };
         self.searches(s)
             .into_iter()
@@ -1122,22 +1123,26 @@ impl Rules<'_, '_> {
     }
 
     /// The answer to a thinning search's choice (rule 5): its discard takes spare cards, its
-    /// search one card that is no goal card, out or needed card.
+    /// search one card that is no goal card, out or needed card, else a needed card the hand
+    /// already covers.
     fn answer_thinning(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
         if choice.kind == ChoiceKind::Search {
             let (outs, _) = self.outs_and_kinds(s);
             let all: Vec<Part> = alternatives(self.search.goal).into_iter().flatten().collect();
+            let takes = |o: &&Pick, spare_needed: bool| {
+                let Pick::Print(print) = o else { return false };
+                self.search.cards.of_print(print).is_some_and(|card| {
+                    let needed = outs.needed.iter().any(|p| p == print);
+                    !all.iter().any(|(g, _)| names(g, print, card))
+                        && !outs.outs.iter().any(|out| out.print == *print)
+                        && (!needed || spare_needed && self.hand_covers(s, &outs, print, card))
+                })
+            };
             return choice
                 .options
                 .iter()
-                .find(|o| {
-                    let Pick::Print(print) = o else { return false };
-                    self.search.cards.of_print(print).is_some_and(|card| {
-                        !all.iter().any(|(g, _)| names(g, print, card))
-                            && !outs.outs.iter().any(|out| out.print == *print)
-                            && !outs.needed.iter().any(|p| p == print)
-                    })
-                })
+                .find(|o| takes(o, false))
+                .or_else(|| choice.options.iter().find(|o| takes(o, true)))
                 .cloned()
                 .into_iter()
                 .collect();
@@ -1150,6 +1155,40 @@ impl Rules<'_, '_> {
             .take(choice.min as usize)
             .cloned()
             .collect()
+    }
+
+    /// Whether the hand already holds every copy of a needed card the rest of the turn can use
+    /// (`outs::hand_covers`), counting each Basic in the hand whose drawing Ability rule 5
+    /// could bench and use.
+    fn hand_covers(&self, s: &Session, outs: &Outs, print: &str, card: &Card) -> bool {
+        let state = s.state();
+        let player = self.search.player;
+        let legal = self.legal(s);
+        let benched: Vec<(&Script, Option<&'static str>)> = state.players[player as usize]
+            .hand
+            .iter()
+            .filter(|&&id| legal.contains(&Command::PlayBasic { card: id }))
+            .filter_map(|&id| {
+                let print = state.print_of(id)?;
+                let script = self.plain_draw_ability(print)?;
+                let card = self.search.cards.of_print(print)?;
+                let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
+                    return None;
+                };
+                Some((script, pokemon.ability.as_ref()?.one_per_turn_named))
+            })
+            .collect();
+        let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+        hand_covers(
+            self.search.cards,
+            state,
+            player,
+            decklist,
+            self.search.speed_ups.ability_copies,
+            outs,
+            (print, card),
+            &benched,
+        )
     }
 
     /// Rule 5: the uses of an Ability in play whose effect is a plain draw (the player draws n,

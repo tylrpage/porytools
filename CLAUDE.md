@@ -52,7 +52,7 @@ The main session can't change its own model; the owner switches it with `/model`
   UI text; avoid the words under _Avoid_. Design is settled with `/grill-me` or
   `/grill-with-docs` (which also updates the glossary and `docs/adr/`).
 - **Tickets and TDD:** the owner runs `/to-tickets` (one file per ticket under
-  `docs/tickets/<milestone>/`, status only in `ROADMAP.md`). Build a ticket with the `tdd`
+  `docs/tickets/<milestone>/`; status in `ROADMAP.md`, and a built ticket ticks its acceptance criteria). Build a ticket with the `tdd`
   skill: red → green at the agreed seams, expected values from card text, rulings and real
   logs, never from the code.
 - **Analysis reports** (the JSON from "Report issue" or "Copy error"): the

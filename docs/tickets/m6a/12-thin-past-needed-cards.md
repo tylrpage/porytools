@@ -43,8 +43,8 @@ valued by its own groups like any other.
 
 **Acceptance criteria:**
 
-- [ ] A needed card counts as useful to the thin only while the hand is short of it.
-- [ ] "Lunar Cycle after Fighting Gong", "Hariyama" equals the reference's 75.4%.
-- [ ] The boards where the need isn't covered keep the search for later.
-- [ ] `docs/solver.md`, rule 5's thin, says when a needed card is useful.
-- [ ] The missed line is marked fixed by this ticket.
+- [x] A needed card counts as useful to the thin only while the hand is short of it.
+- [x] "Lunar Cycle after Fighting Gong", "Hariyama" equals the reference's 75.4%.
+- [x] The boards where the need isn't covered keep the search for later.
+- [x] `docs/solver.md`, rule 5's thin, says when a needed card is useful.
+- [x] The missed line is marked fixed by this ticket.
