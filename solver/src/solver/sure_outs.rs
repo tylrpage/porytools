@@ -1343,7 +1343,11 @@ fn sure_search(card: &Card) -> Option<(u32, &'static Filter)> {
 /// The filters of a script's searches of the deck, if it has any.
 fn deck_search_filters(script: &Script) -> Option<Vec<&Filter>> {
     let out: Vec<&Filter> = facts::of_script(script)
-        .filter_map(|f| f.search.filter(|search| search.from == Zone::Deck).map(|search| search.filter))
+        .filter_map(|f| {
+            f.search
+                .filter(|search| search.from == Zone::Deck)
+                .map(|search| search.filter)
+        })
         .collect();
     (!out.is_empty()).then_some(out)
 }

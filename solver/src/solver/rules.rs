@@ -1940,7 +1940,10 @@ impl HandSearch {
 }
 
 fn effect_passes(effect: &Effect, card: &Card) -> bool {
-    effect.facts().search.is_some_and(|search| search.filter.passes(card))
+    effect
+        .facts()
+        .search
+        .is_some_and(|search| search.filter.passes(card))
 }
 
 /// Whether the script's costs can all be paid from `spare`: only discards from the hand are

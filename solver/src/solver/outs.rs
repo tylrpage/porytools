@@ -929,11 +929,15 @@ impl Finds<'_> {
 /// requires none), or a condition that reads its name in play while none of that name is
 /// (`in_play`).
 fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
-    let condition = |c: &Condition| c.named_in_play().is_some_and(|name| card.name == name && !in_play.contains(&name));
+    let condition = |c: &Condition| {
+        c.named_in_play()
+            .is_some_and(|name| card.name == name && !in_play.contains(&name))
+    };
     script.conditions.iter().any(condition)
         || facts::of_script(script).any(|f| {
             f.condition.as_ref().is_some_and(condition)
-                || f.discard.is_some_and(|d| !d.filter.is_any() && d.filter.passes(card))
+                || f.discard
+                    .is_some_and(|d| !d.filter.is_any() && d.filter.passes(card))
         })
 }
 
