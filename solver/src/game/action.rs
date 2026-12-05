@@ -132,6 +132,12 @@ pub enum ActionKind {
         player: Player,
         pokemon: Id,
     },
+    /// Using the Stadium in play ("Once during each player's turn, that player may…"). Not an
+    /// Ability: what stops Abilities doesn't stop it.
+    UseStadium {
+        player: Player,
+        card: Id,
+    },
     /// Effects that fire by themselves (on play, on KO…).
     Trigger {
         player: Player,

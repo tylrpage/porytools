@@ -239,6 +239,8 @@ export class Describer {
         const name = mon.print && this.lookup.abilityName(mon.print)
         return ['Use ', mon, `'s Ability${name ? `: ${name}` : ''}`]
       }
+      case 'useStadium':
+        return ['Use ', this.card(a.card)]
       case 'trigger':
         return [this.card(a.card), ' triggers']
       case 'attack': {
@@ -273,6 +275,7 @@ export class Describer {
       case 'playBasic':
       case 'evolve':
       case 'attachEnergy':
+      case 'useStadium':
       case 'trigger':
         return this.card(a.card)
       case 'useAbility':

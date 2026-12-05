@@ -417,19 +417,83 @@ fn no_real_log_gives_a_player_more_than_4_of_a_name() {
     }
 }
 
-/// Prism Tower isn't in the importer's table, and line 339 ("ZeeZelly played Prism Tower.",
-/// its Stadium effect used from play) doesn't fit without knowing it. No earlier pick can fix
-/// what an unknown card did, so the import stops right there and names the card, rather than
-/// searching every earlier pick until it runs out of passes. (`live-stops/` holds real logs
-/// that stop early, so the every-log tests over `live/` leave them out.)
+const DHELMISE: &str = "tests/fixtures/live/dhelmise-dipplin.txt";
+
+fn dhelmise_input() -> ImportInput {
+    ImportInput {
+        decklist: decklist(&read("tests/fixtures/live/dhelmise-dipplin.deck.txt")),
+        ..Default::default()
+    }
+}
+
+/// "ZeeZelly played Prism Tower." with Prism Tower in the Stadium spot: a Stadium with that
+/// name can't be played while it's in play, so this is using the Stadium in play. Its lines
+/// (discard Gwynn and Ultra Ball, draw Telepathic Psychic Energy) are placed from the card's
+/// text, though the importer's table doesn't know Prism Tower.
+#[test]
+fn played_with_the_stadium_in_play_is_using_it() {
+    let log = read(DHELMISE);
+    let r = import::import(&log, &cards(), &dhelmise_input());
+    assert_eq!(r.stop, None);
+    assert!(game::check(&r.record).is_empty(), "{:?}", game::check(&r.record));
+    assert_eq!(r.unknown_cards, ["Prism Tower"]);
+    // The log's only Stadium use.
+    let uses: Vec<usize> = (0..r.record.nodes.len())
+        .filter(|&i| matches!(r.record.nodes[i].action.kind, ActionKind::UseStadium { .. }))
+        .collect();
+    let [node] = uses[..] else {
+        panic!("{uses:?}");
+    };
+    let ActionKind::UseStadium { player, card } = r.record.nodes[node].action.kind else {
+        unreachable!()
+    };
+    assert_eq!(player, 0);
+    let (before, after) = (
+        game::fold(&r.record, Some(node - 1)).unwrap(),
+        game::fold(&r.record, Some(node)).unwrap(),
+    );
+    assert_eq!(before.stadium, [card]);
+    assert_eq!(after.stadium, [card]);
+    let cards = cards();
+    let names = |s: &game::State, ids: &[u32]| {
+        let mut v: Vec<String> = ids
+            .iter()
+            .map(|&id| cards.of_print(s.print_of(id).unwrap()).unwrap().name.clone())
+            .collect();
+        v.sort();
+        v
+    };
+    let new = |was: &[u32], now: &[u32]| {
+        now.iter()
+            .copied()
+            .filter(|id| !was.contains(id))
+            .collect::<Vec<_>>()
+    };
+    let (b, a) = (&before.players[0], &after.players[0]);
+    assert_eq!(
+        names(&after, &new(&b.discard, &a.discard)),
+        ["Gwynn", "Ultra Ball"]
+    );
+    assert_eq!(
+        names(&after, &new(&b.hand, &a.hand)),
+        ["Telepathic Psychic Energy"]
+    );
+    assert_eq!(a.hand.len(), b.hand.len() - 1);
+}
+
+/// The same log with Prism Tower's draw changed to Dudunsparce ex (the only copy is already in
+/// the discard pile), so the line can't fit. Prism Tower isn't in the importer's table, and
+/// no earlier pick can fix what an unknown card did, so the import stops right there and
+/// names the card, rather than searching every earlier pick until it runs out of passes.
 #[test]
 fn an_unknown_card_that_breaks_a_line_stops_the_import_there() {
-    let log = read("tests/fixtures/live-stops/dhelmise-dipplin.txt");
-    let input = ImportInput {
-        decklist: decklist(&read("tests/fixtures/live-stops/dhelmise-dipplin.deck.txt")),
-        ..Default::default()
-    };
-    let r = import::import(&log, &cards(), &input);
+    let log = read(DHELMISE).replacen(
+        "- ZeeZelly drew Telepathic Psychic Energy.\nZeeZelly played Poké Pad.",
+        "- ZeeZelly drew Dudunsparce ex.\nZeeZelly played Poké Pad.",
+        1,
+    );
+    assert!(log.contains("drew Dudunsparce ex."));
+    let r = import::import(&log, &cards(), &dhelmise_input());
     let stop = r.stop.expect("stops at the unknown card");
     assert_eq!(stop.line, line_of(&log, "ZeeZelly played Prism Tower.", 0));
     assert!(stop.hard, "no search past it: {stop:?}");

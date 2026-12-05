@@ -1757,6 +1757,28 @@ impl<'a> Builder<'a> {
             self.put_back(who)?;
             return self.end();
         }
+        // A Stadium can't be played with one of the same name in play: this is using it.
+        if let Some(&id) = self
+            .state
+            .stadium
+            .iter()
+            .find(|&&id| self.name_of(id) == Some(card))
+        {
+            self.used.insert(card.to_string());
+            self.begin(
+                ActionKind::UseStadium {
+                    player: who,
+                    card: id,
+                },
+                false,
+            )?;
+            self.effect = Some((self.card(id).expect("in play, so known").clone(), None));
+            for sub in &e.subs {
+                self.effect_sub(sub)?;
+            }
+            self.put_back(who)?;
+            return self.end();
+        }
         let (id, print) = self.hand_pick(who, card, format!("Which {card} was played?"))?;
         self.used.insert(card.to_string());
         self.begin(

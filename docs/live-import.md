@@ -327,8 +327,10 @@ real logs happen to hit them:
   choices: what an unknown card did can't be fixed by an earlier pick. With no choice on the
   line, the stop is hard, so the import stops there at once and names the card ("doesn't
   know what Prism Tower does yet") instead of searching every earlier pick until the budget
-  runs out (`tests/fixtures/live-stops/dhelmise-dipplin`: 32 s and "gave up" before, now
-  instant). `live-stops/` holds real logs that stop early, kept out of the every-log tests.
+  runs out (dhelmise-dipplin with one line changed: 32 s and "gave up" before, now instant).
+- "played X." with X the Stadium in play is using it (`useStadium`; a Stadium can't be played
+  with one of the same name in play), its lines placed like any card's, from its text when
+  the table doesn't know it (dhelmise-dipplin: Prism Tower's discard 2, draw 1).
 - Speed (round 5, #17): the search makes thousands of passes on a long log, and most change
   only a late pick, so `build::Search` keeps the last pass and the builder as it was before
   each entry where a pass made a choice; a pass picks up from the latest saved builder whose
