@@ -319,7 +319,16 @@ real logs happen to hit them:
   and other prints.
 - Running out of passes (`MAX_PASSES`) is our limit, never the log's: the import stops with
   a message saying so, not "doesn't fit", and an option the search couldn't rule out before
-  running out stays in its question.
+  running out stays in its question. The budget counts every pass of one `import` call (the
+  prize pre-pass included), and is sized so a run that uses it all takes about 5 s natively
+  (60,000; a real import needs up to about 13,000).
+- A line that doesn't fit while a card the importer doesn't know (not in `table::KNOWN`) has
+  its effect (a card played or activated, a Pokémon's Ability) blames only that line's own
+  choices: what an unknown card did can't be fixed by an earlier pick. With no choice on the
+  line, the stop is hard, so the import stops there at once and names the card ("doesn't
+  know what Prism Tower does yet") instead of searching every earlier pick until the budget
+  runs out (`tests/fixtures/live-stops/dhelmise-dipplin`: 32 s and "gave up" before, now
+  instant). `live-stops/` holds real logs that stop early, kept out of the every-log tests.
 - Speed (round 5, #17): the search makes thousands of passes on a long log, and most change
   only a late pick, so `build::Search` keeps the last pass and the builder as it was before
   each entry where a pass made a choice; a pass picks up from the latest saved builder whose

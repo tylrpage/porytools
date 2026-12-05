@@ -1,0 +1,36 @@
+Pokémon: 14
+3 Banette PBL 34
+1 Latias ex SSP 76
+2 Dudunsparce TEF 129
+4 Poltchageist PBL 5
+2 Dhelmise PBL 39
+1 Dunsparce JTG 120
+2 Sinistcha PBL 6
+1 Flutter Mane TEF 78
+1 Dhelmise PBL 91
+1 Dunsparce PRE 79
+1 Dhelmise MEP 84
+1 Dudunsparce ex JTG 178
+1 Lillie's Clefairy ex JTG 173
+3 Shuppet PBL 33
+
+Trainer: 12
+4 Gwynn PBL 78
+1 Night Stretcher SFA 61
+1 Pokégear 3.0 BLK 84
+4 Lillie's Determination ASC 192
+1 Black Belt's Training ASC 255
+2 Night Stretcher SSP 251
+3 Boss's Orders ASC 256
+2 Explorer's Guidance PRE 107
+3 Poké Pad POR 113
+3 Prism Tower CRI 111
+1 Poké Pad POR 81
+4 Ultra Ball SVI 196
+
+Energy: 3
+1 Legacy Energy TWM 167
+4 Telepathic {P} Energy POR 88
+2 Basic {P} Energy MEE 5
+
+Total Cards: 60

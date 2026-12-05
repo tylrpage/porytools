@@ -85,6 +85,14 @@ fn contra<T>(message: impl Into<String>) -> R<T> {
     Err(Failure::Contradiction(message.into()))
 }
 
+/// The stop message for a line that doesn't fit while `card`, which the importer doesn't
+/// know (`table::KNOWN`), has its effect.
+fn unknown_card(card: &str) -> String {
+    format!(
+        "The importer doesn't know what {card} does yet, and this line doesn't fit without it. That's a limit on our end, not a problem with your log: please use Report a problem."
+    )
+}
+
 pub struct Input<'a> {
     pub log: &'a Log,
     pub cards: &'a Cards,
@@ -132,6 +140,9 @@ pub struct Search<'a> {
     saved: Vec<Saved<'a>>,
     /// Entries where some pass made a choice: the ones worth saving before.
     choosy: Vec<bool>,
+    /// When the last pass failed on a line where a card the importer doesn't know had its
+    /// effect: its first choice point. Only choices on that line can be blamed.
+    local_from: Option<usize>,
 }
 
 /// A builder saved before entry `entry`, without its append-only lists (actions, points, the
@@ -209,6 +220,7 @@ impl<'a> Search<'a> {
             last: b,
             failed: None,
             choosy: vec![false; input.log.entries.len()],
+            local_from: None,
         }
     }
 
@@ -243,6 +255,7 @@ impl<'a> Search<'a> {
 
         let entries = &b.input.log.entries;
         let mut failed = None;
+        let mut local_from = None;
         while i < entries.len() {
             if !b.consumed.contains(&i) {
                 let first = i;
@@ -257,10 +270,17 @@ impl<'a> Search<'a> {
                     self.choosy[first] = true;
                 }
                 if let Err(f) = done {
-                    let (message, hard) = match f {
+                    let (mut message, mut hard) = match f {
                         Failure::Contradiction(m) => (m, false),
                         Failure::Hard(m) => (m, true),
                     };
+                    // What an unknown card did can't be fixed by an earlier pick: blame only
+                    // this line's own choices, and stop at once if it made none.
+                    if !hard && let Some(card) = b.unknown_effect(&entries[first].event) {
+                        message = unknown_card(card);
+                        hard = b.points.len() == before;
+                        local_from = Some(before);
+                    }
                     let text = entries
                         .iter()
                         .find(|e| e.line == b.line)
@@ -279,6 +299,13 @@ impl<'a> Search<'a> {
         }
         self.last = b;
         self.failed = failed;
+        self.local_from = local_from;
+    }
+
+    /// For a last pass that failed on a line where an unknown card had its effect: the first
+    /// choice point of that line. No earlier choice can help.
+    pub fn local_from(&self) -> Option<usize> {
+        self.local_from
     }
 
     /// The last pass's choice points.
@@ -1642,6 +1669,26 @@ impl<'a> Builder<'a> {
             self.effect_sub(sub)?;
         }
         self.end()
+    }
+
+    /// The card whose effect this entry is, if the importer doesn't know it (`table::KNOWN`):
+    /// a card played or activated, or a Pokémon using its Ability.
+    fn unknown_effect<'e>(&self, event: &'e Event) -> Option<&'e str> {
+        let card = match event {
+            Event::Play { card, .. } | Event::Activated { card, .. } => card.as_str(),
+            Event::Used(u)
+                if self
+                    .input
+                    .cards
+                    .named(&u.pokemon)
+                    .iter()
+                    .any(|c| c.has_ability(&u.what)) =>
+            {
+                u.pokemon.as_str()
+            }
+            _ => return None,
+        };
+        (!table::KNOWN.contains(&card)).then_some(card)
     }
 
     fn play_stadium(&mut self, e: &Entry, who: Player, card: &str) -> R<()> {

@@ -416,3 +416,24 @@ fn no_real_log_gives_a_player_more_than_4_of_a_name() {
         }
     }
 }
+
+/// Prism Tower isn't in the importer's table, and line 339 ("ZeeZelly played Prism Tower.",
+/// its Stadium effect used from play) doesn't fit without knowing it. No earlier pick can fix
+/// what an unknown card did, so the import stops right there and names the card, rather than
+/// searching every earlier pick until it runs out of passes. (`live-stops/` holds real logs
+/// that stop early, so the every-log tests over `live/` leave them out.)
+#[test]
+fn an_unknown_card_that_breaks_a_line_stops_the_import_there() {
+    let log = read("tests/fixtures/live-stops/dhelmise-dipplin.txt");
+    let input = ImportInput {
+        decklist: decklist(&read("tests/fixtures/live-stops/dhelmise-dipplin.deck.txt")),
+        ..Default::default()
+    };
+    let r = import::import(&log, &cards(), &input);
+    let stop = r.stop.expect("stops at the unknown card");
+    assert_eq!(stop.line, line_of(&log, "ZeeZelly played Prism Tower.", 0));
+    assert!(stop.hard, "no search past it: {stop:?}");
+    assert!(stop.message.contains("Prism Tower"), "{}", stop.message);
+    assert!(!stop.message.contains("gave up"), "{}", stop.message);
+    assert_eq!(r.unknown_cards, ["Prism Tower"]);
+}

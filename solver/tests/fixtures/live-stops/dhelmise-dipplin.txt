@@ -1,0 +1,402 @@
+Setup
+ZeeZelly chose heads for the opening coin flip.
+ZeeZelly won the coin toss.
+ZeeZelly decided to go first.
+ZeeZelly drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Prism Tower, Poltchageist, Boss's Orders, Explorer's Guidance, Poltchageist, Ultra Ball, Flutter Mane
+tyl_R drew 7 cards for the opening hand.
+- 7 drawn cards.
+tyl_R took a mulligan.
+- Cards revealed from Mulligan 1
+   • Night Stretcher, Festival Grounds, Dipplin, Basic Grass Energy, Lillie's Determination, Secret Box, Buddy-Buddy Poffin
+ZeeZelly drew 1 more card because tyl_R took at least 1 mulligan.
+- ZeeZelly drew Shuppet.
+ZeeZelly played Poltchageist to the Active Spot.
+ZeeZelly played Flutter Mane to the Bench.
+tyl_R played Applin to the Active Spot.
+
+ZeeZelly's Turn
+ZeeZelly drew Lillie's Determination.
+ZeeZelly played Ultra Ball.
+- ZeeZelly discarded 2 cards.
+   • Shuppet, Poltchageist
+- ZeeZelly drew Dunsparce.
+- ZeeZelly shuffled their deck.
+ZeeZelly played Dunsparce to the Bench.
+ZeeZelly ended their turn.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R played Bug Catching Set.
+- tyl_R drew 2 cards.
+   • Grookey, Dipplin
+- tyl_R shuffled their deck.
+tyl_R played Grookey to the Bench.
+tyl_R played Buddy-Buddy Poffin.
+- tyl_R drew 2 cards and played them to the Bench.
+   • Goldeen, Grookey
+- tyl_R shuffled their deck.
+tyl_R played Applin to the Bench.
+tyl_R played Applin to the Bench.
+tyl_R attached Basic Grass Energy to Applin on the Bench.
+tyl_R played Lillie's Determination.
+- tyl_R shuffled 2 cards into their deck.
+- tyl_R drew 8 cards.
+tyl_R ended their turn.
+
+ZeeZelly's Turn
+ZeeZelly drew Night Stretcher.
+ZeeZelly played Explorer's Guidance.
+- ZeeZelly drew 2 cards.
+   • Telepathic Psychic Energy, Gwynn
+- ZeeZelly discarded 4 cards.
+   • Sinistcha, Poltchageist, Dudunsparce ex, Shuppet
+ZeeZelly ended their turn.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R evolved Applin to Dipplin in the Active Spot.
+tyl_R evolved Goldeen to Seaking on the Bench.
+tyl_R attached Basic Grass Energy to Dipplin in the Active Spot.
+tyl_R played Poké Pad.
+- tyl_R drew Dipplin.
+- tyl_R shuffled their deck.
+tyl_R evolved Applin to Dipplin on the Bench.
+tyl_R's Dipplin used Do the Wave on ZeeZelly’s Poltchageist for 100 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+ZeeZelly's Poltchageist was Knocked Out!
+tyl_R took a Prize card.
+A card was added to tyl_R's hand.
+ZeeZelly's Dunsparce is now in the Active Spot.
+
+ZeeZelly's Turn
+ZeeZelly drew Poké Pad.
+ZeeZelly played Poké Pad.
+- ZeeZelly drew Dudunsparce.
+- ZeeZelly shuffled their deck.
+ZeeZelly evolved Dunsparce to Dudunsparce in the Active Spot.
+ZeeZelly played Lillie's Determination.
+- ZeeZelly shuffled 5 cards into their deck.
+   • Prism Tower, Boss's Orders, Night Stretcher, Telepathic Psychic Energy, Gwynn
+- ZeeZelly drew 8 cards.
+   • Lillie's Determination, Ultra Ball, Prism Tower, Gwynn, Poké Pad, Gwynn, Shuppet, Latias ex
+ZeeZelly played Poké Pad.
+- ZeeZelly drew Dhelmise.
+- ZeeZelly shuffled their deck.
+ZeeZelly played Dhelmise to the Bench.
+ZeeZelly played Dudunsparce.
+- ZeeZelly drew 3 cards.
+   • Banette, Basic Psychic Energy, Boss's Orders
+- ZeeZelly shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+ZeeZelly's Dhelmise is now in the Active Spot.
+ZeeZelly played Shuppet to the Bench.
+ZeeZelly attached Basic Psychic Energy to Dhelmise in the Active Spot.
+ZeeZelly's Dhelmise used Vengeful Anchor on tyl_R’s Dipplin for 170 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 6 Pokémon with Abilities: 140 damage
+   • Total damage: 170 damage
+
+tyl_R's Dipplin was Knocked Out!
+- 2 cards were discarded from tyl_R's Dipplin.
+   • Basic Grass Energy, Applin
+ZeeZelly took a Prize card.
+Telepathic Psychic Energy was added to ZeeZelly's hand.
+tyl_R's Dipplin is now in the Active Spot.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R played Buddy-Buddy Poffin.
+- tyl_R drew Grookey and played it to the Bench.
+- tyl_R shuffled their deck.
+tyl_R played Bug Catching Set.
+- tyl_R drew 2 cards.
+   • Thwackey, Applin
+- tyl_R shuffled their deck.
+tyl_R evolved Grookey to Thwackey on the Bench.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R evolved Grookey to Thwackey on the Bench.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R played Secret Box.
+- tyl_R discarded 3 cards.
+   • Applin, Brave Bangle, Festival Grounds
+- tyl_R drew 4 cards.
+   • Night Stretcher, Brave Bangle, Boss's Orders, Festival Grounds
+- tyl_R shuffled their deck.
+tyl_R played Boss's Orders.
+- ZeeZelly's Flutter Mane was switched with ZeeZelly's Dhelmise to become the Active Pokémon.
+ZeeZelly's Flutter Mane is now in the Active Spot.
+tyl_R attached Growing Grass Energy to Applin on the Bench.
+tyl_R's Dipplin used Do the Wave on ZeeZelly’s Flutter Mane for 100 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+ZeeZelly's Flutter Mane was Knocked Out!
+tyl_R took a Prize card.
+A card was added to tyl_R's hand.
+ZeeZelly's Shuppet is now in the Active Spot.
+
+ZeeZelly's Turn
+ZeeZelly drew Basic Psychic Energy.
+ZeeZelly evolved Shuppet to Banette in the Active Spot.
+ZeeZelly attached Telepathic Psychic Energy to Banette in the Active Spot.
+Telepathic Psychic Energy was activated.
+- ZeeZelly drew 2 cards and played them to the Bench.
+   • Dhelmise, Dhelmise
+- ZeeZelly shuffled their deck.
+ZeeZelly played Lillie's Determination.
+- ZeeZelly shuffled 7 cards into their deck.
+   • Ultra Ball, Prism Tower, Gwynn, Gwynn, Latias ex, Boss's Orders, Basic Psychic Energy
+- ZeeZelly drew 6 cards.
+   • Lillie's Determination, Night Stretcher, Boss's Orders, Prism Tower, Telepathic Psychic Energy, Poké Pad
+ZeeZelly played Poké Pad.
+- ZeeZelly drew Sinistcha.
+- ZeeZelly shuffled their deck.
+ZeeZelly played Night Stretcher.
+- ZeeZelly moved ZeeZelly's Flutter Mane to their hand.
+ZeeZelly played Flutter Mane to the Bench.
+ZeeZelly's Banette used Puppet Pull on tyl_R’s Dipplin for 80 damage.
+- ZeeZelly drew Legacy Energy.
+- ZeeZelly shuffled their deck.
+tyl_R's Dipplin was Knocked Out!
+- 2 cards were discarded from tyl_R's Dipplin.
+   • Basic Grass Energy, Applin
+ZeeZelly took a Prize card.
+Black Belt's Training was added to ZeeZelly's hand.
+tyl_R's Applin is now in the Active Spot.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R played Night Stretcher.
+- tyl_R moved tyl_R's Dipplin to their hand.
+tyl_R evolved Applin to Dipplin in the Active Spot.
+tyl_R evolved Grookey to Thwackey on the Bench.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R played Sacred Ash.
+- tyl_R shuffled 4 cards into their deck.
+   • Applin, Applin, Applin, Dipplin
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R played Applin to the Bench.
+tyl_R played Boss's Orders.
+- ZeeZelly's Flutter Mane was switched with ZeeZelly's Banette to become the Active Pokémon.
+ZeeZelly's Flutter Mane is now in the Active Spot.
+tyl_R played Festival Grounds to the Stadium spot.
+tyl_R's Dipplin used Do the Wave on ZeeZelly’s Flutter Mane for 100 damage.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+ZeeZelly's Flutter Mane was Knocked Out!
+tyl_R took a Prize card.
+A card was added to tyl_R's hand.
+ZeeZelly's Dhelmise is now in the Active Spot.
+tyl_R's Dipplin used Festival Lead.
+- Damage breakdown:
+   • 5 Benched Pokémon: 100 damage
+
+- tyl_R's Dipplin used Do the Wave on ZeeZelly’s Dhelmise for 100 damage.
+- tyl_R chose Do the Wave
+
+ZeeZelly's Turn
+ZeeZelly drew Dunsparce.
+ZeeZelly played Prism Tower to the Stadium spot.
+- tyl_R discarded Festival Grounds.
+ZeeZelly played Dunsparce to the Bench.
+ZeeZelly played Boss's Orders.
+- tyl_R's Thwackey was switched with tyl_R's Dipplin to become the Active Pokémon.
+tyl_R's Thwackey is now in the Active Spot.
+ZeeZelly's Dhelmise used Vengeful Anchor on tyl_R’s Thwackey for 170 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 6 Pokémon with Abilities: 140 damage
+   • Total damage: 170 damage
+
+tyl_R's Thwackey was Knocked Out!
+Grookey was discarded from tyl_R's Thwackey.
+ZeeZelly took a Prize card.
+Explorer's Guidance was added to ZeeZelly's hand.
+tyl_R's Dipplin is now in the Active Spot.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R played Night Stretcher.
+- tyl_R moved tyl_R's Thwackey to their hand.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R attached Air Balloon to Applin on the Bench.
+tyl_R played Tool Scrapper.
+- Air Balloon was discarded from tyl_R's Applin.
+tyl_R played Ultra Ball.
+- tyl_R discarded 2 cards.
+   • Black Belt's Training, Thwackey
+- tyl_R drew Dipplin.
+- tyl_R shuffled their deck.
+tyl_R evolved Applin to Dipplin on the Bench.
+tyl_R played Festival Grounds to the Stadium spot.
+- ZeeZelly discarded Prism Tower.
+tyl_R attached Brave Bangle to Dipplin on the Bench.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R played Gladion's Final Battle.
+tyl_R's Dipplin used Do the Wave on ZeeZelly’s Dhelmise for 160 damage.
+- Damage breakdown:
+   • (Supporter) Gladion's Final Battle: 80 damage
+   • 4 Benched Pokémon: 80 damage
+
+ZeeZelly's Dhelmise was Knocked Out!
+Basic Psychic Energy was discarded from ZeeZelly's Dhelmise.
+tyl_R took a Prize card.
+A card was added to tyl_R's hand.
+ZeeZelly's Banette is now in the Active Spot.
+tyl_R's Dipplin used Festival Lead.
+- Damage breakdown:
+   • (Supporter) Gladion's Final Battle: 80 damage
+   • 4 Benched Pokémon: 80 damage
+
+- tyl_R's Dipplin used Do the Wave on ZeeZelly’s Banette for 160 damage.
+- tyl_R chose Do the Wave
+ZeeZelly's Banette was Knocked Out!
+- 2 cards were discarded from ZeeZelly's Banette.
+   • Telepathic Psychic Energy, Shuppet
+tyl_R took a Prize card.
+A card was added to tyl_R's hand.
+ZeeZelly's Dhelmise is now in the Active Spot.
+
+ZeeZelly's Turn
+ZeeZelly drew Lillie's Determination.
+ZeeZelly attached Legacy Energy to Dhelmise in the Active Spot.
+ZeeZelly played Explorer's Guidance.
+- ZeeZelly drew 2 cards.
+   • Night Stretcher, Telepathic Psychic Energy
+- ZeeZelly discarded 4 cards.
+   • Poltchageist, Pokégear 3.0, Basic Psychic Energy, Gwynn
+ZeeZelly played Night Stretcher.
+- ZeeZelly moved ZeeZelly's Flutter Mane to their hand.
+ZeeZelly played Flutter Mane to the Bench.
+ZeeZelly's Dhelmise used Vengeful Anchor on tyl_R’s Dipplin for 170 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 9 Pokémon with Abilities: 140 damage
+   • Total damage: 170 damage
+
+tyl_R's Dipplin was Knocked Out!
+- 2 cards were discarded from tyl_R's Dipplin.
+   • Growing Grass Energy, Applin
+ZeeZelly took a Prize card.
+Dhelmise was added to ZeeZelly's hand.
+tyl_R's Dipplin is now in the Active Spot.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R played Goldeen to the Bench.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R attached Basic Grass Energy to Dipplin in the Active Spot.
+tyl_R's Dipplin used Do the Wave on ZeeZelly’s Dhelmise for 80 damage.
+- Damage breakdown:
+   • 4 Benched Pokémon: 80 damage
+
+tyl_R's Dipplin used Festival Lead.
+- Damage breakdown:
+   • 4 Benched Pokémon: 80 damage
+
+- tyl_R's Dipplin used Do the Wave on ZeeZelly’s Dhelmise for 80 damage.
+- tyl_R chose Do the Wave
+ZeeZelly's Dhelmise was Knocked Out!
+Legacy Energy was discarded from ZeeZelly's Dhelmise.
+ZeeZelly's Flutter Mane is now in the Active Spot.
+
+ZeeZelly's Turn
+ZeeZelly drew Ultra Ball.
+ZeeZelly played Dhelmise to the Bench.
+ZeeZelly played Lillie's Determination.
+- ZeeZelly shuffled 6 cards into their deck.
+   • Lillie's Determination, Telepathic Psychic Energy, Sinistcha, Black Belt's Training, Telepathic Psychic Energy, Ultra Ball
+- ZeeZelly drew 6 cards.
+   • Ultra Ball, Gwynn, Poké Pad, Gwynn, Prism Tower, Boss's Orders
+ZeeZelly played Prism Tower to the Stadium spot.
+- tyl_R discarded Festival Grounds.
+ZeeZelly played Prism Tower.
+- ZeeZelly discarded 2 cards.
+   • Gwynn, Ultra Ball
+- ZeeZelly drew Telepathic Psychic Energy.
+ZeeZelly played Poké Pad.
+- ZeeZelly drew Dudunsparce.
+- ZeeZelly shuffled their deck.
+ZeeZelly evolved Dunsparce to Dudunsparce on the Bench.
+ZeeZelly played Dudunsparce.
+- ZeeZelly drew 3 cards.
+   • Boss's Orders, Dunsparce, Sinistcha
+- ZeeZelly shuffled 2 cards into their deck.
+   • Dudunsparce, Dunsparce
+ZeeZelly played Dunsparce to the Bench.
+ZeeZelly attached Telepathic Psychic Energy to Dhelmise on the Bench.
+Telepathic Psychic Energy was activated.
+- ZeeZelly drew 2 cards and played them to the Bench.
+   • Latias ex, Lillie's Clefairy ex
+- ZeeZelly shuffled their deck.
+ZeeZelly retreated Flutter Mane to the Bench.
+ZeeZelly's Dhelmise is now in the Active Spot.
+ZeeZelly's Dhelmise used Vengeful Anchor on tyl_R’s Dipplin for 170 damage.
+- Damage breakdown:
+   • Base damage: 30 damage
+   • 9 Pokémon with Abilities: 140 damage
+   • Total damage: 170 damage
+
+tyl_R's Dipplin was Knocked Out!
+- 3 cards were discarded from tyl_R's Dipplin.
+   • Basic Grass Energy, Applin, Brave Bangle
+ZeeZelly took a Prize card.
+Ultra Ball was added to ZeeZelly's hand.
+tyl_R's Seaking is now in the Active Spot.
+
+tyl_R's Turn
+tyl_R drew a card.
+tyl_R attached Basic Grass Energy to Seaking in the Active Spot.
+tyl_R played Ultra Ball.
+- tyl_R discarded 2 cards.
+   • Rabsca, Psyduck
+- tyl_R drew Applin.
+- tyl_R shuffled their deck.
+tyl_R played Applin to the Bench.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R's Thwackey used Boom Boom Groove.
+- tyl_R drew a card.
+- tyl_R shuffled their deck.
+tyl_R played Festival Grounds to the Stadium spot.
+- ZeeZelly discarded Prism Tower.
+tyl_R played Gladion's Final Battle.
+tyl_R's Seaking used Rapid Draw on ZeeZelly’s Dhelmise for 140 damage.
+- Damage breakdown:
+   • Base damage: 60 damage
+   • (Supporter) Gladion's Final Battle: 80 damage
+   • Total damage: 140 damage
+
+- tyl_R drew 2 cards.
+ZeeZelly's Dhelmise was Knocked Out!
+Telepathic Psychic Energy was discarded from ZeeZelly's Dhelmise.
+tyl_R took a Prize card.
+A card was added to tyl_R's hand.
+Opponent took all of their Prize cards. tyl_R wins.

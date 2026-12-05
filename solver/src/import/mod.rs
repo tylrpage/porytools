@@ -26,10 +26,12 @@ use build::Point;
 pub use build::{ChoiceKey, Pick, Stop};
 use build::{Input, Run, Search};
 
-/// The search gives up after this many passes over the log (each pass is fast; this only
-/// guards against a log with very many independent guesses). A whole real import uses up to
-/// about 13,000 (alakazam-mirror, about 0.1 s in the browser), so this leaves headroom.
-const MAX_PASSES: usize = 200_000;
+/// The search gives up after this many passes over the log, counted over one whole import
+/// (each pass is fast; this only guards against a log with very many independent guesses). A
+/// whole real import uses up to about 13,000 (alakazam-mirror, about 0.1 s in the browser).
+/// A pass on a long log takes up to about 80 µs natively, so this keeps an import that runs
+/// out to about 5 s natively, well under 15 s in the browser.
+const MAX_PASSES: usize = 60_000;
 
 /// The stop message when the search runs out of passes.
 const GAVE_UP: &str = "The importer gave up: this game has too many possibilities for it to check. That's a limit on our end, not a problem with your log: please use Report a problem.";
@@ -167,7 +169,8 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
             return result(&build::run(&inp, &[]), input, Vec::new(), Vec::new(), Some(stop));
         }
     };
-    let taken = taken_prizes(&read, cards, input, &answers, &played);
+    let mut passes = 0;
+    let taken = taken_prizes(&read, cards, input, &answers, &played, &mut passes);
     let Some((prizes, filled_from)) = all_prizes(cards, &input.decklist, &taken, &input.prizes) else {
         let inp = Input {
             log: &read,
@@ -205,7 +208,6 @@ pub fn import(log_text: &str, cards: &Cards, input: &ImportInput) -> ImportResul
         message: u.message,
         hard: true,
     });
-    let mut passes = 0;
     let mut search = Search::new(&inp);
     let run = match first_fit(&mut search, &[], &mut passes) {
         Ok(run) => run,
@@ -364,6 +366,7 @@ fn taken_prizes(
     input: &ImportInput,
     answers: &BTreeMap<ChoiceKey, Pick>,
     played: &BTreeMap<String, Vec<Print>>,
+    passes: &mut usize,
 ) -> Vec<Print> {
     let inp = Input {
         log: read,
@@ -374,7 +377,7 @@ fn taken_prizes(
         answers,
         played,
     };
-    match first_fit(&mut Search::new(&inp), &[], &mut 0) {
+    match first_fit(&mut Search::new(&inp), &[], passes) {
         Ok(run) => run.taken,
         Err(unfit) => unfit.furthest.taken,
     }
@@ -435,8 +438,8 @@ pub fn prize_question(log_text: &str, cards: &Cards, input: &ImportInput) -> Pri
     };
     let answers = answers_of(input);
     let played = played_of(input);
-    let taken = taken_prizes(&read, cards, input, &answers, &played);
     let mut passes = 0;
+    let taken = taken_prizes(&read, cards, input, &answers, &played, &mut passes);
     // Where the game stops with no extra prize filled in (a stop that has nothing to do with
     // prizes, like an unreadable line, doesn't rule a card out).
     let stop_line = |filled: &[Print], passes: &mut usize| -> Option<Option<usize>> {
@@ -500,10 +503,11 @@ fn first_fit(search: &mut Search, prefix: &[usize], passes: &mut usize) -> Resul
             Some(name) => Blame::Names(BTreeSet::from([name.to_string()])),
             None => Blame::All,
         };
+        let from = prefix.len().max(search.local_from().unwrap_or(0));
         let next = if hard {
             None
         } else {
-            backtrack.next(search.points(), prefix.len(), blame)
+            backtrack.next(search.points(), from, blame)
         };
         if furthest
             .as_ref()
