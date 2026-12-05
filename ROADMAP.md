@@ -1165,8 +1165,13 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   that board 16.14% vs 17.20%; owner to decide whether it gets a ticket); **error** (there
   before), a second draw before the shuffle splits Energy the first counted as playable
   (`NotExact`, Energy Draw 2 after Lunar Cycle with Psychic Energy in the deck)
-- ☐ [16 Rule 2 searches for any kind of out](docs/tickets/m6a/16-rule-2-searches-for-any-kind-of-out.md)
-  · blocked by 14
+- ☑ [16 Rule 2 searches for any kind of out](docs/tickets/m6a/16-rule-2-searches-for-any-kind-of-out.md)
+  · built (2026-12-04; `docs/solver.md`, "Built (M6a 16)"). Past goal cards, rule 2 offers the
+  preferred search for each kind of out in the deck (an out that searches, a recovery, a draw,
+  a requirement card the hand doesn't cover), each valued, at the command and at the search's
+  choice; with a drawing Ability usable they join it as options. "Lunar Cycle after Fighting
+  Gong" with no Energy in hand, "Hariyama": 0% → the reference's 65.42%. Node 67, "Unfair
+  Stamp": 34.09% → 35.66%; nodes 44 and 26 unchanged; missed-lines list unchanged
 - ☐ [17 The page lists the outs in play and in the hand](docs/tickets/m6a/17-page-lists-outs-in-play-and-hand.md)
   · blocked by 14
 - ~~[13 Tracking reads what the rest of the turn can still use](docs/tickets/m6a/13-tracking-reads-what-the-turn-can-still-use.md)~~

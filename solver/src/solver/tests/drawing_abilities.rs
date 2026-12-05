@@ -3,7 +3,7 @@
 //! depth. Expected odds are from the card text, worked by hand (closed forms over the deck as
 //! the player knows it), and the reference search.
 
-use super::inert::{LUNATONE, SOLROCK, contents, play_first};
+use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, contents, play_first};
 use super::line_rules::answer;
 use super::line_rules::{chances, option_words};
 use super::*;
@@ -551,27 +551,22 @@ fn equal_to_the_reference(s: &Session<'static>, goal: &Goal) -> GoalAnswer {
 }
 
 #[test]
-fn with_no_energy_in_hand_a_search_that_finds_the_energy_lunar_cycle_needs_is_no_thin() {
-    // "Hariyama in hand" with no Basic Fighting Energy in the hand: the Energy in the deck is
-    // still needed (Lunar Cycle can't be used without it), so Fighting Gong isn't a thin. No
-    // rule searches for what a drawing Ability needs, so the line ends unreached: a missed
-    // line (the reference's 65.4%: Fighting Gong takes the Energy, then Lunar Cycle), out of
-    // this ticket's scope.
+fn with_no_energy_in_hand_fighting_gong_takes_the_energy_lunar_cycle_needs() {
+    // "Hariyama in hand" with no Basic Fighting Energy in the hand (ticket M6a 16, the missed
+    // line of 12): Lunar Cycle can't be used without the Energy, so rule 2 searches for it
+    // first. Fighting Gong takes it, then Lunar Cycle draws: the reference's odds.
     let s = lunar_cycle_after_fighting_gong_with(0);
-    let goal = in_hand(HARIYAMA, 1);
-    let reference = reference(&s, &goal);
-    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
-        panic!("already true");
+    let GoalAnswer::Odds { tree, .. } = equal_to_the_reference(&s, &in_hand(HARIYAMA, 1)) else {
+        unreachable!()
     };
-    assert!(
-        odds <= reference + 1e-9,
-        "{odds} above the reference's {reference}"
-    );
-    assert!(
-        !matches!(tree.root, LineStep::Command { .. }),
-        "Fighting Gong played as a thin: {:?}",
-        tree.root
-    );
+    let LineStep::Command {
+        command: crate::engine::Command::PlayCard { card },
+        ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(s.state().print_of(*card), Some(FIGHTING_GONG));
 }
 
 /// Going second: Energy Draw 2 Pokémon Active, Lunatone and Solrock on the Bench (two drawing
@@ -604,29 +599,27 @@ fn two_energy_draws_with(fighting: usize) -> Session<'static> {
 }
 
 #[test]
-fn with_one_energy_for_two_drawing_abilities_a_search_that_finds_the_energy_is_no_thin() {
-    // "Hariyama in hand": one Energy in hand pays for one of the two Abilities, so the Energy
-    // in the deck is still needed and Fighting Gong isn't a thin: an Ability first. (Fighting
-    // Gong taking the Energy for the second Ability is the missed line of the board above.)
+fn with_one_energy_for_two_drawing_abilities_the_draw_first_and_the_search_first_are_both_options() {
+    // "Hariyama in hand": the one Energy in hand pays for one of the two Abilities, not both
+    // (ticket M6a 16). Fighting Gong taking the second Energy first and an Ability first are
+    // both options, valued; the best is the reference's.
     let s = two_energy_draws_with(1);
-    let goal = in_hand(HARIYAMA, 1);
-    let reference = reference(&s, &goal);
-    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
-        panic!("already true");
+    let GoalAnswer::Odds { tree, .. } = equal_to_the_reference(&s, &in_hand(HARIYAMA, 1)) else {
+        unreachable!()
+    };
+    let LineStep::Options { options, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
     };
     assert!(
-        odds <= reference + 1e-9,
-        "{odds} above the reference's {reference}"
+        options
+            .iter()
+            .any(|o| o.play == OptionPlay::Play && o.print == FIGHTING_GONG),
+        "no Fighting Gong first: {options:?}"
     );
-    let plays_gong = |step: &LineStep| {
-        matches!(step, LineStep::Command { command: crate::engine::Command::PlayCard { card }, .. }
-            if s.state().print_of(*card) == Some(FIGHTING_GONG))
-    };
-    let first = match &tree.root {
-        LineStep::Options { options, .. } => &options[0].line,
-        step => step,
-    };
-    assert!(!plays_gong(first), "Fighting Gong played as a thin: {first:?}");
+    assert!(
+        options.iter().any(|o| o.play == OptionPlay::UseAbility),
+        "no Ability first: {options:?}"
+    );
 }
 
 #[test]
@@ -645,4 +638,69 @@ fn with_an_energy_for_each_drawing_ability_a_search_that_finds_only_energy_thins
         panic!("{:?}", tree.root);
     };
     assert_eq!(s.state().print_of(*card), Some(FIGHTING_GONG));
+}
+
+/// Going second, after a Poké Pad that found nothing: Lunatone Active, Solrock on the Bench,
+/// Fighting Gong, Ultra Ball and Mega Lucario ex (which can't be played) in hand, no Basic
+/// Fighting Energy. The deck (10 cards): a Basic Fighting Energy (Fighting Gong finds it, for
+/// Lunar Cycle), Meowth ex (Ultra Ball finds it; its Last-Ditch Catch finds the test-only Draw
+/// 4 Supporter), the Draw 4 Supporter, a Blank Item and 6 Mega Lucario ex.
+fn a_searching_out_or_a_requirement() -> Session<'static> {
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (FIGHTING_GONG, 1),
+        (ULTRA_BALL, 1),
+        (MEOWTH_EX, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (FIGHTING, 2),
+        (BLANK_ITEM, 2),
+        (POKE_PAD, 1),
+        (MEGA_LUCARIO_EX, 13),
+    ]);
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        FIGHTING_GONG,
+        ULTRA_BALL,
+        POKE_PAD,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+    ];
+    let prizes = [
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        MEGA_LUCARIO_EX,
+        BLANK_ITEM,
+        FIGHTING,
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, MEGA_LUCARIO_EX);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 10);
+    s
+}
+
+#[test]
+fn a_search_for_a_searching_out_and_one_for_a_requirement_card_are_both_options() {
+    // "Blank Item in hand" (ticket M6a 16): no search finds it. Ultra Ball can take Meowth ex
+    // (an out that searches: its Last-Ditch Catch takes the Draw 4 Supporter), Fighting Gong
+    // the Energy Lunar Cycle can't be used without. Both are options with their odds, the
+    // better (Fighting Gong, the reference's) first.
+    let s = a_searching_out_or_a_requirement();
+    let GoalAnswer::Odds { tree, .. } = equal_to_the_reference(&s, &in_hand(BLANK_ITEM, 1)) else {
+        unreachable!()
+    };
+    let LineStep::Options { options, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let played: Vec<(OptionPlay, &str)> = options.iter().map(|o| (o.play, o.print.as_str())).collect();
+    assert_eq!(
+        played,
+        [(OptionPlay::Play, FIGHTING_GONG), (OptionPlay::Play, ULTRA_BALL)]
+    );
+    assert!(
+        options[0].odds > options[1].odds && options[1].odds > 0.0,
+        "{options:?}"
+    );
 }

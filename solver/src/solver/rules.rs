@@ -311,9 +311,12 @@ impl Rules<'_, '_> {
                 }
                 Pause::Choice(choice) if choice.player == player => {
                     let picks = self.keeping(&s, || self.answer(&s, &choice, parts));
-                    let supporters = self.supporter_options(&s, &choice, &picks);
-                    if supporters.len() > 1 {
-                        let options = supporters.into_iter().map(|pick| Step::Choice(vec![pick]));
+                    let mut options = self.supporter_options(&s, &choice, &picks);
+                    if options.len() <= 1 && mode == Mode::Any {
+                        options = self.keeping(&s, || self.out_options(&s, &choice, &picks));
+                    }
+                    if options.len() > 1 {
+                        let options = options.into_iter().map(|pick| Step::Choice(vec![pick]));
                         match self.best_option(&s, parts, kept, &playing, options)? {
                             Decision::Line(line) => break line,
                             _ => break LineStep::End { reached: false },
@@ -371,12 +374,17 @@ impl Rules<'_, '_> {
             // by the order rules (`search_or_draw`), else as one more option.
             let abilities = self.drawing_abilities(s, parts);
             if abilities.is_empty() {
-                return Ok(rule_2(s));
+                // Rule 2: a missing goal card first, else each search for a kind of out.
+                if let Some(command) = self.goal_search(s, parts) {
+                    return Ok(Decision::Play(command));
+                }
+                let options = self.out_searches(s, parts).into_iter().map(Step::Command);
+                return self.best_option(s, parts, kept, "", options);
             }
             let first = match self.search_or_draw(s, parts) {
                 Order::SearchFirst(command) => return Ok(Decision::Play(command)),
-                Order::DrawFirst => None,
-                Order::Both(command) => Some(command),
+                Order::DrawFirst => Vec::new(),
+                Order::Both(commands) => commands,
             };
             let options = first.into_iter().chain(abilities).map(Step::Command);
             return self.best_option(s, parts, kept, "", options);
@@ -538,8 +546,10 @@ impl Rules<'_, '_> {
                 choice @ Step::Choice(_) => Decision::Line(self.after(s, parts, kept, playing, choice)?),
             });
         }
+        let target = self.target.borrow().clone();
         let mut lines = Vec::new();
         for option in options {
+            *self.target.borrow_mut() = target.clone();
             let (play, print) = self.option_of(s, &option);
             let line = self.after(s, parts, kept, playing, option)?;
             lines.push((play, print, line));
@@ -936,6 +946,26 @@ impl Rules<'_, '_> {
     /// fewest searches that can find it goes first. When none can, a search that finds an out
     /// that searches (Ultra Ball for Meowth ex, whose Ability finds a Supporter).
     fn next_play(&self, s: &Session, parts: &[Part]) -> Option<Command> {
+        if let Some(command) = self.goal_search(s, parts) {
+            return Some(command);
+        }
+        let searches = self.searches(s);
+        let deck = self.deck_prints(s);
+        let searching_outs = self.searching_outs(s);
+        searches
+            .iter()
+            .filter(|h| {
+                deck.iter()
+                    .any(|(print, card)| searching_outs.contains(print) && h.filter_passes(card))
+            })
+            .filter(|h| self.has_room(s, parts, h, None))
+            .min_by(|a, b| a.preference.cmp(&b.preference))
+            .map(|h| h.command.clone())
+    }
+
+    /// Rule 2's search for a missing goal card (`next_play`), its part kept as the target;
+    /// none: the target cleared.
+    fn goal_search(&self, s: &Session, parts: &[Part]) -> Option<Command> {
         let missing = self.missing(s, parts);
         let searches = self.searches(s);
         let deck = self.deck_prints(s);
@@ -962,13 +992,95 @@ impl Rules<'_, '_> {
             return Some(pick.command.clone());
         }
         *self.target.borrow_mut() = None;
-        let searching_outs = self.searching_outs(s);
-        searches
-            .iter()
-            .filter(|h| finds(h, &|print, _| searching_outs.iter().any(|p| p == print)))
-            .filter(|h| self.has_room(s, parts, h, None))
-            .min_by(|a, b| a.preference.cmp(&b.preference))
-            .map(|h| h.command.clone())
+        None
+    }
+
+    /// Rule 2 past the goal cards (M6a 16, `docs/solver.md`, "Outs", Rule 2): for each kind of
+    /// out a search can take from the deck (`wanted_outs`), the preferred search that finds
+    /// one, its cost paid from spare cards. Each is an option, valued by its own line; the
+    /// search's choice offers each kind again (`out_options`).
+    fn out_searches(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
+        *self.target.borrow_mut() = None;
+        let searches = self.searches(s);
+        let deck = self.deck_prints(s);
+        let mut commands: Vec<Command> = Vec::new();
+        for (_, prints) in self.wanted_outs(s) {
+            let pick = searches
+                .iter()
+                .filter(|h| {
+                    deck.iter()
+                        .any(|(print, card)| prints.contains(print) && h.filter_passes(card))
+                })
+                .filter(|h| self.has_room(s, parts, h, None))
+                .min_by(|a, b| a.preference.cmp(&b.preference));
+            if let Some(h) = pick
+                && !commands.contains(&h.command)
+            {
+                commands.push(h.command.clone());
+            }
+        }
+        commands
+    }
+
+    /// The outs in the deck a search could take past the goal cards, by kind (an out that
+    /// searches, a recovery, a draw, a requirement card the hand doesn't cover for every use
+    /// left: ticket M6a 12's `hand_covers`), in `OutKind`'s order.
+    fn wanted_outs(&self, s: &Session) -> Vec<(OutKind, Vec<Print>)> {
+        let (outs, _) = self.outs_and_kinds(s);
+        let mut found: Vec<(OutKind, Vec<Print>)> = Vec::new();
+        for out in &outs.outs {
+            let wanted = match out.kind {
+                OutKind::Named => false,
+                OutKind::Requirement => self
+                    .search
+                    .cards
+                    .of_print(&out.print)
+                    .is_some_and(|card| !self.hand_covers(s, &outs, &out.print, card)),
+                OutKind::Search | OutKind::Recovery | OutKind::Draw => true,
+            };
+            if !wanted {
+                continue;
+            }
+            match found.iter_mut().find(|(kind, _)| *kind == out.kind) {
+                Some((_, prints)) => prints.push(out.print.clone()),
+                None => found.push((out.kind, vec![out.print.clone()])),
+            }
+        }
+        found.sort_by_key(|(kind, _)| *kind);
+        found
+    }
+
+    /// A search's choice answered past the goal cards (`answer` took one out, the first kind
+    /// of `wanted_outs`): one pick per kind of out it offers, each an option. Empty otherwise.
+    fn out_options(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick]) -> Vec<Pick> {
+        if choice.kind != ChoiceKind::Search || self.thinning.get() || self.before_shuffle.get() {
+            return Vec::new();
+        }
+        let options = self.out_picks(s, choice);
+        match picks {
+            [pick] if options.contains(pick) => options,
+            _ => Vec::new(),
+        }
+    }
+
+    /// One pick of the choice's options per kind of `wanted_outs`, in its order.
+    fn out_picks(&self, s: &Session, choice: &crate::engine::Choice) -> Vec<Pick> {
+        if choice.max == 0 {
+            return Vec::new();
+        }
+        let mut picks: Vec<Pick> = Vec::new();
+        for (_, prints) in self.wanted_outs(s) {
+            let found = choice
+                .options
+                .iter()
+                .find(|o| matches!(o, Pick::Print(p) if prints.contains(p)));
+            if let Some(pick) = found
+                && !picks.contains(pick)
+            {
+                picks.push(pick.clone());
+            }
+        }
+        picks
     }
 
     /// The legal plays of a Supporter in the hand whose effect is "shuffle your hand into your
@@ -1059,21 +1171,26 @@ impl Rules<'_, '_> {
     ///   that is none of those is played first, taking it out of the deck (a thin): a smaller
     ///   deck with the same outs never lowers the draw's odds.
     fn search_or_draw(&self, s: &Session, parts: &[Part]) -> Order {
-        let Some(command) = self.next_play(s, parts) else {
+        let Some(command) = self.goal_search(s, parts) else {
+            // Searches for other kinds of out (a searching out such as Meowth ex, a requirement
+            // card the hand doesn't cover for every use left): each valued beside the draws.
+            let outs = self.out_searches(s, parts);
+            if !outs.is_empty() {
+                return Order::Both(outs);
+            }
             return self.thinning_search(s, parts).map_or(Order::DrawFirst, |c| {
                 self.thinning.set(true);
                 Order::SearchFirst(c)
             });
         };
         let Some(target) = self.target.borrow().clone() else {
-            // A search for a searching out (Meowth ex): both valued.
-            return Order::Both(command);
+            return Order::Both(vec![command]);
         };
         let missing = self.missing(s, parts);
         let deck = self.deck_prints(s);
         let searches = self.searches(s);
         let Some(search) = searches.iter().find(|h| h.command == command) else {
-            return Order::Both(command);
+            return Order::Both(vec![command]);
         };
         let finds =
             |h: &HandSearch, g: &CardGroup| deck.iter().any(|(p, c)| names(g, p, c) && h.filter_passes(c));
@@ -1098,7 +1215,7 @@ impl Rules<'_, '_> {
             }
         }
         *self.target.borrow_mut() = Some(target);
-        Order::Both(command)
+        Order::Both(vec![command])
     }
 
     /// A search in the hand that finds no useful card in the deck (a goal card still short, an
@@ -1757,14 +1874,7 @@ impl Rules<'_, '_> {
             {
                 return vec![option.clone()];
             }
-            let searching_outs = self.searching_outs(s);
-            picks.extend(
-                choice
-                    .options
-                    .iter()
-                    .find(|o| matches!(o, Pick::Print(p) if searching_outs.contains(p)))
-                    .cloned(),
-            );
+            picks.extend(self.out_picks(s, choice).into_iter().take(1));
         }
         picks
     }
@@ -1828,8 +1938,8 @@ impl Rules<'_, '_> {
 enum Order {
     SearchFirst(Command),
     DrawFirst,
-    /// Neither order is provably better: the search is one more option.
-    Both(Command),
+    /// Neither order is provably better: each search is one more option.
+    Both(Vec<Command>),
 }
 
 /// A search the player can make: the command that makes it, its search, and its place in the

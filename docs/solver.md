@@ -549,7 +549,7 @@ each discard the Energy, two in hand: a thin, equal to the reference; one in han
 the kept board: no thin). Missed line found (not on a kept board, so not in the list): no
 rule searches for a card a drawing Ability needs (the kept board with no Energy in hand: 0%
 vs the reference's 65.42%, Fighting Gong taking the Energy for Lunar Cycle; with two drawing
-Abilities and one Energy, the second Energy for the second Ability).
+Abilities and one Energy, the second Energy for the second Ability). Fixed by M6a 16 (below).
 
 Built (M6a 15, `outs.rs` `required`, `thin.rs`, `sure_outs.rs`): **spent outs stop tracking
 cards** ("Outs" above: Spent, Which outs, Why spent is exact). The harmless test
@@ -575,6 +575,26 @@ another; worked by hand); with Energy Draw 2 Pokémon in the deck, "Riolu in han
 shuffling it back is a choice to value. Error found (there before 15): with Psychic Energy in
 that deck too, Energy Draw 2 after Lunar Cycle is a second draw before the shuffle, and it
 splits the Psychic Energy the first counted as playable (`SolveError::NotExact`).
+
+Built (M6a 16, `rules.rs`): **rule 2 searches for any kind of out**. A missing goal card first
+(`Rules::goal_search`, as before); otherwise, for each kind of out still in the deck
+(`Rules::wanted_outs`: an out that searches, a recovery, a draw, a requirement card the hand
+doesn't cover for every use left, by ticket 12's `hand_covers`), the preferred search that
+finds one (`Rules::out_searches`), each an option valued by its own line; a search's choice
+that could take several kinds offers each as an option too (`Rules::out_options`). With no
+drawing Ability usable (the requirement's out can't be used without it) these are rule 2's
+options; with one usable (the hand meets the requirement once, not for every use left) they
+join the Abilities as options (rule 5's `Order::Both`); a covered requirement is no option,
+at most ticket 12's thin. Rule 2's line alone (`Mode::Searches`, the searches' line) still
+looks only for goal cards and outs that search. "Lunar Cycle after Fighting Gong" with no
+Energy in the hand, "Hariyama": 0% → the reference's 65.42% (Fighting Gong takes the Energy,
+then Lunar Cycle). Node 67, "Unfair Stamp": 34.09% → 35.66% (6,010 positions, was 4,851):
+Lillie's groups with Fighting Gong and no Energy now take the Energy for Lunar Cycle. Nodes 44
+(88.55%), 44 with the Energy in hand (92.65%) and 26 (99.91%) unchanged, same positions; the
+missed-lines list is unchanged. Tests: `drawing_abilities.rs` (that board; two drawing
+Abilities and one Energy, Fighting Gong first and an Ability first both options, equal to the
+reference; Ultra Ball for Meowth ex and Fighting Gong for the Energy both options, the better
+first, equal to the reference).
 
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.

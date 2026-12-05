@@ -27,8 +27,8 @@ card files' scripts by DSL word, never by card name.
 
 **Acceptance criteria:**
 
-- [ ] Past goal cards, each kind of out a search can find is an option.
-- [ ] The no-Energy board and the two-Abilities board equal the reference search.
-- [ ] The missed line of 12 is fixed.
-- [ ] Requirements are read from the card files' scripts by DSL word; no card name or print in
+- [x] Past goal cards, each kind of out a search can find is an option.
+- [x] The no-Energy board and the two-Abilities board equal the reference search.
+- [x] The missed line of 12 is fixed (65.42%, the reference's).
+- [x] Requirements are read from the card files' scripts by DSL word; no card name or print in
       the out code.
