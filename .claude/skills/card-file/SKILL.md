@@ -233,19 +233,56 @@ Add the least that says the card's text, as plain data, named after the text, no
   called), and the `unsupported` list. A `Property` needs `Filter::passes`; a `Condition`
   needs `holds` and `cannot_hold`.
 - No closures, no card-name checks in the engine, nothing the solver caches.
-- The solver reads every `Effect` and `Condition` (`solver/reach.rs`, `solver/inert.rs`: the
-  matches list every kind). A word that reads something new (a name in play, a kind of card
-  in the hand) must say so there, or dominance pruning and inert cards stop being exact; add
-  a test in `solver/tests/inert.rs` comparing with the plain search.
+- The solver reads every `Effect`, `Condition` and `Trigger` kind: see "Adding a word" below.
+  A word that reads something new (a name or kind of Pokémon in play, a kind of card in the
+  hand) must say so there, or dominance pruning and inert cards stop being exact.
 - A new fact about the table or history the card needs (once-per-turn by name, "if you
   played X this turn", "during your last turn") is a **query** in
   `solver/src/game/queries.rs`: add its row to the state and query registry in
   `docs/game-format.md` ("State and query registry") in the same change. New stored state
   only for something physical on the table, and ask the owner first.
-- Document the word in `docs/engine.md`, "Card files" (the DSL list), with the ticket or
-  card that added it.
+- **Document the word in two places only** (owner, 2026-12-05): its doc comment in
+  `dsl.rs` (the card text it means, its choices with kind and min–max, the changes it
+  writes, when it would do nothing or can't be played) and one row in the table in section 5,
+  naming the card that added it. Not `docs/engine.md` (it keeps the general rules and
+  general owner rulings only) and not `card-gaps.md` beyond removing the closed gap. A new
+  query still gets its registry row in `docs/game-format.md`.
 - If it needs a rules layer (Knock Outs, modifiers, non-flat damage), stop and ask: that's a
   ticket, not a card file.
+
+### Adding a word: the checklist
+
+Keep it lean (owner, 2026-12-05): a few words per session, then `/clear`; grep for line
+numbers and read only those ranges, never a whole file over ~300 lines; test the word through
+the real card that needs it (write that card file yourself, red → green), not a test-only
+card, unless no real card fits. Card-writer writes the rest of the batch.
+
+1. **Engine** (`engine/effect.rs`): the variant or field, `does_nothing`, `condition_met`,
+   `can_pay`, the `exec` arm, the `resume` arm for each choice, `unsupported`. A second
+   choice after the first is a new `Step` in `engine/mod.rs` (with its two dispatch lines),
+   like `Stage2Onto`, `AttachOnto`. A new `ChoiceKind` needs an arm in
+   `solver/tests/common/engine.rs`.
+2. **DSL** (`cards/dsl.rs`): the word, with its doc comment.
+3. **Solver.** Until ticket `docs/tickets/cards/01` collects these into one function, a new
+   `Effect` variant fails to compile at each of these; give each the safe answer:
+   - `rules.rs` `classified`: `false` (the card is "not considered" until a line rule reads
+     it). This makes most other answers matter only for the plain search and speed-ups.
+   - `reach.rs`: `names_read_in_play` (push the filters it reads on Pokémon in play),
+     `Returns::read` (from the discard pile: `discard`; back from play: `play`),
+     `shuffles_hand_effect` / `fills_deck` (true if it moves your hand or cards into your
+     deck), `attach_most` (how many Energy it attaches), `takes_from_play`, `moves_cards`
+     (true if it puts cards into the hand or play), `effect_brings` (a draw: `reach.any`).
+   - `inert.rs`: `harmless_effect` (false if it moves any card), `takes_back`, `read` (note
+     any filter it reads; `*pokemon = false` if Pokémon move between hand and play).
+   - `outs.rs`: `takes_back`, `Finds::effect` (`None` while unclassified), `requires`.
+   - `thin.rs`: `reads_sizes`; `sure_outs.rs` reads by shape (`_ =>` arms, usually nothing).
+   - A new `Condition`: `reach.rs` `names_read_in_play`, `outs.rs` `requires`, `thin.rs`
+     `draw_range`. A new `Trigger`: `reach.rs` `hand_shufflers` (true unless it's benched
+     from the hand).
+4. **History.** A word whose legality or effect reads a new fact about the history is a query
+   (registry row), and the position key (`solver/key.rs` `table`) must hold it, or
+   `keys::equal_keys_give_equal_legal_commands` fails. Run `cargo test --lib keys` early.
+5. `cargo fmt`, clippy, then the full `cargo test` in the background.
 
 ## 8. The tests
 
@@ -302,7 +339,7 @@ diff for anything that mustn't be in a public repo.
 - [ ] Registered in `<set>/mod.rs` and `ALL`
 - [ ] Tests red first, expected values from text and rulings; "can't be played" cases
       (`ConditionNotMet`, `WouldHaveNoEffect`) from public information only
-- [ ] Any new word minimal, plain data, in `docs/engine.md`; any new query in the registry
+- [ ] Any new word minimal, plain data, documented in `dsl.rs` and the table; any new query in the registry
 - [ ] If a small board (`solver/src/solver/tests/small_boards.rs`) or the wide run's games
       use the card, their kept odds are the plain search's before it: rewrite them (the
       commands are in each list's test; `docs/solver.md`, "Testing a speed-up")
