@@ -261,7 +261,9 @@ describe('a search picking between options', () => {
     expect(meowth.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // Both picks go on to the same plays: the group is the picker alone.
     expect(options.closest('li')).toHaveClass('in-option', 'option-end')
-    const after = within(tree(sheet)).getAllByRole('button', { name: /Show it$/ }).at(-1)!
+    const after = within(tree(sheet))
+      .getAllByRole('button', { name: /Show it$/ })
+      .at(-1)!
     expect(after.closest('li')).not.toHaveClass('in-option')
   })
 })

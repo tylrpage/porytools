@@ -68,7 +68,9 @@ export function sheet(drafts: string[], cards: Card[], files: CardFile[]): strin
     const card = cards.find((c) => c.id === print)
     const file = files.find((f) => f.print === print)
     const name = card?.name ?? print
-    const image = card?.image ? `<img src="${escape(card.image)}" alt="${escape(name)}" width="180">` : ''
+    const image = card?.image
+      ? `<img src="${escape(card.image)}" alt="${escape(name)}" width="180">`
+      : ''
     const text = card
       ? printed(card)
           .map((l) => `<li>${escape(l)}</li>`)

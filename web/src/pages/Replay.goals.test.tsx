@@ -130,7 +130,9 @@ describe('Edit and Delete', () => {
     expect(first).toHaveTextContent('Keep the Ball')
     expect(first).toHaveTextContent('Finding odds')
     expect(second).toHaveTextContent('25%')
-    expect(saved().goals.map((g) => [(g.rows[0][0] as { atLeast: number }).atLeast, g.note])).toEqual([
+    expect(
+      saved().goals.map((g) => [(g.rows[0][0] as { atLeast: number }).atLeast, g.note]),
+    ).toEqual([
       [2, 'Keep the Ball'],
       [2, undefined],
     ])
