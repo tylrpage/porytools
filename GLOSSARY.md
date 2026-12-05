@@ -222,10 +222,30 @@ when opened.
 _Avoid_: target, condition, win condition, question (that's the import's)
 
 **Out**:
-A card that, drawn, can get the player to the goal this turn: a card the goal names, or one
-that can bring one (a search, a draw, a card back from the discard pile). Worked out from the
-decklist's card files, never listed by the player; a result shows the goal's outs.
-_Avoid_: key card, answer
+A way to the goal this turn, wherever it is (deck, hand or in play): a card the goal names, a
+card or Ability that can bring a goal card or another out (a search, a draw, a card back from
+the discard pile), or a card that meets an out's unmet requirement (the Basic Fighting Energy
+Lunar Cycle discards). Worked out from the decklist's card files, never listed by the player;
+a result shows the goal's outs.
+_Avoid_: key card, answer, needed card
+
+**Requirement**:
+What must hold before an out can be used: a card of a kind or name in the hand or in play (a
+Basic Fighting Energy to discard, Solrock in play), a count (Ultra Ball's two other cards,
+Bench room), or a limit (once a turn, the turn's Supporter). Only a requirement of a kind or
+name makes cards outs; a count is met by any card.
+_Avoid_: condition (that's the engine's), cost (only part of it), prerequisite
+
+**Spent**:
+Of an out: it can't be used again this turn (its Ability used, the turn's Supporter played,
+no copy left that could still reach play); its requirements stop making outs. Never undone
+later in the turn.
+_Avoid_: used up, exhausted
+
+**Covered**:
+Of a requirement: the hand already holds enough to meet it for every use left this turn.
+Unlike spent, a later shuffle of the hand can undo it.
+_Avoid_: satisfied, met (for every use left)
 
 **Sure out**:
 A drawn card that by itself gets one of the goal's cards into the hand for sure: the goal card

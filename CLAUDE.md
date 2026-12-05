@@ -102,7 +102,8 @@ otherwise on `main` in the main folder. Read-only work never needs one. Worktree
   unknown after a shuffle). **Line rules** propose the lines and **draw groups** value the
   chance steps ([ADR 0004](docs/adr/0004-line-rules-not-exhaustive-search.md)): a line's
   odds are exact and never over-claimed; a line no rule proposes is a **missed line**, fixed
-  by a new rule. The M6 expectimax is only the tests' reference: never run automatically
+  by a new rule. Outs are ways with requirements ([ADR 0005](docs/adr/0005-outs-are-ways-with-requirements.md)):
+  spent outs stop tracking cards, covered requirements change only the lines proposed. The M6 expectimax is only the tests' reference: never run automatically
   when it takes over a minute; a bigger run needs the owner's OK and a time estimate.
 - Turns are one global number internally; the UI always shows the player's own count.
 

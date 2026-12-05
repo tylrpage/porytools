@@ -151,6 +151,46 @@ played). A second copy of an Ability limited by name isn't an out while one in p
 Cycle discards) keep their own identity. Everything else is **harmless** or counted only by
 how many (`inert::harmless_effect`). A **sure out** gets a goal card into the hand by itself.
 
+**Outs are ways with requirements** (owner grill, 2026-12-04, [ADR
+0005](adr/0005-outs-are-ways-with-requirements.md); decided, to build in M6a before the
+review, replacing ticket 13). An out is a way to the goal this turn wherever it is (deck, hand
+or in play): a card the goal names, a card or Ability that can bring a goal card or another
+out, or a card that meets an out's unmet **requirement** of a kind or name (the Energy Lunar
+Cycle discards, Solrock in play for it). "Needed" folds into outs. Requirements by count
+(Ultra Ball's two discards, Bench room) are met by any card and make no card an out; the draw
+groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is still found.
+- **Spent**: the out can't be used again this turn: its Ability used (or its name's), the
+  turn's Supporter played, no copy left in the deck, hand or play where it could still be
+  used, or a count requirement nothing this turn can meet (a Basic to bench with the Bench
+  full). Its requirements stop making outs. Every copy in the deck counts as able to reach
+  play: wherever tracking is read (a draw's groups, the harmless plays before a shuffle) a draw
+  still to come can bring it, so the tighter "only if a draw or search is left" gives the same
+  answer.
+- **Why spent is exact**: each way an out becomes spent is a fact of the turn so far that no
+  later play undoes (an Ability used, a Supporter played, copies only leave the places they
+  could be used from, the Bench only fills); so the outs not spent only shrink as the turn
+  goes on, and a card once harmless stays harmless. The argument of "Why a draw group's value
+  is exact for the line" (a later draw counts the earlier draws' harmless cards all together)
+  holds as before, and `SolveError::NotExact` still checks it at every draw.
+- **Covered**: the hand already meets a requirement for every use left (each unspent
+  Ability that requires it, counted once per name limit). It can be undone by a shuffle of the
+  hand, so it changes only which lines are proposed (rule 5's thin, M6a 12), never what the
+  draw groups keep apart.
+- **The draw groups keep apart** the goal's cards, the outs not spent, and what legality and
+  knowledge read (Bench room, Ultra Ball's room, prints seen going back into the deck). The
+  harmless test and the groups read the outs from the position, not from the decklist: this
+  is ticket 13's rule (a discard filter or an in-play read tracks a card only while its out
+  isn't spent), and its seams are this work's tests.
+- **Rule 2**: a missing goal card first; otherwise each search that finds a different kind of
+  out (a search, a draw Supporter, a card meeting a requirement of an out not spent) is an
+  option, valued. A requirement card for an out that can't be used without it is searched
+  first; for one usable once but not for every use left, the draw first and the search first
+  are both options; for a covered requirement the search is at most a thin. Sure outs are
+  unchanged.
+- **The page's outs list**: cards in the deck and the hand, and Abilities in play not spent
+  ("Lunar Cycle (Lunatone)"); spent outs are left off, covered ones stay; no "for what".
+- In hand goals only for now; other goal kinds add their requirements with their line rules.
+
 A card with a card file whose effect no line rule classifies (a new effect kind, the test
 kit's Unclassified Item) is never played by the solver, and the answer lists it under **Not
 considered**, next to the outs. Unsupported cards are listed as before.
