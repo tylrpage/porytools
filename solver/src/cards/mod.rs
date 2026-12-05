@@ -84,6 +84,7 @@ pub(crate) mod testing;
 mod unsupported;
 
 mod asc;
+mod jtg;
 mod meg;
 mod pfl;
 mod por;
@@ -116,6 +117,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::lillies_determination::def,
     asc::lunatone::def,
     asc::night_stretcher::def,
+    jtg::dunsparce::def,
     meg::abra::def,
     meg::rare_candy::def,
     pfl::gligar::def,
