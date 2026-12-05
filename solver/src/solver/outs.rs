@@ -733,10 +733,20 @@ fn takes_back(effect: &Effect, card: &Card) -> bool {
             from: Zone::Discard,
             filter,
             ..
+        }
+        | Effect::Attach {
+            from: Zone::Discard,
+            filter,
+            ..
         } => filter.passes(card),
         Effect::When { then, .. } => takes_back(then, card),
         Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| takes_back(e, card)),
-        Effect::Search { .. }
+        Effect::Attach { .. }
+        | Effect::DrawFor { .. }
+        | Effect::Devolve { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
+        | Effect::Search { .. }
         | Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
@@ -916,7 +926,12 @@ impl Finds<'_> {
     fn effect(&self, effect: &Effect) -> Option<OutKind> {
         match effect {
             Effect::Search { from, filter, to, .. } => {
-                let into = *to == Zone::Hand || self.to_play;
+                let into = match to {
+                    Zone::Hand => true,
+                    // Back into the deck (Sacred Ash) finds nothing for the turn.
+                    Zone::Deck => false,
+                    _ => self.to_play,
+                };
                 let pool = match from {
                     Zone::Deck => (self.in_deck, OutKind::Search),
                     Zone::Discard => (self.in_discard, OutKind::Recovery),
@@ -928,7 +943,13 @@ impl Finds<'_> {
             Effect::When { then, .. } => self.effect(then),
             Effect::FlipCoin { heads } => heads.as_deref().and_then(|e| self.effect(e)),
             Effect::DrawUntil { .. } => Some(OutKind::Draw),
-            Effect::Discard { .. }
+            // Not classified (`rules::classified`): never played by the rules yet.
+            Effect::DrawFor { .. }
+            | Effect::Attach { .. }
+            | Effect::Devolve { .. }
+            | Effect::HandToDeckBottom { .. }
+            | Effect::OpponentDraws { .. }
+            | Effect::Discard { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
             | Effect::ShuffleHandIntoDeck { .. }
@@ -948,7 +969,10 @@ impl Finds<'_> {
 fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
     let condition = |c: &Condition| match c {
         Condition::InPlayNamed(name) => card.name == *name && !in_play.contains(name),
-        Condition::PrizesRemaining(_) | Condition::DrewCards => false,
+        Condition::PrizesRemaining(_)
+        | Condition::PrizesAtMost { .. }
+        | Condition::DrewCards
+        | Condition::PutAnyInDeck => false,
     };
     fn effect(e: &Effect, card: &Card, condition: &dyn Fn(&Condition) -> bool) -> bool {
         match e {
@@ -959,7 +983,12 @@ fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
                 instead: Some((c, _)),
                 ..
             } => condition(c),
-            Effect::Search { .. }
+            Effect::DrawFor { .. }
+            | Effect::Attach { .. }
+            | Effect::Devolve { .. }
+            | Effect::HandToDeckBottom { .. }
+            | Effect::OpponentDraws { .. }
+            | Effect::Search { .. }
             | Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
             | Effect::ShuffleHandIntoDeck { .. }

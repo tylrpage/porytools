@@ -5,10 +5,12 @@
 //! a condition of playing it ("You can use this card only if you discard 2 other cards"):
 //! when it can't be paid, the card can't be played (`ConditionNotMet`).
 
+pub use crate::engine::Stage::{Stage1, Stage2};
 pub use crate::engine::Type::{
     Colorless, Darkness, Dragon, Fighting, Fire, Grass, Lightning, Metal, Psychic, Water,
 };
-pub use crate::engine::{Condition, Count, Effect, Filter, Property, Trigger, Type, Whose};
+pub use crate::engine::Whose::{Opponents, Yours};
+pub use crate::engine::{Condition, Count, Each, Effect, Filter, Property, Stage, Trigger, Type, Whose};
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
 
@@ -56,6 +58,14 @@ impl Ability {
     /// of this Pokémon, never when an effect puts it onto the Bench or in the setup.
     pub fn when_played_from_hand_to_bench(mut self) -> Ability {
         self.trigger = Some(Trigger::PlayedFromHandToBench);
+        self
+    }
+
+    /// "When you play this Pokémon from your hand to evolve 1 of your Pokémon": it fires on an
+    /// `evolve` of this Pokémon, or when a card effect puts it from the hand onto a Pokémon
+    /// (Rare Candy).
+    pub fn when_played_from_hand_to_evolve(mut self) -> Ability {
+        self.trigger = Some(Trigger::PlayedFromHandToEvolve);
         self
     }
 
@@ -161,12 +171,19 @@ pub fn in_play_named(name: &'static str) -> Condition {
 }
 
 /// Discard `count` cards of the player's choice from `from` (the played card is already
-/// pending, so these are "other" cards).
-pub fn discard(from: Zone, count: u32) -> Effect {
+/// pending, so these are "other" cards): a number for exactly that many, `up_to(n)` for "up
+/// to n".
+pub fn discard(from: Zone, count: impl Into<Count>) -> Effect {
     Effect::Discard {
         from,
-        count,
+        count: count.into(),
         filter: Filter::any(),
+    }
+}
+
+impl From<u32> for Count {
+    fn from(n: u32) -> Count {
+        exactly(n)
     }
 }
 
@@ -228,6 +245,77 @@ pub fn draw(n: u32) -> Effect {
         instead: None,
         each_player: false,
     }
+}
+
+impl Effect {
+    /// "draw `n` cards for each …", after `draw(n)`: `opponents_benched_pokemon()`,
+    /// `card_discarded()`.
+    pub fn for_each(self, each: Each) -> Effect {
+        match self {
+            Effect::Draw {
+                count,
+                instead: None,
+                each_player: false,
+            } => Effect::DrawFor { count, each },
+            step => panic!("only a plain draw is for each of something, not {step:?}"),
+        }
+    }
+}
+
+/// "for each of your opponent's Benched Pokémon", counted as the draw happens.
+pub fn opponents_benched_pokemon() -> Each {
+    Each::Benched(Whose::Opponents)
+}
+
+/// "for each card you discarded in this way": the cards this card's earlier steps discarded.
+pub fn card_discarded() -> Each {
+    Each::Discarded
+}
+
+/// "Your opponent draws `n` cards" (as many as their deck has, if fewer).
+pub fn opponent_draws(n: u32) -> Effect {
+    Effect::OpponentDraws { count: n }
+}
+
+/// "Your opponent shuffles their hand and puts it on the bottom of their deck" (`Opponents`),
+/// or your own hand (`Yours`).
+pub fn hand_to_bottom_of_deck(whose: Whose) -> Effect {
+    Effect::HandToDeckBottom { whose }
+}
+
+/// "If they put any cards on the bottom of their deck in this way": an earlier step of this
+/// effect put a card into a deck.
+pub fn put_any_in_deck() -> Condition {
+    Condition::PutAnyInDeck
+}
+
+/// "If your opponent has `n` or fewer Prize cards remaining".
+pub fn opponent_has_prizes_at_most(n: u32) -> Condition {
+    Condition::PrizesAtMost {
+        whose: Whose::Opponents,
+        n,
+    }
+}
+
+/// "Attach a Basic Psychic Energy card from your discard pile to 1 of your Benched Psychic
+/// Pokémon": `attach(Discard, basic_energy().of_type(Psychic), Bench, pokemon().of_type(Psychic))`.
+/// A choice of the card (by card, in pile order), then of the Pokémon (by bottom card); none
+/// with one option. `to` is `Bench` ("Benched") or `Active`.
+pub fn attach(from: Zone, filter: Filter, to: Zone, onto: Filter) -> Effect {
+    Effect::Attach {
+        from,
+        filter,
+        to,
+        onto,
+    }
+}
+
+/// "Devolve 1 of your evolved Psychic Pokémon by putting any number of Evolution cards on it
+/// into your hand. (That Pokémon can't evolve this turn.)": `devolve(pokemon().of_type(Psychic))`.
+/// A choice of the Pokémon, then of the card of its stack left on top (at least 1 Evolution
+/// card goes).
+pub fn devolve(filter: Filter) -> Effect {
+    Effect::Devolve { filter }
 }
 
 /// "Draw cards until you have `n` cards in your hand."
@@ -362,7 +450,15 @@ pub fn supporter() -> Filter {
 
 pub fn basic_pokemon() -> Filter {
     Filter {
-        all: vec![Property::Pokemon, Property::Basic],
+        all: vec![Property::Pokemon, Property::Stage(Stage::Basic)],
+        or: None,
+    }
+}
+
+/// "an Evolution Pokémon": Stage 1 or Stage 2.
+pub fn evolution_pokemon() -> Filter {
+    Filter {
+        all: vec![Property::Pokemon, Property::Evolution],
         or: None,
     }
 }
@@ -371,6 +467,14 @@ pub fn basic_pokemon() -> Filter {
 pub fn basic_energy() -> Filter {
     Filter {
         all: vec![Property::BasicEnergy],
+        or: None,
+    }
+}
+
+/// "an Energy card", Basic or Special.
+pub fn energy() -> Filter {
+    Filter {
+        all: vec![Property::Energy],
         or: None,
     }
 }
@@ -395,6 +499,13 @@ impl Filter {
     pub fn of_type(mut self, t: Type) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::OfType(t));
+        self
+    }
+
+    /// "a Stage 1 Pokémon": `pokemon().of_stage(Stage1)` (or `Stage2`).
+    pub fn of_stage(mut self, stage: Stage) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Stage(stage));
         self
     }
 

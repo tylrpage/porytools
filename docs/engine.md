@@ -317,7 +317,7 @@ names its boundary. Live distinguishes 9 such end points.
 A Pokémon in play has one identity that survives evolving and devolving. Its Energy, Tools,
 damage and effects stay with it. Each lasting effect on a Pokémon names what ends it (it
 leaves play; it evolves; it moves to the Bench). Rules that end things:
-- Evolving or moving to the Bench removes all Special Conditions (a card effect can say
+- Evolving, devolving (owner, 2026-12-04) or moving to the Bench removes all Special Conditions (a card effect can say
   otherwise).
 - Leaving play ends every effect on that Pokémon.
 - Moving within play ends only effects whose text says so ("as long as this Pokémon is
@@ -489,6 +489,34 @@ engine's step data (`engine::Effect`), so a half-run effect stays cloneable:
   eligible, takes it with no choice when there's only one, can't be played without a
   Pokémon or Basic Energy in the pile, and any Pokémon counts, Pokémon ex included (owner,
   2026-11-29; the card file stays a draft until reviewed on the test board).
+- **Words from `card-gaps.md`** (2026-12-04), each tested with a test-only card
+  (`cards/test_only/`, TEST-12 to TEST-19) and kept out of the line rules until a rule reads
+  it (`rules::classified`: the card is "not considered"):
+  - Filters `pokemon().of_stage(Stage1)` (or `Stage2`; `basic_pokemon()` is the Basic stage),
+    `evolution_pokemon()` (Stage 1 or Stage 2), `energy()` (Basic or Special).
+  - `discard(Hand, up_to(n))`: a `Discard` choice of 0 to n (a number still means exactly n).
+    It would do nothing with no card in hand that passes its filter.
+  - `draw(n).for_each(opponents_benched_pokemon())` (Morty's Conviction, counted as it draws;
+    nothing to do with an empty Bench there) and `draw(n).for_each(card_discarded())` (Gwynn:
+    the cards this action's earlier steps moved to the discard pile; nothing to do when no
+    earlier discard can take a card).
+  - `search(Discard, filter, up_to(n), Deck)` (Sacred Ash): a `toDeck` into the pool, then
+    `shuffle_deck()`; "up to" may take none.
+  - `attach(Discard, filter, Bench, onto)` (Wondrous Patch): a `Search` choice of the card,
+    then a `Benched` choice of a Pokémon whose top card passes `onto` (none with one option);
+    one `move` onto it. Not the turn's Energy attachment.
+  - `devolve(filter)` (Strange Timepiece): an `InPlay` choice of an evolved Pokémon whose top
+    card passes, then a `Devolve` choice of the card left on top; one `move` of the cards above
+    it into the hand. The fold clears its Special Conditions (devolving, owner 2026-12-04), and
+    it can't evolve again this turn (`DevolvedThisTurn`, the `devolved_this_turn` query).
+  - `provided(opponent_has_prizes_at_most(3))`, `hand_to_bottom_of_deck(Opponents)` (a `toDeck`
+    to the bottom, listed in hand order: shuffled, so no one knows it), `when(put_any_in_deck(),
+    opponent_draws(3))` (Special Red Card).
+  - `.when_played_from_hand_to_evolve()` (Kadabra's Psychic Draw): fires on an `evolve`, or on
+    a card effect putting the card from the hand onto a Pokémon (Rare Candy, owner 2026-12-04).
+  - Dawn and Hilda need no word: one `search(Deck, …, up_to(1), Hand).reveal()` per kind.
+  The solver counts the Pokémon an `attach` or `devolve` filter reads in play as read in play
+  (`names_read_in_play`), so dominance pruning never skips benching one.
 - A search onto the Bench takes at most the free Bench spaces (`bench_limit`): Buddy-Buddy
   Poffin with 4 Benched Pokémon offers 1.
 - A search writes `lookAtDeck` (the player sees their deck) and asks a `Search` choice

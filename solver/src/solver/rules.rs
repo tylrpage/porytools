@@ -1374,7 +1374,7 @@ impl Rules<'_, '_> {
                     from: Zone::Hand,
                     count,
                     filter,
-                } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
+                } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= count.min,
                 _ => false,
             });
             if paid && legal.contains(&command) && !found.iter().any(|(_, p)| *p == print) {
@@ -1442,7 +1442,7 @@ impl Rules<'_, '_> {
                         from: Zone::Hand,
                         count,
                         filter,
-                    } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
+                    } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= count.min,
                     _ => false,
                 })
             })
@@ -1784,7 +1784,7 @@ impl Rules<'_, '_> {
                 from: Zone::Hand,
                 count,
                 filter,
-            } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
+            } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= count.min,
             _ => false,
         })
     }
@@ -2184,6 +2184,13 @@ fn classified(effect: &Effect) -> bool {
         Effect::Unclassified => false,
         Effect::When { then, .. } => classified(then),
         Effect::FlipCoin { heads } => heads.as_deref().is_none_or(classified),
+        // Back into the deck (Sacred Ash), and the kinds no rule reads yet.
+        Effect::Search { to: Zone::Deck, .. }
+        | Effect::DrawFor { .. }
+        | Effect::Attach { .. }
+        | Effect::Devolve { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. } => false,
         Effect::Discard { .. }
         | Effect::Search { .. }
         | Effect::ShuffleDeck

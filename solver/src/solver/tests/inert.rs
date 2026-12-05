@@ -275,3 +275,16 @@ fn an_energy_a_discard_cost_can_tell_apart_is_never_in_one_class_with_other_ener
     let (between, _, _) = same_odds(s.record(), &[in_hand(RIOLU, 1)]);
     assert_eq!(between, 1);
 }
+
+#[test]
+fn a_pokemon_an_attach_or_devolve_reads_in_play_is_read_in_play() {
+    // Energy Attach Item reads Benched Fighting Pokémon, Devolve Item evolved Fighting ones:
+    // putting one into play can let them be used, so it's never a play that only moves a card
+    // out of the hand. Abra (Psychic) isn't read.
+    const ABRA: &str = "MEG-54";
+    for item in [testing::ENERGY_ATTACH_ITEM, testing::DEVOLVE_ITEM] {
+        let list = contents(&[(ABRA, 4), (MAKUHITA, 4), (item, 4), (FIGHTING, 48)]);
+        let names = crate::solver::reach::names_read_in_play(cards(), &list);
+        assert_eq!(names, vec!["Makuhita".to_string()], "{item}");
+    }
+}

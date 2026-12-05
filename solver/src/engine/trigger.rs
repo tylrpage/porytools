@@ -20,6 +20,10 @@ use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Session, Step};
 pub enum Trigger {
     /// "When you play this Pokémon from your hand onto your Bench": a `playBasic` of it.
     PlayedFromHandToBench,
+    /// "When you play this Pokémon from your hand to evolve 1 of your Pokémon": an `evolve`
+    /// of it, or a card effect putting it from the hand onto a Pokémon (Rare Candy, owner
+    /// 2026-12-04).
+    PlayedFromHandToEvolve,
 }
 
 /// A trigger waiting to resolve: its controller, the Pokémon (by bottom card), and the node
@@ -79,20 +83,31 @@ fn pending(s: &Session) -> Vec<Pending> {
 
 /// The triggers an action fired: each Pokémon in play whose Ability's trigger matches.
 fn fired(s: &Session, step: &HistoryStep) -> Vec<Pending> {
-    let ActionKind::PlayBasic { player, .. } = step.action.kind else {
-        return Vec::new();
+    // The cards played from the hand by the action, with the trigger each one fires.
+    let (player, trigger) = match step.action.kind {
+        ActionKind::PlayBasic { player, .. } => (player, Trigger::PlayedFromHandToBench),
+        // Cards put onto a stack come from the hand: an evolve, or Rare Candy in a `playCard`.
+        ActionKind::Evolve { player, .. } | ActionKind::PlayCard { player, .. } => {
+            (player, Trigger::PlayedFromHandToEvolve)
+        }
+        _ => return Vec::new(),
     };
     step.action
         .changes
         .iter()
-        .filter_map(|c| match &c.kind {
-            ChangeKind::Move { cards, to } if to.zone == Zone::Bench => Some(cards),
+        .filter_map(|c| match (&c.kind, trigger) {
+            (ChangeKind::Move { cards, to }, Trigger::PlayedFromHandToBench) if to.zone == Zone::Bench => {
+                Some(cards)
+            }
+            (ChangeKind::Move { cards, to }, Trigger::PlayedFromHandToEvolve)
+                if matches!(to.zone, Zone::Stack { .. }) =>
+            {
+                Some(cards)
+            }
             _ => None,
         })
         .flatten()
-        .filter(|&&pokemon| {
-            ability(s, player, pokemon).is_ok_and(|a| a.trigger == Some(Trigger::PlayedFromHandToBench))
-        })
+        .filter(|&&pokemon| ability(s, player, pokemon).is_ok_and(|a| a.trigger == Some(trigger)))
         .map(|&pokemon| Pending {
             player,
             pokemon: super::turn::bottom(s, player, pokemon),

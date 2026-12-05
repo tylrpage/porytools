@@ -233,7 +233,14 @@ fn take(state: &mut State, id: Id) -> Result<Place, String> {
         Place::InPlay(p, slot, part) => {
             let pokemon = pokemon_mut(state, p, slot);
             match part {
-                Part::Stack => remove(&mut pokemon.stack),
+                Part::Stack => {
+                    remove(&mut pokemon.stack);
+                    // Devolving (a card of the stack leaves, the Pokémon stays) removes its
+                    // Special Conditions, as evolving does (owner, 2026-12-04).
+                    if !pokemon.stack.is_empty() {
+                        pokemon.conditions = Conditions::default();
+                    }
+                }
                 Part::Attached => remove(&mut pokemon.attached),
             }
             if pokemon.stack.is_empty() && pokemon.attached.is_empty() {

@@ -14,8 +14,8 @@ use std::borrow::Cow;
 use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
 use crate::game::queries::{
-    bench_limit, energy_attached_this_turn, entered_play_turn, last_evolved_turn, paralysis_ends,
-    retreated_this_turn,
+    bench_limit, devolved_this_turn, energy_attached_this_turn, entered_play_turn, last_evolved_turn,
+    paralysis_ends, retreated_this_turn,
 };
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
@@ -597,6 +597,9 @@ pub(super) fn can_evolve_now(s: &Session, onto: Id) -> Result<(), Reason> {
     }
     if last_evolved_turn(&s.state, onto) == Some(s.state.turn) {
         return Err(Reason::EvolvedThisTurn);
+    }
+    if devolved_this_turn(&s.state, onto) {
+        return Err(Reason::DevolvedThisTurn);
     }
     Ok(())
 }

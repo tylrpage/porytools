@@ -1,13 +1,21 @@
-//! Card files of the test-only cards (set `TEST-`, `testing::TEST_ONLY_CARDS`), a kit made once
-//! for the speed-up rules' "looks safe but isn't" tests (ticket M6 35). Only the crate's own
-//! tests see them: `cards::of` adds them under `cfg(test)`.
+//! Card files of the test-only cards (set `TEST-`, `testing::TEST_ONLY_CARDS`), a kit made
+//! for the speed-up rules' "looks safe but isn't" tests (ticket M6 35), and cards that test
+//! DSL words on their own (`card-gaps.md`, 2026-12-04). Only the crate's own tests see them: `cards::of` adds them under `cfg(test)`.
 
+pub mod bench_draw_supporter;
 pub mod damage_item;
+pub mod devolve_item;
+pub mod discard_draw_supporter;
 pub mod draw_2_pokemon;
 pub mod draw_4_supporter;
+pub mod energy_attach_item;
 pub mod energy_draw_2_pokemon;
 pub mod energy_draw_3_supporter;
+pub mod evolve_draw_pokemon;
+pub mod evolve_draw_stage_2;
+pub mod hand_bottom_item;
 pub mod hand_size_supporter;
+pub mod recycle_item;
 pub mod search_2_item;
 pub mod unclassified_item;
 
@@ -15,12 +23,20 @@ use super::CardDef;
 
 /// Every test-only card file.
 pub const ALL: &[fn() -> CardDef] = &[
+    bench_draw_supporter::def,
     damage_item::def,
+    devolve_item::def,
+    discard_draw_supporter::def,
     draw_2_pokemon::def,
     draw_4_supporter::def,
     energy_draw_2_pokemon::def,
+    energy_attach_item::def,
     energy_draw_3_supporter::def,
+    evolve_draw_pokemon::def,
+    evolve_draw_stage_2::def,
+    hand_bottom_item::def,
     hand_size_supporter::def,
+    recycle_item::def,
     search_2_item::def,
     unclassified_item::def,
 ];

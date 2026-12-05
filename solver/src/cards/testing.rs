@@ -43,6 +43,33 @@ pub const ENERGY_DRAW_2_POKEMON: &str = "TEST-10";
 /// a discard filter.
 pub const ENERGY_DRAW_3_SUPPORTER: &str = "TEST-11";
 
+// Test-only cards for DSL words whose real cards are written separately (owner, 2026-12-04):
+// each says its word's text with nothing else.
+
+/// A Stage 1 Fighting Pokémon (from Makuhita) whose Ability draws 2 when it's played from the
+/// hand to evolve.
+pub const EVOLVE_DRAW_POKEMON: &str = "TEST-12";
+/// A Stage 2 Fighting Pokémon (from Evolve Draw Pokémon) whose Ability draws 3 when it's played
+/// from the hand to evolve, Rare Candy included.
+pub const EVOLVE_DRAW_STAGE_2: &str = "TEST-13";
+/// An Item: "Shuffle up to 2 Pokémon from your discard pile into your deck."
+pub const RECYCLE_ITEM: &str = "TEST-14";
+/// A Supporter: "Draw a card for each of your opponent's Benched Pokémon."
+pub const BENCH_DRAW_SUPPORTER: &str = "TEST-15";
+/// A Supporter: "Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you
+/// discarded in this way."
+pub const DISCARD_DRAW_SUPPORTER: &str = "TEST-16";
+/// An Item: "Attach a Basic Fighting Energy card from your discard pile to 1 of your Benched
+/// Fighting Pokémon."
+pub const ENERGY_ATTACH_ITEM: &str = "TEST-17";
+/// An Item: "Devolve 1 of your evolved Fighting Pokémon by putting any number of Evolution
+/// cards on it into your hand. (That Pokémon can't evolve this turn.)"
+pub const DEVOLVE_ITEM: &str = "TEST-18";
+/// An Item: "You can use this card only if your opponent has 3 or fewer Prize cards remaining.
+/// Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any
+/// cards on the bottom of their deck in this way, they draw 3 cards."
+pub const HAND_BOTTOM_ITEM: &str = "TEST-19";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -80,7 +107,27 @@ const TEST_ONLY_CARDS: &str = r#"[
      "abilities": [{"name": "Energy Draw 2", "text": "Once during your turn, you may discard a Basic Fighting Energy card from your hand in order to use this Ability. Draw 2 cards."}],
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-10"},
     {"kind": "trainer", "name": "Energy Draw 3 Supporter", "trainer": "Supporter", "id": "TEST-11",
-     "rules": ["You can use this card only if you discard a Basic Fighting Energy card from your hand. Draw 3 cards."]}
+     "rules": ["You can use this card only if you discard a Basic Fighting Energy card from your hand. Draw 3 cards."]},
+    {"kind": "pokemon", "name": "Evolve Draw Pokémon", "stage": "Stage 1", "evolvesFrom": "Makuhita", "hp": 100,
+     "types": ["Fighting"], "tags": [],
+     "abilities": [{"name": "Evolve Draw", "text": "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 2 cards."}],
+     "attacks": [], "retreat": 2, "rules": [], "id": "TEST-12"},
+    {"kind": "pokemon", "name": "Evolve Draw Stage 2", "stage": "Stage 2", "evolvesFrom": "Evolve Draw Pokémon", "hp": 160,
+     "types": ["Fighting"], "tags": [],
+     "abilities": [{"name": "Evolve Draw 3", "text": "Once during your turn, when you play this Pokémon from your hand to evolve 1 of your Pokémon, you may use this Ability. Draw 3 cards."}],
+     "attacks": [], "retreat": 2, "rules": [], "id": "TEST-13"},
+    {"kind": "trainer", "name": "Recycle Item", "trainer": "Item", "id": "TEST-14",
+     "rules": ["Shuffle up to 2 Pokémon from your discard pile into your deck."]},
+    {"kind": "trainer", "name": "Bench Draw Supporter", "trainer": "Supporter", "id": "TEST-15",
+     "rules": ["Draw a card for each of your opponent's Benched Pokémon."]},
+    {"kind": "trainer", "name": "Discard Draw Supporter", "trainer": "Supporter", "id": "TEST-16",
+     "rules": ["Discard up to 2 Pokémon from your hand, and draw 2 cards for each card you discarded in this way."]},
+    {"kind": "trainer", "name": "Energy Attach Item", "trainer": "Item", "id": "TEST-17",
+     "rules": ["Attach a Basic Fighting Energy card from your discard pile to 1 of your Benched Fighting Pokémon."]},
+    {"kind": "trainer", "name": "Devolve Item", "trainer": "Item", "id": "TEST-18",
+     "rules": ["Devolve 1 of your evolved Fighting Pokémon by putting any number of Evolution cards on it into your hand. (That Pokémon can't evolve this turn.)"]},
+    {"kind": "trainer", "name": "Hand Bottom Item", "trainer": "Item", "id": "TEST-19",
+     "rules": ["You can use this card only if your opponent has 3 or fewer Prize cards remaining.", "Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any cards on the bottom of their deck in this way, they draw 3 cards."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

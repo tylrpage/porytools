@@ -292,7 +292,13 @@ pub(super) fn draw_range(cards: &Cards, state: &State, player: Player, print: &s
             };
             (n, n)
         }
-        Some((Condition::DrewCards | Condition::InPlayNamed(_), n)) => (count.min(n), count.max(n)),
+        Some((
+            Condition::DrewCards
+            | Condition::InPlayNamed(_)
+            | Condition::PrizesAtMost { .. }
+            | Condition::PutAnyInDeck,
+            n,
+        )) => (count.min(n), count.max(n)),
     })
 }
 
@@ -317,7 +323,12 @@ fn reads_sizes(effect: &Effect) -> bool {
         Effect::DrawUntil { .. } => true,
         Effect::When { then, .. } => reads_sizes(then),
         Effect::FlipCoin { heads } => heads.as_deref().is_some_and(reads_sizes),
-        Effect::Search { .. }
+        Effect::DrawFor { .. }
+        | Effect::Attach { .. }
+        | Effect::Devolve { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
+        | Effect::Search { .. }
         | Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }

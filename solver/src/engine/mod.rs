@@ -40,7 +40,7 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
-pub use effect::{Condition, Count, Effect, Filter, Property, Type, Whose};
+pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose};
 pub use rng::Rng;
 pub use trigger::Trigger;
 
@@ -230,6 +230,18 @@ enum Step {
         player: Player,
         onto: Id,
     },
+    /// An `Attach`, once its card is chosen: which Pokémon it goes onto (`effect` is the
+    /// `Attach`).
+    AttachOnto {
+        player: Player,
+        card: Id,
+        effect: Effect,
+    },
+    /// A `Devolve`, once its Pokémon (by bottom card) is chosen: how far it devolves.
+    DevolveTo {
+        player: Player,
+        pokemon: Id,
+    },
     /// The played card to the discard pile, ending the action.
     TrainerDone {
         player: Player,
@@ -303,6 +315,9 @@ pub enum ChoiceKind {
     /// Which of the player's triggered Abilities that fired at once resolves first (by the
     /// Pokémon's bottom card).
     TriggerOrder,
+    /// How far a Pokémon devolves: the card of its stack left on top (the Evolution cards
+    /// above it go to the hand).
+    Devolve,
 }
 
 /// One pick of a choice's answer. Crosses to the web in a line tree (as `ChoicePick`: the
@@ -818,6 +833,8 @@ pub enum Reason {
     PutIntoPlayThisTurn,
     /// A Pokémon can't evolve again the turn it evolved.
     EvolvedThisTurn,
+    /// A Pokémon devolved this turn can't evolve this turn (Strange Timepiece).
+    DevolvedThisTurn,
     /// The Active Pokémon is Asleep: it can't attack or retreat.
     Asleep,
     /// The Active Pokémon is Paralyzed: it can't attack or retreat.
@@ -1223,6 +1240,8 @@ impl<'c> Session<'c> {
             Step::Effect { .. }
             | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }
+            | Step::AttachOnto { .. }
+            | Step::DevolveTo { .. }
             | Step::PlayTool { .. } => effect::resume(self, step, input),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
@@ -1260,6 +1279,8 @@ impl<'c> Session<'c> {
             | Step::Effect { .. }
             | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }
+            | Step::AttachOnto { .. }
+            | Step::DevolveTo { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::exec(self, step),
             step => setup::exec(self, step),

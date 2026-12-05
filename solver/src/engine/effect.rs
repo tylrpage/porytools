@@ -31,11 +31,12 @@ pub enum Effect {
     /// (only the hand so far).
     Discard {
         from: Zone,
-        count: u32,
+        count: Count,
         filter: Filter,
     },
-    /// The player looks through `from` (only the deck so far) for cards that pass `filter`
-    /// and puts the ones they choose into `to` (the hand, or the Bench up to its limit).
+    /// The player looks through `from` (the deck, or the discard pile) for cards that pass
+    /// `filter` and puts the ones they choose into `to` (from the deck: the hand, or the Bench
+    /// up to its limit; from the discard pile: the hand, or the deck's pool).
     Search {
         from: Zone,
         filter: Filter,
@@ -95,9 +96,47 @@ pub enum Effect {
     MoreDamageThisTurn {
         amount: u32,
     },
+    /// The player draws `count` cards for each of `each` (as many as the deck has, if fewer).
+    DrawFor {
+        count: u32,
+        each: Each,
+    },
+    /// The player attaches a card that passes `filter` from `from` (only the discard pile so
+    /// far) to 1 of their Pokémon in `to` (the Bench) whose top card passes `onto`: a choice of
+    /// the card, then of the Pokémon.
+    Attach {
+        from: Zone,
+        filter: Filter,
+        to: Zone,
+        onto: Filter,
+    },
+    /// The player devolves 1 of their evolved Pokémon whose top card passes `filter`, putting
+    /// the Evolution cards they choose from the top of it into their hand. It can't evolve
+    /// again this turn (`devolved_this_turn`).
+    Devolve {
+        filter: Filter,
+    },
+    /// The hand of `whose` side goes on the bottom of that player's deck, shuffled first.
+    HandToDeckBottom {
+        whose: Whose,
+    },
+    /// The player's opponent draws `count` cards (as many as their deck has, if fewer).
+    OpponentDraws {
+        count: u32,
+    },
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
+}
+
+/// What a `DrawFor` counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Each {
+    /// "for each of your opponent's Benched Pokémon": that side's Benched Pokémon as it draws.
+    Benched(Whose),
+    /// "for each card you discarded in this way": the cards the player's earlier steps of this
+    /// action discarded.
+    Discarded,
 }
 
 /// Whose Pokémon a step acts on, from the side of the player whose card it is.
@@ -125,16 +164,29 @@ pub enum Condition {
     DrewCards,
     /// The player has a Pokémon with this name in play ("if you have Solrock in play").
     InPlayNamed(&'static str),
+    /// `whose` side has `n` or fewer Prize cards remaining ("if your opponent has 3 or fewer
+    /// Prize cards remaining").
+    PrizesAtMost { whose: Whose, n: u32 },
+    /// An earlier step of this effect put a card into a deck ("If they put any cards on the
+    /// bottom of their deck in this way").
+    PutAnyInDeck,
 }
 
 impl Condition {
     fn holds(self, s: &Session, player: Player) -> bool {
         match self {
             Condition::PrizesRemaining(n) => prizes_remaining(&s.state, player) == n,
+            Condition::PrizesAtMost { whose, n } => prizes_remaining(&s.state, whose.of(player)) <= n,
             Condition::DrewCards => s.building.as_ref().is_some_and(|b| {
                 b.action.changes.iter().any(
                     |c| matches!(&c.kind, ChangeKind::Draw { player: p, cards } if *p == player && !cards.is_empty()),
                 )
+            }),
+            Condition::PutAnyInDeck => s.building.as_ref().is_some_and(|b| {
+                b.action
+                    .changes
+                    .iter()
+                    .any(|c| matches!(&c.kind, ChangeKind::ToDeck { cards, .. } if !cards.is_empty()))
             }),
             Condition::InPlayNamed(name) => {
                 let me = &s.state.players[player as usize];
@@ -149,10 +201,10 @@ impl Condition {
     /// Whether what both players can see shows the condition can't hold when its step runs.
     fn cannot_hold(self, s: &Session, player: Player) -> bool {
         match self {
-            Condition::PrizesRemaining(_) => false,
+            Condition::PrizesRemaining(_) | Condition::PrizesAtMost { .. } => false,
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
-            Condition::InPlayNamed(_) => false,
+            Condition::InPlayNamed(_) | Condition::PutAnyInDeck => false,
         }
     }
 }
@@ -168,8 +220,12 @@ pub struct Filter {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Property {
     Pokemon,
-    /// A Basic card's stage (with `Pokemon`: a Basic Pokémon).
-    Basic,
+    /// A Pokémon card's stage (with `Pokemon`: a Basic Pokémon, a Stage 1 Pokémon, …).
+    Stage(Stage),
+    /// An Evolution Pokémon card: Stage 1 or Stage 2.
+    Evolution,
+    /// An Energy card, Basic or Special.
+    Energy,
     /// Printed HP at most this.
     HpAtMost(u32),
     /// No Rule Box (Pokémon ex, Mega Evolution Pokémon ex).
@@ -181,6 +237,25 @@ pub enum Property {
     /// Of this type: a Pokémon of it, or an Energy that provides it ("Basic Fighting
     /// Energy", "Basic Fighting Pokémon").
     OfType(Type),
+}
+
+/// A Pokémon card's stage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Basic,
+    Stage1,
+    Stage2,
+}
+
+impl Stage {
+    /// As `cards.json` names it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Stage::Basic => "Basic",
+            Stage::Stage1 => "Stage 1",
+            Stage::Stage2 => "Stage 2",
+        }
+    }
 }
 
 /// A Pokémon or Energy type.
@@ -239,7 +314,11 @@ impl Filter {
     pub fn passes(&self, card: &Card) -> bool {
         self.all.iter().all(|p| match p {
             Property::Pokemon => card.kind == Kind::Pokemon,
-            Property::Basic => card.stage.as_deref() == Some("Basic"),
+            Property::Stage(stage) => card.stage.as_deref() == Some(stage.name()),
+            Property::Evolution => {
+                matches!(card.stage.as_deref(), Some(s) if s == Stage::Stage1.name() || s == Stage::Stage2.name())
+            }
+            Property::Energy => card.kind == Kind::Energy,
             Property::HpAtMost(hp) => card.hp.is_some_and(|h| h <= *hp),
             Property::NoRuleBox => card.rule_box().is_none(),
             Property::Supporter => card.is_supporter(),
@@ -411,7 +490,8 @@ fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Res
     if !script.steps.iter().all(|e| condition_met(s, player, e)) {
         return Err(Reason::ConditionNotMet);
     }
-    if !script.steps.is_empty() && script.steps.iter().all(|e| does_nothing(s, player, source, e)) {
+    let nothing = |(i, e): (usize, &Effect)| does_nothing(s, player, source, &script.steps[..i], e);
+    if !script.steps.is_empty() && script.steps.iter().enumerate().all(nothing) {
         return Err(Reason::WouldHaveNoEffect);
     }
     Ok(())
@@ -466,10 +546,15 @@ fn skips_stage_1(cards: &Cards, card: &Card, basic: &str) -> bool {
 /// Whether what both players can see shows the step would do nothing (owner ruling,
 /// `docs/engine.md`, "Playing a card whose effect would do nothing"). Never reads the deck's
 /// contents or the prizes: a search of a deck that still has cards might find something.
-fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool {
+/// `before` are the script's steps ahead of this one.
+fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect: &Effect) -> bool {
     let me = &s.state.players[player as usize];
+    let opponent = &s.state.players[Whose::Opponents.of(player) as usize];
     match effect {
-        Effect::Discard { .. } => !can_pay(s, player, card, effect),
+        Effect::Discard { count, filter, .. } => {
+            let passing = discardable(s, player, card, filter);
+            passing == 0 || passing < count.min
+        }
         Effect::Search {
             from: Zone::Discard,
             filter,
@@ -499,7 +584,13 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
         // Its condition already asks for a Basic to evolve and a Stage 2 to do it with.
         Effect::EvolveSkippingStage1 => false,
         Effect::When { condition, then } => {
-            condition.cannot_hold(s, player) || does_nothing(s, player, card, then)
+            // "If they put any cards … in this way": not when every earlier step does nothing.
+            let none_put = *condition == Condition::PutAnyInDeck
+                && before
+                    .iter()
+                    .enumerate()
+                    .all(|(i, e)| does_nothing(s, player, card, &before[..i], e));
+            condition.cannot_hold(s, player) || none_put || does_nothing(s, player, card, before, then)
         }
         Effect::ShuffleThisPokemonIntoDeck => false,
         Effect::SpecialCondition { whose, .. } => s.state.players[whose.of(player) as usize].active.is_none(),
@@ -508,8 +599,39 @@ fn does_nothing(s: &Session, player: Player, card: Id, effect: &Effect) -> bool 
             let others = me.hand.iter().filter(|&&id| id != card).count() as u32;
             me.deck.size() == 0 || others >= *hand_size
         }
+        Effect::DrawFor { each, .. } => {
+            me.deck.size() == 0
+                || match each {
+                    Each::Benched(whose) => s.state.players[whose.of(player) as usize].bench.is_empty(),
+                    // Nothing to count unless an earlier step can discard.
+                    Each::Discarded => before
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, e)| matches!(e, Effect::Discard { .. }))
+                        .all(|(i, e)| does_nothing(s, player, card, &before[..i], e)),
+                }
+        }
+        Effect::Attach {
+            from: Zone::Discard,
+            filter,
+            to,
+            onto,
+        } => discard_found(s, player, filter).is_empty() || attach_targets(s, player, *to, onto).is_empty(),
+        Effect::Attach { .. } => false,
+        Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
+        Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
+        Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
         Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => false,
     }
+}
+
+/// How many of the player's other cards in hand pass `filter` (`card` is the one played).
+fn discardable(s: &Session, player: Player, card: Id, filter: &Filter) -> u32 {
+    s.state.players[player as usize]
+        .hand
+        .iter()
+        .filter(|&&id| id != card && s.card(id).is_some_and(|c| filter.passes(c)))
+        .count() as u32
 }
 
 fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
@@ -518,16 +640,48 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
             from: Zone::Hand,
             count,
             filter,
-        } => {
-            let others = s.state.players[player as usize]
-                .hand
-                .iter()
-                .filter(|&&id| id != card && s.card(id).is_some_and(|c| filter.passes(c)))
-                .count();
-            others as u32 >= *count
-        }
+        } => discardable(s, player, card, filter) >= count.min,
         _ => false,
     }
+}
+
+/// The player's Pokémon in `to` (the Bench, or the Active Spot) whose top card passes `onto`,
+/// by bottom card.
+fn attach_targets(s: &Session, player: Player, to: Zone, onto: &Filter) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    let pokemon: Vec<&crate::game::state::Pokemon> = match to {
+        Zone::Bench => me.bench.iter().collect(),
+        Zone::Active => me.active.iter().collect(),
+        _ => me.active.iter().chain(&me.bench).collect(),
+    };
+    pokemon
+        .into_iter()
+        .filter(|pk| {
+            pk.stack
+                .last()
+                .and_then(|&id| s.card(id))
+                .is_some_and(|c| onto.passes(c))
+        })
+        .map(|pk| pk.stack[0])
+        .collect()
+}
+
+/// The player's evolved Pokémon (2 or more cards in the stack) whose top card passes `filter`,
+/// by bottom card, the Active first.
+fn devolve_targets(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .filter(|pk| pk.stack.len() > 1)
+        .filter(|pk| {
+            pk.stack
+                .last()
+                .and_then(|&id| s.card(id))
+                .is_some_and(|c| filter.passes(c))
+        })
+        .map(|pk| pk.stack[0])
+        .collect()
 }
 
 /// The steps of a checked `PlayCard`.
@@ -640,18 +794,21 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
                     .collect();
                 // A cost is checked before (`can_pay`); an attack's discard takes what it can.
-                if hand.len() as u32 <= count {
-                    if !hand.is_empty() {
-                        discard(s, hand)?;
-                    }
+                let max = count.max.min(hand.len() as u32);
+                let min = count.min.min(max);
+                if max == 0 {
+                    return Ok(None);
+                }
+                if hand.len() as u32 == min {
+                    discard(s, hand)?;
                     return Ok(None);
                 }
                 let choice = Choice {
                     player,
                     kind: ChoiceKind::Discard,
                     options: hand.into_iter().map(Pick::Card).collect(),
-                    min: count,
-                    max: count,
+                    min,
+                    max,
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -701,7 +858,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 from: Zone::Discard,
                 ref filter,
                 count,
-                to: to @ Zone::Hand,
+                to: to @ (Zone::Hand | Zone::Deck),
                 ..
             } => {
                 // The discard pile is public: its cards have ids, so the options are cards.
@@ -712,10 +869,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     return Ok(None);
                 }
                 if found.len() as u32 == min {
-                    s.change(ChangeKind::Move {
-                        cards: found,
-                        to: at(to),
-                    })?;
+                    put_found(s, found, to)?;
                     return Ok(None);
                 }
                 let choice = Choice {
@@ -810,6 +964,84 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     s.queue.push_front(cards_step(player, count, Zone::Hand));
                 }
                 Ok(None)
+            }
+            Effect::DrawFor { count, each } => {
+                let n = match each {
+                    Each::Benched(whose) => s.state.players[whose.of(player) as usize].bench.len() as u32,
+                    Each::Discarded => discarded_in_this_action(s, player),
+                };
+                let count = (count * n).min(s.state.players[player as usize].deck.size());
+                if count > 0 {
+                    s.queue.push_front(cards_step(player, count, Zone::Hand));
+                }
+                Ok(None)
+            }
+            Effect::OpponentDraws { count } => {
+                let them = Whose::Opponents.of(player);
+                let count = count.min(s.state.players[them as usize].deck.size());
+                if count > 0 {
+                    s.queue.push_front(cards_step(them, count, Zone::Hand));
+                }
+                Ok(None)
+            }
+            Effect::HandToDeckBottom { whose } => {
+                // Shuffled first, so no one knows their order: the record lists them in hand
+                // order.
+                let hand = s.state.players[whose.of(player) as usize].hand.clone();
+                if !hand.is_empty() {
+                    s.change(ChangeKind::ToDeck {
+                        cards: hand,
+                        pos: DeckPos::Bottom,
+                    })?;
+                }
+                Ok(None)
+            }
+            Effect::Attach {
+                from: Zone::Discard,
+                ref filter,
+                to,
+                ref onto,
+            } => {
+                let found = discard_found(s, player, filter);
+                // A card's attach is checked before (`does_nothing`); an attack's does nothing
+                // without a card or a Pokémon for it.
+                if found.is_empty() || attach_targets(s, player, to, onto).is_empty() {
+                    return Ok(None);
+                }
+                if let [card] = found[..] {
+                    s.queue.push_front(Step::AttachOnto {
+                        player,
+                        card,
+                        effect: effect.clone(),
+                    });
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::Search,
+                    options: found.into_iter().map(Pick::Card).collect(),
+                    min: 1,
+                    max: 1,
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
+            Effect::Devolve { ref filter } => {
+                let targets = devolve_targets(s, player, filter);
+                if targets.is_empty() {
+                    return Ok(None);
+                }
+                if let [pokemon] = targets[..] {
+                    s.queue.push_front(Step::DevolveTo { player, pokemon });
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::InPlay,
+                    options: targets.into_iter().map(Pick::Card).collect(),
+                    min: 1,
+                    max: 1,
+                };
+                s.wait(step, Pause::Choice(choice))
             }
             Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => Ok(None),
             Effect::EvolveSkippingStage1 => {
@@ -928,7 +1160,117 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::AttachOnto {
+            player,
+            card,
+            effect: Effect::Attach { to, ref onto, .. },
+        } => {
+            let targets = attach_targets(s, player, to, onto);
+            if let [only] = targets[..] {
+                return attach(s, card, only).map(|()| None);
+            }
+            let choice = Choice {
+                player,
+                kind: match to {
+                    Zone::Bench => ChoiceKind::Benched,
+                    _ => ChoiceKind::InPlay,
+                },
+                options: targets.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
+        Step::DevolveTo { player, pokemon } => {
+            // The cards it can devolve to: every card of its stack but the top one.
+            let below = devolve_options(s, player, pokemon);
+            if let [only] = below[..] {
+                return devolve(s, player, pokemon, only).map(|()| None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::Devolve,
+                options: below.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         step => unreachable!("{step:?} isn't an effect step"),
+    }
+}
+
+/// The cards the Pokémon whose bottom card is `pokemon` can devolve to: each card of its stack
+/// below the top, top first.
+fn devolve_options(s: &Session, player: Player, pokemon: Id) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    let pk = me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack[0] == pokemon)
+        .expect("a devolve target is in play");
+    pk.stack[..pk.stack.len() - 1].iter().rev().copied().collect()
+}
+
+/// The Evolution cards above `to` on the Pokémon whose bottom card is `pokemon` into the hand,
+/// top first. The fold clears its Special Conditions (devolving, owner 2026-12-04).
+fn devolve(s: &mut Session, player: Player, pokemon: Id, to: Id) -> Result<(), EngineError> {
+    let me = &s.state.players[player as usize];
+    let stack = &me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack[0] == pokemon)
+        .expect("a devolve target is in play")
+        .stack;
+    let i = stack
+        .iter()
+        .position(|&id| id == to)
+        .expect("a card of its stack");
+    let cards = stack[i + 1..].iter().rev().copied().collect();
+    s.change(ChangeKind::Move {
+        cards,
+        to: at(Zone::Hand),
+    })
+}
+
+/// `card` attached to the Pokémon whose bottom card is `onto`.
+fn attach(s: &mut Session, card: Id, onto: Id) -> Result<(), EngineError> {
+    s.change(ChangeKind::Move {
+        cards: vec![card],
+        to: at(Zone::Attached { on: onto }),
+    })
+}
+
+/// The cards the player's earlier steps of this action moved to their discard pile (the card
+/// being played moves there only at the end).
+fn discarded_in_this_action(s: &Session, player: Player) -> u32 {
+    let Some(building) = s.building.as_ref() else {
+        return 0;
+    };
+    building
+        .action
+        .changes
+        .iter()
+        .filter_map(|c| match &c.kind {
+            ChangeKind::Move { cards, to } if to.zone == Zone::Discard => Some(cards),
+            _ => None,
+        })
+        .flatten()
+        .filter(|&&id| s.state.cards.get(&id).is_some_and(|info| info.owner == player))
+        .count() as u32
+}
+
+/// Cards found in the discard pile into `to`: a `move` into the hand, or a `toDeck` into the
+/// deck's pool.
+fn put_found(s: &mut Session, cards: Vec<Id>, to: Zone) -> Result<(), EngineError> {
+    match to {
+        Zone::Deck => s.change(ChangeKind::ToDeck {
+            cards,
+            pos: DeckPos::Pool,
+        }),
+        to => s.change(ChangeKind::Move { cards, to: at(to) }),
     }
 }
 
@@ -978,8 +1320,9 @@ fn unsupported(effect: &Effect) -> &'static str {
     match effect {
         Effect::Discard { .. } => "a discard from anywhere but the hand",
         Effect::Search { .. } => {
-            "a search of anything but the deck, or of the discard pile into anywhere but the hand"
+            "a search of anything but the deck, or of the discard pile into anywhere but the hand or the deck"
         }
+        Effect::Attach { .. } => "an attach from anywhere but the discard pile",
         Effect::ShuffleDeck => "shuffling the deck",
         Effect::SwitchActive { .. }
         | Effect::ShuffleHandIntoDeck { .. }
@@ -990,6 +1333,10 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
         | Effect::DrawUntil { .. }
+        | Effect::DrawFor { .. }
+        | Effect::Devolve { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Unclassified => {
             unreachable!("always supported")
@@ -1066,9 +1413,22 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let onto = card_pick(picks.into_iter().next().expect("min 1"));
             return attach_tool(s, player, card, onto);
         }
+        Step::AttachOnto { card, .. } => {
+            let onto = card_pick(picks.into_iter().next().expect("min 1"));
+            return attach(s, card, onto);
+        }
+        Step::DevolveTo { player, pokemon } => {
+            let to = card_pick(picks.into_iter().next().expect("min 1"));
+            return devolve(s, player, pokemon, to);
+        }
         step => unreachable!("{step:?} doesn't wait for a choice"),
     };
     match effect {
+        // "Up to": none chosen.
+        Effect::Discard { .. }
+        | Effect::Search {
+            from: Zone::Discard, ..
+        } if picks.is_empty() => Ok(()),
         Effect::Discard { .. } => {
             let cards = picks.into_iter().map(card_pick).collect();
             discard(s, cards)
@@ -1079,7 +1439,17 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             ..
         } => {
             let cards = picks.into_iter().map(card_pick).collect();
-            s.change(ChangeKind::Move { cards, to: at(to) })
+            put_found(s, cards, to)
+        }
+        Effect::Attach { .. } => {
+            let card = card_pick(picks.into_iter().next().expect("min 1"));
+            s.queue.push_front(Step::AttachOnto { player, card, effect });
+            Ok(())
+        }
+        Effect::Devolve { .. } => {
+            let pokemon = card_pick(picks.into_iter().next().expect("min 1"));
+            s.queue.push_front(Step::DevolveTo { player, pokemon });
+            Ok(())
         }
         Effect::Search { to, reveal, .. } => {
             if picks.is_empty() {
@@ -1122,6 +1492,9 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::SpecialCondition { .. }
         | Effect::FlipCoin { .. }
         | Effect::DrawUntil { .. }
+        | Effect::DrawFor { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Unclassified => {
             unreachable!("this step has no choice")
@@ -1149,4 +1522,49 @@ fn discard(s: &mut Session, cards: Vec<Id>) -> Result<(), EngineError> {
         cards,
         to: at(Zone::Discard),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::cards::dsl::*;
+    use crate::cards::testing::cards;
+
+    fn passes(filter: Filter, print: &str) -> bool {
+        filter.passes(cards().of_print(print).unwrap())
+    }
+
+    const MAKUHITA: &str = "MEG-72"; // Basic
+    const HARIYAMA: &str = "MEG-73"; // Stage 1
+    const ALAKAZAM: &str = "MEG-56"; // Stage 2
+    const FIGHTING: &str = "MEE-14"; // Basic Energy
+    const MIST: &str = "TEF-161"; // Special Energy
+    const RARE_CANDY: &str = "MEG-125";
+
+    #[test]
+    fn a_stage_passes_only_pokemon_of_that_stage() {
+        assert!(passes(pokemon().of_stage(Stage1), HARIYAMA));
+        assert!(!passes(pokemon().of_stage(Stage1), MAKUHITA));
+        assert!(!passes(pokemon().of_stage(Stage1), ALAKAZAM));
+        assert!(passes(pokemon().of_stage(Stage2), ALAKAZAM));
+        assert!(!passes(pokemon().of_stage(Stage2), HARIYAMA));
+        assert!(passes(basic_pokemon(), MAKUHITA));
+        assert!(!passes(basic_pokemon(), HARIYAMA));
+    }
+
+    #[test]
+    fn an_evolution_pokemon_is_stage_1_or_stage_2() {
+        assert!(passes(evolution_pokemon(), HARIYAMA));
+        assert!(passes(evolution_pokemon(), ALAKAZAM));
+        assert!(!passes(evolution_pokemon(), MAKUHITA));
+        assert!(!passes(evolution_pokemon(), RARE_CANDY));
+    }
+
+    #[test]
+    fn an_energy_card_is_basic_or_special() {
+        assert!(passes(energy(), FIGHTING));
+        assert!(passes(energy(), MIST));
+        assert!(!passes(energy(), MAKUHITA));
+        assert!(!passes(energy(), RARE_CANDY));
+        assert!(!passes(basic_energy(), MIST));
+    }
 }

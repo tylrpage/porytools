@@ -274,6 +274,62 @@ pub fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
     Some((entered?, evolved))
 }
 
+/// Whether the Pokémon that `card` is part of devolved this turn: in one change, some cards of
+/// its stack left for anywhere outside play while the rest stayed in play ("That Pokémon can't
+/// evolve this turn", Strange Timepiece). Stacks are followed through the whole history, as in
+/// `ability_uses_this_turn`.
+pub fn devolved_this_turn(state: &State, card: Id) -> bool {
+    let Some(pk) = pokemon_of(state, card) else {
+        return false;
+    };
+    let bottom = pk.stack[0];
+    let mut stacks: Vec<Vec<Id>> = Vec::new();
+    let mut devolved = false;
+    for step in &state.history {
+        for change in &step.action.changes {
+            let (cards, zone) = match &change.kind {
+                ChangeKind::Move { cards, to } => (cards, Some(to.zone)),
+                ChangeKind::ToDeck { cards, .. } => (cards, None),
+                _ => continue,
+            };
+            match zone {
+                Some(Zone::Stack { on }) => {
+                    for &card in cards {
+                        stacks.iter_mut().for_each(|stack| stack.retain(|&c| c != card));
+                        match stacks.iter_mut().find(|stack| stack.contains(&on)) {
+                            Some(stack) => stack.push(card),
+                            None => stacks.push(vec![on, card]),
+                        }
+                    }
+                }
+                Some(Zone::Active | Zone::Bench) => {
+                    for &card in cards {
+                        if !stacks.iter().any(|stack| stack.contains(&card)) {
+                            stacks.push(vec![card]);
+                            if card == bottom {
+                                devolved = false;
+                            }
+                        }
+                    }
+                }
+                Some(Zone::Attached { .. }) => {}
+                _ => {
+                    for stack in &mut stacks {
+                        let before = stack.len();
+                        stack.retain(|c| !cards.contains(c));
+                        let left = stack.len() < before && !stack.is_empty();
+                        if left && stack[0] == bottom && step.turn == state.turn {
+                            devolved = true;
+                        }
+                    }
+                    stacks.retain(|stack| !stack.is_empty());
+                }
+            }
+        }
+    }
+    devolved
+}
+
 /// The global turn the Pokémon that `card` is part of came into play (0: placed during the
 /// setup). Evolving and moving within play don't change it. `None` if it isn't in play.
 pub fn entered_play_turn(state: &State, card: Id) -> Option<u32> {

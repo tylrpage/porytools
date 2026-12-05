@@ -96,7 +96,7 @@ pub(super) struct Inert {
     /// An effect in the decklist puts a Pokémon in play back into the deck.
     returns_pokemon: bool,
     /// `names_read_in_play` of the decklist.
-    read_in_play: Vec<&'static str>,
+    read_in_play: Vec<String>,
     /// Whether a Pokémon can be inert: no effect in the decklist puts one into play or
     /// evolves one from the hand.
     pokemon: bool,
@@ -304,7 +304,7 @@ impl Inert {
             }
             Kind::Pokemon => {
                 self.pokemon
-                    && !self.read_in_play.contains(&card.name.as_str())
+                    && !self.read_in_play.contains(&card.name)
                     && match effect {
                         None => true,
                         Some(CardEffect::Pokemon(p)) => p.ability.is_none(),
@@ -345,6 +345,11 @@ pub(super) fn harmless_effect(e: &Effect) -> bool {
         | Effect::EvolveSkippingStage1
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::DrawUntil { .. }
+        | Effect::DrawFor { .. }
+        | Effect::Attach { .. }
+        | Effect::Devolve { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
         | Effect::Unclassified => false,
     }
 }
@@ -383,10 +388,14 @@ fn uses(effect: &'static CardEffect) -> Vec<(&'static crate::cards::Script, Use)
 /// Whether the effect takes cards from the discard pile.
 fn takes_back(effect: &Effect) -> bool {
     match effect {
-        Effect::Search { from, .. } => *from == Zone::Discard,
+        Effect::Search { from, .. } | Effect::Attach { from, .. } => *from == Zone::Discard,
         Effect::When { then, .. } => takes_back(then),
         Effect::FlipCoin { heads } => heads.as_deref().is_some_and(takes_back),
-        Effect::Discard { .. }
+        Effect::DrawFor { .. }
+        | Effect::Devolve { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
+        | Effect::Discard { .. }
         | Effect::ShuffleDeck
         | Effect::SwitchActive { .. }
         | Effect::ShuffleHandIntoDeck { .. }
@@ -437,7 +446,9 @@ fn read(effect: &Effect, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, 
             }
             note(filter, filters);
         }
-        Effect::EvolveSkippingStage1 => *pokemon = false,
+        // Evolution cards from play back to the hand.
+        Effect::EvolveSkippingStage1 | Effect::Devolve { .. } => *pokemon = false,
+        Effect::Attach { filter, .. } => note(filter, filters),
         Effect::When { then, .. } => read(then, filters, read_here, pokemon),
         Effect::FlipCoin { heads } => {
             if let Some(e) = heads {
@@ -453,6 +464,9 @@ fn read(effect: &Effect, filters: &mut Vec<Filter>, read_here: &mut Vec<usize>, 
         | Effect::Draw { .. }
         | Effect::ShuffleThisPokemonIntoDeck
         | Effect::DrawUntil { .. }
+        | Effect::DrawFor { .. }
+        | Effect::HandToDeckBottom { .. }
+        | Effect::OpponentDraws { .. }
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Unclassified
         | Effect::SpecialCondition { .. } => {}
