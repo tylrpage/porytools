@@ -110,6 +110,20 @@ impl Report {
     }
 }
 
+/// The analyst's hand at the report's node, by card name.
+pub fn hand(report: &Report) -> String {
+    let at = Session::at(&report.cards, report.record.clone(), report.node, None, 1).unwrap();
+    let Some(player) = at.state().turn_player() else {
+        return String::new();
+    };
+    let names: Vec<String> = at.state().players[player as usize]
+        .hand
+        .iter()
+        .map(|&id| name(&at, id))
+        .collect();
+    names.join(", ")
+}
+
 /// The line tree in words, one step a line, indented by depth: commands and choices by card
 /// name, each option with its odds, each draw group with its chance, odds, name, thinning
 /// count, example hand and the deck's size after it.

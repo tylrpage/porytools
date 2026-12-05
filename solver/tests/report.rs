@@ -5,7 +5,7 @@
 //! `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`
 
 mod common;
-use common::report::{Report, dump};
+use common::report::{Report, dump, hand};
 use porytools_solver::solver::{Attempt, GoalAnswer};
 
 #[test]
@@ -20,6 +20,7 @@ fn reproduce_a_report() {
         (None, Some(answer)) => println!("Then:   odds {} via {:?}", answer.odds, answer.line),
         (None, None) => println!("Then:   too big for now"),
     }
+    println!("Hand:   {}", hand(&report));
     if !said.feedback.is_empty() {
         println!("Player: {}", said.feedback);
     }
@@ -85,4 +86,15 @@ fn lucario_node_67_plays_air_balloon_and_gravity_mountain_before_lillies() {
     ] {
         assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
     }
+}
+
+#[test]
+fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
+    // "Copy error" (owner, 2026-12-05): the engine refused Ultra Ball's draw. Its search deals
+    // the unknown Prizes, where at most 3 of the 4 MEG-116 can be; a draw group with all 4
+    // prized has chance 0, and its example hand is one the engine can't deal. (Past the page's
+    // position cap the answer is too big for now: 529,052 positions, 62.5% uncapped.)
+    let report = Report::load("tests/fixtures/reports/lucario-node-26-ultra-ball-prizes.job.json");
+    let attempt = report.attempt();
+    assert!(attempt.is_ok(), "{attempt:?}");
 }

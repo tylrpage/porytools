@@ -737,7 +737,10 @@ impl Draw {
         classes.iter().map(|&c| v[c]).sum()
     }
 
-    /// The groups, from every count vector (the tracked classes', then the harmless cards').
+    /// The groups, from every count vector (the tracked classes', then the harmless cards')
+    /// that can happen: with weighed prizes a vector can have chance 0 (more copies prized
+    /// than the record allows), and a group of only those would have an example hand the
+    /// engine can't deal.
     pub(super) fn groups(&self) -> Vec<Group> {
         let mut sizes: Vec<u32> = self.tracked.iter().map(|c| c.size).collect();
         sizes.push(self.harmless.iter().map(|c| c.size).sum());
@@ -747,6 +750,9 @@ impl Draw {
         let mut groups: Vec<Group> = Vec::new();
         for v in vectors {
             let chance = self.chance(&sizes, &v);
+            if chance == 0.0 {
+                continue;
+            }
             let covered = self.can_cover && self.covered(&v);
             let key: Vec<u32> = if covered {
                 let short = self.short(&v).iter().sum::<u32>();
