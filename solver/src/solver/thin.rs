@@ -14,9 +14,10 @@
 //! y where it would have held it, or holds x where the other doesn't. Everything x can do,
 //! y (or the card that would have fetched x) can do too:
 //! - x is harmless: its only uses are being discarded for a cost that takes any card, or
-//!   played to no effect. It passes no discard filter of the decklist that isn't "any card",
-//!   the goal doesn't name it, and its play has no effect that moves a card between zones
-//!   (`inert::harmless_effect`) and puts nothing into play that an effect reads there.
+//!   played to no effect. No out not spent requires it (a discard filter that isn't "any card",
+//!   a name read in play; `outs::required`, M6a 15: that only shrinks during the turn, so it
+//!   stays so), the goal doesn't name it, and its play has no effect that moves a card between
+//!   zones (`inert::harmless_effect`).
 //! - A Stadium with no card file plays to no effect while every Stadium of the decklist and
 //!   the one in play has none: the turn's one Stadium play and the Stadium it discards could
 //!   only have gone to a blank one (`stadiums_blank`).
@@ -46,22 +47,19 @@
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::Condition;
-use crate::engine::{Command, Effect, Filter};
+use crate::engine::{Command, Effect};
 use crate::game::queries::{bench_limit, prizes_remaining};
 use crate::game::record::Contents;
 use crate::game::{Player, State};
 
 use super::Goal;
 use super::inert::harmless_script;
-use super::outs::given_in_play;
-use super::reach::{names_read_in_play, reads_only_the_hand, scripts_of};
+use super::outs::{Required, given_in_play};
+use super::reach::{reads_only_the_hand, scripts_of};
 
 /// What the rules before a draw need from the decklist.
 pub(super) struct Thin {
     list: Contents,
-    /// The decklist's discard filters that aren't "any card".
-    discards: Vec<Filter>,
-    read_in_play: Vec<&'static str>,
 }
 
 impl Thin {
@@ -72,7 +70,6 @@ impl Thin {
             return None;
         }
         let list = decklist?;
-        let mut discards = Vec::new();
         for (print, _) in list {
             let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
                 continue;
@@ -82,15 +79,10 @@ impl Thin {
                     if reads_sizes(effect) {
                         return None;
                     }
-                    discard_filters(effect, &mut discards);
                 }
             }
         }
-        Some(Thin {
-            list: list.clone(),
-            discards,
-            read_in_play: names_read_in_play(cards, list),
-        })
+        Some(Thin { list: list.clone() })
     }
 
     /// Whether the command plays a Supporter whose effect is "shuffle your hand into your
@@ -144,16 +136,17 @@ impl Thin {
         })
     }
 
-    /// Whether a card no effect of the decklist can tell from another but by its kind and
-    /// its plays: the goal doesn't name it, it passes no discard filter that isn't "any
-    /// card", and no effect reads its name in play.
-    pub(super) fn unread(&self, goal: &Goal, print: &str, card: &Card) -> bool {
-        !goal.may_tell_apart(print, card)
-            && !self.discards.iter().any(|f| f.passes(card))
-            && !self.read_in_play.contains(&card.name.as_str())
+    /// Whether a card no effect the player may still use can tell from another but by its
+    /// kind and its plays: the goal doesn't name it, and no out not spent requires it (a
+    /// discard filter that isn't "any card", a name read in play; `outs::required`, ticket
+    /// M6a 15).
+    pub(super) fn unread(&self, goal: &Goal, print: &str, card: &Card, required: &Required) -> bool {
+        !goal.may_tell_apart(print, card) && !required.card(card)
     }
 
-    /// Whether the command is a harmless play of a card in the hand (see the module's doc).
+    /// Whether the command is a harmless play of a card in the hand (see the module's doc),
+    /// with `required` what the outs not spent require at this position.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn harmless_play(
         &self,
         cards: &Cards,
@@ -161,6 +154,7 @@ impl Thin {
         state: &State,
         player: Player,
         command: &Command,
+        required: &Required,
     ) -> bool {
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
@@ -174,7 +168,7 @@ impl Thin {
         let Some(data) = cards.of_print(print) else {
             return false;
         };
-        if goal.may_tell_apart(print, data) || self.discards.iter().any(|f| f.passes(data)) {
+        if !self.unread(goal, print, data, required) {
             return false;
         }
         let effect = cards::of(&data.id).map(|def| &def.effect);
@@ -191,9 +185,6 @@ impl Thin {
                     }
             }
             Command::PlayBasic { .. } => {
-                if self.read_in_play.contains(&data.name.as_str()) {
-                    return false;
-                }
                 let given = given_in_play(cards, state, player, &self.list);
                 let no_ability = match effect {
                     None => true,
@@ -202,7 +193,7 @@ impl Thin {
                     }),
                     Some(_) => false,
                 };
-                no_ability && self.room_left(cards, state, player, &given)
+                no_ability && self.room_left(cards, state, player, &given, required)
             }
             Command::AttachEnergy { .. } => data.kind == Kind::Energy,
             _ => false,
@@ -228,8 +219,15 @@ impl Thin {
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
     /// play could want there: each Basic of the decklist outside play with an Ability (one
     /// per name when the Ability is one a turn by name, none when one in play gives it), and
-    /// one of each name an effect reads in play while none is.
-    fn room_left(&self, cards: &Cards, state: &State, player: Player, given: &[&str]) -> bool {
+    /// one of each name an out not spent requires in play while none is.
+    fn room_left(
+        &self,
+        cards: &Cards,
+        state: &State,
+        player: Player,
+        given: &[&str],
+        required: &Required,
+    ) -> bool {
         let me = &state.players[player as usize];
         let in_play: Vec<&Card> = me
             .active
@@ -249,7 +247,7 @@ impl Thin {
             if outside == 0 {
                 continue;
             }
-            if self.read_in_play.contains(&card.name.as_str())
+            if required.name_in_play(card)
                 && !in_play.iter().any(|c| c.name == card.name)
                 && !names.contains(&card.name.as_str())
             {
@@ -330,33 +328,5 @@ fn reads_sizes(effect: &Effect) -> bool {
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Unclassified
         | Effect::SpecialCondition { .. } => false,
-    }
-}
-
-/// Notes the effect's discard filters that aren't "any card". Every kind says.
-fn discard_filters(effect: &Effect, found: &mut Vec<Filter>) {
-    match effect {
-        Effect::Discard { filter, .. } => {
-            if !filter.is_any() && !found.contains(filter) {
-                found.push(filter.clone());
-            }
-        }
-        Effect::When { then, .. } => discard_filters(then, found),
-        Effect::FlipCoin { heads } => {
-            if let Some(heads) = heads {
-                discard_filters(heads, found);
-            }
-        }
-        Effect::Search { .. }
-        | Effect::ShuffleDeck
-        | Effect::SwitchActive { .. }
-        | Effect::ShuffleHandIntoDeck { .. }
-        | Effect::Draw { .. }
-        | Effect::EvolveSkippingStage1
-        | Effect::ShuffleThisPokemonIntoDeck
-        | Effect::DrawUntil { .. }
-        | Effect::MoreDamageThisTurn { .. }
-        | Effect::Unclassified
-        | Effect::SpecialCondition { .. } => {}
     }
 }

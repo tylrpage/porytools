@@ -30,10 +30,14 @@ Requirements are read from the card files' scripts by DSL word, never by card na
 
 **Acceptance criteria:**
 
-- [ ] A card is tracked only while it is the goal's, an out not spent, or read by legality or
-      knowledge, worked out from the position.
-- [ ] The Energy-in-the-deck board equals the reference search.
-- [ ] An out still reachable from the deck keeps its requirement cards tracked.
-- [ ] `docs/solver.md`'s "Why spent is exact" matches what was built.
-- [ ] Requirements are read from the card files' scripts by DSL word; no card name or print in
+- [x] A card is tracked only while it is the goal's, an out not spent, or read by legality or
+      knowledge, worked out from the position. (For tracking, "out" is a decklist card that is
+      one wherever its copies are: a superset fixed for the turn, `docs/solver.md` "Which
+      outs".)
+- [x] The Energy-in-the-deck board equals the reference search ("Riolu in hand", 76.48%).
+      "2 Riolu" stays at 16.14% vs 17.20%: a different missed line (the hand's Energy played as
+      a thin before the shuffle), not a tracking one.
+- [x] An out still reachable from the deck keeps its requirement cards tracked.
+- [x] `docs/solver.md`'s "Why spent is exact" matches what was built.
+- [x] Requirements are read from the card files' scripts by DSL word; no card name or print in
       the out code.

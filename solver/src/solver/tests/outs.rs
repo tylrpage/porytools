@@ -190,7 +190,11 @@ fn the_energy_lunar_cycle_discards_is_an_out_until_lunar_cycle_is_used() {
     )))
     .unwrap();
     assert!(matches!(s.pause(), crate::engine::Pause::Commands(_)));
-    assert!(!is_out(&s, &in_hand(RIOLU, 1), FIGHTING), "{:?}", outs_now(&s, &in_hand(RIOLU, 1)));
+    assert!(
+        !is_out(&s, &in_hand(RIOLU, 1), FIGHTING),
+        "{:?}",
+        outs_now(&s, &in_hand(RIOLU, 1))
+    );
 }
 
 #[test]

@@ -28,7 +28,10 @@ fn out_names(cards: &Cards, outs: &Outs, kind: Option<OutKind>) -> Vec<String> {
     };
     names(
         cards,
-        outs.outs.iter().filter(|o| of_kind(o.kind)).map(|o| o.print.clone()),
+        outs.outs
+            .iter()
+            .filter(|o| of_kind(o.kind))
+            .map(|o| o.print.clone()),
     )
 }
 

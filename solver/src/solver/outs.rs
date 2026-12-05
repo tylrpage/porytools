@@ -131,6 +131,25 @@ impl Search<'_> {
     }
 }
 
+impl Search<'_> {
+    /// What the outs not spent require at the session's position (`required`).
+    pub(super) fn required(&self, s: &Session) -> Required<'_> {
+        let decklist = s.record().start.players[self.player as usize]
+            .deck
+            .contents
+            .as_ref();
+        required(
+            self.cards,
+            self.goal,
+            s.state(),
+            self.player,
+            decklist,
+            self.speed_ups.ability_copies,
+            s.ability_in_use(),
+        )
+    }
+}
+
 /// The goal's outs in `state` for `player`, whose decklist is `decklist` (none known: none);
 /// with `ability_copies`, a second copy of an Ability isn't an out.
 pub(super) fn outs_at(
@@ -178,7 +197,7 @@ pub(super) fn outs_and_kinds(
         .filter_map(|(print, copies)| Some((print, cards.of_print(print)?, in_deck(print, *copies))))
         .collect();
     let to_play = !reads_only_the_hand(goal);
-    let supporter_played = supporter_played_this_turn(state, cards, player);
+    let supporter_played = super::inert::supporter_spent_or_playing(state, cards, player);
     let given = if ability_copies {
         given_in_play(cards, state, player, list)
     } else {
@@ -289,6 +308,221 @@ pub(super) fn outs_and_kinds(
     (outs, every)
 }
 
+/// What the outs not spent still require, read from the position (ticket M6a 15,
+/// `docs/solver.md`, "Outs", Spent): a card a discard filter passes or an effect reads in play
+/// is tracked only while this says so.
+pub(super) struct Required<'c> {
+    /// The scripts of the outs not spent.
+    scripts: Vec<&'static Script>,
+    /// The names in play that meet a requirement for the rest of the turn: none while the
+    /// decklist can take a Pokémon out of play.
+    in_play: Vec<&'c str>,
+}
+
+impl Required<'_> {
+    /// Whether an out not spent requires the card (`requires`).
+    pub(super) fn card(&self, card: &Card) -> bool {
+        self.scripts
+            .iter()
+            .any(|script| requires(script, card, &self.in_play))
+    }
+
+    /// Whether an out not spent requires a Pokémon of this name in play, while none is.
+    pub(super) fn name_in_play(&self, card: &Card) -> bool {
+        card.kind == Kind::Pokemon && self.card(card)
+    }
+}
+
+/// What the outs not spent require in `state` (`Required`), with the Ability of `in_use`
+/// being used (spent: its requirements are paid). An out here is a card of the
+/// decklist that is one wherever its copies are, its searches finding any card of the decklist
+/// that is a goal card or an out: a superset of the outs at the position, fixed for the turn,
+/// so a card counted as one that can't help only keeps more apart. It is **spent** once no
+/// copy is where it could still be used:
+/// - in the deck as the player knew it, or the hand: while the player could use it (an Item; a
+///   Supporter while the turn's Supporter isn't played or being played; a Pokémon's Ability
+///   unless one in play gives it), and for a Basic Pokémon while the Bench has room;
+/// - in the discard pile, while an effect of the decklist can take it back;
+/// - being played (its effect still running);
+/// - in play: an activated Ability not yet used this turn (nor its name's) and not being used,
+///   and any copy while
+///   the decklist can take a Pokémon out of play (it could come back to the deck).
+///
+/// Each of these only ends as the turn goes on: the turn's Supporter stays played, an Ability
+/// stays used, a Pokémon in play only gives more, copies only leave these places (a card back
+/// into the deck comes from the hand or, counted, from play), the Bench only fills while
+/// nothing takes a Pokémon out of play, and a name in play stays there then. So `Required`
+/// only shrinks, and a card once untracked stays untracked ("Why spent is exact").
+pub(super) fn required<'c>(
+    cards: &'c Cards,
+    goal: &Goal,
+    state: &State,
+    player: Player,
+    decklist: Option<&Contents>,
+    ability_copies: bool,
+    in_use: Option<Id>,
+) -> Required<'c> {
+    let Some(list) = decklist else {
+        return Required {
+            scripts: Vec::new(),
+            in_play: Vec::new(),
+        };
+    };
+    let me = &state.players[player as usize];
+    let all: Vec<(&Print, &Card, u32)> = list
+        .iter()
+        .filter_map(|(print, copies)| Some((print, cards.of_print(print)?, *copies)))
+        .collect();
+    let decklist_scripts: Vec<&Script> = all
+        .iter()
+        .filter_map(|(_, card, _)| cards::of(&card.id))
+        .flat_map(|def| super::reach::scripts_of(&def.effect))
+        .collect();
+    let leaves_play = decklist_scripts.iter().any(|s| super::reach::takes_from_play(s));
+    let recovers = |card: &Card| {
+        decklist_scripts.iter().any(|script| {
+            script
+                .costs
+                .iter()
+                .chain(&script.steps)
+                .any(|e| takes_back(e, card))
+        })
+    };
+
+    // What kind of out each print is wherever its copies are, a search or recovery finding any
+    // card of the decklist that is a goal card or an out.
+    let to_play = !reads_only_the_hand(goal);
+    let any_use: Vec<Option<&Script>> = all
+        .iter()
+        .map(|(_, card, _)| usable_script(card, false, &[]))
+        .collect();
+    let mut kinds: Vec<Option<OutKind>> = all
+        .iter()
+        .map(|(print, card, _)| names_card(goal, print, card).then_some(OutKind::Named))
+        .collect();
+    let finds_of = |kinds: &[Option<OutKind>]| -> Vec<&Card> {
+        all.iter()
+            .zip(kinds)
+            .filter(|(_, kind)| kind.is_some())
+            .map(|((_, card, _), _)| *card)
+            .collect()
+    };
+    loop {
+        let found = finds_of(&kinds);
+        let finds = Finds {
+            in_deck: &found,
+            in_discard: &found,
+            to_play,
+        };
+        let mut changed = false;
+        for (kind, script) in kinds.iter_mut().zip(&any_use) {
+            if kind.is_none() {
+                *kind = script.and_then(|s| finds.kind(s));
+                changed |= kind.is_some();
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let found = finds_of(&kinds);
+    let finds = Finds {
+        in_deck: &found,
+        in_discard: &found,
+        to_play,
+    };
+
+    let count = |ids: &[Id], print: &str| {
+        ids.iter()
+            .filter(|&&id| state.print_of(id) == Some(print))
+            .count()
+    };
+    let in_play_count = |print: &str| {
+        me.active
+            .iter()
+            .chain(&me.bench)
+            .map(|pk| count(&pk.stack, print) + count(&pk.attached, print))
+            .sum::<usize>()
+    };
+    let supporter_spent = super::inert::supporter_spent_or_playing(state, cards, player);
+    let given = if ability_copies {
+        given_in_play(cards, state, player, list)
+    } else {
+        Vec::new()
+    };
+    let bench_full = me.bench.len() >= crate::game::queries::bench_limit(state, player);
+    let mut scripts: Vec<&'static Script> = Vec::new();
+    for ((print, card, copies), kind) in all.iter().zip(&kinds) {
+        if !kind.is_some_and(|k| k != OutKind::Requirement) {
+            continue;
+        }
+        let Some(script) = usable_script(card, supporter_spent, &given) else {
+            continue;
+        };
+        let gone = count(&me.discard, print)
+            + count(&me.lost_zone, print)
+            + count(&me.prizes, print)
+            + count(&me.hand, print)
+            + in_play_count(print)
+            + count(&me.pending, print);
+        let benchable = !card.is_basic_pokemon() || !bench_full || leaves_play;
+        let in_deck_or_hand = (*copies as usize > gone || count(&me.hand, print) > 0) && benchable;
+        let in_discard = count(&me.discard, print) > 0 && recovers(card) && benchable;
+        let in_play = leaves_play && in_play_count(print) > 0;
+        if in_deck_or_hand || in_discard || in_play {
+            scripts.push(script);
+        }
+    }
+    for (script, _) in usable_in_play_named(cards, state, player, in_use) {
+        if finds.kind(script).is_some() {
+            scripts.push(script);
+        }
+    }
+    for &id in &me.pending {
+        let effect = state
+            .print_of(id)
+            .and_then(|print| cards.of_print(print))
+            .and_then(|card| cards::of(&card.id))
+            .map(|def| &def.effect);
+        if let Some(CardEffect::Item(script) | CardEffect::Supporter(script)) = effect {
+            scripts.push(script);
+        }
+    }
+    Required {
+        scripts,
+        in_play: if leaves_play {
+            Vec::new()
+        } else {
+            names_in_play(cards, state, player)
+        },
+    }
+}
+
+/// Whether the effect can take the card back from the discard pile.
+fn takes_back(effect: &Effect, card: &Card) -> bool {
+    match effect {
+        Effect::Search {
+            from: Zone::Discard,
+            filter,
+            ..
+        } => filter.passes(card),
+        Effect::When { then, .. } => takes_back(then, card),
+        Effect::FlipCoin { heads } => heads.as_deref().is_some_and(|e| takes_back(e, card)),
+        Effect::Search { .. }
+        | Effect::Discard { .. }
+        | Effect::ShuffleDeck
+        | Effect::SwitchActive { .. }
+        | Effect::ShuffleHandIntoDeck { .. }
+        | Effect::EvolveSkippingStage1
+        | Effect::Draw { .. }
+        | Effect::ShuffleThisPokemonIntoDeck
+        | Effect::DrawUntil { .. }
+        | Effect::MoreDamageThisTurn { .. }
+        | Effect::Unclassified
+        | Effect::SpecialCondition { .. } => false,
+    }
+}
+
 /// The names of the player's Pokémon in play.
 fn names_in_play<'c>(cards: &'c Cards, state: &State, player: Player) -> Vec<&'c str> {
     let me = &state.players[player as usize];
@@ -333,7 +567,10 @@ pub(super) fn hand_covers(
     }
     let mut named: Vec<&str> = Vec::new();
     let mut uses = 0;
-    for &(script, name) in usable_in_play_named(cards, state, player).iter().chain(more) {
+    for &(script, name) in usable_in_play_named(cards, state, player, None)
+        .iter()
+        .chain(more)
+    {
         if !requires(script, card, &in_play) {
             continue;
         }
@@ -518,20 +755,30 @@ fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
 /// The scripts of the activated Abilities of the player's Pokémon in play that can still be
 /// used this turn: that Pokémon hasn't used it, nor any Pokémon one of the same name limit.
 pub(super) fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Vec<&'static Script> {
-    usable_in_play_named(cards, state, player)
+    usable_in_play_named(cards, state, player, None)
         .into_iter()
         .map(|(script, _)| script)
         .collect()
 }
 
-/// As `usable_in_play`, each with the name its Ability is limited to once a turn by, if any.
+/// As `usable_in_play`, each with the name its Ability is limited to once a turn by, if any;
+/// the Pokémon whose Ability is being used (`in_use`) counted as having used it.
 fn usable_in_play_named(
     cards: &Cards,
     state: &State,
     player: Player,
+    in_use: Option<Id>,
 ) -> Vec<(&'static Script, Option<&'static str>)> {
     let me = &state.players[player as usize];
-    let used = abilities_used_this_turn(state);
+    let mut used = abilities_used_this_turn(state);
+    if let Some(pk) = in_use.and_then(|id| {
+        me.active
+            .iter()
+            .chain(&me.bench)
+            .find(|pk| pk.stack.contains(&id))
+    }) {
+        used.push(pk.stack[0]);
+    }
     let ability_of = |pk: &crate::game::state::Pokemon| {
         let card = cards.of_print(state.print_of(*pk.stack.last()?)?)?;
         match &cards::of(&card.id)?.effect {

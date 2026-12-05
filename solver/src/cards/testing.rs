@@ -39,6 +39,9 @@ pub const DRAW_2_POKEMON: &str = "TEST-9";
 /// A Basic Pokémon whose Ability discards a Basic Fighting Energy from the hand to draw 2, so
 /// it competes with Lunar Cycle for the same Energy.
 pub const ENERGY_DRAW_2_POKEMON: &str = "TEST-10";
+/// A Supporter that discards a Basic Fighting Energy from the hand to draw 3: a Supporter with
+/// a discard filter.
+pub const ENERGY_DRAW_3_SUPPORTER: &str = "TEST-11";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -75,7 +78,9 @@ const TEST_ONLY_CARDS: &str = r#"[
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-9"},
     {"kind": "pokemon", "name": "Energy Draw 2 Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Energy Draw 2", "text": "Once during your turn, you may discard a Basic Fighting Energy card from your hand in order to use this Ability. Draw 2 cards."}],
-     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-10"}
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-10"},
+    {"kind": "trainer", "name": "Energy Draw 3 Supporter", "trainer": "Supporter", "id": "TEST-11",
+     "rules": ["You can use this card only if you discard a Basic Fighting Energy card from your hand. Draw 3 cards."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

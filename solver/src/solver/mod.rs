@@ -1310,12 +1310,15 @@ impl<'a> Search<'a> {
         // left, the Supporter that shuffles the hand in and draws waits.
         let thin = self.thin.as_ref().filter(|_| last);
         let thin_first = thin.is_some_and(|thin| {
-            self.speed_ups.thin_before_shuffle
-                && legal.iter().any(|(command, verdict)| {
-                    verdict.is_ok()
-                        && !tried.contains(&class(command))
-                        && thin.harmless_play(self.cards, self.goal, state, self.player, command)
-                })
+            if !self.speed_ups.thin_before_shuffle {
+                return false;
+            }
+            let required = self.required(s);
+            legal.iter().any(|(command, verdict)| {
+                verdict.is_ok()
+                    && !tried.contains(&class(command))
+                    && thin.harmless_play(self.cards, self.goal, state, self.player, command, &required)
+            })
         });
         // More draws dominate (`thin.rs`): the cards played by the commands still to try here.
         let played: Vec<&str> = match thin {

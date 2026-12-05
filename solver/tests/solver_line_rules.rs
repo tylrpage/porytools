@@ -508,12 +508,13 @@ fn node_67_thins_with_air_balloon_and_gravity_mountain_on_the_way_to_unfair_stam
     };
     let attempt = rules_attempt(&question, POSITION_CAP);
     let Ok(Attempt::Answer {
-        answer: GoalAnswer::Odds { tree, .. },
-        ..
+        answer: GoalAnswer::Odds { odds, tree, .. },
+        positions,
     }) = attempt
     else {
         panic!("{attempt:?}");
     };
+    eprintln!("node 67: {odds}, {positions} positions");
     let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
     let (plays, _, _) = line_to_the_draw(&s, &tree.root);
     // Gravity Mountain, a Stadium with no card file, thins the hand before Lillie's too

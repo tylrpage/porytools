@@ -1152,8 +1152,19 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   checks). Tests: the Energy Lunar Cycle discards is an out until it is used, Ultra Ball's
   cost by count makes none, node 26's outs (`solver_outs.rs`), and the page's outs line
   (`Replay.outs.test.tsx`, fixtures `solver-lunar-cycle-*.json`)
-- ☐ [15 Spent outs stop tracking cards](docs/tickets/m6a/15-spent-outs-stop-tracking.md)
-  · blocked by 14
+- ☑ [15 Spent outs stop tracking cards](docs/tickets/m6a/15-spent-outs-stop-tracking.md)
+  · built (2026-12-04; `docs/solver.md`, "Built (M6a 15)"). `outs::required`: what the outs
+  not spent require, read from the position (an Ability used or being used, the turn's
+  Supporter played or being played, no copy where it could still be used, a Basic with the
+  Bench full), feeds `Thin::unread`/`harmless_play` and the draw groups instead of the
+  decklist's discard filters and in-play names. The Lunar Cycle board with Blank Supporters
+  and 3 Fighting Energy in the deck, "Riolu in hand": 76.10% → the reference's 76.48%. Nodes
+  44, 26, 67 keep their odds with fewer positions; node 44 with the Energy in hand 92.28% →
+  92.65% (76,451 positions, was 137,199). Test-only Energy Draw 3 Supporter (TEST-11). Found:
+  **missed line**, a requirement card played as a thin before a hand shuffle ("2 Riolu" on
+  that board 16.14% vs 17.20%; owner to decide whether it gets a ticket); **error** (there
+  before), a second draw before the shuffle splits Energy the first counted as playable
+  (`NotExact`, Energy Draw 2 after Lunar Cycle with Psychic Energy in the deck)
 - ☐ [16 Rule 2 searches for any kind of out](docs/tickets/m6a/16-rule-2-searches-for-any-kind-of-out.md)
   · blocked by 14
 - ☐ [17 The page lists the outs in play and in the hand](docs/tickets/m6a/17-page-lists-outs-in-play-and-hand.md)

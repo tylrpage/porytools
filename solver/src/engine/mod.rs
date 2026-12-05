@@ -1010,6 +1010,15 @@ impl<'c> Session<'c> {
         )
     }
 
+    /// The Pokémon whose Ability is being used, while its action is being played (the history
+    /// holds it only once it ends).
+    pub fn ability_in_use(&self) -> Option<Id> {
+        match self.building.as_ref()?.action.kind {
+            ActionKind::UseAbility { pokemon, .. } => Some(pokemon),
+            _ => None,
+        }
+    }
+
     /// The card effects still to run in the action being played: the one waiting for the
     /// pause's choice or chance, then the queued ones.
     pub fn effects_ahead(&self) -> impl Iterator<Item = &Effect> {

@@ -26,6 +26,7 @@ mod out_classes;
 mod outs;
 mod setup;
 mod small_boards;
+mod spent_outs;
 mod sure_out_groups;
 mod thin;
 mod unknown_prizes;

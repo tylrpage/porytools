@@ -13,10 +13,11 @@
 //! whose contents the player knows (so a goal card not drawn is in the deck).
 //!
 //! **Tracked cards.** The goal's prints, the sure searches, the other outs and the cards an
-//! out needs (`outs.rs`), and every card that isn't **harmless here**: a card whose use this
-//! turn has an effect that moves a card between zones (`inert::harmless_script`), that a
-//! discard filter other than "any card" passes, that an effect reads in play, or that the
-//! goal names (`Thin::unread`). The rest are harmless: playing one has no effect on the hand
+//! out not spent requires (`outs.rs`), and every card that isn't **harmless here**: a card
+//! whose use this turn has an effect that moves a card between zones
+//! (`inert::harmless_script`), that an out not spent requires (a discard filter other than
+//! "any card", a name read in play; `outs::required`, read from the position, M6a 15), or that
+//! the goal names (`Thin::unread`). The rest are harmless: playing one has no effect on the hand
 //! but taking it out, discarding one for a cost takes any card, and a search may find one
 //! in the deck. Classes are as the chance's outcomes merge prints (alike or inert cards); a
 //! class with a tracked print is tracked, and a goal print or a sure search's print must be
@@ -282,10 +283,11 @@ impl Search<'_> {
         let spent = supporter_spent_or_playing(state, self.cards, self.player);
         let given = given_in_play(self.cards, state, self.player, decklist);
         let usable = |card: &Card| usable_script(card, spent, &given);
+        let required = self.required(s);
         let harmless_card = |print: &str, card: &Card| {
             self.thin
                 .as_ref()
-                .is_some_and(|thin| thin.unread(self.goal, print, card))
+                .is_some_and(|thin| thin.unread(self.goal, print, card, &required))
                 && usable(card).is_none_or(harmless_script)
         };
         let limits = (playable && !prizes)
@@ -331,13 +333,19 @@ impl Search<'_> {
             let spent_out = playable
                 && (spent && card.is_supporter()
                     || limits.is_some() && self.drawing_no_more(state, print, card));
-            let out = !spent_out && outs.kind_of(print).is_some();
+            // A requirement card only while an out not spent requires it (`outs::required`).
+            let out = !spent_out
+                && match outs.kind_of(print) {
+                    Some(OutKind::Requirement) => required.card(card),
+                    Some(_) => true,
+                    None => false,
+                };
             let harmless = harmless_card(print, card)
                 || spent_out
                     && self
                         .thin
                         .as_ref()
-                        .is_some_and(|thin| thin.unread(self.goal, print, card));
+                        .is_some_and(|thin| thin.unread(self.goal, print, card, &required));
             // A print seen going back into the deck is tracked: its hands' later chances
             // differ by which copies they drew. So is one the thin's search can take.
             let weighed = listed.iter().any(|(p, _)| p == print) || thin_takes(card);
@@ -416,9 +424,10 @@ impl Search<'_> {
                 {
                     Role::Out
                 }
-                _ if members
-                    .iter()
-                    .any(|&i| outs.kind_of(&pool[i].0) == Some(OutKind::Requirement)) =>
+                _ if members.iter().any(|&i| {
+                    outs.kind_of(&pool[i].0) == Some(OutKind::Requirement)
+                        && card_of(&pool[i].0).is_some_and(|c| required.card(c))
+                }) =>
                 {
                     Role::Requirement
                 }

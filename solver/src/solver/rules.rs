@@ -1366,6 +1366,7 @@ impl Rules<'_, '_> {
     fn harmless_play(&self, s: &Session) -> Option<Command> {
         let thin = self.search.thin.as_ref()?;
         let state = s.state();
+        let required = self.search.required(s);
         self.legal(s).into_iter().find(|command| {
             thin.harmless_play(
                 self.search.cards,
@@ -1373,6 +1374,7 @@ impl Rules<'_, '_> {
                 state,
                 self.search.player,
                 command,
+                &required,
             )
         })
     }
@@ -1806,6 +1808,7 @@ impl Rules<'_, '_> {
                                 after.state(),
                                 self.search.player,
                                 &bench,
+                                &self.search.required(&after),
                             )
                         }) && after
                             .legal_commands()

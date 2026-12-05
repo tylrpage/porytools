@@ -160,28 +160,42 @@ out, or a card that meets an out's unmet **requirement** of a kind or name (the 
 Cycle discards, Solrock in play for it). "Needed" folds into outs. Requirements by count
 (Ultra Ball's two discards, Bench room) are met by any card and make no card an out; the draw
 groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is still found.
-- **Spent**: the out can't be used again this turn: its Ability used (or its name's), the
-  turn's Supporter played, no copy left in the deck, hand or play where it could still be
-  used, or a count requirement nothing this turn can meet (a Basic to bench with the Bench
-  full). Its requirements stop making outs. Every copy in the deck counts as able to reach
+- **Spent**: the out can't be used again this turn: its Ability used or being used (or its
+  name's), the turn's Supporter played or being played, no copy left where it could still be
+  used (the deck as the player knew it, the hand, the discard pile while an effect of the
+  decklist takes it back, being played, an activated Ability in play not yet used, any copy in
+  play while the decklist can take a Pokémon out of play), or a Basic to bench with the Bench
+  full. Its requirements stop making outs. Every copy in the deck counts as able to reach
   play: wherever tracking is read (a draw's groups, the harmless plays before a shuffle) a draw
   still to come can bring it, so the tighter "only if a draw or search is left" gives the same
-  answer.
+  answer. A name in play meets its requirement for the rest of the turn while nothing in the
+  decklist can take a Pokémon out of play; otherwise it never counts as met.
+- **Which outs** (built, M6a 15, `outs::required`): for tracking, a card of the decklist is an
+  out wherever its copies are, its searches finding any card of the decklist that is a goal
+  card or an out. That is a superset of the outs at the position, fixed for the turn: whether a
+  search finds something in the deck can come back with a shuffle of the hand, so it isn't
+  read here. An out that can't help only keeps more apart, never less (the same as for the
+  outs list, "Outs and goal-aware chance steps").
 - **Why spent is exact**: each way an out becomes spent is a fact of the turn so far that no
-  later play undoes (an Ability used, a Supporter played, copies only leave the places they
-  could be used from, the Bench only fills); so the outs not spent only shrink as the turn
-  goes on, and a card once harmless stays harmless. The argument of "Why a draw group's value
-  is exact for the line" (a later draw counts the earlier draws' harmless cards all together)
-  holds as before, and `SolveError::NotExact` still checks it at every draw.
+  later play undoes: an Ability used stays used, a Supporter played stays played, a Pokémon in
+  play only gives more names, copies only leave the places they could be used from (a card
+  shuffled back into the deck comes from the hand, or from play, which counts while the
+  decklist can take a Pokémon out of play), the Bench only fills, and a name in play stays
+  there while nothing can take it out. So the outs not spent only shrink as the turn goes on,
+  and a card once harmless stays harmless. The argument of "Why a draw group's value is exact
+  for the line" (a later draw counts the earlier draws' harmless cards all together) holds as
+  before, and `SolveError::NotExact` still checks it at every draw; the coupling argument of
+  thin before the shuffle (`thin.rs`) needs its card harmless for the rest of the turn, which
+  this gives.
 - **Covered**: the hand already meets a requirement for every use left (each unspent
   Ability that requires it, counted once per name limit). It can be undone by a shuffle of the
   hand, so it changes only which lines are proposed (rule 5's thin, M6a 12), never what the
   draw groups keep apart.
 - **The draw groups keep apart** the goal's cards, the outs not spent, and what legality and
   knowledge read (Bench room, Ultra Ball's room, prints seen going back into the deck). The
-  harmless test and the groups read the outs from the position, not from the decklist: this
-  is ticket 13's rule (a discard filter or an in-play read tracks a card only while its out
-  isn't spent), and its seams are this work's tests.
+  harmless test and the groups read the outs from the position, not from the decklist (built,
+  M6a 15): a discard filter or an in-play read tracks a card only while an out not spent
+  requires it.
 - **Rule 2**: a missing goal card first; otherwise each search that finds a different kind of
   out (a search, a draw Supporter, a card meeting a requirement of an out not spent) is an
   option, valued. A requirement card for an out that can't be used without it is searched
@@ -536,6 +550,31 @@ the kept board: no thin). Missed line found (not on a kept board, so not in the 
 rule searches for a card a drawing Ability needs (the kept board with no Energy in hand: 0%
 vs the reference's 65.42%, Fighting Gong taking the Energy for Lunar Cycle; with two drawing
 Abilities and one Energy, the second Energy for the second Ability).
+
+Built (M6a 15, `outs.rs` `required`, `thin.rs`, `sure_outs.rs`): **spent outs stop tracking
+cards** ("Outs" above: Spent, Which outs, Why spent is exact). The harmless test
+(`Thin::unread`, `Thin::harmless_play` and its Bench room) and the draw groups read what the
+outs not spent require from the position, no longer the decklist's discard filters and
+in-play names; an Ability being used and a Supporter being played count as spent during their
+own effects (`Session::ability_in_use`), and a requirement out is tracked only while
+`required` says so. The Lunar Cycle board of 11 with Blank Supporters and 3 Basic Fighting
+Energy in the deck, "Riolu in hand": 76.10% → the reference's 76.48%, a drawn Energy attached
+before the Supporter's shuffle. With Energy Draw 2 Pokémon still in the deck the Energy stays
+told apart in Lunar Cycle's draw; a Supporter's filter (the test-only Energy Draw 3 Supporter)
+reads nothing once the turn's Supporter is being played. Node 44 (88.55%, 7,442 → 5,460
+positions), node 26 (99.91%, 4,809 → 2,781), node 67 (34.09%, 6,007 → 4,851) keep their odds;
+node 44 with the Energy in hand rose 92.28% → 92.65% (137,199 → 76,451 positions, 5.9 s → 3.2
+s): it attaches a drawn Energy once Lunar Cycle is used, as that board does (the reference is
+too slow there to compare). The missed-lines list is unchanged. Tests:
+`solver/src/solver/tests/spent_outs.rs`. Missed line found (not on a kept board): **a
+requirement card played as a thin before a shuffle of the hand**: the same board, "2 Riolu",
+16.14% vs the reference's 17.20% (it attaches the hand's Basic Fighting Energy before the
+Draw 4 Supporter, a 14-card deck instead of 15, and uses Lunar Cycle only if the draw brings
+another; worked by hand); with Energy Draw 2 Pokémon in the deck, "Riolu in hand", 79.55% vs
+81.23%. Rule 3 plays only harmless cards, and a requirement card isn't one: playing it or
+shuffling it back is a choice to value. Error found (there before 15): with Psychic Energy in
+that deck too, Energy Draw 2 after Lunar Cycle is a second draw before the shuffle, and it
+splits the Psychic Energy the first counted as playable (`SolveError::NotExact`).
 
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.

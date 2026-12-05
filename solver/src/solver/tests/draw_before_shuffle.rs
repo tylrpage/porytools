@@ -13,7 +13,7 @@ use crate::solver::{GoalAnswer, LineStep, OptionPlay, SpeedUps};
 const PSYCHIC: &str = "MEE-5";
 
 /// The reference search's odds for the goal from the session's last node.
-fn reference(s: &Session<'static>, goal: &Goal) -> f64 {
+pub(super) fn reference(s: &Session<'static>, goal: &Goal) -> f64 {
     let record = s.record().clone();
     number(odds(cards(), &record, record.main_line_end(), goal, Horizon::ThisTurn).unwrap())
 }
@@ -161,7 +161,7 @@ fn with_many_fighting_energy_left_in_the_deck_lunar_cycle_after_the_supporter_wi
 /// Energy): Lunatone Active, Solrock on the Bench with the first `bench - 1` cards of `hand`,
 /// the Draw 4 Supporter and the rest of `hand` in hand, and `draw` for the turn. The deck: 2
 /// Riolu and `rest` (11 cards).
-fn lunar_cycle_draw_4_and(
+pub(super) fn lunar_cycle_draw_4_and(
     hand: [&str; 3],
     bench: usize,
     draw: &str,
@@ -193,7 +193,7 @@ fn add<'a>(list: &mut Vec<(&'a str, u32)>, print: &'a str, n: u32) {
 
 /// The board's answers for 1 and 2 Riolu equal the reference search's, with Lunar Cycle used
 /// before the Supporter in at least one.
-fn equal_to_the_reference_with_lunar_cycle_first(s: &Session<'static>) {
+pub(super) fn equal_to_the_reference_with_lunar_cycle_first(s: &Session<'static>) {
     let mut used_first = false;
     for goal in [in_hand(RIOLU, 1), in_hand(RIOLU, 2)] {
         let reference = reference(s, &goal);

@@ -13,9 +13,14 @@ use super::*;
 
 /// Every goal: the plain search, all speed-ups, and all but `out_classes` give the same odds.
 /// How many goals had odds strictly between 0 and 1, and the positions searched with all
-/// speed-ups without and with `out_classes`, summed.
+/// speed-ups without and with `out_classes`, summed. Sure-out groups are off: a draw they value
+/// merges what `out_classes` would (a Supporter drawn while one is being played, M6a 15), so
+/// they would hide what it saves.
 fn same_odds(record: &Record, goals: &[Goal]) -> (usize, u64, u64) {
-    let all = SpeedUps::ALL;
+    let all = SpeedUps {
+        sure_out_groups: false,
+        ..SpeedUps::ALL
+    };
     let without = SpeedUps {
         out_classes: false,
         ..all
