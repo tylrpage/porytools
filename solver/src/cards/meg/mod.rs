@@ -3,3 +3,4 @@
 pub(super) mod abra;
 pub(super) mod kadabra;
 pub(super) mod rare_candy;
+pub(super) mod strange_timepiece;

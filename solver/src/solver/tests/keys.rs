@@ -179,6 +179,7 @@ fn equal_keys_give_equal_legal_commands() {
         walk(&mut seen, s.clone(), &mut rng, "tiny deck");
     }
     // Enough positions met again by other lines for the test to mean something (2,579 to
-    // 2,707 over seeds 0 to 4, 7 and 10, M6 26).
-    assert!(seen.again > 2000, "only {} positions met again", seen.again);
+    // 2,707 over seeds 0 to 4, 7 and 10, M6 26; 1,762 to 1,887 once the walks could also play
+    // Strange Timepiece and Dawn, 2026-12-05).
+    assert!(seen.again > 1500, "only {} positions met again", seen.again);
 }

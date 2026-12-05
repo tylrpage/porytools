@@ -5,8 +5,8 @@
 //!
 //! A key covers everything that can change what follows: the whole table (each deck's known
 //! top and bottom, its pool's count and contents), the facts the rules read from the history
-//! (what each player did this turn, when each Pokémon in play came into play and last
-//! evolved, which used its Ability, who has looked at their deck), and, before the player's
+//! (what each player did this turn, when each Pokémon in play came into play, last
+//! evolved and whether it devolved this turn, which used its Ability, who has looked at their deck), and, before the player's
 //! first deck search, what they knew of their deck (draws and searches are chances from it).
 //! The history before the node the search starts from is the same for every position of the
 //! search, so its other facts are left out.
@@ -58,8 +58,9 @@ use crate::engine::{Command, Pick, Session};
 use crate::game::action::ConditionKind;
 use crate::game::knowledge::own_deck_with_weights;
 use crate::game::queries::{
-    abilities_used_this_turn, ability_uses_this_turn, energy_attached_this_turn, has_seen_deck,
-    paralysis_ends, play_turns, retreated_this_turn, stadium_played_this_turn, supporter_played_this_turn,
+    abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
+    has_seen_deck, paralysis_ends, play_turns, retreated_this_turn, stadium_played_this_turn,
+    supporter_played_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
@@ -409,6 +410,8 @@ impl<'a> Keys<'a> {
                 entered.unwrap_or(NONE),
                 evolved.unwrap_or(NONE),
                 used.contains(&bottom) as u32,
+                // Evolving reads it (Strange Timepiece: "can't evolve this turn").
+                devolved_this_turn(state, bottom) as u32,
             ]);
             if conditions.rotation == Some(ConditionKind::Paralyzed) {
                 key.push(paralysis_ends(state, bottom).unwrap_or(NONE));

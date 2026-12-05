@@ -6,27 +6,14 @@ file lands.
 
 ## DSL word / Effect
 
-- **"Played from hand to evolve" Trigger** (2): Kadabra MEG-55 (Psychic Draw), Alakazam MEG-56
-  (Psychic Draw). Only `when_played_from_hand_to_bench` exists.
-- **Search to the deck, with a shuffle** (1): Sacred Ash DRI-168. `Effect::Search` has no
-  `to: Deck`; needs the shuffle step and an "up to" min from a public zone.
-- **One-of-each search in one reveal** (3): Dawn PFL-87, Hilda WHT-84, Telepathic Psychic
-  Energy POR-88 (the last is a single search, but onto the Bench from an attach trigger). A
-  single `Search` has one count and one filter.
-- **Stage / Evolution `Property`** (2): Dawn PFL-87 (Stage 1, Stage 2), Hilda WHT-84
-  (Evolution Pokémon). Only `Property::Basic` exists.
-- **Energy-card `Property`** (1): Hilda WHT-84. `Property::BasicEnergy` doesn't cover Special
-  Energy.
-- **Draw count read from the table or from a prior step** (2): Morty's Conviction TEF-155
-  (opponent's Bench size), Gwynn PBL-78 (3 per card discarded). `Effect::Draw` takes a fixed `u32`.
-- **"Up to n" discard** (1): Gwynn PBL-78. `Discard` takes an exact count.
-- **Attach Energy from the discard pile** (1): Wondrous Patch PFL-94. No attach effect.
-- **Devolve + "can't evolve this turn" marker** (1): Strange Timepiece MEG-128.
 - **Damage-counter placement** (2): Flutter Mane PRE-43 (Hex Hurl, in any way you like),
-  Alakazam MEG-56 (Powerful Hand, counters per card in hand).
-- **Opponent's hand to the bottom of their deck, with "if they did" draw** (1): Special Red
-  Card CRI-82. Also needs an opponent Prize-count condition (`PrizesRemaining(n)` is the
-  player's, exact match).
+  Alakazam MEG-56 (Powerful Hand, counters per card in hand). Alakazam's Psychic Draw is
+  covered (`when_played_from_hand_to_evolve`, as Kadabra's).
+
+Closed 2026-12-04 (words in `docs/engine.md`, "Words from card-gaps.md"): the evolve trigger,
+a discard-pile search into the deck, one-of-each searches (no word: one search per kind),
+the Stage, Evolution and Energy filters, draws for each Benched Pokémon or discarded card,
+"up to n" discards, attaching from the discard pile, devolving, and Special Red Card's words.
 
 ## Rules layer (needs a ruling or engine layer, not just a word)
 
