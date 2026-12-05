@@ -18,7 +18,7 @@ Requirements are read from the card files' scripts by DSL word, never by card na
 
 **Acceptance criteria:**
 
-- [ ] The outs line shows Abilities in play not spent and outs in the hand.
-- [ ] Spent outs are left off.
-- [ ] Requirements are read from the card files' scripts by DSL word; no card name or print in
+- [x] The outs line shows Abilities in play not spent and outs in the hand.
+- [x] Spent outs are left off.
+- [x] Requirements are read from the card files' scripts by DSL word; no card name or print in
       the out code.

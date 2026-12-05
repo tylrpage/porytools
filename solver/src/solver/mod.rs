@@ -47,7 +47,7 @@ pub use line::{
     OptionPlay, Others, Question, answer, attempt, line_tree, line_tree_from, line_tree_going,
     line_tree_going_with, line_tree_with,
 };
-pub use outs::{Out, OutKind, Outs, outs};
+pub use outs::{Out, OutKind, OutPlace, Outs, outs};
 use reach::Reacher;
 pub use rules::attempt as rules_attempt;
 pub use table::rules_table;

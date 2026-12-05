@@ -6,6 +6,7 @@ import type { Out } from "./Out.ts";
  */
 export type Outs = { 
 /**
- * By kind, then in the decklist's order.
+ * By kind, then in the decklist's order; on a result (`outs`, ticket M6a 17), those in the
+ * deck, then the hand's, then the Abilities in play.
  */
 outs: Array<Out>, };

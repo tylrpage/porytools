@@ -1172,8 +1172,14 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   choice; with a drawing Ability usable they join it as options. "Lunar Cycle after Fighting
   Gong" with no Energy in hand, "Hariyama": 0% → the reference's 65.42%. Node 67, "Unfair
   Stamp": 34.09% → 35.66%; nodes 44 and 26 unchanged; missed-lines list unchanged
-- ☐ [17 The page lists the outs in play and in the hand](docs/tickets/m6a/17-page-lists-outs-in-play-and-hand.md)
-  · blocked by 14
+- ☑ [17 The page lists the outs in play and in the hand](docs/tickets/m6a/17-page-lists-outs-in-play-and-hand.md)
+  · built (2026-12-04; `docs/solver.md`, "Outs", the page's outs list). `Out.place` (deck,
+  hand, play) and `Out.ability`; `outs::listed_outs` adds the hand's outs and the Abilities in
+  play not spent to a result (the rules still read the deck's), goal cards in the hand
+  included. The outs line opens to one list, each card named once ("Riolu, Basic Fighting
+  Energy, Lunar Cycle (Lunatone)"; owner, 2026-12-04: no groups by place); the feedback keeps
+  where each is. Node 44: Lunar Cycle (Lunatone), Ultra Ball and Meowth ex in the hand; gone
+  after Lunar Cycle (node 50)
 - ~~[13 Tracking reads what the rest of the turn can still use](docs/tickets/m6a/13-tracking-reads-what-the-turn-can-still-use.md)~~
   **Replaced** by the out unification above (owner grill, 2026-12-04). Was: blocked by none (11 done). The missed line of 11 (owner, 2026-12-04), generalized: a
   discard filter or an in-play read tracks a card only while an effect with it can still be

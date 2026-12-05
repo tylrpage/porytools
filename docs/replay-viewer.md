@@ -299,9 +299,10 @@ Top to bottom:
    options picked in the line tree (the best where none is picked), every draw group weighted
    by its chance; picking a draw group doesn't change it (M6a 07, owner 2026-12-04).
 3. Each of the next lists is one collapsed line (`<details>`) with a count: "Outs (4, 1
-   unsupported)" opens to "Riolu, Ultra Ball, Poké Pad, Fighting Gong": the goal's outs (`docs/solver.md`,
-   "Outs and goal-aware chance steps"), each by its card name, an unsupported one marked
-   "(unsupported)"; "Outs: none" (not collapsed) when no card can get there (M6 22). Then "Not
+   unsupported)" opens to one list, "Riolu (unsupported), Ultra Ball, Fighting Gong, Lunar
+   Cycle (Lunatone)": the goal's outs in the deck, in the hand (goal cards too) and in play
+   (`docs/solver.md`, "Outs"), each card named once, an Ability in play by its name and its
+   Pokémon's, an unsupported one marked "(unsupported)" (M6a 17; one list, owner 2026-12-04). "Outs: none" (not collapsed) when no card can get there (M6 22). Then "Not
    considered (1)" when cards with a card file have an effect no line rule classifies: the
    solver never plays them (`docs/solver.md`, "Outs").
 4. "Card support: 2 unsupported cards · 3 not reviewed yet", opening to "Unsupported cards

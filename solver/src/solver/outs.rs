@@ -56,7 +56,8 @@ use crate::engine::Session;
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Outs {
-    /// By kind, then in the decklist's order.
+    /// By kind, then in the decklist's order; on a result (`outs`, ticket M6a 17), those in the
+    /// deck, then the hand's, then the Abilities in play.
     pub outs: Vec<Out>,
 }
 
@@ -68,16 +69,35 @@ impl Outs {
 }
 
 /// A card of the decklist that, drawn, can get the player to the goal this turn, or that an
-/// out not spent still requires.
+/// out not spent still requires; on a result, also one in the hand, or an Ability in play.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Out {
+    /// The card; for an Ability in play, the Pokémon's top card.
     pub print: Print,
     pub kind: OutKind,
     /// Whether the engine runs the card's effects (`cards::status`); an unsupported out is
     /// treated as blank.
     pub supported: bool,
+    /// Where it is.
+    pub place: OutPlace,
+    /// For an Ability in play, its name ("Lunar Cycle").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ability: Option<String>,
+}
+
+/// Where an out is (ticket M6a 17).
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum OutPlace {
+    /// In the deck as the player knew it.
+    Deck,
+    Hand,
+    /// An Ability of a Pokémon in play, not yet used this turn.
+    Play,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -110,17 +130,17 @@ pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) ->
     let known = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
     let state = game::fold(&known, node).map_err(SolveError::Record)?;
     let decklist = known.start.players[player as usize].deck.contents.clone();
-    Ok(outs_at(cards, goal, &state, player, decklist.as_ref(), true))
+    Ok(listed_outs(cards, goal, &state, player, decklist.as_ref(), true))
 }
 
 impl Search<'_> {
-    /// The goal's outs at the search's start.
+    /// The goal's outs at the search's start, as the result lists them (`listed_outs`).
     pub(super) fn outs(&self, s: &Session) -> Outs {
         let decklist = s.record().start.players[self.player as usize]
             .deck
             .contents
             .as_ref();
-        outs_at(
+        listed_outs(
             self.cards,
             self.goal,
             s.state(),
@@ -262,7 +282,9 @@ pub(super) fn outs_and_kinds(
             let out = Out {
                 print: (*print).clone(),
                 kind: (*kind)?,
-                supported: matches!(cards::status(card), Status::Supported(_)),
+                supported: supported(card),
+                place: OutPlace::Deck,
+                ability: None,
             };
             Some((out, *script))
         })
@@ -287,7 +309,9 @@ pub(super) fn outs_and_kinds(
                 required.push(Out {
                     print: print.clone(),
                     kind: OutKind::Requirement,
-                    supported: matches!(cards::status(card), Status::Supported(_)),
+                    supported: supported(card),
+                    place: OutPlace::Deck,
+                    ability: None,
                 });
             }
         }
@@ -306,6 +330,210 @@ pub(super) fn outs_and_kinds(
         outs: found.into_iter().map(|(out, _)| out).chain(required).collect(),
     };
     (outs, every)
+}
+
+/// Whether the engine runs the card's effects.
+fn supported(card: &Card) -> bool {
+    matches!(cards::status(card), Status::Supported(_))
+}
+
+/// The goal's outs as a result lists them (ticket M6a 17, `docs/solver.md`, "Outs", the page's
+/// outs list): those in the deck (`outs_at`), then the outs in the hand, then the activated
+/// Abilities of the player's Pokémon in play not yet used this turn that can bring a goal card
+/// or an out. Spent outs are left off: a Supporter once the turn's is played, a Pokémon whose
+/// Ability one in play already gives, a Basic with the Bench full, an Ability used (or its
+/// name's); a requirement card only while an out not spent requires it, covered or not. A goal
+/// card in the hand is listed too (owner, 2026-12-04).
+pub(super) fn listed_outs(
+    cards: &Cards,
+    goal: &Goal,
+    state: &State,
+    player: Player,
+    decklist: Option<&Contents>,
+    ability_copies: bool,
+) -> Outs {
+    let (mut outs, every) = outs_and_kinds(cards, goal, state, player, decklist, ability_copies);
+    let Some(list) = decklist else {
+        return outs;
+    };
+    let me = &state.players[player as usize];
+    let supporter_played = super::inert::supporter_spent_or_playing(state, cards, player);
+    let given = if ability_copies {
+        given_in_play(cards, state, player, list)
+    } else {
+        Vec::new()
+    };
+    let bench_full = me.bench.len() >= crate::game::queries::bench_limit(state, player);
+    let in_play = names_in_play(cards, state, player);
+    let kind_of = |print: &str| every.iter().find(|(p, _)| p == print).map(|(_, k)| *k);
+
+    // The Abilities in play still to use that can bring a goal card or an out.
+    let in_deck: Vec<&Card> = outs
+        .outs
+        .iter()
+        .filter(|o| o.kind != OutKind::Requirement)
+        .filter_map(|o| cards.of_print(&o.print))
+        .collect();
+    let in_discard: Vec<&Card> = me
+        .discard
+        .iter()
+        .filter_map(|&id| {
+            let print = state.print_of(id)?;
+            kind_of(print)
+                .is_some_and(|k| k != OutKind::Requirement)
+                .then(|| cards.of_print(print))?
+        })
+        .collect();
+    let finds = Finds {
+        in_deck: &in_deck,
+        in_discard: &in_discard,
+        to_play: !reads_only_the_hand(goal),
+    };
+    let usable = usable_in_play(cards, state, player);
+    let mut abilities: Vec<(Out, &Script)> = Vec::new();
+    for pk in me.active.iter().chain(&me.bench) {
+        let Some(card) = pk
+            .stack
+            .last()
+            .and_then(|&id| cards.of_print(state.print_of(id)?))
+        else {
+            continue;
+        };
+        let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {
+            continue;
+        };
+        let Some(ability) = pokemon.ability.as_ref().filter(|a| a.trigger.is_none()) else {
+            continue;
+        };
+        if !usable.iter().any(|u| std::ptr::eq(*u, &ability.script)) {
+            continue;
+        }
+        let Some(kind) = finds.kind(&ability.script) else {
+            continue;
+        };
+        abilities.push((
+            Out {
+                print: card.id.clone(),
+                kind,
+                supported: supported(card),
+                place: OutPlace::Play,
+                ability: card.abilities.first().map(|a| a.name.clone()),
+            },
+            &ability.script,
+        ));
+    }
+
+    // The outs in the hand, each print once.
+    let mut hand: Vec<(Out, Option<&Script>)> = Vec::new();
+    for &id in &me.hand {
+        let Some(print) = state.print_of(id) else {
+            continue;
+        };
+        let Some(card) = cards.of_print(print) else {
+            continue;
+        };
+        if hand.iter().any(|(o, _)| o.print == print) {
+            continue;
+        }
+        let script = usable_script(card, supporter_played, &given);
+        let usable = match kind_of(print) {
+            None | Some(OutKind::Requirement) => false,
+            Some(OutKind::Named) => true,
+            Some(_) => script.is_some() && !(card.is_basic_pokemon() && bench_full),
+        };
+        if usable && let Some(kind) = kind_of(print) {
+            hand.push((
+                Out {
+                    print: print.to_string(),
+                    kind,
+                    supported: supported(card),
+                    place: OutPlace::Hand,
+                    ability: None,
+                },
+                script,
+            ));
+        }
+    }
+
+    // Requirement cards in the hand, and those in the deck an out in the hand requires, of
+    // the outs not spent: in the deck, in the hand and the Abilities in play.
+    let deck_scripts: Vec<&Script> = outs
+        .outs
+        .iter()
+        .filter(|o| o.kind != OutKind::Requirement)
+        .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given))
+        .collect();
+    let hand_scripts: Vec<&Script> = hand.iter().filter_map(|(_, s)| *s).collect();
+    let required_by = |scripts: &[&Script], card: &Card| scripts.iter().any(|s| requires(s, card, &in_play));
+    let ability_scripts: Vec<&Script> = abilities.iter().map(|(_, s)| *s).collect();
+    let is_out = |print: &str, listed: &[(Out, Option<&Script>)]| {
+        kind_of(print).is_some_and(|k| k != OutKind::Requirement)
+            || listed.iter().any(|(o, _)| o.print == print)
+    };
+    let mut hand_requirements: Vec<Out> = Vec::new();
+    for &id in &me.hand {
+        let Some(print) = state.print_of(id) else {
+            continue;
+        };
+        let Some(card) = cards.of_print(print) else {
+            continue;
+        };
+        if is_out(print, &hand) || hand_requirements.iter().any(|o| o.print == print) {
+            continue;
+        }
+        let required = required_by(&deck_scripts, card)
+            || required_by(&hand_scripts, card)
+            || required_by(&ability_scripts, card);
+        if required {
+            hand_requirements.push(Out {
+                print: print.to_string(),
+                kind: OutKind::Requirement,
+                supported: supported(card),
+                place: OutPlace::Hand,
+                ability: None,
+            });
+        }
+    }
+    let deck_prints: Vec<&Print> = outs.outs.iter().map(|o| &o.print).collect();
+    let mut deck_requirements: Vec<Out> = Vec::new();
+    for (print, card) in list
+        .iter()
+        .filter(|(print, _)| !deck_prints.contains(&print))
+        .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
+    {
+        let in_deck = all_in_deck(state, player, list, print);
+        if in_deck && kind_of(print).is_none() && required_by(&hand_scripts, card) {
+            deck_requirements.push(Out {
+                print: print.clone(),
+                kind: OutKind::Requirement,
+                supported: supported(card),
+                place: OutPlace::Deck,
+                ability: None,
+            });
+        }
+    }
+    outs.outs.extend(deck_requirements);
+    outs.outs.extend(hand.into_iter().map(|(o, _)| o));
+    outs.outs.extend(hand_requirements);
+    outs.outs.extend(abilities.into_iter().map(|(o, _)| o));
+    outs
+}
+
+/// Whether a copy of the print is still in the deck as the player knew it.
+fn all_in_deck(state: &State, player: Player, list: &Contents, print: &str) -> bool {
+    let me = &state.players[player as usize];
+    let count = |ids: &[Id]| {
+        ids.iter()
+            .filter(|&&id| state.print_of(id) == Some(print))
+            .count()
+    };
+    let mut gone =
+        count(&me.hand) + count(&me.discard) + count(&me.lost_zone) + count(&me.prizes) + count(&me.pending);
+    for pk in me.active.iter().chain(&me.bench) {
+        gone += count(&pk.stack) + count(&pk.attached);
+    }
+    let copies = list.iter().find(|(p, _)| p == print).map_or(0, |(_, n)| *n);
+    copies as usize > gone
 }
 
 /// What the outs not spent still require, read from the position (ticket M6a 15,

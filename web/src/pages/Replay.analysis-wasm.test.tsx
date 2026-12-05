@@ -85,7 +85,8 @@ describe('the Analysis tab through the WASM solver', () => {
     const sheet = screen.getByRole('dialog', { name: 'Analysis' })
 
     // Mega Lucario ex (its attacks have no effect yet) and the Ultra Ball left in the deck,
-    // which finds any Pokémon. Poké Pad can't (a Rule Box), nor Fighting Gong (a Stage 1).
+    // which finds any Pokémon, and the Ultra Ball in the hand (named once). Poké Pad can't (a
+    // Rule Box), nor Fighting Gong (a Stage 1).
     findOdds(sheet, 'Mega Lucario ex', 1)
     const card = within(sheet).getAllByRole('article')[0]
     await within(card).findByText('100%', {}, slow)
@@ -124,7 +125,7 @@ describe('the Analysis tab through the WASM solver', () => {
     const json = JSON.parse(written[0])
     expect(json.answer.odds).toBe(1)
     expect(json.answer.line.join(' ')).toMatch(/Ultra Ball/)
-    expect(json.outs).toEqual(['Mega Lucario ex', 'Ultra Ball'])
+    expect(json.outs).toEqual(['Mega Lucario ex', 'Ultra Ball', 'Ultra Ball (in your hand)'])
     expect(json.notConsidered).toEqual([])
   }, 20_000)
 })

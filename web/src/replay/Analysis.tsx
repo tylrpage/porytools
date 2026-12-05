@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import CardName from '../components/CardName.tsx'
+import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
@@ -640,7 +641,10 @@ function goalFeedback({
           const card = run?.cards.find((c) => c.prints.includes(print))
           return card ? [card.name] : []
         })
-      outs = named((a.outs?.outs ?? []).map((out) => out.print))
+      outs = (a.outs?.outs ?? []).flatMap((out) => {
+        const card = run?.cards.find((c) => c.prints.includes(out.print))
+        return card ? [outWords(out, card)] : []
+      })
       notConsidered = named(a.notConsidered ?? [])
     }
   }
@@ -692,19 +696,24 @@ function CopyButton({
 }
 
 /**
- * "Outs: Riolu (unsupported), Ultra Ball, …": the goal's outs, worked out by the solver from
- * the card files (docs/solver.md, "Outs and goal-aware chance steps"), so the player can spot
- * a missing or unsupported one.
+ * "Outs (4, 1 unsupported)", opened: "Riolu (unsupported), Ultra Ball, Basic Fighting Energy,
+ * Lunar Cycle (Lunatone)". The goal's outs, worked out by the solver from the card files
+ * (docs/solver.md, "Outs"), in the deck, in the hand and in play, in one list (owner,
+ * 2026-12-04), each card named once, so the player can spot a missing or unsupported one. An
+ * Ability in play is named with its Pokémon.
  */
 function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
   // An answer from a test's stand-in may come without outs.
   if (!outs) return null
-  const shown = outs.outs.flatMap((out) => {
+  const shown: { card: Card; out: Out }[] = []
+  for (const out of outs.outs) {
     const card = cards.find((c) => c.prints.includes(out.print))
-    return card ? [{ card, supported: out.supported }] : []
-  })
+    const same = (s: { card: Card; out: Out }) =>
+      s.card.id === card?.id && (s.out.ability ?? null) === (out.ability ?? null)
+    if (card && !shown.some(same)) shown.push({ card, out })
+  }
   if (shown.length === 0) return <p className="muted small">Outs: none</p>
-  const unsupported = shown.filter((s) => !s.supported).length
+  const unsupported = shown.filter((s) => !s.out.supported).length
   return (
     <details className="goal-more small">
       <summary>
@@ -712,16 +721,29 @@ function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
         {unsupported > 0 && `, ${unsupported} unsupported`})
       </summary>
       <p>
-        {shown.map(({ card, supported }, i) => (
-          <span key={card.id}>
+        {shown.map(({ card, out }, i) => (
+          <span key={`${card.id}-${out.ability ?? ''}`}>
             {i > 0 && ', '}
-            <CardName card={card} />
-            {!supported && ' (unsupported)'}
+            {out.ability ? (
+              <>
+                {out.ability} (<CardName card={card} />)
+              </>
+            ) : (
+              <CardName card={card} />
+            )}
+            {!out.supported && ' (unsupported)'}
           </span>
         ))}
       </p>
     </details>
   )
+}
+
+/** An out as the feedback names it: the card's name, an Ability in play with its Pokémon, and
+ *  where it is when not in the deck ("Ultra Ball (in your hand)"). */
+function outWords(out: Out, card: Card): string {
+  if (out.ability) return `${out.ability} (${card.name})`
+  return out.place === 'hand' ? `${card.name} (in your hand)` : card.name
 }
 
 /** "Not considered: …": cards with a card file whose effect no line rule classifies, which the

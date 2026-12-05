@@ -204,6 +204,17 @@ groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is s
   unchanged.
 - **The page's outs list**: cards in the deck and the hand, and Abilities in play not spent
   ("Lunar Cycle (Lunatone)"); spent outs are left off, covered ones stay; no "for what".
+  Built (M6a 17, `outs::listed_outs`): each `Out` has its `place` (deck, hand, play) and an
+  Ability in play its `ability` name, the Pokémon's top card as its print; the rules still
+  read only the deck's (`outs_at`). In the hand: a card that is an out wherever it is and that
+  the player could still use (a Supporter only while the turn's isn't played, no Pokémon
+  whose Ability one in play gives, no Basic with the Bench full), a goal card (owner,
+  2026-12-04), and a requirement card while an out not spent (in the deck, the hand or play)
+  requires it. A requirement card in the deck only an out in the hand requires is listed too.
+  The page shows them as one list, each card named once (owner, 2026-12-04); the feedback's
+  `outs` keeps where each is ("Ultra Ball (in your hand)", "Lunar Cycle (Lunatone)"). Node 44, "Solrock and Riolu in hand": Lunar Cycle (Lunatone) in play,
+  Ultra Ball and Meowth ex in the hand; node 50, after Lunar Cycle: none in play, and the Energy
+  in the hand no longer listed.
 - **Generic by DSL word**: requirements are read from the card files' scripts by the words
   they use (a condition on a name in play, a cost with a filter, a cost by count, a once-a-turn
   limit), never by card name: Lunar Cycle's live in Lunatone's card file. A new requirement

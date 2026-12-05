@@ -2,17 +2,22 @@
 
 use super::*;
 use crate::engine::{Command, Session};
-use crate::solver::{OutKind, outs};
+use crate::solver::{OutKind, OutPlace, outs};
 
 const NIGHT_STRETCHER: &str = "ASC-196"; // A Pokémon or Basic Energy from the discard pile
 const LILLIES: &str = "ASC-192"; // Shuffle your hand in, draw 6 (8 with 6 prizes)
 const MEOWTH_EX: &str = "POR-62"; // Benched from the hand: search for a Supporter
 
-/// The goal's outs at the session's last node, by print with their kind.
+/// The goal's outs in the deck at the session's last node, by print with their kind.
 fn outs_now(s: &Session, goal: &Goal) -> Vec<(String, OutKind)> {
     let record = s.record();
     let found = outs(cards(), record, record.main_line_end(), goal).unwrap();
-    found.outs.into_iter().map(|o| (o.print, o.kind)).collect()
+    found
+        .outs
+        .into_iter()
+        .filter(|o| o.place == OutPlace::Deck)
+        .map(|o| (o.print, o.kind))
+        .collect()
 }
 
 fn is_out(s: &Session, goal: &Goal, print: &str) -> bool {
@@ -122,9 +127,17 @@ fn a_result_carries_the_goals_outs() {
         panic!("already true");
     };
     assert_eq!(shown, outs(cards(), record, at, &goal).unwrap());
-    // Ultra Ball's two discards are a cost by count: no Energy is an out by paying it.
-    let prints: Vec<&str> = shown.outs.iter().map(|o| o.print.as_str()).collect();
-    assert_eq!(prints, [RIOLU, ULTRA_BALL]);
+    // Ultra Ball's two discards are a cost by count: no Energy is an out by paying it. The
+    // Ultra Ball drawn this turn is one in the hand (ticket M6a 17).
+    let prints: Vec<(&str, OutPlace)> = shown.outs.iter().map(|o| (o.print.as_str(), o.place)).collect();
+    assert_eq!(
+        prints,
+        [
+            (RIOLU, OutPlace::Deck),
+            (ULTRA_BALL, OutPlace::Deck),
+            (ULTRA_BALL, OutPlace::Hand)
+        ]
+    );
 }
 
 #[test]
@@ -218,5 +231,27 @@ fn the_web_fixtures_of_an_answer_with_a_requirement_out_are_current() {
     super::line_rules::fixture(
         "solver-lunar-cycle-answer.json",
         serde_json::to_string(&answer).unwrap(),
+    );
+}
+
+#[test]
+fn a_goal_card_in_the_hand_is_listed_as_an_out_there() {
+    // "2 Riolu in hand" with one Riolu in hand (owner, 2026-12-04): the result lists it in
+    // the hand as well as the Riolu in the deck.
+    let hand = [MAKUHITA, RIOLU, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+    let s = your_turn_1(deck_with(&[]), &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let record = s.record();
+    let found = outs(cards(), record, record.main_line_end(), &in_hand(RIOLU, 2)).unwrap();
+    let listed: Vec<(&str, OutKind, OutPlace)> = found
+        .outs
+        .iter()
+        .map(|o| (o.print.as_str(), o.kind, o.place))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            (RIOLU, OutKind::Named, OutPlace::Deck),
+            (RIOLU, OutKind::Named, OutPlace::Hand)
+        ]
     );
 }

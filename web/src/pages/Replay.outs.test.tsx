@@ -1,17 +1,15 @@
-// The outs line on the Analysis tab (docs/solver.md, "Outs"), with the run stubbed: a fake
-// Worker takes it and the test answers with the line rules' answer for "Riolu in hand", Solrock
-// Active and Lunatone on the Bench with Lunar Cycle still to use (`solver-lunar-cycle-board.json`,
-// `solver-lunar-cycle-answer.json`, kept by the solver's tests).
+// The outs line on the Analysis tab (docs/solver.md, "Outs", the page's outs list) through the
+// real WASM solver (no Worker under jsdom, so runs go on the main thread): "Riolu in hand",
+// Solrock Active and Lunatone on the Bench with Lunar Cycle still to use, two Basic Fighting
+// Energy in hand (`solver-lunar-cycle-board.json`, kept by the solver's tests).
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker } from '../game/fakeAnalysisWorker.ts'
+import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
-import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import board from '../../../solver/tests/fixtures/solver-lunar-cycle-board.json?raw'
-import lunarCycleAnswer from '../../../solver/tests/fixtures/solver-lunar-cycle-answer.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 
 beforeAll(async () => {
@@ -22,28 +20,19 @@ beforeAll(async () => {
 })
 
 beforeEach(() => {
-  FakeWorker.all = []
   localStorage.clear()
   localStorage.setItem(
     'porytools.replay.session',
     JSON.stringify({ kind: 'study', study: { record: JSON.parse(board), notes: [] } }),
   )
-  vi.stubGlobal('Worker', FakeWorker)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      async (url: string) =>
-        new Response(url.endsWith('card-support.json') ? '{"version":1,"cards":{}}' : cardsJson),
-    ),
-  )
+  vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
 })
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
+/** Real searches on a busy machine (the whole suite at once) can take a few seconds. */
+const slow = { timeout: 5000 }
 
 describe('the outs line', () => {
-  it('lists the card an out requires like any other out', async () => {
+  it('lists the outs in the deck, in the hand and the Abilities in play in one list', async () => {
     render(
       <MemoryRouter initialEntries={['/replay']}>
         <App />
@@ -58,13 +47,16 @@ describe('the outs line', () => {
     const option = within(select).getByRole('option', { name: 'Riolu' }) as HTMLOptionElement
     fireEvent.change(select, { target: { value: option.value } })
     fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
-    answer(JSON.parse(lunarCycleAnswer) as GoalAnswer)
 
-    // Riolu, and the Basic Fighting Energy Lunar Cycle discards: no "for what".
     const card = within(sheet).getAllByRole('article')[0]
-    const outs = within(card)
-      .getByText(/^Outs \(/)
-      .closest('details')!
-    expect(outs).toHaveTextContent(/Outs \(2.*\)Riolu.*, Basic Fighting Energy$/)
-  })
+    const summary = await within(card).findByText(/^Outs \(/, {}, slow)
+    const outs = summary.closest('details')!
+    // One list (owner, 2026-12-04): Riolu, the Basic Fighting Energy Lunar Cycle discards (in
+    // the deck and in the hand, named once), and Lunar Cycle itself on the Lunatone in play, by
+    // Ability and Pokémon: no "for what". Riolu's attack has no effect yet.
+    expect(summary).toHaveTextContent(/^Outs \(3, 1 unsupported\)$/)
+    expect(outs).toHaveTextContent(
+      /^Outs \(3, 1 unsupported\)Riolu \(unsupported\), Basic Fighting Energy, Lunar Cycle \(Lunatone\)$/,
+    )
+  }, 20_000)
 })

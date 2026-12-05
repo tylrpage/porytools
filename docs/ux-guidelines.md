@@ -234,7 +234,8 @@ Studies and notes".
   marker (that reads as the next node); two at one node stack vertically.
 - **Secondary lists start collapsed, one line each** (owner, 2026-12-04): under a number,
   lists that support it (the outs, Not considered, card support) are each a `<details>` line
-  with a count in its summary ("Outs (5, 1 unsupported)"), so the number and the line tree
+  with a count in its summary ("Outs (5, 1 unsupported)"; opened, the outs are one list
+  whether in the deck, the hand or play, each named once, owner 2026-12-04), so the number and the line tree
   stay near the top. It opens on the best option and, at each chance step, the
   likeliest group that can still reach the goal.
 - **Looking at a line never changes the Study.** Lines open as temporary branches with
