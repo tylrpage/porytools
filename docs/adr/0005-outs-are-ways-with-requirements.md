@@ -27,7 +27,9 @@ its own, for little gain); counting a copy in the deck as still usable only when
 search left could bring it (the same answer wherever tracking is read, since the draw being
 grouped can always bring it, and more work at every position).
 
-**Consequences:** requirements by count (Ultra Ball's two discards, Bench room) stay room, met
+**Consequences:** requirements are read from the card files' scripts by DSL word, never by
+card name, so the out code grows by word, not by card (Lunar Cycle's requirements live in
+Lunatone's card file). Requirements by count (Ultra Ball's two discards, Bench room) stay room, met
 by any card; no card becomes an out by paying them. The page's outs list adds Abilities in
 play not spent and cards in the hand, and drops spent outs. Built for In hand goals first;
 other goal kinds add their requirements (an attack's Energy) when the line rules take them.

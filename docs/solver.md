@@ -189,6 +189,11 @@ groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is s
   unchanged.
 - **The page's outs list**: cards in the deck and the hand, and Abilities in play not spent
   ("Lunar Cycle (Lunatone)"); spent outs are left off, covered ones stay; no "for what".
+- **Generic by DSL word**: requirements are read from the card files' scripts by the words
+  they use (a condition on a name in play, a cost with a filter, a cost by count, a once-a-turn
+  limit), never by card name: Lunar Cycle's live in Lunatone's card file. A new requirement
+  adds a DSL word (the `card-file` skill) and its reader once; every later card that uses it
+  needs nothing more.
 - In hand goals only for now; other goal kinds add their requirements with their line rules.
 
 A card with a card file whose effect no line rule classifies (a new effect kind, the test

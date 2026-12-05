@@ -1140,20 +1140,24 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   been merged as harmless). Node 67, "Unfair Stamp": 33.72% → 34.09% (Fighting Gong thins
   too); nodes 44 and 26 unchanged. Missed line found (not on a kept board): no rule searches
   for a card a drawing Ability needs (that board with no Energy in hand: 0% vs 65.4%)
-- ☐ **[owner + me]** Outs are ways with requirements (owner grill, 2026-12-04, [ADR
-  0005](docs/adr/0005-outs-are-ways-with-requirements.md), `docs/solver.md` "Outs"): an out is
-  any way to the goal (an Ability in play, a card in the deck or hand) or a card meeting an
-  out's requirement; spent outs stop tracking (ticket 13's rule), covered requirements change
-  only the lines proposed; rule 2 searches for any kind of out (fixes 12's missed line); the
-  page lists Abilities in play and the hand's outs. Replaces ticket 13, whose seams carry
-  over. Next: the owner runs `/to-tickets`
+- ☑ **[owner + me]** Outs are ways with requirements (owner grill and `/to-tickets`,
+  2026-12-04, [ADR 0005](docs/adr/0005-outs-are-ways-with-requirements.md), `docs/solver.md`
+  "Outs"): tickets 14–17; replaces ticket 13, whose seams carry over to 15
+- ☐ [14 Requirement cards are outs](docs/tickets/m6a/14-requirement-cards-are-outs.md)
+  · blocked by none (a prefactor: no odds change)
+- ☐ [15 Spent outs stop tracking cards](docs/tickets/m6a/15-spent-outs-stop-tracking.md)
+  · blocked by 14
+- ☐ [16 Rule 2 searches for any kind of out](docs/tickets/m6a/16-rule-2-searches-for-any-kind-of-out.md)
+  · blocked by 14
+- ☐ [17 The page lists the outs in play and in the hand](docs/tickets/m6a/17-page-lists-outs-in-play-and-hand.md)
+  · blocked by 14
 - ~~[13 Tracking reads what the rest of the turn can still use](docs/tickets/m6a/13-tracking-reads-what-the-turn-can-still-use.md)~~
   **Replaced** by the out unification above (owner grill, 2026-12-04). Was: blocked by none (11 done). The missed line of 11 (owner, 2026-12-04), generalized: a
   discard filter or an in-play read tracks a card only while an effect with it can still be
   used this turn (counting cards that can still reach play), so a Basic Fighting Energy
   drawn after Lunar Cycle is used is attached before the shuffle (76.10% → the reference's
   76.48%)
-- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12 and the out unification's tickets
+- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12, 14–17
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
