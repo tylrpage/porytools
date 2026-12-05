@@ -81,8 +81,10 @@ const INERT: u32 = u32::MAX - 6;
 /// Irrelevant cards' classes.
 const IRRELEVANT_BASICS: u32 = INERT - 0x10000;
 const IRRELEVANT_OTHERS: u32 = INERT - 0x10001;
+/// The prints a draw of the line rules counts together as harmless (`Keys::merging`).
+const MERGED: u32 = IRRELEVANT_OTHERS - 1;
 /// The lowest class number: prints are interned below it.
-const CLASSES: u32 = IRRELEVANT_OTHERS;
+const CLASSES: u32 = MERGED;
 
 /// Which of the turn player's cards are alike now.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -142,6 +144,8 @@ pub(super) struct Keys<'a> {
     before_search: bool,
     /// Irrelevant cards are alike too.
     irrelevant: bool,
+    /// Prints one class for now (`merging`).
+    merged: RefCell<Vec<u32>>,
 }
 
 /// One Pokémon in play, described by print and by what the rules read about it.
@@ -171,6 +175,7 @@ impl<'a> Keys<'a> {
             last_turn: 0,
             before_search: false,
             irrelevant: false,
+            merged: RefCell::new(Vec::new()),
         }
     }
 
@@ -241,8 +246,22 @@ impl<'a> Keys<'a> {
         playing || supporter_played_this_turn(state, self.cards, player)
     }
 
+    /// The key of a position where `player` has a command to give (`position`), with the
+    /// turn player's `merged` prints one class wherever they are: the prints a draw of the
+    /// line rules counts together as harmless (M6a 11, `rules.rs`, `draw_key`).
+    pub(super) fn merging(&self, s: &Session, player: Player, merged: &[String]) -> Option<Key> {
+        let interned: Vec<u32> = merged.iter().map(|print| self.named(print)).collect();
+        let before = self.merged.replace(interned);
+        let key = self.position(s, player);
+        self.merged.replace(before);
+        key
+    }
+
     /// The class of an interned print of the turn player's: its alike class, or itself.
     fn class(&self, print: u32, mode: Mode) -> u32 {
+        if self.merged.borrow().contains(&print) {
+            return MERGED;
+        }
         let Some((goal, _)) = self.alike else {
             return print;
         };

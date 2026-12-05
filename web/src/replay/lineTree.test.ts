@@ -79,6 +79,9 @@ describe("an option's words", () => {
     })
     expect(optionWords(db, option('keep', '30C-128'))).toBe('Keep Ultra Ball for the shuffle')
     expect(optionWords(db, option('useAbility', 'ASC-105'))).toBe('Use Lunar Cycle')
+    expect(optionWords(db, option('keepAbility', 'ASC-105'))).toBe(
+      'Use Lunar Cycle after the Supporter',
+    )
     expect(optionWords(db, option('bench', 'ASC-105'))).toBe('Bench Lunatone')
     expect(optionWords(db, option('take', '30C-128'))).toBe('Take Ultra Ball')
   })

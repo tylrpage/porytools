@@ -3,8 +3,8 @@
 //! chance by each tracked card's copies left in the deck, prized or not. Expected odds are
 //! closed forms by hand and the reference search (every outcome played out).
 
-use super::line_rules::question;
 use super::inert::{PSYCHIC, SOLROCK, contents};
+use super::line_rules::question;
 use super::small_boards::{all_in_hand, board, fighting_gongs_prizes_chance};
 use super::*;
 use crate::solver::{Attempt, ChanceStep, GoalAnswer, GroupCards, LineStep, rules_attempt};
@@ -96,7 +96,15 @@ fn draw_2_before_the_first_search() -> Session<'static> {
         (POKE_PAD, 2),
         (PSYCHIC, 13),
     ]);
-    let hand = [SOLROCK, DRAW_2_POKEMON, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        SOLROCK,
+        DRAW_2_POKEMON,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC)
 }
@@ -125,7 +133,15 @@ fn draw_4_before_the_first_search() -> Session<'static> {
         (POKE_PAD, 2),
         (PSYCHIC, 13),
     ]);
-    let hand = [SOLROCK, DRAW_4_SUPPORTER, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        SOLROCK,
+        DRAW_4_SUPPORTER,
+        POKE_PAD,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC)
 }
@@ -155,7 +171,15 @@ fn with_only_a_shuffle_and_draw_supporter_its_draw_and_the_prizes_chance_after_a
         (POKE_PAD, 2),
         (PSYCHIC, 13),
     ]);
-    let hand = [SOLROCK, DRAW_4_SUPPORTER, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        SOLROCK,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, POKE_PAD, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
     let goal = in_hand(RIOLU, 1);
@@ -214,7 +238,15 @@ fn a_prizes_chances_groups_are_named_by_the_goal_cards_left_in_the_deck() {
 fn gong_before_the_first_search() -> Session<'static> {
     const FIGHTING_GONG: &str = "ASC-187";
     let deck = contents(&[(RIOLU, 3), (FIGHTING_GONG, 2), (SOLROCK, 3), (PSYCHIC, 22)]);
-    let hand = [SOLROCK, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let hand = [
+        SOLROCK,
+        FIGHTING_GONG,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
     let prizes = [RIOLU, SOLROCK, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC)
 }

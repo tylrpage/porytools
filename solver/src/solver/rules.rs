@@ -70,6 +70,10 @@ pub(super) fn attempt_traced<'a>(
         thinning: std::cell::Cell::new(false),
         draws_deep: std::cell::Cell::new(0),
         harmless: std::cell::RefCell::new(Vec::new()),
+        alternative: std::cell::Cell::new(0),
+        draws: std::cell::RefCell::new(std::collections::HashMap::new()),
+        searches: std::cell::RefCell::new(std::collections::HashMap::new()),
+        kept_at: std::cell::RefCell::new(Vec::new()),
     };
     let root = match rules.best_line(&s) {
         Ok(root) => root,
@@ -116,6 +120,23 @@ struct Rules<'r, 'c> {
     draws_deep: std::cell::Cell<u32>,
     /// The prints each draw the line is inside counted as harmless, outermost first.
     harmless: std::cell::RefCell<Vec<Vec<Print>>>,
+    /// Which of the goal's alternatives the line being worked out is toward.
+    alternative: std::cell::Cell<usize>,
+    /// The values of the draws worked out, by `draw_key` (M6a 11).
+    draws: std::cell::RefCell<std::collections::HashMap<super::key::Key, f64>>,
+    /// The odds of rule 2's line alone from the positions it was worked out from
+    /// (`searches_line`).
+    searches: std::cell::RefCell<std::collections::HashMap<super::key::Key, f64>>,
+    /// What was worked out at the sessions of the decisions being worked out, while each is
+    /// borrowed (`keeping`).
+    kept_at: std::cell::RefCell<Vec<Kept>>,
+}
+
+/// What `Rules::keeping` keeps for a session, by its address.
+struct Kept {
+    at: usize,
+    outs: Option<(Outs, Vec<(Print, OutKind)>)>,
+    legal: Option<Vec<Command>>,
 }
 
 /// What a line may play at the player's decisions.
@@ -198,16 +219,66 @@ impl Rules<'_, '_> {
     /// The best line the rules find: the goal's alternatives (its `or`s) tried in turn, the
     /// one with the best odds kept (the first of equals).
     fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
-        let mut best: Option<LineStep> = None;
-        for parts in alternatives(self.search.goal) {
-            let line = self.line(s, &parts, Mode::Any, &[])?;
-            if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
-                best = Some(line);
+        let alternatives = alternatives(self.search.goal);
+        let mut best: Option<(usize, LineStep)> = None;
+        for (i, parts) in alternatives.iter().enumerate() {
+            self.alternative.set(i);
+            let line = self.line(s, parts, Mode::Any, &[])?;
+            if best.as_ref().is_none_or(|(_, b)| line.odds() > b.odds()) {
+                best = Some((i, line));
             }
         }
-        Ok(best
-            .filter(|line| line.odds() > 0.0)
-            .unwrap_or(LineStep::End { reached: false }))
+        let Some((i, mut line)) = best.filter(|(_, line)| line.odds() > 0.0) else {
+            return Ok(LineStep::End { reached: false });
+        };
+        self.alternative.set(i);
+        self.expand(s, &alternatives[i], &mut line)?;
+        Ok(line)
+    }
+
+    /// Works out the lines of the branches stored without one (a draw answered from the table
+    /// of draw values, `groups_of`), `s` being the session the step starts from. Each is the
+    /// rules' line from the branch's position, as `groups_of` works it out: the table is only
+    /// read where the rules' choices don't depend on the play that led there (`draw`).
+    fn expand(&self, s: &Session, parts: &[Part], step: &mut LineStep) -> Result<(), SolveError> {
+        let refused = |_| SolveError::NotALine;
+        match step {
+            LineStep::Command { command, next, .. } => {
+                let mut after = s.clone();
+                after.submit(command.clone()).map_err(refused)?;
+                self.expand(&after, parts, next)
+            }
+            LineStep::Choice { picks, next, .. } => {
+                let mut after = s.clone();
+                after.answer(picks).map_err(refused)?;
+                self.expand(&after, parts, next)
+            }
+            LineStep::Options { options, .. } => {
+                for option in options {
+                    self.expand(s, parts, &mut option.line)?;
+                }
+                Ok(())
+            }
+            LineStep::Chance { outcomes, .. } => {
+                for branch in outcomes {
+                    let mut after = s.clone();
+                    after.call(branch.outcome.clone()).map_err(refused)?;
+                    if let Some(next) = &mut branch.next {
+                        self.expand(&after, parts, next)?;
+                        continue;
+                    }
+                    *self.target.borrow_mut() = None;
+                    self.before_shuffle.set(false);
+                    self.paying_for_a_draw.set(false);
+                    self.thinning.set(false);
+                    let mut line = self.line(&after, parts, Mode::Any, &[])?;
+                    self.expand(&after, parts, &mut line)?;
+                    branch.next = Some(Box::new(line));
+                }
+                Ok(())
+            }
+            LineStep::End { .. } => Ok(()),
+        }
     }
 
     /// The line toward one alternative from `start`: its steps up to the goal's check, or up
@@ -229,7 +300,7 @@ impl Rules<'_, '_> {
                     }
                     self.before_shuffle.set(false);
                     self.thinning.set(false);
-                    let command = match self.decide(&s, parts, mode, kept)? {
+                    let command = match self.keeping(&s, || self.decide(&s, parts, mode, kept))? {
                         Decision::Play(command) => command,
                         Decision::End => break LineStep::End { reached: false },
                         Decision::Line(line) => break line,
@@ -239,7 +310,7 @@ impl Rules<'_, '_> {
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
-                    let picks = self.answer(&s, &choice, parts);
+                    let picks = self.keeping(&s, || self.answer(&s, &choice, parts));
                     let supporters = self.supporter_options(&s, &choice, &picks);
                     if supporters.len() > 1 {
                         let options = supporters.into_iter().map(|pick| Step::Choice(vec![pick]));
@@ -284,7 +355,7 @@ impl Rules<'_, '_> {
             return Ok(rule_2(s));
         }
         let supporters = self.shuffle_and_draw(s);
-        let searches = self.line(s, parts, Mode::Searches, &[])?;
+        let searches = self.searches_line(s, parts)?;
         // The searches' line taken when no line can do better: it reaches the goal for sure,
         // or as often as the ceiling (`ceiling.rs`), above every line, says it can be met at
         // all (before the first deck search: Fighting Gong when not every Riolu is prized).
@@ -340,6 +411,35 @@ impl Rules<'_, '_> {
         }))
     }
 
+    /// Rule 2's line alone from `s` (`Mode::Searches`). Its odds are kept by the position's
+    /// key (`Keys::position`, the goal's alternative): positions with the same key differ only
+    /// by which copy of a print is which, so rule 2 plays the same line in both. A position
+    /// whose searches' line is known to reach nothing skips working it out again; any other
+    /// works it out, for its commands.
+    fn searches_line(&self, s: &Session, parts: &[Part]) -> Result<LineStep, SolveError> {
+        if let Some(key) = self.searches_key(s)
+            && self.searches.borrow().get(&key) == Some(&0.0)
+        {
+            return Ok(LineStep::End { reached: false });
+        }
+        let key = self.searches_key(s);
+        let line = self.line(s, parts, Mode::Searches, &[])?;
+        if let Some(key) = key {
+            self.searches.borrow_mut().insert(key, line.odds());
+        }
+        Ok(line)
+    }
+
+    /// A position's key for `searches_line`; `None` without transpositions.
+    fn searches_key(&self, s: &Session) -> Option<super::key::Key> {
+        if !self.search.speed_ups.transpositions {
+            return None;
+        }
+        let mut key = self.search.keys.position(s, self.search.player)?;
+        key.push(self.alternative.get() as u32);
+        Some(key)
+    }
+
     /// What a line plays first, for its picker (`option_of`).
     fn first_play(&self, s: &Session, line: &LineStep) -> (OptionPlay, Print) {
         match line {
@@ -360,6 +460,33 @@ impl Rules<'_, '_> {
         kept: &[Id],
         supporters: Vec<Command>,
     ) -> Result<Decision, SolveError> {
+        // Each drawing effect usable now (rule 5's) is used now or kept for after the
+        // Supporter's draw, all valued by their draw groups, the best kept (M6a 11). Used now,
+        // the rules apply again in each of its groups: harmless plays and searches come after
+        // it, right before the Supporter.
+        let drawing: Vec<Command> = self
+            .drawing_abilities(s, parts)
+            .into_iter()
+            .filter(|c| command_card(c).is_none_or(|card| !kept.contains(&card)))
+            .collect();
+        if !drawing.is_empty() {
+            let mut keeping = kept.to_vec();
+            keeping.extend(drawing.iter().filter_map(command_card));
+            let kept_line = match self.before_the_shuffle(s, parts, &keeping, supporters)? {
+                Decision::Play(command) => self.after(s, parts, &keeping, "", Step::Command(command))?,
+                Decision::End => LineStep::End { reached: false },
+                Decision::Line(line) => line,
+            };
+            let (_, print) = self.option_of(s, &Step::Command(drawing[0].clone()));
+            // Kept first, so it stays first when they're equal.
+            let mut lines = vec![(OptionPlay::KeepAbility, print, kept_line)];
+            for command in drawing {
+                let (play, print) = self.option_of(s, &Step::Command(command.clone()));
+                let line = self.after(s, parts, kept, "", Step::Command(command))?;
+                lines.push((play, print, line));
+            }
+            return Ok(Decision::Line(options_step(lines)));
+        }
         if let Some(command) = self.harmless_play(s) {
             return Ok(Decision::Play(command));
         }
@@ -515,12 +642,19 @@ impl Rules<'_, '_> {
                 buckets.find(|(_, b)| *b != first).map(|(print, _)| print.clone())
             })
         };
-        let Some(mut draw) = self.search.draw_groups(s, chance, true, true) else {
+        // While a shuffle is still to come, the harmless cards the line plays before it are
+        // counted by class up to their limits; a class merging different cards of them is
+        // built without classes.
+        let Some(mut draw) = self
+            .search
+            .draw_groups(s, chance, true, true, true)
+            .or_else(|| self.search.draw_groups(s, chance, true, false, true))
+        else {
             return Ok(LineStep::End { reached: false });
         };
         let mut split = split_by(&draw);
         if split.is_some()
-            && let Some(plain) = self.search.draw_groups(s, chance, true, false)
+            && let Some(plain) = self.search.draw_groups(s, chance, true, false, true)
         {
             split = split_by(&plain);
             draw = plain;
@@ -535,10 +669,60 @@ impl Rules<'_, '_> {
                 draw: playing.to_string(),
             });
         }
+        // A draw already worked out from the same position, inside a group: its value, the
+        // branch stored without its line (`groups_of`) and worked out once the best line is
+        // chosen (`expand`). Not in the middle of an effect (a Prizes chance in a search, or
+        // a search's or a cost's choices still to answer), where the choices left depend on
+        // the play that led there.
+        let mid_effect =
+            draw.prizes || self.before_shuffle.get() || self.paying_for_a_draw.get() || self.thinning.get();
+        let key = (self.draws_deep.get() > 0 && !mid_effect)
+            .then(|| self.draw_key(s, chance, &draw))
+            .flatten();
+        if let Some(odds) = key.as_ref().and_then(|key| self.draws.borrow().get(key).copied()) {
+            return Ok(if odds == 0.0 {
+                LineStep::End { reached: false }
+            } else {
+                unexpanded(odds)
+            });
+        }
         self.harmless.borrow_mut().push(draw.harmless_prints());
         let line = self.groups_of(s, &draw, parts, playing);
         self.harmless.borrow_mut().pop();
+        if let (Some(key), Ok(line)) = (key, &line) {
+            self.draws.borrow_mut().insert(key, line.odds());
+        }
         line
+    }
+
+    /// A draw's key for the table of draw values (M6a 11): the reference search's key of the
+    /// chance step (the position, the chance, what is left of the action, `Search::chance_key`)
+    /// with the prints the draw counts together as harmless one class wherever they are, the
+    /// goal's alternative, and the prints each earlier draw counted as harmless, which the
+    /// check at this draw and every later one reads. Two positions with the same key differ
+    /// only by which of the draw's harmless cards are where, so they have the same view and
+    /// the same value (`docs/solver.md`, "Why a draw group's value is exact for the line"): a
+    /// stored value is the one valuing again would give. Groups that thinned and discarded
+    /// the same cards before a Supporter's shuffle reach the same deck and share it. `None`
+    /// without transpositions.
+    fn draw_key(
+        &self,
+        s: &Session,
+        chance: &crate::engine::Chance,
+        draw: &super::sure_outs::Draw,
+    ) -> Option<super::key::Key> {
+        let mut key = self.search.chance_key_merging(s, chance, &draw.together())?;
+        key.push(self.alternative.get() as u32);
+        for earlier in self.harmless.borrow().iter() {
+            let mut prints = earlier.clone();
+            prints.sort_unstable();
+            for print in prints {
+                key.push(u32::MAX);
+                key.extend(print.bytes().map(u32::from));
+            }
+            key.push(u32::MAX - 1);
+        }
+        Some(key)
     }
 
     /// Rule 4's draw split into its groups (`draw`).
@@ -582,8 +766,9 @@ impl Rules<'_, '_> {
             let nodes = next.record().nodes[written..].to_vec();
             // No line reaches the goal where the ceiling (`ceiling.rs`) is 0: the group is
             // worth 0 (every Riolu prized). Mid-effect only its part that reads where the
-            // goal's cards are, which is looser, so still above every line.
-            if self.search.ceiling_of(&next, true) == Some(0.0) {
+            // goal's cards are, which is looser, so still above every line. From a known deck
+            // the group's line finds its 0 itself, so the ceiling isn't worked out there.
+            if !draw.deck_known() && self.search.ceiling_of(&next, true) == Some(0.0) {
                 no_way.count += 1;
                 no_way.chance += group.chance;
                 continue;
@@ -605,13 +790,16 @@ impl Rules<'_, '_> {
                 no_way.chance += group.chance;
                 continue;
             }
+            // A line that reaches a draw answered from the table is stored without its line,
+            // worked out once the best line is chosen (`expand`).
+            let next = (!reaches_unexpanded(&line)).then(|| Box::new(line));
             outcomes.push(ChanceBranch {
                 outcome: example,
                 picks: None,
                 chance: group.chance,
                 odds: value,
                 nodes,
-                next: Some(Box::new(line)),
+                next,
                 group: Some(name),
                 named: Some(named),
                 groups: None,
@@ -676,7 +864,7 @@ impl Rules<'_, '_> {
     /// A draw's groups as shown (owner, 2026-12-04): groups with the same name by their outs,
     /// the same count of thinning cards and the same odds are one entry, and so are two that differ only by one goal card for
     /// another drawn as often ("Riolu or Solrock"). An entry's chance is its groups' sum, its
-    /// odds theirs; its example hand and line are its likeliest group's. Valuing is done: this
+    /// odds theirs; its example hand and line are its likeliest group's with a line. Valuing is done: this
     /// only changes what the tree lists. `outcomes` likeliest first.
     fn shown_as_one(&self, outcomes: Vec<ChanceBranch>, parts: &[Part]) -> Vec<ChanceBranch> {
         let same_odds = |a: f64, b: f64| (a - b).abs() <= 1e-9;
@@ -687,9 +875,17 @@ impl Rules<'_, '_> {
                 .is_some_and(|card| parts.iter().any(|(group, _)| names(group, print, card)))
         };
         let mut shown: Vec<ChanceBranch> = Vec::new();
+        // The entry's example hand and line are its likeliest group's with a line (one answered
+        // from the table of draw values has none until opened).
         let join = |into: &mut ChanceBranch, other: &ChanceBranch| {
             into.chance += other.chance;
             into.groups = Some(into.groups.unwrap_or(1) + other.groups.unwrap_or(1));
+            if into.next.is_none() && other.next.is_some() {
+                into.outcome = other.outcome.clone();
+                into.nodes = other.nodes.clone();
+                into.next = other.next.clone();
+                into.named = other.named.clone();
+            }
         };
         for branch in outcomes {
             match shown.iter_mut().find(|s| {
@@ -779,16 +975,14 @@ impl Rules<'_, '_> {
     /// an option, valued by its own draw groups).
     fn shuffle_and_draw(&self, s: &Session) -> Vec<Command> {
         let state = s.state();
-        let legal = s.legal_commands();
+        let legal = self.legal(s);
         let mut found: Vec<(Command, (u32, u32), &str)> = Vec::new();
         for &card in &state.players[self.search.player as usize].hand {
             let command = Command::PlayCard { card };
             let (Some(draws), Some(print)) = (self.draws(s, card), state.print_of(card)) else {
                 continue;
             };
-            if legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
-                && !found.iter().any(|(_, _, p)| *p == print)
-            {
+            if legal.contains(&command) && !found.iter().any(|(_, _, p)| *p == print) {
                 found.push((command, draws, print));
             }
         }
@@ -968,7 +1162,7 @@ impl Rules<'_, '_> {
         }
         let mut found = self.drawing_abilities_in_play(s, parts);
         let state = s.state();
-        let legal = s.legal_commands();
+        let legal = self.legal(s);
         let mut benched: Vec<&str> = Vec::new();
         for &card in &state.players[self.search.player as usize].hand {
             let command = Command::PlayBasic { card };
@@ -977,7 +1171,7 @@ impl Rules<'_, '_> {
             };
             if benched.contains(&print)
                 || self.plain_draw_ability(print).is_none()
-                || !legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
+                || !legal.contains(&command)
             {
                 continue;
             }
@@ -1000,7 +1194,7 @@ impl Rules<'_, '_> {
     fn drawing_abilities_in_play(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
         let state = s.state();
         let me = &state.players[self.search.player as usize];
-        let legal = s.legal_commands();
+        let legal = self.legal(s);
         let spare: Vec<&Card> = self
             .spare_with_needed(s, parts, None)
             .into_iter()
@@ -1023,10 +1217,7 @@ impl Rules<'_, '_> {
                 } => spare.iter().filter(|c| filter.passes(c)).count() as u32 >= *count,
                 _ => false,
             });
-            if paid
-                && legal.iter().any(|(c, ok)| *c == command && ok.is_ok())
-                && !found.iter().any(|(_, p)| *p == print)
-            {
+            if paid && legal.contains(&command) && !found.iter().any(|(_, p)| *p == print) {
                 found.push((command, print));
             }
         }
@@ -1133,19 +1324,15 @@ impl Rules<'_, '_> {
     fn harmless_play(&self, s: &Session) -> Option<Command> {
         let thin = self.search.thin.as_ref()?;
         let state = s.state();
-        s.legal_commands()
-            .into_iter()
-            .filter(|(_, ok)| ok.is_ok())
-            .map(|(command, _)| command)
-            .find(|command| {
-                thin.harmless_play(
-                    self.search.cards,
-                    self.search.goal,
-                    state,
-                    self.search.player,
-                    command,
-                )
-            })
+        self.legal(s).into_iter().find(|command| {
+            thin.harmless_play(
+                self.search.cards,
+                self.search.goal,
+                state,
+                self.search.player,
+                command,
+            )
+        })
     }
 
     /// The prints of the decklist that are outs by searching (`OutKind::Search`).
@@ -1159,6 +1346,63 @@ impl Rules<'_, '_> {
     }
 
     fn outs_and_kinds(&self, s: &Session) -> (Outs, Vec<(Print, OutKind)>) {
+        let at = s as *const Session as usize;
+        if let Some(found) = self
+            .kept_at
+            .borrow()
+            .iter()
+            .rev()
+            .find(|k| k.at == at)
+            .and_then(|k| k.outs.clone())
+        {
+            return found;
+        }
+        let found = self.work_out_outs(s);
+        if let Some(k) = self.kept_at.borrow_mut().iter_mut().rev().find(|k| k.at == at) {
+            k.outs = Some(found.clone());
+        }
+        found
+    }
+
+    /// The commands the engine allows now (`Session::legal_commands`, the allowed ones).
+    fn legal(&self, s: &Session) -> Vec<Command> {
+        let at = s as *const Session as usize;
+        if let Some(found) = self
+            .kept_at
+            .borrow()
+            .iter()
+            .rev()
+            .find(|k| k.at == at)
+            .and_then(|k| k.legal.clone())
+        {
+            return found;
+        }
+        let found: Vec<Command> = s
+            .legal_commands()
+            .into_iter()
+            .filter(|(_, ok)| ok.is_ok())
+            .map(|(c, _)| c)
+            .collect();
+        if let Some(k) = self.kept_at.borrow_mut().iter_mut().rev().find(|k| k.at == at) {
+            k.legal = Some(found.clone());
+        }
+        found
+    }
+
+    /// Runs `f` with what it works out at `s` kept while it runs (`outs_and_kinds`, `legal`):
+    /// `s` is borrowed, so it stays where it is and unchanged until `f` returns.
+    fn keeping<T>(&self, s: &Session, f: impl FnOnce() -> T) -> T {
+        self.kept_at.borrow_mut().push(Kept {
+            at: s as *const Session as usize,
+            outs: None,
+            legal: None,
+        });
+        let out = f();
+        self.kept_at.borrow_mut().pop();
+        out
+    }
+
+    fn work_out_outs(&self, s: &Session) -> (Outs, Vec<(Print, OutKind)>) {
         let player = self.search.player;
         let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
         outs_and_kinds(
@@ -1205,12 +1449,7 @@ impl Rules<'_, '_> {
         let player = self.search.player;
         let me = &state.players[player as usize];
         let supporter_played = supporter_played_this_turn(state, self.search.cards, player);
-        let legal: Vec<Command> = s
-            .legal_commands()
-            .into_iter()
-            .filter(|(_, ok)| ok.is_ok())
-            .map(|(c, _)| c)
-            .collect();
+        let legal = self.legal(s);
         let card_of = |id: Id| state.print_of(id).and_then(|p| self.search.cards.of_print(p));
         let mut candidates: Vec<(Command, &'static Script, Id)> = Vec::new();
         for &id in &me.hand {
@@ -1392,9 +1631,9 @@ impl Rules<'_, '_> {
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
     /// a discard takes spare cards.
     fn answer(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
-        // Which Pokémon a Tool goes onto (or Rare Candy evolves) doesn't change an In hand
-        // goal: the first that may.
-        if choice.kind == ChoiceKind::InPlay {
+        // Which Pokémon a Tool goes onto (or Rare Candy evolves), or which Benched Pokémon
+        // Switch brings in, doesn't change an In hand goal: the first that may.
+        if matches!(choice.kind, ChoiceKind::InPlay | ChoiceKind::Benched) {
             return choice.options.iter().take(choice.min as usize).cloned().collect();
         }
         if self.thinning.get() {
@@ -1655,6 +1894,32 @@ fn one_goal_card_apart(
             .map(|g| if g == *x { either.clone() } else { g.clone() })
             .collect(),
     )
+}
+
+/// A draw answered from the table of draw values: its odds, no outcomes (`reaches_unexpanded`).
+fn unexpanded(odds: f64) -> LineStep {
+    LineStep::Chance {
+        odds,
+        kind: ChanceStep::Draw,
+        outcomes: Vec::new(),
+        others: None,
+        no_way: None,
+    }
+}
+
+/// Whether a line reaches a draw answered from the table before any other draw.
+fn reaches_unexpanded(step: &LineStep) -> bool {
+    match step {
+        LineStep::Command { next, .. } | LineStep::Choice { next, .. } => reaches_unexpanded(next),
+        LineStep::Options { options, .. } => options.iter().any(|o| reaches_unexpanded(&o.line)),
+        LineStep::Chance {
+            outcomes,
+            others,
+            no_way,
+            ..
+        } => outcomes.is_empty() && others.is_none() && no_way.is_none(),
+        LineStep::End { .. } => false,
+    }
 }
 
 /// A decision's options as a step: each with its line and odds, the best first (the first of

@@ -1112,12 +1112,29 @@ impl<'a> Search<'a> {
     /// played, so two equal keys have the same outcomes and the same steps after each. A
     /// chance's value is its outcomes' average, never pruned, so a stored one is exact.
     fn chance_key(&self, s: &Session, chance: &Chance) -> Option<Key> {
+        self.chance_key_merging(s, chance, &[])
+    }
+
+    /// `chance_key`, with the player's `merged` prints one class (`Keys::merging`).
+    fn chance_key_merging(&self, s: &Session, chance: &Chance, merged: &[Print]) -> Option<Key> {
         if !self.speed_ups.transpositions {
             return None;
         }
-        let position = self.keys.position(s, self.player)?;
+        let position = self.keys.merging(s, self.player, merged)?;
         let mut key: Key = vec![CHANCE_KEY];
         key.extend(position);
+        // The pool with the merged prints counted together.
+        let mut chance = chance.clone();
+        if !merged.is_empty() {
+            let together: u32 = chance
+                .pool
+                .iter()
+                .filter(|(print, _)| merged.contains(print))
+                .map(|(_, n)| n)
+                .sum();
+            chance.pool.retain(|(print, _)| !merged.contains(print));
+            chance.pool.push((String::new(), together));
+        }
         key.extend(format!("{chance:?}|{}", s.work_left()).bytes().map(u32::from));
         Some(key)
     }

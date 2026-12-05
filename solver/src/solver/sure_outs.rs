@@ -133,6 +133,9 @@ struct Class {
     cost: u32,
     /// What it is to the goal, for a draw group's name.
     role: Role,
+    /// For harmless cards tracked while a shuffle is still to come (M6a 11): how many more of
+    /// them can be played before it; `None` for no limit (Items).
+    cap: Option<Option<u32>>,
 }
 
 /// What a tracked class is to the goal, for a draw group's name by its outs.
@@ -172,6 +175,9 @@ pub(super) struct Draw {
     tracked: Vec<Class>,
     /// The harmless cards' classes, counted together.
     harmless: Vec<Class>,
+    /// The prints of the playable classes with a limit, tracked while a shuffle is still to
+    /// come: what a hand draws past the limit goes back with the shuffle like a harmless card.
+    capped: Vec<Print>,
     /// Each print of the pool: the goal part or the kind of sure search it is in.
     part_of: Vec<(Print, Option<usize>, Option<usize>)>,
     /// What `harmless_cant_matter` reads that every hand shares: whether harmless cards are
@@ -193,7 +199,7 @@ pub(super) struct Group {
 impl Search<'_> {
     /// The draw, when sure-out groups value it.
     pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
-        self.draw_groups(s, chance, false, true)
+        self.draw_groups(s, chance, false, true, false)
     }
 
     /// A chance step of the player's in the horizon's turn split into groups by counts, for
@@ -201,12 +207,16 @@ impl Search<'_> {
     /// search and that search's `Prizes` chance, whose cards go to the prizes (M6a 09). Before
     /// the first search no group is covered: a search after it opens the `Prizes` chance.
     /// `classes`: prints merged as the chance's outcomes merge them (alike or inert cards).
+    /// `playable`: while a shuffle-and-draw Supporter is still to come, harmless cards the line
+    /// plays before it are counted by class, each up to its limit (`Playable`, M6a 11); `None`
+    /// when a class merges different cards that would need it (build without classes).
     pub(super) fn draw_groups(
         &self,
         s: &Session,
         chance: &Chance,
         unknown_prizes: bool,
         classes: bool,
+        playable: bool,
     ) -> Option<Draw> {
         let (player, count, prizes) = match chance.kind {
             ChanceKind::Cards { player, count } => (player, count, false),
@@ -256,6 +266,15 @@ impl Search<'_> {
         let spent = supporter_spent_or_playing(state, self.cards, self.player);
         let given = given_in_play(self.cards, state, self.player, decklist);
         let usable = |card: &Card| usable_script(card, spent, &given);
+        let harmless_card = |print: &str, card: &Card| {
+            self.thin
+                .as_ref()
+                .is_some_and(|thin| thin.unread(self.goal, print, card))
+                && usable(card).is_none_or(harmless_script)
+        };
+        let limits = (playable && !prizes)
+            .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card))
+            .flatten();
 
         // Each print's goal part, and its sure search's cost and filter.
         let part_of_print =
@@ -288,12 +307,20 @@ impl Search<'_> {
                     continue;
                 }
             }
-            let out = outs.outs.iter().any(|o| o.print == **print) || outs.needed.contains(print);
-            let harmless = self
-                .thin
-                .as_ref()
-                .is_some_and(|thin| thin.unread(self.goal, print, card))
-                && usable(card).is_none_or(harmless_script);
+            // A Supporter can't be played once the turn's is played or being played, and while
+            // a shuffle is still to come, a shuffle-and-draw Supporter that draws no more than
+            // one in the hand no longer helps: rule 7 plays the larger draw.
+            let spent_out = playable
+                && (spent && card.is_supporter()
+                    || limits.is_some() && self.drawing_no_more(state, print, card));
+            let out =
+                !spent_out && (outs.outs.iter().any(|o| o.print == **print) || outs.needed.contains(print));
+            let harmless = harmless_card(print, card)
+                || spent_out
+                    && self
+                        .thin
+                        .as_ref()
+                        .is_some_and(|thin| thin.unread(self.goal, print, card));
             // A print seen going back into the deck is tracked: its hands' later chances
             // differ by which copies they drew.
             let weighed = listed.iter().any(|(p, _)| p == print);
@@ -315,6 +342,7 @@ impl Search<'_> {
         };
         let mut tracked: Vec<Class> = Vec::new();
         let mut harmless: Vec<Class> = Vec::new();
+        let mut capped: Vec<Print> = Vec::new();
         let mut class_of_print = vec![usize::MAX; pool.len()];
         for (_, members) in &classes {
             let weighed = |i: usize| listed.iter().any(|(p, _)| *p == pool[i].0);
@@ -372,6 +400,20 @@ impl Search<'_> {
                 _ if printed(&outs.needed) => Role::Needed,
                 _ => Role::Other,
             };
+            // While a shuffle is still to come, harmless cards the line plays before it are
+            // tracked by class, each count up to its limit (`Playable`).
+            let untracked = !members.iter().any(|&i| tracked_print[i]);
+            let cap = match &limits {
+                Some(limits) if untracked => {
+                    let cap = card_of(&pool[members[0]].0).and_then(|card| limits.cap(card));
+                    if cap.is_some() && inert {
+                        // A class of different cards may be played differently.
+                        return None;
+                    }
+                    cap
+                }
+                _ => None,
+            };
             let class = Class {
                 role,
                 cost,
@@ -379,8 +421,12 @@ impl Search<'_> {
                 size: members.iter().map(|&i| pool[i].1).sum(),
                 in_hand: members.iter().map(|&i| in_hand(&pool[i].0)).sum(),
                 searches,
+                cap,
             };
-            if members.iter().any(|&i| tracked_print[i]) {
+            if let Some(Some(_)) = cap {
+                capped.extend(members.iter().map(|&i| pool[i].0.clone()));
+            }
+            if !untracked || cap.is_some() {
                 for &i in members {
                     class_of_print[i] = tracked.len();
                 }
@@ -449,6 +495,7 @@ impl Search<'_> {
             sures,
             tracked,
             harmless,
+            capped,
             part_of,
             weights,
             unread: self.thin.is_some(),
@@ -486,9 +533,140 @@ impl Search<'_> {
     }
 }
 
+/// While a shuffle-and-draw Supporter is still to come (M6a 11): how many more harmless cards
+/// of each kind the line can play before it. The rules make every harmless play right before
+/// the Supporter (`Thin::harmless_play`), so a group's hands must hold as many of each kind,
+/// up to its limit, for the Supporter's deck to be the same up to harmless cards. A limit set
+/// too high only splits groups more; one too low would merge hands that thin differently, so
+/// every limit errs high.
+pub(super) struct Playable {
+    /// 1 while the turn's Energy attachment is unused and the hand holds no harmless Energy.
+    energy: u32,
+    /// The Bench room less the harmless Basics with no Ability in the hand.
+    basics: u32,
+    /// The Pokémon in play (a Tool each, whether one is attached or not).
+    tools: u32,
+    /// 1 while no Stadium was played this turn.
+    stadium: u32,
+}
+
+impl Playable {
+    /// A harmless card's limit: `Some(None)` for none (Items), `Some(Some(n))`, or `None` when
+    /// the line plays no more of its kind before the shuffle.
+    fn cap(&self, card: &Card) -> Option<Option<u32>> {
+        let cap = if card.kind == crate::card_data::Kind::Energy {
+            self.energy
+        } else if card.is_basic_pokemon() {
+            self.basics
+        } else if card.is_tool() {
+            self.tools
+        } else if card.is_stadium() {
+            self.stadium
+        } else if card.trainer.as_deref() == Some("Item") {
+            return Some(None);
+        } else {
+            return None;
+        };
+        (cap > 0).then_some(Some(cap))
+    }
+}
+
+impl Search<'_> {
+    /// Whether the print is a shuffle-and-draw Supporter the goal doesn't name that draws no
+    /// more than one in the player's hand does for sure: for an In hand goal the larger draw is
+    /// always at least as good (extra cards never lower an "at least" goal, and the passive
+    /// opponent's hand is never read), so rule 7 never needs it.
+    fn drawing_no_more(&self, state: &crate::game::State, print: &str, card: &Card) -> bool {
+        use super::thin::draw_range;
+        if self.goal.may_tell_apart(print, card) {
+            return false;
+        }
+        let Some((_, most)) = draw_range(self.cards, state, self.player, print) else {
+            return false;
+        };
+        state.players[self.player as usize].hand.iter().any(|&id| {
+            state
+                .print_of(id)
+                .and_then(|p| draw_range(self.cards, state, self.player, p))
+                .is_some_and(|(fewest, _)| fewest >= most)
+        })
+    }
+
+    /// The limits of `Playable`, when a shuffle-and-draw Supporter is still to come: the
+    /// turn's Supporter not played and one in the hand or the pool, and the rules before a
+    /// shuffle apply (`Thin`).
+    fn playable_before_a_shuffle(
+        &self,
+        s: &Session,
+        pool: &[&(Print, u32)],
+        harmless_card: &dyn Fn(&str, &Card) -> bool,
+    ) -> Option<Playable> {
+        use crate::game::queries::{bench_limit, energy_attached_this_turn, stadium_played_this_turn};
+        self.thin.as_ref()?;
+        let state = s.state();
+        if supporter_spent_or_playing(state, self.cards, self.player) {
+            return None;
+        }
+        let me = &state.players[self.player as usize];
+        let shuffles = |print: &str| super::thin::draw_range(self.cards, state, self.player, print).is_some();
+        let in_hand: Vec<(&str, &Card)> = me
+            .hand
+            .iter()
+            .filter_map(|&id| {
+                let print = state.print_of(id)?;
+                Some((print, self.cards.of_print(print)?))
+            })
+            .collect();
+        if !in_hand.iter().any(|(p, _)| shuffles(p)) && !pool.iter().any(|(p, _)| shuffles(p)) {
+            return None;
+        }
+        let held = |kind: &dyn Fn(&Card) -> bool| {
+            in_hand
+                .iter()
+                .filter(|(p, c)| harmless_card(p, c) && kind(c))
+                .count() as u32
+        };
+        let no_ability = |card: &Card| match cards::of(&card.id).map(|def| &def.effect) {
+            Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.is_none(),
+            _ => true,
+        };
+        let energy = u32::from(
+            !energy_attached_this_turn(state, self.player)
+                && held(&|c| c.kind == crate::card_data::Kind::Energy) == 0,
+        );
+        let room = bench_limit(state, self.player).saturating_sub(me.bench.len()) as u32;
+        let basics = room.saturating_sub(held(&|c| c.is_basic_pokemon() && no_ability(c)));
+        let tools = me.active.iter().count() as u32 + me.bench.len() as u32;
+        let stadium = u32::from(!stadium_played_this_turn(state, self.cards, self.player));
+        Some(Playable {
+            energy,
+            basics,
+            tools,
+            stadium,
+        })
+    }
+}
+
 impl Draw {
-    /// The prints of the harmless classes, counted together.
+    /// The prints a later draw must count together for this draw's groups to be exact: the
+    /// harmless classes', and the playable classes' with a limit, whose cards past it go back
+    /// with the shuffle.
     pub(super) fn harmless_prints(&self) -> Vec<Print> {
+        self.harmless
+            .iter()
+            .flat_map(|c| c.prints.iter().map(|(p, _)| p.clone()))
+            .chain(self.capped.iter().cloned())
+            .collect()
+    }
+
+    /// Whether the draw comes from a deck the player knows (no prizes unknown in its pool, not
+    /// the `Prizes` chance).
+    pub(super) fn deck_known(&self) -> bool {
+        self.can_cover
+    }
+
+    /// The prints of the harmless classes, which the draw counts together.
+    pub(super) fn together(&self) -> Vec<Print> {
         self.harmless
             .iter()
             .flat_map(|c| c.prints.iter().map(|(p, _)| p.clone()))
@@ -536,7 +714,15 @@ impl Draw {
                     .chain(self.sures.iter().map(|x| Self::of(&v, &x.classes).min(short)))
                     .collect()
             } else {
-                v.clone()
+                // A playable class counts up to its limit: a card past it goes back with the
+                // shuffle like any harmless card.
+                v.iter()
+                    .enumerate()
+                    .map(|(c, &k)| match self.tracked.get(c).and_then(|class| class.cap) {
+                        Some(Some(cap)) => k.min(cap),
+                        _ => k,
+                    })
+                    .collect()
             };
             match groups.iter_mut().find(|g| g.covered == covered && g.key == key) {
                 Some(g) => {

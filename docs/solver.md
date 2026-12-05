@@ -176,7 +176,12 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      benched: one more card thinned). Kept, it goes back as one more sure out among more
      cards. Both are valued exactly by their draw groups and the better kept: decided by
      the numbers, never a shortcut formula (a later draw such as Lunar Cycle depends on what
-     the first draw left).
+     the first draw left);
+   - offer each drawing Ability usable now (rule 5's, by effect) **used now or kept** for
+     after the Supporter's draw (M6a 11). Used now, its draw comes first and in each of its
+     groups the rules apply again: the goal holds or the searches reach it and the line
+     stops, else the harmless plays, the searches played or kept, then the Supporter. Each is
+     valued by its draw groups, the best kept.
 4. **Play the draw**, split it into draw groups, and in each group apply the rules again.
 5. **A drawing Ability** (Lunar Cycle) when cards are still missing and what it needs is in
    the hand (the Basic Fighting Energy to discard), then its draw groups. By effect (owner,
@@ -266,7 +271,8 @@ the site's 250,000 cap is about 10 s). Tests: `solver/src/solver/tests/drawing_a
 chain of three draws, each equal to the reference search; the test-only Draw 2 Pokémon) and
 `solver_line_rules.rs` (node 44's line). Missed: a drawing Ability used before the
 Supporter's shuffle (out of scope for 05): with Draw 4 Supporter and a Basic Fighting Energy
-in hand, the reference uses Lunar Cycle first, 76.5% to the rules' 73.2%.
+in hand, the reference uses Lunar Cycle first, 76.5% to the rules' 73.2%. Fixed by M6a 11
+(below).
 
 Built (M6a 07, `line.rs`, `rules.rs`, `table.rs`): every option a rule valued reaches the
 line tree as `LineStep::Options`, each with what it plays (`OptionPlay`: play, bench, use an
@@ -400,10 +406,71 @@ forms, the reference search with even and with uneven weights, the `Prizes` step
 second Basic Fighting Energy out of the deck, then Lunar Cycle discards the one in hand; rule
 5's thin skips a search whose filter passes a needed card, even one the hand already holds.
 
+Built (M6a 11, `rules.rs`, `sure_outs.rs`, `key.rs`): **a drawing effect before the
+Supporter's shuffle**. At a decision with a shuffle-and-draw Supporter to play
+(`before_the_shuffle`), each drawing Ability usable now is an option before anything else:
+used now (`OptionPlay::UseAbility`) or all kept for after the Supporter's draw
+(`OptionPlay::KeepAbility`, "Use Lunar Cycle after the Supporter"), each valued by its draw
+groups, the best kept (equal: kept). In each group of the Ability's draw the rules apply
+again, so a group whose searches reach the goal plays no harmless card. A Switch drawn
+before the shuffle is played onto the first Benched Pokémon allowed (harmless either way).
+- *Groups before a shuffle count playable cards by their limits* (`Playable`,
+  `Search::playable_before_a_shuffle`): while a shuffle-and-draw Supporter is still to play
+  this turn (in the hand or the pool), the harmless cards split by what can be played before
+  it, each class's count capped: Basic Energy up to 1 (the turn's attachment unused and no
+  harmless Energy in hand), Basics without an Ability up to the Bench room less those in
+  hand, Tools up to the Pokémon in play, a Stadium up to 1 (none played this turn), Items
+  uncapped, the rest together. Each limit errs high: splitting more is safe, less is not. A
+  card past its limit goes back with the shuffle like any harmless card, so hands of a group
+  thin the same number of each class. Outs that no longer help are harmless: a Supporter once
+  the turn's is played or being played, and, while a shuffle is still to come, a
+  shuffle-and-draw Supporter that draws no more than one in the hand surely does (rule 7
+  plays the larger draw for an In hand goal).
+- *The table of draw values* (`Rules::draws`, `draw_key`): a draw inside a group, not in the
+  middle of an effect (no `Prizes` chance, no search's or cost's choices to answer), is
+  keyed by the reference search's chance key (`Search::chance_key_merging`: the position, the
+  chance, what is left of the action) with the draw's harmless prints one class wherever
+  they are (`Keys::merging`), the goal's alternative, and each earlier draw's harmless prints.
+  A hit is the stored value, its branch stored without a line (`next: None`); once the best
+  line is chosen, each such branch's line is worked out by the rules from its position
+  (`Rules::expand`), so every entry of the tree has its line, with the entry's odds. Rule 2's
+  line alone is kept by position too (`Rules::searches`): a line worth 0 isn't worked out
+  again. Both tables are on with `SpeedUps::transpositions`.
+- *Why it stays exact.* The argument above, with the view reading each playable class's count
+  up to its limit. Two hands of a group before a shuffle differ only by which harmless cards
+  they drew, with the same count of each playable class up to its limit: the line plays the
+  same number of each before the Supporter (a harmless play only moves a card out of the
+  hand, so its order against the draw never changes the odds), and the rest go back with the
+  hand. The Supporter's deck then differs only in harmless cards, which its groups count
+  together, so it has the same groups with the same chances. Two positions with the same
+  draw key differ only by where the draw's harmless cards are, so they have the same view and
+  the same value: a stored value is the one valuing again would give. The check of 05
+  (`SolveError::NotExact`) still runs at every later draw, and a draw whose capped classes
+  would merge different cards is built without classes.
+
+The Draw 4 board of 05 with the Basic Fighting Energy in hand: 76.50% ("Riolu in hand") and
+19.25% ("2 Riolu"), equal to the reference search, Lunar Cycle first. Node 44 of the Lucario
+sample with a Basic Fighting Energy for one Boss's Orders (a test-only copy), "Solrock and
+Riolu in hand": 92.28%, 102,874 positions, 4.3 s native (1,353,614 positions and 98 s
+before the caps and tables); node 44 itself the same 88.55% in 7,442 positions (was 29,486).
+Tests: `solver/src/solver/tests/draw_before_shuffle.rs` (the Draw 4 board; closed forms with
+Lillie's Determination, the only Fighting Energy in hand: before 49.18%, after 40.78%; many
+Fighting Energy left: after wins; a drawn Item, a second Energy, Basics past the Bench room
+and a Switch, each equal to the reference search; a group that reaches plays no harmless
+card; the same answers with the tables on and off, fewer positions on), `solver_line_rules.rs`
+(node 44 with the Energy in hand within the cap, every entry with its line; its table:
+`print_node_44s_table_with_the_energy_in_hand`, ignored). Missed line found: with a Basic
+Fighting Energy left in the deck, once Lunar Cycle is used the reference attaches one drawn
+before the Supporter's shuffle (one card thinned); the rules keep it tracked, since Lunar
+Cycle's discard filter reads it all turn (the Lunar Cycle board with Blank Supporters and 3
+Fighting Energy in the deck: 76.10% vs 76.48%, "2 Riolu" 16.14% vs 17.20%). A filter whose
+effect can't be used again this turn would read nothing: a rule of its own.
+
 Where a rule offers options (Ultra Ball played or kept, benching what it found or not), each
 option is valued and all of them reach the line tree with their odds; the best is the answer.
 The order between plays a rule proposes is fixed by the rules, not tried both ways, except
-rule 5's: a drawing Ability or the next search first, both valued.
+rule 5's (a drawing Ability or the next search first) and rule 3's (a drawing Ability before
+or after the Supporter), both valued.
 
 The owner's line at node 44 of the Lucario sample ("Solrock and Riolu in hand", without Team
 Rocket's Petrel, which has no card file), the example throughout: bench Meowth ex and take

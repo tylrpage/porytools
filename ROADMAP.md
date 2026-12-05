@@ -1110,10 +1110,24 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   Missed line listed: "Lunar Cycle after Fighting Gong", "Hariyama" (66.1% vs 75.4%), a thin
   before Lunar Cycle with Fighting Gong taking a second Basic Fighting Energy (rule 5's thin
   skips a search that finds a needed card)
-- ☐ [11 A drawing effect before the Supporter's shuffle](docs/tickets/m6a/11-draw-before-the-shuffle.md)
-  · blocked by none (05 done). The missed line of 05 (owner, 2026-12-04): the option, thin
-  right before the Supporter, groups that count playable cards by their limits, the cache
-  at a draw
+- ☑ [11 A drawing effect before the Supporter's shuffle](docs/tickets/m6a/11-draw-before-the-shuffle.md)
+  · built (2026-12-04; `docs/solver.md`, "Built (M6a 11)", with its exactness argument). The
+  missed line of 05 is fixed: before a shuffle-and-draw Supporter each usable drawing Ability
+  is used now or kept for after its draw ("Use Lunar Cycle after the Supporter",
+  `OptionPlay::KeepAbility`), both valued; in each of its groups the rules apply again, so a
+  group that reaches plays no harmless card. Groups before a shuffle count the playable
+  harmless cards by class up to their limits (Energy, Basics, Tools, a Stadium, Items); a
+  Supporter that can't be played, or that draws no more than one in the hand, is harmless. A
+  table of draw values (keyed by `key.rs` with the draw's harmless cards merged) and of rule
+  2's lines; a branch answered from the table gets its line once the best line is chosen
+  (`Rules::expand`), so the page needs no change. A Switch's Benched choice answered (it was
+  refused at node 44). The Draw 4 board: 76.50% / 19.25%, equal to the reference. Node 44
+  with a Basic Fighting Energy in hand (test-only copy): 92.28%, 102,874 positions, 4.3 s
+  native (was 1.35 M positions, 98 s); node 44 itself 88.55% in 7,442 positions (was 29,486).
+  Missed line found (not on a kept board, so not in the list): once Lunar Cycle is used, a
+  drawn Basic Fighting Energy could be attached before the shuffle, but its discard filter
+  keeps it tracked all turn (76.10% vs the reference's 76.48%). Fixing it means a filter
+  whose effect is spent reads nothing, a rule of its own (ticket to write)
 - ☐ [12 A thin may take a needed card the hand already holds enough of](docs/tickets/m6a/12-thin-past-needed-cards.md)
   · blocked by none. The missed line of 09 (owner, 2026-12-04, option 1): rule 5's thin
   counts a needed card as useful only while the hand is short of it ("Lunar Cycle after

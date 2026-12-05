@@ -135,6 +135,8 @@ pub enum OptionPlay {
     Take,
     /// Keeps the search in the hand for the Supporter's shuffle (rule 3).
     Keep,
+    /// Keeps the drawing Ability for after the Supporter's draw (M6a 11).
+    KeepAbility,
 }
 
 /// What a chance step is.

@@ -62,7 +62,7 @@ export function exampleParts(
 }
 
 /** An option's picker words: "Play Ultra Ball", "Keep Ultra Ball for the shuffle", "Use Lunar
- *  Cycle" (the Ability's name when the card has one). */
+ *  Cycle", "Use Lunar Cycle after the Supporter" (the Ability's name when the card has one). */
 export function optionWords(db: CardDb, option: LineOption): string {
   const card = db.cardOfPrint(option.print)
   const name = card?.name ?? db.printLabel(option.print)
@@ -79,6 +79,10 @@ export function optionWords(db: CardDb, option: LineOption): string {
       return `Take ${name}`
     case 'keep':
       return `Keep ${name} for the shuffle`
+    case 'keepAbility':
+      return card && 'abilities' in card && card.abilities.length === 1
+        ? `Use ${card.abilities[0].name} after the Supporter`
+        : `Use ${name}'s Ability after the Supporter`
   }
 }
 

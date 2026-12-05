@@ -11,8 +11,8 @@ use porytools_solver::engine::{ChanceKind, Command, Pause, Session};
 use porytools_solver::game;
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, ChanceStep, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay, Question,
-    SpeedUps, rules_attempt, rules_table,
+    Attempt, ChanceStep, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay,
+    Question, SpeedUps, rules_attempt, rules_table,
 };
 
 mod common;
@@ -388,6 +388,98 @@ fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
     assert!((no_way.unwrap().chance * 100.0 - 2.41).abs() < 0.01);
 }
 
+/// A test-only copy of the Lucario sample with a Basic Fighting Energy in the hand at node 44
+/// for one of its two Boss's Orders (card 25, drawn on your turn 3), the decklist changed to
+/// match (M6a 11).
+fn with_the_energy_in_hand(record: &Record) -> Record {
+    let boss = r#"{"id":25,"card":"MEG-114"}"#;
+    let text = serde_json::to_string(record).unwrap();
+    assert_eq!(text.matches(boss).count(), 1);
+    let mut copy: Record = serde_json::from_str(&text.replace(boss, r#"{"id":25,"card":"MEE-14"}"#)).unwrap();
+    let list = copy.start.players[0].deck.contents.as_mut().unwrap();
+    for (print, n) in list.iter_mut() {
+        match print.as_str() {
+            "MEG-114" => *n -= 1,
+            "MEE-14" => *n += 1,
+            _ => {}
+        }
+    }
+    copy
+}
+
+#[test]
+fn node_44_with_a_basic_fighting_energy_in_hand_answers_within_the_cap() {
+    let cards = cards();
+    let record = with_the_energy_in_hand(&import_log(&cards, GAME));
+    let goal = in_hand_all(&["Solrock", "Riolu"]);
+    let started = Instant::now();
+    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, tree, .. },
+        positions,
+    } = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    eprintln!("{odds}: {positions} positions in {:?}", started.elapsed());
+    // Lunar Cycle before Lillie's Determination is one of the options.
+    fn uses_lunar_cycle_first(step: &LineStep) -> bool {
+        match step {
+            LineStep::Command { next, .. } | LineStep::Choice { next, .. } => uses_lunar_cycle_first(next),
+            LineStep::Options { options, .. } => options
+                .iter()
+                .any(|o| o.play == OptionPlay::UseAbility || uses_lunar_cycle_first(&o.line)),
+            LineStep::Chance { .. } | LineStep::End { .. } => false,
+        }
+    }
+    assert!(uses_lunar_cycle_first(&tree.root));
+    // Every entry has its line, those whose draw was answered from the table of draw values
+    // included, with the entry's odds.
+    fn every_entry_has_its_line(step: &LineStep) {
+        match step {
+            LineStep::Command { next, .. } | LineStep::Choice { next, .. } => every_entry_has_its_line(next),
+            LineStep::Options { options, .. } => {
+                options.iter().for_each(|o| every_entry_has_its_line(&o.line))
+            }
+            LineStep::Chance {
+                outcomes,
+                others,
+                no_way,
+                ..
+            } => {
+                assert!(!outcomes.is_empty() || others.is_some() || no_way.is_some());
+                for o in outcomes {
+                    let next = o.next.as_ref().expect("an entry without its line");
+                    assert!(
+                        (next.odds() - o.odds).abs() < 1e-12,
+                        "{} != {}",
+                        next.odds(),
+                        o.odds
+                    );
+                    every_entry_has_its_line(next);
+                }
+            }
+            LineStep::End { .. } => {}
+        }
+    }
+    every_entry_has_its_line(&tree.root);
+}
+
+#[test]
+#[ignore]
+fn print_node_44s_table_with_the_energy_in_hand() {
+    let cards = cards();
+    let record = with_the_energy_in_hand(&import_log(&cards, GAME));
+    let goal = in_hand_all(&["Solrock", "Riolu"]);
+    let started = Instant::now();
+    let table = rules_table(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    eprintln!(
+        "Node {NODE} with a Basic Fighting Energy for a Boss's Orders, \"Solrock and Riolu in hand\", this turn ({:?})
+{table}",
+        started.elapsed()
+    );
+}
+
 #[test]
 #[ignore]
 fn print_node_44s_table() {
@@ -513,7 +605,12 @@ fn node_26_before_the_first_deck_search_reaches_riolu_unless_all_3_are_prized() 
         .hand
         .iter()
         .copied()
-        .find(|&id| state.print_of(id).and_then(|p| cards.of_print(p)).is_some_and(|c| c.name == "Fighting Gong"))
+        .find(|&id| {
+            state
+                .print_of(id)
+                .and_then(|p| cards.of_print(p))
+                .is_some_and(|c| c.name == "Fighting Gong")
+        })
         .expect("Fighting Gong in hand");
     s.submit(Command::PlayCard { card: gong }).unwrap();
     let Pause::Chance(chance) = s.pause().clone() else {
@@ -548,5 +645,14 @@ fn node_26_before_the_first_deck_search_reaches_riolu_unless_all_3_are_prized() 
     let LineStep::Command { next, .. } = &tree.root else {
         panic!("{:?}", tree.root);
     };
-    assert!(matches!(**next, LineStep::Chance { kind: ChanceStep::Prizes, .. }), "{next:?}");
+    assert!(
+        matches!(
+            **next,
+            LineStep::Chance {
+                kind: ChanceStep::Prizes,
+                ..
+            }
+        ),
+        "{next:?}"
+    );
 }

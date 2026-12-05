@@ -3,4 +3,4 @@
 /**
  * What an option does, for its picker's name.
  */
-export type OptionPlay = "play" | "bench" | "useAbility" | "take" | "keep";
+export type OptionPlay = "play" | "bench" | "useAbility" | "take" | "keep" | "keepAbility";
