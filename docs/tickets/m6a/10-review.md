@@ -1,6 +1,6 @@
 # 10: [owner] Review
 
-**Blocked by:** 01–09, 11
+**Blocked by:** 01–09, 11–13
 
 **What to build:** the owner reviews M6a on the site and in the missed-lines list, then runs
 `/code-review` once the milestone is accepted.

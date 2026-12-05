@@ -1129,12 +1129,18 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   Missed line found (not on a kept board, so not in the list): once Lunar Cycle is used, a
   drawn Basic Fighting Energy could be attached before the shuffle, but its discard filter
   keeps it tracked all turn (76.10% vs the reference's 76.48%). Fixing it means a filter
-  whose effect is spent reads nothing, a rule of its own (ticket to write)
+  whose effect is spent reads nothing, a rule of its own (ticket 13)
 - ☐ [12 A thin may take a needed card the hand already holds enough of](docs/tickets/m6a/12-thin-past-needed-cards.md)
   · blocked by none. The missed line of 09 (owner, 2026-12-04, option 1): rule 5's thin
   counts a needed card as useful only while the hand is short of it ("Lunar Cycle after
   Fighting Gong", "Hariyama": 66.1% → the reference's 75.4%)
-- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12
+- ☐ [13 Tracking reads what the rest of the turn can still use](docs/tickets/m6a/13-tracking-reads-what-the-turn-can-still-use.md)
+  · blocked by none (11 done). The missed line of 11 (owner, 2026-12-04), generalized: a
+  discard filter or an in-play read tracks a card only while an effect with it can still be
+  used this turn (counting cards that can still reach play), so a Basic Fighting Energy
+  drawn after Lunar Cycle is used is attached before the shuffle (76.10% → the reference's
+  76.48%)
+- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11–13
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
