@@ -1186,7 +1186,10 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   used this turn (counting cards that can still reach play), so a Basic Fighting Energy
   drawn after Lunar Cycle is used is attached before the shuffle (76.10% → the reference's
   76.48%)
-- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12, 14–17
+- ☐ [18 A line the engine refuses is skipped, not the whole analysis](docs/tickets/m6a/18-skip-refused-lines.md)
+  (owner, 2026-12-05, from the Lucario node 26 report): skips recorded and shown as a warning,
+  the sweep over every imported game in CI, ADR 0007; short grill optional
+- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12, 14–18
 
 ## M6b — Can attack goal ☐
 Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
