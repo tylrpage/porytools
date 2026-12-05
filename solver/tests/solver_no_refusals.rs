@@ -9,6 +9,7 @@ use std::time::Instant;
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Pause, Session};
+use porytools_solver::game::state::Phase;
 use porytools_solver::game::{self, Record};
 use porytools_solver::solver::{
     CardGroup, Expand, Goal, Horizon, Question, SolveError, SpeedUps, rules_attempt,
@@ -57,12 +58,12 @@ fn in_hand(name: &str, at_least: u32) -> Goal {
 }
 
 /// Goals for up to 4 names still in your deck at the node, if it's a node of your turn where
-/// you have a command: each name once and twice, and each pair once.
+/// you have a command (past the setup): each name once and twice, and each pair once.
 fn goals(cards: &Cards, record: &Record, node: usize) -> Vec<Goal> {
     let Ok(s) = Session::at(cards, record.clone(), Some(node), None, 1) else {
         return Vec::new();
     };
-    if s.pause() != &Pause::Commands(0) {
+    if s.pause() != &Pause::Commands(0) || s.state().phase != Phase::Play {
         return Vec::new();
     }
     let Ok(known) = game::knowledge(record, Some(node), 0) else {
@@ -139,7 +140,7 @@ fn check(cap: u64) {
 /// Within a small cap, so it stays quick: the small and middle positions. Ignored until M6a
 /// 18 (`docs/tickets/m6a/18-skip-refused-lines.md`) lands; then it runs in CI.
 #[test]
-#[ignore = "fails on every game until M6a 18"]
+#[ignore = "fails until M6a 18: NotExact cases and an engine stop"]
 fn on_every_real_node_the_line_rules_answer_or_are_too_big() {
     check(20_000);
 }

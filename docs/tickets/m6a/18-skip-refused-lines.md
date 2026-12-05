@@ -7,8 +7,18 @@ lucario-node-26-ultra-ball-prizes.json`) failed the whole analysis because one d
 chance 0 (more MEG-116 prized than the record allows) and the engine refused its example hand.
 Fixed at the source (`Draw::groups` skips count vectors with chance 0, commit 176e649), but a
 sweep of the line rules over every turn node of the 24 imported Live games
-(`solver/tests/solver_no_refusals.rs`, not yet in CI) fails on every game. Fixing each
+(`solver/tests/solver_no_refusals.rs`, not yet in CI) finds other errors (below). Fixing each
 refusal by hand as players report it is whack-a-mole that grows with every card and goal kind.
+
+**The sweep's first run** (2026-12-05, before 18; 36 min in release for both caps, about
+14,000 runs a cap): no engine refusals left after the source fix. What it found, at the page's
+cap: setup nodes the sweep shouldn't have asked (its filter, fixed); about 60 `NotExact` ("X's
+draw counts Hariyama apart from cards an earlier draw counted with it as harmless": Lillie's
+Determination and others, mostly the Lucario games), which stay errors under 18 and are
+missing exactness cases to fix; and one engine stop, alakazam-gengar node 158 with Enriching
+Energy goals, "player 0's deck pool is empty", a zero state of its own (an effect reaching
+into an empty unknown deck) to fix in the engine or to skip like a refusal. So the sweep in
+CI passes only once those are fixed or allowed; decide which when building 18.
 
 **Why skipping is sound:** a line's odds are exact for that line, and the answer is the best
 line proposed. Dropping a line can only lower the answer, never over-claim; at worst the
