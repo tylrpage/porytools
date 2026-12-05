@@ -1117,12 +1117,14 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   `OptionPlay::KeepAbility`), both valued; in each of its groups the rules apply again, so a
   group that reaches plays no harmless card. Groups before a shuffle count the playable
   harmless cards by class up to their limits (Energy, Basics, Tools, a Stadium, Items); a
-  Supporter that can't be played, or that draws no more than one in the hand, is harmless. A
+  Supporter that can't be played, or that draws no more than one in the hand and does nothing
+  else, is harmless (Judge stays an out: owner, 2026-12-04, its shuffle of the opponent's hand
+  makes it an option of its own). A
   table of draw values (keyed by `key.rs` with the draw's harmless cards merged) and of rule
   2's lines; a branch answered from the table gets its line once the best line is chosen
   (`Rules::expand`), so the page needs no change. A Switch's Benched choice answered (it was
   refused at node 44). The Draw 4 board: 76.50% / 19.25%, equal to the reference. Node 44
-  with a Basic Fighting Energy in hand (test-only copy): 92.28%, 102,874 positions, 4.3 s
+  with a Basic Fighting Energy in hand (test-only copy): 92.28%, 137,199 positions, 5.6 s
   native (was 1.35 M positions, 98 s); node 44 itself 88.55% in 7,442 positions (was 29,486).
   Missed line found (not on a kept board, so not in the list): once Lunar Cycle is used, a
   drawn Basic Fighting Energy could be attached before the shuffle, but its discard filter

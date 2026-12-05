@@ -424,8 +424,9 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   card past its limit goes back with the shuffle like any harmless card, so hands of a group
   thin the same number of each class. Outs that no longer help are harmless: a Supporter once
   the turn's is played or being played, and, while a shuffle is still to come, a
-  shuffle-and-draw Supporter that draws no more than one in the hand surely does (rule 7
-  plays the larger draw for an In hand goal).
+  shuffle-and-draw Supporter that draws no more than one in the hand surely does and does
+  nothing else (rule 7 plays the larger draw for an In hand goal). Judge stays an out: its
+  shuffle of the opponent's hand makes it an option of its own (owner, 2026-12-04).
 - *The table of draw values* (`Rules::draws`, `draw_key`): a draw inside a group, not in the
   middle of an effect (no `Prizes` chance, no search's or cost's choices to answer), is
   keyed by the reference search's chance key (`Search::chance_key_merging`: the position, the
@@ -451,7 +452,7 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
 The Draw 4 board of 05 with the Basic Fighting Energy in hand: 76.50% ("Riolu in hand") and
 19.25% ("2 Riolu"), equal to the reference search, Lunar Cycle first. Node 44 of the Lucario
 sample with a Basic Fighting Energy for one Boss's Orders (a test-only copy), "Solrock and
-Riolu in hand": 92.28%, 102,874 positions, 4.3 s native (1,353,614 positions and 98 s
+Riolu in hand": 92.28%, 137,199 positions, 5.6 s native (1,353,614 positions and 98 s
 before the caps and tables); node 44 itself the same 88.55% in 7,442 positions (was 29,486).
 Tests: `solver/src/solver/tests/draw_before_shuffle.rs` (the Draw 4 board; closed forms with
 Lillie's Determination, the only Fighting Energy in hand: before 49.18%, after 40.78%; many

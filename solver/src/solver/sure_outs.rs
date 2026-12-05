@@ -573,12 +573,22 @@ impl Playable {
 
 impl Search<'_> {
     /// Whether the print is a shuffle-and-draw Supporter the goal doesn't name that draws no
-    /// more than one in the player's hand does for sure: for an In hand goal the larger draw is
-    /// always at least as good (extra cards never lower an "at least" goal, and the passive
-    /// opponent's hand is never read), so rule 7 never needs it.
+    /// more than one in the player's hand does for sure, and does nothing else: for an In hand
+    /// goal the larger draw is always at least as good (extra cards never lower an "at least"
+    /// goal, and the passive opponent's hand is never read), so rule 7 never needs it.
     fn drawing_no_more(&self, state: &crate::game::State, print: &str, card: &Card) -> bool {
         use super::thin::draw_range;
         if self.goal.may_tell_apart(print, card) {
+            return false;
+        }
+        // A Supporter that also shuffles the opponent's hand (Judge) does what the one in the
+        // hand doesn't: an option of its own for the tree (owner, 2026-12-04).
+        let touches_the_opponent = matches!(
+            crate::cards::of(&card.id).map(|def| &def.effect),
+            Some(crate::cards::CardEffect::Supporter(script))
+                if script.steps.iter().any(|e| matches!(e, crate::engine::Effect::ShuffleHandIntoDeck { each_player: true }))
+        );
+        if touches_the_opponent {
             return false;
         }
         let Some((_, most)) = draw_range(self.cards, state, self.player, print) else {
