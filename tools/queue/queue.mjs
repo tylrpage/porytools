@@ -28,30 +28,60 @@ function git(args, cwd = ROOT) {
   return execFileSync('git', args, { cwd, encoding: 'utf8' })
 }
 
+// A Windows process started before the variable was set doesn't see it: read the user's
+// stored value instead.
+let tokenCache
 function botToken() {
-  const token = process.env[CONFIG.botTokenEnv]
-  if (!token) die(`Set ${CONFIG.botTokenEnv} to the bot account's GitHub token.`)
-  return token
+  tokenCache ??=
+    process.env[CONFIG.botTokenEnv] ||
+    (process.platform === 'win32' ? windowsUserEnv(CONFIG.botTokenEnv) : '')
+  if (!tokenCache) die(`Set ${CONFIG.botTokenEnv} to the bot account's GitHub token.`)
+  return tokenCache
 }
+
+function windowsUserEnv(name) {
+  const cmd = `[Environment]::GetEnvironmentVariable('${name}','User')`
+  return execFileSync('powershell', ['-NoProfile', '-Command', cmd], { encoding: 'utf8' }).trim()
+}
+
+// Same for PATH: fall back to gh's default install folder.
+const GH = (() => {
+  const fallback = 'C:/Program Files/GitHub CLI/gh.exe'
+  try {
+    execFileSync(GH, ['--version'], { stdio: 'ignore' })
+    return 'gh'
+  } catch {
+    if (process.platform === 'win32' && fs.existsSync(fallback)) return fallback
+    die('gh (the GitHub CLI) is not installed or not on PATH.')
+  }
+})()
 
 // Every GitHub call goes through the bot's token, never the owner's own gh login.
 function gh(args, input) {
-  return execFileSync('gh', [...args, '--repo', CONFIG.repo].filter(Boolean), {
-    cwd: ROOT,
-    encoding: 'utf8',
-    input,
-    env: { ...process.env, GH_TOKEN: botToken() },
-    maxBuffer: 64 * 1024 * 1024,
-  })
+  return runGh([...args, '--repo', CONFIG.repo], input)
+}
+
+function runGh(args, input) {
+  try {
+    return execFileSync(GH, args, {
+      cwd: ROOT,
+      encoding: 'utf8',
+      input,
+      env: { ...process.env, GH_TOKEN: botToken() },
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['pipe', 'pipe', 'pipe'],
+    })
+  } catch (e) {
+    const msg = (e.stderr || e.message).trim()
+    const hint = /rate limit|Bad credentials|401|403/i.test(msg)
+      ? " (the bot's token was refused: expired, revoked, or the account is flagged)"
+      : ''
+    die(`gh ${args.slice(0, 2).join(' ')} failed: ${msg}${hint}`)
+  }
 }
 
 function ghApi(endpoint) {
-  return JSON.parse(
-    execFileSync('gh', ['api', endpoint], {
-      encoding: 'utf8',
-      env: { ...process.env, GH_TOKEN: botToken() },
-    }),
-  )
+  return JSON.parse(runGh(['api', endpoint]))
 }
 
 function die(msg) {
@@ -400,13 +430,7 @@ switch (cmd) {
     if (flags.milestone) {
       const all = ghApi(`repos/${CONFIG.repo}/milestones?state=all&per_page=100`)
       if (!all.some((m) => m.title === flags.milestone)) {
-        execFileSync(
-          'gh',
-          ['api', `repos/${CONFIG.repo}/milestones`, '-f', `title=${flags.milestone}`],
-          {
-            env: { ...process.env, GH_TOKEN: botToken() },
-          },
-        )
+        runGh(['api', `repos/${CONFIG.repo}/milestones`, '-f', `title=${flags.milestone}`])
       }
       args.push('--milestone', flags.milestone)
     }
