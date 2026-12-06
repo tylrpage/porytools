@@ -57,6 +57,12 @@ To stop after the current issue: create `.queue/STOP`. Each session's output is 
    sets the labels. If the session left uncommitted changes the queue stops, so the next
    issue never starts on a dirty tree.
 
+## From a Claude session
+
+`/queue status`, `/queue run [N]` (opens the runner in its own PowerShell window, so it keeps
+going after Claude closes), `/queue stop`, `/queue queue <issues>`, `/queue log`
+(`.claude/skills/queue/`). Or any command directly with `!`: `! node tools/queue/queue.mjs status`.
+
 ## Unblocking
 
 In a work block, `/unblock` walks through `needs-owner` and `confirm-default` issues: the
