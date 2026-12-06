@@ -184,7 +184,10 @@ function runSession(issue, logPath, resultPath) {
   if (model) args.push('--model', model)
   return new Promise((resolve) => {
     const log = fs.createWriteStream(logPath)
-    const child = spawn('claude', args, { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] })
+    // The session never talks to GitHub: keep the bot's token out of its environment.
+    const env = { ...process.env }
+    for (const k of [CONFIG.botTokenEnv, 'GH_TOKEN', 'GITHUB_TOKEN']) delete env[k]
+    const child = spawn('claude', args, { cwd: ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] })
     const timer = setTimeout(
       () => {
         log.write(`\n[queue] timed out after ${CONFIG.timeoutMinutes} min\n`)

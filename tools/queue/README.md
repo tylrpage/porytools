@@ -23,7 +23,10 @@ root and a project instructions file (porytools: `docs/queue-instructions.md`).
 issue is closed or `built`. Issues run in number order among those whose blockers are met.
 
 **Trust:** the repo is public. The queue only runs issues opened by an owner or the bot, and
-passes only owner and bot comments to the session.
+passes only owner and bot comments to the session. Sessions start without the bot's token in
+their environment. On a personal repo the bot is a write collaborator, so its token could
+push: protect the branch with a ruleset (restrict updates and force pushes, bypass for the
+Repository admin role) so only the owner can push.
 
 ## Commands
 
