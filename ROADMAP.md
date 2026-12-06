@@ -131,9 +131,7 @@ The foundation for the solver output, replays, and mid-game analysis.
     `guessed` / `inferred` tags, branches
   - ☑ Timeline: turn segments, KO and branch markers, draggable position; turn jumps and
     keyboard keys
-  - ☐ Check on real phones whether the small card images are sharp enough for close-ups
-    (else add a large image URL per card)
-- ☐ **[owner]** Review the visual replay viewer (desktop and phone, both views, wording)
+- Owner feedback on the replay viewer (desktop and phone, both views, wording):
   - ☑ Round 1 feedback (9 layout items; one not reproduced): `docs/replay-feedback.md`
   - ☑ Round 2 feedback (9 items): same file
   - ☑ Round 3 feedback (4 items): same file
@@ -200,10 +198,6 @@ Spec: `docs/live-import.md`; no guesses in records: `docs/adr/0001-no-guesses-in
   Back test), inference pairs for every clue, and the spec's missing clues (attack cost,
   Resistance, damage type, Retreat Cost, legal evolve and Tool targets, clues blocked by
   what could change them). **[owner]** check the question logs and the Back flow in the UI
-  - ☐ **[owner]** Send real Live log lines for the wording still assumed or unread
-    (`docs/live-import.md`, Tests): Resistance, damage to a Benched Pokémon, a Knock Out
-    between two damaged copies that differ (e.g. in attachments)
-- ☐ **[owner]** Review the import flow
 
 ## Engine & solver plan
 Designed with the owner (grill, 2026-11-25/26): `docs/engine.md` (engine, card files,
@@ -327,13 +321,15 @@ inferred without the solver. Replaces the old M5 (Explore).
   Ruler's Roar), a search's cards on top (Ciphermaniac's Codebreaking), unknown until the
   next shuffle; draws and looks take known tops, then the pool, then known bottoms, as the
   fold does. Special Red Card's hand still goes to the pool
-- ☐ [08 The 4-copy backtracking goes back to exactly the choices that touched those copies](https://github.com/tylrpage/porytools/issues/1)
-  · blocked by none (owner, 2026-11-30). **Parked** (2026-11-30): tracking which choices
+- ✗ [08 The 4-copy backtracking goes back to exactly the choices that touched those copies](https://github.com/tylrpage/porytools/issues/1)
+  **Closed, not planned** (owner, 2026-12-06): no real log hits either hole; reopen if one
+  does. Was parked (2026-11-30): tracking which choices
   touched each card, done simply, blames 22 of 25 choices on alakazam-mirror; the ticket
   has both known holes, what was tried and the ways forward. Landed: `Backtrack::next` with
   tests on made-up choice points, behaviour unchanged. Running out of passes says so and
   keeps options it couldn't rule out, and `MAX_PASSES` is 200,000
-- ☐ **[owner]** [07 Review](https://github.com/tylrpage/porytools/issues/2) · blocked by 01–06
+- ✗ **[owner]** [07 Review](https://github.com/tylrpage/porytools/issues/2): merged into the
+  M6a review ([M6a 10](https://github.com/tylrpage/porytools/issues/4)), owner 2026-12-06
 
 ## M6 — Solver: Odds from here ☑
 Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works and which
@@ -1189,7 +1185,8 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
 - ☐ [18 A line the engine refuses is skipped, not the whole analysis](https://github.com/tylrpage/porytools/issues/3)
   (owner, 2026-12-05, from the Lucario node 26 report): skips recorded and shown as a warning,
   the sweep over every imported game in CI, ADR 0007; short grill optional
-- ☐ **[owner]** [10 Review](https://github.com/tylrpage/porytools/issues/4) · blocked by 01–09, 11, 12, 14–18
+- ☐ **[owner]** [10 Review](https://github.com/tylrpage/porytools/issues/4) · blocked by 18. Also
+  reviews M5's replay knowledge (prizes, deck lists, tops and bottoms) on real games
 
 ## M6b — Can attack goal ☐
 Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
