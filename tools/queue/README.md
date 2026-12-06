@@ -65,7 +65,7 @@ going after Claude closes), `/queue stop`, `/queue queue <issues>`, `/queue log`
 
 ## Unblocking
 
-In a work block, `/unblock` walks through `needs-owner` and `confirm-default` issues: the
+In a work block, `/queue unblock` walks through `needs-owner` and `confirm-default` issues: the
 owner answers in chat; the session posts a short decision note as the bot and requeues. The
 owner can also just comment on the issue and run `requeue`: the next session reads the
 comment.

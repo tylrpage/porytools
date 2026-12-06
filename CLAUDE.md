@@ -58,7 +58,7 @@ The main session can't change its own model; the owner switches it with `/model`
   also ticks the issue's acceptance checkboxes).
 - **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
   `node tools/queue/queue.mjs run`; each issue gets a fresh headless session that builds,
-  commits `Fixes #N`, and parks owner calls as `needs-owner`. `/unblock` walks the owner
+  commits `Fixes #N`, and parks owner calls as `needs-owner`. `/queue unblock` walks the owner
   through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
 - **Analysis reports** (the JSON from "Report issue" or "Copy error"): the
   `analysis-report` skill. `web/scripts/repro/repro.ts` turns one into a job file and
