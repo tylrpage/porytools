@@ -1,6 +1,7 @@
 ---
 name: queue
 description: Drive the work queue from a Claude session - /queue status, /queue unblock, /queue run [N], /queue stop, /queue queue <issues>, /queue log. Unblock walks the owner through parked (needs-owner) and confirm-default issues one at a time.
+argument-hint: "[status | unblock | queue <issues> [sonnet] | run [N] | stop | log]"
 disable-model-invocation: true
 ---
 
