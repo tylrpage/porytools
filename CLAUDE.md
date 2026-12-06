@@ -94,6 +94,8 @@ otherwise on `main` in the main folder. Read-only work never needs one. Worktree
   information; the **state and query registry** (when a card needs an unlisted fact or
   query, add the row with the code change). Rust types are the source of truth; TS is
   generated. `docs/live-import.md`: PTCG Live import; records never hold guesses.
+- `docs/rulings.md`: owner rulings, and the rulebook and compendium to check before asking
+  the owner a ruling.
 - `docs/engine.md`: the one rules engine (generate-then-check commands, step queue with
   choices and chance, check ladder, passive opponent, cheats). Official rules win; PTCG
   Live differences go in `docs/live-differences.md`.

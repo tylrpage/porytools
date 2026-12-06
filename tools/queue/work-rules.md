@@ -1,0 +1,54 @@
+# Work rules for a queued issue
+
+You are running unattended: a script (`tools/queue/queue.mjs`) started you on one GitHub issue
+and nobody is watching. The owner reads your result when they come back. Work only on this
+issue; never push; never touch GitHub yourself (no `gh`, no API calls): the script posts your
+result and changes the labels.
+
+## Do the work
+
+1. Read the issue below and the project instructions after these rules. Comments on the issue
+   come from the owner or the queue's bot: an owner comment that answers an earlier question
+   is a decision; follow it.
+2. Build it the way the project instructions say (skills, specs, tests). Make every check the
+   project uses pass (its stop hooks block you until they do).
+3. Commit to the current branch at coherent checkpoints. The last commit's message names the
+   issue on its own line: `Fixes #<number>`. Never push, never amend commits you didn't make
+   in this run, never rewrite history.
+4. End with a clean working tree: everything you changed is committed, or reverted if you
+   park. Leftover changes stop the whole queue.
+
+## Judgement calls
+
+The owner decides what you can't settle from the issue, the specs, the code and the sources
+the project names. Sort each call:
+
+- **Small and reversible** (wording, a name, where something sits in the UI, a glossary term,
+  an implementation choice the issue leaves open, a default the issue already proposes):
+  take the issue's default, or the one most in line with the specs, build, and list it under
+  `defaults` in your result so the owner confirms it.
+- **Big or one-way** (a design fork the specs don't settle, anything that would need a new
+  ADR, a public interface or data format other work depends on, a ruling the project's
+  sources don't settle, the issue itself looking wrong or already done, scope much bigger
+  than the issue says): stop. Revert or commit only what is sound on its own, and park with
+  a question.
+
+A good question can be answered in one line: what you need decided, the options, your
+recommendation and why, and what you already checked (quote the sources).
+
+## The result
+
+Before you finish, write the result file named below as JSON, exactly one of:
+
+```json
+{ "outcome": "built", "summary": "what you built and how it was checked, 1-5 lines",
+  "defaults": ["each small call you made, with the alternative"] }
+{ "outcome": "parked", "summary": "what you did so far (committed or reverted)",
+  "question": "the question for the owner, in markdown" }
+{ "outcome": "failed", "summary": "what went wrong: a tool, an environment problem, a test you
+  couldn't make pass", "question": "optional: what you need from the owner" }
+```
+
+Write it in plain words the owner can read on their phone: no long code blocks, no file
+dumps. The issue is public: never include secrets, personal details, or anything the
+project's instructions say must stay out of public text.

@@ -1,0 +1,64 @@
+# The work queue
+
+Batch the owner's time: in a work block the owner grills, writes tickets as GitHub issues,
+queues them and answers what's waiting; then steps away while the queue builds the queued
+issues one at a time, each in a fresh headless Claude session. A session that hits a call
+only the owner can make parks the issue with a question and the queue moves on.
+
+Generic: nothing here is porytools-specific. A repo uses it with a `queue.config.json` at its
+root and a project instructions file (porytools: `docs/queue-instructions.md`).
+
+## States (labels)
+
+| Label | Meaning | Set by |
+|---|---|---|
+| `queued` | Ready: build it when its blockers are met | owner |
+| `in-progress` | A session is on it | queue |
+| `built` | Built and committed on the branch; `Fixes #N` closes it when the owner pushes | queue |
+| `confirm-default` | Built, but with small calls taken by default: the owner confirms | queue |
+| `needs-owner` | Parked with a question, or failed | queue |
+| `sonnet` (model labels) | Run this issue on that model instead of the default | owner |
+
+**Blockers:** a line `**Blocked by:** #12, #14` in the issue body. A blocker is met when its
+issue is closed or `built`. Issues run in number order among those whose blockers are met.
+
+**Trust:** the repo is public. The queue only runs issues opened by an owner or the bot, and
+passes only owner and bot comments to the session.
+
+## Commands
+
+All GitHub calls use the bot's token from the env var `botTokenEnv` names
+(`QUEUE_GH_TOKEN`), never the owner's own `gh` login.
+
+```sh
+node tools/queue/queue.mjs setup          # create the labels (once per repo)
+node tools/queue/queue.mjs status         # what needs you, queued, built, unpushed
+node tools/queue/queue.mjs run            # work the queue until nothing is runnable
+node tools/queue/queue.mjs run --max 1    # just the next issue
+node tools/queue/queue.mjs run --dry-run  # show the next issue's prompt, run nothing
+node tools/queue/queue.mjs requeue 42     # needs-owner -> queued (after answering)
+node tools/queue/queue.mjs comment 42 note.md
+node tools/queue/queue.mjs label 42 --add queued --remove needs-owner
+```
+
+To stop after the current issue: create `.queue/STOP`. Each session's output is logged in
+`.queue/logs/`, and every run is appended to `.queue/history.jsonl` (both git-ignored).
+
+## A run
+
+1. Refuses to start off the configured branch or with uncommitted changes.
+2. Picks the next runnable issue, labels it `in-progress`, and starts
+   `claude -p --permission-mode auto` with `work-rules.md`, the project instructions, the
+   issue and its trusted comments.
+3. The session builds and commits (`Fixes #N`), never pushes, never touches GitHub, and
+   writes a result file: `built`, `parked` with a question, or `failed`.
+4. The queue posts the result as a bot comment, ticks the issue's checkboxes when built, and
+   sets the labels. If the session left uncommitted changes the queue stops, so the next
+   issue never starts on a dirty tree.
+
+## Unblocking
+
+In a work block, `/unblock` walks through `needs-owner` and `confirm-default` issues: the
+owner answers in chat; the session posts a short decision note as the bot and requeues. The
+owner can also just comment on the issue and run `requeue`: the next session reads the
+comment.

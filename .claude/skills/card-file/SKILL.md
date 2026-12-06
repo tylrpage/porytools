@@ -232,6 +232,9 @@ Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`)
 
 ## 6. Rules the card must follow (owner rulings, `docs/engine.md`)
 
+All owner rulings, and where to look before asking a new one (rulebook, compendium), are in
+`docs/rulings.md`; a new owner ruling gets a row there. The ones a card file meets most:
+
 - **Can't be played** when the text's condition for playing it isn't met
   (`ConditionNotMet`: an `only_if` cost, Rare Candy with no Basic and Stage 2 that fit), or
   when what **both players can see** shows every step would do nothing

@@ -1,0 +1,391 @@
+#!/usr/bin/env node
+// The work queue: runs queued GitHub issues one at a time, each in a fresh headless Claude
+// session, and turns each session's result into a comment and labels. No dependencies; needs
+// `git`, `gh` and `claude` on PATH. Config: queue.config.json at the repo root. README.md
+// beside this file explains the workflow.
+//
+//   node tools/queue/queue.mjs run [--max N] [--dry-run]
+//   node tools/queue/queue.mjs status
+//   node tools/queue/queue.mjs setup
+//   node tools/queue/queue.mjs comment <issue> <file|->
+//   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
+//   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
+
+import { execFileSync, spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
+const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'queue.config.json'), 'utf8'))
+const STATE = path.join(ROOT, '.queue')
+const STOP_FILE = path.join(STATE, 'STOP')
+const L = Object.fromEntries(Object.entries(CONFIG.labels).map(([k, v]) => [k, v.name]))
+
+function git(args, cwd = ROOT) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8' })
+}
+
+function botToken() {
+  const token = process.env[CONFIG.botTokenEnv]
+  if (!token) die(`Set ${CONFIG.botTokenEnv} to the bot account's GitHub token.`)
+  return token
+}
+
+// Every GitHub call goes through the bot's token, never the owner's own gh login.
+function gh(args, input) {
+  return execFileSync('gh', [...args, '--repo', CONFIG.repo].filter(Boolean), {
+    cwd: ROOT,
+    encoding: 'utf8',
+    input,
+    env: { ...process.env, GH_TOKEN: botToken() },
+    maxBuffer: 64 * 1024 * 1024,
+  })
+}
+
+function ghApi(endpoint) {
+  return JSON.parse(
+    execFileSync('gh', ['api', endpoint], {
+      encoding: 'utf8',
+      env: { ...process.env, GH_TOKEN: botToken() },
+    }),
+  )
+}
+
+function die(msg) {
+  console.error(`queue: ${msg}`)
+  process.exit(1)
+}
+
+const issueFields = 'number,title,body,labels,author,state,comments'
+
+function listIssues(label, state = 'open') {
+  const args = ['issue', 'list', '--state', state, '--limit', '500', '--json', issueFields]
+  if (label) args.push('--label', label)
+  return JSON.parse(gh(args))
+}
+
+function viewIssue(n) {
+  return JSON.parse(gh(['issue', 'view', String(n), '--json', issueFields]))
+}
+
+const labelNames = (issue) => issue.labels.map((l) => l.name)
+const hasLabel = (issue, name) => labelNames(issue).includes(name)
+
+let botLoginCache
+function botLogin() {
+  botLoginCache ??= ghApi('user').login
+  return botLoginCache
+}
+
+function trusted(login) {
+  return CONFIG.owners.includes(login) || login === botLogin()
+}
+
+// "**Blocked by:** #12, #14" (or "Blocked by: none") anywhere in the body.
+function blockers(issue) {
+  const line = (issue.body ?? '').match(/blocked by:?\**:?\s*(.*)/i)
+  if (!line) return []
+  return [...line[1].matchAll(/#(\d+)/g)].map((m) => Number(m[1]))
+}
+
+// A blocker is met once its issue is closed, or built and waiting to be pushed.
+function unmetBlockers(issue, cache) {
+  return blockers(issue).filter((b) => {
+    cache[b] ??= viewIssue(b)
+    return cache[b].state !== 'CLOSED' && !hasLabel(cache[b], L.built)
+  })
+}
+
+function setLabels(n, add = [], remove = []) {
+  const args = ['issue', 'edit', String(n)]
+  for (const a of add) args.push('--add-label', a)
+  for (const r of remove) args.push('--remove-label', r)
+  if (add.length || remove.length) gh(args)
+}
+
+function comment(n, body) {
+  gh(['issue', 'comment', String(n), '--body-file', '-'], body)
+}
+
+function nextIssue() {
+  const cache = {}
+  const queued = listIssues(L.queued)
+    .filter((i) => trusted(i.author.login))
+    .filter((i) => !hasLabel(i, L.inProgress) && !hasLabel(i, L.needsOwner))
+    .sort((a, b) => a.number - b.number)
+  for (const issue of queued) {
+    if (unmetBlockers(issue, cache).length === 0) return issue
+  }
+  return null
+}
+
+function promptFor(issue, resultPath) {
+  const rules = fs.readFileSync(path.join(HERE, 'work-rules.md'), 'utf8')
+  const project = CONFIG.instructions
+    ? fs.readFileSync(path.join(ROOT, CONFIG.instructions), 'utf8')
+    : ''
+  // The repo is public: only the owner's and the bot's comments reach the session.
+  const comments = issue.comments
+    .filter((c) => trusted(c.author.login))
+    .map((c) => `### ${c.author.login}, ${c.createdAt}\n\n${c.body}`)
+    .join('\n\n')
+  return [
+    rules,
+    `# Project instructions\n\n${project}`,
+    `# The issue: #${issue.number} ${issue.title}\n\n${issue.body ?? ''}`,
+    comments ? `## Comments\n\n${comments}` : '',
+    `# Result file\n\nWrite your result JSON to: ${resultPath}`,
+  ].join('\n\n---\n\n')
+}
+
+function modelFor(issue) {
+  for (const [label, model] of Object.entries(CONFIG.modelLabels ?? {})) {
+    if (hasLabel(issue, label)) return model
+  }
+  return CONFIG.model
+}
+
+function runSession(issue, logPath, resultPath) {
+  const args = ['-p', '--permission-mode', 'auto', '--output-format', 'text']
+  const model = modelFor(issue)
+  if (model) args.push('--model', model)
+  return new Promise((resolve) => {
+    const log = fs.createWriteStream(logPath)
+    const child = spawn('claude', args, { cwd: ROOT, stdio: ['pipe', 'pipe', 'pipe'] })
+    const timer = setTimeout(
+      () => {
+        log.write(`\n[queue] timed out after ${CONFIG.timeoutMinutes} min\n`)
+        child.kill()
+      },
+      CONFIG.timeoutMinutes * 60 * 1000,
+    )
+    child.stdout.pipe(log, { end: false })
+    child.stderr.pipe(log, { end: false })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      log.end(`\n[queue] claude exited with ${code}\n`)
+      resolve(code)
+    })
+    child.stdin.end(promptFor(issue, resultPath))
+  })
+}
+
+function readResult(resultPath) {
+  try {
+    const r = JSON.parse(fs.readFileSync(resultPath, 'utf8'))
+    if (['built', 'parked', 'failed'].includes(r.outcome)) return r
+  } catch {
+    // missing or not JSON: handled below
+  }
+  return { outcome: 'failed', summary: 'The session ended without a readable result file.' }
+}
+
+const dirty = () => git(['status', '--porcelain']).trim() !== ''
+const head = () => git(['rev-parse', 'HEAD']).trim()
+const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')
+
+function commitsSince(start) {
+  return git(['log', '--format=%h %s', `${start}..HEAD`]).trim()
+}
+
+function tickCheckboxes(issue) {
+  const body = issue.body ?? ''
+  const ticked = body.replace(/^(\s*[-*] )\[ \]/gm, '$1[x]')
+  if (ticked !== body) gh(['issue', 'edit', String(issue.number), '--body-file', '-'], ticked)
+}
+
+async function run(opts) {
+  if (git(['branch', '--show-current']).trim() !== CONFIG.branch) {
+    die(`check out ${CONFIG.branch} first.`)
+  }
+  if (dirty()) die('the working tree has uncommitted changes; commit or stash them first.')
+  fs.mkdirSync(path.join(STATE, 'logs'), { recursive: true })
+  if (fs.existsSync(STOP_FILE)) fs.rmSync(STOP_FILE)
+  console.log(
+    `queue: running as ${botLogin()}. To stop after the current issue: create ${STOP_FILE}`,
+  )
+
+  const done = []
+  while (done.length < opts.max) {
+    if (fs.existsSync(STOP_FILE)) {
+      console.log('queue: STOP file found; stopping.')
+      break
+    }
+    const issue = nextIssue()
+    if (!issue) {
+      console.log('queue: nothing runnable left.')
+      break
+    }
+    const full = viewIssue(issue.number)
+    console.log(`queue: #${full.number} ${full.title} (${modelFor(full)})`)
+    if (opts.dryRun) {
+      console.log(promptFor(full, '<result path>'))
+      break
+    }
+
+    const id = `${stamp()}-${full.number}`
+    const logPath = path.join(STATE, 'logs', `${id}.log`)
+    const resultPath = path.join(STATE, `result-${full.number}.json`)
+    fs.rmSync(resultPath, { force: true })
+    setLabels(full.number, [L.inProgress], [L.queued])
+
+    const start = head()
+    const code = await runSession(full, logPath, resultPath)
+    const result = readResult(resultPath)
+    const commits = commitsSince(start)
+    const leftDirty = dirty()
+    if (leftDirty) {
+      result.outcome = 'failed'
+      result.summary = `${result.summary ?? ''}\n\nThe session left uncommitted changes, so the queue stopped. They are still in the working tree.`
+    }
+
+    const lines = [result.summary?.trim() ?? '']
+    if (commits)
+      lines.push(
+        `**Commits** (not pushed yet):\n${commits
+          .split('\n')
+          .map((c) => `- ${c}`)
+          .join('\n')}`,
+      )
+    if (result.outcome === 'built') {
+      const defaults = result.defaults ?? []
+      if (defaults.length)
+        lines.push(
+          `**Decided by default, please confirm:**\n${defaults.map((d) => `- ${d}`).join('\n')}`,
+        )
+      comment(full.number, `**Built.**\n\n${lines.join('\n\n')}`)
+      tickCheckboxes(full)
+      setLabels(
+        full.number,
+        [L.built, ...(defaults.length ? [L.confirmDefault] : [])],
+        [L.inProgress],
+      )
+    } else {
+      if (result.question) lines.push(`**Question:**\n\n${result.question.trim()}`)
+      const heading =
+        result.outcome === 'parked'
+          ? '**Parked: needs the owner.**'
+          : `**Failed** (claude exit ${code}).`
+      comment(full.number, `${heading}\n\n${lines.join('\n\n')}`)
+      setLabels(full.number, [L.needsOwner], [L.inProgress])
+    }
+    fs.appendFileSync(
+      path.join(STATE, 'history.jsonl'),
+      JSON.stringify({
+        at: new Date().toISOString(),
+        issue: full.number,
+        outcome: result.outcome,
+        commits: commits.split('\n').filter(Boolean).length,
+        log: logPath,
+      }) + '\n',
+    )
+    done.push(`#${full.number} ${result.outcome}`)
+    console.log(`queue: #${full.number} ${result.outcome}. Log: ${logPath}`)
+    if (leftDirty) break
+  }
+  console.log(`queue: done. ${done.length ? done.join(', ') : 'No issues run.'}`)
+}
+
+function status() {
+  const open = listIssues(null)
+  const cache = {}
+  for (const i of open) cache[i.number] = i
+  const show = (title, issues, extra = () => '') => {
+    console.log(`\n${title} (${issues.length})`)
+    for (const i of issues) console.log(`  #${i.number} ${i.title}${extra(i)}`)
+  }
+  const lastBotLine = (i) => {
+    const c = [...i.comments].reverse().find((c) => c.author.login === botLogin())
+    const q = c?.body.split('**Question:**')[1]?.trim().split('\n')[0]
+    return q ? `\n      ${q.slice(0, 140)}` : ''
+  }
+  show(
+    'Needs you',
+    open.filter((i) => hasLabel(i, L.needsOwner)),
+    lastBotLine,
+  )
+  show(
+    'Confirm a default',
+    open.filter((i) => hasLabel(i, L.confirmDefault)),
+  )
+  show(
+    'In progress',
+    open.filter((i) => hasLabel(i, L.inProgress)),
+  )
+  const queued = open.filter((i) => hasLabel(i, L.queued) && !hasLabel(i, L.inProgress))
+  show('Queued', queued, (i) => {
+    const unmet = unmetBlockers(i, cache)
+    return unmet.length ? `  [blocked by ${unmet.map((b) => `#${b}`).join(', ')}]` : '  [runnable]'
+  })
+  show(
+    'Built, waiting for a push',
+    open.filter((i) => hasLabel(i, L.built)),
+  )
+  const unpushed = git(['log', '--format=%h %s', `origin/${CONFIG.branch}..HEAD`]).trim()
+  console.log(`\nUnpushed commits: ${unpushed ? unpushed.split('\n').length : 0}`)
+}
+
+function setup() {
+  const labels = [
+    ...Object.values(CONFIG.labels),
+    ...Object.keys(CONFIG.modelLabels ?? {}).map((name) => ({
+      name,
+      color: 'bfdadc',
+      description: `Queue runs it on ${CONFIG.modelLabels[name]}`,
+    })),
+  ]
+  for (const l of labels) {
+    gh(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force'])
+    console.log(`label: ${l.name}`)
+  }
+  console.log(`queue: labels ready; the bot is ${botLogin()}.`)
+}
+
+function parseFlags(argv) {
+  const flags = { add: [], remove: [], max: Infinity, dryRun: false, rest: [] }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--add') flags.add.push(argv[++i])
+    else if (a === '--remove') flags.remove.push(argv[++i])
+    else if (a === '--max') flags.max = Number(argv[++i])
+    else if (a === '--dry-run') flags.dryRun = true
+    else flags.rest.push(a)
+  }
+  return flags
+}
+
+const [cmd, ...argv] = process.argv.slice(2)
+const flags = parseFlags(argv)
+switch (cmd) {
+  case 'run':
+    await run(flags)
+    break
+  case 'status':
+    status()
+    break
+  case 'setup':
+    setup()
+    break
+  case 'comment': {
+    const [n, file] = flags.rest
+    if (!n || !file) die('usage: comment <issue> <file|->')
+    comment(n, file === '-' ? fs.readFileSync(0, 'utf8') : fs.readFileSync(file, 'utf8'))
+    break
+  }
+  case 'label': {
+    const [n] = flags.rest
+    if (!n) die('usage: label <issue> [--add name]... [--remove name]...')
+    setLabels(n, flags.add, flags.remove)
+    break
+  }
+  case 'requeue': {
+    const [n] = flags.rest
+    if (!n) die('usage: requeue <issue>')
+    setLabels(n, [L.queued], [L.needsOwner])
+    break
+  }
+  default:
+    die('commands: run [--max N] [--dry-run], status, setup, comment, label, requeue')
+}

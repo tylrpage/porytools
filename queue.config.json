@@ -1,0 +1,33 @@
+{
+  "repo": "tylrpage/porytools",
+  "branch": "main",
+  "owners": ["tylrpage"],
+  "botTokenEnv": "QUEUE_GH_TOKEN",
+  "instructions": "docs/queue-instructions.md",
+  "model": "opus",
+  "modelLabels": { "sonnet": "sonnet" },
+  "timeoutMinutes": 120,
+  "labels": {
+    "queued": { "name": "queued", "color": "0e8a16", "description": "Ready for the work queue" },
+    "inProgress": {
+      "name": "in-progress",
+      "color": "fbca04",
+      "description": "A queue session is on it"
+    },
+    "needsOwner": {
+      "name": "needs-owner",
+      "color": "d93f0b",
+      "description": "Waiting on the owner's answer"
+    },
+    "confirmDefault": {
+      "name": "confirm-default",
+      "color": "c5def5",
+      "description": "Built with a default the owner should confirm"
+    },
+    "built": {
+      "name": "built",
+      "color": "5319e7",
+      "description": "Built and committed; closes when pushed"
+    }
+  }
+}
