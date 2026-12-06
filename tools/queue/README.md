@@ -17,6 +17,7 @@ root and a project instructions file (porytools: `docs/queue-instructions.md`).
 | `built` | Built and committed on the branch; `Fixes #N` closes it when the owner pushes | queue |
 | `confirm-default` | Built, but with small calls taken by default: the owner confirms | queue |
 | `needs-owner` | Parked with a question, or failed | queue |
+| `idea` | An idea, not a ticket yet: never run, even if queued | owner (`/queue idea`, or the GitHub app) |
 | `sonnet` (model labels) | Run this issue on that model instead of the default | owner |
 
 **Blockers:** a line `**Blocked by:** #12, #14` in the issue body. A blocker is met when its

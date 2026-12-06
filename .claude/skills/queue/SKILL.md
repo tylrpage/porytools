@@ -1,7 +1,7 @@
 ---
 name: queue
 description: Drive the work queue from a Claude session - /queue status, /queue unblock, /queue run [N], /queue stop, /queue queue <issues>, /queue log. Unblock walks the owner through parked (needs-owner) and confirm-default issues one at a time.
-argument-hint: "[status | unblock | queue <issues> [sonnet] | run [N] | stop | log]"
+argument-hint: "[status | unblock | idea <text> | queue <issues> [sonnet] | run [N] | stop | log]"
 disable-model-invocation: true
 ---
 
@@ -16,6 +16,7 @@ root; don't do by hand what a command does.
 | `/queue` or `/queue status` | Run `status`; show its output as is, then one line on what to do next (e.g. "2 need you: `/queue unblock`"). |
 | `/queue unblock` | Walk the owner through what's waiting: see Unblock below. |
 | `/queue run` or `/queue run N` | Start the runner in **its own PowerShell window**, so it outlives this session: `Start-Process powershell -WorkingDirectory (git rev-parse --show-toplevel) -ArgumentList '-NoExit','-Command','node tools/queue/queue.mjs run'` (append ` --max N` inside the command when given). First run `run --dry-run` and tell the owner which issue goes first; refuse if the tree is dirty. |
+| `/queue idea <text>` | Capture an idea as an issue: a short title from the text, the text as the body (lightly tidied, nothing added), `create --title ... --file - --label idea`. Don't write a ticket or grill now. Show the issue link. |
 | `/queue stop` | Create `.queue/STOP`: the runner stops after the current issue. |
 | `/queue queue 5 6 7` (add `sonnet` to run them on Sonnet) | `label <n> --add queued` for each (plus `--add sonnet`), then `status`. |
 | `/queue log` | Show the last lines of the newest file in `.queue/logs/`, and the last entries of `.queue/history.jsonl`. |
@@ -59,5 +60,12 @@ All `queue.mjs` commands are `node tools/queue/queue.mjs ...`; they post as the 
 
 ### 3. Wrap up
 
-Show `status` again and offer to queue more issues (`/queue queue`) and start the run
-(`/queue run`).
+Show `status` again. List the open ideas (the Ideas group) and ask which, if any, to turn
+into work now:
+- small and clear: write the ticket into the issue (what to build, seams, acceptance
+  criteria, `**Blocked by:**`), with the owner's OK; remove `idea`; it's ready to queue
+- bigger or fuzzy: `/grill-me`, then `/to-tickets`; close the idea with a link to the
+  tickets
+- not worth doing: close it as not planned
+
+Then offer to queue (`/queue queue`) and start the run (`/queue run`).

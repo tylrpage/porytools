@@ -28,6 +28,11 @@
       "name": "built",
       "color": "5319e7",
       "description": "Built and committed; closes when pushed"
+    },
+    "idea": {
+      "name": "idea",
+      "color": "f9d0c4",
+      "description": "An idea, not a ticket yet: the queue never runs it"
     }
   }
 }

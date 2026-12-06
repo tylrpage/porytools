@@ -144,7 +144,7 @@ function nextIssue() {
   const cache = {}
   const queued = listIssues(L.queued)
     .filter((i) => trusted(i.author.login))
-    .filter((i) => !hasLabel(i, L.inProgress) && !hasLabel(i, L.needsOwner))
+    .filter((i) => ![L.inProgress, L.needsOwner, L.idea].some((l) => hasLabel(i, l)))
     .sort((a, b) => a.number - b.number)
   for (const issue of queued) {
     if (unmetBlockers(issue, cache).length === 0) return issue
@@ -356,6 +356,10 @@ function status() {
   show(
     'Built, waiting for a push',
     open.filter((i) => hasLabel(i, L.built)),
+  )
+  show(
+    'Ideas',
+    open.filter((i) => hasLabel(i, L.idea)),
   )
   const unpushed = git(['log', '--format=%h %s', `origin/${CONFIG.branch}..HEAD`]).trim()
   console.log(`\nUnpushed commits: ${unpushed ? unpushed.split('\n').length : 0}`)
