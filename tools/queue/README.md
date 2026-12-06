@@ -37,6 +37,7 @@ node tools/queue/queue.mjs run            # work the queue until nothing is runn
 node tools/queue/queue.mjs run --max 1    # just the next issue
 node tools/queue/queue.mjs run --dry-run  # show the next issue's prompt, run nothing
 node tools/queue/queue.mjs requeue 42     # needs-owner -> queued (after answering)
+node tools/queue/queue.mjs create --title "M7 01: ..." --milestone M7 --file body.md
 node tools/queue/queue.mjs comment 42 note.md
 node tools/queue/queue.mjs label 42 --add queued --remove needs-owner
 ```

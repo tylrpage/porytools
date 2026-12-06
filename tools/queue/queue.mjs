@@ -10,6 +10,7 @@
 //   node tools/queue/queue.mjs comment <issue> <file|->
 //   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
 //   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
+//   node tools/queue/queue.mjs create --title T --file body.md [--milestone M] [--label L]...
 
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -351,6 +352,10 @@ function parseFlags(argv) {
     else if (a === '--remove') flags.remove.push(argv[++i])
     else if (a === '--max') flags.max = Number(argv[++i])
     else if (a === '--dry-run') flags.dryRun = true
+    else if (a === '--title') flags.title = argv[++i]
+    else if (a === '--file') flags.file = argv[++i]
+    else if (a === '--milestone') flags.milestone = argv[++i]
+    else if (a === '--label') flags.add.push(argv[++i])
     else flags.rest.push(a)
   }
   return flags
@@ -386,6 +391,29 @@ switch (cmd) {
     setLabels(n, [L.queued], [L.needsOwner])
     break
   }
+  case 'create': {
+    if (!flags.title || !flags.file) {
+      die('usage: create --title T --file body.md [--milestone M] [--label L]...')
+    }
+    const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
+    const args = ['issue', 'create', '--title', flags.title, '--body-file', '-']
+    if (flags.milestone) {
+      const all = ghApi(`repos/${CONFIG.repo}/milestones?state=all&per_page=100`)
+      if (!all.some((m) => m.title === flags.milestone)) {
+        execFileSync(
+          'gh',
+          ['api', `repos/${CONFIG.repo}/milestones`, '-f', `title=${flags.milestone}`],
+          {
+            env: { ...process.env, GH_TOKEN: botToken() },
+          },
+        )
+      }
+      args.push('--milestone', flags.milestone)
+    }
+    for (const l of flags.add) args.push('--label', l)
+    console.log(gh(args, body).trim())
+    break
+  }
   default:
-    die('commands: run [--max N] [--dry-run], status, setup, comment, label, requeue')
+    die('commands: run [--max N] [--dry-run], status, setup, create, comment, label, requeue')
 }

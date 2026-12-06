@@ -51,10 +51,15 @@ The main session can't change its own model; the owner switches it with `/model`
 - **Shared language:** `GLOSSARY.md` defines porytools' terms. Use them in code, docs and
   UI text; avoid the words under _Avoid_. Design is settled with `/grill-me` or
   `/grill-with-docs` (which also updates the glossary and `docs/adr/`).
-- **Tickets and TDD:** the owner runs `/to-tickets` (one file per ticket under
-  `docs/tickets/<milestone>/`; status in `ROADMAP.md`, and a built ticket ticks its acceptance criteria). Build a ticket with the `tdd`
+- **Tickets and TDD:** tickets are GitHub issues; the owner runs `/to-tickets` to write them
+  (tickets finished before 2026-12-06 stay in `docs/tickets/`). Build a ticket with the `tdd`
   skill: red → green at the agreed seams, expected values from card text, rulings and real
-  logs, never from the code.
+  logs, never from the code. A built ticket ticks its `ROADMAP.md` line (the queue
+  also ticks the issue's acceptance checkboxes).
+- **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
+  `node tools/queue/queue.mjs run`; each issue gets a fresh headless session that builds,
+  commits `Fixes #N`, and parks owner calls as `needs-owner`. `/unblock` walks the owner
+  through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
 - **Analysis reports** (the JSON from "Report issue" or "Copy error"): the
   `analysis-report` skill. `web/scripts/repro/repro.ts` turns one into a job file and
   `solver/tests/report.rs` runs it and prints the line tree.

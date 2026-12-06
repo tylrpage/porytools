@@ -77,23 +77,29 @@ Iterate until the owner approves.
 
 ## 5. Write the tickets
 
-- One file per ticket: `docs/tickets/<milestone>/<NN>-<slug>.md` (e.g.
-  `docs/tickets/m4/03-first-attack.md`), numbered from `01` in dependency order, blockers
-  first. One ticket per file, never a combined file.
-- In `ROADMAP.md`, the milestone's list becomes one `☐` line per ticket, linking its file
-  and naming its blockers. Status lives only in `ROADMAP.md` (`☐` / `◐` / `☑`), never in
-  the ticket file, so it can't drift. Existing roadmap items the tickets replace are removed;
-  done ones (`☑`) stay.
-- Commit the tickets and the roadmap together.
+Tickets are GitHub issues on the repo (the work queue, `tools/queue/README.md`), created as
+the queue's bot:
 
-Work the **frontier**: any ticket whose blockers are all `☑`.
+```sh
+node tools/queue/queue.mjs create --title "M6b 02: <title>" --milestone M6b --file body.md
+```
 
-Ticket file template:
+- Create them in dependency order, blockers first, so each body can name its blockers by
+  issue number: `**Blocked by:** #12, #14` (or `none`). The queue reads that line.
+- Title: `<milestone> <NN>: <title>`, numbered from `01` in dependency order; owner tickets
+  start with `[owner] `.
+- Don't queue them: the owner adds `queued` (and `sonnet` for routine ones) when they're
+  ready to run.
+- In `ROADMAP.md`, the milestone's list becomes one `☐` line per ticket, linking its issue
+  (`https://github.com/<repo>/issues/<n>`) and naming its blockers. Existing roadmap items
+  the tickets replace are removed; done ones (`☑`) stay. Commit the roadmap.
+
+Work the **frontier**: any ticket whose blockers are all closed or `built`.
+
+Issue body template (the title is the issue's title, not a heading):
 
 ```markdown
-# <NN>: <Ticket title>
-
-**Blocked by:** <numbers and titles>, or none
+**Blocked by:** #<issue>, #<issue>, or none
 
 **What to build:** the end-to-end behaviour this ticket makes work, from the player's or
 owner's side, not a layer-by-layer list. Link the spec sections it implements rather than

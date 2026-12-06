@@ -309,7 +309,7 @@ real logs happen to hit them:
   backtracks from it only to choices that can change it: a print of that name, or copies
   that hold different texts of it (`Point.names`); the choices in between are skipped. That
   skip is argued, not proven, and has two known holes, neither seen in a real log
-  (`docs/tickets/m5/08-copy-limit-backtracking-exact.md`, parked): a choice whose options
+  (issue #1, https://github.com/tylrpage/porytools/issues/1, parked): a choice whose options
   don't differ in that name yet can decide which Pokémon a copy ends up on, which a later
   pick by something else then shuffles into the deck; and once every option of a choice
   has failed, only the last failure's blame counts (`Backtrack::next`). A plain full search

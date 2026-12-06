@@ -327,13 +327,13 @@ inferred without the solver. Replaces the old M5 (Explore).
   Ruler's Roar), a search's cards on top (Ciphermaniac's Codebreaking), unknown until the
   next shuffle; draws and looks take known tops, then the pool, then known bottoms, as the
   fold does. Special Red Card's hand still goes to the pool
-- ☐ [08 The 4-copy backtracking goes back to exactly the choices that touched those copies](docs/tickets/m5/08-copy-limit-backtracking-exact.md)
+- ☐ [08 The 4-copy backtracking goes back to exactly the choices that touched those copies](https://github.com/tylrpage/porytools/issues/1)
   · blocked by none (owner, 2026-11-30). **Parked** (2026-11-30): tracking which choices
   touched each card, done simply, blames 22 of 25 choices on alakazam-mirror; the ticket
   has both known holes, what was tried and the ways forward. Landed: `Backtrack::next` with
   tests on made-up choice points, behaviour unchanged. Running out of passes says so and
   keeps options it couldn't rule out, and `MAX_PASSES` is 200,000
-- ☐ **[owner]** [07 Review](docs/tickets/m5/07-review.md) · blocked by 01–06
+- ☐ **[owner]** [07 Review](https://github.com/tylrpage/porytools/issues/2) · blocked by 01–06
 
 ## M6 — Solver: Odds from here ☑
 Spec: `docs/solver.md`. Before the full rules: it shows whether the idea works and which
@@ -1186,10 +1186,10 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   used this turn (counting cards that can still reach play), so a Basic Fighting Energy
   drawn after Lunar Cycle is used is attached before the shuffle (76.10% → the reference's
   76.48%)
-- ☐ [18 A line the engine refuses is skipped, not the whole analysis](docs/tickets/m6a/18-skip-refused-lines.md)
+- ☐ [18 A line the engine refuses is skipped, not the whole analysis](https://github.com/tylrpage/porytools/issues/3)
   (owner, 2026-12-05, from the Lucario node 26 report): skips recorded and shown as a warning,
   the sweep over every imported game in CI, ADR 0007; short grill optional
-- ☐ **[owner]** [10 Review](docs/tickets/m6a/10-review.md) · blocked by 01–09, 11, 12, 14–18
+- ☐ **[owner]** [10 Review](https://github.com/tylrpage/porytools/issues/4) · blocked by 01–09, 11, 12, 14–18
 
 ## M6b — Can attack goal ☐
 Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
@@ -1208,19 +1208,19 @@ damage, HP, Weakness, prevention and prize kinds are declared from here and appl
   shared limits and pruning by facts of the turn; the builder offers In hand, In play, Energy
   attached and Can attack, combined; support relative to the analyses offered (ADR 0006).
   `GLOSSARY.md` (continuous effect, restriction, lockout, provides; support reworded)
-- ☐ [01 Provides: Energy units pay attack and Retreat Costs](docs/tickets/m6b/01-provides.md)
-- ☐ [02 Continuous effects in the DSL; cost modifiers](docs/tickets/m6b/02-continuous-effects.md) · blocked by 01
-- ☐ [03 Support against the analyses offered](docs/tickets/m6b/03-support-against-offered-analyses.md) · blocked by 02
-- ☐ [04 Restrictions: Ability removal, ACE SPEC, Special Conditions](docs/tickets/m6b/04-restrictions.md) · blocked by 02
-- ☐ [05 Lockouts from attacks](docs/tickets/m6b/05-lockouts.md) · blocked by 02
-- ☐ [06 Attach trigger](docs/tickets/m6b/06-attach-trigger.md) · blocked by 01
-- ☐ [07 "Choose 1" modes](docs/tickets/m6b/07-choose-one-modes.md) · blocked by 02
-- ☐ [08 Pieces, ways and outs, with no draw](docs/tickets/m6b/08-pieces-and-ways-no-draw.md) · blocked by 01, 02, M6a 10
-- ☐ [09 The In play piece](docs/tickets/m6b/09-in-play-piece.md) · blocked by 08
-- ☐ [10 Draws on pieces](docs/tickets/m6b/10-draws-on-pieces.md) · blocked by 09
-- ☐ [11 Turning effects off and clearing conditions as ways](docs/tickets/m6b/11-turning-effects-off.md) · blocked by 04, 05, 10
-- ☐ [12 Builder and page](docs/tickets/m6b/12-builder-and-page.md) · blocked by 11
-- ☐ **[owner]** [13 Review](docs/tickets/m6b/13-review.md) · blocked by 01–12
+- ☐ [01 Provides: Energy units pay attack and Retreat Costs](https://github.com/tylrpage/porytools/issues/5)
+- ☐ [02 Continuous effects in the DSL; cost modifiers](https://github.com/tylrpage/porytools/issues/6) · blocked by 01
+- ☐ [03 Support against the analyses offered](https://github.com/tylrpage/porytools/issues/7) · blocked by 02
+- ☐ [04 Restrictions: Ability removal, ACE SPEC, Special Conditions](https://github.com/tylrpage/porytools/issues/8) · blocked by 02
+- ☐ [05 Lockouts from attacks](https://github.com/tylrpage/porytools/issues/9) · blocked by 02
+- ☐ [06 Attach trigger](https://github.com/tylrpage/porytools/issues/10) · blocked by 01
+- ☐ [07 "Choose 1" modes](https://github.com/tylrpage/porytools/issues/11) · blocked by 02
+- ☐ [08 Pieces, ways and outs, with no draw](https://github.com/tylrpage/porytools/issues/12) · blocked by 01, 02, M6a 10
+- ☐ [09 The In play piece](https://github.com/tylrpage/porytools/issues/13) · blocked by 08
+- ☐ [10 Draws on pieces](https://github.com/tylrpage/porytools/issues/14) · blocked by 09
+- ☐ [11 Turning effects off and clearing conditions as ways](https://github.com/tylrpage/porytools/issues/15) · blocked by 04, 05, 10
+- ☐ [12 Builder and page](https://github.com/tylrpage/porytools/issues/16) · blocked by 11
+- ☐ **[owner]** [13 Review](https://github.com/tylrpage/porytools/issues/17) · blocked by 01–12
 
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
