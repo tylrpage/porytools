@@ -52,6 +52,11 @@ Where each is built is in brackets; the spec there has the detail.
   can't be used with 0 cards there (Ultra Ball, Poké Pad, Dudunsparce, Meowth ex). Lillie's
   Determination does nothing only with no other card in hand and an empty deck.
   (2026-11-28, confirmed 2026-11-29)
+- Failing to find follows the same public-knowledge rule: an effect is carried out as far as
+  it can be with what both players know. A search for a kind of card ("a Pokémon", "a Basic
+  Energy") may find nothing even when the deck holds one, since whether it does is hidden. A
+  search for "any card" must take one when the deck has cards, since that is public.
+  (2026-12-07)
 - The same rules apply to Abilities (activated and triggered). An attack has no costs or
   "would do nothing" check: an attack is legal whatever its effect does.
 - Switching by an effect isn't the turn's retreat. An effect putting a Pokémon onto the
