@@ -7,7 +7,7 @@
 //   node tools/queue/queue.mjs run [--max N] [--dry-run]
 //   node tools/queue/queue.mjs status
 //   node tools/queue/queue.mjs running              (exit 0 if a run is going, else 1)
-//   node tools/queue/queue.mjs setup
+//   node tools/queue/queue.mjs setup                (labels, and the worktree when workdir is "worktree")
 //   node tools/queue/queue.mjs comment <issue> <file|->
 //   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
 //   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
@@ -15,14 +15,22 @@
 
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ensureWorktree, isClean } from './worktree.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'queue.config.json'), 'utf8'))
 const STATE = path.join(ROOT, '.queue')
 const STOP_FILE = path.join(STATE, 'STOP')
+// "main": sessions work in the main folder. "worktree": in a sibling folder on its own branch
+// (config `worktree: { dir, branch }`), so the main folder stays the owner's.
+const WORKTREE_MODE = CONFIG.workdir === 'worktree'
+const WORKTREE_DIR = path.resolve(ROOT, CONFIG.worktree?.dir ?? '../porytools-queue')
+const WORKTREE_BRANCH = CONFIG.worktree?.branch ?? 'queue'
+const WORKDIR = WORKTREE_MODE ? WORKTREE_DIR : ROOT
 const L = Object.fromEntries(Object.entries(CONFIG.labels).map(([k, v]) => [k, v.name]))
 
 function git(args, cwd = ROOT) {
@@ -192,6 +200,10 @@ function modelFor(issue) {
   return CONFIG.model
 }
 
+// One cargo target folder for the main folder and the worktree: dependency builds are shared,
+// and two cargo runs wait on its build lock.
+const SHARED_TARGET = path.join(ROOT, 'solver', 'target')
+
 function runSession(issue, logPath, resultPath) {
   const args = ['-p', '--permission-mode', 'auto', '--output-format', 'text']
   const model = modelFor(issue)
@@ -201,7 +213,8 @@ function runSession(issue, logPath, resultPath) {
     // The session never talks to GitHub: keep the bot's token out of its environment.
     const env = { ...process.env }
     for (const k of [CONFIG.botTokenEnv, 'GH_TOKEN', 'GITHUB_TOKEN']) delete env[k]
-    const child = spawn('claude', args, { cwd: ROOT, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    if (WORKTREE_MODE) env.CARGO_TARGET_DIR = SHARED_TARGET
+    const child = spawn('claude', args, { cwd: WORKDIR, env, stdio: ['pipe', 'pipe', 'pipe'] })
     const timer = setTimeout(
       () => {
         log.write(`\n[queue] timed out after ${CONFIG.timeoutMinutes} min\n`)
@@ -230,12 +243,12 @@ function readResult(resultPath) {
   return { outcome: 'failed', summary: 'The session ended without a readable result file.' }
 }
 
-const dirty = () => git(['status', '--porcelain']).trim() !== ''
-const head = () => git(['rev-parse', 'HEAD']).trim()
+const dirty = () => !isClean(WORKDIR)
+const head = () => git(['rev-parse', 'HEAD'], WORKDIR).trim()
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-')
 
 function commitsSince(start) {
-  return git(['log', '--format=%h %s', `${start}..HEAD`]).trim()
+  return git(['log', '--format=%h %s', `${start}..HEAD`], WORKDIR).trim()
 }
 
 function tickCheckboxes(issue) {
@@ -284,10 +297,16 @@ function takeLock() {
 
 async function run(opts) {
   if (!opts.dryRun) takeLock()
-  if (git(['branch', '--show-current']).trim() !== CONFIG.branch) {
+  if (WORKTREE_MODE) {
+    if (!fs.existsSync(WORKTREE_DIR)) die('no queue worktree yet: run `queue.mjs setup` first.')
+  } else if (git(['branch', '--show-current']).trim() !== CONFIG.branch) {
     die(`check out ${CONFIG.branch} first.`)
   }
-  if (dirty()) die('the working tree has uncommitted changes; commit or stash them first.')
+  if (dirty()) {
+    die(
+      `the ${WORKTREE_MODE ? 'queue worktree' : 'working tree'} has uncommitted changes; commit or stash them first.`,
+    )
+  }
   fs.mkdirSync(path.join(STATE, 'logs'), { recursive: true })
   if (fs.existsSync(STOP_FILE)) fs.rmSync(STOP_FILE)
   console.log(
@@ -314,7 +333,8 @@ async function run(opts) {
 
     const id = `${stamp()}-${full.number}`
     const logPath = path.join(STATE, 'logs', `${id}.log`)
-    const resultPath = path.join(STATE, `result-${full.number}.json`)
+    const resultPath = path.join(WORKDIR, '.queue', `result-${full.number}.json`)
+    fs.mkdirSync(path.dirname(resultPath), { recursive: true })
     fs.rmSync(resultPath, { force: true })
     setLabels(full.number, [L.inProgress], [L.queued])
 
@@ -414,7 +434,11 @@ function status() {
     'Ideas',
     open.filter((i) => hasLabel(i, L.idea)),
   )
-  const unpushed = git(['log', '--format=%h %s', `origin/${CONFIG.branch}..HEAD`]).trim()
+  const unpushed = git([
+    'log',
+    '--format=%h %s',
+    `origin/${CONFIG.branch}..${CONFIG.branch}`,
+  ]).trim()
   console.log(`\nUnpushed commits: ${unpushed ? unpushed.split('\n').length : 0}`)
 }
 
@@ -432,6 +456,38 @@ function setup() {
     console.log(`label: ${l.name}`)
   }
   console.log(`queue: labels ready; posting as ${botLogin()}.`)
+  setupWorktree()
+}
+
+// Creates the queue's worktree and gets it ready to build: npm install, the WASM build, and
+// cargo pointed at the shared target folder. Safe to run again.
+function setupWorktree() {
+  const { created } = ensureWorktree({
+    root: ROOT,
+    dir: WORKTREE_DIR,
+    branch: WORKTREE_BRANCH,
+    base: CONFIG.branch,
+  })
+  console.log(
+    `worktree: ${WORKTREE_DIR} on ${WORKTREE_BRANCH} (${created ? 'created' : 'already there'})`,
+  )
+  if (!created) return
+  const started = Date.now()
+  const env = { ...process.env, CARGO_TARGET_DIR: SHARED_TARGET }
+  env.PATH = `${path.join(os.homedir(), '.cargo', 'bin')}${path.delimiter}${env.PATH}`
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  const web = path.join(WORKTREE_DIR, 'web')
+  for (const args of [['install'], ['run', 'wasm']]) {
+    console.log(`worktree: npm ${args.join(' ')}`)
+    execFileSync(npm, args, {
+      cwd: web,
+      env,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    })
+  }
+  const minutes = ((Date.now() - started) / 60000).toFixed(1)
+  console.log(`worktree: cold build took ${minutes} min (record it in tools/queue/README.md)`)
 }
 
 function parseFlags(argv) {

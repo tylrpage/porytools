@@ -1,6 +1,8 @@
 {
   "repo": "tylrpage/porytools",
   "branch": "main",
+  "workdir": "main",
+  "worktree": { "dir": "../porytools-queue", "branch": "queue" },
   "owners": ["tylrpage"],
   "identity": "owner",
   "botTokenEnv": "QUEUE_GH_TOKEN",
