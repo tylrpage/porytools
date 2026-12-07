@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { CardDb } from '../cards/db.ts'
 import { sortEntries } from './order.ts'
@@ -62,9 +62,11 @@ export function useDeckText(db: CardDb): DeckText {
   )
 
   // A list restored from storage arrives without `?d=`, so add it once (Copy link reads
-  // the address bar).
+  // the address bar). A layout effect, so it lands before anything on the page can be
+  // clicked: a passive one could still be pending when a link is followed, and its `replace`
+  // would then overwrite the new page's history entry, undoing the navigation.
   const restored = useRef(text !== '' && !params.get('d'))
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (restored.current) {
       restored.current = false
       syncLink(text)
