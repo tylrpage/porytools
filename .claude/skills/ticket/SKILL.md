@@ -10,8 +10,9 @@ It lives in `.claude/skills/` only so Claude Code finds it. **If the queue is ev
 a plugin, bundle this skill with it** (together with `/queue`).
 
 Read `tools/queue/ticket-rules.md` and follow it. It is the single source for working a ticket
-in any session, interactive or queued: all GitHub access goes through
-`node tools/queue/queue.mjs` (`view`, `tick`, `comment`, `label`, `create`), never `gh`.
+in any session, interactive or queued: everything done to a ticket goes
+through `node tools/queue/queue.mjs` (`view`, `tick`, `comment`, `label`, `create`), never
+`gh issue ...`.
 
 For an interactive session in short:
 1. `node tools/queue/queue.mjs view <n>`: read the ticket and its trusted comments.

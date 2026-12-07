@@ -103,7 +103,7 @@ Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/
 
 ## Rules files
 
-- `ticket-rules.md`: how any session, interactive or queued, works a ticket (GitHub only
+- `ticket-rules.md`: how any session, interactive or queued, works a ticket (tickets only
   through `queue.mjs`, the `Fixes #N` condition, ticking boxes). The `ticket` skill
   (`.claude/skills/ticket/`) points interactive sessions at it.
 - `queue-session-rules.md`: only for the headless sessions the runner starts (unattended,

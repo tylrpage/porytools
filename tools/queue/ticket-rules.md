@@ -3,11 +3,13 @@
 How any session, interactive or queued, works a ticket. Tickets are GitHub issues. Nothing
 here is project-specific; the project's own instructions say how to build and check.
 
-## GitHub goes through `queue.mjs`
+## Tickets go through `queue.mjs`
 
-All GitHub access is `node tools/queue/queue.mjs <command>`: never `gh` directly, never a
-token. One path means one place that marks automated posts, filters untrusted comments (the
-repo is public) and decides who acts as whom.
+Everything done to a ticket (an issue, its labels and comments) is
+`node tools/queue/queue.mjs <command>`: never `gh issue ...` directly, never a token. One path
+means one place that marks automated posts, filters untrusted comments (the repo is public)
+and decides who acts as whom. Other GitHub work (pull requests, CI, repo settings) is outside
+these rules; `gh` is fine there, in interactive sessions.
 
 | Need | Command |
 |---|---|

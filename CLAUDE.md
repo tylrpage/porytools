@@ -57,7 +57,7 @@ The main session can't change its own model; the owner switches it with `/model`
   (older ones are in git history). Build a ticket with the `tdd` skill: red → green at the
   agreed seams, expected values from card text, rulings and real logs, never from the code.
   Working a ticket in any session follows `tools/queue/ticket-rules.md` (the `ticket` skill):
-  GitHub only through `queue.mjs`, never `gh`; a built ticket ticks its acceptance checkboxes,
+  tickets only through `queue.mjs`, never `gh issue`; a built ticket ticks its acceptance checkboxes,
   and its last commit carries `Fixes #N` when every criterion is met. The roadmap doesn't
   list tickets.
 - **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
