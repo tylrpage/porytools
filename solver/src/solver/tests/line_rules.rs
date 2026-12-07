@@ -502,7 +502,7 @@ fn lillies_and_energy() -> Session<'static> {
 
 /// `lillies_and_energy` with the turn's Energy attached, so nothing is left to play before
 /// Lillie's Determination.
-fn lillies_the_only_way() -> Session<'static> {
+pub(super) fn lillies_the_only_way() -> Session<'static> {
     let mut s = lillies_and_energy();
     let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
     let onto = s.state().players[0].active.as_ref().unwrap().stack[0];

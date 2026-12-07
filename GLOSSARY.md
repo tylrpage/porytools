@@ -291,6 +291,18 @@ a search", "No outs", and by its thinning cards when its line thins ("Basic Figh
 1 thinning card"). The line tree shows groups with the same name and odds as one entry.
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
+**Harmless stack**:
+For a draw inside earlier draws' groups, the cards each of those draws counted together as
+harmless, outermost first. Each later draw must count each entry's cards all together, or a
+group's value wouldn't be exact (`NotExact`). Reports carry it for each draw and for an error.
+_Avoid_: harmless list, inert stack
+
+**Solver section**:
+The part of an Analysis report ("Report issue", "Copy error") that says how the solver got
+its answer: each draw's groups and the source of each (the line rules behind its line), or
+for an error the harmless stack where it was raised.
+_Avoid_: debug info, trace (the trace is the `trace` feature's printout, not in reports)
+
 **Missed line**:
 A line that does better than the solver's answer but that no line rule proposes. **Reported**
 when a player's feedback says so; **known** once the owner confirms it or the tests find it,

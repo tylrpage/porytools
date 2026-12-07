@@ -35,6 +35,7 @@ mod line;
 pub mod missed_lines;
 mod outs;
 mod reach;
+mod report;
 pub(crate) mod rules;
 mod sure_outs;
 mod table;
@@ -51,7 +52,9 @@ pub use line::{
 };
 pub use outs::{Out, OutKind, OutPlace, Outs, outs};
 use reach::Reacher;
+pub use report::{DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport};
 pub use rules::attempt as rules_attempt;
+pub use rules::reported_attempt;
 pub use table::rules_table;
 
 /// Cards counted together: every print of these names, and these prints.

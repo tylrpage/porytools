@@ -1,11 +1,11 @@
 //! Reproduces an Analysis report (`.claude/skills/analysis-report/SKILL.md`): runs the job
 //! file `web/scripts/repro/repro.ts` wrote, as the page did, and prints what the report said
-//! and the line tree now. Run by hand, never in CI:
+//! and the line tree and the solver section now. Run by hand, never in CI:
 //!
 //! `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`
 
 mod common;
-use common::report::{POSITION_CAP, Report, dump, hand};
+use common::report::{POSITION_CAP, Report, dump, hand, solver_section};
 use porytools_solver::solver::{Attempt, GoalAnswer};
 
 #[test]
@@ -24,9 +24,12 @@ fn reproduce_a_report() {
     if !said.feedback.is_empty() {
         println!("Player: {}", said.feedback);
     }
-    match report.attempt() {
-        Err(e) => println!("Now:    error: {e}"),
-        Ok(Attempt::Answer {
+    match report.reported() {
+        Attempt::Failed { message, solver } => {
+            println!("Now:    error: {message}");
+            println!("\nSolver:\n{}", solver_section(&report.cards, &solver));
+        }
+        Attempt::Answer {
             answer:
                 GoalAnswer::Odds {
                     odds,
@@ -34,9 +37,10 @@ fn reproduce_a_report() {
                     outs,
                     not_considered,
                     skipped,
+                    solver,
                 },
             positions,
-        }) => {
+        } => {
             println!("Now:    odds {odds} ({positions} positions)");
             let outs: Vec<String> = outs
                 .outs
@@ -51,8 +55,9 @@ fn reproduce_a_report() {
                 println!("Skipped: {}, {} ({})", skip.card, skip.step, skip.reason);
             }
             println!("\n{}", dump(&report, &tree));
+            println!("Solver:\n{}", solver_section(&report.cards, &solver));
         }
-        Ok(other) => println!("Now:    {other:?}"),
+        other => println!("Now:    {other:?}"),
     }
 }
 

@@ -15,6 +15,7 @@ import {
 } from './analysis.ts'
 import { cardDataFor, loadSolver } from './solver.ts'
 import type { GoalAnswer } from './types/GoalAnswer'
+import type { SolverReport } from './types/SolverReport'
 import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
 import afterFirstSearch from '../../../solver/tests/fixtures/solver-after-first-search.json?raw'
@@ -77,12 +78,16 @@ function events() {
     answer: undefined as GoalAnswer | undefined,
     tooBig: false,
     error: '',
+    solver: undefined as SolverReport | undefined,
   }
   const events: RunEvents = {
     onStart: () => (seen.started = true),
     onDone: (a) => (seen.answer = a),
     onTooBig: () => (seen.tooBig = true),
-    onError: (e) => (seen.error = e),
+    onError: (e, solver) => {
+      seen.error = e
+      seen.solver = solver
+    },
   }
   return { seen, events }
 }
@@ -112,6 +117,27 @@ describe('the analysis runner', () => {
     expect(run.seen.answer?.kind).toBe('odds')
     expect(spawned).toHaveLength(1)
     expect(spawned[0].terminated).toBe(true)
+  })
+
+  it("carries the solver section: an answer's draws", () => {
+    const { runner: r, drain } = runner()
+    const run = events()
+    r.run(job(1), run.events)
+    drain()
+    const answer = run.seen.answer
+    if (answer?.kind !== 'odds') throw new Error('no odds')
+    expect(answer.solver.draws).toEqual(expect.any(Array))
+  })
+
+  it("passes a failed run's message and solver section to onError", () => {
+    const { runner: r, drain } = runner()
+    const run = events()
+    // Next turn isn't covered by the line rules yet: the run fails, with an empty section.
+    r.run({ ...job(1), horizon: 'nextTurn' }, run.events)
+    drain()
+    expect(run.seen.answer).toBeUndefined()
+    expect(run.seen.error).toBe('only In hand goals, this turn, are answered yet')
+    expect(run.seen.solver).toEqual({ draws: [], harmless: [] })
   })
 
   it('says too big past the position cap, and tries nothing else', () => {

@@ -2,6 +2,7 @@
 import type { LineTree } from "./LineTree.ts";
 import type { Outs } from "./Outs.ts";
 import type { Skip } from "./Skip.ts";
+import type { SolverReport } from "./SolverReport.ts";
 
 /**
  * The answer from a node, with its line tree.
@@ -20,4 +21,9 @@ notConsidered: Array<string>,
  * The lines dropped because the engine refused one of their steps (ADR 0007): the
  * odds may be low. Empty from the reference search.
  */
-skipped: Array<Skip>, };
+skipped: Array<Skip>, 
+/**
+ * The solver section of a report (`report.rs`): each draw's groups and their sources.
+ * Empty from the reference search.
+ */
+solver: SolverReport, };

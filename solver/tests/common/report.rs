@@ -9,7 +9,8 @@ use porytools_solver::card_data::Cards;
 use porytools_solver::engine::{Command, Outcome, Pick, Session};
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, Expand, Goal, Going, Horizon, LineStep, LineTree, Question, SolveError, SpeedUps, rules_attempt,
+    Attempt, Expand, Goal, Going, GroupCards, GroupSource, Horizon, LineStep, LineTree, Question, SolveError,
+    SolverReport, SpeedUps, reported_attempt, rules_attempt,
 };
 use serde::Deserialize;
 
@@ -102,6 +103,12 @@ impl Report {
         rules_attempt(&self.question(), POSITION_CAP)
     }
 
+    /// The run as `wasm::line_tree` makes it: an error is `Attempt::Failed`, with the solver
+    /// section where it was raised.
+    pub fn reported(&self) -> Attempt {
+        reported_attempt(&self.question(), POSITION_CAP)
+    }
+
     /// A session at the tree's node, the analyst's opponent passive, as the solver plays it.
     pub fn session<'c>(&'c self, tree: &LineTree) -> Session<'c> {
         let at = Session::at(&self.cards, tree.record.clone(), tree.node, None, 1).unwrap();
@@ -132,6 +139,89 @@ pub fn dump(report: &Report, tree: &LineTree) -> String {
     let s = report.session(tree);
     step(&mut out, &report.cards, &s, &tree.root, 0);
     out
+}
+
+/// The report's solver section in words (`docs/solver.md`, "The report's solver section"):
+/// an error's harmless stack and `NotExact`, then each draw with the line to it, its harmless
+/// cards and stack, and each group's chance, odds, cards, example hand and source.
+pub fn solver_section(cards: &Cards, solver: &SolverReport) -> String {
+    let mut out = String::new();
+    let prints = |list: &[String]| {
+        if list.is_empty() {
+            "none".to_string()
+        } else {
+            list.iter()
+                .map(|p| print_name(cards, p))
+                .collect::<Vec<_>>()
+                .join(", ")
+        }
+    };
+    let stack = |stack: &[Vec<String>]| {
+        if stack.is_empty() {
+            "empty".to_string()
+        } else {
+            stack
+                .iter()
+                .map(|p| format!("[{}]", prints(p)))
+                .collect::<Vec<_>>()
+                .join(" / ")
+        }
+    };
+    if let Some(n) = &solver.not_exact {
+        writeln!(out, "NotExact: {}'s draw counts {} apart", n.draw, n.card).unwrap();
+    }
+    if !solver.harmless.is_empty() || solver.not_exact.is_some() {
+        writeln!(out, "Harmless stack at the error: {}", stack(&solver.harmless)).unwrap();
+    }
+    for draw in &solver.draws {
+        let line = if draw.line.is_empty() {
+            "(the node)".to_string()
+        } else {
+            draw.line.join(" > ")
+        };
+        writeln!(out, "{:?} ({}) after {line}", draw.kind, draw.card).unwrap();
+        writeln!(out, "  harmless: {}", prints(&draw.harmless)).unwrap();
+        writeln!(out, "  stack: {}", stack(&draw.stack)).unwrap();
+        for group in &draw.groups {
+            let source = match &group.source {
+                GroupSource::Line { rules } => format!("line by {rules:?}"),
+                GroupSource::Refused { card, step, reason } => format!("refused: {card}, {step} ({reason})"),
+                GroupSource::Ceiling => "ceiling 0".to_string(),
+            };
+            let example = match &group.example {
+                Outcome::Cards(p) => prints(p),
+                other => format!("{other:?}"),
+            };
+            writeln!(
+                out,
+                "  * {} chance, then {}: {}{} | e.g. {example} | {source}",
+                percent(group.chance),
+                percent(group.odds),
+                group_words(cards, &group.cards),
+                group.thinning.map_or(String::new(), |n| format!(" thinning {n}")),
+            )
+            .unwrap();
+        }
+    }
+    out
+}
+
+fn group_words(cards: &Cards, name: &[GroupCards]) -> String {
+    if name.is_empty() {
+        return "no out".to_string();
+    }
+    name.iter()
+        .map(|c| {
+            let names: Vec<String> = c.prints.iter().map(|p| print_name(cards, p)).collect();
+            let what = if c.one_of {
+                names.join(" or ")
+            } else {
+                names.join("/")
+            };
+            format!("{} {what}{}", c.count, if c.search { " (by search)" } else { "" })
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn name(s: &Session, id: porytools_solver::game::Id) -> String {
@@ -213,6 +303,7 @@ fn step(out: &mut String, cards: &Cards, s: &Session, at: &LineStep, depth: usiz
                 outcomes,
                 others,
                 no_way,
+                ..
             } => {
                 writeln!(out, "{pad}{kind:?} [{}]:", percent(*odds)).unwrap();
                 for branch in outcomes {

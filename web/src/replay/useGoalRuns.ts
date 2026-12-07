@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react'
 import type { Card } from '../cards/types.ts'
 import type { AnalysisRunner, OddsJob } from '../game/analysis.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
+import type { SolverReport } from '../game/types/SolverReport'
 
 export type RunStatus =
   | { kind: 'waiting' }
@@ -13,7 +14,8 @@ export type RunStatus =
   /** The search passed its position cap. */
   | { kind: 'tooBig' }
   | { kind: 'cancelled' }
-  | { kind: 'failed'; message: string }
+  /** The run failed: why, and the solver section where it was raised (for Copy error). */
+  | { kind: 'failed'; message: string; solver?: SolverReport }
 
 /** What a run needs, worked out at the goal's node. */
 export interface RunSpec {
@@ -54,7 +56,7 @@ export function useGoalRuns(runner: AnalysisRunner) {
           onStart: () => set({ kind: 'running', since: Date.now() }),
           onDone: (answer) => done({ kind: 'done', answer }),
           onTooBig: () => done({ kind: 'tooBig' }),
-          onError: (message) => done({ kind: 'failed', message }),
+          onError: (message, solver) => done({ kind: 'failed', message, solver }),
         }),
       )
     },

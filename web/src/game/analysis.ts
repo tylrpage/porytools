@@ -9,6 +9,7 @@ import type { Attempt } from './types/Attempt'
 import type { GoalAnswer } from './types/GoalAnswer'
 import type { Going } from './types/Going'
 import type { Horizon } from './types/Horizon'
+import type { SolverReport } from './types/SolverReport'
 import * as wasm from './wasm/porytools_solver.js'
 
 /** One run's arguments, as the WASM `line_tree` takes them. */
@@ -52,7 +53,9 @@ export interface RunEvents {
   onDone(answer: GoalAnswer): void
   /** The search passed the position cap ("Too big for now"). */
   onTooBig(): void
-  onError(message: string): void
+  /** The run failed: its message, and the solver section where the line rules raised it (none
+   *  when the worker itself failed). */
+  onError(message: string, solver?: SolverReport): void
 }
 
 export interface AnalysisRunner {
@@ -102,6 +105,8 @@ export function createAnalysisRunner(spawn: () => WorkerLike, cap = POSITION_CAP
       if ('error' in data) return end(() => run.events.onError(data.error))
       const attempt = JSON.parse(data.json) as Attempt
       if (attempt.kind === 'answer') end(() => run.events.onDone(attempt.answer))
+      else if (attempt.kind === 'failed')
+        end(() => run.events.onError(attempt.message, attempt.solver))
       else end(() => run.events.onTooBig())
     }
     worker.onerror = (e) => {

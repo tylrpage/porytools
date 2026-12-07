@@ -1,6 +1,7 @@
 // "Report issue" (docs/solver.md, "Missed lines"): the versioned JSON a player copies
 // and sends the owner. A database can store it as-is later.
 import type { Skip } from '../game/types/Skip.ts'
+import type { SolverReport } from '../game/types/SolverReport.ts'
 import type { StudyGoal } from './study.ts'
 
 /** What the JSON is written from. */
@@ -22,12 +23,50 @@ export interface FeedbackInput {
   notConsidered: string[]
   /** Lines dropped because a step was refused (ADR 0007): card, step and reason. */
   skipped: Skip[]
+  /** The solver section (docs/solver.md, "The report's solver section"): an answer's draws,
+   *  each group and its source; an error's harmless stack and NotExact. None: too big. */
+  solver?: SolverReport
   /** The card-support data version. */
   cardSupport: string
   /** The player's text. */
   text: string
   /** The Study code, so the owner can open the game. */
   study: string
+}
+
+/** The most draws, and groups a draw, a report carries: a big answer's full section runs to
+ *  megabytes (thousands of groups), too much to paste. `solver/tests/report.rs` prints it all. */
+export const REPORT_DRAWS = 40
+export const REPORT_GROUPS = 20
+
+/** The solver section as a report carries it: the first `REPORT_DRAWS` draws in the tree's
+ *  order, each with its `REPORT_GROUPS` likeliest groups (in the order built), and how many of
+ *  each were left out. */
+export function reportedSolver(solver: SolverReport): ReportedSolver {
+  const draws = solver.draws.slice(0, REPORT_DRAWS).map((draw) => {
+    if (draw.groups.length <= REPORT_GROUPS) return draw
+    const kept = new Set(
+      [...draw.groups].sort((a, b) => b.chance - a.chance).slice(0, REPORT_GROUPS),
+    )
+    const left = draw.groups.filter((g) => !kept.has(g))
+    return {
+      ...draw,
+      groups: draw.groups.filter((g) => kept.has(g)),
+      groupsLeft: {
+        count: left.length,
+        chance: left.reduce((sum, g) => sum + g.chance, 0),
+      },
+    }
+  })
+  const drawsLeft = solver.draws.length - draws.length
+  return { ...solver, draws, ...(drawsLeft > 0 && { drawsLeft }) }
+}
+
+/** A solver section trimmed for a report (`reportedSolver`). */
+export type ReportedSolver = Omit<SolverReport, 'draws'> & {
+  draws: (SolverReport['draws'][number] & { groupsLeft?: { count: number; chance: number } })[]
+  /** Draws past `REPORT_DRAWS`, left out. */
+  drawsLeft?: number
 }
 
 /** The feedback as JSON text. The goal is kept as the Study stores it, without its id (a
@@ -47,6 +86,7 @@ export function feedbackJson(input: FeedbackInput): string {
       outs: input.outs,
       notConsidered: input.notConsidered,
       skipped: input.skipped,
+      ...(input.solver !== undefined && { solver: reportedSolver(input.solver) }),
       cardSupport: input.cardSupport,
       feedback: input.text,
       study: input.study,

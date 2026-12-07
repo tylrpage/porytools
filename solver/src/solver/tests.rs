@@ -24,6 +24,7 @@ mod line_tree;
 mod next_turn;
 mod out_classes;
 mod outs;
+mod report;
 mod setup;
 mod small_boards;
 mod spent_outs;

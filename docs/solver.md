@@ -761,6 +761,7 @@ versioned JSON the player sends the owner; a database can store it as-is later:
   "outs": ["Riolu", "Solrock", "Ultra Ball", "Poké Pad", "Fighting Gong"],
   "notConsidered": ["Team Rocket's Petrel"],
   "skipped": [{ "card": "Ultra Ball", "step": "its discard", "reason": "TooFewPicks" }],
+  "solver": { "draws": ["..."], "harmless": [] },
   "cardSupport": "<version>",
   "feedback": "their text",
   "study": "<Study code>"
@@ -770,10 +771,49 @@ versioned JSON the player sends the owner; a database can store it as-is later:
 A run that fails ("Couldn't find the odds: …") has **Copy error** instead: the same JSON with
 `"answer": null`, an `"error"` field after it holding the message, and empty `"feedback"`.
 
+### The report's solver section
+
+Built (M6a 23). Both carry a `"solver"` section with what debugging needs, so a report can be
+understood before it's reproduced (`solver/src/solver/report.rs`, `SolverReport`; the format
+version stays 1, and older reports simply lack it; "Too big for now" has none):
+
+- **An answer's** `draws`: each draw on the answer's line tree, in the tree's order (a draw
+  before the draws inside its groups, the options in order), each with `line` (the steps
+  from the node to it, in words: "play Ultra Ball", "Lillie's Determination's draw: 1
+  Riolu", "keep Lunatone" for an option kept), `card` (whose draw), `kind` (`draw` or
+  `prizes`), `harmless` (the prints it counts together as harmless) and `stack` (the harmless
+  stack: what each earlier draw it is inside counted as harmless, outermost first), and
+  `groups`: every group with a chance, before the tree shows some as one, each with `cards`
+  (what makes it a group of its own: the cards it counts apart, by its outs), `chance`,
+  `odds`, `example` (the hand its line was played on), `thinning`, and `source`: `line` with
+  the `rules` that proposed its plays up to its next draw or the goal's check (`LineRule`:
+  `goalHolds`, `goalSearch`, `outSearch`, `searchesLine`, `harmlessPlay`,
+  `searchPlayedOrKept`, `abilityNowOrKept`, `supporter`, `searchesOrSupporter`,
+  `searchForADraw`, `searchBeforeTheDraw`, `drawingAbility`, `supporterPick`, `outPick`,
+  `takeNothing`, `noPlay`; a rule that offered options is listed, each option's line is its
+  own), `refused` (the card, step and engine's reason: unreached, ADR 0007) or `ceiling`
+  (no line reaches the goal from it).
+- **An error's** `harmless`: the harmless stack where the line rules raised it (empty before
+  any draw, and for errors raised before the rules run), and for `NotExact`, `notExact`: the
+  card the draw counts apart and the draw. `draws` is empty.
+
+A big answer's full section runs to megabytes (Lucario node 26: 74 draws, 15,428 groups,
+3.6 MB), too much to paste, so the report carries the first 40 draws and each draw's 20
+likeliest groups (`reportedSolver` in `web/src/replay/feedback.ts`), with `groupsLeft` (their
+count and chance) on a trimmed draw and `drawsLeft` after the last; `solver/tests/report.rs`
+prints the full section of today's run.
+
+The line rules attach each draw's report to its chance step as they build it (never
+serialized, never part of a step's equality) and move the chosen tree's into the answer; an
+error's stack is kept where each error is raised. The site's call is
+`solver::reported_attempt` (`Attempt::Failed` for an error).
+
 A report is reproduced from its Study code (`analysis-report` skill):
 `web/scripts/repro/repro.ts` builds the job the page sent for its goal with the page's own
 code (`web/src/replay/goalJob.ts`), and `solver/tests/report.rs` runs it natively and prints
-the line tree. Fixed reports stay as regression tests in `solver/tests/fixtures/reports/`.
+the line tree; both print the solver section (`repro.ts` the report's and today's,
+`report.rs` today's). Fixed reports stay as regression tests in
+`solver/tests/fixtures/reports/`.
 
 ## Can attack goal (M6b)
 

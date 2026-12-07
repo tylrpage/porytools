@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::outs::Outs;
+use super::report::{Annex, DrawReport, SolverReport};
 use super::{
     Goal, Going, Horizon, Opened, Search, SearchStats, SolveError, SpeedUps, at_most_1, open, their_answers,
 };
@@ -53,6 +54,10 @@ pub enum GoalAnswer {
         /// odds may be low. Empty from the reference search.
         #[serde(default)]
         skipped: Vec<Skip>,
+        /// The solver section of a report (`report.rs`): each draw's groups and their sources.
+        /// Empty from the reference search.
+        #[serde(default)]
+        solver: SolverReport,
     },
 }
 
@@ -109,6 +114,11 @@ pub enum LineStep {
         outcomes: Vec<ChanceBranch>,
         others: Option<Others>,
         no_way: Option<Others>,
+        /// The line rules' report of the draw, until `report::take_draws` moves it into the
+        /// answer's solver section. Never serialized.
+        #[serde(skip)]
+        #[ts(skip)]
+        report: Annex<DrawReport>,
     },
     /// A decision where the line rules offered options (M6a 07): each with its line and odds,
     /// the best first; `odds` is the best's.
@@ -368,6 +378,12 @@ pub enum Attempt {
         positions: u64,
     },
     TooBig,
+    /// The run failed (only from `rules::reported_attempt`, the site's call): the error's
+    /// message and the solver section where it was raised.
+    Failed {
+        message: String,
+        solver: SolverReport,
+    },
 }
 
 /// The question's answer in one search, giving up past `max_positions` (what the site runs,
@@ -413,6 +429,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             outs,
             not_considered: Vec::new(),
             skipped: Vec::new(),
+            solver: SolverReport::default(),
         },
         search.stats(),
     ))
@@ -614,6 +631,7 @@ impl Search<'_> {
             outcomes,
             others: summed(&others),
             no_way: summed(&no_way),
+            report: Annex::default(),
         })
     }
 }

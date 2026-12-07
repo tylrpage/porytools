@@ -7,6 +7,7 @@ import CardName from '../components/CardName.tsx'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import type { Skip } from '../game/types/Skip'
+import type { SolverReport } from '../game/types/SolverReport'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
@@ -631,6 +632,8 @@ function goalFeedback({
   let outs: string[] = []
   let notConsidered: string[] = []
   let skipped: Skip[] = []
+  let solver: SolverReport | undefined
+  if (status?.kind === 'failed') solver = status.solver
   if (status?.kind === 'done') {
     const a = status.answer
     if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
@@ -650,6 +653,7 @@ function goalFeedback({
       })
       notConsidered = named(a.notConsidered ?? [])
       skipped = a.skipped ?? []
+      solver = a.solver
     }
   }
   return feedbackJson({
@@ -662,6 +666,7 @@ function goalFeedback({
     outs,
     notConsidered,
     skipped,
+    solver,
     cardSupport: feedback.cardSupport,
     text,
     study: feedback.study(),

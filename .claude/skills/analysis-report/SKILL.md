@@ -9,6 +9,15 @@ A report is the JSON the Analysis tab copies (`web/src/replay/feedback.ts`): "Re
 (the answer and the player's text) or "Copy error" (an `"error"` field and no answer). Both
 carry the goal, the node and the Study code, so the game can be reproduced exactly.
 
+**Read its `"solver"` section first** (`docs/solver.md`, "The report's solver section"; older
+reports lack it). An answer's has each draw on the tree: the line to it, its harmless cards
+and harmless stack, and every group (before the tree merges them) with its chance, odds,
+the cards it counts apart, its example hand and its `source` (the line rules that proposed
+its line, or why it's unreached: `refused`, `ceiling`). An error's has the harmless stack
+where it was raised and, for `NotExact`, the card and the draw. That often names the cause
+before anything is run. A big section is trimmed (40 draws, each draw's 20 likeliest groups,
+`groupsLeft`/`drawsLeft` say what's missing); `tests/report.rs` prints it all.
+
 ## 1. Reproduce it
 
 1. **Save the report** as a file in the scratchpad (`<slug>.json`), unless the owner gave a
@@ -19,13 +28,15 @@ carry the goal, the node and the Study code, so the game can be reproduced exact
    `node scripts/repro/repro.ts <report.json>`
    It decodes the Study, builds the job the Replay page sends the solver (the page's own code,
    `src/replay/goalJob.ts`), writes `<slug>.job.json` beside the report, and reruns it in
-   WASM. It prints the report's result ("Then") and today's ("Now"). "Same: no" on a fresh
-   main means someone already fixed it: check the line before working on it.
+   WASM. It prints the report's result ("Then") and today's ("Now"), then the report's solver
+   section and today's. "Same: no" on a fresh main means someone already fixed it: check the
+   line before working on it.
 3. **Read the tree.** From `solver/`:
    `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`
    It prints what the report said, today's odds, outs, "not considered", and the line tree:
    every command and choice by card name, each option's odds, and each draw group's chance,
-   odds, outs, `groups` merged, thinning count, example hand and the deck's size after it.
+   odds, outs, `groups` merged, thinning count, example hand and the deck's size after it;
+   then today's solver section (each draw's groups and sources, or an error's stack).
    Don't write a throwaway debug test for what this already prints. Add to
    `tests/common/report.rs` instead, so the next report gets it too.
    For how the solver got there (each draw's groups and chances, the harmless stack, the card

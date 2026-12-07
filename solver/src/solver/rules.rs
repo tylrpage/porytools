@@ -8,7 +8,7 @@
 
 use crate::card_data::Card;
 use crate::cards::Script;
-use crate::engine::{ChoiceKind, Command, Effect, Pause, Pick, Session};
+use crate::engine::{ChoiceKind, Command, Effect, Outcome, Pause, Pick, Session};
 use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
@@ -16,6 +16,7 @@ use crate::game::{Id, Print};
 use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, Others, Skip};
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
+use super::report::{Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport};
 use super::thin::{draw_range, shuffle_then_draw};
 use super::trace::{Scope, trace, trace_at, trace_step};
 use super::{
@@ -32,16 +33,50 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
     Ok(attempt_traced(q, max_positions)?.0)
 }
 
+/// The site's call (`wasm::line_tree`): as `attempt`, an error as `Attempt::Failed` with the
+/// solver section where it was raised (`report.rs`).
+pub fn reported_attempt(q: &Question, max_positions: u64) -> Attempt {
+    match attempt_reporting(q, max_positions) {
+        Ok((attempt, _)) => attempt,
+        Err(failure) => Attempt::Failed {
+            message: failure.error.to_string(),
+            solver: *failure.solver,
+        },
+    }
+}
+
 /// The question's answer by the line rules, as `attempt`, and the session the line starts
 /// from.
 pub(super) fn attempt_traced<'a>(
     q: &Question<'a>,
     max_positions: u64,
 ) -> Result<(Attempt, Option<Session<'a>>), SolveError> {
+    attempt_reporting(q, max_positions).map_err(|f| f.error)
+}
+
+/// An error and the solver section where it was raised.
+struct Failure {
+    error: SolveError,
+    solver: Box<SolverReport>,
+}
+
+impl From<SolveError> for Failure {
+    fn from(error: SolveError) -> Self {
+        Failure {
+            error,
+            solver: Box::default(),
+        }
+    }
+}
+
+fn attempt_reporting<'a>(
+    q: &Question<'a>,
+    max_positions: u64,
+) -> Result<(Attempt, Option<Session<'a>>), Failure> {
     let attempt = |a: Attempt| Ok((a, None));
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
     if q.horizon != Horizon::ThisTurn || !reads_only_the_hand(q.goal) {
-        return Err(SolveError::NotCovered);
+        return Err(SolveError::NotCovered.into());
     }
     let (search, s) = match open(
         q.cards,
@@ -62,12 +97,16 @@ pub(super) fn attempt_traced<'a>(
         Opened::Search(search, s) => (search, s),
     };
     let rules = Rules::new(&search, max_positions);
-    let root = match rules.best_line(&s) {
+    let mut root = match rules.best_line(&s) {
         Ok(root) => root,
         Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
-        Err(e) => return Err(e),
+        Err(error) => {
+            let solver = Box::new(rules.error_report(&error));
+            return Err(Failure { error, solver });
+        }
     };
     let outs = search.outs(&s);
+    let draws = super::report::take_draws(q.cards, &s, &mut root);
     let tree = LineTree {
         record: s.record().clone(),
         node: q.node,
@@ -80,6 +119,10 @@ pub(super) fn attempt_traced<'a>(
             outs,
             not_considered: not_considered(q.cards, &s, search.player),
             skipped: rules.skips.take(),
+            solver: SolverReport {
+                draws,
+                ..SolverReport::default()
+            },
         },
         positions: rules.positions.get(),
     };
@@ -120,6 +163,18 @@ struct Rules<'r, 'c> {
     kept_at: std::cell::RefCell<Vec<Kept>>,
     /// The lines dropped so far because the engine refused a step (ADR 0007), deduplicated.
     skips: std::cell::RefCell<Vec<Skip>>,
+    /// The rule behind the last decision `decide` returned, for the report (`report.rs`).
+    rule: std::cell::Cell<LineRule>,
+    /// How many lines (`line`) the one being worked out is inside.
+    depth: std::cell::Cell<u32>,
+    /// For each draw group being worked out, innermost last: the depth of its line and the
+    /// rules its decisions came from.
+    group_rules: std::cell::RefCell<Vec<(u32, Vec<LineRule>)>>,
+    /// The card a line starts in the middle of (its play just made by `after`), for the
+    /// line's errors and draws; taken by the next `line`.
+    played: std::cell::RefCell<String>,
+    /// Each error raised in a line, once, with the harmless stack where it was raised.
+    raised: std::cell::RefCell<Vec<(SolveError, Vec<Vec<Print>>)>>,
 }
 
 impl<'r, 'c> Rules<'r, 'c> {
@@ -139,7 +194,77 @@ impl<'r, 'c> Rules<'r, 'c> {
             searches: std::cell::RefCell::new(std::collections::HashMap::new()),
             kept_at: std::cell::RefCell::new(Vec::new()),
             skips: std::cell::RefCell::new(Vec::new()),
+            rule: std::cell::Cell::new(LineRule::NoPlay),
+            depth: std::cell::Cell::new(0),
+            group_rules: std::cell::RefCell::new(Vec::new()),
+            played: std::cell::RefCell::new(String::new()),
+            raised: std::cell::RefCell::new(Vec::new()),
         }
+    }
+
+    /// Records an error raised in a line with the harmless stack where it was raised, once.
+    fn raised(&self, e: SolveError) -> SolveError {
+        let mut raised = self.raised.borrow_mut();
+        if !raised.iter().any(|(r, _)| *r == e) {
+            raised.push((e.clone(), self.harmless.borrow().clone()));
+        }
+        e
+    }
+
+    /// The solver section of an error the rules returned: the harmless stack where it was
+    /// raised, and a `NotExact`'s card and draw.
+    fn error_report(&self, e: &SolveError) -> SolverReport {
+        let harmless = self
+            .raised
+            .borrow()
+            .iter()
+            .find(|(r, _)| r == e)
+            .map(|(_, stack)| stack.clone())
+            .unwrap_or_default();
+        let not_exact = match e {
+            SolveError::NotExact { card, draw } => Some(NotExact {
+                card: card.clone(),
+                draw: draw.clone(),
+            }),
+            _ => None,
+        };
+        SolverReport {
+            draws: Vec::new(),
+            harmless,
+            not_exact,
+        }
+    }
+
+    /// The decision, noting the rule behind it.
+    fn by(&self, rule: LineRule, decision: Decision) -> Decision {
+        self.rule.set(rule);
+        decision
+    }
+
+    /// Notes a rule behind a decision of the line being worked out, when it is a draw group's
+    /// own line.
+    fn note(&self, rule: LineRule) {
+        if let Some((depth, rules)) = self.group_rules.borrow_mut().last_mut()
+            && *depth == self.depth.get()
+        {
+            rules.push(rule);
+        }
+    }
+}
+
+/// One line deeper (`Rules::depth`) until it is dropped.
+struct Deeper<'a>(&'a std::cell::Cell<u32>);
+
+impl<'a> Deeper<'a> {
+    fn new(depth: &'a std::cell::Cell<u32>) -> Self {
+        depth.set(depth.get() + 1);
+        Deeper(depth)
+    }
+}
+
+impl Drop for Deeper<'_> {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() - 1);
     }
 }
 
@@ -352,22 +477,29 @@ impl Rules<'_, '_> {
     /// `kept`: searches the line keeps for the shuffle (rule 3).
     fn line(&self, start: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<LineStep, SolveError> {
         let _scope = Scope::new();
+        let _deeper = Deeper::new(&self.depth);
         let player = self.search.player;
         let mut s = start.clone();
         let mut steps = Vec::new();
         // The card whose play the choices belong to, for errors.
-        let mut playing = String::new();
+        let mut playing = std::mem::take(&mut *self.played.borrow_mut());
         let end = loop {
             self.count()?;
             let step = match s.pause().clone() {
                 Pause::Commands(p) if p == player => {
                     // Rule 1: the goal holds, end the turn.
                     if self.search.holds(&s) {
+                        self.note(LineRule::GoalHolds);
                         break LineStep::End { reached: true };
                     }
                     self.before_shuffle.set(false);
                     self.thinning.set(false);
-                    let command = match self.keeping(&s, || self.decide(&s, parts, mode, kept))? {
+                    let decision = self.keeping(&s, || self.decide(&s, parts, mode, kept))?;
+                    self.note(match decision {
+                        Decision::End => LineRule::NoPlay,
+                        _ => self.rule.get(),
+                    });
+                    let command = match decision {
                         Decision::Play(command) => command,
                         Decision::End => break LineStep::End { reached: false },
                         Decision::Line(line) => break line,
@@ -379,18 +511,24 @@ impl Rules<'_, '_> {
                 Pause::Choice(choice) if choice.player == player => {
                     let picks = self.keeping(&s, || self.answer(&s, &choice, parts));
                     let mut options = self.supporter_options(&s, &choice, &picks);
+                    let mut rule = LineRule::SupporterPick;
                     if options.len() <= 1 && mode == Mode::Any {
                         options = self.keeping(&s, || self.out_options(&s, &choice, &picks));
+                        rule = LineRule::OutPick;
                     }
                     let mut options: Vec<Step> =
                         options.into_iter().map(|pick| Step::Choice(vec![pick])).collect();
                     if self.deck_short(&s, &choice, &picks) {
+                        if options.len() <= 1 {
+                            rule = LineRule::TakeNothing;
+                        }
                         if options.is_empty() {
                             options.push(Step::Choice(picks.clone()));
                         }
                         options.push(Step::Choice(Vec::new()));
                     }
                     if options.len() > 1 {
+                        self.note(rule);
                         match self.best_option(&s, parts, kept, &playing, options.into_iter())? {
                             Decision::Line(line) => break line,
                             _ => break LineStep::End { reached: false },
@@ -403,11 +541,11 @@ impl Rules<'_, '_> {
                 // unknown deck) drops the line as a refusal does (ADR 0007).
                 Pause::Stopped(e) => {
                     trace_at!("engine stopped: {playing}, its effect ({e:?})");
-                    return Err(SolveError::Refused {
+                    return Err(self.raised(SolveError::Refused {
                         card: playing,
                         step: "its effect".into(),
                         reason: format!("the engine stopped: {e:?}"),
-                    });
+                    }));
                 }
                 _ => {
                     break LineStep::End {
@@ -415,7 +553,7 @@ impl Rules<'_, '_> {
                     };
                 }
             };
-            let nodes = play_step(&mut s, &step, &playing)?;
+            let nodes = play_step(&mut s, &step, &playing).map_err(|e| self.raised(e))?;
             steps.push((step, nodes));
         };
         Ok(chain(steps, end))
@@ -460,7 +598,7 @@ impl Rules<'_, '_> {
     /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
     fn decide(&self, s: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
         let rule_2 = |s: &Session| match self.next_play(s, parts) {
-            Some(command) => Decision::Play(command),
+            Some((rule, command)) => self.by(rule, Decision::Play(command)),
             None => Decision::End,
         };
         if mode == Mode::Searches {
@@ -480,11 +618,11 @@ impl Rules<'_, '_> {
         // all (before the first deck search: Fighting Gong when not every Riolu is prized).
         let ceiling = || self.search.ceiling_of(s, false).unwrap_or(1.0);
         if searches.odds() == 1.0 || (searches.odds() > 0.0 && searches.odds() >= ceiling() - 1e-9) {
-            return Ok(Decision::Line(searches));
+            return Ok(self.by(LineRule::SearchesLine, Decision::Line(searches)));
         }
         if supporters.is_empty() {
             if let Some(command) = self.search_for_a_draw(s, parts) {
-                return Ok(Decision::Play(command));
+                return Ok(self.by(LineRule::SearchForADraw, Decision::Play(command)));
             }
             // Rule 5: each drawing Ability usable now is an option; rule 2's search before it
             // by the order rules (`search_or_draw`), else as one more option.
@@ -492,18 +630,26 @@ impl Rules<'_, '_> {
             if abilities.is_empty() {
                 // Rule 2: a missing goal card first, else each search for a kind of out.
                 if let Some(command) = self.goal_search(s, parts) {
-                    return Ok(Decision::Play(command));
+                    return Ok(self.by(LineRule::GoalSearch, Decision::Play(command)));
                 }
                 let options = self.out_searches(s, parts).into_iter().map(Step::Command);
-                return self.best_option(s, parts, kept, "", options);
+                return Ok(self.by(
+                    LineRule::OutSearch,
+                    self.best_option(s, parts, kept, "", options)?,
+                ));
             }
             let first = match self.search_or_draw(s, parts) {
-                Order::SearchFirst(command) => return Ok(Decision::Play(command)),
+                Order::SearchFirst(command) => {
+                    return Ok(self.by(LineRule::SearchBeforeTheDraw, Decision::Play(command)));
+                }
                 Order::DrawFirst => Vec::new(),
                 Order::Both(commands) => commands,
             };
             let options = first.into_iter().chain(abilities).map(Step::Command);
-            return self.best_option(s, parts, kept, "", options);
+            return Ok(self.by(
+                LineRule::DrawingAbility,
+                self.best_option(s, parts, kept, "", options)?,
+            ));
         }
         let shuffle = self.before_the_shuffle(s, parts, kept, supporters)?;
         // Before the first deck search the searches' line can reach only sometimes (all the
@@ -535,11 +681,10 @@ impl Rules<'_, '_> {
                 lines.push((play, print, line));
             }
         }
-        Ok(Decision::Line(if lines.len() == 1 {
-            lines.remove(0).2
-        } else {
-            options_step(lines)
-        }))
+        if lines.len() == 1 {
+            return Ok(self.by(LineRule::SearchesLine, Decision::Line(lines.remove(0).2)));
+        }
+        Ok(self.by(LineRule::SearchesOrSupporter, Decision::Line(options_step(lines))))
     }
 
     /// Rule 2's line alone from `s` (`Mode::Searches`). Its odds are kept by the position's
@@ -617,13 +762,18 @@ impl Rules<'_, '_> {
                 let line = self.after(s, parts, kept, "", Step::Command(command));
                 lines.push((play, print, line));
             }
-            return Ok(Decision::Line(one_or_options(self.not_refused(lines)?)));
+            let line = one_or_options(self.not_refused(lines)?);
+            return Ok(self.by(LineRule::AbilityNowOrKept, Decision::Line(line)));
         }
         if let Some(command) = self.harmless_play(s) {
-            return Ok(Decision::Play(command));
+            return Ok(self.by(LineRule::HarmlessPlay, Decision::Play(command)));
         }
         let Some(search) = self.search_before_shuffle(s, kept) else {
-            return self.best_option(s, parts, kept, "", supporters.into_iter().map(Step::Command));
+            let options = supporters.into_iter().map(Step::Command);
+            return Ok(self.by(
+                LineRule::Supporter,
+                self.best_option(s, parts, kept, "", options)?,
+            ));
         };
         // Played first: it and its cost leave the deck, what it finds goes back.
         let card = command_card(&search).expect("a search plays a card");
@@ -631,20 +781,19 @@ impl Rules<'_, '_> {
         self.before_shuffle.set(true);
         let played = {
             let _scope = Scope::new();
-            play_step(
-                &mut after,
-                &Step::Command(search.clone()),
-                &self.name_of(s, &search),
-            )
-            .and_then(|nodes| {
-                let rest = self.line(&after, parts, Mode::Any, kept)?;
-                Ok(LineStep::Command {
-                    odds: rest.odds(),
-                    command: search,
-                    nodes,
-                    next: Box::new(rest),
+            let name = self.name_of(s, &search);
+            play_step(&mut after, &Step::Command(search.clone()), &name)
+                .map_err(|e| self.raised(e))
+                .and_then(|nodes| {
+                    *self.played.borrow_mut() = name;
+                    let rest = self.line(&after, parts, Mode::Any, kept)?;
+                    Ok(LineStep::Command {
+                        odds: rest.odds(),
+                        command: search,
+                        nodes,
+                        next: Box::new(rest),
+                    })
                 })
-            })
         };
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
@@ -652,10 +801,11 @@ impl Rules<'_, '_> {
         let kept = self.line(s, parts, Mode::Any, &keeping);
         let print = s.state().print_of(card).expect("a card in the hand").to_string();
         // Kept first, so it stays first when they're equal.
-        Ok(Decision::Line(one_or_options(self.not_refused(vec![
+        let line = one_or_options(self.not_refused(vec![
             (OptionPlay::Keep, print.clone(), kept),
             (OptionPlay::Play, print, played),
-        ])?)))
+        ])?);
+        Ok(self.by(LineRule::SearchPlayedOrKept, Decision::Line(line)))
     }
 
     /// The options at a decision, each played and its line valued: the best, the first of
@@ -783,7 +933,8 @@ impl Rules<'_, '_> {
             }
             Step::Choice(_) => playing.to_string(),
         };
-        let nodes = play_step(&mut next, &step, &card)?;
+        let nodes = play_step(&mut next, &step, &card).map_err(|e| self.raised(e))?;
+        *self.played.borrow_mut() = card;
         let rest = self.line(&next, parts, Mode::Any, kept)?;
         let odds = rest.odds();
         Ok(match step {
@@ -865,14 +1016,14 @@ impl Rules<'_, '_> {
                 "NotExact: {playing}'s draw splits {}, which an earlier draw counted as harmless",
                 self.trace_prints(std::iter::once(&card))
             );
-            return Err(SolveError::NotExact {
+            return Err(self.raised(SolveError::NotExact {
                 card: self
                     .search
                     .cards
                     .of_print(&card)
                     .map_or_else(|| card.clone(), |c| c.name.clone()),
                 draw: playing.to_string(),
-            });
+            }));
         }
         // A draw already worked out from the same position, inside a group: its value, the
         // branch stored without its line (`groups_of`) and worked out once the best line is
@@ -956,6 +1107,40 @@ impl Rules<'_, '_> {
         );
         let mut refused = None;
         let mut played = false;
+        let mut report = DrawReport {
+            line: Vec::new(),
+            card: playing.to_string(),
+            kind: if draw.prizes {
+                ChanceStep::Prizes
+            } else {
+                ChanceStep::Draw
+            },
+            harmless: draw.harmless_prints(),
+            stack: {
+                // Without this draw's own entry, the last.
+                let stack = self.harmless.borrow();
+                stack[..stack.len().saturating_sub(1)].to_vec()
+            },
+            groups: Vec::new(),
+        };
+        // A group's entry in the report: unreached, until its line says otherwise.
+        let entry =
+            |cards: Vec<GroupCards>, chance: f64, example: Outcome, source: GroupSource| GroupReport {
+                cards,
+                chance,
+                odds: 0.0,
+                example,
+                thinning: None,
+                source,
+            };
+        let refusal = |e: &SolveError| match e {
+            SolveError::Refused { card, step, reason } => Some(GroupSource::Refused {
+                card: card.clone(),
+                step: step.clone(),
+                reason: reason.clone(),
+            }),
+            _ => None,
+        };
         for group in draw.groups() {
             // A group that can't happen adds nothing (`Draw::groups` already leaves them out).
             if group.chance == 0.0 {
@@ -981,11 +1166,16 @@ impl Rules<'_, '_> {
             // worth 0, a lower bound (ADR 0007).
             if let Err(reason) = next.call(example.clone()) {
                 trace_at!("refused: {playing}, its draw ({reason:?})");
-                let e = SolveError::Refused {
+                let e = self.raised(SolveError::Refused {
                     card: playing.to_string(),
                     step: "its draw".into(),
                     reason: format!("{reason:?}"),
-                };
+                });
+                if let Some(source) = refusal(&e) {
+                    report
+                        .groups
+                        .push(entry(name.clone(), group.chance, example.clone(), source));
+                }
                 self.drop_refused(e, &mut refused)?;
                 no_way.count += 1;
                 no_way.chance += group.chance;
@@ -998,17 +1188,37 @@ impl Rules<'_, '_> {
             // the group's line finds its 0 itself, so the ceiling isn't worked out there.
             if !draw.deck_known() && self.search.ceiling_of(&next, true) == Some(0.0) {
                 trace!("group skipped: its ceiling is 0");
+                report.groups.push(entry(
+                    name.clone(),
+                    group.chance,
+                    example.clone(),
+                    GroupSource::Ceiling,
+                ));
                 played = true;
                 no_way.count += 1;
                 no_way.chance += group.chance;
                 continue;
             }
             self.draws_deep.set(self.draws_deep.get() + 1);
+            self.group_rules
+                .borrow_mut()
+                .push((self.depth.get() + 1, Vec::new()));
             let line = self.line(&next, parts, Mode::Any, &[]);
+            let rules = self
+                .group_rules
+                .borrow_mut()
+                .pop()
+                .map(|(_, rules)| rules)
+                .unwrap_or_default();
             self.draws_deep.set(self.draws_deep.get() - 1);
             let line = match line {
                 Ok(line) => line,
                 Err(e) => {
+                    if let Some(source) = refusal(&e) {
+                        report
+                            .groups
+                            .push(entry(name.clone(), group.chance, example.clone(), source));
+                    }
                     self.drop_refused(e, &mut refused)?;
                     no_way.count += 1;
                     no_way.chance += group.chance;
@@ -1024,6 +1234,16 @@ impl Rules<'_, '_> {
                 }
             }
             let value = line.odds();
+            report.groups.push(GroupReport {
+                odds: value,
+                thinning: (!thinning.is_empty()).then_some(thinning.len() as u32),
+                ..entry(
+                    name.clone(),
+                    group.chance,
+                    example.clone(),
+                    GroupSource::Line { rules },
+                )
+            });
             odds += group.chance * value;
             if value == 0.0 {
                 no_way.count += 1;
@@ -1062,6 +1282,7 @@ impl Rules<'_, '_> {
             outcomes,
             others: None,
             no_way: (no_way.count > 0).then_some(no_way),
+            report: Annex(Some(Box::new(report))),
         })
     }
 
@@ -1178,9 +1399,9 @@ impl Rules<'_, '_> {
     /// several could, no cost before a cost, then the narrowest filter; the part with the
     /// fewest searches that can find it goes first. When none can, a search that finds an out
     /// that searches (Ultra Ball for Meowth ex, whose Ability finds a Supporter).
-    fn next_play(&self, s: &Session, parts: &[Part]) -> Option<Command> {
+    fn next_play(&self, s: &Session, parts: &[Part]) -> Option<(LineRule, Command)> {
         if let Some(command) = self.goal_search(s, parts) {
-            return Some(command);
+            return Some((LineRule::GoalSearch, command));
         }
         let searches = self.searches(s);
         let deck = self.deck_prints(s);
@@ -1193,7 +1414,7 @@ impl Rules<'_, '_> {
             })
             .filter(|h| self.has_room(s, parts, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
-            .map(|h| h.command.clone())
+            .map(|h| (LineRule::OutSearch, h.command.clone()))
     }
 
     /// Rule 2's search for a missing goal card (`next_play`), its part kept as the target;
@@ -2294,6 +2515,7 @@ fn unexpanded(odds: f64) -> LineStep {
         outcomes: Vec::new(),
         others: None,
         no_way: None,
+        report: Annex::default(),
     }
 }
 
