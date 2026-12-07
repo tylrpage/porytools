@@ -445,14 +445,19 @@ nothing), so `Attempt::BeforeFirstSearch` is gone. Before the first search the p
 be in the deck); a draw comes from the deck, and the first search opens the `Prizes` chance:
 which P of the pool are prized. Both split into groups the same way (`Search::draw_groups`):
 - *The key*: every tracked class's exact count, drawn or prized. No group is covered before
-  the first search (a search after the draw opens the `Prizes` chance, so it isn't sure). A
-  print listed in the prize weights (seen going back into the deck, `docs/engine.md`, "Exact
-  after seen cards go back in") is tracked, a class of its own (classes are off before the
-  first search anyway), so the harmless cards are all prints with even weights.
+  the first search (a search after the draw opens the `Prizes` chance, so it isn't sure). In
+  a draw, a print listed in the prize weights (seen going back into the deck,
+  `docs/engine.md`, "Exact after seen cards go back in") is tracked, a class of its own
+  (classes are off before the first search anyway), so a draw's harmless cards are all prints
+  with even weights. In the `Prizes` chance itself (M6a 19) a harmless listed print is
+  counted with the harmless cards: only an out or a card the rules read stays tracked.
 - *The chance*, as the engine weighs it (`Weighed`): a split of the prizes weighs the product
   of its classes' weights: a listed print's from the knowledge walk, any other class's k of n
-  prized C(n, k), the harmless cards' together C(their count, k) (Vandermonde: their prints'
-  binomials convolve to it). A draw's group chance sums over the splits, each with the ways
+  prized C(n, k). The harmless cards' together: in a draw C(their count, k) (Vandermonde:
+  their prints' binomials convolve to it); in the `Prizes` chance the coefficient of x^k in
+  the product of their weight polynomials, the listed prints' from the knowledge walk and
+  C(the rest's count, k). A group's example prizes harmless cards from the first prints in
+  counts their weights allow (never a split of weight 0). A draw's group chance sums over the splits, each with the ways
   to draw its counts from the deck the split leaves, over C(D, n); a `Prizes` group's is its
   split's weight. Both are a coefficient of x^P in a product of polynomials, one per class.
   With even weights this is the multivariate hypergeometric over the pool: the deck is the
@@ -466,7 +471,10 @@ which P of the pool are prized. Both split into groups the same way (`Search::dr
   weigh C(their count, k) whichever they are. So every later chance, a draw or the `Prizes`
   chance, has the same groups with the same chances, and the induction holds. The members of a
   `Prizes` group differ only by which harmless cards are prized: after it the deck is known,
-  with the same count of every tracked class and of harmless cards, the same view. A later
+  with the same count of every tracked class and of harmless cards, the same view, and
+  nothing reads the prize weights again, so a harmless listed print's uneven weights only
+  weigh the group, not split it. Draws before the first search keep listed prints tracked:
+  their hands' later `Prizes` chance depends on which copies they drew. A later
   draw after the first search may merge an earlier draw's harmless cards with a tracked card
   (inert classes): it is then built without classes, which only splits groups, and a split
   that remains is `SolveError::NotExact`, never a value. The `Prizes` chance comes in the
@@ -478,6 +486,13 @@ which P of the pool are prized. Both split into groups the same way (`Search::dr
   prized), and taken outright when its odds reach the ceiling (`ceiling.rs`, above every
   line). A group whose ceiling is 0 (its prize-only part, as mid-effect it must be) is worth 0
   and not played out.
+
+Node 26, "At least 2 Riolu and at least 1 Makuhita in hand" (M6a 19): 62.52%, Ultra Ball
+first, 155,646 positions (529,052 with Air Balloon and Gravity Mountain, harmless but seen
+going back into the deck with Lillie's, each a class of its own in every `Prizes` chance;
+that took a split of 6 Prizes from 318 groups to 1,271). Tests: `unknown_prizes.rs` (a
+blank Item and Psychic Energy seen going back: the closed form by Bayes, 8 groups to 34),
+`solver/tests/report.rs` (the node-26 fixture within the page's cap).
 
 Node 26 of the Lucario sample, "Riolu in hand" (the reference never finished it): Fighting
 Gong, 1 − C(U − 3, 3) / C(U, 6) = 99.91% with U = 52 unseen, the ceiling and so best play;

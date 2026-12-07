@@ -7,7 +7,8 @@ use super::inert::{PSYCHIC, SOLROCK, contents};
 use super::line_rules::question;
 use super::small_boards::{all_in_hand, board, fighting_gongs_prizes_chance};
 use super::*;
-use crate::solver::{Attempt, ChanceStep, GoalAnswer, GroupCards, LineStep, rules_attempt};
+use crate::engine::{ChanceKind, Command, Outcome, Pause};
+use crate::solver::{Attempt, ChanceStep, GoalAnswer, GroupCards, LineStep, Opened, open, rules_attempt};
 
 fn choose(n: u64, k: u64) -> f64 {
     (0..k).fold(1.0, |acc, i| acc * (n - i) as f64 / (i + 1) as f64)
@@ -260,4 +261,131 @@ fn the_web_fixture_before_a_first_search_is_answered_by_the_line_rules() {
     let odds = rules_odds(&s, &in_hand(RIOLU, 1));
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
     super::line_rules::fixture("solver-before-first-search.json", s.record().to_json());
+}
+
+/// Going second, before any deck search: Solrock Active; the test-only Draw 4 Supporter, a
+/// blank Item and 5 Psychic Energy in hand; 3 Riolu, 2 Poké Pad, a blank Item, 3 Psychic Energy
+/// and 3 Basic Fighting Energy among the 12 unseen cards (6 of them prizes). Draw 4 is played
+/// and draws Poké Pad, 2 Psychic Energy and a Basic Fighting Energy: the blank Item and the
+/// Psychic Energy went back into the deck before the prizes were known.
+fn draw_4_drew_poke_pad() -> Session<'static> {
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (RIOLU, 3),
+        (POKE_PAD, 2),
+        (BLANK_ITEM, 2),
+        (PSYCHIC, 8),
+        (FIGHTING, 3),
+    ]);
+    let hand = [
+        SOLROCK,
+        DRAW_4_SUPPORTER,
+        BLANK_ITEM,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [RIOLU, RIOLU, POKE_PAD, FIGHTING, FIGHTING, BLANK_ITEM];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    let card = crate::cards::testing::in_hand(&s, DRAW_4_SUPPORTER)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    loop {
+        match s.pause().clone() {
+            Pause::Commands(0) => break,
+            Pause::Chance(chance) if matches!(chance.kind, ChanceKind::Cards { .. }) => {
+                s.call(Outcome::Cards(prints(&[POKE_PAD, PSYCHIC, PSYCHIC, FIGHTING])))
+                    .unwrap();
+            }
+            Pause::Chance(_) => s.roll().unwrap(),
+            other => panic!("{other:?}"),
+        }
+    }
+    s
+}
+
+#[test]
+fn a_harmless_print_seen_going_back_into_the_deck_is_counted_with_the_harmless_cards_in_the_prizes_chance() {
+    // "Riolu in hand" after Draw 4 drew Poké Pad: Poké Pad's search opens the Prizes chance
+    // and finds a Riolu unless all 3 are prized. The blank Item and Psychic Energy are harmless
+    // here, but went back into the deck before the prizes were known, so their prize weights
+    // aren't even (a copy seen going back is never a prize).
+    let s = draw_4_drew_poke_pad();
+    let goal = in_hand(RIOLU, 1);
+
+    // The closed form, by Bayes over what of the 12 unseen cards is prized (r Riolu, q Poké
+    // Pad, b blank Item, p Psychic, f Fighting): the prior C(3, r) C(2, q) C(1, b) C(3, p)
+    // C(3, f), times the ways Draw 4 drew Poké Pad, 2 Psychic and a Fighting from the deck the
+    // prizes left with the 6 cards of the hand shuffled in.
+    let c = |n: i64, k: i64| if n < 0 { 0.0 } else { choose(n as u64, k as u64) };
+    let (mut all, mut all_riolu) = (0.0, 0.0);
+    for r in 0..=3 {
+        for q in 0..=2 {
+            for b in 0..=1 {
+                for p in 0..=3 {
+                    let f = 6 - r - q - b - p;
+                    if !(0..=3).contains(&f) {
+                        continue;
+                    }
+                    let prior = c(3, r) * c(2, q) * c(1, b) * c(3, p) * c(3, f);
+                    let drew = c(2 - q, 1) * c(3 - p + 5, 2) * c(3 - f, 1);
+                    all += prior * drew;
+                    if r == 3 {
+                        all_riolu += prior * drew;
+                    }
+                }
+            }
+        }
+    }
+    let closed_form = 1.0 - all_riolu / all;
+    let odds = rules_odds(&s, &goal);
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+
+    // The Prizes chance's groups: by Riolu and Poké Pad prized (pool 3 and 1), the harmless
+    // cards together: 4 × 2 = 8. With the blank Item and Psychic Energy each a class (at most
+    // the 1 and 3 unseen prized) and Fighting (2 left in the pool) the harmless cards, every
+    // split of 6 over (3, 1, 1, 3, 2) would be a group.
+    let record = s.record().clone();
+    let Opened::Search(search, mut s) = open(
+        cards(),
+        &record,
+        record.main_line_end(),
+        &goal,
+        Horizon::ThisTurn,
+        None,
+        SpeedUps::ALL,
+        u64::MAX,
+    )
+    .unwrap() else {
+        panic!("already true");
+    };
+    let card = crate::cards::testing::in_hand(&s, POKE_PAD)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+    let Pause::Chance(chance) = s.pause().clone() else {
+        panic!("{:?}", s.pause());
+    };
+    assert!(
+        matches!(chance.kind, ChanceKind::Prizes { .. }),
+        "{:?}",
+        chance.kind
+    );
+    let groups = search
+        .draw_groups(&s, &chance, true, true, true, false)
+        .expect("the Prizes chance is grouped")
+        .groups();
+    let mut own_classes = 0;
+    for r in 0..=3 {
+        for q in 0..=1 {
+            for b in 0..=1 {
+                for p in 0..=3 {
+                    own_classes += u32::from((0..=2).contains(&(6 - r - q - b - p)));
+                }
+            }
+        }
+    }
+    assert_eq!(groups.len(), 8);
+    assert_eq!(own_classes, 34);
+    let total: f64 = groups.iter().map(|g| g.chance).sum();
+    assert!(close(total, 1.0), "{total}");
 }

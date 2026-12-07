@@ -169,6 +169,9 @@ pub(super) struct Draw {
     /// cards'), as the engine weighs a split (`docs/engine.md`, "Exact after seen cards go back
     /// in").
     weights: Option<(u32, Vec<Vec<f64>>)>,
+    /// With weights, each harmless class's own when it is a listed print (the `Prizes`
+    /// chance's harmless listed prints, M6a 19), for an example the record allows.
+    harmless_weights: Vec<Option<Vec<f64>>>,
     count: u32,
     /// Cards in the hand after the draw.
     hand: u32,
@@ -347,9 +350,13 @@ impl Search<'_> {
                         .thin
                         .as_ref()
                         .is_some_and(|thin| thin.unread(self.goal, print, card, &required));
-            // A print seen going back into the deck is tracked: its hands' later chances
-            // differ by which copies they drew. So is one the thin's search can take.
-            let weighed = listed.iter().any(|(p, _)| p == print) || thin_takes(card);
+            // A print seen going back into the deck is tracked in a draw: its hands' later
+            // chances differ by which copies they drew. In the `Prizes` chance a harmless one
+            // is counted with the harmless cards, its weights convolved with theirs: after it
+            // the deck is known and nothing reads the weights again (M6a 19). A print the
+            // thin's search can take is tracked.
+            let listed_here = listed.iter().any(|(p, _)| p == print) && !(prizes && harmless && !out);
+            let weighed = listed_here || thin_takes(card);
             tracked_print[i] = out || !harmless || weighed;
         }
 
@@ -518,7 +525,7 @@ impl Search<'_> {
             .filter_map(|script| deck_search_filters(script))
             .map(|filters| finds_parts(&filters, &pool, self.cards, &part_of_print))
             .collect();
-        let weights = weights(chance, &tracked, &harmless);
+        let (weights, harmless_weights) = weights(chance, &tracked, &harmless).unzip();
         Some(Draw {
             prizes,
             can_cover: !prizes && chance.unknown.is_none(),
@@ -532,6 +539,7 @@ impl Search<'_> {
             capped,
             part_of,
             weights,
+            harmless_weights: harmless_weights.unwrap_or_default(),
             unread: self.thin.is_some(),
             draws_left,
             in_play_searches,
@@ -933,13 +941,45 @@ impl Draw {
         for (class, &k) in self.tracked.iter().zip(v.iter()) {
             prints.extend(class_cards(class, k));
         }
-        let mut left = v[self.tracked.len()];
-        for class in &self.harmless {
-            let take = left.min(class.size);
-            left -= take;
+        let left = v[self.tracked.len()];
+        for (class, take) in self.harmless.iter().zip(self.harmless_split(left)) {
             prints.extend(class_cards(class, take));
         }
         Outcome::Cards(prints)
+    }
+
+    /// The harmless cards' counts by class, from the first classes, each a count its weights
+    /// allow (a listed print's from the knowledge walk; any count up to the size otherwise).
+    fn harmless_split(&self, total: u32) -> Vec<u32> {
+        let allowed = |c: usize, k: u32| {
+            k <= self.harmless[c].size
+                && self
+                    .harmless_weights
+                    .get(c)
+                    .and_then(Option::as_ref)
+                    .is_none_or(|w| w.get(k as usize).is_some_and(|&w| w > 0.0))
+        };
+        let n = self.harmless.len();
+        let t = total as usize;
+        // fits[c][k]: the classes from c on can take k cards.
+        let mut fits = vec![vec![false; t + 1]; n + 1];
+        fits[n][0] = true;
+        for c in (0..n).rev() {
+            for k in 0..=t {
+                fits[c][k] = (0..=k).any(|j| allowed(c, j as u32) && fits[c + 1][k - j]);
+            }
+        }
+        let mut left = t;
+        let mut out = Vec::with_capacity(n);
+        for c in 0..n {
+            let take = (0..=left)
+                .rev()
+                .find(|&j| allowed(c, j as u32) && fits[c + 1][left - j])
+                .unwrap_or(0);
+            left -= take;
+            out.push(take as u32);
+        }
+        out
     }
 
     /// A group's name by its outs (owner, 2026-12-04); a `Prizes` group's by the goal cards it
@@ -1199,33 +1239,52 @@ impl Draw {
 }
 
 /// The classes' weights (`Draw::weights`), when prints were seen going back into the deck
-/// before the first search. A tracked class weighed by the engine is one print, with its
-/// weights; every other class's prints are even, k of n prized weighing C(n, k), and the
-/// harmless cards' together C(their count, k).
-fn weights(chance: &Chance, tracked: &[Class], harmless: &[Class]) -> Option<(u32, Vec<Vec<f64>>)> {
+/// before the first search, and each harmless class's own when it is a listed print. A class
+/// weighed by the engine is one print, with its weights; every other class's prints are even,
+/// k of n prized weighing C(n, k). The harmless cards' together: the product of their weight
+/// polynomials, the listed prints' (only in the `Prizes` chance) and C(the rest's count, k)
+/// (Vandermonde: the even prints' binomials convolve to it).
+type Weights = ((u32, Vec<Vec<f64>>), Vec<Option<Vec<f64>>>);
+fn weights(chance: &Chance, tracked: &[Class], harmless: &[Class]) -> Option<Weights> {
     let unknown = chance.unknown.as_ref().filter(|u| !u.weights.0.is_empty())?;
     let p = unknown.prizes;
     let even = |n: u32| (0..=p).map(|k| choose(n, k)).collect::<Vec<f64>>();
+    let listed = |class: &Class| -> Option<Vec<f64>> {
+        let (_, w) = class
+            .prints
+            .iter()
+            .find_map(|(print, _)| unknown.weights.0.iter().find(|(p, _)| p == print))?;
+        Some(
+            (0..=p)
+                .map(|k| match k <= class.size {
+                    true => w.get(k as usize).copied().unwrap_or(0.0),
+                    false => 0.0,
+                })
+                .collect(),
+        )
+    };
     let mut out: Vec<Vec<f64>> = tracked
         .iter()
-        .map(|class| {
-            let listed = class
-                .prints
-                .iter()
-                .find_map(|(print, _)| unknown.weights.0.iter().find(|(p, _)| p == print));
-            match listed {
-                Some((_, w)) => (0..=p)
-                    .map(|k| match k <= class.size {
-                        true => w.get(k as usize).copied().unwrap_or(0.0),
-                        false => 0.0,
-                    })
-                    .collect(),
-                None => even(class.size),
-            }
-        })
+        .map(|class| listed(class).unwrap_or_else(|| even(class.size)))
         .collect();
-    out.push(even(harmless.iter().map(|c| c.size).sum()));
-    Some((p, out))
+    let own: Vec<Option<Vec<f64>>> = harmless.iter().map(listed).collect();
+    let rest: u32 = harmless
+        .iter()
+        .zip(&own)
+        .filter(|(_, w)| w.is_none())
+        .map(|(c, _)| c.size)
+        .sum();
+    let together = own.iter().flatten().fold(even(rest), |acc, w| {
+        let mut product = vec![0.0; acc.len()];
+        for (i, &a) in acc.iter().enumerate() {
+            for (j, &b) in w.iter().enumerate().take(acc.len() - i) {
+                product[i + j] += a * b;
+            }
+        }
+        product
+    });
+    out.push(together);
+    Some(((p, out), own))
 }
 
 /// The splits of `prizes` prized cards over the classes, each weighing the product of its

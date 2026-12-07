@@ -5,8 +5,8 @@
 //! `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`
 
 mod common;
-use common::report::{Report, dump, hand};
-use porytools_solver::solver::{Attempt, GoalAnswer, rules_attempt};
+use common::report::{POSITION_CAP, Report, dump, hand};
+use porytools_solver::solver::{Attempt, GoalAnswer};
 
 #[test]
 #[ignore = "run by hand on a report's job file"]
@@ -96,18 +96,22 @@ fn lucario_node_67_plays_air_balloon_and_gravity_mountain_before_lillies() {
 fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     // "Copy error" (owner, 2026-12-05): the engine refused Ultra Ball's draw. Its search deals
     // the unknown Prizes, where at most 3 of the 4 MEG-116 can be; a draw group with all 4
-    // prized has chance 0, and its example hand is one the engine can't deal. (Past the page's
-    // position cap the answer is too big for now: 529,052 positions, 62.5% uncapped.)
+    // prized has chance 0, and its example hand is one the engine can't deal. Then too big for
+    // the page (529,052 positions): Air Balloon and Gravity Mountain, harmless but seen going
+    // back into the deck with Lillie's, were classes of their own in every Prizes chance; they
+    // are counted with the harmless cards there now (M6a 19). 62.52%, Ultra Ball first.
     let report = Report::load("tests/fixtures/reports/lucario-node-26-ultra-ball-prizes.job.json");
     let attempt = report.attempt();
-    assert!(attempt.is_ok(), "{attempt:?}");
-    // Uncapped it answers with odds, and no line skipped (M6a 18: the source fix, not a skip).
     let Ok(Attempt::Answer {
-        answer: GoalAnswer::Odds { skipped, .. },
-        ..
-    }) = rules_attempt(&report.question(), u64::MAX)
+        answer: GoalAnswer::Odds { odds, skipped, .. },
+        positions,
+    }) = attempt
     else {
-        panic!("no odds");
+        panic!("{attempt:?}");
     };
+    println!("{odds} in {positions} positions");
+    assert!(positions <= POSITION_CAP, "{positions}");
+    assert!((odds - 0.6252).abs() < 5e-5, "{odds}");
+    // No line skipped (M6a 18: the source fix, not a skip).
     assert!(skipped.is_empty(), "{skipped:?}");
 }
