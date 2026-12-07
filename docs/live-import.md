@@ -174,7 +174,7 @@ A per-card table in the importer, each entry tested against a real log:
   Codebreaking: 2, or the pool if smaller). Draws and looks then take the known top cards
   first, then the pool, then the known bottom cards once the pool is empty, as the fold
   does; the next shuffle returns them to the pool. Special Red Card's hand still goes to the
-  pool (ROADMAP M3.5). A look that puts its cards back on top has no log yet.
+  pool for now ([#45](https://github.com/tylrpage/porytools/issues/45)). A look that puts its cards back on top has no log yet.
 - **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
   used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
   ("played Dudunsparce" = Run Away Draw). Your listed opening hand is your *first* hand:

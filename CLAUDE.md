@@ -16,7 +16,9 @@ win-probability game review. Never in scope: meta information or other people's 
 Real tournament decklists (from Limitless) are only an internal test set; store just the
 decklists, not players, placements or meta shares.
 
-Milestones and status live in `ROADMAP.md`. Keep it and this file current as work lands.
+Milestones and their plans live in `ROADMAP.md` (high level, no tickets); tickets are GitHub
+issues. Update the roadmap when a milestone's status or plan changes, and this file as
+work lands.
 
 ## Working with the owner
 - Knows some TypeScript, is new to Rust. Plays the game: the domain expert and final
@@ -52,10 +54,10 @@ The main session can't change its own model; the owner switches it with `/model`
   UI text; avoid the words under _Avoid_. Design is settled with `/grill-me` or
   `/grill-with-docs` (which also updates the glossary and `docs/adr/`).
 - **Tickets and TDD:** tickets are GitHub issues; the owner runs `/to-tickets` to write them
-  (tickets finished before 2026-12-06 stay in `docs/tickets/`). Build a ticket with the `tdd`
-  skill: red → green at the agreed seams, expected values from card text, rulings and real
-  logs, never from the code. A built ticket ticks its `ROADMAP.md` line (the queue
-  also ticks the issue's acceptance checkboxes).
+  (older ones are in git history). Build a ticket with the `tdd` skill: red → green at the
+  agreed seams, expected values from card text, rulings and real logs, never from the code.
+  A built ticket ticks its issue's acceptance checkboxes (the queue does it for its runs);
+  the roadmap doesn't list tickets.
 - **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
   `node tools/queue/queue.mjs run`; each issue gets a fresh headless session that builds,
   commits `Fixes #N`, and parks owner calls as `needs-owner`. `/queue unblock` walks the owner

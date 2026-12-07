@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Break a milestone, spec, or the current conversation into tracer-bullet tickets, each declaring the tickets that block it, as one file per ticket under docs/tickets/ with status in ROADMAP.md.
+description: Break a milestone, spec, or the current conversation into tracer-bullet tickets, each declaring the tickets that block it, as GitHub issues (the work queue).
 disable-model-invocation: true
 ---
 
@@ -15,7 +15,7 @@ breakdown the owner approved, written down.
 ## 1. Gather context
 
 Work from the conversation. If the owner names a milestone (`M4`) or a spec, read its
-`ROADMAP.md` section and the specs it links in full (`docs/*.md`, `docs/adr/`). Read
+`ROADMAP.md` section, its open issues, and the specs it links in full (`docs/*.md`, `docs/adr/`). Read
 `GLOSSARY.md`: ticket titles and text use its terms and avoid the words under _Avoid_.
 
 ## 2. Explore the code
@@ -38,7 +38,7 @@ Each ticket is a **tracer bullet**:
 - It fits in one fresh context window (a session that has read only the ticket and the
   specs it links).
 - Prefactoring comes first.
-- Owner work is its own ticket marked **[owner]** or **[owner + me]**, as in `ROADMAP.md`:
+- Owner work is its own ticket marked **[owner]** or **[owner + me]**:
   design and cross-check sessions, card-effect and UX reviews, anything only the owner can
   run. Tickets that need the owner's answer are blocked by it.
 
@@ -86,13 +86,14 @@ node tools/queue/queue.mjs create --title "M6b 02: <title>" --milestone M6b --fi
 
 - Create them in dependency order, blockers first, so each body can name its blockers by
   issue number: `**Blocked by:** #12, #14` (or `none`). The queue reads that line.
-- Title: `<milestone> <NN>: <title>`, numbered from `01` in dependency order; owner tickets
+- Title: `<milestone> <NN>: <title>`, numbered in dependency order: from `01` in a new
+  milestone, else on from the milestone's highest number. List its issues (open and closed)
+  right before creating, since another session may have just added some. Owner tickets
   start with `[owner] `.
 - Don't queue them: the owner adds `queued` (and `sonnet` for routine ones) when they're
   ready to run.
-- In `ROADMAP.md`, the milestone's list becomes one `☐` line per ticket, linking its issue
-  (`https://github.com/<repo>/issues/<n>`) and naming its blockers. Existing roadmap items
-  the tickets replace are removed; done ones (`☑`) stay. Commit the roadmap.
+- `ROADMAP.md` holds no tickets: touch it only if the breakdown changes a milestone's plan
+  or status (a roadmap item now ticketed comes off its list), and commit that.
 
 Work the **frontier**: any ticket whose blockers are all closed or `built`.
 

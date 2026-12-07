@@ -17,8 +17,9 @@ applies as always; this file says what changes when nobody is watching.
   wide-run games in your summary. Don't rerun them.
 - **Long runs:** anything the specs say needs the owner's OK (an expectimax run over a
   minute, a bigger wide run) is a question, not a step: park with a time estimate.
-- **Docs:** keep `ROADMAP.md`, `GLOSSARY.md`, the specs and `docs/rulings.md` current as the
-  issue's work lands, in the same commits. Don't edit the issue: the queue ticks its
+- **Docs:** keep `GLOSSARY.md`, the specs and `docs/rulings.md` current as the
+  issue's work lands, in the same commits (`ROADMAP.md` only if a milestone's status or plan
+  changes). Don't edit the issue: the queue ticks its
   acceptance checkboxes when you report it built.
 - **Public text:** your summary and question are posted on a public issue. Describe PTCG Live
   only by its observable behaviour and its logs.

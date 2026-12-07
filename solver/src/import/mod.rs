@@ -546,8 +546,8 @@ impl Blame {
 }
 
 /// The search's backtracking, from one failed pass to the next decisions. Only the last
-/// failure's blame counts, which leaves a hole (`docs/tickets/m5/08-copy-limit-backtracking-
-/// exact.md`): once every option of a choice has failed, an earlier failure under it may have
+/// failure's blame counts, which leaves a hole (M5 08, closed as not
+/// planned; its text is in git history, `aef5e9b`): once every option of a choice has failed, an earlier failure under it may have
 /// hung on a choice the last one skips.
 struct Backtrack;
 
@@ -702,7 +702,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "hole 2 in docs/tickets/m5/08: fixing it alone stalls alakazam-mirror"]
+    #[ignore = "hole 2 of M5 08 (git history, aef5e9b): fixing it alone stalls alakazam-mirror"]
     fn a_choice_out_of_options_answers_for_every_failure_under_it() {
         // The last Alakazam choice's first option failed for any reason (it could hang on
         // the Dunsparce choice), its second with too many Alakazam. Changing the Dunsparce

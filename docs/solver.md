@@ -1301,7 +1301,7 @@ The split of one search across workers (M6 16) and the estimates by sampling big
 (M6 20: "About 62% (±2)") were built for the expectimax and left the site and the crate in
 M6a 01 (owner, 2026-12-03; [ADR 0004](adr/0004-line-rules-not-exhaustive-search.md)): the
 line rules' chances are exact, so there are no estimates, and one goal is one search in one
-worker. The history is in `ROADMAP.md` (M6 16, 20).
+worker. The history is in git history (M6 16, 20).
 
 ## Search
 

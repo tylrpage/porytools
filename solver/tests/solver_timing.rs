@@ -1,6 +1,5 @@
 //! The solver's timing on a real mid-turn node (tickets M6 05 and 10): a real decklist and
-//! Live log, after the draw, with a search card in hand. No budget yet; the figures go in the
-//! roadmap. Run with `cargo test --release --test solver_timing -- --ignored --nocapture`.
+//! Live log, after the draw, with a search card in hand. No budget yet. Run with `cargo test --release --test solver_timing -- --ignored --nocapture`.
 //! NODE and GOAL (names, comma-separated, all of them) pick the node and goal; PLAIN=1 also
 //! runs the plain search (no speed-ups) and checks it gives the same odds; NEXT=1 asks by next
 //! turn instead of this turn; NO_CEILING=1 also runs without the ceiling stop (same odds);

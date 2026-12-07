@@ -1,6 +1,6 @@
 //! The solver's timing on setup goals (ticket M6 15): node 0 of a new game from a real
-//! decklist (`data/test-decklists.json`, never published), by your turn 1 or 2. No budget yet;
-//! the figures go in the roadmap. Run with
+//! decklist (`data/test-decklists.json`, never published), by your turn 1 or 2. No budget yet.
+//! Run with
 //! `cargo test --release --test solver_setup_timing -- --ignored --nocapture`.
 //! DECK (a list's key), GOAL (names, comma-separated, all of them), TURN (1 or 2), GOING
 //! (first or second) and BLANK=1 (every card with a card file treated as blank) pick the run;

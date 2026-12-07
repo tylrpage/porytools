@@ -2675,7 +2675,7 @@ impl<'a> Builder<'a> {
                     ));
                 }
                 self.reveal_hand(*who, &sub.names())?;
-                // To the pool, not the known bottom, for now (ROADMAP M3.5).
+                // To the pool, not the known bottom, for now (issue #45).
                 self.change(ChangeKind::ToDeck {
                     cards: hand_ids,
                     pos: DeckPos::Pool,
