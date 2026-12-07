@@ -30,9 +30,11 @@ fn blank_supporters_and_3_energy(more: &[(&'static str, u32)]) -> Session<'stati
     )
 }
 
-/// Whether, in a group of Lunar Cycle's draw that drew a Basic Fighting Energy and no other
-/// Energy, the line attaches an Energy before the Supporter's draw. The hand's Basic Fighting
-/// Energy paid for Lunar Cycle, so the Energy attached is the one drawn.
+/// Whether, in a group of Lunar Cycle's draw that drew a Basic Fighting Energy, the line
+/// attaches an Energy before the Supporter's draw. The hand's Basic Fighting Energy paid for
+/// Lunar Cycle, so the Energy attached is a drawn one (the group's example may hold a Psychic
+/// Energy too: which of the groups with that line the tree shows follows the table of draw
+/// values).
 fn attaches_a_drawn_energy_before_the_supporter(step: &LineStep) -> bool {
     fn attaches(step: &LineStep) -> bool {
         match step {
@@ -55,9 +57,7 @@ fn attaches_a_drawn_energy_before_the_supporter(step: &LineStep) -> bool {
             let Outcome::Cards(drawn) = &o.outcome else {
                 return false;
             };
-            drawn.iter().any(|p| p == FIGHTING)
-                && !drawn.iter().any(|p| p == PSYCHIC)
-                && o.next.as_deref().is_some_and(attaches)
+            drawn.iter().any(|p| p == FIGHTING) && o.next.as_deref().is_some_and(attaches)
         }),
         LineStep::End { .. } => false,
     }

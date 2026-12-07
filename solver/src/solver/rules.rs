@@ -973,8 +973,11 @@ impl Rules<'_, '_> {
                 let mut buckets = earlier
                     .iter()
                     .filter_map(|print| draw.bucket(print).ok().map(|b| (print, b)));
-                let (_, first) = buckets.next()?;
-                buckets.find(|(_, b)| *b != first).map(|(print, _)| print.clone())
+                let (first_print, first) = buckets.next()?;
+                // The card it counts apart: of the two, the one in a tracked class.
+                buckets
+                    .find(|(_, b)| *b != first)
+                    .map(|(print, b)| if b.is_none() { first_print } else { print }.clone())
             })
         };
         // While a shuffle is still to come, the harmless cards the line plays before it are
@@ -1198,6 +1201,10 @@ impl Rules<'_, '_> {
                 no_way.count += 1;
                 no_way.chance += group.chance;
                 continue;
+            }
+            // What a later draw must count together for this group (`Draw::harmless_prints_in`).
+            if let Some(top) = self.harmless.borrow_mut().last_mut() {
+                *top = draw.harmless_prints_in(&group);
             }
             self.draws_deep.set(self.draws_deep.get() + 1);
             self.group_rules

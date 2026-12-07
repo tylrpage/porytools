@@ -527,7 +527,7 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   this turn (in the hand or the pool), the harmless cards split by what can be played before
   it, each class's count capped: Basic Energy up to 1 (the turn's attachment unused and no
   harmless Energy in hand), Basics without an Ability up to the Bench room less those in
-  hand, Tools up to the Pokémon in play, a Stadium up to 1 (none played this turn), Items
+  hand, Tools up to the Pokémon in play less those in hand, a Stadium up to 1 (none played this turn), Items
   uncapped, the rest together. Each limit errs high: splitting more is safe, less is not. A
   card past its limit goes back with the shuffle like any harmless card, so hands of a group
   thin the same number of each class. Outs that no longer help are harmless: a Supporter once
@@ -556,6 +556,31 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   the same value: a stored value is the one valuing again would give. The check of 05
   (`SolveError::NotExact`) still runs at every later draw, and a draw whose capped classes
   would merge different cards is built without classes.
+- *The `Prizes` chance and the limits* (M6a 24). mlucario-ceruledge node 24 ("2 Solrock"
+  and four more In hand goals) was `NotExact`, reported as "counts Hariyama apart": Fighting
+  Gong's `Prizes` chance counted every harmless card together, Riolu, Air Balloon, Gravity
+  Mountain and the Items with Hariyama and the Supporters, while Lunar Cycle's draw after it,
+  with Lillie's Determination still to play, counted the playable ones by their limits.
+  Hariyama was only the first harmless card the message named; it is in no group. The
+  `Prizes` chance was really inexact there: which playable cards are prized changes how many
+  a later draw brings for the line to play before the shuffle. Now, while a shuffle is still
+  to come, the `Prizes` chance tracks the playable classes too, each by its exact count (a
+  prized card is never drawn, so no limit), and the deck after it has the same count of each
+  in every member of a group. In the other order (Lunar Cycle first, the `Prizes` chance
+  after), what a later draw must count together is read per group of the earlier draw
+  (`Draw::harmless_prints_in`): its harmless cards, and a capped class only where the group
+  reached its limit. Below it, every hand of the group has that class's exact count, so a
+  later draw may count it apart; at it, the hand holds the limit, so for Energy, Basics and
+  Tools (whose limits leave out those in hand) the later draw's limit of that kind is 0 and
+  it counts them as harmless again (a Stadium's limit doesn't, so a later draw before the
+  shuffle still raises `NotExact` there). A `NotExact` names the card the
+  later draw counts apart (the one in a tracked class), not the first harmless card that
+  differs. Test: `unknown_prizes.rs`, the reference search's odds.
+- *Still `NotExact`*: q-dialogs node 18. Lunar Cycle draws before the first deck search,
+  counting Boss's Orders and Basic Fighting Energy together as harmless; Lillie's
+  Determination then shuffles the hand back, and its draw tracks the prints seen going back
+  into the deck (their prize weights aren't even), so it counts them apart. A different
+  cause, its own ticket.
 
 The Draw 4 board of 05 with the Basic Fighting Energy in hand: 76.50% ("Riolu in hand") and
 19.25% ("2 Riolu"), equal to the reference search, Lunar Cycle first. Node 44 of the Lucario

@@ -138,7 +138,8 @@ struct Class {
     /// What it is to the goal, for a draw group's name.
     role: Role,
     /// For harmless cards tracked while a shuffle is still to come (M6a 11): how many more of
-    /// them can be played before it; `None` for no limit (Items).
+    /// them can be played before it; `None` for no limit (Items, and every class in the
+    /// `Prizes` chance).
     cap: Option<Option<u32>>,
 }
 
@@ -294,7 +295,9 @@ impl Search<'_> {
                 .is_some_and(|thin| thin.unread(self.goal, print, card, &required))
                 && usable(card).is_none_or(harmless_script)
         };
-        let limits = (playable && !prizes)
+        // In the `Prizes` chance too (M6a 24): which playable cards are prized changes how
+        // many a later draw can bring for the line to play before the shuffle.
+        let limits = playable
             .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card))
             .flatten();
 
@@ -451,7 +454,9 @@ impl Search<'_> {
                         // A class of different cards may be played differently.
                         return None;
                     }
-                    cap
+                    // A prized card is never drawn: the `Prizes` chance counts a playable
+                    // class exactly, as the deck's count every later draw reads.
+                    if prizes { cap.map(|_| None) } else { cap }
                 }
                 _ => None,
             };
@@ -590,7 +595,8 @@ pub(super) struct Playable {
     energy: u32,
     /// The Bench room less the harmless Basics with no Ability in the hand.
     basics: u32,
-    /// The Pokémon in play (a Tool each, whether one is attached or not).
+    /// The Pokémon in play (a Tool each, whether one is attached or not) less the harmless
+    /// Tools in the hand.
     tools: u32,
     /// 1 while no Stadium was played this turn.
     stadium: u32,
@@ -692,7 +698,8 @@ impl Search<'_> {
         );
         let room = bench_limit(state, self.player).saturating_sub(me.bench.len()) as u32;
         let basics = room.saturating_sub(held(&|c| c.is_basic_pokemon() && no_ability(c)));
-        let tools = me.active.iter().count() as u32 + me.bench.len() as u32;
+        let tools =
+            (me.active.iter().count() as u32 + me.bench.len() as u32).saturating_sub(held(&|c| c.is_tool()));
         let stadium = u32::from(!stadium_played_this_turn(state, self.cards, self.player));
         Some(Playable {
             energy,
@@ -712,6 +719,29 @@ impl Draw {
             .iter()
             .flat_map(|c| c.prints.iter().map(|(p, _)| p.clone()))
             .chain(self.capped.iter().cloned())
+            .collect()
+    }
+
+    /// The prints a later draw must count together for this group to be exact: the harmless
+    /// classes', and each playable class's with a limit the group reached. Below its limit a
+    /// class has the same count in every hand of the group (its key is the exact count), so
+    /// a later draw may count it apart (M6a 24). A covered group draws no more: all of them.
+    pub(super) fn harmless_prints_in(&self, group: &Group) -> Vec<Print> {
+        if group.covered {
+            return self.harmless_prints();
+        }
+        let reached = self
+            .tracked
+            .iter()
+            .enumerate()
+            .filter(|(c, class)| match class.cap {
+                Some(Some(cap)) => group.key[*c] >= cap,
+                _ => false,
+            });
+        self.harmless
+            .iter()
+            .chain(reached.map(|(_, class)| class))
+            .flat_map(|c| c.prints.iter().map(|(p, _)| p.clone()))
             .collect()
     }
 

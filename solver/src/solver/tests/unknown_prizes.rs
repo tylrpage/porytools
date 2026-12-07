@@ -3,7 +3,7 @@
 //! chance by each tracked card's copies left in the deck, prized or not. Expected odds are
 //! closed forms by hand and the reference search (every outcome played out).
 
-use super::inert::{PSYCHIC, SOLROCK, contents};
+use super::inert::{LUNATONE, PSYCHIC, SOLROCK, SWITCH, contents};
 use super::line_rules::question;
 use super::small_boards::{all_in_hand, board, fighting_gongs_prizes_chance};
 use super::*;
@@ -388,4 +388,58 @@ fn a_harmless_print_seen_going_back_into_the_deck_is_counted_with_the_harmless_c
     assert_eq!(own_classes, 34);
     let total: f64 = groups.iter().map(|g| g.chance).sum();
     assert!(close(total, 1.0), "{total}");
+}
+
+/// Going second, before any deck search, a small board like mlucario-ceruledge node 24 (M6a
+/// 24): Lunatone Active with a Psychic Energy attached, Solrock on the Bench; Fighting Gong,
+/// Lillie's Determination, the only Basic Fighting Energy and a Psychic Energy in hand. Among
+/// the 17 unseen cards (6 of them prizes): 3 Makuhita, 3 Switch and 2 Riolu, which the line can
+/// play before Lillie's shuffle, and 9 Psychic Energy, which it can't (the Energy for the turn
+/// is attached), `hariyama` of them Hariyama instead (no Makuhita in play: harmless too).
+pub(super) fn gong_lunar_cycle_and_lillies(hariyama: u32) -> Session<'static> {
+    const FIGHTING_GONG: &str = "ASC-187";
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (FIGHTING_GONG, 1),
+        (LILLIES_DETERMINATION, 1),
+        (FIGHTING, 1),
+        (MAKUHITA, 3),
+        (SWITCH, 3),
+        (RIOLU, 2),
+        (HARIYAMA, hariyama),
+        (PSYCHIC, 12 - hariyama),
+    ]);
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        FIGHTING_GONG,
+        LILLIES_DETERMINATION,
+        FIGHTING,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [MAKUHITA, SWITCH, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
+    let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
+    let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+    s.submit(Command::AttachEnergy { card: energy, onto }).unwrap();
+    s
+}
+
+#[test]
+fn the_prizes_chance_counts_apart_the_cards_the_line_can_play_before_a_shuffle() {
+    // "2 Makuhita in hand": Fighting Gong opens the Prizes chance and takes a Makuhita, Lunar
+    // Cycle draws 3, and Riolu and Switch drawn can be played before Lillie's shuffles the hand
+    // back. Which of them were prized changes that draw's chances, so the Prizes chance can't
+    // count them with the Psychic Energy (it did: NotExact at Lunar Cycle's draw). And when
+    // Lunar Cycle comes first, Gong's Prizes chance counts them exactly, so Lunar Cycle's draw
+    // may count a class below its limit apart only because each of its groups has that count
+    // exactly.
+    let s = gong_lunar_cycle_and_lillies(0);
+    let goal = in_hand(MAKUHITA, 2);
+    let reference = reference_odds(&s, &goal);
+    let odds = rules_odds(&s, &goal);
+    eprintln!("rules {odds}, reference {reference}");
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
 }

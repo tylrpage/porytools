@@ -5,6 +5,7 @@
 
 use super::draw_before_shuffle::lunar_cycle_draw_4_and;
 use super::line_rules::{lillies_the_only_way, question};
+use super::unknown_prizes::gong_lunar_cycle_and_lillies;
 use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
 use crate::engine::Outcome;
@@ -127,8 +128,8 @@ fn a_draw_inside_a_group_has_the_earlier_draws_harmless_cards_on_its_stack() {
         let groups = draw.line.iter().filter(|step| step.contains("'s draw: ")).count();
         assert_eq!(draw.stack.len(), groups, "{draw:?}");
     }
-    // Lunar Cycle used now: the Supporter's draw inside one of its groups has its harmless
-    // cards first on its stack.
+    // Lunar Cycle used now: the Supporter's draw inside one of its groups has what that group
+    // counts together first on its stack.
     let lunar_cycle = solver
         .draws
         .iter()
@@ -144,32 +145,29 @@ fn a_draw_inside_a_group_has_the_earlier_draws_harmless_cards_on_its_stack() {
         "a draw inside Lunar Cycle's groups: {:?}",
         solver.draws
     );
+    // Each group's own entry (M6a 24): Lunar Cycle's harmless cards, less a playable class
+    // the group drew below its limit (counted exactly there).
     for draw in inner {
-        assert_eq!(draw.stack[0], lunar_cycle.harmless, "{draw:?}");
+        assert!(!draw.stack[0].is_empty(), "{draw:?}");
+        assert!(
+            draw.stack[0].iter().all(|p| lunar_cycle.harmless.contains(p)),
+            "{draw:?} vs {:?}",
+            lunar_cycle.harmless
+        );
     }
 }
 
 #[test]
 fn a_not_exact_error_carries_the_card_the_draw_and_the_harmless_stack() {
     // The trace's board (`trace.rs`): Lunar Cycle's draw counts the Psychic Energy as
-    // harmless, and Energy Draw 2 Pokémon's draw inside it counts it apart.
-    let s = lunar_cycle_draw_4_and(
-        [FIGHTING, BLANK_SUPPORTER, BLANK_SUPPORTER],
-        1,
-        BLANK_SUPPORTER,
-        &[
-            (FIGHTING, 3),
-            (PSYCHIC, 2),
-            (BLANK_SUPPORTER, 3),
-            (ENERGY_DRAW_2_POKEMON, 1),
-        ],
-    );
-    let Attempt::Failed { message, solver } = reported(&s, &in_hand(RIOLU, 1)) else {
+    // harmless, and Lillie's Determination's draw inside it counts it apart.
+    let s = gong_lunar_cycle_and_lillies(3);
+    let Attempt::Failed { message, solver } = reported(&s, &in_hand(MAKUHITA, 2)) else {
         panic!("not failed");
     };
     let not_exact = solver.not_exact.expect("NotExact's card and draw");
     assert_eq!(not_exact.card, "Basic Psychic Energy");
-    assert_eq!(not_exact.draw, "Energy Draw 2 Pokémon");
+    assert_eq!(not_exact.draw, "Lillie's Determination");
     assert!(message.contains("Basic Psychic Energy"), "{message}");
     // Raised inside Lunar Cycle's draw, which counted the Psychic Energy as harmless.
     let [earlier] = &solver.harmless[..] else {
@@ -194,4 +192,33 @@ fn an_error_before_the_line_rules_carries_an_empty_section() {
     };
     assert_eq!(message, SolveError::NotCovered.to_string());
     assert_eq!(solver, SolverReport::default());
+}
+
+#[test]
+fn a_draw_below_a_playable_limit_counts_it_exactly_so_a_later_draw_may_count_it_apart() {
+    // The Lunar Cycle board with 2 Psychic Energy and Energy Draw 2 Pokémon in the deck (the
+    // trace's board before M6a 24): Energy Draw 2's draw before the shuffle tracks the Psychic
+    // Energy, which Lunar Cycle's draw counted up to its limit of 1. In a group that drew none,
+    // every hand has none, so it answers; never above the reference search (below it is a
+    // missed line: Energy Draw 2's own line, not this ticket's).
+    let s = lunar_cycle_draw_4_and(
+        [FIGHTING, BLANK_SUPPORTER, BLANK_SUPPORTER],
+        1,
+        BLANK_SUPPORTER,
+        &[
+            (FIGHTING, 3),
+            (PSYCHIC, 2),
+            (BLANK_SUPPORTER, 3),
+            (ENERGY_DRAW_2_POKEMON, 1),
+        ],
+    );
+    for goal in [in_hand(RIOLU, 1), in_hand(RIOLU, 2)] {
+        let (odds, _) = solver_of(reported(&s, &goal));
+        let reference = super::draw_before_shuffle::reference(&s, &goal);
+        assert!(
+            odds <= reference + 1e-9,
+            "{goal:?}: {odds} above the reference's {reference}"
+        );
+        assert!(odds > 0.0, "{goal:?}");
+    }
 }
