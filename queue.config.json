@@ -10,7 +10,7 @@
   "model": "opus",
   "modelLabels": { "sonnet": "sonnet" },
   "modelChoice": {
-    "classifier": "haiku",
+    "classifier": "sonnet",
     "models": ["sonnet", "opus"],
     "rules": "sonnet: routine work: a card file close to an existing one, mechanical edits or renames, fixing lint or test failures, regenerating data, scripts and tooling with clear specs, docs. opus: design calls, game engine rules, solver line rules and draw groups, tricky debugging, anything where the ticket leaves real judgement open. When unsure, opus."
   },

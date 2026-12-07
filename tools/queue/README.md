@@ -20,7 +20,7 @@ root and a project instructions file (porytools: `docs/queue-instructions.md`).
 | `idea` | An idea, not a ticket yet: never run, even if queued | owner (`/queue idea`, or the GitHub app) |
 | `sonnet` (model labels) | Run this issue on that model instead of the one the queue picks | owner |
 
-**Model:** before each issue the runner asks a cheap model (`modelChoice.classifier`, Haiku)
+**Model:** before each issue the runner asks a cheap model (`modelChoice.classifier`, Sonnet)
 to pick one of `modelChoice.models` from the ticket and `modelChoice.rules`: one `claude -p`
 call from the temp folder, a few seconds. A model label overrides it; if the call fails or
 answers off-list, the config's `model`. The run prints the pick and why.
