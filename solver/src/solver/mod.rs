@@ -41,6 +41,7 @@ mod table;
 #[cfg(test)]
 mod tests;
 mod thin;
+mod trace;
 
 use key::{Key, Keys};
 pub use line::{

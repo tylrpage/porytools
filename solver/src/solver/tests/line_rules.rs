@@ -179,7 +179,7 @@ fn a_step_the_engine_refuses_is_an_error_naming_the_card_and_the_step() {
 
 /// After a first search, Ultra Ball to play (`Command`), then its discard to answer. The hand
 /// holds three Psychic (the turn's draw too) and two Fighting.
-fn ultra_ball_to_play() -> (Session<'static>, Command, Vec<crate::game::Id>) {
+pub(super) fn ultra_ball_to_play() -> (Session<'static>, Command, Vec<crate::game::Id>) {
     let s = after_a_first_search([ULTRA_BALL, PSYCHIC, PSYCHIC, FIGHTING, FIGHTING]);
     let ball = crate::cards::testing::in_hand(&s, ULTRA_BALL)[0];
     let psychic = crate::cards::testing::in_hand(&s, PSYCHIC);

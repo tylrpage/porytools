@@ -701,6 +701,30 @@ about 10 s a goal on the owner's desktop (the aim is much faster); reaching it r
 big for now"** with the feedback button, and counts as a bug or a missing rule, never a guess.
 The seeded, repeatable answer stays: the same inputs give the same answer.
 
+### Tracing a line
+
+Built (M6a 22). The solver's Cargo feature `trace` prints the line rules' steps to stderr, for
+debugging a wrong or failed analysis instead of adding `eprintln!`s by hand. Off by default:
+without it the macros (`solver/src/solver/trace.rs`: `trace!`, `trace_at!`, `trace_step!`)
+expand to empty blocks, so answers, speed and warnings don't change. Switch it on with
+`cargo test --features trace` (with `-- --nocapture` to see a passing test's trace), e.g.
+`REPORT=<job.json> cargo test --release --features trace --test report -- --ignored --nocapture`.
+It prints, indented by how deep the line is:
+
+- each alternative of the goal tried;
+- each draw: the harmless stack (the prints each earlier draw counted together, outermost
+  first), its number of groups, the prints it counts as harmless, and which earlier harmless
+  card it splits (`splits nothing`, or the card), and when it was built again without classes
+  or answered from the table of draw values;
+- each group: its name by its outs, its chance, its example hand and its value, and a group
+  skipped because its ceiling is 0;
+- where `NotExact`, a refusal (a step, a draw's example hand, an engine stop) and a skip are
+  raised, each followed by the line so far: the steps played and the groups entered, in order
+  (`Lunatone: use its Ability > 's draw: 1 [Basic Fighting Energy] > …`).
+
+Tests read it with `trace::capture` (`solver/src/solver/tests/trace.rs`, run only with the
+feature on).
+
 ### Missed lines
 
 A **missed line** is **reported** when a player's feedback says so, and **known** once the

@@ -28,6 +28,12 @@ carry the goal, the node and the Study code, so the game can be reproduced exact
    odds, outs, `groups` merged, thinning count, example hand and the deck's size after it.
    Don't write a throwaway debug test for what this already prints. Add to
    `tests/common/report.rs` instead, so the next report gets it too.
+   For how the solver got there (each draw's groups and chances, the harmless stack, the card
+   a draw splits, and where a `NotExact`, a refusal or a skip is raised, with the line so
+   far), add `--features trace`:
+   `REPORT=<job.json> cargo test --release --features trace --test report -- --ignored --nocapture`
+   (`docs/solver.md`, "Tracing a line"). Use it instead of adding `eprintln!`s by hand; a
+   step it doesn't print yet gets a `trace!` in the solver, kept for next time.
 4. **On older code** (to see whether a change caused it), use a detached worktree with its
    own `CARGO_TARGET_DIR`: sharing `solver/target` with main leaves stale builds behind.
    Copy `tests/report.rs` and `tests/common/report.rs` in, and drop fields the old code

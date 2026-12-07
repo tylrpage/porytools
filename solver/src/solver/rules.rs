@@ -17,6 +17,7 @@ use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, 
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
 use super::thin::{draw_range, shuffle_then_draw};
+use super::trace::{Scope, trace, trace_at, trace_step};
 use super::{
     Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
     open,
@@ -233,11 +234,15 @@ pub(super) fn play_step(s: &mut Session, step: &Step, card: &str) -> Result<Vec<
             (s.answer(picks), words)
         }
     };
-    done.map_err(|reason| SolveError::Refused {
-        card: card.to_string(),
-        step: words,
-        reason: format!("{reason:?}"),
-    })?;
+    if let Err(reason) = done {
+        trace_at!("refused: {card}, {words} ({reason:?})");
+        return Err(SolveError::Refused {
+            card: card.to_string(),
+            step: words,
+            reason: format!("{reason:?}"),
+        });
+    }
+    trace_step!("{card}: {words}");
     Ok(s.record().nodes[written..].to_vec())
 }
 
@@ -270,6 +275,9 @@ impl Rules<'_, '_> {
         let mut refused = None;
         for (i, parts) in alternatives.iter().enumerate() {
             self.alternative.set(i);
+            let _scope = Scope::new();
+            trace_step!("alternative {i}");
+            trace!("alternative {i}");
             let line = match self.line(s, parts, Mode::Any, &[]) {
                 Ok(line) => line,
                 Err(e) => {
@@ -283,6 +291,7 @@ impl Rules<'_, '_> {
         }
         // Every line refused at the root: 0% would be a false answer.
         if let (None, Some(e)) = (&best, refused) {
+            trace!("every line refused at the root: {e}");
             return Err(e);
         }
         let Some((i, mut line)) = best.filter(|(_, line)| line.odds() > 0.0) else {
@@ -342,6 +351,7 @@ impl Rules<'_, '_> {
     /// to a draw, which splits into its draw groups with the rules applied again in each.
     /// `kept`: searches the line keeps for the shuffle (rule 3).
     fn line(&self, start: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<LineStep, SolveError> {
+        let _scope = Scope::new();
         let player = self.search.player;
         let mut s = start.clone();
         let mut steps = Vec::new();
@@ -372,7 +382,8 @@ impl Rules<'_, '_> {
                     if options.len() <= 1 && mode == Mode::Any {
                         options = self.keeping(&s, || self.out_options(&s, &choice, &picks));
                     }
-                    let mut options: Vec<Step> = options.into_iter().map(|pick| Step::Choice(vec![pick])).collect();
+                    let mut options: Vec<Step> =
+                        options.into_iter().map(|pick| Step::Choice(vec![pick])).collect();
                     if self.deck_short(&s, &choice, &picks) {
                         if options.is_empty() {
                             options.push(Step::Choice(picks.clone()));
@@ -391,6 +402,7 @@ impl Rules<'_, '_> {
                 // An engine stop in the middle of a line (an effect reaching into an empty
                 // unknown deck) drops the line as a refusal does (ADR 0007).
                 Pause::Stopped(e) => {
+                    trace_at!("engine stopped: {playing}, its effect ({e:?})");
                     return Err(SolveError::Refused {
                         card: playing,
                         step: "its effect".into(),
@@ -425,7 +437,9 @@ impl Rules<'_, '_> {
             .skip(1)
             .filter_map(|e| match e {
                 Effect::Search {
-                    from: Zone::Deck, count, ..
+                    from: Zone::Deck,
+                    count,
+                    ..
                 } => Some(count.max),
                 _ => None,
             })
@@ -615,20 +629,23 @@ impl Rules<'_, '_> {
         let card = command_card(&search).expect("a search plays a card");
         let mut after = s.clone();
         self.before_shuffle.set(true);
-        let played = play_step(
-            &mut after,
-            &Step::Command(search.clone()),
-            &self.name_of(s, &search),
-        )
-        .and_then(|nodes| {
-            let rest = self.line(&after, parts, Mode::Any, kept)?;
-            Ok(LineStep::Command {
-                odds: rest.odds(),
-                command: search,
-                nodes,
-                next: Box::new(rest),
+        let played = {
+            let _scope = Scope::new();
+            play_step(
+                &mut after,
+                &Step::Command(search.clone()),
+                &self.name_of(s, &search),
+            )
+            .and_then(|nodes| {
+                let rest = self.line(&after, parts, Mode::Any, kept)?;
+                Ok(LineStep::Command {
+                    odds: rest.odds(),
+                    command: search,
+                    nodes,
+                    next: Box::new(rest),
+                })
             })
-        });
+        };
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
         keeping.push(card);
@@ -707,6 +724,7 @@ impl Rules<'_, '_> {
             step: step.clone(),
             reason: reason.clone(),
         };
+        trace_at!("skipped (the line is dropped): {card}, {step} ({reason})");
         let mut skips = self.skips.borrow_mut();
         if !skips.contains(&skip) {
             skips.push(skip);
@@ -756,6 +774,7 @@ impl Rules<'_, '_> {
         playing: &str,
         step: Step,
     ) -> Result<LineStep, SolveError> {
+        let _scope = Scope::new();
         let mut next = s.clone();
         let card = match &step {
             Step::Command(command) => {
@@ -811,21 +830,41 @@ impl Rules<'_, '_> {
         // counted by class up to their limits; a class merging different cards of them is
         // built without classes.
         let thinning = self.thinning.get();
+        trace!("draw ({playing}): harmless stack {}", self.trace_stack());
         let Some(mut draw) = self
             .search
             .draw_groups(s, chance, true, true, true, thinning)
             .or_else(|| self.search.draw_groups(s, chance, true, false, true, thinning))
         else {
+            trace!("draw ({playing}): no draw groups value it, unreached");
             return Ok(LineStep::End { reached: false });
         };
         let mut split = split_by(&draw);
         if split.is_some()
             && let Some(plain) = self.search.draw_groups(s, chance, true, false, true, thinning)
         {
+            trace!(
+                "draw ({playing}): with classes it splits {}, built again without classes",
+                self.trace_prints(split.iter())
+            );
             split = split_by(&plain);
             draw = plain;
         }
+        trace!(
+            "draw ({playing}): {} groups, harmless {}, splits {}",
+            draw.groups().len(),
+            self.trace_prints(draw.harmless_prints().iter()),
+            if split.is_some() {
+                self.trace_prints(split.iter())
+            } else {
+                "nothing".to_string()
+            }
+        );
         if let Some(card) = split {
+            trace_at!(
+                "NotExact: {playing}'s draw splits {}, which an earlier draw counted as harmless",
+                self.trace_prints(std::iter::once(&card))
+            );
             return Err(SolveError::NotExact {
                 card: self
                     .search
@@ -846,6 +885,7 @@ impl Rules<'_, '_> {
             .then(|| self.draw_key(s, chance, &draw))
             .flatten();
         if let Some(odds) = key.as_ref().and_then(|key| self.draws.borrow().get(key).copied()) {
+            trace!("draw ({playing}): worked out before, odds {odds}");
             return Ok(if odds == 0.0 {
                 LineStep::End { reached: false }
             } else {
@@ -921,6 +961,7 @@ impl Rules<'_, '_> {
             if group.chance == 0.0 {
                 continue;
             }
+            let _scope = Scope::new();
             *self.target.borrow_mut() = playing_as.0.clone();
             self.before_shuffle.set(playing_as.1);
             self.paying_for_a_draw.set(playing_as.2);
@@ -928,11 +969,18 @@ impl Rules<'_, '_> {
             let example = draw.example(&group);
             let name = draw.name(&group);
             let mut named = draw.named(&group, &example);
+            trace!(
+                "group {}: chance {}, example {example:?}",
+                self.trace_group(&name),
+                group.chance
+            );
+            trace_step!("{playing}'s draw: {}", self.trace_group(&name));
             let mut next = s.clone();
             let written = next.record().nodes.len();
             // A group whose example hand or line the engine refuses has no line: unreached,
             // worth 0, a lower bound (ADR 0007).
             if let Err(reason) = next.call(example.clone()) {
+                trace_at!("refused: {playing}, its draw ({reason:?})");
                 let e = SolveError::Refused {
                     card: playing.to_string(),
                     step: "its draw".into(),
@@ -949,6 +997,7 @@ impl Rules<'_, '_> {
             // goal's cards are, which is looser, so still above every line. From a known deck
             // the group's line finds its 0 itself, so the ceiling isn't worked out there.
             if !draw.deck_known() && self.search.ceiling_of(&next, true) == Some(0.0) {
+                trace!("group skipped: its ceiling is 0");
                 played = true;
                 no_way.count += 1;
                 no_way.chance += group.chance;
@@ -967,6 +1016,7 @@ impl Rules<'_, '_> {
                 }
             };
             played = true;
+            trace!("group value {}", line.odds());
             let thinning = self.thinning_plays(s, &next, &line, &named);
             for (_, print) in &thinning {
                 if !named.contains(print) {
@@ -2259,6 +2309,54 @@ fn reaches_unexpanded(step: &LineStep) -> bool {
             ..
         } => outcomes.is_empty() && others.is_none() && no_way.is_none(),
         LineStep::End { .. } => false,
+    }
+}
+
+/// The trace's words (`trace.rs`): cards by name, each with its print.
+#[cfg(feature = "trace")]
+impl Rules<'_, '_> {
+    fn trace_prints<'p>(&self, prints: impl Iterator<Item = &'p Print>) -> String {
+        let names: Vec<String> = prints
+            .map(|p| match self.search.cards.of_print(p) {
+                Some(card) => format!("{} ({p})", card.name),
+                None => p.clone(),
+            })
+            .collect();
+        format!("[{}]", names.join(", "))
+    }
+
+    /// The harmless stack: the prints each earlier draw counted together, outermost first.
+    fn trace_stack(&self) -> String {
+        let stack = self.harmless.borrow();
+        if stack.is_empty() {
+            return "empty".to_string();
+        }
+        stack
+            .iter()
+            .map(|prints| self.trace_prints(prints.iter()))
+            .collect::<Vec<_>>()
+            .join(" / ")
+    }
+
+    /// A draw group's name: each entry's count and cards.
+    fn trace_group(&self, name: &[GroupCards]) -> String {
+        let entries: Vec<String> = name
+            .iter()
+            .map(|cards| {
+                let what = if cards.search { " searches for" } else { "" };
+                let one_of = if cards.one_of { " one of" } else { "" };
+                format!(
+                    "{}{what}{one_of} {}",
+                    cards.count,
+                    self.trace_prints(cards.prints.iter())
+                )
+            })
+            .collect();
+        if entries.is_empty() {
+            "no outs".to_string()
+        } else {
+            entries.join(", ")
+        }
     }
 }
 

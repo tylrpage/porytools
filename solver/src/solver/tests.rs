@@ -29,6 +29,8 @@ mod small_boards;
 mod spent_outs;
 mod sure_out_groups;
 mod thin;
+#[cfg(feature = "trace")]
+mod trace;
 mod unknown_prizes;
 
 const RIOLU: &str = "MEG-76"; // Basic
