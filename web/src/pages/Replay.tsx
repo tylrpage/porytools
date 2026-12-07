@@ -179,9 +179,10 @@ function Loader({ db, solver }: { db: CardDb; solver: Solver }) {
   }, [])
   const startOver = () => (session && hasWork(session) ? setConfirming(true) : setSession(null))
   // Arriving from the odds page: the address loses `?new`, and a Study with nothing to lose
-  // is closed for good.
+  // is closed for good. A layout effect: a passive one could still be pending when a link is
+  // followed, and its `replace` would then undo the navigation.
   const arrivedNew = params.has('new')
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!arrivedNew) return
     setParams({}, { replace: true })
     if (!arrival.session) saveSession(null)

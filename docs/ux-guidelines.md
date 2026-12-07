@@ -280,3 +280,9 @@ Studies and notes".
   prefetch fetches the pokemontcg.io backup only after the TCGdex image fails. Users don't
   download what they won't see, and a missing extra file never breaks a page that doesn't
   need it.
+- **What a click or key needs is ready when the page shows: a layout effect, never a
+  passive one.** Listeners, refs a listener reads (`useLatest`), and any `replace` of the
+  address go in `useLayoutEffect`. A passive `useEffect` runs a moment after the page
+  shows, so a fast click or key (and every test) can land first: the key does nothing, or
+  the late `replace` undoes a navigation. Fix the effect; don't add waits or retries to
+  tests to hide it.

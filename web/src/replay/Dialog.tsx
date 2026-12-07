@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLatest } from './hooks.ts'
 
 /**
  * A modal dialog (native `<dialog>`): closes with its ✕ button, Escape, or a tap on the
@@ -16,12 +17,10 @@ export default function Dialog({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  const close = useRef(onClose)
-  useEffect(() => {
-    close.current = onClose
-  })
+  const close = useLatest(onClose)
 
-  useEffect(() => {
+  // A layout effect, so the dialog is open and listening as soon as it shows.
+  useLayoutEffect(() => {
     const d = ref.current!
     // jsdom has no showModal.
     if (typeof d.showModal === 'function') d.showModal()
@@ -46,7 +45,7 @@ export default function Dialog({
       d.removeEventListener('cancel', onCancel)
       d.removeEventListener('click', onClick)
     }
-  }, [])
+  }, [close])
 
   return (
     <dialog ref={ref} className={className ? `dialog ${className}` : 'dialog'} aria-label={label}>
