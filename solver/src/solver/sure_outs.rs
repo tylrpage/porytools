@@ -81,6 +81,8 @@
 //! **Falling back**: a group's hands, enumerated from its vectors by class, each checked by
 //! line reuse or searched (`Search::add_by_line_reuse`).
 
+use std::collections::HashMap;
+
 use crate::card_data::{Card, Cards};
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Chance, ChanceKind, ChoiceKind, Command, Effect, Filter, Outcome, Pause, Pick, Session};
@@ -540,6 +542,10 @@ impl Search<'_> {
     pub(super) fn by_sure_out_groups(&self, s: &Session, draw: &Draw) -> Result<f64, SolveError> {
         let mut sum = Sum::default();
         for group in draw.groups() {
+            // A group that can't happen adds nothing (`Draw::groups` already leaves them out).
+            if group.chance == 0.0 {
+                continue;
+            }
             let by_example = group.covered || draw.harmless_cant_matter(&group.vectors[0]);
             if by_example {
                 let example = draw.example(&group);
@@ -748,6 +754,9 @@ impl Draw {
         let mut v = vec![0u32; sizes.len()];
         vectors_of(&sizes, 0, self.count, &mut v, &mut vectors);
         let mut groups: Vec<Group> = Vec::new();
+        // Each group's index by its key: a draw can have many groups (100,000 at a Lillie's
+        // Determination with many tracked classes), so no scan.
+        let mut index: HashMap<(bool, Vec<u32>), usize> = HashMap::new();
         for v in vectors {
             let chance = self.chance(&sizes, &v);
             if chance == 0.0 {
@@ -772,17 +781,20 @@ impl Draw {
                     })
                     .collect()
             };
-            match groups.iter_mut().find(|g| g.covered == covered && g.key == key) {
-                Some(g) => {
-                    g.vectors.push(v);
-                    g.chance += chance;
+            match index.get(&(covered, key.clone())) {
+                Some(&g) => {
+                    groups[g].vectors.push(v);
+                    groups[g].chance += chance;
                 }
-                None => groups.push(Group {
-                    key,
-                    covered,
-                    vectors: vec![v],
-                    chance,
-                }),
+                None => {
+                    index.insert((covered, key.clone()), groups.len());
+                    groups.push(Group {
+                        key,
+                        covered,
+                        vectors: vec![v],
+                        chance,
+                    });
+                }
             }
         }
         groups

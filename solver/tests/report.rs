@@ -6,7 +6,7 @@
 
 mod common;
 use common::report::{Report, dump, hand};
-use porytools_solver::solver::{Attempt, GoalAnswer};
+use porytools_solver::solver::{Attempt, GoalAnswer, rules_attempt};
 
 #[test]
 #[ignore = "run by hand on a report's job file"]
@@ -33,6 +33,7 @@ fn reproduce_a_report() {
                     tree,
                     outs,
                     not_considered,
+                    skipped,
                 },
             positions,
         }) => {
@@ -45,6 +46,9 @@ fn reproduce_a_report() {
             println!("Outs:   {}", outs.join(", "));
             if !not_considered.is_empty() {
                 println!("Not considered: {}", not_considered.join(", "));
+            }
+            for skip in &skipped {
+                println!("Skipped: {}, {} ({})", skip.card, skip.step, skip.reason);
             }
             println!("\n{}", dump(&report, &tree));
         }
@@ -97,4 +101,13 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     let report = Report::load("tests/fixtures/reports/lucario-node-26-ultra-ball-prizes.job.json");
     let attempt = report.attempt();
     assert!(attempt.is_ok(), "{attempt:?}");
+    // Uncapped it answers with odds, and no line skipped (M6a 18: the source fix, not a skip).
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { skipped, .. },
+        ..
+    }) = rules_attempt(&report.question(), u64::MAX)
+    else {
+        panic!("no odds");
+    };
+    assert!(skipped.is_empty(), "{skipped:?}");
 }

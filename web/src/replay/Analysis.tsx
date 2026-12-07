@@ -6,6 +6,7 @@ import type { Card } from '../cards/types.ts'
 import CardName from '../components/CardName.tsx'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
+import type { Skip } from '../game/types/Skip'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
@@ -498,6 +499,7 @@ function GoalCard({
               {`With your choices: ${wholePercent(picksOdds(status.answer.tree.root, lines.picks(goal.id)))}`}
             </p>
           )}
+          <SkippedLine count={status.answer.skipped?.length ?? 0} />
           <OutsLine outs={status.answer.outs} cards={run.cards} />
           <NotConsideredLine prints={status.answer.notConsidered} cards={run.cards} />
           <SupportLines cards={run.cards} supportDb={supportDb} />
@@ -628,6 +630,7 @@ function goalFeedback({
   let answer: { odds: number; line: string[] } | null = null
   let outs: string[] = []
   let notConsidered: string[] = []
+  let skipped: Skip[] = []
   if (status?.kind === 'done') {
     const a = status.answer
     if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }
@@ -646,6 +649,7 @@ function goalFeedback({
         return card ? [outWords(out, card)] : []
       })
       notConsidered = named(a.notConsidered ?? [])
+      skipped = a.skipped ?? []
     }
   }
   return feedbackJson({
@@ -657,6 +661,7 @@ function goalFeedback({
     error: status?.kind === 'failed' ? status.message : undefined,
     outs,
     notConsidered,
+    skipped,
     cardSupport: feedback.cardSupport,
     text,
     study: feedback.study(),
@@ -744,6 +749,17 @@ function OutsLine({ outs, cards }: { outs: Outs | undefined; cards: Card[] }) {
 function outWords(out: Out, card: Card): string {
   if (out.ability) return `${out.ability} (${card.name})`
   return out.place === 'hand' ? `${card.name} (in your hand)` : card.name
+}
+
+/** The quiet note under the odds when lines were skipped (ADR 0007): no details on the page,
+ *  they go in "Report issue". */
+function SkippedLine({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <p className="muted small">
+      {count} {plural(count, "line couldn't", "lines couldn't")} be checked: the odds may be low
+    </p>
+  )
 }
 
 /** "Not considered: …": cards with a card file whose effect no line rule classifies, which the

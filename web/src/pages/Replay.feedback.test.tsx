@@ -108,6 +108,26 @@ describe('Report issue', () => {
     expect('study' in decoded && decoded.study.goals[0].rows).toEqual(inHand.rows)
   })
 
+  it('an answer with a skipped line shows the note, and the feedback carries the skips', async () => {
+    seed([inHand])
+    const sheet = await open()
+    const skip = { card: 'Ultra Ball', step: 'its discard', reason: 'TooFewPicks' }
+    answer({ kind: 'odds', odds: 0.5, skipped: [skip] } as GoalOdds)
+    expect(sheet).toHaveTextContent("1 line couldn't be checked: the odds may be low")
+    fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
+    await waitFor(() => expect(written).toHaveLength(1))
+    expect(JSON.parse(written[0]).skipped).toEqual([skip])
+  })
+
+  it('an answer without skips shows no note', async () => {
+    seed([inHand])
+    const sheet = await open()
+    answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
+    expect(sheet).toHaveTextContent('50%')
+    expect(sheet).not.toHaveTextContent("couldn't be checked")
+  })
+
   it('shows on "Too big for now", with no answer', async () => {
     seed([inHand])
     const sheet = await open()

@@ -201,7 +201,9 @@ Studies and notes".
   label above the number, and "With your choices: n%" under it, the odds of playing the
   options picked in the line tree, every draw weighted by its chance; looking at another draw
   group never changes it). A plain percentage labelled "Best line porytools found", never "At least" or "About"; then
-  the outs and "Not considered" (cards no rule plays). Every answer, and "Too big for now",
+  a muted "1 line couldn't be checked: the odds may be low" when lines were skipped (M6a 18:
+  no details on the page, they go in the report), the outs and "Not considered" (cards no
+  rule plays). Every answer, and "Too big for now",
   has **Report issue** (owner, 2026-12-04; set apart by a rule and space): a box ("Please
   fill in what lines of play are missing, or what looks wrong") and text to copy and send. Words:
   goal, line, odds; never solver, rule, sample(d) or called.

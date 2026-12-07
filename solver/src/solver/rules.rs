@@ -13,7 +13,7 @@ use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
 
-use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, Others};
+use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, Others, Skip};
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
 use super::thin::{draw_range, shuffle_then_draw};
@@ -60,21 +60,7 @@ pub(super) fn attempt_traced<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
-    let rules = Rules {
-        search: &search,
-        max_positions,
-        positions: std::cell::Cell::new(0),
-        target: std::cell::RefCell::new(None),
-        before_shuffle: std::cell::Cell::new(false),
-        paying_for_a_draw: std::cell::Cell::new(false),
-        thinning: std::cell::Cell::new(false),
-        draws_deep: std::cell::Cell::new(0),
-        harmless: std::cell::RefCell::new(Vec::new()),
-        alternative: std::cell::Cell::new(0),
-        draws: std::cell::RefCell::new(std::collections::HashMap::new()),
-        searches: std::cell::RefCell::new(std::collections::HashMap::new()),
-        kept_at: std::cell::RefCell::new(Vec::new()),
-    };
+    let rules = Rules::new(&search, max_positions);
     let root = match rules.best_line(&s) {
         Ok(root) => root,
         Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
@@ -92,6 +78,7 @@ pub(super) fn attempt_traced<'a>(
             tree: Box::new(tree),
             outs,
             not_considered: not_considered(q.cards, &s, search.player),
+            skipped: rules.skips.take(),
         },
         positions: rules.positions.get(),
     };
@@ -130,6 +117,64 @@ struct Rules<'r, 'c> {
     /// What was worked out at the sessions of the decisions being worked out, while each is
     /// borrowed (`keeping`).
     kept_at: std::cell::RefCell<Vec<Kept>>,
+    /// The lines dropped so far because the engine refused a step (ADR 0007), deduplicated.
+    skips: std::cell::RefCell<Vec<Skip>>,
+}
+
+impl<'r, 'c> Rules<'r, 'c> {
+    fn new(search: &'r Search<'c>, max_positions: u64) -> Self {
+        Rules {
+            search,
+            max_positions,
+            positions: std::cell::Cell::new(0),
+            target: std::cell::RefCell::new(None),
+            before_shuffle: std::cell::Cell::new(false),
+            paying_for_a_draw: std::cell::Cell::new(false),
+            thinning: std::cell::Cell::new(false),
+            draws_deep: std::cell::Cell::new(0),
+            harmless: std::cell::RefCell::new(Vec::new()),
+            alternative: std::cell::Cell::new(0),
+            draws: std::cell::RefCell::new(std::collections::HashMap::new()),
+            searches: std::cell::RefCell::new(std::collections::HashMap::new()),
+            kept_at: std::cell::RefCell::new(Vec::new()),
+            skips: std::cell::RefCell::new(Vec::new()),
+        }
+    }
+}
+
+/// The rules' line from the end of the question's record, after `first` is played, when the
+/// decision there has exactly `options` (the goal's first alternative; `playing`: the card
+/// whose choice it is), and the skips (tests: a refused option without having to find a rule
+/// that proposes one).
+#[cfg(test)]
+pub(super) fn options_line(
+    q: &Question,
+    first: Command,
+    playing: &str,
+    options: Vec<Step>,
+) -> (Result<LineStep, SolveError>, Vec<Skip>) {
+    let Ok(Opened::Search(search, mut s)) = open(
+        q.cards,
+        q.record,
+        q.node,
+        q.goal,
+        q.horizon,
+        q.going,
+        q.speed_ups,
+        u64::MAX,
+    ) else {
+        panic!("no search at the node");
+    };
+    s.submit(first).expect("the first command plays");
+    let rules = Rules::new(&search, u64::MAX);
+    let alternatives = alternatives(q.goal);
+    let line = rules
+        .best_option(&s, &alternatives[0], &[], playing, options.into_iter())
+        .map(|decision| match decision {
+            Decision::Line(line) => line,
+            Decision::Play(_) | Decision::End => panic!("a line from the options"),
+        });
+    (line, rules.skips.take())
 }
 
 /// What `Rules::keeping` keeps for a session, by its address.
@@ -165,8 +210,9 @@ pub(super) enum Step {
 type Played = (Step, Vec<Node>);
 
 /// Plays a step of the line, `card` being the card it plays or whose choice it answers.
-/// Returns the record nodes it finished. A step the engine refuses is an error naming the card
-/// and the step, never a value.
+/// Returns the record nodes it finished. A step the engine refuses is `SolveError::Refused`
+/// naming the card and the step: the line is dropped where it meets another option, the goal's
+/// other alternatives or the other groups of a draw (`Rules::drop_refused`, ADR 0007).
 pub(super) fn play_step(s: &mut Session, step: &Step, card: &str) -> Result<Vec<Node>, SolveError> {
     let written = s.record().nodes.len();
     let (done, words) = match step {
@@ -221,12 +267,23 @@ impl Rules<'_, '_> {
     fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
         let alternatives = alternatives(self.search.goal);
         let mut best: Option<(usize, LineStep)> = None;
+        let mut refused = None;
         for (i, parts) in alternatives.iter().enumerate() {
             self.alternative.set(i);
-            let line = self.line(s, parts, Mode::Any, &[])?;
+            let line = match self.line(s, parts, Mode::Any, &[]) {
+                Ok(line) => line,
+                Err(e) => {
+                    self.drop_refused(e, &mut refused)?;
+                    continue;
+                }
+            };
             if best.as_ref().is_none_or(|(_, b)| line.odds() > b.odds()) {
                 best = Some((i, line));
             }
+        }
+        // Every line refused at the root: 0% would be a false answer.
+        if let (None, Some(e)) = (&best, refused) {
+            return Err(e);
         }
         let Some((i, mut line)) = best.filter(|(_, line)| line.odds() > 0.0) else {
             return Ok(LineStep::End { reached: false });
@@ -325,7 +382,15 @@ impl Rules<'_, '_> {
                     Step::Choice(picks)
                 }
                 Pause::Chance(chance) => break self.draw(&s, &chance, parts, &playing)?,
-                Pause::Stopped(e) => return Err(SolveError::Engine(e)),
+                // An engine stop in the middle of a line (an effect reaching into an empty
+                // unknown deck) drops the line as a refusal does (ADR 0007).
+                Pause::Stopped(e) => {
+                    return Err(SolveError::Refused {
+                        card: playing,
+                        step: "its effect".into(),
+                        reason: format!("the engine stopped: {e:?}"),
+                    });
+                }
                 _ => {
                     break LineStep::End {
                         reached: self.search.holds(&s),
@@ -358,7 +423,14 @@ impl Rules<'_, '_> {
             return Ok(rule_2(s));
         }
         let supporters = self.shuffle_and_draw(s);
-        let searches = self.searches_line(s, parts)?;
+        // A refused searches' line is dropped: as one reaching nothing, it's never taken.
+        let searches = match self.searches_line(s, parts) {
+            Ok(line) => line,
+            Err(e) => {
+                self.drop_refused(e, &mut None)?;
+                LineStep::End { reached: false }
+            }
+        };
         // The searches' line taken when no line can do better: it reaches the goal for sure,
         // or as often as the ceiling (`ceiling.rs`), above every line, says it can be met at
         // all (before the first deck search: Fighting Gong when not every Riolu is prized).
@@ -395,8 +467,15 @@ impl Rules<'_, '_> {
         if searches.odds() == 0.0 {
             return Ok(shuffle);
         }
+        // A refused Supporter's line is dropped: the searches' line stays.
         let shuffle = match shuffle {
-            Decision::Play(command) => self.after(s, parts, kept, "", Step::Command(command))?,
+            Decision::Play(command) => match self.after(s, parts, kept, "", Step::Command(command)) {
+                Ok(line) => line,
+                Err(e) => {
+                    self.drop_refused(e, &mut None)?;
+                    LineStep::End { reached: false }
+                }
+            },
             Decision::End => LineStep::End { reached: false },
             Decision::Line(line) => line,
         };
@@ -480,20 +559,21 @@ impl Rules<'_, '_> {
         if !drawing.is_empty() {
             let mut keeping = kept.to_vec();
             keeping.extend(drawing.iter().filter_map(command_card));
-            let kept_line = match self.before_the_shuffle(s, parts, &keeping, supporters)? {
-                Decision::Play(command) => self.after(s, parts, &keeping, "", Step::Command(command))?,
-                Decision::End => LineStep::End { reached: false },
-                Decision::Line(line) => line,
+            let kept_line = match self.before_the_shuffle(s, parts, &keeping, supporters) {
+                Ok(Decision::Play(command)) => self.after(s, parts, &keeping, "", Step::Command(command)),
+                Ok(Decision::End) => Ok(LineStep::End { reached: false }),
+                Ok(Decision::Line(line)) => Ok(line),
+                Err(e) => Err(e),
             };
             let (_, print) = self.option_of(s, &Step::Command(drawing[0].clone()));
             // Kept first, so it stays first when they're equal.
             let mut lines = vec![(OptionPlay::KeepAbility, print, kept_line)];
             for command in drawing {
                 let (play, print) = self.option_of(s, &Step::Command(command.clone()));
-                let line = self.after(s, parts, kept, "", Step::Command(command))?;
+                let line = self.after(s, parts, kept, "", Step::Command(command));
                 lines.push((play, print, line));
             }
-            return Ok(Decision::Line(options_step(lines)));
+            return Ok(Decision::Line(one_or_options(self.not_refused(lines)?)));
         }
         if let Some(command) = self.harmless_play(s) {
             return Ok(Decision::Play(command));
@@ -505,28 +585,30 @@ impl Rules<'_, '_> {
         let card = command_card(&search).expect("a search plays a card");
         let mut after = s.clone();
         self.before_shuffle.set(true);
-        let nodes = play_step(
+        let played = play_step(
             &mut after,
             &Step::Command(search.clone()),
             &self.name_of(s, &search),
-        )?;
-        let rest = self.line(&after, parts, Mode::Any, kept)?;
-        let played = LineStep::Command {
-            odds: rest.odds(),
-            command: search,
-            nodes,
-            next: Box::new(rest),
-        };
+        )
+        .and_then(|nodes| {
+            let rest = self.line(&after, parts, Mode::Any, kept)?;
+            Ok(LineStep::Command {
+                odds: rest.odds(),
+                command: search,
+                nodes,
+                next: Box::new(rest),
+            })
+        });
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
         keeping.push(card);
-        let kept = self.line(s, parts, Mode::Any, &keeping)?;
+        let kept = self.line(s, parts, Mode::Any, &keeping);
         let print = s.state().print_of(card).expect("a card in the hand").to_string();
         // Kept first, so it stays first when they're equal.
-        Ok(Decision::Line(options_step(vec![
+        Ok(Decision::Line(one_or_options(self.not_refused(vec![
             (OptionPlay::Keep, print.clone(), kept),
             (OptionPlay::Play, print, played),
-        ])))
+        ])?)))
     }
 
     /// The options at a decision, each played and its line valued: the best, the first of
@@ -551,14 +633,56 @@ impl Rules<'_, '_> {
         for option in options {
             *self.target.borrow_mut() = target.clone();
             let (play, print) = self.option_of(s, &option);
-            let line = self.after(s, parts, kept, playing, option)?;
+            let line = self.after(s, parts, kept, playing, option);
             lines.push((play, print, line));
         }
+        let lines = self.not_refused(lines)?;
         Ok(if lines.is_empty() {
             Decision::End
         } else {
-            Decision::Line(options_step(lines))
+            Decision::Line(one_or_options(lines))
         })
+    }
+
+    /// The options whose lines the engine didn't refuse: a refused one is dropped and recorded
+    /// as a skip (ADR 0007). When every option is refused, the decision has no line: the first
+    /// refusal, for the options, alternatives or draw groups around it to drop. Any other
+    /// error is returned as it is.
+    fn not_refused(
+        &self,
+        lines: Vec<(OptionPlay, Print, Result<LineStep, SolveError>)>,
+    ) -> Result<Vec<(OptionPlay, Print, LineStep)>, SolveError> {
+        let mut refused = None;
+        let mut kept = Vec::new();
+        for (play, print, line) in lines {
+            match line {
+                Ok(line) => kept.push((play, print, line)),
+                Err(e) => self.drop_refused(e, &mut refused)?,
+            }
+        }
+        match refused {
+            Some(e) if kept.is_empty() => Err(e),
+            _ => Ok(kept),
+        }
+    }
+
+    /// Drops a line the engine refused (ADR 0007): records the refusal as a skip, once, and
+    /// keeps the first refusal in `first`. Any other error is returned.
+    fn drop_refused(&self, e: SolveError, first: &mut Option<SolveError>) -> Result<(), SolveError> {
+        let SolveError::Refused { card, step, reason } = &e else {
+            return Err(e);
+        };
+        let skip = Skip {
+            card: card.clone(),
+            step: step.clone(),
+            reason: reason.clone(),
+        };
+        let mut skips = self.skips.borrow_mut();
+        if !skips.contains(&skip) {
+            skips.push(skip);
+        }
+        first.get_or_insert(e);
+        Ok(())
     }
 
     /// What an option plays, for its picker: the play and the card.
@@ -759,7 +883,13 @@ impl Rules<'_, '_> {
             self.paying_for_a_draw.get(),
             self.thinning.get(),
         );
+        let mut refused = None;
+        let mut played = false;
         for group in draw.groups() {
+            // A group that can't happen adds nothing (`Draw::groups` already leaves them out).
+            if group.chance == 0.0 {
+                continue;
+            }
             *self.target.borrow_mut() = playing_as.0.clone();
             self.before_shuffle.set(playing_as.1);
             self.paying_for_a_draw.set(playing_as.2);
@@ -769,17 +899,26 @@ impl Rules<'_, '_> {
             let mut named = draw.named(&group, &example);
             let mut next = s.clone();
             let written = next.record().nodes.len();
-            next.call(example.clone()).map_err(|reason| SolveError::Refused {
-                card: playing.to_string(),
-                step: "its draw".into(),
-                reason: format!("{reason:?}"),
-            })?;
+            // A group whose example hand or line the engine refuses has no line: unreached,
+            // worth 0, a lower bound (ADR 0007).
+            if let Err(reason) = next.call(example.clone()) {
+                let e = SolveError::Refused {
+                    card: playing.to_string(),
+                    step: "its draw".into(),
+                    reason: format!("{reason:?}"),
+                };
+                self.drop_refused(e, &mut refused)?;
+                no_way.count += 1;
+                no_way.chance += group.chance;
+                continue;
+            }
             let nodes = next.record().nodes[written..].to_vec();
             // No line reaches the goal where the ceiling (`ceiling.rs`) is 0: the group is
             // worth 0 (every Riolu prized). Mid-effect only its part that reads where the
             // goal's cards are, which is looser, so still above every line. From a known deck
             // the group's line finds its 0 itself, so the ceiling isn't worked out there.
             if !draw.deck_known() && self.search.ceiling_of(&next, true) == Some(0.0) {
+                played = true;
                 no_way.count += 1;
                 no_way.chance += group.chance;
                 continue;
@@ -787,7 +926,16 @@ impl Rules<'_, '_> {
             self.draws_deep.set(self.draws_deep.get() + 1);
             let line = self.line(&next, parts, Mode::Any, &[]);
             self.draws_deep.set(self.draws_deep.get() - 1);
-            let line = line?;
+            let line = match line {
+                Ok(line) => line,
+                Err(e) => {
+                    self.drop_refused(e, &mut refused)?;
+                    no_way.count += 1;
+                    no_way.chance += group.chance;
+                    continue;
+                }
+            };
+            played = true;
             let thinning = self.thinning_plays(s, &next, &line, &named);
             for (_, print) in &thinning {
                 if !named.contains(print) {
@@ -816,6 +964,10 @@ impl Rules<'_, '_> {
                 groups: None,
                 thinning: (!thinning.is_empty()).then_some(thinning.len() as u32),
             });
+        }
+        // Every group refused: the draw has no line.
+        if let (false, Some(e)) = (played, refused) {
+            return Err(e);
         }
         outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
         let outcomes = self.shown_as_one(outcomes, parts);
@@ -2063,6 +2215,14 @@ fn reaches_unexpanded(step: &LineStep) -> bool {
         } => outcomes.is_empty() && others.is_none() && no_way.is_none(),
         LineStep::End { .. } => false,
     }
+}
+
+/// The options' step, or the one line left when skips dropped the others (ADR 0007).
+fn one_or_options(mut lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
+    if lines.len() == 1 {
+        return lines.remove(0).2;
+    }
+    options_step(lines)
 }
 
 /// A decision's options as a step: each with its line and odds, the best first (the first of

@@ -23,6 +23,7 @@ const input: FeedbackInput = {
   answer: { odds: 0.87, line: ['Bench Meowth ex', 'Play Ultra Ball'] },
   outs: ['Riolu', 'Solrock', 'Ultra Ball'],
   notConsidered: [],
+  skipped: [],
   cardSupport: '1',
   text: 'I would play Poké Pad first',
   study: 'CODE',
@@ -44,6 +45,7 @@ describe('the feedback JSON', () => {
       answer: { odds: 0.87, line: ['Bench Meowth ex', 'Play Ultra Ball'] },
       outs: ['Riolu', 'Solrock', 'Ultra Ball'],
       notConsidered: [],
+      skipped: [],
       cardSupport: '1',
       feedback: 'I would play Poké Pad first',
       study: 'CODE',
@@ -58,10 +60,16 @@ describe('the feedback JSON', () => {
       'answer',
       'outs',
       'notConsidered',
+      'skipped',
       'cardSupport',
       'feedback',
       'study',
     ])
+  })
+
+  it('carries the skipped lines: card, step and reason', () => {
+    const skipped = [{ card: 'Ultra Ball', step: 'its discard', reason: 'TooFewPicks' }]
+    expect(JSON.parse(feedbackJson({ ...input, skipped })).skipped).toEqual(skipped)
   })
 
   it('stores the goal as the Study does: no id, no note, the node kept', () => {

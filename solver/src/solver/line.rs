@@ -49,7 +49,22 @@ pub enum GoalAnswer {
         /// played by the solver (`docs/solver.md`, "Outs"). Empty from the reference search.
         #[serde(default, rename = "notConsidered")]
         not_considered: Vec<Print>,
+        /// The lines dropped because the engine refused one of their steps (ADR 0007): the
+        /// odds may be low. Empty from the reference search.
+        #[serde(default)]
+        skipped: Vec<Skip>,
     },
+}
+
+/// A skipped line (ADR 0007): the card whose step the engine refused, the step, and the
+/// engine's reason.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Skip {
+    pub card: String,
+    pub step: String,
+    pub reason: String,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
@@ -394,6 +409,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             tree: Box::new(tree),
             outs,
             not_considered: Vec::new(),
+            skipped: Vec::new(),
         },
         search.stats(),
     ))

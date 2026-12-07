@@ -1,5 +1,6 @@
 // "Report issue" (docs/solver.md, "Missed lines"): the versioned JSON a player copies
 // and sends the owner. A database can store it as-is later.
+import type { Skip } from '../game/types/Skip.ts'
 import type { StudyGoal } from './study.ts'
 
 /** What the JSON is written from. */
@@ -19,6 +20,8 @@ export interface FeedbackInput {
   outs: string[]
   /** Cards with a card file whose effect no line rule classifies (ticket 03 fills it). */
   notConsidered: string[]
+  /** Lines dropped because a step was refused (ADR 0007): card, step and reason. */
+  skipped: Skip[]
   /** The card-support data version. */
   cardSupport: string
   /** The player's text. */
@@ -43,6 +46,7 @@ export function feedbackJson(input: FeedbackInput): string {
       ...(input.error !== undefined && { error: input.error }),
       outs: input.outs,
       notConsidered: input.notConsidered,
+      skipped: input.skipped,
       cardSupport: input.cardSupport,
       feedback: input.text,
       study: input.study,

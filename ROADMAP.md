@@ -1182,9 +1182,15 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   used this turn (counting cards that can still reach play), so a Basic Fighting Energy
   drawn after Lunar Cycle is used is attached before the shuffle (76.10% → the reference's
   76.48%)
-- ☐ [18 A line the engine refuses is skipped, not the whole analysis](https://github.com/tylrpage/porytools/issues/18)
+- ☑ [18 A line the engine refuses is skipped, not the whole analysis](https://github.com/tylrpage/porytools/issues/18)
   (owner, 2026-12-05, from the Lucario node 26 report): skips recorded and shown as a warning,
-  the sweep over every imported game in CI, ADR 0007; short grill optional
+  the sweep over every imported game in CI, ADR 0007. Built: a refused step (or an engine stop
+  mid-line) drops its line where it meets other options, alternatives or draw groups; every
+  line refused at the root, `NotExact` and `TooBig` stay errors; the answer's `skipped` list,
+  the muted note under the odds and `"skipped"` in the report. The sweep runs in CI at 5,000
+  positions with a `KNOWN` list (gengar node 158's empty deck pool; the `NotExact` of
+  mlucario-ceruledge node 24 and q-dialogs node 18) still to fix; `Draw::groups` no longer
+  quadratic
 - ☐ **[owner]** [10 Review](https://github.com/tylrpage/porytools/issues/19) · blocked by 18. Also
   reviews M5's replay knowledge (prizes, deck lists, tops and bottoms) on real games
 

@@ -296,6 +296,14 @@ when a player's feedback says so; **known** once the owner confirms it or the te
 and then listed until a new line rule covers it or it is accepted.
 _Avoid_: known gap, bug (it's a missing rule)
 
+**Skipped line**:
+A line the line rules proposed but the engine refused a step of (a command, a choice's answer,
+a draw group's example hand), so it was dropped and the analysis carried on with the other
+lines ([ADR 0007](docs/adr/0007-refused-line-skipped.md)). The odds may be low, never too
+high. The page says "1 line couldn't be checked"; reports carry the card, the step and the
+reason.
+_Avoid_: refused line (the refusal is the engine's; the line is skipped), failed line, error
+
 **Thinning**:
 Getting cards out of the deck the player will draw from, so a draw finds an out more often:
 playing cards from the hand before a Supporter shuffles the hand back, or searching cards out.

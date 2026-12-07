@@ -6,10 +6,11 @@
 use super::inert::{MEOWTH_EX, SOLROCK, contents, play_first};
 use super::small_boards::all_in_hand;
 use super::*;
+use crate::engine::Pick;
 use crate::engine::{Command, Outcome, Session};
-use crate::solver::rules::{Step, play_step};
+use crate::solver::rules::{Step, options_line, play_step};
 use crate::solver::{
-    Attempt, Expand, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, SolveError,
+    Attempt, Expand, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, Skip, SolveError,
     rules_attempt,
 };
 
@@ -174,6 +175,53 @@ fn a_step_the_engine_refuses_is_an_error_naming_the_card_and_the_step() {
     assert_eq!(card, "Ultra Ball");
     assert_eq!(step, "its discard");
     assert!(err.to_string().contains("Ultra Ball"), "{err}");
+}
+
+/// After a first search, Ultra Ball to play (`Command`), then its discard to answer. The hand
+/// holds three Psychic (the turn's draw too) and two Fighting.
+fn ultra_ball_to_play() -> (Session<'static>, Command, Vec<crate::game::Id>) {
+    let s = after_a_first_search([ULTRA_BALL, PSYCHIC, PSYCHIC, FIGHTING, FIGHTING]);
+    let ball = crate::cards::testing::in_hand(&s, ULTRA_BALL)[0];
+    let psychic = crate::cards::testing::in_hand(&s, PSYCHIC);
+    (s, Command::PlayCard { card: ball }, psychic)
+}
+
+#[test]
+fn a_refused_option_is_skipped_and_the_other_option_answers() {
+    // "Meowth ex in hand", Ultra Ball's discard with two options: no card (too few: Ultra Ball
+    // discards 2, the engine refuses it) and two Psychic. The first is skipped; the second
+    // searches Meowth ex from the known deck: 100% (M6a 18, ADR 0007).
+    let (s, ball, psychic) = ultra_ball_to_play();
+    let record = s.record().clone();
+    let goal = in_hand(MEOWTH_EX, 1);
+    let options = vec![
+        Step::Choice(Vec::new()),
+        Step::Choice(psychic[..2].iter().map(|&id| Pick::Card(id)).collect()),
+    ];
+    let (line, skips) = options_line(&question(&record, &goal), ball, "Ultra Ball", options);
+    assert_eq!(line.unwrap().odds(), 1.0);
+    let [Skip { card, step, .. }] = skips.as_slice() else {
+        panic!("{skips:?}");
+    };
+    assert_eq!((card.as_str(), step.as_str()), ("Ultra Ball", "its discard"));
+}
+
+#[test]
+fn when_every_option_is_refused_the_decision_is_still_an_error() {
+    // The same discard with only refused options (no card, one card): no line, so the
+    // refusal, never 0%.
+    let (s, ball, psychic) = ultra_ball_to_play();
+    let record = s.record().clone();
+    let goal = in_hand(MEOWTH_EX, 1);
+    let options = vec![
+        Step::Choice(Vec::new()),
+        Step::Choice(vec![Pick::Card(psychic[0])]),
+    ];
+    let (line, _) = options_line(&question(&record, &goal), ball, "Ultra Ball", options);
+    let Err(SolveError::Refused { card, step, .. }) = line else {
+        panic!("{line:?}");
+    };
+    assert_eq!((card.as_str(), step.as_str()), ("Ultra Ball", "its discard"));
 }
 
 /// Going second, after a Poké Pad that found nothing (the prizes known): Riolu Active, `hand`

@@ -306,7 +306,9 @@ Meowth ex). A search takes, for each missing part, as many copies as the part is
 is checked for the part the search is played for; a search whose discards don't fit in spare
 cards isn't played.
 A card with an unclassified effect is never played. Every step goes through
-`rules::play_step`: a refusal is `SolveError::Refused` with the card and the step. Before the
+`rules::play_step`: a refusal is `SolveError::Refused` with the card and the step, and the
+line is a **skipped line** (M6a 18, [ADR 0007](adr/0007-refused-line-skipped.md), "Skipped
+lines" below). Before the
 first deck search the answer was `Attempt::BeforeFirstSearch` until M6a 09 (below). Tests:
 `solver/src/solver/tests/line_rules.rs` (equal to the reference search on no-draw boards;
 never above any kept small board's odds).
@@ -635,8 +637,9 @@ or kept (rule 3); play Premium Power Pro and bench Lunatone (harmless plays); Li
   deck as the player knew it.
 - **The line of a group** is built from the rules (for a covered group, the count check's
   matching: play those sure outs, take those goal cards, discard spare cards) and played on
-  one example hand by the engine, step by step. A step the engine refuses is an **error**,
-  reported with the card and the step, never a value.
+  one example hand by the engine, step by step. A group whose example hand or line the engine
+  refuses is unreached, worth 0, and its line a skipped line (below); a group with chance 0
+  is never played.
 - **Unknown prizes** (M6a 09, "Built (M6a 09)" above): before the first deck search, a draw
   and the `Prizes` chance group the same way, by every tracked class's exact count drawn or
   prized, with the engine's split weights (`docs/engine.md`, "Exact after seen cards go back
@@ -644,6 +647,29 @@ or kept (rule 3); play Premium Power Pro and bench Lunatone (harmless plays); Li
 - Built for the expectimax and reused (M6 34, `solver/src/solver/sure_outs.rs`): groups from
   count vectors, the closed-form chances, Ultra Ball's cost by count. Recoveries (Night
   Stretcher with a goal card in the discard pile) count as sure outs later.
+
+### Skipped lines
+
+Built (M6a 18, [ADR 0007](adr/0007-refused-line-skipped.md)). When the engine refuses a step
+of a line (a command, a choice's answer, a draw group's example hand), the line is dropped
+where it meets the decision's other options, the goal's other alternatives or the draw's other
+groups (`Rules::not_refused`, `Rules::drop_refused`), and the analysis carries on; a group
+left with no line is unreached, worth 0. Sound because the answer is the best line proposed:
+dropping one only lowers it, and a better line lost is a missed line. Each skip is recorded on
+the answer (`GoalAnswer::Odds::skipped`: the card, the step, the engine's reason,
+deduplicated). An engine stop in the middle of a line (alakazam-gengar node 158: a search
+reaching into an empty unknown deck) is skipped the same way. Still errors: every line refused
+at the root (the refusal itself), `NotExact` and `TooBig`. A draw group with chance 0 is skipped silently wherever groups are
+played. The page shows "1 line couldn't be checked: the odds may be low" under the odds, and
+"Report issue" carries the skips (`"skipped"`). `solver/tests/solver_no_refusals.rs` runs the
+line rules over every turn node of the imported Live games within 5,000 positions in CI (about
+3 minutes) and fails on any skip or error other than Too big, except its `KNOWN` list (each a
+case to fix, failing again once it's gone): alakazam-gengar node 158 (a search reaching into
+an empty unknown deck whose last cards are known top or bottom cards) and the `NotExact` of
+mlucario-ceruledge node 24 and q-dialogs node 18 (Lillie's Determination). Its page-cap run
+stays by hand. The sweep also found draw groups built in quadratic time (108,646 groups at
+alakazam-mkangaskhan node 24, minutes outside the position count): `Draw::groups` indexes them
+by key.
 
 ### Running it
 
@@ -687,6 +713,7 @@ versioned JSON the player sends the owner; a database can store it as-is later:
   "answer": { "odds": 0.87, "line": ["Bench Meowth ex", "..."] },
   "outs": ["Riolu", "Solrock", "Ultra Ball", "Poké Pad", "Fighting Gong"],
   "notConsidered": ["Team Rocket's Petrel"],
+  "skipped": [{ "card": "Ultra Ball", "step": "its discard", "reason": "TooFewPicks" }],
   "cardSupport": "<version>",
   "feedback": "their text",
   "study": "<Study code>"
