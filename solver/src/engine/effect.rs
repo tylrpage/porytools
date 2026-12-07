@@ -10,6 +10,7 @@
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, Ability, CardEffect, PokemonEffect, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, NewCard, Seen, Zone};
+use crate::game::fold::with_known_cards;
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, bench_limit, has_seen_deck, prizes_remaining,
     stadium_played_this_turn, supporter_played_this_turn, tool_limit, unseen,
@@ -827,6 +828,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 if outside == 0 {
                     return look_at_deck(s, player, effect.clone(), Some(unseen.clone()), unseen);
                 }
+                // Only known top and bottom cards left: every unseen card is outside the deck.
+                if count == 0 {
+                    return look_at_deck(s, player, effect.clone(), Some(Vec::new()), Vec::new());
+                }
                 // The player has seen their deck, but the record doesn't hold it (a Live log
                 // that didn't list a search): assume the unknown cards outside it aren't the
                 // ones searched for (owner, 2026-11-29). Before the first search the chance stays: the solver needs it.
@@ -1282,7 +1287,8 @@ fn put_found(s: &mut Session, cards: Vec<Id>, to: Zone) -> Result<(), EngineErro
 }
 
 /// The player looks at their deck (`contents` when the session knows them), and the search
-/// finds among `pool`.
+/// finds among `pool`. Both are the pool without the deck's known top and bottom cards: they
+/// rejoin it as the player looks (the search ends with a shuffle), so both gain them here.
 fn look_at_deck(
     s: &mut Session,
     player: Player,
@@ -1290,6 +1296,8 @@ fn look_at_deck(
     contents: Option<Contents>,
     pool: Contents,
 ) -> Result<Option<Pause>, EngineError> {
+    let contents = contents.and_then(|c| with_known_cards(&s.state, player, c));
+    let pool = with_known_cards(&s.state, player, pool.clone()).unwrap_or(pool);
     s.change(ChangeKind::LookAtDeck { player, contents })?;
     s.queue.push_front(Step::SearchFound { player, effect, pool });
     Ok(None)

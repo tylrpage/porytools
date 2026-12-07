@@ -102,3 +102,50 @@ fn a_bottom_card_both_players_saw_keeps_its_identity_when_drawn_in_the_opponents
     assert_eq!(s.print_of(5), Some("MEE-1"));
     assert_eq!(s.print_of(8), None);
 }
+
+/// Then Energy 8 drawn (the pool is empty) and a Fan Rotom from the hand put on top.
+fn known_top_and_bottom_only() -> Vec<Value> {
+    let mut actions = three_on_the_bottom();
+    actions.push(json!({ "type": "trigger", "player": 0, "card": 1, "changes": [
+        { "type": "draw", "player": 0, "cards": [{ "id": 8, "card": "MEE-1" }] },
+        { "type": "toDeck", "cards": [2], "pos": "top" }] }));
+    actions
+}
+
+#[test]
+fn a_whole_deck_search_returns_the_known_top_and_bottom_cards_to_the_pool_prints_counted() {
+    let record = small(then(
+        known_top_and_bottom_only(),
+        json!({ "type": "trigger", "player": 0, "card": 1, "changes": [{ "type": "lookAtDeck", "player": 0 }] }),
+    ));
+    let s = end_state(&record);
+    let deck = &s.players[0].deck;
+    assert!(deck.top.is_empty() && deck.bottom.is_empty());
+    assert_eq!(deck.count, 4);
+    let mut contents = deck.contents.clone().unwrap();
+    contents.sort();
+    assert_eq!(contents, vec![("MEE-1".to_string(), 3), ("PRE-9".to_string(), 1)]);
+    assert!(![2, 5, 6, 7].iter().any(|id| s.cards.contains_key(id)));
+}
+
+#[test]
+fn a_whole_deck_search_can_take_the_cards_that_were_known_on_the_bottom() {
+    let record = small(then(
+        known_top_and_bottom_only(),
+        json!({ "type": "trigger", "player": 0, "card": 1, "changes": [
+            { "type": "lookAtDeck", "player": 0, "contents": [["PRE-9", 1], ["MEE-1", 3]] },
+            { "type": "fromDeck", "player": 0, "to": { "zone": "hand" }, "seen": "all", "cards": [
+                { "id": 9, "card": "MEE-1" }, { "id": 10, "card": "MEE-1" }, { "id": 11, "card": "MEE-1" }] },
+            { "type": "shuffle", "player": 0 }] }),
+    ));
+    assert!(game::check(&record).is_empty(), "{:?}", game::check(&record));
+    let deck = &end_state(&record).players[0].deck;
+    assert_eq!(
+        (deck.count, deck.contents.clone()),
+        (1, Some(vec![("PRE-9".to_string(), 1)]))
+    );
+    // The opponent didn't see the search, but saw the deck searched: it folds in their view.
+    let seen = game::project(&record, 1).unwrap();
+    assert!(game::check(&seen).is_empty(), "{:?}", game::check(&seen));
+    assert_eq!(end_state(&seen).players[0].deck.size(), 1);
+}

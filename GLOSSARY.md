@@ -220,7 +220,8 @@ _Avoid_: unknown cards, remaining
 
 **Known in your deck**:
 Cards that must be in the player's deck and can't be prizes (shuffled back from their hand,
-the rest of a Ruler's Roar). From their first deck search, the whole deck, plus any prizes
+the rest of a Ruler's Roar). From their first deck search, the whole deck (a whole-deck
+search returns its known top and bottom cards to it), plus any prizes
 the record never names (a Live log that doesn't show them, the prize question skipped):
 the player saw them, the record can't say which they are, so like the solver the deck
 list counts them in the deck, with a line saying how many.

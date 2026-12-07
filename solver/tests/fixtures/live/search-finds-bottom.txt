@@ -1,0 +1,33 @@
+Setup
+Player chose heads for the opening coin flip.
+Player won the coin toss.
+Player decided to go first.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Dreepy, Dreepy, Drakloak, Ultra Ball, Basic Psychic Energy, Basic Psychic Energy, Basic Psychic Energy
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player played Dreepy to the Active Spot.
+Player played Dreepy to the Bench.
+Opponent played Walking Wake to the Active Spot.
+
+Player's Turn
+Player drew Basic Psychic Energy.
+Player attached Basic Psychic Energy to Dreepy in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Basic Psychic Energy.
+Player evolved Dreepy to Drakloak on the Bench.
+Player's Drakloak used Recon Directive.
+- Player drew Basic Psychic Energy.
+Player played Ultra Ball.
+- Player discarded 2 cards.
+   • Basic Psychic Energy, Basic Psychic Energy
+- Player drew Drakloak.
+- Player shuffled their deck.
+Player ended their turn.

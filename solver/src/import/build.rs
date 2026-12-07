@@ -16,7 +16,7 @@ use super::log::{Entry, Event, Log, OPPONENT, PlayDest, Spot, Sub, SubEvent, Use
 use super::table::{self, Fetch};
 use crate::card_data::{Card, Cards, Kind};
 use crate::game::action::{Coin, ConditionKind, DeckPos, EndReason, Flag, Note};
-use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action};
+use crate::game::fold::{apply_change, begin_action, face_down_now, finish_action, with_known_cards};
 use crate::game::record::{Contents, StartDeck, StartPlayer};
 use crate::game::state::Pokemon;
 use crate::game::{
@@ -3156,13 +3156,18 @@ impl<'a> Builder<'a> {
         self.off_the_top_to(who, cards, to(pos))
     }
 
-    /// Your whole-deck searches: you saw your deck. The record knows what you saw only if
-    /// it knows the whole pool (all your prizes filled in).
+    /// Your whole-deck searches: you saw your deck, its known top and bottom cards rejoining
+    /// the pool. The record knows what you saw only if it knows the whole pool (all your
+    /// prizes filled in) and those cards.
     fn look_at_deck(&mut self, who: Player) -> R<()> {
         if who != YOU {
             return Ok(());
         }
-        let contents = self.state.players[YOU as usize].deck.contents.clone();
+        let contents = self.state.players[YOU as usize]
+            .deck
+            .contents
+            .clone()
+            .and_then(|pool| with_known_cards(&self.state, YOU, pool));
         self.change(ChangeKind::LookAtDeck {
             player: who,
             contents,

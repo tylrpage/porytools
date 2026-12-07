@@ -7,7 +7,7 @@
 use std::sync::Arc;
 
 use super::action::{Action, ActionKind, Change, ChangeKind, ConditionKind, DeckPos, Loc, NewCard, Zone};
-use super::record::{Id, Player, Print, Record, RecordError};
+use super::record::{Contents, Id, Player, Print, Record, RecordError};
 use super::state::{CardInfo, Conditions, Deck, GameResult, Phase, PlayerState, Pokemon, State, Step};
 
 /// The state at `node` (`None`: the start), or the first error on the way there.
@@ -326,12 +326,7 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
         }
         ChangeKind::Shuffle { player } => {
             check_player(*player)?;
-            let deck = &mut state.players[*player as usize].deck;
-            let mut known: Vec<Id> = std::mem::take(&mut deck.top);
-            known.append(&mut deck.bottom);
-            for id in known {
-                end_into_pool(state, *player, id);
-            }
+            rejoin_pool(state, *player);
         }
         ChangeKind::Reveal { cards, .. } => {
             for (&id, print) in cards {
@@ -349,6 +344,9 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
         }
         ChangeKind::LookAtDeck { player, contents } => {
             check_player(*player)?;
+            // A whole-deck search ends with a shuffle, so the known top and bottom cards
+            // rejoin the pool now and the search finds them like any other card.
+            rejoin_pool(state, *player);
             if let Some(contents) = contents {
                 state.players[*player as usize].deck.contents = Some(contents.clone());
             }
@@ -485,6 +483,30 @@ fn take_from_contents(deck: &mut Deck, print: Option<&Print>) -> Result<(), Stri
     entry.1 -= 1;
     contents.retain(|(_, n)| *n > 0);
     Ok(())
+}
+
+/// The deck's known top and bottom cards rejoin its pool.
+fn rejoin_pool(state: &mut State, player: Player) {
+    let deck = &mut state.players[player as usize].deck;
+    let mut known: Vec<Id> = std::mem::take(&mut deck.top);
+    known.append(&mut deck.bottom);
+    for id in known {
+        end_into_pool(state, player, id);
+    }
+}
+
+/// `pool` with the deck's known top and bottom cards added, as it is once they rejoin it;
+/// `None` if any of them has no known print.
+pub(crate) fn with_known_cards(state: &State, player: Player, mut pool: Contents) -> Option<Contents> {
+    let deck = &state.players[player as usize].deck;
+    for &id in deck.top.iter().chain(&deck.bottom) {
+        let print = state.print_of(id)?;
+        match pool.iter_mut().find(|(p, _)| p == print) {
+            Some(entry) => entry.1 += 1,
+            None => pool.push((print.to_string(), 1)),
+        }
+    }
+    Some(pool)
 }
 
 /// A tracked instance rejoins the deck pool: the instance ends.

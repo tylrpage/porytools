@@ -94,7 +94,8 @@ has to wait, and `pause()` says for what:
   bottom cards (M5 05) takes the known top cards first, then the pool, then the known
   bottom cards from the top down; only the pool's part is a chance (N is the cards it
   gives), and a draw of known cards alone doesn't pause. A shuffle returns them all to the
-  pool. A draw from the player's own deck when its contents aren't known is a chance too
+  pool, and so does a search of the whole deck as the player looks at it (M6a 21), so the
+  search finds them like any other card. A draw from the player's own deck when its contents aren't known is a chance too
   ("Draws from an unknown deck" below; M6 ticket 01): its `unknown` (`UnknownDeck`) holds
   Known in your deck and the deck's size, the rest of the pool being Not seen yet. The
   session reads `own_deck` with the action in progress included, so cards an effect just
@@ -495,6 +496,17 @@ general rules:
     the player's pick (owner, 2026-12-07; the line rules compare them, `docs/solver.md`,
     "Searches sharing a deck"). Before the first search the chance
     stays, since the solver needs it.
+  - **Known top and bottom cards** (owner, 2026-12-07; M6a 21): a whole-deck search ends
+    with a shuffle, so the deck's known top and bottom cards rejoin the pool as the player
+    looks (the fold does it at `lookAtDeck`), prints counted, and the search finds them.
+    "The unseen cards less those outside the deck" leaves them out, since they're known
+    instances until then: the search adds their prints to that deck (the `lookAtDeck`'s
+    `contents` and the choice's pool). They aren't unseen, so the `Prizes` chance never
+    prizes them. With only known cards left in the deck (an empty pool) every unseen card
+    is outside it: no chance, and the search finds among the known cards alone. After the
+    search they're seen cards in the pool: later draws count them in Known in your deck,
+    with the unnamed prizes still beside them. A look at the top N isn't a whole-deck
+    search and leaves them where they are.
   With no unknown card outside the deck (prizes unknown once, all taken since) the unseen
   cards are the pool and there is no chance. A search of a deck whose decklist the session
   doesn't know (the opponent's, in a player-view record) stops with
@@ -552,7 +564,8 @@ general rules:
     setup; such a card needs its own handling (and turns the solver's ceiling off while it
     can be played) when its card file is written.
   - Known top and bottom cards come first and last as above; only the pool's part is the
-    chance. The opponent's draws (no decklist) stay unknown instances with no pause.
+    chance. A whole-deck search returns them to the pool (M6a 21), and from then on a draw
+    counts them in Known in your deck, the unnamed prizes still outside the real deck. The opponent's draws (no decklist) stay unknown instances with no pause.
   - A new game from a decklist alone can start in the player's view: the opening hand and
     mulligan redraws are this chance, and the prizes are dealt face down with no chance
     step until a search.

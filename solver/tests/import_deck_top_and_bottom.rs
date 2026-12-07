@@ -165,3 +165,24 @@ fn special_red_cards_hand_still_goes_to_the_pool() {
     let s = after("alakazam-hydrapple", "Player played Special Red Card.", 0);
     assert!(s.players[OPPONENT].deck.bottom.is_empty());
 }
+
+#[test]
+fn a_whole_deck_search_finding_the_card_recon_directive_put_on_the_bottom_folds() {
+    // Made up: a 17-card deck whose pool Recon Directive empties, leaving 1 card on the
+    // bottom; Ultra Ball then finds the second Drakloak, which can only be that card.
+    let name = "search-finds-bottom";
+    let log = read(&format!("tests/fixtures/live/{name}.txt"));
+    let recon = after(name, "Player's Drakloak used Recon Directive.", 0);
+    let deck = &recon.players[0].deck;
+    assert_eq!((deck.count, deck.bottom.len()), (0, 1));
+    let s = end_state(&import_log(name, &log));
+    let me = &s.players[0];
+    assert!(me.deck.bottom.is_empty());
+    assert_eq!(me.deck.count, 0);
+    let drakloaks = me
+        .hand
+        .iter()
+        .filter(|&&id| s.print_of(id) == Some("TWM-129"))
+        .count();
+    assert_eq!(drakloaks, 1);
+}
