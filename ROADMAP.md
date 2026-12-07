@@ -1197,6 +1197,12 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
 - ☐ [20 A whole-deck search finds the known top and bottom cards](https://github.com/tylrpage/porytools/issues/41)
   · blocked by 19. They rejoin the pool at the search (it ends with a shuffle anyway; owner,
   2026-12-07), so the record format doesn't change
+- ☐ [19 Solver trace, compiled out unless switched on](https://github.com/tylrpage/porytools/issues/42)
+  (owner, 2026-12-07): a `trace` Cargo feature replacing hand-added debug prints · blocked by none
+- ☐ [20 The report carries the solver's groups and sources](https://github.com/tylrpage/porytools/issues/43)
+  (owner, 2026-12-07): draw groups, outcome sources and the harmless stack in "Report issue" / "Copy error" · blocked by none
+- ☐ [21 Hariyama never joins a group for In hand goals](https://github.com/tylrpage/porytools/issues/44)
+  (owner, 2026-12-07): the `NotExact` at mlucario-ceruledge node 24 (and q-dialogs node 18, if the same cause) · blocked by 19, 20
 - ☐ **[owner]** [10 Review](https://github.com/tylrpage/porytools/issues/19) · blocked by 18. Also
   reviews M5's replay knowledge (prizes, deck lists, tops and bottoms) on real games
 
