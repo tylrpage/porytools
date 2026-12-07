@@ -74,6 +74,20 @@ To stop after the current issue: create `.queue/STOP`. Each session's output is 
 works in a git worktree (`docs/parallel-sessions.md`) and lands its branch only after the run
 ends. `node tools/queue/queue.mjs running` tells a session which case it is in.
 
+## The queue worktree
+
+With `"workdir": "worktree"` in `queue.config.json` (default `"main"` until Queue 03) each
+session builds in `../porytools-queue` on branch `queue`, so the main folder can be dirty or
+on another branch. `queue.mjs setup` creates it (and does nothing if it's there): the git
+worktree, `npm install`, `npm run wasm`, with cargo pointed at the main folder's
+`solver/target` (`CARGO_TARGET_DIR`) so dependency builds are shared and two cargo runs wait
+on the build lock. Cold setup took **1.2 min** on the owner's PC (cargo deps already cached
+by the main folder's target). The session's result file lives in the worktree's `.queue/`;
+the run lock, logs and history stay in the main folder's. Commits stay on `queue` until they
+are landed on `main` (Queue 02).
+
+Git helper tests (throwaway repos): `node --test tools/queue/worktree.test.mjs`.
+
 ## From a Claude session
 
 `/queue status`, `/queue run [N]` (opens the runner in its own PowerShell window, so it keeps
