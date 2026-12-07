@@ -15,6 +15,7 @@
 //   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
 //   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
 //   node tools/queue/queue.mjs create --title T --file body.md [--milestone M] [--label L]...
+//   node tools/queue/queue.mjs edit <issue> --file body.md [--title T]   (rewrite the body, e.g. an idea into a ticket)
 
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -550,6 +551,9 @@ function parseFlags(argv) {
   return flags
 }
 
+const footer = "_Opened by Claude through the work queue, at the owner's request._"
+const withFooter = (body) => [body.trim(), '', '---', footer, ''].join('\n')
+
 const [cmd, ...argv] = process.argv.slice(2)
 const flags = parseFlags(argv)
 switch (cmd) {
@@ -628,12 +632,21 @@ ${r.detail}`)
       args.push('--milestone', flags.milestone)
     }
     for (const l of flags.add) args.push('--label', l)
-    const footer = "_Opened by Claude through the work queue, at the owner's request._"
-    console.log(gh(args, [body.trim(), '', '---', footer, ''].join('\n')).trim())
+    console.log(gh(args, withFooter(body)).trim())
+    break
+  }
+  case 'edit': {
+    const [n] = flags.rest
+    if (!n || !flags.file) die('usage: edit <issue> --file body.md [--title T]')
+    const body = fs.readFileSync(flags.file === '-' ? 0 : flags.file, 'utf8')
+    const args = ['issue', 'edit', String(n), '--body-file', '-']
+    if (flags.title) args.push('--title', flags.title)
+    gh(args, withFooter(body))
+    console.log(`queue: rewrote #${n}.`)
     break
   }
   default:
     die(
-      'commands: run [--max N] [--dry-run], status, land, running, setup, create, view, tick, comment, label, requeue',
+      'commands: run [--max N] [--dry-run], status, land, running, setup, create, edit, view, tick, comment, label, requeue',
     )
 }

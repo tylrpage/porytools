@@ -18,6 +18,7 @@ these rules; `gh` is fine there, in interactive sessions.
 | Post a note | `comment <n> <file\|->` |
 | Change labels / requeue | `label <n> --add X --remove Y`, `requeue <n>` |
 | Open a ticket | `create --title T --file body.md [--milestone M] [--label L]...` |
+| Rewrite a ticket's body (an idea into a ticket) | `edit <n> --file body.md [--title T]` |
 
 **Queued sessions don't call any of these.** The runner has no token for them by design: it
 reads the ticket for them, and after they report `built` it ticks the boxes, posts the result

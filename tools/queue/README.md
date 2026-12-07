@@ -50,6 +50,7 @@ node tools/queue/queue.mjs run --max 1    # just the next issue
 node tools/queue/queue.mjs run --dry-run  # show the next issue's prompt, run nothing
 node tools/queue/queue.mjs requeue 42     # needs-owner -> queued (after answering)
 node tools/queue/queue.mjs create --title "M7 01: ..." --milestone M7 --file body.md
+node tools/queue/queue.mjs edit 42 --file body.md [--title T]   # rewrite the body (idea -> ticket)
 node tools/queue/queue.mjs view 42            # the issue and its trusted comments
 node tools/queue/queue.mjs tick 42 [--except text]   # tick acceptance boxes (all, or all but some)
 node tools/queue/queue.mjs comment 42 note.md
