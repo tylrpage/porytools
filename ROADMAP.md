@@ -1191,6 +1191,12 @@ feedback and the tests. Starts with In hand, this turn; more goal kinds later.
   positions with a `KNOWN` list (gengar node 158's empty deck pool; the `NotExact` of
   mlucario-ceruledge node 24 and q-dialogs node 18) still to fix; `Draw::groups` no longer
   quadratic
+- ☐ [19 A deck search never finds more cards than the deck holds; the line rules pick which part](https://github.com/tylrpage/porytools/issues/40)
+  (owner, 2026-12-07, from the sweep's gengar node 158): Hilda with 1 card left takes the
+  Evolution or the Energy, compared; the `KNOWN` entry comes off
+- ☐ [20 A whole-deck search finds the known top and bottom cards](https://github.com/tylrpage/porytools/issues/41)
+  · blocked by 19. They rejoin the pool at the search (it ends with a shuffle anyway; owner,
+  2026-12-07), so the record format doesn't change
 - ☐ **[owner]** [10 Review](https://github.com/tylrpage/porytools/issues/19) · blocked by 18. Also
   reviews M5's replay knowledge (prizes, deck lists, tops and bottoms) on real games
 
