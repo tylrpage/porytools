@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
 /** Wide windows get the log as a column; everything else gets it behind a button. The ratio
  *  is the owner's call: their roughly square desktop window (about 0.96 wide per tall) is
@@ -18,10 +18,11 @@ export function useWide(): boolean {
   return wide
 }
 
-/** A ref that always holds the latest value, for listeners added once. */
+/** A ref that always holds the latest value, for listeners added once. Updated in a layout
+ *  effect, so an event right after a render never sees the render before it. */
 export function useLatest<T>(value: T): RefObject<T> {
   const ref = useRef(value)
-  useEffect(() => {
+  useLayoutEffect(() => {
     ref.current = value
   })
   return ref

@@ -4,6 +4,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1278,8 +1279,9 @@ function Viewer({
     e.preventDefault()
   }
   const onKeyRef = useLatest(onKey)
-  // The same keys anywhere on the page, except while typing or in a dialog.
-  useEffect(() => {
+  // The same keys anywhere on the page, except while typing or in a dialog. A layout effect,
+  // so the keys work as soon as the page shows (a passive one could still be pending).
+  useLayoutEffect(() => {
     const listener = (e: globalThis.KeyboardEvent) => {
       const t = e.target
       if (t instanceof Element && t.closest('input, textarea, select, dialog')) return
