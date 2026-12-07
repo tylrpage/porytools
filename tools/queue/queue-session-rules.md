@@ -1,4 +1,7 @@
-# Work rules for a queued issue
+# Rules for a queued session
+
+These apply only to a headless session started by the queue runner. The ticket rules
+(`ticket-rules.md`) come with them and apply to every session.
 
 You are running unattended: a script (`tools/queue/queue.mjs`) started you on one GitHub issue
 and nobody is watching. The owner reads your result when they come back. Work only on this

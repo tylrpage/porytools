@@ -56,8 +56,10 @@ The main session can't change its own model; the owner switches it with `/model`
 - **Tickets and TDD:** tickets are GitHub issues; the owner runs `/to-tickets` to write them
   (older ones are in git history). Build a ticket with the `tdd` skill: red → green at the
   agreed seams, expected values from card text, rulings and real logs, never from the code.
-  A built ticket ticks its issue's acceptance checkboxes (the queue does it for its runs);
-  the roadmap doesn't list tickets.
+  Working a ticket in any session follows `tools/queue/ticket-rules.md` (the `ticket` skill):
+  GitHub only through `queue.mjs`, never `gh`; a built ticket ticks its acceptance checkboxes,
+  and its last commit carries `Fixes #N` when every criterion is met. The roadmap doesn't
+  list tickets.
 - **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
   `node tools/queue/queue.mjs run`; each issue gets a fresh headless session that builds,
   commits `Fixes #N` in the queue worktree, and parks owner calls as `needs-owner`; the runner

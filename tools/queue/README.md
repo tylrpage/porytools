@@ -50,6 +50,8 @@ node tools/queue/queue.mjs run --max 1    # just the next issue
 node tools/queue/queue.mjs run --dry-run  # show the next issue's prompt, run nothing
 node tools/queue/queue.mjs requeue 42     # needs-owner -> queued (after answering)
 node tools/queue/queue.mjs create --title "M7 01: ..." --milestone M7 --file body.md
+node tools/queue/queue.mjs view 42            # the issue and its trusted comments
+node tools/queue/queue.mjs tick 42 [--except text]   # tick acceptance boxes (all, or all but some)
 node tools/queue/queue.mjs comment 42 note.md
 node tools/queue/queue.mjs label 42 --add queued --remove needs-owner
 ```
@@ -62,7 +64,7 @@ To stop after the current issue: create `.queue/STOP`. Each session's output is 
 1. Refuses to start if another run is going (`.queue/run.lock` holds its process id; a lock
    left by a killed run is ignored), off the configured branch, or with uncommitted changes.
 2. Picks the next runnable issue, labels it `in-progress`, and starts
-   `claude -p --permission-mode auto` with `work-rules.md`, the project instructions, the
+   `claude -p --permission-mode auto` with `ticket-rules.md`, `queue-session-rules.md`, the project instructions, the
    issue and its trusted comments.
 3. The session builds and commits (`Fixes #N`), never pushes, never touches GitHub, and
    writes a result file: `built`, `parked` with a question, or `failed`.
@@ -98,6 +100,17 @@ fast-forwarding, and stops at a conflict for the owner to fix in the worktree
 is the net. Nothing is pushed.
 
 Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs`.
+
+## Rules files
+
+- `ticket-rules.md`: how any session, interactive or queued, works a ticket (GitHub only
+  through `queue.mjs`, the `Fixes #N` condition, ticking boxes). The `ticket` skill
+  (`.claude/skills/ticket/`) points interactive sessions at it.
+- `queue-session-rules.md`: only for the headless sessions the runner starts (unattended,
+  parking, the result file). Both are put in a queued session's prompt.
+
+The `queue` and `ticket` skills live in `.claude/skills/` only so Claude Code finds them; they
+belong to this system and should be bundled if it is ever packaged as a plugin.
 
 ## From a Claude session
 

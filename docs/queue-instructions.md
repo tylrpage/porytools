@@ -1,7 +1,7 @@
 # porytools: instructions for a queued issue
 
 Read by every unattended session the work queue starts (`tools/queue/`, config in
-`queue.config.json`), after the generic rules in `tools/queue/work-rules.md`. `CLAUDE.md`
+`queue.config.json`), after the generic rules in `tools/queue/queue-session-rules.md` and `tools/queue/ticket-rules.md`. `CLAUDE.md`
 applies as always; this file says what changes when nobody is watching.
 
 - **Building:** an issue is a ticket. Build it with the `tdd` skill at the seams the issue
