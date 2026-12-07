@@ -30,6 +30,10 @@ the project names. Sort each call:
   an implementation choice the issue leaves open, a default the issue already proposes):
   take the issue's default, or the one most in line with the specs, build, and list it under
   `defaults` in your result so the owner confirms it.
+- **A bug next to the issue's work** (a crash or a wrong result in what the issue builds or
+  in code it changes, even where the specs say to keep it): fix it in the issue when the fix
+  is small, with a test that fails first, and list it under `defaults`. Never leave it as a
+  known gap. A big fix is a question.
 - **Big or one-way** (a design fork the specs don't settle, anything that would need a new
   ADR, a public interface or data format other work depends on, a ruling the project's
   sources don't settle, the issue itself looking wrong or already done, scope much bigger

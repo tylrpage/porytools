@@ -53,7 +53,9 @@ Needs-owner issues first, then confirm-default. For each:
    their words, not side remarks, nothing they'd rather keep out of a public record. Post it
    and set the labels:
    - parked, answered: `comment <n> -` (note on stdin), then `requeue <n>`
-   - default confirmed: `label <n> --remove confirm-default`
+   - default confirmed: `label <n> --remove confirm-default`; post a note only for new
+     information (a default changed, a follow-up fix or issue), never restating defaults
+     confirmed as written
    - default overturned: post the note, `label <n> --remove confirm-default`, and either
      fix it now (small) or open a follow-up issue the owner queues
    - ticket wrong: edit the issue body with the owner, then requeue
