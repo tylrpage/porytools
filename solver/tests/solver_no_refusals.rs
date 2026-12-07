@@ -98,10 +98,7 @@ fn goals(cards: &Cards, record: &Record, node: usize) -> Vec<Goal> {
 
 /// Known failures within the CI cap (M6a 18): the game, the node, and words of the message.
 /// Each is a missing case to fix, not an accepted outcome; a fixed one must leave the list.
-const KNOWN: [(&str, usize, &str); 3] = [
-    // A search reaching into an empty unknown deck (the deck's last cards are known top or
-    // bottom cards): an engine stop, skipped as a refusal.
-    ("alakazam-gengar", 158, "deck pool is empty"),
+const KNOWN: [(&str, usize, &str); 2] = [
     // Missing exactness cases (`SolveError::NotExact`): a later draw counts apart cards an
     // earlier one counted together as harmless.
     ("mlucario-ceruledge", 24, "draw counts Hariyama apart"),

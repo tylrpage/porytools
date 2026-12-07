@@ -148,6 +148,9 @@ pub enum OptionPlay {
     UseAbility,
     /// Takes the card with the search being answered.
     Take,
+    /// Takes nothing with the search being answered, so a later search of the same deck can
+    /// take the cards left (`print` empty).
+    TakeNothing,
     /// Keeps the search in the hand for the Supporter's shuffle (rule 3).
     Keep,
     /// Keeps the drawing Ability for after the Supporter's draw (M6a 11).

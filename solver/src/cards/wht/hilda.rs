@@ -95,4 +95,36 @@ mod tests {
         assert_eq!(s.state().players[0].hand.len(), hand - 1);
         assert_checks(&s);
     }
+
+    #[test]
+    fn with_1_card_left_the_evolution_search_can_take_it_and_the_energy_search_then_finds_nothing() {
+        use crate::cards::testing::one_card_left_prints::{HARIYAMA, HILDA};
+        let mut s = one_card_left();
+        let card = in_hand(&s, HILDA)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        assert_eq!(search_options(&s), vec![Pick::Print(HARIYAMA.into())]);
+        s.answer(&[Pick::Print(HARIYAMA.into())]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_eq!(in_hand(&s, HARIYAMA).len(), 1);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn with_1_card_left_the_energy_search_can_take_it_when_the_evolution_search_takes_nothing() {
+        // The one card left counts as any unseen card (owner, 2026-11-29): the player picks
+        // which search takes it (owner, 2026-12-07).
+        use crate::cards::testing::one_card_left_prints::{FIGHTING, HILDA, PSYCHIC};
+        let mut s = one_card_left();
+        let card = in_hand(&s, HILDA)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
+        s.answer(&[]).unwrap();
+        let energy = search_options(&s);
+        assert!(energy.contains(&Pick::Print(PSYCHIC.into())));
+        assert!(energy.contains(&Pick::Print(FIGHTING.into())));
+        s.answer(&[Pick::Print(PSYCHIC.into())]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_eq!(in_hand(&s, PSYCHIC).len(), 1);
+        assert_eq!(s.state().players[0].deck.count, 0);
+        assert_checks(&s);
+    }
 }

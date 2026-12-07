@@ -372,9 +372,15 @@ impl Rules<'_, '_> {
                     if options.len() <= 1 && mode == Mode::Any {
                         options = self.keeping(&s, || self.out_options(&s, &choice, &picks));
                     }
+                    let mut options: Vec<Step> = options.into_iter().map(|pick| Step::Choice(vec![pick])).collect();
+                    if self.deck_short(&s, &choice, &picks) {
+                        if options.is_empty() {
+                            options.push(Step::Choice(picks.clone()));
+                        }
+                        options.push(Step::Choice(Vec::new()));
+                    }
                     if options.len() > 1 {
-                        let options = options.into_iter().map(|pick| Step::Choice(vec![pick]));
-                        match self.best_option(&s, parts, kept, &playing, options)? {
+                        match self.best_option(&s, parts, kept, &playing, options.into_iter())? {
                             Decision::Line(line) => break line,
                             _ => break LineStep::End { reached: false },
                         }
@@ -401,6 +407,30 @@ impl Rules<'_, '_> {
             steps.push((step, nodes));
         };
         Ok(chain(steps, end))
+    }
+
+    /// Whether taking nothing in this part of a deck search is one more option: the deck holds
+    /// fewer cards than this part's picks and the later searches of the same deck could take,
+    /// so what this part takes, a later one can't (`docs/solver.md`, "Searches sharing a
+    /// deck"; owner, 2026-12-07).
+    fn deck_short(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick]) -> bool {
+        if choice.kind != ChoiceKind::Search || choice.min > 0 || picks.is_empty() {
+            return false;
+        }
+        let player = self.search.player;
+        let left = s.state().players[player as usize].deck.count;
+        // The first effect ahead is this part's own search.
+        let later: u32 = s
+            .effects_ahead()
+            .skip(1)
+            .filter_map(|e| match e {
+                Effect::Search {
+                    from: Zone::Deck, count, ..
+                } => Some(count.max),
+                _ => None,
+            })
+            .sum();
+        later > 0 && left < picks.len() as u32 + later
     }
 
     /// The name of the card a command plays or uses, for errors.
@@ -705,6 +735,7 @@ impl Rules<'_, '_> {
                 OptionPlay::Play,
                 command_card(command).map(print).unwrap_or_default(),
             ),
+            Step::Choice(picks) if picks.is_empty() => (OptionPlay::TakeNothing, String::new()),
             Step::Choice(picks) => {
                 let taken = picks.iter().find_map(|pick| match pick {
                     Pick::Print(p) => Some(p.clone()),
@@ -1802,14 +1833,17 @@ impl Rules<'_, '_> {
             .filter(|(_, (command, _, _))| legal.contains(command))
             .filter(|(_, (_, script, _))| all_classified(script))
             .filter_map(|(i, (command, script, id))| {
-                let effect = search_into_hand(script)?;
-                let breadth = list.iter().filter(|c| effect_passes(effect, c)).count() as u32;
+                let effects = searches_into_hand(script);
+                if effects.is_empty() {
+                    return None;
+                }
+                let breadth = list.iter().filter(|c| effects_pass(&effects, c)).count() as u32;
                 let print = state.print_of(id).unwrap_or_default().to_string();
                 Some(HandSearch {
                     command,
                     card: id,
                     script,
-                    effect,
+                    effects,
                     preference: (!script.costs.is_empty(), breadth, print, i),
                 })
             })
@@ -1855,9 +1889,9 @@ impl Rules<'_, '_> {
             .collect();
         let deck = self.deck_prints(s);
         let searches = self.searches_in_hand(s);
-        let finds = |effect: &Effect, wanted: &dyn Fn(&str, &Card) -> bool| {
+        let finds = |effects: &[&Effect], wanted: &dyn Fn(&str, &Card) -> bool| {
             deck.iter()
-                .any(|(print, card)| wanted(print, card) && effect_passes(effect, card))
+                .any(|(print, card)| wanted(print, card) && effects_pass(effects, card))
         };
         let unfound = others.iter().any(|g| {
             !searches
@@ -1883,7 +1917,7 @@ impl Rules<'_, '_> {
 
     /// The cards in the hand with a search into the hand the rules could use (a Trainer's, or
     /// a Pokémon's Ability that searches when it's benched), and that search.
-    fn searches_in_hand(&self, s: &Session) -> Vec<(Id, &'static Effect)> {
+    fn searches_in_hand(&self, s: &Session) -> Vec<(Id, Vec<&'static Effect>)> {
         let state = s.state();
         let player = self.search.player;
         let supporter_played = supporter_played_this_turn(state, self.search.cards, player);
@@ -1902,7 +1936,8 @@ impl Rules<'_, '_> {
                             .then_some(&ability.script)?
                     }
                 };
-                Some((id, search_into_hand(script)?))
+                let effects = searches_into_hand(script);
+                (!effects.is_empty()).then_some((id, effects))
             })
             .collect()
     }
@@ -2081,14 +2116,20 @@ struct HandSearch {
     /// The card played, or the Pokémon whose Ability it is.
     card: Id,
     script: &'static Script,
-    effect: &'static Effect,
+    /// Its searches of the deck into the hand (Hilda's two, Dawn's three).
+    effects: Vec<&'static Effect>,
     preference: (bool, u32, String, usize),
 }
 
 impl HandSearch {
     fn filter_passes(&self, card: &Card) -> bool {
-        effect_passes(self.effect, card)
+        effects_pass(&self.effects, card)
     }
+}
+
+/// Whether any of the searches finds the card.
+fn effects_pass(effects: &[&Effect], card: &Card) -> bool {
+    effects.iter().any(|effect| effect_passes(effect, card))
 }
 
 fn effect_passes(effect: &Effect, card: &Card) -> bool {
@@ -2109,13 +2150,17 @@ fn costs_paid(script: &Script, spare: &[&Card]) -> bool {
     })
 }
 
-/// The script's search of the deck into the hand, if it has one.
-fn search_into_hand(script: &'static Script) -> Option<&'static Effect> {
-    script.steps.iter().find(|e| {
-        e.facts()
-            .search
-            .is_some_and(|search| search.from == Zone::Deck && search.to == Zone::Hand)
-    })
+/// The script's searches of the deck into the hand, in order.
+fn searches_into_hand(script: &'static Script) -> Vec<&'static Effect> {
+    script
+        .steps
+        .iter()
+        .filter(|e| {
+            e.facts()
+                .search
+                .is_some_and(|search| search.from == Zone::Deck && search.to == Zone::Hand)
+        })
+        .collect()
 }
 
 /// The deck's pool as the player knew it, from their first deck search: its contents, or,

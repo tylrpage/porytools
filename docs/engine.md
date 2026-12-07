@@ -488,7 +488,12 @@ general rules:
     (`has_seen_deck`) but the record still doesn't know its pool (a Live import whose log
     didn't list the search's contents), the engine itself makes
     that assumption: no `Prizes` chance, the choice is among every unseen card that passes
-    the filter, and the `lookAtDeck` has no `contents`. Before the first search the chance
+    the filter, and the `lookAtDeck` has no `contents`. Each part of the search finds at most
+    the cards left in the deck (M6a 20): with 1 card left and 7 unseen, Poffin's "up to 2"
+    takes 1, and once a part empties the deck a later part (Hilda's Energy search) finds
+    nothing, with no choice; the shuffle still happens. Which part takes the last cards is
+    the player's pick (owner, 2026-12-07; the line rules compare them, `docs/solver.md`,
+    "Searches sharing a deck"). Before the first search the chance
     stays, since the solver needs it.
   With no unknown card outside the deck (prizes unknown once, all taken since) the unseen
   cards are the pool and there is no chance. A search of a deck whose decklist the session

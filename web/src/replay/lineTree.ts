@@ -77,6 +77,8 @@ export function optionWords(db: CardDb, option: LineOption): string {
         : `Use ${name}'s Ability`
     case 'take':
       return `Take ${name}`
+    case 'takeNothing':
+      return 'Take nothing'
     case 'keep':
       return `Keep ${name} for the shuffle`
     case 'keepAbility':

@@ -158,6 +158,7 @@ fn option_words(cards: &Cards, option: &LineOption) -> String {
         OptionPlay::Bench => format!("bench {name}"),
         OptionPlay::UseAbility => format!("use {name}'s Ability"),
         OptionPlay::Take => format!("take {name}"),
+        OptionPlay::TakeNothing => "take nothing".into(),
         OptionPlay::Keep => format!("keep {name} for the shuffle"),
         OptionPlay::KeepAbility => format!("use {name}'s Ability after the Supporter"),
     }

@@ -319,6 +319,46 @@ fn after_the_first_search_unnamed_prizes_are_blanks_so_a_search_finds_the_last_u
     assert_checks(&s);
 }
 
+#[test]
+fn a_deck_search_never_offers_more_than_the_cards_left_in_the_deck() {
+    // 1 card left, 7 unseen: the Budew left and the unnamed Dreepy prize both count as the
+    // card searched for (owner, 2026-11-29), but Poffin's "up to 2" finds at most 1.
+    use one_card_left_prints::*;
+    let mut s = one_card_left();
+    let poffin = in_hand(&s, POFFIN)[0];
+    s.submit(Command::PlayCard { card: poffin }).unwrap();
+    let Pause::Choice(search) = s.pause().clone() else {
+        panic!("{:?}", s.pause());
+    };
+    assert!(search.options.contains(&Pick::Print(BUDEW.into())), "{search:?}");
+    assert!(search.options.contains(&Pick::Print(DREEPY.into())), "{search:?}");
+    assert_eq!((search.min, search.max), (0, 1));
+    assert!(s.answer(&[Pick::Print(BUDEW.into()), Pick::Print(DREEPY.into())]).is_err());
+    s.answer(&[Pick::Print(DREEPY.into())]).unwrap();
+    assert_eq!(s.state().players[0].deck.count, 0);
+    assert_checks(&s);
+}
+
+#[test]
+fn once_a_search_empties_the_deck_a_later_part_finds_nothing_and_the_effect_ends() {
+    // Hilda's Evolution search takes the last card; its Energy search then finds nothing
+    // (no choice, no engine stop) and the deck is still shuffled.
+    use one_card_left_prints::*;
+    let mut s = one_card_left();
+    let hilda = in_hand(&s, HILDA)[0];
+    s.submit(Command::PlayCard { card: hilda }).unwrap();
+    let Pause::Choice(search) = s.pause().clone() else {
+        panic!("{:?}", s.pause());
+    };
+    assert_eq!((search.min, search.max), (0, 1));
+    s.answer(&[Pick::Print(HARIYAMA.into())]).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    assert_eq!(in_hand(&s, HARIYAMA).len(), 1);
+    assert_eq!(in_hand(&s, PSYCHIC).len(), 0);
+    assert!(last_changes(&s).contains(&ChangeKind::Shuffle { player: 0 }));
+    assert_checks(&s);
+}
+
 /// Every order of a multiset of prints, each once.
 fn orders(prints: &[Print]) -> Vec<Vec<Print>> {
     if prints.is_empty() {

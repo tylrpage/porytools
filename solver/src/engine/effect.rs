@@ -1129,7 +1129,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 .filter(|(print, _)| s.cards.of_print(print).is_some_and(|c| filter.passes(c)))
                 .flat_map(|(print, n)| std::iter::repeat_n(Pick::Print(print.clone()), *n as usize))
                 .collect();
-            let max = count.max.min(found.len() as u32).min(room(s, player, to));
+            // The pool can hold the unknown cards outside the deck too (owner, 2026-11-29):
+            // a part finds at most the cards left in the deck, none once it is empty.
+            let left = s.state.players[player as usize].deck.count;
+            let max = count
+                .max
+                .min(found.len() as u32)
+                .min(room(s, player, to))
+                .min(left);
             if max == 0 {
                 return Ok(None);
             }

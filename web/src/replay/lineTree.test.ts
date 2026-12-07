@@ -84,5 +84,6 @@ describe("an option's words", () => {
     )
     expect(optionWords(db, option('bench', 'ASC-105'))).toBe('Bench Lunatone')
     expect(optionWords(db, option('take', '30C-128'))).toBe('Take Ultra Ball')
+    expect(optionWords(db, option('takeNothing', ''))).toBe('Take nothing')
   })
 })

@@ -665,3 +665,56 @@ fn node_26_before_the_first_deck_search_reaches_riolu_unless_all_3_are_prized() 
         "{next:?}"
     );
 }
+
+/// Node 158 of the Gengar sample: 1 card left in your deck, 3 unseen cards (the log never
+/// named your prizes), Hilda in hand.
+const NODE_158: usize = 158;
+
+#[test]
+fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes_enriching_energy() {
+    // The one card left counts as any unseen card (owner, 2026-11-29), and the player picks
+    // which of Hilda's searches takes it (owner, 2026-12-07): the Energy search, for
+    // Enriching Energy.
+    let cards = cards();
+    let record = import_log(&cards, "alakazam-gengar");
+    for names in [&["Enriching Energy"][..], &["Enriching Energy", "Dudunsparce"]] {
+        let goal = in_hand_all(names);
+        let mut q = question(&cards, &record, &goal);
+        q.node = Some(NODE_158);
+        let Attempt::Answer {
+            answer: GoalAnswer::Odds { odds, skipped, tree, .. },
+            ..
+        } = rules_attempt(&q, POSITION_CAP).unwrap()
+        else {
+            panic!("no answer");
+        };
+        assert!(skipped.is_empty(), "{skipped:?}");
+        assert!(odds > 0.0, "{names:?}: {odds}");
+        let mut s = Session::at(&cards, tree.record.clone(), tree.node, None, 1).unwrap();
+        let mut step = &tree.root;
+        let mut plays = Vec::new();
+        let mut took = Vec::new();
+        loop {
+            match step {
+                LineStep::Command { command, next, .. } => {
+                    plays.extend(words(&s, command));
+                    s.submit(command.clone()).unwrap();
+                    step = next;
+                }
+                LineStep::Choice { picks, next, .. } => {
+                    for pick in picks {
+                        if let porytools_solver::engine::Pick::Print(p) = pick {
+                            took.push(cards.of_print(p).unwrap().name.clone());
+                        }
+                    }
+                    s.answer(picks).unwrap();
+                    step = next;
+                }
+                LineStep::Options { options, .. } => step = &options[0].line,
+                LineStep::Chance { .. } | LineStep::End { .. } => break,
+            }
+        }
+        assert!(plays.iter().any(|p| p == "play Hilda"), "{plays:?}");
+        assert_eq!(took, ["Enriching Energy"], "{names:?}");
+    }
+}

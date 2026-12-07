@@ -337,6 +337,46 @@ pub fn as_a_log_saw_it(s: &Session, filled: usize) -> Session<'static> {
     at_the_end(s, seen)
 }
 
+/// A 16-card deck for `one_card_left`'s board: its prints by name.
+pub mod one_card_left_prints {
+    pub const MAKUHITA: &str = "MEG-72";
+    pub const BUDEW: &str = "PRE-4"; // Basic, 30 HP
+    pub const DREEPY: &str = "TWM-128"; // Basic, 70 HP
+    pub const POFFIN: &str = "TEF-144";
+    pub const HILDA: &str = "WHT-84";
+    pub const HARIYAMA: &str = "MEG-73"; // Stage 1
+    pub const PSYCHIC: &str = "MEE-5";
+    pub const FIGHTING: &str = "MEE-14";
+}
+
+/// Going second, at your turn 1 from your view as a Live log saw it, with 1 card left in your
+/// deck: you've searched it once (Buddy-Buddy Poffin, taking 1 of the 2 Budew left), the log
+/// named neither that search's cards nor your prizes (Dreepy, Hariyama, Psychic Energy and 3
+/// Fighting Energy). So the unseen cards (that Budew, Dreepy, Hariyama, Psychic and 3
+/// Fighting) are 7, the deck 1. In hand: Makuhita (Active), Poffin, Hilda and 3 Fighting.
+pub fn one_card_left() -> Session<'static> {
+    use one_card_left_prints::*;
+    let deck = vec![
+        (MAKUHITA.into(), 1),
+        (BUDEW.into(), 2),
+        (DREEPY.into(), 1),
+        (POFFIN.into(), 2),
+        (HILDA.into(), 1),
+        (HARIYAMA.into(), 1),
+        (PSYCHIC.into(), 1),
+        (FIGHTING.into(), 7),
+    ];
+    let hand = [MAKUHITA, POFFIN, POFFIN, HILDA, FIGHTING, FIGHTING, FIGHTING];
+    let prizes = [DREEPY, HARIYAMA, PSYCHIC, FIGHTING, FIGHTING, FIGHTING];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, FIGHTING);
+    let poffin = in_hand(&s, POFFIN)[0];
+    s.submit(Command::PlayCard { card: poffin }).unwrap();
+    s.answer(&[Pick::Print(BUDEW.into())]).unwrap();
+    let s = as_a_log_saw_it(&s, 0);
+    assert_eq!(s.state().players[0].deck.count, 1);
+    s
+}
+
 fn at_the_end(s: &Session, seen: crate::game::record::Record) -> Session<'static> {
     let last = seen.nodes.len() - 1;
     let s = Session::at(cards(), seen, Some(last), s.passive(), 1).unwrap();

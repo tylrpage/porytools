@@ -295,6 +295,16 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    the line tree with its odds: its shuffle of the opponent's hand counts for goals that read
    it later.
 
+**Searches sharing a deck** (M6a 20; owner, 2026-12-07). A card whose effect searches the deck
+more than once (Hilda's Evolution Pokémon and Energy, Dawn's three stages) finds, for rule 2,
+whatever any of its searches finds (its filter is their union). Each part finds at most the
+cards left in the deck (`docs/engine.md`, "Unknown prizes"), so when the deck holds fewer cards
+than this part's picks plus what the later searches of the same deck could take, **taking
+nothing** in this part is one more option (`OptionPlay::TakeNothing`, "Take nothing"), valued
+like the others: with 1 card left and that card counting as any unseen card (owner,
+2026-11-29), Hilda takes the Evolution or the Energy, whichever does better for the goal.
+By what the effect does, never by card name (`Rules::deck_short`).
+
 Built (M6a 03, `solver/src/solver/rules.rs`): rules 1, 2 and 6 with the prizes known, as one
 line with no chance step (with the deck known and no draw, a search finds its card for sure,
 so the odds are 0% or 100%). Rule 2 takes the goal's parts (its `or`s spread out, the first
@@ -672,15 +682,13 @@ groups (`Rules::not_refused`, `Rules::drop_refused`), and the analysis carries o
 left with no line is unreached, worth 0. Sound because the answer is the best line proposed:
 dropping one only lowers it, and a better line lost is a missed line. Each skip is recorded on
 the answer (`GoalAnswer::Odds::skipped`: the card, the step, the engine's reason,
-deduplicated). An engine stop in the middle of a line (alakazam-gengar node 158: a search
-reaching into an empty unknown deck) is skipped the same way. Still errors: every line refused
+deduplicated). An engine stop in the middle of a line is skipped the same way. Still errors: every line refused
 at the root (the refusal itself), `NotExact` and `TooBig`. A draw group with chance 0 is skipped silently wherever groups are
 played. The page shows "1 line couldn't be checked: the odds may be low" under the odds, and
 "Report issue" carries the skips (`"skipped"`). `solver/tests/solver_no_refusals.rs` runs the
 line rules over every turn node of the imported Live games within 5,000 positions in CI (about
 3 minutes) and fails on any skip or error other than Too big, except its `KNOWN` list (each a
-case to fix, failing again once it's gone): alakazam-gengar node 158 (a search reaching into
-an empty unknown deck whose last cards are known top or bottom cards) and the `NotExact` of
+case to fix, failing again once it's gone): the `NotExact` of
 mlucario-ceruledge node 24 and q-dialogs node 18 (Lillie's Determination). Its page-cap run
 stays by hand. The sweep also found draw groups built in quadratic time (108,646 groups at
 alakazam-mkangaskhan node 24, minutes outside the position count): `Draw::groups` indexes them
