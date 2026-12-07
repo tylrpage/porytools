@@ -6,6 +6,7 @@
 //
 //   node tools/queue/queue.mjs run [--max N] [--dry-run]
 //   node tools/queue/queue.mjs status
+//   node tools/queue/queue.mjs land                 (rebase the queue branch onto main, fast-forward main)
 //   node tools/queue/queue.mjs running              (exit 0 if a run is going, else 1)
 //   node tools/queue/queue.mjs setup                (labels, and the worktree when workdir is "worktree")
 //   node tools/queue/queue.mjs comment <issue> <file|->
@@ -18,6 +19,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { land, notLanded, REASONS, rebaseOntoMain } from './land.mjs'
 import { ensureWorktree, isClean } from './worktree.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -31,6 +33,7 @@ const WORKTREE_MODE = CONFIG.workdir === 'worktree'
 const WORKTREE_DIR = path.resolve(ROOT, CONFIG.worktree?.dir ?? '../porytools-queue')
 const WORKTREE_BRANCH = CONFIG.worktree?.branch ?? 'queue'
 const WORKDIR = WORKTREE_MODE ? WORKTREE_DIR : ROOT
+const LAND = { root: ROOT, dir: WORKTREE_DIR, branch: WORKTREE_BRANCH, base: CONFIG.branch }
 const L = Object.fromEntries(Object.entries(CONFIG.labels).map(([k, v]) => [k, v.name]))
 
 function git(args, cwd = ROOT) {
@@ -314,6 +317,9 @@ async function run(opts) {
   )
 
   const done = []
+  // Once landing fails, the rest of the run builds on top of the queue branch, with no rebase
+  // and no landing; `queue.mjs land` sorts it out afterwards.
+  let stackedWhy = ''
   while (done.length < opts.max) {
     if (fs.existsSync(STOP_FILE)) {
       console.log('queue: STOP file found; stopping.')
@@ -338,6 +344,10 @@ async function run(opts) {
     fs.rmSync(resultPath, { force: true })
     setLabels(full.number, [L.inProgress], [L.queued])
 
+    if (WORKTREE_MODE && !stackedWhy) {
+      const r = rebaseOntoMain(LAND)
+      if (!r.ok) stackedWhy = REASONS.conflict
+    }
     const start = head()
     const code = await runSession(full, logPath, resultPath)
     const result = readResult(resultPath)
@@ -356,7 +366,18 @@ async function run(opts) {
           .map((c) => `- ${c}`)
           .join('\n')}`,
       )
+    let landNote = ''
+    if (result.outcome === 'built' && WORKTREE_MODE) {
+      if (!stackedWhy) {
+        const landed = land(LAND)
+        if (!landed.landed) stackedWhy = REASONS[landed.reason]
+      }
+      landNote = stackedWhy
+        ? `**Built, not landed:** ${stackedWhy}. The commits are on \`${WORKTREE_BRANCH}\`; later tickets this run stack on top. Fix it, then \`node tools/queue/queue.mjs land\`.`
+        : `**Landed on \`${CONFIG.branch}\`** (not pushed).`
+    }
     if (result.outcome === 'built') {
+      if (landNote) lines.push(landNote)
       const defaults = result.defaults ?? []
       if (defaults.length)
         lines.push(
@@ -430,6 +451,13 @@ function status() {
     'Built, waiting for a push',
     open.filter((i) => hasLabel(i, L.built)),
   )
+  if (WORKTREE_MODE) {
+    const stuck = notLanded(LAND)
+    console.log(`
+Built, not landed (${stuck.length})`)
+    for (const c of stuck) console.log(`  ${c.issue ? `#${c.issue}` : '(no issue)'} ${c.subject}`)
+    if (stuck.length) console.log('  run: node tools/queue/queue.mjs land')
+  }
   show(
     'Ideas',
     open.filter((i) => hasLabel(i, L.idea)),
@@ -522,6 +550,21 @@ switch (cmd) {
   case 'status':
     status()
     break
+  case 'land': {
+    const r = land(LAND, { keepConflict: true })
+    if (r.landed) console.log(`queue: landed on ${CONFIG.branch} (not pushed).`)
+    else {
+      console.log(`queue: not landed: ${REASONS[r.reason]}.
+${r.detail}`)
+      if (r.reason === 'conflict') {
+        console.log(
+          `Resolve it in ${WORKTREE_DIR} (git status; fix; git add; git rebase --continue), then run land again.`,
+        )
+      }
+      process.exit(1)
+    }
+    break
+  }
   case 'setup':
     setup()
     break
