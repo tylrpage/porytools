@@ -18,7 +18,12 @@ root and a project instructions file (porytools: `docs/queue-instructions.md`).
 | `confirm-default` | Built, but with small calls taken by default: the owner confirms | queue |
 | `needs-owner` | Parked with a question, or failed | queue |
 | `idea` | An idea, not a ticket yet: never run, even if queued | owner (`/queue idea`, or the GitHub app) |
-| `sonnet` (model labels) | Run this issue on that model instead of the default | owner |
+| `sonnet` (model labels) | Run this issue on that model instead of the one the queue picks | owner |
+
+**Model:** before each issue the runner asks a cheap model (`modelChoice.classifier`, Haiku)
+to pick one of `modelChoice.models` from the ticket and `modelChoice.rules`: one `claude -p`
+call from the temp folder, a few seconds. A model label overrides it; if the call fails or
+answers off-list, the config's `model`. The run prints the pick and why.
 
 **Blockers:** a line `**Blocked by:** #12, #14` in the issue body. A blocker is met when its
 issue is closed or `built`. Issues run in number order among those whose blockers are met.
@@ -100,7 +105,8 @@ fast-forwarding, and stops at a conflict for the owner to fix in the worktree
 (`git rebase --continue`, then `land`). No checks re-run after a rebase: CI before the push
 is the net. Nothing is pushed.
 
-Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs`.
+Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs`;
+unit: `node --test tools/queue/tick.test.mjs tools/queue/model.test.mjs`.
 
 ## Rules files
 

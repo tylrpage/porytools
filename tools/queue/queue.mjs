@@ -23,6 +23,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { land, notLanded, REASONS, rebaseOntoMain } from './land.mjs'
+import { modelFor as pickModel } from './model.mjs'
 import { tickBoxes } from './tick.mjs'
 import { ensureWorktree, isClean } from './worktree.mjs'
 
@@ -201,20 +202,24 @@ function promptFor(issue, resultPath) {
   ].join('\n\n---\n\n')
 }
 
-function modelFor(issue) {
-  for (const [label, model] of Object.entries(CONFIG.modelLabels ?? {})) {
-    if (hasLabel(issue, label)) return model
-  }
-  return CONFIG.model
-}
+// The classifier runs from the temp folder so the project's instructions aren't loaded: it
+// only needs the rules and the ticket, which keeps it to a few seconds.
+const classify = (prompt) =>
+  execFileSync('claude', ['-p', '--model', CONFIG.modelChoice.classifier, '--output-format', 'text'], {
+    cwd: os.tmpdir(),
+    input: prompt,
+    encoding: 'utf8',
+    timeout: 120_000,
+  })
+const modelFor = (issue) =>
+  pickModel({ labels: labelNames(issue), title: issue.title, body: issue.body }, CONFIG, classify)
 
 // One cargo target folder for the main folder and the worktree: dependency builds are shared,
 // and two cargo runs wait on its build lock.
 const SHARED_TARGET = path.join(ROOT, 'solver', 'target')
 
-function runSession(issue, logPath, resultPath) {
+function runSession(issue, model, logPath, resultPath) {
   const args = ['-p', '--permission-mode', 'auto', '--output-format', 'text']
-  const model = modelFor(issue)
   if (model) args.push('--model', model)
   return new Promise((resolve) => {
     const log = fs.createWriteStream(logPath)
@@ -348,7 +353,8 @@ async function run(opts) {
       break
     }
     const full = viewIssue(issue.number)
-    console.log(`queue: #${full.number} ${full.title} (${modelFor(full)})`)
+    const { model, why } = modelFor(full)
+    console.log(`queue: #${full.number} ${full.title} (${model}, ${why})`)
     if (opts.dryRun) {
       console.log(promptFor(full, '<result path>'))
       break
@@ -366,7 +372,7 @@ async function run(opts) {
       if (!r.ok) stackedWhy = REASONS.conflict
     }
     const start = head()
-    const code = await runSession(full, logPath, resultPath)
+    const code = await runSession(full, model, logPath, resultPath)
     const result = readResult(resultPath)
     const commits = commitsSince(start)
     const leftDirty = dirty()

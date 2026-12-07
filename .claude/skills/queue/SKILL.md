@@ -18,7 +18,7 @@ root; don't do by hand what a command does.
 | `/queue run` or `/queue run N` | Start the runner in **its own PowerShell window**, so it outlives this session: `Start-Process powershell -WorkingDirectory (git rev-parse --show-toplevel) -ArgumentList '-NoExit','-Command','node tools/queue/queue.mjs run'` (append ` --max N` inside the command when given). First run `run --dry-run` and tell the owner which issue goes first; refuse if the queue worktree (`../porytools-queue`) is dirty or missing (`setup` creates it). |
 | `/queue idea <text>` | Capture an idea as an issue: a short title from the text, the text as the body (lightly tidied, nothing added), `create --title ... --file - --label idea`. Don't write a ticket or grill now. Show the issue link. |
 | `/queue stop` | Create `.queue/STOP`: the runner stops after the current issue. |
-| `/queue queue 5 6 7` (add `sonnet` to run them on Sonnet) | `label <n> --add queued` for each (plus `--add sonnet`), then `status`. |
+| `/queue queue 5 6 7` (add `sonnet` to force Sonnet over the queue's pick) | `label <n> --add queued` for each (plus `--add sonnet`), then `status`. |
 | `/queue log` | Show the last lines of the newest file in `.queue/logs/`, and the last entries of `.queue/history.jsonl`. |
 
 The runner builds in its own worktree and lands on `main` between tickets, so this session may
