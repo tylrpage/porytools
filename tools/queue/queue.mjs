@@ -397,7 +397,7 @@ async function run(opts) {
       const defaults = result.defaults ?? []
       if (defaults.length)
         lines.push(
-          `**Decided by default, please confirm:**\n${defaults.map((d) => `- ${d}`).join('\n')}`,
+          `**Decided by default, please confirm:**\n${defaults.map((d, i) => `${i + 1}. ${d}`).join('\n')}`,
         )
       comment(full.number, `**Built.**\n\n${lines.join('\n\n')}`)
       tickCheckboxes(full)
