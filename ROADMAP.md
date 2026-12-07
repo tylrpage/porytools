@@ -1225,6 +1225,16 @@ damage, HP, Weakness, prevention and prize kinds are declared from here and appl
 - ☐ [12 Builder and page](https://github.com/tylrpage/porytools/issues/31) · blocked by 11
 - ☐ **[owner]** [13 Review](https://github.com/tylrpage/porytools/issues/32) · blocked by 01–12
 
+## Work queue (tooling) ◐
+The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
+`tools/queue/queue.mjs`, and owner calls are parked and answered in `/queue unblock`
+(`tools/queue/README.md`). Dev tooling, not part of the site.
+- ☑ Issues as tickets, labels, runner, `docs/rulings.md`, the `/queue` skill, ideas, the run lock
+  (owner, 2026-12-06 and 12-07); first trial: M6a 18 built unattended
+- ☐ [Queue 01 The runner builds in a dedicated worktree](https://github.com/tylrpage/porytools/issues/37)
+- ☐ [Queue 02 Keep in step with main and land finished tickets](https://github.com/tylrpage/porytools/issues/38) · blocked by 01
+- ☐ [Queue 03 The worktree becomes the only mode, and the rules follow](https://github.com/tylrpage/porytools/issues/39) · blocked by 02
+
 ## M7 — Your play vs. best play ☐
 - ☐ For each decision the player made in a turn: the odds after their play beside the best
   line found from before it ("You played Nest Ball first: 58%. Best line found: Ultra Ball
