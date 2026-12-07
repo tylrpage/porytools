@@ -3158,10 +3158,16 @@ impl<'a> Builder<'a> {
 
     /// Your whole-deck searches: you saw your deck, its known top and bottom cards rejoining
     /// the pool. The record knows what you saw only if it knows the whole pool (all your
-    /// prizes filled in) and those cards.
+    /// prizes filled in) and those cards. The opponent's searches: the log shows no look,
+    /// but their known top and bottom cards rejoin the pool before the search takes its
+    /// cards, as a shuffle (how their look shows in your projection).
     fn look_at_deck(&mut self, who: Player) -> R<()> {
         if who != YOU {
-            return Ok(());
+            let deck = &self.state.players[who as usize].deck;
+            if deck.top.is_empty() && deck.bottom.is_empty() {
+                return Ok(());
+            }
+            return self.change(ChangeKind::Shuffle { player: who });
         }
         let contents = self.state.players[YOU as usize]
             .deck

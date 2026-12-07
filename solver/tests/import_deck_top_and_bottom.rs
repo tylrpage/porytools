@@ -186,3 +186,20 @@ fn a_whole_deck_search_finding_the_card_recon_directive_put_on_the_bottom_folds(
         .count();
     assert_eq!(drakloaks, 1);
 }
+
+#[test]
+fn an_opponent_search_finding_the_card_recon_directive_put_on_the_bottom_folds() {
+    // Made up: the opponent draws their deck down to 2 cards, Recon Directive takes one and
+    // puts the other on the bottom, and Ultra Ball then finds the card on the bottom. The
+    // log gives no look at the deck for the opponent's search, so their known cards rejoin
+    // the pool before it takes its card.
+    let name = "opponent-search-finds-bottom";
+    let recon = after(name, RECON, 0);
+    let deck = &recon.players[OPPONENT].deck;
+    assert_eq!((deck.count, deck.bottom.len()), (0, 1));
+    let log = read(&format!("tests/fixtures/live/{name}.txt"));
+    let s = end_state(&import_log(name, &log));
+    let deck = &s.players[OPPONENT].deck;
+    assert!(deck.bottom.is_empty());
+    assert_eq!(deck.count, 0);
+}

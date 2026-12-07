@@ -176,8 +176,9 @@ A per-card table in the importer, each entry tested against a real log:
   does; the next shuffle returns them to the pool, and so does your next whole-deck search
   as you look (its `lookAtDeck`, M6a 21): it can find them (a made-up log,
   `search-finds-bottom`, where Ultra Ball finds the card Recon Directive put on the bottom).
-  The opponent's searches get no `lookAtDeck`, so their known cards rejoin at the search's
-  shuffle. Special Red Card's hand still goes to the
+  The opponent's searches get no `lookAtDeck`; a `shuffle` before the search takes its cards
+  returns their known cards to the pool (how their look shows in your projection), so the
+  search can find them too (a made-up log, `opponent-search-finds-bottom`). Special Red Card's hand still goes to the
   pool for now ([#45](https://github.com/tylrpage/porytools/issues/45)). A look that puts its cards back on top has no log yet.
 - **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
   used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
