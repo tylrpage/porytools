@@ -1,11 +1,12 @@
-// Stop hook: when TypeScript in web/ has uncommitted changes, run the typecheck and lint;
-// when Rust in solver/ does, run clippy (which also type-checks) with warnings as errors.
+// Stop hook: when this session edited TypeScript in web/ (still uncommitted), run the typecheck
+// and lint; when it edited Rust in solver/, run clippy (which also type-checks) with warnings as errors.
 // On failure, block the stop and hand the errors back so Claude fixes them.
 // Costs nothing (no tokens, ~0s) when nothing relevant changed, a few seconds when it did.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { plannedChecks } from "./plan.mjs";
 
 let input = {};
 try {
@@ -27,18 +28,13 @@ try {
 const web = path.join(root, "web");
 const solver = path.join(root, "solver");
 
-// -uall lists each file in a new folder (plain status folds it into "?? web/src/odds/"), and
-// -z with quotePath off prints paths raw, so non-ASCII names aren't quoted.
-const changedIn = (dir, pattern) =>
-  execFileSync("git", ["-c", "core.quotePath=false", "status", "--porcelain", "-uall", "-z", "--", dir], {
-    cwd: root,
-    encoding: "utf8",
-  })
-    .split("\0")
-    .some((entry) => pattern.test(entry));
+// Only areas this session edited with Write/Edit (recorded by format.mjs) and that are still
+// uncommitted; the checks themselves cover the whole project. Edits made only through Bash
+// aren't recorded, so they don't trigger a check. No session_id or record: nothing runs.
+const planned = plannedChecks({ root, sessionId: input.session_id });
 
 const checks = [];
-if (changedIn("web", /\.(ts|tsx|mts|cts)$/)) {
+if (planned.web) {
   const bin = (name) => path.join(web, "node_modules", ...name);
   checks.push(
     ["typecheck (tsc -b)", process.execPath, [bin(["typescript", "bin", "tsc"]), "-b", "--pretty", "false"], web],
@@ -46,7 +42,7 @@ if (changedIn("web", /\.(ts|tsx|mts|cts)$/)) {
     ["lint (oxlint)", process.execPath, [bin(["oxlint", "bin", "oxlint"]), "--deny-warnings"], web],
   );
 }
-if (existsSync(solver) && changedIn("solver", /(\.rs|Cargo\.toml)$/)) {
+if (existsSync(solver) && planned.solver) {
   // rustup installs into ~/.cargo/bin, which the hook's shell may not have on its PATH.
   const cargo = path.join(os.homedir(), ".cargo", "bin", process.platform === "win32" ? "cargo.exe" : "cargo");
   checks.push([

@@ -40,9 +40,11 @@ The main session can't change its own model; the owner switches it with `/model`
 
 ## Dev workflow
 - Project hooks (`.claude/settings.json`, scripts in `.claude/hooks/`): Prettier on edited
-  `web/` and `data/*.json` files, rustfmt on `solver/` `.rs` files. At stop, uncommitted TS
-  in `web/` runs `tsc -b` + `oxlint --deny-warnings` (incl. `jsx-a11y`); uncommitted Rust in
-  `solver/` runs `cargo clippy --all-targets -D warnings`. Failures block the stop.
+  `web/` and `data/*.json` files, rustfmt on `solver/` `.rs` files. At stop, checks cover
+  the session's own Write/Edit changes (recorded per `session_id`; files changed only through
+  Bash aren't tracked) that are still uncommitted: TS in `web/` runs `tsc -b` +
+  `oxlint --deny-warnings` (incl. `jsx-a11y`); Rust in `solver/` runs
+  `cargo clippy --all-targets -D warnings`. Failures block the stop.
 - Rust is in `~/.cargo/bin`: prefix `export PATH="$HOME/.cargo/bin:$PATH"` in Bash. After
   changing Rust types, run `cargo test` from `solver/` (regenerates the committed
   `web/src/game/types/`; CI checks it; from the repo root with `--manifest-path` it misses
