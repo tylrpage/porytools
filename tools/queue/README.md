@@ -23,16 +23,24 @@ root and a project instructions file (porytools: `docs/queue-instructions.md`).
 **Blockers:** a line `**Blocked by:** #12, #14` in the issue body. A blocker is met when its
 issue is closed or `built`. Issues run in number order among those whose blockers are met.
 
-**Trust:** the repo is public. The queue only runs issues opened by an owner or the bot, and
-passes only owner and bot comments to the session. Sessions start without the bot's token in
+**Trust:** the repo is public. The queue only runs issues opened by an owner or the posting
+account, and passes only their comments to the session. Sessions start without the bot's token in
 their environment. On a personal repo the bot is a write collaborator, so its token could
 push: protect the branch with a ruleset (restrict updates and force pushes, bypass for the
 Repository admin role) so only the owner can push.
 
 ## Commands
 
-All GitHub calls use the bot's token from the env var `botTokenEnv` names
-(`QUEUE_GH_TOKEN`), never the owner's own `gh` login.
+**Identity** (`identity` in `queue.config.json`):
+- `"owner"` (porytools today, while its bot account is under GitHub review): GitHub calls use
+  the owner's own `gh` login.
+- `"bot"`: calls use a separate account's token from the env var `botTokenEnv` names
+  (`QUEUE_GH_TOKEN`), never the owner's own login.
+
+Either way **every comment the queue posts starts with the `marker` line** ("🤖 Claude (work
+queue): automated post, not written by the owner."), and every issue it creates ends with a
+footer saying so; sessions see marked comments labeled as automated. Label changes can't carry
+a marker: under the owner identity they show as the owner's in the issue's timeline.
 
 ```sh
 node tools/queue/queue.mjs setup          # create the labels (once per repo)
@@ -57,7 +65,7 @@ To stop after the current issue: create `.queue/STOP`. Each session's output is 
    issue and its trusted comments.
 3. The session builds and commits (`Fixes #N`), never pushes, never touches GitHub, and
    writes a result file: `built`, `parked` with a question, or `failed`.
-4. The queue posts the result as a bot comment, ticks the issue's checkboxes when built, and
+4. The queue posts the result as a marked comment, ticks the issue's checkboxes when built, and
    sets the labels. If the session left uncommitted changes the queue stops, so the next
    issue never starts on a dirty tree.
 
@@ -70,6 +78,6 @@ going after Claude closes), `/queue stop`, `/queue queue <issues>`, `/queue log`
 ## Unblocking
 
 In a work block, `/queue unblock` walks through `needs-owner` and `confirm-default` issues: the
-owner answers in chat; the session posts a short decision note as the bot and requeues. The
+owner answers in chat; the session posts a short, marked decision note and requeues. The
 owner can also just comment on the issue and run `requeue`: the next session reads the
 comment.

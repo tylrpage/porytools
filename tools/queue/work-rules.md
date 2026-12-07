@@ -8,7 +8,7 @@ result and changes the labels.
 ## Do the work
 
 1. Read the issue below and the project instructions after these rules. Comments on the issue
-   come from the owner or the queue's bot: an owner comment that answers an earlier question
+   come from the owner or the queue (its posts start with a marker line): an owner comment that answers an earlier question
    is a decision; follow it.
 2. Build it the way the project instructions say (skills, specs, tests). Make every check the
    project uses pass (its stop hooks block you until they do).

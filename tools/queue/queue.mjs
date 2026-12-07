@@ -31,6 +31,10 @@ function git(args, cwd = ROOT) {
 // A Windows process started before the variable was set doesn't see it: read the user's
 // stored value instead.
 let tokenCache
+function useBot() {
+  return CONFIG.identity === 'bot'
+}
+
 function botToken() {
   tokenCache ??=
     process.env[CONFIG.botTokenEnv] ||
@@ -67,15 +71,16 @@ function runGh(args, input) {
       cwd: ROOT,
       encoding: 'utf8',
       input,
-      env: { ...process.env, GH_TOKEN: botToken() },
+      env: useBot() ? { ...process.env, GH_TOKEN: botToken() } : process.env,
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['pipe', 'pipe', 'pipe'],
     })
   } catch (e) {
     const msg = (e.stderr || e.message).trim()
-    const hint = /rate limit|Bad credentials|401|403/i.test(msg)
-      ? " (the bot's token was refused: expired, revoked, or the account is flagged)"
-      : ''
+    const hint =
+      useBot() && /rate limit|Bad credentials|401|403/i.test(msg)
+        ? " (the bot's token was refused: expired, revoked, or the account is flagged)"
+        : ''
     die(`gh ${args.slice(0, 2).join(' ')} failed: ${msg}${hint}`)
   }
 }
@@ -136,8 +141,13 @@ function setLabels(n, add = [], remove = []) {
   if (add.length || remove.length) gh(args)
 }
 
+// Every post the queue makes carries the marker, so automated text is never mistaken for the
+// owner's own, whichever account posts it.
+const isAutomated = (body) => (body ?? '').startsWith(CONFIG.marker)
+
 function comment(n, body) {
-  gh(['issue', 'comment', String(n), '--body-file', '-'], body)
+  const text = [CONFIG.marker, '', body.trim(), ''].join('\n')
+  gh(['issue', 'comment', String(n), '--body-file', '-'], text)
 }
 
 function nextIssue() {
@@ -160,7 +170,10 @@ function promptFor(issue, resultPath) {
   // The repo is public: only the owner's and the bot's comments reach the session.
   const comments = issue.comments
     .filter((c) => trusted(c.author.login))
-    .map((c) => `### ${c.author.login}, ${c.createdAt}\n\n${c.body}`)
+    .map((c) => {
+      const who = isAutomated(c.body) ? `${c.author.login} (automated queue post)` : c.author.login
+      return `### ${who}, ${c.createdAt}\n\n${c.body}`
+    })
     .join('\n\n')
   return [
     rules,
@@ -238,7 +251,7 @@ async function run(opts) {
   fs.mkdirSync(path.join(STATE, 'logs'), { recursive: true })
   if (fs.existsSync(STOP_FILE)) fs.rmSync(STOP_FILE)
   console.log(
-    `queue: running as ${botLogin()}. To stop after the current issue: create ${STOP_FILE}`,
+    `queue: posting as ${botLogin()}. To stop after the current issue: create ${STOP_FILE}`,
   )
 
   const done = []
@@ -331,7 +344,7 @@ function status() {
     for (const i of issues) console.log(`  #${i.number} ${i.title}${extra(i)}`)
   }
   const lastBotLine = (i) => {
-    const c = [...i.comments].reverse().find((c) => c.author.login === botLogin())
+    const c = [...i.comments].reverse().find((c) => isAutomated(c.body))
     const q = c?.body.split('**Question:**')[1]?.trim().split('\n')[0]
     return q ? `\n      ${q.slice(0, 140)}` : ''
   }
@@ -378,7 +391,7 @@ function setup() {
     gh(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force'])
     console.log(`label: ${l.name}`)
   }
-  console.log(`queue: labels ready; the bot is ${botLogin()}.`)
+  console.log(`queue: labels ready; posting as ${botLogin()}.`)
 }
 
 function parseFlags(argv) {
@@ -442,7 +455,8 @@ switch (cmd) {
       args.push('--milestone', flags.milestone)
     }
     for (const l of flags.add) args.push('--label', l)
-    console.log(gh(args, body).trim())
+    const footer = "_Opened by Claude through the work queue, at the owner's request._"
+    console.log(gh(args, [body.trim(), '', '---', footer, ''].join('\n')).trim())
     break
   }
   default:
