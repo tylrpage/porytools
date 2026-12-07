@@ -21,8 +21,9 @@ root; don't do by hand what a command does.
 | `/queue queue 5 6 7` (add `sonnet` to run them on Sonnet) | `label <n> --add queued` for each (plus `--add sonnet`), then `status`. |
 | `/queue log` | Show the last lines of the newest file in `.queue/logs/`, and the last entries of `.queue/history.jsonl`. |
 
-While a run is going, don't edit files in this repo from this session: the runner works on the
-same branch and folder.
+While a run is going (`queue.mjs running` exits 0) the main folder is the runner's: don't edit
+files there from this session. Edits go in a git worktree (`docs/parallel-sessions.md`), landed
+after the run ends.
 
 ## Unblock
 

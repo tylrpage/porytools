@@ -6,6 +6,7 @@
 //
 //   node tools/queue/queue.mjs run [--max N] [--dry-run]
 //   node tools/queue/queue.mjs status
+//   node tools/queue/queue.mjs running              (exit 0 if a run is going, else 1)
 //   node tools/queue/queue.mjs setup
 //   node tools/queue/queue.mjs comment <issue> <file|->
 //   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
@@ -456,6 +457,12 @@ switch (cmd) {
   case 'run':
     await run(flags)
     break
+  case 'running': {
+    const pid = fs.existsSync(LOCK_FILE) ? Number(fs.readFileSync(LOCK_FILE, 'utf8')) : 0
+    const alive = pid > 0 && processAlive(pid)
+    console.log(alive ? `a queue run is going (process ${pid})` : 'no queue run is going')
+    process.exit(alive ? 0 : 1)
+  }
   case 'status':
     status()
     break
@@ -499,5 +506,7 @@ switch (cmd) {
     break
   }
   default:
-    die('commands: run [--max N] [--dry-run], status, setup, create, comment, label, requeue')
+    die(
+      'commands: run [--max N] [--dry-run], status, running, setup, create, comment, label, requeue',
+    )
 }

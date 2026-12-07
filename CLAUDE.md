@@ -69,7 +69,11 @@ The main session can't change its own model; the owner switches it with `/model`
 ## Parallel sessions
 Before the first file edit of a task, run `git status` and ListAgents. If another porytools
 session is busy, or the tree has changes this session didn't make, work in a git worktree;
-otherwise on `main` in the main folder. Read-only work never needs one. Worktree rules
+otherwise on `main` in the main folder. **While a queue run is going** (`node
+tools/queue/queue.mjs running` exits 0) the main folder belongs to the queue, which works on
+`main` there: every other session that edits files uses a worktree, and nothing lands on
+`main` until the run ends. (The queue's own sessions are the exception: they work on `main`
+in the main folder.) Read-only work never needs a worktree. Worktree rules
 (setup, shared files, landing with no merge commit, never pushing): `docs/parallel-sessions.md`.
 
 ## Constraints
