@@ -8,7 +8,7 @@
 //   node tools/queue/queue.mjs status
 //   node tools/queue/queue.mjs land                 (rebase the queue branch onto main, fast-forward main)
 //   node tools/queue/queue.mjs running              (exit 0 if a run is going, else 1)
-//   node tools/queue/queue.mjs setup                (labels, and the worktree when workdir is "worktree")
+//   node tools/queue/queue.mjs setup                (labels, and the queue worktree)
 //   node tools/queue/queue.mjs comment <issue> <file|->
 //   node tools/queue/queue.mjs label <issue> [--add name]... [--remove name]...
 //   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
@@ -27,12 +27,11 @@ const ROOT = git(['rev-parse', '--show-toplevel'], process.cwd()).trim()
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'queue.config.json'), 'utf8'))
 const STATE = path.join(ROOT, '.queue')
 const STOP_FILE = path.join(STATE, 'STOP')
-// "main": sessions work in the main folder. "worktree": in a sibling folder on its own branch
-// (config `worktree: { dir, branch }`), so the main folder stays the owner's.
-const WORKTREE_MODE = CONFIG.workdir === 'worktree'
+// Sessions build in a sibling worktree on its own branch (config `worktree: { dir, branch }`),
+// so the main folder stays the owner's; finished tickets are landed on main by the runner.
 const WORKTREE_DIR = path.resolve(ROOT, CONFIG.worktree?.dir ?? '../porytools-queue')
 const WORKTREE_BRANCH = CONFIG.worktree?.branch ?? 'queue'
-const WORKDIR = WORKTREE_MODE ? WORKTREE_DIR : ROOT
+const WORKDIR = WORKTREE_DIR
 const LAND = { root: ROOT, dir: WORKTREE_DIR, branch: WORKTREE_BRANCH, base: CONFIG.branch }
 const L = Object.fromEntries(Object.entries(CONFIG.labels).map(([k, v]) => [k, v.name]))
 
@@ -216,7 +215,7 @@ function runSession(issue, logPath, resultPath) {
     // The session never talks to GitHub: keep the bot's token out of its environment.
     const env = { ...process.env }
     for (const k of [CONFIG.botTokenEnv, 'GH_TOKEN', 'GITHUB_TOKEN']) delete env[k]
-    if (WORKTREE_MODE) env.CARGO_TARGET_DIR = SHARED_TARGET
+    env.CARGO_TARGET_DIR = SHARED_TARGET
     const child = spawn('claude', args, { cwd: WORKDIR, env, stdio: ['pipe', 'pipe', 'pipe'] })
     const timer = setTimeout(
       () => {
@@ -300,16 +299,8 @@ function takeLock() {
 
 async function run(opts) {
   if (!opts.dryRun) takeLock()
-  if (WORKTREE_MODE) {
-    if (!fs.existsSync(WORKTREE_DIR)) die('no queue worktree yet: run `queue.mjs setup` first.')
-  } else if (git(['branch', '--show-current']).trim() !== CONFIG.branch) {
-    die(`check out ${CONFIG.branch} first.`)
-  }
-  if (dirty()) {
-    die(
-      `the ${WORKTREE_MODE ? 'queue worktree' : 'working tree'} has uncommitted changes; commit or stash them first.`,
-    )
-  }
+  if (!fs.existsSync(WORKTREE_DIR)) die('no queue worktree yet: run `queue.mjs setup` first.')
+  if (dirty()) die('the queue worktree has uncommitted changes; commit or stash them first.')
   fs.mkdirSync(path.join(STATE, 'logs'), { recursive: true })
   if (fs.existsSync(STOP_FILE)) fs.rmSync(STOP_FILE)
   console.log(
@@ -344,7 +335,7 @@ async function run(opts) {
     fs.rmSync(resultPath, { force: true })
     setLabels(full.number, [L.inProgress], [L.queued])
 
-    if (WORKTREE_MODE && !stackedWhy) {
+    if (!stackedWhy) {
       const r = rebaseOntoMain(LAND)
       if (!r.ok) stackedWhy = REASONS.conflict
     }
@@ -367,7 +358,7 @@ async function run(opts) {
           .join('\n')}`,
       )
     let landNote = ''
-    if (result.outcome === 'built' && WORKTREE_MODE) {
+    if (result.outcome === 'built') {
       if (!stackedWhy) {
         const landed = land(LAND)
         if (!landed.landed) stackedWhy = REASONS[landed.reason]
@@ -451,13 +442,11 @@ function status() {
     'Built, waiting for a push',
     open.filter((i) => hasLabel(i, L.built)),
   )
-  if (WORKTREE_MODE) {
-    const stuck = notLanded(LAND)
-    console.log(`
+  const stuck = fs.existsSync(WORKTREE_DIR) ? notLanded(LAND) : []
+  console.log(`
 Built, not landed (${stuck.length})`)
-    for (const c of stuck) console.log(`  ${c.issue ? `#${c.issue}` : '(no issue)'} ${c.subject}`)
-    if (stuck.length) console.log('  run: node tools/queue/queue.mjs land')
-  }
+  for (const c of stuck) console.log(`  ${c.issue ? `#${c.issue}` : '(no issue)'} ${c.subject}`)
+  if (stuck.length) console.log('  run: node tools/queue/queue.mjs land')
   show(
     'Ideas',
     open.filter((i) => hasLabel(i, L.idea)),

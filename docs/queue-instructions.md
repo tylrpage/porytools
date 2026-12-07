@@ -23,7 +23,8 @@ applies as always; this file says what changes when nobody is watching.
   acceptance checkboxes when you report it built.
 - **Public text:** your summary and question are posted on a public issue. Describe PTCG Live
   only by its observable behaviour and its logs.
-- **Where you work:** on `main` in the main folder, even though other sessions are told to use
-  a worktree while a run is going: the folder is yours. Don't use a worktree, and run no
-  other `queue.mjs` command that starts a run.
+- **Where you work:** in the queue worktree (your working directory), on branch `queue`. The
+  runner rebases it onto `main` before you start and lands your commits after you finish;
+  never touch `main` or the main folder, never make another worktree, and run no `queue.mjs`
+  command that starts a run.
 - **Not in a queued run:** `/code-review`, pushing, `/grill-me` (park a question instead).

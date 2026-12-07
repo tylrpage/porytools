@@ -60,8 +60,9 @@ The main session can't change its own model; the owner switches it with `/model`
   the roadmap doesn't list tickets.
 - **Work queue** (`tools/queue/README.md`): the owner queues issues (`queued` label) and runs
   `node tools/queue/queue.mjs run`; each issue gets a fresh headless session that builds,
-  commits `Fixes #N`, and parks owner calls as `needs-owner`. `/queue unblock` walks the owner
-  through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
+  commits `Fixes #N` in the queue worktree, and parks owner calls as `needs-owner`; the runner
+  rebases the branch onto `main` and lands each built ticket (`queue.mjs land` retries).
+  `/queue unblock` walks the owner through what's waiting. Unattended sessions follow `docs/queue-instructions.md`.
 - **Analysis reports** (the JSON from "Report issue" or "Copy error"): the
   `analysis-report` skill. `web/scripts/repro/repro.ts` turns one into a job file and
   `solver/tests/report.rs` runs it and prints the line tree.
@@ -71,12 +72,12 @@ The main session can't change its own model; the owner switches it with `/model`
 ## Parallel sessions
 Before the first file edit of a task, run `git status` and ListAgents. If another porytools
 session is busy, or the tree has changes this session didn't make, work in a git worktree;
-otherwise on `main` in the main folder. **While a queue run is going** (`node
-tools/queue/queue.mjs running` exits 0) the main folder belongs to the queue, which works on
-`main` there: every other session that edits files uses a worktree, and nothing lands on
-`main` until the run ends. (The queue's own sessions are the exception: they work on `main`
-in the main folder.) Read-only work never needs a worktree. Worktree rules
-(setup, shared files, landing with no merge commit, never pushing): `docs/parallel-sessions.md`.
+otherwise on `main` in the main folder. The work queue doesn't count: it builds in its own
+worktree (`../porytools-queue`, branch `queue`) and lands on `main` between tickets, so owner
+sessions work on `main` as usual. While a run is going (`node tools/queue/queue.mjs running`
+exits 0), avoid the area it is working in (the solver above all); that is a norm, not enforced.
+Read-only work never needs a worktree. Worktree rules (setup, shared files, landing with no
+merge commit, never pushing): `docs/parallel-sessions.md`.
 
 ## Constraints
 - **Standard format only.** Legality from a configurable list of regulation marks.

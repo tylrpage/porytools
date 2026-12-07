@@ -7,9 +7,9 @@ commits can sweep them in. So parallel work that edits files goes in a git workt
 - **Deciding (before the first file edit of a task):** run `git status` and ListAgents.
   Use a worktree (EnterWorktree, or start with `claude -w <name>`) if another porytools
   session is busy (not idle), or if the tree has uncommitted changes this session didn't
-  make, or if a queue run is going (`node tools/queue/queue.mjs running` exits 0: the
-  runner works on `main` in the main folder, even between tickets, so that folder is its
-  own). Otherwise work in the main folder on `main`. Idle peer sessions don't count. The
+  make. Otherwise work in the main folder on `main`. A queue run doesn't count: it has its
+  own worktree and lands on `main` itself (`tools/queue/README.md`); while one is going
+  (`node tools/queue/queue.mjs running` exits 0), steer clear of the area it works in. Idle peer sessions don't count. The
   owner's prompt overrides this either way. Read-only work (questions, planning) never needs
   a worktree.
 - **In a worktree:** work on its own branch (git won't check out `main` twice) and commit
@@ -20,9 +20,7 @@ commits can sweep them in. So parallel work that edits files goes in a git workt
   same commits as the work they describe. Leave lockfiles and `data/cards.json` to the
   main-folder session, or update them after merging, since they're generated and conflict
   badly.
-- **Finishing:** tell the owner the branch is ready. While a queue run is going, don't land
-  it: moving `main` under a running session changes its files. Wait for the run to end (or
-  the owner runs `/queue stop`), then land it. Land it on `main` with no merge
+- **Finishing:** tell the owner the branch is ready, then land it on `main` with no merge
   commit, so history stays linear: if `main` moved, rebase the branch onto it first, re-run
   the checks on the rebased branch, then fast-forward `main` from the main folder. If the
   rebase conflicts in `ROADMAP.md` or `CLAUDE.md`, resolve it by keeping both sides' edits,

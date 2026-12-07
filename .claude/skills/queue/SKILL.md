@@ -15,15 +15,15 @@ root; don't do by hand what a command does.
 |---|---|
 | `/queue` or `/queue status` | Run `status`; show its output as is, then one line on what to do next (e.g. "2 need you: `/queue unblock`"). |
 | `/queue unblock` | Walk the owner through what's waiting: see Unblock below. |
-| `/queue run` or `/queue run N` | Start the runner in **its own PowerShell window**, so it outlives this session: `Start-Process powershell -WorkingDirectory (git rev-parse --show-toplevel) -ArgumentList '-NoExit','-Command','node tools/queue/queue.mjs run'` (append ` --max N` inside the command when given). First run `run --dry-run` and tell the owner which issue goes first; refuse if the tree is dirty. |
+| `/queue run` or `/queue run N` | Start the runner in **its own PowerShell window**, so it outlives this session: `Start-Process powershell -WorkingDirectory (git rev-parse --show-toplevel) -ArgumentList '-NoExit','-Command','node tools/queue/queue.mjs run'` (append ` --max N` inside the command when given). First run `run --dry-run` and tell the owner which issue goes first; refuse if the queue worktree (`../porytools-queue`) is dirty or missing (`setup` creates it). |
 | `/queue idea <text>` | Capture an idea as an issue: a short title from the text, the text as the body (lightly tidied, nothing added), `create --title ... --file - --label idea`. Don't write a ticket or grill now. Show the issue link. |
 | `/queue stop` | Create `.queue/STOP`: the runner stops after the current issue. |
 | `/queue queue 5 6 7` (add `sonnet` to run them on Sonnet) | `label <n> --add queued` for each (plus `--add sonnet`), then `status`. |
 | `/queue log` | Show the last lines of the newest file in `.queue/logs/`, and the last entries of `.queue/history.jsonl`. |
 
-While a run is going (`queue.mjs running` exits 0) the main folder is the runner's: don't edit
-files there from this session. Edits go in a git worktree (`docs/parallel-sessions.md`), landed
-after the run ends.
+The runner builds in its own worktree and lands on `main` between tickets, so this session may
+edit the main folder while a run is going; avoid the area the running ticket works in.
+`run` needs no clean main folder, only a clean queue worktree.
 
 ## Unblock
 
@@ -32,7 +32,10 @@ public issue gets only a short decision note, posted through the queue (marked a
 
 ### 1. What's waiting
 
-Run `node tools/queue/queue.mjs status`. If nothing needs the owner, say so and stop.
+Run `node tools/queue/queue.mjs status`. If it lists "Built, not landed" commits, landing is
+blocked: show why (`node tools/queue/queue.mjs land` prints the reason; a conflict is fixed in
+`../porytools-queue` with `git rebase --continue`, then `land` again) and help resolve it;
+nothing is requeued. If nothing else needs the owner, say so and stop.
 
 ### 2. One issue at a time
 

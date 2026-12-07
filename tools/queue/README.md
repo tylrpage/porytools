@@ -70,23 +70,34 @@ To stop after the current issue: create `.queue/STOP`. Each session's output is 
    sets the labels. If the session left uncommitted changes the queue stops, so the next
    issue never starts on a dirty tree.
 
-**While a run is going the main folder is the queue's:** any other session that edits files
-works in a git worktree (`docs/parallel-sessions.md`) and lands its branch only after the run
-ends. `node tools/queue/queue.mjs running` tells a session which case it is in.
+Sessions never touch the main folder: they build in the queue worktree (below), so the owner
+keeps working on `main` meanwhile. Avoiding the same area as a running ticket (the solver
+above all) is a norm, not something enforced. `queue.mjs running` tells status and stop
+whether a run is going.
 
 ## The queue worktree
 
-With `"workdir": "worktree"` in `queue.config.json` (default `"main"` until Queue 03) each
-session builds in `../porytools-queue` on branch `queue`, so the main folder can be dirty or
-on another branch. `queue.mjs setup` creates it (and does nothing if it's there): the git
+Each session builds in `../porytools-queue` on branch `queue` (`worktree` in
+`queue.config.json`), so the main folder can be dirty or on another branch. `queue.mjs setup` creates it (and does nothing if it's there): the git
 worktree, `npm install`, `npm run wasm`, with cargo pointed at the main folder's
 `solver/target` (`CARGO_TARGET_DIR`) so dependency builds are shared and two cargo runs wait
 on the build lock. Cold setup took **1.2 min** on the owner's PC (cargo deps already cached
 by the main folder's target). The session's result file lives in the worktree's `.queue/`;
-the run lock, logs and history stay in the main folder's. Commits stay on `queue` until they
-are landed on `main` (Queue 02).
+the run lock, logs and history stay in the main folder's.
 
-Git helper tests (throwaway repos): `node --test tools/queue/worktree.test.mjs`.
+**Landing.** Before each ticket the runner rebases `queue` onto `main`, so tickets build on
+the owner's manual commits. After each built ticket it rebases again and fast-forwards `main`
+(no merge commit) when the main folder is on `main`. When it can't, the ticket's comment says
+"built, not landed" and why: a rebase conflict (aborted, worktree clean at its previous tip),
+the main folder on another branch, or its uncommitted edits overlapping the incoming files
+(git refuses; nothing is lost). The run then keeps going **stacked**: no more rebasing or
+landing, each ticket builds on top of `queue`. `status` lists "Built, not landed" commits
+(by their `Fixes #N` line); `queue.mjs land` retries, rebasing the stack onto `main` and
+fast-forwarding, and stops at a conflict for the owner to fix in the worktree
+(`git rebase --continue`, then `land`). No checks re-run after a rebase: CI before the push
+is the net. Nothing is pushed.
+
+Tests (throwaway repos): `node --test tools/queue/worktree.test.mjs tools/queue/land.test.mjs`.
 
 ## From a Claude session
 
