@@ -59,7 +59,8 @@ To stop after the current issue: create `.queue/STOP`. Each session's output is 
 
 ## A run
 
-1. Refuses to start off the configured branch or with uncommitted changes.
+1. Refuses to start if another run is going (`.queue/run.lock` holds its process id; a lock
+   left by a killed run is ignored), off the configured branch, or with uncommitted changes.
 2. Picks the next runnable issue, labels it `in-progress`, and starts
    `claude -p --permission-mode auto` with `work-rules.md`, the project instructions, the
    issue and its trusted comments.

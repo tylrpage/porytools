@@ -243,7 +243,46 @@ function tickCheckboxes(issue) {
   if (ticked !== body) gh(['issue', 'edit', String(issue.number), '--body-file', '-'], ticked)
 }
 
+const LOCK_FILE = path.join(STATE, 'run.lock')
+
+const processAlive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (e) {
+    return e.code === 'EPERM'
+  }
+}
+
+// One runner at a time: two would pick the same issue and share one working tree. A lock left
+// by a runner that was killed (window closed) is ignored once its process is gone.
+function takeLock() {
+  fs.mkdirSync(STATE, { recursive: true })
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fs.writeFileSync(LOCK_FILE, String(process.pid), { flag: 'wx' })
+      const release = () => {
+        try {
+          if (fs.readFileSync(LOCK_FILE, 'utf8') === String(process.pid)) fs.rmSync(LOCK_FILE)
+        } catch {
+          // already gone
+        }
+      }
+      process.on('exit', release)
+      process.on('SIGINT', () => process.exit(130))
+      return
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e
+      const pid = Number(fs.readFileSync(LOCK_FILE, 'utf8'))
+      if (pid && processAlive(pid)) die(`a queue run is already going (process ${pid}).`)
+      fs.rmSync(LOCK_FILE, { force: true })
+    }
+  }
+  die(`could not take the run lock ${LOCK_FILE}.`)
+}
+
 async function run(opts) {
+  if (!opts.dryRun) takeLock()
   if (git(['branch', '--show-current']).trim() !== CONFIG.branch) {
     die(`check out ${CONFIG.branch} first.`)
   }
