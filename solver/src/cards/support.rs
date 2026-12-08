@@ -1,0 +1,255 @@
+//! Card support against the analyses offered (ADR 0006, `docs/engine.md`, "Status"): each
+//! part of a card names what it can affect, `reads` maps that to the goal kinds and horizons
+//! that read it, and a part without its effect makes the card unsupported only when an
+//! offered goal kind under an offered horizon reads it. Every match here is exhaustive, so a
+//! new goal kind, horizon or value kind doesn't compile until its row is filled in.
+
+use crate::card_data::{Card, Kind};
+use crate::engine::ValueKind;
+use crate::engine::continuous::Source;
+use crate::solver::{GoalKind, Horizon};
+
+use super::{CardEffect, PokemonEffect, attack_script, energy_may_provide, of};
+
+/// The analyses the site offers: the goal kinds and the horizons. Support is computed against
+/// this list; adding a goal kind or a horizon here recomputes every card's status.
+pub struct Offered {
+    pub goals: &'static [GoalKind],
+    pub horizons: &'static [Horizon],
+}
+
+pub const OFFERED: Offered = Offered {
+    goals: &[
+        GoalKind::InHand,
+        GoalKind::InPlay,
+        GoalKind::CanAttack,
+        GoalKind::EnergyAttached,
+    ],
+    horizons: &[
+        Horizon::ThisTurn,
+        Horizon::NextTurn,
+        Horizon::YourTurn1,
+        Horizon::YourTurn2,
+    ],
+};
+
+/// What a part of a card can affect.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Affects {
+    /// A value a continuous effect changes.
+    Value(ValueKind),
+    /// Anything: a script, or text porytools doesn't model.
+    Script(When),
+}
+
+/// When a script runs, which decides the horizons that can see what it does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum When {
+    /// During the turn: a Trainer, an Ability, a card's unmodelled text.
+    Turn,
+    /// An attack's text: the turn ends with it, so only a later turn sees what it did (or a
+    /// goal about the attack's damage).
+    Attack,
+}
+
+/// Whether a goal of this kind, under this horizon, can read what the part affects.
+pub fn reads(affects: Affects, goal: GoalKind, horizon: Horizon) -> bool {
+    // An attack this turn changes what the player has on a later turn of the horizon.
+    let after_an_attack = match horizon {
+        Horizon::ThisTurn | Horizon::YourTurn1 => false,
+        Horizon::NextTurn | Horizon::YourTurn2 => true,
+    };
+    let reads_damage = match goal {
+        GoalKind::InHand | GoalKind::InPlay | GoalKind::CanAttack | GoalKind::EnergyAttached => false,
+        #[cfg(test)]
+        GoalKind::Damage => true,
+    };
+    match affects {
+        Affects::Script(When::Turn) => true,
+        Affects::Script(When::Attack) => after_an_attack || reads_damage,
+        Affects::Value(value) => match value {
+            // Retreating changes the Active Pokémon, discards Energy and lets a Benched
+            // Pokémon's text be used: every goal can see it.
+            ValueKind::RetreatCost => true,
+            // Whether an attack can be used; after it, its text changes a later turn.
+            ValueKind::AttackCost => goal == GoalKind::CanAttack || after_an_attack || reads_damage,
+            // The damage order's values: the passive opponent never attacks and its Pokémon
+            // is never Knocked Out before M8, so only a goal that reads damage sees them.
+            ValueKind::DamageDone
+            | ValueKind::DamageTaken
+            | ValueKind::Prevent
+            | ValueKind::Hp
+            | ValueKind::Weakness
+            | ValueKind::Resistance
+            | ValueKind::PrizeCards => reads_damage,
+        },
+    }
+}
+
+impl Offered {
+    /// Whether some offered goal kind, under some offered horizon, reads what the part affects.
+    pub fn reads(&self, affects: Affects) -> bool {
+        self.goals
+            .iter()
+            .any(|&g| self.horizons.iter().any(|&h| reads(affects, g, h)))
+    }
+}
+
+/// A part of a card: its name (a Pokémon's Ability or attack; none for a whole Trainer or
+/// Energy), what it can affect, and whether porytools applies its effect.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Part<'c> {
+    pub name: Option<&'c str>,
+    pub affects: Affects,
+    pub applied: bool,
+}
+
+/// Every part of the card: a Pokémon's Ability and attacks, a Trainer's or Energy's own
+/// effect, then each continuous effect its card file declares.
+pub fn parts(card: &Card) -> Vec<Part<'_>> {
+    let file = of(&card.id);
+    let mut out = Vec::new();
+    match card.kind {
+        Kind::Pokemon => {
+            let has_ability = matches!(
+                file.map(|def| &def.effect),
+                Some(CardEffect::Pokemon(PokemonEffect { ability: Some(_), .. }))
+            );
+            let has_continuous = file.is_some_and(|def| {
+                def.continuous
+                    .iter()
+                    .any(|m| !matches!(m.source, Source::Attack(_)))
+            });
+            out.extend(card.abilities.iter().map(|a| Part {
+                name: Some(a.name.as_str()),
+                affects: Affects::Script(When::Turn),
+                applied: has_ability || has_continuous,
+            }));
+            out.extend(card.attacks.iter().enumerate().map(|(i, a)| Part {
+                name: Some(a.name.as_str()),
+                affects: Affects::Script(When::Attack),
+                applied: attack_script(card, i).is_some(),
+            }));
+        }
+        Kind::Trainer => out.push(Part {
+            name: None,
+            affects: Affects::Script(When::Turn),
+            applied: file.is_some_and(|def| {
+                def.effect.script().is_some() || matches!(def.effect, CardEffect::Tool | CardEffect::Stadium)
+            }),
+        }),
+        Kind::Energy => out.push(Part {
+            name: None,
+            affects: Affects::Script(When::Turn),
+            applied: !energy_may_provide(card).is_empty(),
+        }),
+    }
+    for m in file.iter().flat_map(|def| &def.continuous) {
+        let name = match (card.kind, m.source) {
+            (Kind::Pokemon, Source::Attack(attack)) => Some(attack),
+            (Kind::Pokemon, _) => card.abilities.first().map(|a| a.name.as_str()),
+            _ => None,
+        };
+        let value = m.kind.value();
+        out.push(Part {
+            name,
+            affects: Affects::Value(value),
+            applied: value.applied(),
+        });
+    }
+    out
+}
+
+/// The parts without their effect that an offered analysis reads.
+pub fn missing<'c>(card: &'c Card, offered: &Offered) -> Vec<Part<'c>> {
+    parts(card)
+        .into_iter()
+        .filter(|p| !p.applied && offered.reads(p.affects))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cards::testing::cards;
+    use crate::cards::{Review, Status, status, status_against, unsupported_parts};
+
+    const WITH_DAMAGE: Offered = Offered {
+        goals: &[
+            GoalKind::InHand,
+            GoalKind::InPlay,
+            GoalKind::CanAttack,
+            GoalKind::EnergyAttached,
+            GoalKind::Damage,
+        ],
+        horizons: &[Horizon::ThisTurn],
+    };
+
+    fn card(print: &str) -> &'static Card {
+        cards().of_print(print).unwrap()
+    }
+
+    #[test]
+    fn declared_damage_hp_and_prevention_leave_a_card_supported_until_a_goal_reads_damage() {
+        // Brave Bangle (damage done), Mist Energy (prevention), Growing Grass Energy (HP).
+        for print in ["WHT-80", "TEF-161", "POR-86"] {
+            assert_eq!(status(card(print)), Status::Supported(Review::Draft), "{print}");
+            assert_eq!(
+                status_against(card(print), &WITH_DAMAGE),
+                Status::Unsupported,
+                "{print}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_pokemon_with_attack_text_not_in_a_card_file_stays_unsupported() {
+        // Flutter Mane SSP-96: Perplexing Transfer and Moonblast have text, no card file.
+        let flutter = card("SSP-96");
+        assert_eq!(status(flutter), Status::Unsupported);
+        assert_eq!(
+            unsupported_parts(flutter),
+            vec!["Perplexing Transfer", "Moonblast"]
+        );
+    }
+
+    #[test]
+    fn attack_text_counts_because_the_setup_horizons_span_your_turn_1() {
+        let attack = Affects::Script(When::Attack);
+        assert!(!reads(attack, GoalKind::InHand, Horizon::ThisTurn));
+        assert!(!reads(attack, GoalKind::CanAttack, Horizon::YourTurn1));
+        assert!(reads(attack, GoalKind::InHand, Horizon::YourTurn2));
+        assert!(reads(attack, GoalKind::EnergyAttached, Horizon::NextTurn));
+        // Against only this turn's horizons, Flutter Mane would be supported.
+        let this_turn = Offered {
+            goals: OFFERED.goals,
+            horizons: &[Horizon::ThisTurn, Horizon::YourTurn1],
+        };
+        assert_eq!(
+            status_against(card("SSP-96"), &this_turn),
+            Status::Supported(Review::Verified)
+        );
+    }
+
+    #[test]
+    fn a_cost_is_read_by_can_attack_this_turn_and_by_every_goal_after_an_attack() {
+        let cost = Affects::Value(ValueKind::AttackCost);
+        assert!(reads(cost, GoalKind::CanAttack, Horizon::ThisTurn));
+        assert!(!reads(cost, GoalKind::InHand, Horizon::ThisTurn));
+        assert!(reads(cost, GoalKind::InHand, Horizon::NextTurn));
+    }
+
+    #[test]
+    fn a_trainer_without_a_card_file_is_unsupported_under_every_offered_horizon() {
+        let blank = card(crate::cards::testing::BLANK_ITEM);
+        for &h in OFFERED.horizons {
+            assert!(
+                OFFERED
+                    .goals
+                    .iter()
+                    .all(|&g| reads(Affects::Script(When::Turn), g, h))
+            );
+        }
+        assert_eq!(status(blank), Status::Unsupported);
+    }
+}

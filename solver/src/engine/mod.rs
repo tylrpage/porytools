@@ -43,7 +43,9 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
-pub use continuous::{Amount, CostChange, Modifier, ModifierKind, Prevented, Role, Target, modified_cost};
+pub use continuous::{
+    Amount, CostChange, Modifier, ModifierKind, Prevented, Role, Target, ValueKind, modified_cost,
+};
 pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose};
 pub use rng::Rng;
 pub use trigger::Trigger;

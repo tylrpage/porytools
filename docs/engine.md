@@ -337,7 +337,8 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
 - **Kinds built in M6b**: attack cost, Retreat Cost, restrictions. **Declared from M6b,
   applied in M8**: damage done (step 2), damage taken (step 5), prevention (step 6), HP,
   Weakness and Resistance, Prize cards. Brave Bangle (holder has no Rule Box, target the
-  opponent's Active ex, damage done) and Fairy Zone (Weakness of the opponent's Dragon
+  opponent's Active ex, damage done by the holder's attacks to it; card file M6b 03, with the
+  `.ex()` filter) and Fairy Zone (Weakness of the opponent's Dragon
   Pokémon) fit as written, so M8 applies kinds card files already declare and never reopens
   them. Checkup Knock Outs read printed HP until then.
 - **Cost modifiers** (attack cost and Retreat Cost): a **set** wins over changes; then
@@ -626,15 +627,31 @@ shares. The same order sorts card options in the UI (guess options, card pickers
 ### Status: support and review
 
 Two separate things, together `cards::status(card)` (M4 15): `Supported(Verified | Draft)`
-or `Unsupported`. A card is supported when every part of it has an effect (until M6b; from M6b,
-every part an offered analysis could read, [ADR 0006](adr/0006-support-relative-to-offered-analyses.md):
-each declared part names what it can affect, one exhaustive function maps that to the goal
-kinds and horizons that read it, and `cargo test` writes the statuses against the offered
-list): a Pokémon's
-Ability (from its card file) and each of its attacks (`cards::attack_script`), a Trainer's
-card file, a Basic Energy's type. Its review is its card file's if it has one (a card file
-wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Eerie Wave in
-its card file but not Look-Alike Show, is unsupported as a card while Eerie Wave works.
+or `Unsupported`. A card is supported when every part of it that some offered analysis could
+read has its effect ([ADR 0006](adr/0006-support-relative-to-offered-analyses.md), M6b 03,
+`solver/src/cards/support.rs`). Its parts: a Pokémon's Ability (from its card file, a script
+or its continuous effects) and each of its attacks (`cards::attack_script`), a Trainer's card
+file, what an Energy provides, and each continuous effect a card file declares. Each part
+names what it can affect: a **value kind** (attack cost, Retreat Cost, damage done, damage
+taken, prevention, HP, Weakness, Resistance, Prize cards) or a **script** (during the turn, or
+an attack's text, after which the turn ends). `support::reads` maps that to the goal kinds and
+horizons that read it, and `cards::status` checks the parts without their effect against the
+offered list (`support::OFFERED`: every goal kind and horizon today). All three are exhaustive
+matches on Rust enums (`GoalKind`, `Horizon`, `ValueKind`), so a new one doesn't compile until
+its row is filled in; `cargo test` writes `card-support.json` against the list. The rows today:
+- A script during the turn (a Trainer, an Ability, a card file's missing text): every goal.
+- An attack's text: every goal under a horizon past an attack (next turn; by your turn 2,
+  which spans your turn 1), so attack text still counts.
+- Attack cost: Can attack, and every goal past an attack. Retreat Cost: every goal.
+- The damage order's kinds (declared from M6b, applied in M8): no goal yet, since the passive
+  opponent never attacks and nothing is Knocked Out before M8. So Brave Bangle (WHT-80), Mist
+  Energy and Growing Grass Energy are supported; a goal kind that reads damage (M8) makes them
+  unsupported unless M8 applies those kinds in the same change. A goal kind's ticket names the
+  kinds it reads.
+
+One status per card, site-wide, not per goal. Its review is its card file's if it has one (a
+card file wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Eerie
+Wave in its card file but not Look-Alike Show, is unsupported as a card while Eerie Wave works.
 In `cards.json` today: 307 vanilla Pokémon, 27 Pokémon by the template, and the 8 Basic
 Energy are supported and verified with no card file.
 - **Support** (shown to users with analysis only): *supported*, or *unsupported* (treated as

@@ -240,6 +240,8 @@ pub enum Property {
     OfType(Type),
     /// A Tera Pokémon.
     Tera,
+    /// A Pokémon ex (Mega Evolution Pokémon ex too).
+    Ex,
 }
 
 /// A Pokémon card's stage.
@@ -332,6 +334,7 @@ impl Filter {
                 _ => false,
             },
             Property::Tera => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Tera"),
+            Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
 }

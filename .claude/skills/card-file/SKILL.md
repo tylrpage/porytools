@@ -45,8 +45,13 @@ unsupported there; that's expected.
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
-built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M8), damage
-modifiers, Special Energy, Tool or Stadium effects. The only exceptions are Zeraora (TEF-57),
+built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M8). A
+continuous effect of a kind declared but not applied yet (damage, prevention, HP,
+Weakness/Resistance, Prize cards) is fine: support is against the analyses offered (ADR 0006,
+`docs/engine.md`, "Status"): a part without its effect makes the card unsupported only when an
+offered goal kind under an offered horizon reads what it affects (`cards::support::reads`).
+So Brave Bangle, whose only effect is damage done, is supported while no goal reads damage;
+attack text always counts (the setup horizons span your turn 1). The only exceptions are Zeraora (TEF-57),
 Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
 attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has
 one card per distinct game text; the card file is keyed by that card's `id` (its **display
@@ -240,8 +245,9 @@ card that added it. Read the doc comment before using a word.
 | `.that(filter)` | on a target: only those whose top card passes ("each Tera Pokémon": `.that(pokemon().tera())`) | Nighttime Mine |
 | `.when_holder(filter)` | "If the Pokémon this card is attached to …", "The {G} Pokémon this card is attached to" | Growing Grass Energy |
 | `.of_attack("Name")` | the attack's own cost text, on a Pokémon's `continuous:` | test-only Discount Test Pokémon |
-| `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()`, `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)`, `prize_cards(1)` | M8's kinds: declared, not applied yet | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`) |
+| `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()`, `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)`, `prize_cards(1)` | M8's kinds: declared, not applied yet | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`) |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
+| `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
 
 **Ability words**
 
@@ -258,7 +264,8 @@ Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Bo
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
 Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
-(`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool),
+(`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool), Brave
+Bangle (`wht/`, a Tool with a target, a condition and a kind applied in M8),
 Nighttime Mine (`asc/`, a Stadium), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
 (attacks).
@@ -356,6 +363,11 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    recurses. A new `Condition` needs its arms in `named_in_play` and `prizes_exactly`; a new
    `Trigger`, in `only_benched_from_hand`. A fact no field says yet is a new field, read by the
    solver where it needs it.
+   **Support** (`cards/support.rs`, ADR 0006): a new `ModifierKind` fails to compile in
+   `ModifierKind::value`; give it a `ValueKind`, whose row in `ValueKind::applied` (does the
+   engine apply it yet) and in `support::reads` (which goal kinds and horizons read it) must
+   be filled in. A new `GoalKind` or `Horizon` (a goal ticket, not a card file) fails the same
+   way in `reads`.
 4. **History.** A word whose legality or effect reads a new fact about the history is a query
    (registry row), and the position key (`solver/key.rs` `table`) must hold it, or
    `keys::equal_keys_give_equal_legal_commands` fails. Run `cargo test --lib keys` early.

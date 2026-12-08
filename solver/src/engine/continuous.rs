@@ -64,7 +64,9 @@ pub enum Role {
 pub enum ModifierKind {
     AttackCost(CostChange),
     RetreatCost(CostChange),
-    /// Damage done by the target's attacks (damage step 2). Applied in M8.
+    /// Damage done by attacks (damage step 2): with the holder as target, by its attacks; with
+    /// another target, by the holder's attacks to it (Brave Bangle: the opponent's Active ex).
+    /// Applied in M8.
     DamageDone(Amount),
     /// Damage done to the target by attacks (damage step 5). Applied in M8.
     DamageTaken(Amount),
@@ -79,6 +81,54 @@ pub enum ModifierKind {
     Resistance(Option<Type>),
     /// Prize cards the opponent takes for Knocking Out the target. Applied in M8.
     PrizeCards(Amount),
+}
+
+/// The value a modifier changes, without its amount: what card support reads
+/// (`cards::support`, ADR 0006).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ValueKind {
+    AttackCost,
+    RetreatCost,
+    DamageDone,
+    DamageTaken,
+    Prevent,
+    Hp,
+    Weakness,
+    Resistance,
+    PrizeCards,
+}
+
+impl ModifierKind {
+    pub fn value(&self) -> ValueKind {
+        match self {
+            ModifierKind::AttackCost(_) => ValueKind::AttackCost,
+            ModifierKind::RetreatCost(_) => ValueKind::RetreatCost,
+            ModifierKind::DamageDone(_) => ValueKind::DamageDone,
+            ModifierKind::DamageTaken(_) => ValueKind::DamageTaken,
+            ModifierKind::Prevent(_) => ValueKind::Prevent,
+            ModifierKind::Hp(_) => ValueKind::Hp,
+            ModifierKind::Weakness(_) => ValueKind::Weakness,
+            ModifierKind::Resistance(_) => ValueKind::Resistance,
+            ModifierKind::PrizeCards(_) => ValueKind::PrizeCards,
+        }
+    }
+}
+
+impl ValueKind {
+    /// Whether the engine applies modifiers of this kind yet: costs from M6b, the damage order's
+    /// kinds from M8.
+    pub fn applied(self) -> bool {
+        match self {
+            ValueKind::AttackCost | ValueKind::RetreatCost => true,
+            ValueKind::DamageDone
+            | ValueKind::DamageTaken
+            | ValueKind::Prevent
+            | ValueKind::Hp
+            | ValueKind::Weakness
+            | ValueKind::Resistance
+            | ValueKind::PrizeCards => false,
+        }
+    }
 }
 
 /// A change to a cost: a set ("has no Retreat Cost", the symbols it's now), or symbols added

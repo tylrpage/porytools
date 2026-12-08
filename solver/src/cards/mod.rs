@@ -120,6 +120,7 @@ macro_rules! card {
 
 pub mod dsl;
 mod generated;
+pub mod support;
 #[cfg(test)]
 mod test_only;
 #[cfg(test)]
@@ -189,6 +190,7 @@ const ALL: &[fn() -> CardDef] = &[
     tef::morty_s_conviction::def,
     tef::mr_mime::def,
     tef::zeraora::def,
+    wht::brave_bangle::def,
     wht::hilda::def,
 ];
 
@@ -496,48 +498,39 @@ pub fn pays_cost(units: &[Unit], cost: &[String]) -> bool {
     (0..typed.len()).all(|i| augment(i, &typed, units, &mut vec![false; units.len()], &mut owner))
 }
 
-/// A Pokémon's Ability and attacks (by name, in printed order) that have no effect: they
-/// aren't offered (`docs/engine.md`, "Unsupported cards"). None for other kinds of card,
-/// which are supported or blank as a whole.
+/// A Pokémon's Ability and attacks (by name, in printed order) that have no effect an offered
+/// analysis reads (`support`): they aren't offered (`docs/engine.md`, "Unsupported cards").
+/// None for other kinds of card, which are supported or blank as a whole.
 pub fn unsupported_parts(card: &Card) -> Vec<&str> {
-    if card.kind != Kind::Pokemon {
-        return Vec::new();
+    let mut names = Vec::new();
+    for name in support::missing(card, &support::OFFERED)
+        .into_iter()
+        .filter_map(|p| p.name)
+    {
+        if !names.contains(&name) {
+            names.push(name);
+        }
     }
-    let has_ability = matches!(
-        of(&card.id).map(|def| &def.effect),
-        Some(CardEffect::Pokemon(PokemonEffect { ability: Some(_), .. }))
-    );
-    let abilities = card
-        .abilities
-        .iter()
-        .filter(|_| !has_ability)
-        .map(|a| a.name.as_str());
-    let attacks = card
-        .attacks
-        .iter()
-        .enumerate()
-        .filter(|&(i, _)| attack_script(card, i).is_none())
-        .map(|(_, a)| a.name.as_str());
-    abilities.chain(attacks).collect()
+    names
 }
 
-/// The card's support and review status. A card is supported when every part of it has an
-/// effect: a Pokémon's Ability and each of its attacks, a Trainer's card file, what an
-/// Energy provides (its type, or its card file). Its review is its card file's, if it has
-/// one; what's worked out from `cards.json` alone (vanilla, Basic Energy, an approved template) is verified.
+/// The card's support and review status against the analyses the site offers
+/// (`support::OFFERED`).
 pub fn status(card: &Card) -> Status {
-    let file = of(&card.id);
-    let supported = match card.kind {
-        Kind::Pokemon => unsupported_parts(card).is_empty(),
-        Kind::Trainer => file.is_some_and(|def| {
-            def.effect.script().is_some() || matches!(def.effect, CardEffect::Tool | CardEffect::Stadium)
-        }),
-        Kind::Energy => !energy_may_provide(card).is_empty(),
-    };
-    if !supported {
+    status_against(card, &support::OFFERED)
+}
+
+/// The card's support and review status against these analyses (ADR 0006): supported when
+/// every part an offered goal kind could read, under an offered horizon, has its effect (a
+/// Pokémon's Ability and each of its attacks, a Trainer's card file, what an Energy provides,
+/// each continuous effect its card file declares). Its review is its card file's, if it has
+/// one; what's worked out from `cards.json` alone (vanilla, Basic Energy, an approved
+/// template) is verified.
+pub fn status_against(card: &Card, offered: &support::Offered) -> Status {
+    if !support::missing(card, offered).is_empty() {
         return Status::Unsupported;
     }
-    Status::Supported(file.map_or(Review::Verified, |def| def.review))
+    Status::Supported(of(&card.id).map_or(Review::Verified, |def| def.review))
 }
 
 #[cfg(test)]

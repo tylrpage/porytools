@@ -685,6 +685,13 @@ impl Filter {
         self.all.push(Property::Tera);
         self
     }
+
+    /// "Pokémon ex": a Pokémon card with the ex tag (a Mega Evolution Pokémon ex is one too).
+    pub fn ex(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Ex);
+        self
+    }
 }
 
 // ---- continuous effects -------------------------------------------------------------------

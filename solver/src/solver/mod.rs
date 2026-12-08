@@ -113,6 +113,31 @@ pub enum Goal {
     },
 }
 
+/// A kind of goal part, what card support reads against (`cards::support`, ADR 0006).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GoalKind {
+    InHand,
+    InPlay,
+    CanAttack,
+    EnergyAttached,
+    /// Test-only: a goal that reads damage, as M8's will.
+    #[cfg(test)]
+    Damage,
+}
+
+impl Goal {
+    /// The part's kind; none for `And` and `Or`, which only combine parts.
+    pub fn kind(&self) -> Option<GoalKind> {
+        match self {
+            Goal::InHand { .. } => Some(GoalKind::InHand),
+            Goal::InPlay { .. } => Some(GoalKind::InPlay),
+            Goal::CanAttack { .. } => Some(GoalKind::CanAttack),
+            Goal::EnergyAttached { .. } => Some(GoalKind::EnergyAttached),
+            Goal::And { .. } | Goal::Or { .. } => None,
+        }
+    }
+}
+
 /// Where an In play part counts.
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
