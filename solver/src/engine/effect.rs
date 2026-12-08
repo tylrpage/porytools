@@ -537,11 +537,16 @@ fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Res
     if !script.steps.iter().all(|e| condition_met(s, player, e)) {
         return Err(Reason::ConditionNotMet);
     }
-    let nothing = |(i, e): (usize, &Effect)| does_nothing(s, player, source, &script.steps[..i], e);
-    if !script.steps.is_empty() && script.steps.iter().enumerate().all(nothing) {
+    if script_does_nothing(s, player, source, script) {
         return Err(Reason::WouldHaveNoEffect);
     }
     Ok(())
+}
+
+/// Whether what both players can see shows every step of a script would do nothing.
+fn script_does_nothing(s: &Session, player: Player, source: Id, script: &Script) -> bool {
+    let nothing = |(i, e): (usize, &Effect)| does_nothing(s, player, source, &script.steps[..i], e);
+    !script.steps.is_empty() && script.steps.iter().enumerate().all(nothing)
 }
 
 /// Whether the conditions a step's text sets for playing the card hold (Rare Candy: a Basic
@@ -839,7 +844,10 @@ pub(super) fn ability_steps(s: &Session, player: Player, pokemon: Id) -> Vec<Ste
 /// The steps of an attach trigger that fires (`docs/engine.md`, "Attach trigger"): the
 /// Energy `card` just attached from the hand by `attachEnergy`, whose action is still open,
 /// to the Pokémon `onto` (any card of it). Empty when the card has no attach trigger or the
-/// Pokémon's top card doesn't pass its `onto`; else its script, then the end of the action.
+/// Pokémon's top card doesn't pass its `onto`, or when what both players can see shows its
+/// script would do nothing (the same check as cards and Abilities: Telepathic Psychic Energy
+/// with a full Bench neither searches nor shuffles); else its script, then the end of the
+/// action.
 pub(super) fn attach_steps(s: &Session, player: Player, card: Id, onto: Id) -> Vec<Step> {
     let trigger = match effect(s, card) {
         Some(CardEffect::Energy(energy)) => energy.on_attach.as_ref(),
@@ -863,6 +871,9 @@ pub(super) fn attach_steps(s: &Session, player: Player, card: Id, onto: Id) -> V
         return Vec::new();
     }
     let script = &trigger.script;
+    if script_does_nothing(s, player, card, script) {
+        return Vec::new();
+    }
     let mut steps: Vec<Step> = script
         .costs
         .iter()

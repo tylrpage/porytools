@@ -407,8 +407,12 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   `attachEnergy` action, as a played card's script sits inside its `playCard`; a choice
   (Telepathic Psychic Energy's "up to 2") pauses inside it. Enriching Energy draws 4. "To a
   Psychic Pokémon" reads the Pokémon's top card after the attachment; onto another, nothing
-  fires. It isn't a card played: the attachment is legal whatever the trigger would do, and a
-  step that can do nothing does nothing (a draw from an empty deck, a search onto a full Bench).
+  fires. It isn't a card played: the attachment is legal whatever the trigger would do. The
+  trigger takes the "would do nothing" check of cards and Abilities (owner ruling, M6b 16):
+  when what both players can see shows every step would do nothing, it doesn't run at all.
+  Telepathic onto a Psychic Pokémon with a full Bench, or with an empty deck, attaches with
+  no search and no shuffle, so the known deck top and bottom stay; with Bench room and cards
+  in the deck it searches (it may find nothing: the deck is hidden) and shuffles.
 - **"Choose 1" modes**: a card file offers its modes as a choice (Kieran: switch, or +30
   damage this turn to the opponent's Active ex and V, the latter applied in M8). A mode that
   would do nothing, from what both players can see, isn't offered (the card rule on effects
@@ -512,7 +516,8 @@ general rules:
 - A Supporter's card file says `supporter: …` instead of `item: …`; a Pokémon's activated
   Ability says `ability: …`. The card rule above applies to Abilities too, activated and
   triggered: one that would do nothing can't be used or isn't offered (Dudunsparce's Run Away
-  Draw with an empty deck).
+  Draw with an empty deck). So does an Energy's attach trigger: one that would do nothing
+  doesn't run (the attachment still happens).
 - **Attack effects**: a Pokémon's card file gives each attack with text by its printed name,
   `attack "Poison Jab": script` (after its `ability:`, if it has one; a test checks the name
   is one of the card's attacks). The engine places the attack's damage first, then runs the
