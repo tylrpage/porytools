@@ -13,7 +13,9 @@ use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
 
-use super::line::{ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, Others, Skip};
+use super::line::{
+    ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, OptionTarget, Others, Skip, Slot,
+};
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::reach::{names, reads_only_the_hand};
 use super::report::{Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport};
@@ -729,7 +731,10 @@ impl Rules<'_, '_> {
         if lines.len() == 1 {
             return Ok(self.by(LineRule::SearchesLine, Decision::Line(lines.remove(0).2)));
         }
-        Ok(self.by(LineRule::SearchesOrSupporter, Decision::Line(options_step(lines))))
+        Ok(self.by(
+            LineRule::SearchesOrSupporter,
+            Decision::Line(one_or_options(s, lines)),
+        ))
     }
 
     /// Rule 2's line alone from `s` (`Mode::Searches`). Its odds are kept by the position's
@@ -811,7 +816,7 @@ impl Rules<'_, '_> {
                 let line = self.after(s, parts, kept, "", Step::Command(command));
                 lines.push((play, print, line));
             }
-            let line = one_or_options(self.not_refused(lines)?);
+            let line = one_or_options(s, self.not_refused(lines)?);
             return Ok(self.by(LineRule::AbilityNowOrKept, Decision::Line(line)));
         }
         if let Some(command) = self.harmless_play(s) {
@@ -850,10 +855,13 @@ impl Rules<'_, '_> {
         let kept = self.line(s, parts, Mode::Any, &keeping);
         let print = s.state().print_of(card).expect("a card in the hand").to_string();
         // Kept first, so it stays first when they're equal.
-        let line = one_or_options(self.not_refused(vec![
-            (OptionPlay::Keep, print.clone(), kept),
-            (OptionPlay::Play, print, played),
-        ])?);
+        let line = one_or_options(
+            s,
+            self.not_refused(vec![
+                (OptionPlay::Keep, print.clone(), kept),
+                (OptionPlay::Play, print, played),
+            ])?,
+        );
         Ok(self.by(LineRule::SearchPlayedOrKept, Decision::Line(line)))
     }
 
@@ -886,7 +894,7 @@ impl Rules<'_, '_> {
         Ok(if lines.is_empty() {
             Decision::End
         } else {
-            Decision::Line(one_or_options(lines))
+            Decision::Line(one_or_options(s, lines))
         })
     }
 
@@ -2664,26 +2672,103 @@ impl Rules<'_, '_> {
     }
 }
 
-/// The options' step, or the one line left when skips dropped the others (ADR 0007).
-pub(super) fn one_or_options(mut lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
-    if lines.len() == 1 {
-        return lines.remove(0).2;
+/// The options' step, or the one line left when skips dropped the others (ADR 0007) or when
+/// options that read alike collapsed into one (#69).
+pub(super) fn one_or_options(s: &Session, lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
+    let mut options = alike_collapsed(s, lines);
+    if options.len() == 1 {
+        return options.remove(0).2;
     }
-    options_step(lines)
+    options_step(options)
+}
+
+/// Options that read alike (the same play of the same print: "Retreat into Mega Lucario ex"
+/// for either of two on the Bench) collapsed into the one with the best odds, the first of
+/// equals (#69, `docs/ux-guidelines.md`). When their odds differ, the kept one names its
+/// target, so the player knows which copy is best.
+fn alike_collapsed(
+    s: &Session,
+    lines: Vec<(OptionPlay, Print, LineStep)>,
+) -> Vec<(OptionPlay, Print, LineStep, Option<OptionTarget>)> {
+    let mut kept: Vec<(OptionPlay, Print, LineStep, bool)> = Vec::new();
+    for (play, print, line) in lines {
+        match kept.iter_mut().find(|(p, q, _, _)| *p == play && *q == print) {
+            None => kept.push((play, print, line, false)),
+            Some(alike) => {
+                let (best, other) = (alike.2.odds(), line.odds());
+                alike.3 |= (best - other).abs() > 1e-12;
+                if other > best {
+                    alike.2 = line;
+                }
+            }
+        }
+    }
+    kept.into_iter()
+        .map(|(play, print, line, differ)| {
+            let target = if differ {
+                option_target(s, play, &line)
+            } else {
+                None
+            };
+            (play, print, line, target)
+        })
+        .collect()
+}
+
+/// The Pokémon in play the option's first play is onto or from: the Benched Pokémon retreated
+/// into, the Pokémon an Energy is attached to or evolved, the one whose Ability is used.
+fn option_target(s: &Session, play: OptionPlay, line: &LineStep) -> Option<OptionTarget> {
+    if matches!(
+        play,
+        OptionPlay::Keep | OptionPlay::KeepAbility | OptionPlay::KeepAttach
+    ) {
+        return None;
+    }
+    let LineStep::Command { command, .. } = line else {
+        return None;
+    };
+    let id = match command {
+        Command::Retreat { to } => *to,
+        Command::AttachEnergy { onto, .. } | Command::Evolve { onto, .. } => *onto,
+        Command::UseAbility { pokemon } => *pokemon,
+        _ => return None,
+    };
+    let state = s.state();
+    state.players.iter().find_map(|p| {
+        let spots = p.active.iter().map(|pk| (Slot::Active, pk));
+        let bench = p
+            .bench
+            .iter()
+            .enumerate()
+            .map(|(i, pk)| (Slot::Bench(i as u8 + 1), pk));
+        spots
+            .chain(bench)
+            .find(|(_, pk)| pk.stack.contains(&id))
+            .map(|(slot, pk)| OptionTarget {
+                print: pk
+                    .stack
+                    .last()
+                    .and_then(|&top| state.print_of(top))
+                    .unwrap_or_default()
+                    .to_string(),
+                slot,
+            })
+    })
 }
 
 /// A decision's options as a step: each with its line and odds, the best first (the first of
 /// equals stays first).
-fn options_step(lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
+fn options_step(lines: Vec<(OptionPlay, Print, LineStep, Option<OptionTarget>)>) -> LineStep {
     let steps = own_steps(&lines);
     let mut options: Vec<LineOption> = lines
         .into_iter()
         .zip(steps)
-        .map(|((play, print, line), steps)| LineOption {
+        .map(|((play, print, line, target), steps)| LineOption {
             steps,
             play,
             print,
             odds: line.odds(),
+            target,
             line: Box::new(line),
         })
         .collect();
@@ -2699,7 +2784,7 @@ fn options_step(lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
 /// another option's line also plays (where the lines rejoin), or its next decision or draw.
 /// Ultra Ball played: its play, its choices and benching what it found, up to Lillie's
 /// Determination, which the kept line plays too.
-fn own_steps(lines: &[(OptionPlay, Print, LineStep)]) -> Vec<u32> {
+fn own_steps(lines: &[(OptionPlay, Print, LineStep, Option<OptionTarget>)]) -> Vec<u32> {
     /// The commands a line plays before its first draw, every option of it followed.
     fn commands<'a>(step: &'a LineStep, out: &mut Vec<&'a Command>) {
         match step {
@@ -2718,7 +2803,7 @@ fn own_steps(lines: &[(OptionPlay, Print, LineStep)]) -> Vec<u32> {
     }
     let all: Vec<Vec<&Command>> = lines
         .iter()
-        .map(|(_, _, line)| {
+        .map(|(_, _, line, _)| {
             let mut out = Vec::new();
             commands(line, &mut out);
             out
@@ -2727,7 +2812,7 @@ fn own_steps(lines: &[(OptionPlay, Print, LineStep)]) -> Vec<u32> {
     lines
         .iter()
         .enumerate()
-        .map(|(i, (_, _, line))| {
+        .map(|(i, (_, _, line, _))| {
             let shared = |command: &Command| {
                 all.iter()
                     .enumerate()

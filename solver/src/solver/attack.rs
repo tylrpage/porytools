@@ -488,7 +488,7 @@ impl<'c> Rules<'_, 'c> {
             }
         }
         if !lines.is_empty() {
-            alt.line = Some(one_or_options(lines));
+            alt.line = Some(one_or_options(s, lines));
         }
         Ok(alt)
     }
@@ -1865,7 +1865,7 @@ impl<'c> Rules<'_, 'c> {
         Ok(if lines.is_empty() {
             best
         } else {
-            Some(one_or_options(lines))
+            Some(one_or_options(s, lines))
         })
     }
 

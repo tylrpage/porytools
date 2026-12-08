@@ -10,7 +10,7 @@ use crate::card_data::Cards;
 use crate::engine::{ChoiceKind, Command, Outcome, Pause, Pick, Session};
 
 use super::rules::attempt_traced;
-use super::{Attempt, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, SolveError};
+use super::{Attempt, GoalAnswer, GroupCards, LineOption, LineStep, OptionPlay, Question, Slot, SolveError};
 
 /// The table of the question's answer by the line rules, giving up past `max_positions`.
 pub fn rules_table(q: &Question, max_positions: u64) -> Result<String, SolveError> {
@@ -153,7 +153,7 @@ fn options_before_the_draw(cards: &Cards, step: &LineStep, parent: &str, out: &m
 /// An option in words: "play Ultra Ball", "keep Ultra Ball for the shuffle".
 fn option_words(cards: &Cards, option: &LineOption) -> String {
     let name = card_name(cards, &option.print);
-    match option.play {
+    let words = match option.play {
         OptionPlay::Play => format!("play {name}"),
         OptionPlay::Bench => format!("bench {name}"),
         OptionPlay::UseAbility => format!("use {name}'s Ability"),
@@ -164,6 +164,20 @@ fn option_words(cards: &Cards, option: &LineOption) -> String {
         OptionPlay::Attach => format!("attach {name}"),
         OptionPlay::KeepAttach => format!("attach {name} after the Supporter"),
         OptionPlay::Retreat => format!("retreat into {name}"),
+    };
+    match &option.target {
+        None => words,
+        Some(target) => {
+            let slot = match target.slot {
+                Slot::Active => "Active".to_string(),
+                Slot::Bench(n) => format!("Bench {n}"),
+            };
+            match option.play {
+                OptionPlay::Attach => format!("{words} to {} ({slot})", card_name(cards, &target.print)),
+                OptionPlay::Play => format!("{words} onto {} ({slot})", card_name(cards, &target.print)),
+                _ => format!("{words} ({slot})"),
+            }
+        }
     }
 }
 

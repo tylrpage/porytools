@@ -17,7 +17,7 @@ use super::line_rules::answer;
 use super::*;
 use crate::engine::{Command, Pick, Session};
 use crate::game::Id;
-use crate::solver::{GoalAnswer, LineStep, NoWay, OptionPlay, OutKind, OutPlace, Piece};
+use crate::solver::{GoalAnswer, LineStep, NoWay, OptionPlay, OptionTarget, OutKind, OutPlace, Piece, Slot};
 
 const KIERAN: &str = "PRE-113";
 const ENERGY_ATTACH_ITEM: &str = "TEST-17";
@@ -513,4 +513,145 @@ fn the_web_fixtures_of_can_attack_boards_are_current() {
     let (_, answer) = checked(&s, &mega_brave());
     assert!(no_way_of(&answer).is_some());
     super::line_rules::fixture("solver-no-way-board.json", s.record().to_json());
+}
+
+// Options that read alike (#69): the same play of the same print collapse into the best; the
+// kept one names its target only when their odds differ, and a lone option is no option.
+
+/// Going second: Riolu Active with 2 Psychic Energy (its Retreat Cost of 2 paid), two Mega
+/// Lucario ex on the Bench, the first with a Fighting Energy and the second with `on_second`
+/// (0 or 1); a Fighting Energy in hand, after a Poké Pad that found nothing.
+fn two_mega_lucario(on_second: u32) -> Session<'static> {
+    let list = [
+        (RIOLU, 3),
+        (PSYCHIC, 2),
+        (POKE_PAD, 1),
+        (FIGHTING, 3),
+        (MEGA_LUCARIO_EX, 2),
+    ];
+    let opening = [RIOLU, RIOLU, RIOLU, PSYCHIC, POKE_PAD, FIGHTING, HARIYAMA];
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 2, &[HARIYAMA; 6], PSYCHIC);
+    let riolu = active(&s);
+    attach(&mut s, PSYCHIC, riolu);
+    next_turn(&mut s, MEGA_LUCARIO_EX);
+    attach(&mut s, PSYCHIC, riolu);
+    for i in 0..2 {
+        let card = crate::cards::testing::in_hand(&s, MEGA_LUCARIO_EX)[0];
+        let onto = benched(&s, i);
+        s.submit(Command::Evolve { card, onto }).unwrap();
+        if i == 0 {
+            next_turn(&mut s, MEGA_LUCARIO_EX);
+        }
+    }
+    let first = benched(&s, 0);
+    attach(&mut s, FIGHTING, first);
+    next_turn(&mut s, FIGHTING);
+    if on_second == 1 {
+        let second = benched(&s, 1);
+        attach(&mut s, FIGHTING, second);
+        next_turn(&mut s, FIGHTING);
+    }
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn two_alike_mega_lucario_with_equal_odds_leave_no_options_step() {
+    // Either Mega Lucario ex with its Fighting Energy, retreated into, takes the one in hand
+    // for Mega Brave {F}{F}: "Retreat into Mega Lucario ex" twice at 100%. They collapse into
+    // the first, and one option left is no option: the line just retreats.
+    let s = two_mega_lucario(1);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        unreachable!()
+    };
+    let LineStep::Command { command, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(*command, Command::Retreat { to: benched(&s, 0) });
+}
+
+#[test]
+fn alike_options_with_different_odds_keep_the_best_naming_its_target() {
+    // The first Mega Lucario ex has a Fighting Energy: retreated into, the one in hand pays
+    // Mega Brave {F}{F}. The second has none: one attachment leaves it a Fighting short. The
+    // rules play the first (the second's line reaches nothing).
+    let s = two_mega_lucario(0);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        unreachable!()
+    };
+    let LineStep::Command { command, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    assert_eq!(*command, Command::Retreat { to: benched(&s, 0) });
+    // Both retreats offered, with another option: the two read alike and collapse into the
+    // first (100% against 0%), named by its place; the other option stays.
+    let retreat = |to: Id, reached: bool| LineStep::Command {
+        odds: if reached { 1.0 } else { 0.0 },
+        command: Command::Retreat { to },
+        nodes: Vec::new(),
+        next: Box::new(LineStep::End { reached }),
+    };
+    let lines = vec![
+        (
+            OptionPlay::Retreat,
+            MEGA_LUCARIO_EX.to_string(),
+            retreat(benched(&s, 1), false),
+        ),
+        (
+            OptionPlay::Retreat,
+            MEGA_LUCARIO_EX.to_string(),
+            retreat(benched(&s, 0), true),
+        ),
+        (
+            OptionPlay::Play,
+            SWITCH.to_string(),
+            LineStep::End { reached: false },
+        ),
+    ];
+    let LineStep::Options { options, .. } = crate::solver::rules::one_or_options(&s, lines) else {
+        panic!("an options step");
+    };
+    let picks: Vec<_> = options
+        .iter()
+        .map(|o| (o.play, o.print.as_str(), o.odds, o.target.clone()))
+        .collect();
+    let target = OptionTarget {
+        print: MEGA_LUCARIO_EX.into(),
+        slot: Slot::Bench(1),
+    };
+    assert_eq!(
+        picks,
+        [
+            (OptionPlay::Retreat, MEGA_LUCARIO_EX, 1.0, Some(target)),
+            (OptionPlay::Play, SWITCH, 0.0, None),
+        ]
+    );
+    // Equal odds: the first kept, its target not named.
+    let lines = vec![
+        (
+            OptionPlay::Retreat,
+            MEGA_LUCARIO_EX.to_string(),
+            retreat(benched(&s, 1), true),
+        ),
+        (
+            OptionPlay::Retreat,
+            MEGA_LUCARIO_EX.to_string(),
+            retreat(benched(&s, 0), true),
+        ),
+        (
+            OptionPlay::Play,
+            SWITCH.to_string(),
+            LineStep::End { reached: false },
+        ),
+    ];
+    let LineStep::Options { options, .. } = crate::solver::rules::one_or_options(&s, lines) else {
+        panic!("an options step");
+    };
+    assert_eq!(options.len(), 2);
+    assert_eq!(*options[0].line, retreat(benched(&s, 1), true));
+    assert_eq!(options[0].target, None);
 }

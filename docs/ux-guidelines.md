@@ -231,6 +231,12 @@ Studies and notes".
   is a choice of how to play ("Your play": solid, accent border); a picker of draw groups is
   for looking at what could happen ("If you draw": dashed, muted). Each has its words over
   it, never only an accessible name.
+- **Options at one step never read alike** (owner, 2026-12-08, #69): options that would
+  read the same ("Retreat into Mega Lucario ex" for either of two on the Bench) collapse
+  into the one with the best odds. When their odds differ, the kept one names its target
+  ("Retreat into Mega Lucario ex (Bench 2)", "Attach Basic Fighting Energy to Riolu
+  (Active)") so the player knows which copy is best; equal, it keeps the plain label. A lone
+  option is no option: the step is just the line's next play.
 - **A choice is grouped with what only it does** (owner, 2026-12-04): the rows made only
   because an option is picked sit with its picker, marked as one group, and a gap follows
   before the rows every option leads to, so it is plain which plays are part of the choice.

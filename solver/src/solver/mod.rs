@@ -48,8 +48,8 @@ mod trace;
 use key::{Key, Keys};
 pub use line::{
     Attempt, ChanceBranch, ChanceStep, Expand, GoalAnswer, GroupCards, LineOption, LineStep, LineTree, Move,
-    NoWay, OptionPlay, Others, Piece, Question, Skip, answer, attempt, line_tree, line_tree_from, line_tree_going,
-    line_tree_going_with, line_tree_with,
+    NoWay, OptionPlay, OptionTarget, Others, Piece, Question, Skip, Slot, answer, attempt, line_tree,
+    line_tree_from, line_tree_going, line_tree_going_with, line_tree_with,
 };
 pub use outs::{Out, OutKind, OutPlace, Outs, outs};
 use reach::Reacher;

@@ -63,8 +63,26 @@ export function exampleParts(
 
 /** An option's picker words: "Play Ultra Ball", "Keep Ultra Ball for the shuffle", "Use Lunar
  *  Cycle", "Use Lunar Cycle after the Supporter" (the Ability's name when the card has one),
- *  "Retreat into Mega Lucario ex". */
+ *  "Retreat into Mega Lucario ex". With its target (alike options collapsed into it with
+ *  different odds): "Retreat into Mega Lucario ex (Bench 2)", "Attach Basic Fighting Energy to
+ *  Riolu (Active)". */
 export function optionWords(db: CardDb, option: LineOption): string {
+  const words = playWords(db, option)
+  const { target } = option
+  if (!target) return words
+  const slot = target.slot === 'active' ? 'Active' : `Bench ${target.slot.bench}`
+  const onto = db.cardOfPrint(target.print)?.name ?? db.printLabel(target.print)
+  switch (option.play) {
+    case 'attach':
+      return `${words} to ${onto} (${slot})`
+    case 'play':
+      return `${words} onto ${onto} (${slot})`
+    default:
+      return `${words} (${slot})`
+  }
+}
+
+function playWords(db: CardDb, option: LineOption): string {
   const card = db.cardOfPrint(option.print)
   const name = card?.name ?? db.printLabel(option.print)
   switch (option.play) {

@@ -395,6 +395,13 @@ line made only because it was picked (owner, 2026-12-04): up to the first comman
 option's line also plays, where the lines rejoin, or its next decision or draw (play Ultra
 Ball: its play, its discard, its search and benching Makuhita, not the Lillie's Determination
 the kept line plays too). Valuing is done first, so no number changes.
+Options at one step never read alike (#69, `rules::one_or_options`): options with the same
+play of the same print (two "Retreat into Mega Lucario ex" for two on the Bench, two "Attach
+Basic Fighting Energy" onto two Riolu) collapse into the one with the best odds (equal: the
+first). When their odds differed, the kept option's `target` names the Pokémon its play is
+onto or from and its place (`OptionTarget`: its top card, Active or Bench 1 to 5), read
+"Retreat into Mega Lucario ex (Bench 2)", "Attach Basic Fighting Energy to Riolu (Active)";
+equal, it reads plain. One option left is no option: the step is that line's next play.
 Node 44's Lillie's draw: 158 groups reaching the goal shown as 6 entries (100%: two searches
 40.38%, Riolu or Solrock and a search 29.62%, Riolu and Solrock 3.78%; 70.41%: a search and
 the Energy 15.62%, Riolu or Solrock and the Energy 3.47%; 28.14%: the Energy 4.72%), and the
@@ -981,7 +988,8 @@ to bench (M6b 09 below adds the In play piece).
   line (not a skip).
 - **Options**: one per candidate and per way of the attachment (each Energy card that fills a
   short unit, by units and trigger), its best plan's line, named by its first play (a retreat
-  is `OptionPlay::Retreat`, "Retreat into …").
+  is `OptionPlay::Retreat`, "Retreat into …"); options that read alike collapse into the best
+  (#69, above).
 - **0% at once**: when every candidate has a piece with no way, the answer's `noWay` names
   the first ("Active", or "Energy" with the units). A candidate that something stops (Asleep,
   Paralyzed, a lockout on the attack) makes no plan of its own; M6b 11's ways below clear it,

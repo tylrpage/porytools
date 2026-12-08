@@ -75,6 +75,7 @@ describe("an option's words", () => {
       print,
       odds: 0.5,
       steps: 1,
+      target: null,
       line: { step: 'end', reached: true },
     })
     expect(optionWords(db, option('keep', '30C-128'))).toBe('Keep Ultra Ball for the shuffle')
@@ -90,5 +91,35 @@ describe("an option's words", () => {
       'Attach Enriching Energy after the Supporter',
     )
     expect(optionWords(db, option('retreat', 'ASC-105'))).toBe('Retreat into Lunatone')
+  })
+})
+
+describe("an option's target", () => {
+  // Options that read alike collapse into the best; when their odds differed, the kept one
+  // names which copy it plays onto or from (#69).
+  const option = (
+    play: LineOption['play'],
+    print: string,
+    target: LineOption['target'],
+  ): LineOption => ({
+    play,
+    print,
+    odds: 1,
+    steps: 1,
+    target,
+    line: { step: 'end', reached: true },
+  })
+  it('follows the words, with the Pokémon it is onto for an attach or an evolve', () => {
+    const lucario = 'MEG-77'
+    expect(
+      optionWords(db, option('retreat', lucario, { print: lucario, slot: { bench: 2 } })),
+    ).toBe('Retreat into Mega Lucario ex (Bench 2)')
+    expect(optionWords(db, option('attach', 'SSP-191', { print: 'MEG-76', slot: 'active' }))).toBe(
+      'Attach Enriching Energy to Riolu (Active)',
+    )
+    expect(optionWords(db, option('play', lucario, { print: 'MEG-76', slot: { bench: 1 } }))).toBe(
+      'Play Mega Lucario ex onto Riolu (Bench 1)',
+    )
+    expect(optionWords(db, option('retreat', lucario, null))).toBe('Retreat into Mega Lucario ex')
   })
 })

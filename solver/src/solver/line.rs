@@ -173,7 +173,28 @@ pub struct LineOption {
     /// it was picked, up to where its line rejoins another option's (a command both play), or
     /// its next decision or draw. The rest is the line after the choice.
     pub steps: u32,
+    /// The Pokémon its play is onto or from, named only when options that read alike
+    /// collapsed into this one and their odds differed (#69): which copy is best.
+    pub target: Option<OptionTarget>,
     pub line: Box<LineStep>,
+}
+
+/// The Pokémon in play an option's play is onto or from: its top card and where it is.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OptionTarget {
+    pub print: Print,
+    pub slot: Slot,
+}
+
+/// A place in play: the Active Spot, or a Bench position counted from 1.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Slot {
+    Active,
+    Bench(u8),
 }
 
 /// What an option does, for its picker's name.
