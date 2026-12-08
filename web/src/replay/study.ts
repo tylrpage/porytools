@@ -41,13 +41,12 @@ export type GoalHorizon = 'thisTurn' | 'nextTurn' | 'yourTurn1' | 'yourTurn2'
 
 const HORIZONS: readonly GoalHorizon[] = ['thisTurn', 'nextTurn', 'yourTurn1', 'yourTurn2']
 
-/** Whether this version can answer a goal (M6a, docs/solver.md, "Scope"): In hand rows only,
- *  by the end of this turn. Any other goal (Next turn, or from the setup by your turn 1 or 2,
- *  owner 2026-12-04) opens and shows, marked "Not available yet", with no run. */
-export function isAvailable(goal: Pick<StudyGoal, 'rows' | 'horizon'>): boolean {
-  return (
-    goal.horizon === 'thisTurn' && goal.rows.every((row) => row.every((p) => p.part === 'inHand'))
-  )
+/** Whether this version runs a goal: this turn, any of the builder's parts (M6b 12). Any
+ *  other goal (Next turn, or from the setup by your turn 1 or 2, owner 2026-12-04) opens and
+ *  shows, marked "Not available yet", with no run; a goal of this turn the line rules don't
+ *  answer yet says so after its run. */
+export function isAvailable(goal: Pick<StudyGoal, 'horizon'>): boolean {
+  return goal.horizon === 'thisTurn'
 }
 
 /** Going first or second, for a setup goal on a record that doesn't say (node 0). */

@@ -208,10 +208,7 @@ fn with_switch_in_hand_the_line_switches_then_attaches() {
     let s = lucario(1, &[SWITCH], &[]);
     let (odds, answer) = checked(&s, &mega_brave());
     assert_eq!(odds, 1.0);
-    assert_eq!(
-        best_line(&s, &answer),
-        ["Switch", "attach Basic Fighting Energy"]
-    );
+    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
 }
 
 #[test]
@@ -346,12 +343,7 @@ fn with_acceleration_the_energy_piece_has_a_way_with_the_attachment_used() {
 /// Going second: Riolu Active with nothing attached, a second Riolu on the Bench with a
 /// Fighting Energy, after a Poké Pad that found nothing; a Fighting Energy and Switch in hand.
 fn two_riolu() -> Session<'static> {
-    let list = [
-        (RIOLU, 2),
-        (FIGHTING, 2),
-        (POKE_PAD, 1),
-        (SWITCH, 1),
-    ];
+    let list = [(RIOLU, 2), (FIGHTING, 2), (POKE_PAD, 1), (SWITCH, 1)];
     let opening = [RIOLU, RIOLU, FIGHTING, POKE_PAD, SWITCH, FIGHTING, HARIYAMA];
     let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
     let bench = benched(&s, 0);
@@ -458,6 +450,67 @@ fn a_choose_1_supporter_is_played_for_its_switching_mode_wherever_it_sits() {
     assert_eq!(odds, 1.0);
     assert_eq!(
         best_line(&s, &answer),
-        ["Draw or Switch Supporter", "(mode 1)", "attach Basic Fighting Energy"]
+        [
+            "Draw or Switch Supporter",
+            "(mode 1)",
+            "attach Basic Fighting Energy"
+        ]
     );
+}
+
+// The builder's goals (ticket M6b 12): an `and` with an In hand part, and an `or` of two
+// attackers.
+
+#[test]
+fn can_attack_mega_lucario_ex_and_rare_candy_in_hand_keeps_the_rare_candy() {
+    // Rare Candy (MEG-125) in hand beside Switch: the line switches and attaches, and the Rare
+    // Candy is still in hand at its end.
+    const RARE_CANDY: &str = "MEG-125";
+    let s = lucario(1, &[SWITCH, RARE_CANDY], &[]);
+    let goal = Goal::And {
+        parts: vec![
+            mega_brave(),
+            Goal::InHand {
+                cards: CardGroup {
+                    names: Vec::new(),
+                    prints: vec![RARE_CANDY.into()],
+                },
+                at_least: 1,
+            },
+        ],
+    };
+    let (odds, answer) = checked(&s, &goal);
+    assert_eq!(odds, 1.0);
+    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+}
+
+#[test]
+fn an_or_of_two_attackers_takes_the_one_with_a_way() {
+    // No switching card and no retreat way: Mega Brave alone is 0%, the Active piece with no
+    // way. Riolu Active pays Accelerating Stab {F} with the turn's attachment, so the `or` is
+    // 100%, and no piece is named.
+    let s = lucario(1, &[], &[]);
+    let (odds, _) = checked(&s, &mega_brave());
+    assert_eq!(odds, 0.0);
+    let either = Goal::Or {
+        parts: vec![mega_brave(), can_attack(RIOLU, "Accelerating Stab")],
+    };
+    let (odds, answer) = checked(&s, &either);
+    assert_eq!(odds, 1.0);
+    assert_eq!(no_way_of(&answer), None);
+    assert_eq!(best_line(&s, &answer), ["attach Basic Fighting Energy"]);
+}
+
+#[test]
+fn the_web_fixtures_of_can_attack_boards_are_current() {
+    // `solver-can-attack-board.json`: the web's end to end Can attack test. Mega Brave with
+    // Switch in the hand, 100%; with no Switch (`solver-no-way-board.json`), 0%, the Active
+    // piece with no way.
+    let s = lucario(1, &[SWITCH], &[]);
+    assert_eq!(checked(&s, &mega_brave()).0, 1.0);
+    super::line_rules::fixture("solver-can-attack-board.json", s.record().to_json());
+    let s = lucario(1, &[], &[]);
+    let (_, answer) = checked(&s, &mega_brave());
+    assert!(no_way_of(&answer).is_some());
+    super::line_rules::fixture("solver-no-way-board.json", s.record().to_json());
 }

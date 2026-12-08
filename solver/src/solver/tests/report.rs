@@ -9,7 +9,7 @@ use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
 use crate::engine::Outcome;
 use crate::solver::{
-    Attempt, ChanceStep, DrawReport, GoalAnswer, GroupSource, LineRule, Question, SolveError, SolverReport,
+    Attempt, ChanceStep, DrawReport, GoalAnswer, GroupSource, LineRule, Question, SolverReport,
     reported_attempt,
 };
 
@@ -177,8 +177,8 @@ fn a_not_exact_error_carries_the_card_the_draw_and_the_harmless_stack() {
 }
 
 #[test]
-fn an_error_before_the_line_rules_carries_an_empty_section() {
-    // Next turn isn't covered yet: no line, no draw, no stack.
+fn a_goal_the_line_rules_dont_answer_yet_is_not_covered() {
+    // Next turn isn't covered yet: the page says "Not available yet" (M6b 12).
     let s = lillies_the_only_way();
     let record = s.record().clone();
     let goal = in_hand(RIOLU, 1);
@@ -186,10 +186,22 @@ fn an_error_before_the_line_rules_carries_an_empty_section() {
         horizon: Horizon::NextTurn,
         ..question(&record, &goal)
     };
-    let Attempt::Failed { message, solver } = reported_attempt(&q, u64::MAX) else {
+    assert_eq!(reported_attempt(&q, u64::MAX), Attempt::NotCovered);
+}
+
+#[test]
+fn an_error_before_the_line_rules_carries_an_empty_section() {
+    // A node the record doesn't have: no line, no draw, no stack.
+    let s = lillies_the_only_way();
+    let record = s.record().clone();
+    let goal = in_hand(RIOLU, 1);
+    let q = Question {
+        node: Some(record.nodes.len() + 5),
+        ..question(&record, &goal)
+    };
+    let Attempt::Failed { message: _, solver } = reported_attempt(&q, u64::MAX) else {
         panic!("not failed");
     };
-    assert_eq!(message, SolveError::NotCovered.to_string());
     assert_eq!(solver, SolverReport::default());
 }
 

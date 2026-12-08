@@ -48,6 +48,15 @@ export function tooBig() {
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
 
+/** Answers the oldest run still going as a goal the line rules don't answer yet. */
+export function notCovered() {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  run.worker.answered++
+  const json = JSON.stringify({ kind: 'notCovered' })
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
+}
+
 /** Fails the oldest run still going, as the solver does when it throws. */
 export function fail(message: string) {
   const [run] = running()

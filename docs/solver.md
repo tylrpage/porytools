@@ -137,9 +137,10 @@ positions are the groups, so their number follows the outs, not the deck.
 
 M6a answers **In hand, this turn** goals, first with the prizes known (after the player's
 first deck search), then before it. Other goal parts and horizons come later, each with line
-rules of its own, so nothing in the design is specific to In hand beyond the rules. The
-builder offers only In hand and This turn; goals of other kinds saved in a Study still open
-and show, marked "Not available yet".
+rules of its own, so nothing in the design is specific to In hand beyond the rules. M6b adds
+Can attack and In play ("Can attack goal (M6b)"); from M6b 12 the builder offers In hand, In
+play, Can attack and Energy attached, this turn; a goal the line rules don't answer yet, or of
+another horizon, shows "Not available yet".
 
 ### Outs
 
@@ -888,7 +889,12 @@ attack's text. The goal is checked when the player would attack, so "could decla
 
 **What the builder offers** (M6b): In hand, In play (in play, Active or Bench), Energy
 attached and Can attack, combined by `and` / `or`. An `and` unites the parts' pieces; an `or`
-is spread out as M6a does.
+is spread out as M6a does. **Built (M6b 12):** the builder offers the four and every goal of
+this turn runs; a goal the line rules don't cover yet (`SolveError::NotCovered`) comes back
+from the site's call as `Attempt::NotCovered`, and the page says "Not available yet". A 0%
+answer with `noWay` gets the page's one line naming the piece. Tests: "Can attack Mega Lucario
+ex and Rare Candy in hand" (the Rare Candy kept) and an `or` of Mega Lucario ex and Riolu
+(Mega Brave with no way, Accelerating Stab 100%), in `tests/can_attack.rs`.
 
 ### Pieces and ways
 

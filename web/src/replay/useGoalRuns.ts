@@ -13,6 +13,8 @@ export type RunStatus =
   | { kind: 'done'; answer: GoalAnswer }
   /** The search passed its position cap. */
   | { kind: 'tooBig' }
+  /** The line rules don't answer this goal yet. */
+  | { kind: 'notCovered' }
   | { kind: 'cancelled' }
   /** The run failed: why, and the solver section where it was raised (for Copy error). */
   | { kind: 'failed'; message: string; solver?: SolverReport }
@@ -56,6 +58,7 @@ export function useGoalRuns(runner: AnalysisRunner) {
           onStart: () => set({ kind: 'running', since: Date.now() }),
           onDone: (answer) => done({ kind: 'done', answer }),
           onTooBig: () => done({ kind: 'tooBig' }),
+          onNotCovered: () => done({ kind: 'notCovered' }),
           onError: (message, solver) => done({ kind: 'failed', message, solver }),
         }),
       )

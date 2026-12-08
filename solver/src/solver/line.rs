@@ -416,6 +416,9 @@ pub enum Attempt {
         positions: u64,
     },
     TooBig,
+    /// The line rules don't answer this goal or horizon yet (only from
+    /// `rules::reported_attempt`, the site's call): the page says "Not available yet".
+    NotCovered,
     /// The run failed (only from `rules::reported_attempt`, the site's call): the error's
     /// message and the solver section where it was raised.
     Failed {

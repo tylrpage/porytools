@@ -207,6 +207,13 @@ Studies and notes".
   has **Report issue** (owner, 2026-12-04; set apart by a rule and space): a box ("Please
   fill in what lines of play are missing, or what looks wrong") and text to copy and send. Words:
   goal, line, odds; never solver, rule, sample(d) or called.
+- **A 0% the analysis can explain says why, in one line** (M6b 12): when a piece of the goal
+  has no way left this turn, a plain line under the number names it in the player's terms
+  ("No way to get 2 more Energy onto Mega Lucario ex this turn"). Only for that reason: a 0%
+  with no such fact gets no line, never a guessed one.
+- **What this version can't answer is "Not available yet", never an error** (M6b 12): the
+  builder offers every part, and a goal the analysis doesn't cover yet says so in muted text,
+  with no Report issue, rather than a red "Couldn't find the odds".
 - **Long running work never blocks the page.** It runs in workers, queues ("Waiting"),
   survives moving to another node, and can be cancelled. Saved work (a Study) reruns only
   what you look at.

@@ -252,7 +252,7 @@ impl std::fmt::Display for SolveError {
             SolveError::GoingFirstOrSecond => write!(f, "say whether you go first or second"),
             SolveError::GoingFixed => write!(f, "the record says who goes first"),
             SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
-            SolveError::NotCovered => write!(f, "only In hand goals, this turn, are answered yet"),
+            SolveError::NotCovered => write!(f, "the line rules don't answer this goal yet"),
             SolveError::NotExact { card, draw } => write!(
                 f,
                 "{draw}'s draw counts {card} apart from cards an earlier draw counted with it as harmless"

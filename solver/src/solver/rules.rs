@@ -33,11 +33,16 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
     Ok(attempt_traced(q, max_positions)?.0)
 }
 
-/// The site's call (`wasm::line_tree`): as `attempt`, an error as `Attempt::Failed` with the
-/// solver section where it was raised (`report.rs`).
+/// The site's call (`wasm::line_tree`): as `attempt`, a goal the line rules don't answer yet
+/// as `Attempt::NotCovered`, another error as `Attempt::Failed` with the solver section where
+/// it was raised (`report.rs`).
 pub fn reported_attempt(q: &Question, max_positions: u64) -> Attempt {
     match attempt_reporting(q, max_positions) {
         Ok((attempt, _)) => attempt,
+        Err(Failure {
+            error: SolveError::NotCovered,
+            ..
+        }) => Attempt::NotCovered,
         Err(failure) => Attempt::Failed {
             message: failure.error.to_string(),
             solver: *failure.solver,

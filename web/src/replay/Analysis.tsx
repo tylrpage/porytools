@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import CardName from '../components/CardName.tsx'
+import type { NoWay } from '../game/types/NoWay'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import type { Skip } from '../game/types/Skip'
@@ -395,6 +396,19 @@ function Running({ since, onCancel }: { since: number; onCancel(): void }) {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
+/** The piece of the goal with no way left, for a 0% answer ("No way to get 2 more Energy onto
+ *  Mega Lucario ex this turn"). */
+function noWayWords({ pokemon, piece }: NoWay): string {
+  switch (piece.piece) {
+    case 'inPlay':
+      return `No way to get ${pokemon} into play this turn`
+    case 'active':
+      return `No way to get ${pokemon} into the Active Spot this turn`
+    case 'energy':
+      return `No way to get ${piece.units} more Energy onto ${pokemon} this turn`
+  }
+}
+
 function GoalCard({
   view,
   supportDb,
@@ -450,7 +464,9 @@ function GoalCard({
       <p className="goal-words">{words}</p>
       <p className="muted small">{horizonWords(when)}</p>
       <HorizonLine when={when} />
-      {!available && <p className="goal-status muted">Not available yet</p>}
+      {(!available || status.kind === 'notCovered') && (
+        <p className="goal-status muted">Not available yet</p>
+      )}
       {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
       {status.kind === 'tooBig' && (
         <p className="goal-status">
@@ -499,6 +515,9 @@ function GoalCard({
             <p className="goal-picked small">
               {`With your choices: ${wholePercent(picksOdds(status.answer.tree.root, lines.picks(goal.id)))}`}
             </p>
+          )}
+          {status.answer.odds === 0 && status.answer.noWay && (
+            <p className="goal-no-way">{noWayWords(status.answer.noWay)}</p>
           )}
           <SkippedLine count={status.answer.skipped?.length ?? 0} />
           <OutsLine outs={status.answer.outs} cards={run.cards} />

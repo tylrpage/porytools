@@ -1,12 +1,13 @@
 // One search a goal (docs/replay-viewer.md, "Running" and "A result"): a goal past the position
-// cap reads "Too big for now", and a goal of a kind this version can't answer is marked "Not
-// available yet" and runs nothing. Runs are stubbed: a fake Worker takes each run and the test
+// cap reads "Too big for now", a goal of a horizon this version can't answer is marked "Not
+// available yet" and runs nothing, and one of this turn the line rules don't answer yet says
+// "Not available yet" after its run. Runs are stubbed: a fake Worker takes each run and the test
 // answers it.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker, running, tooBig } from '../game/fakeAnalysisWorker.ts'
+import { answer, FakeWorker, notCovered, running, tooBig } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
@@ -85,7 +86,7 @@ describe('one search a goal', () => {
 })
 
 describe('the goal builder', () => {
-  it('offers In hand only', async () => {
+  it('offers the four parts', async () => {
     seed([])
     const sheet = await open()
     const part = within(sheet).getByRole('combobox', { name: 'Part' })
@@ -93,7 +94,7 @@ describe('the goal builder', () => {
       within(part)
         .getAllByRole('option')
         .map((o) => o.textContent),
-    ).toEqual(['In hand'])
+    ).toEqual(['In hand', 'In play', 'Can attack', 'Energy attached'])
   })
 })
 
@@ -110,21 +111,24 @@ describe('a goal this version can not answer', () => {
   const setup: StudyGoal = { ...inHand, id: 3, horizon: 'yourTurn1' }
 
   it('opens marked "Not available yet" and runs nothing', async () => {
-    seed([inPlay, nextTurn, setup])
+    seed([nextTurn, setup])
     const sheet = await open()
     const cards = within(sheet).getAllByRole('article')
-    expect(cards).toHaveLength(3)
+    expect(cards).toHaveLength(2)
     for (const card of cards) expect(card).toHaveTextContent('Not available yet')
     expect(running()).toHaveLength(0)
     expect(sheet).not.toHaveTextContent('Waiting')
   })
 
-  it('still runs the goals beside it', async () => {
+  it("of this turn runs, and says Not available yet when the line rules don't answer it", async () => {
     seed([inPlay, inHand])
     const sheet = await open()
     expect(running()).toHaveLength(1)
+    notCovered()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
-    expect(within(sheet).getAllByRole('article')[1]).toHaveTextContent('50%')
+    const cards = within(sheet).getAllByRole('article')
+    expect(cards[0]).toHaveTextContent('Not available yet')
+    expect(cards[1]).toHaveTextContent('50%')
   })
 })
 

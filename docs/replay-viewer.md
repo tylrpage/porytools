@@ -247,14 +247,15 @@ a single point and the scrub buttons are disabled.
 ### The goal builder
 - The odds page's form: rows of conditions, "or" within a group, "and" between groups
   (`(A or B) and C`). Each row starts with a **part**, and the rest of the row follows it:
-  - **In hand**: at least N of a card or group (`CardSelect`). The only part the builder
-    offers in M6a (`docs/solver.md`, "Scope"); more come with their line rules.
-  - Kept for goals saved in a Study, which still open, read in words and reopen on Edit with
-    their part, but are marked **Not available yet** and run nothing: **In play** (at
-    least N of a card or group, and where: In play / Active / Bench; a Stadium is In play
-    only), **Can attack** (a Pokémon name from your deck, then one of its attacks), **Energy
-    attached** (at least N Energy of a type, or Any, on a Pokémon name), and **Played this
-    turn** (M6 22).
+  - **In hand**: at least N of a card or group (`CardSelect`).
+  - **In play**: at least N of a card or group, and where: In play / Active / Bench; a
+    Stadium is In play only.
+  - **Can attack**: a Pokémon name from your deck, then one of its attacks.
+  - **Energy attached**: at least N Energy of a type, or Any, on a Pokémon name.
+  - The four are offered from M6b 12 (`docs/solver.md`, "Can attack goal (M6b)"). Which
+    combinations the line rules answer is the solver's call: one they don't answer yet
+    (Energy attached alone, In play of 2 or more, an `and` whose In hand part doesn't hold
+    yet) runs and says **Not available yet**. **Played this turn** (M6 22) is not offered.
 - Pokémon are picked **by name**, never as a card on the board: a goal is about the next
   Dragapult ex as much as the one in play, and node 0 has no cards in play.
 - **Groups:** the built-ins (Pokémon, Basic Pokémon…) and custom groups made in the
@@ -282,10 +283,11 @@ a single point and the scrub buttons are disabled.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
   number misleads. Moving to another node doesn't cancel it.
 - Past the position cap, the card says **"Too big for now"**: no number, no estimate.
-- A goal of a kind this version can't answer (a saved Next turn, In play, Can attack or
-  Energy attached goal, and every setup goal: By your turn 1 / 2, owner 2026-12-04, until the
-  line rules cover the opening hand and the opponent's turn) says **"Not available yet"** and
-  runs nothing. The builder still offers the setup horizons.
+- A goal of a horizon this version can't answer (a saved Next turn goal, and every setup
+  goal: By your turn 1 / 2, owner 2026-12-04, until the line rules cover the opening hand and
+  the opponent's turn) says **"Not available yet"** and runs nothing. The builder still offers
+  the setup horizons. A goal of this turn always runs; when the line rules don't answer its
+  parts yet, the run ends in **"Not available yet"** too (M6b 12), with no Report issue.
 - A node before the player's first deck search answers like any other (M6a 09): the first
   search's prizes are a chance step.
 - A goal that already holds at the node: "Already true here", no number, no line tree.
@@ -294,7 +296,11 @@ a single point and the scrub buttons are disabled.
 Top to bottom:
 1. The goal in words and its horizon ("This turn"; "Next turn" with "If your opponent does
    nothing on their turn"; at node 0 "By your turn 2, going second").
-2. "Best line porytools found" over the number: **64%**. Whole percents; "<1%" and ">99%",
+2. "Best line porytools found" over the number: **64%**. A 0% answer because a piece of a
+   Can attack or In play goal has no way left this turn (`docs/solver.md`, "Pieces and ways")
+   says which under the number, in one line: "No way to get 2 more Energy onto Mega Lucario
+   ex this turn", "No way to get Mega Lucario ex into the Active Spot this turn", "No way to
+   get Mega Lucario ex into play this turn" (M6b 12). Other 0% answers have no such line. Whole percents; "<1%" and ">99%",
    never 0% or 100% unless exact. Under it, "With your choices: 52%": the odds with the
    options picked in the line tree (the best where none is picked), every draw group weighted
    by its chance; picking a draw group doesn't change it (M6a 07, owner 2026-12-04).

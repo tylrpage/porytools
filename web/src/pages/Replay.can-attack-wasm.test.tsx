@@ -1,0 +1,75 @@
+// A Can attack goal end to end through the real WASM solver (ticket M6b 12). The fixtures are
+// written by the solver's tests (`can_attack.rs`, `lucario`): going second, Riolu Active with
+// a Psychic Energy (Retreat Cost 2), Mega Lucario ex on the Bench with one Fighting Energy
+// (Mega Brave {F}{F}), a Fighting Energy in hand and the prizes known.
+// `solver-can-attack-board.json` has Switch in hand too; `solver-no-way-board.json` has no
+// switching card, and the one attachment can't pay both the retreat and Mega Brave. A file of
+// its own, since the card data loads once per file.
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '../App.tsx'
+import { fixtureFetch } from '../cards/fixture.ts'
+import { loadSolver } from '../game/solver.ts'
+import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
+import canAttackBoard from '../../../solver/tests/fixtures/solver-can-attack-board.json?raw'
+import noWayBoard from '../../../solver/tests/fixtures/solver-no-way-board.json?raw'
+import cardsJson from '../../public/data/cards.json?raw'
+
+beforeAll(async () => {
+  const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
+    c.charCodeAt(0),
+  )
+  await loadSolver(bytes)
+})
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.stubGlobal('fetch', vi.fn(fixtureFetch(cardsJson)))
+})
+
+/** Real searches on a busy machine (the whole suite at once) can take a few seconds. */
+const slow = { timeout: 5000 }
+
+/** Opens the record at its last node and asks "Mega Lucario ex can attack with Mega Brave". */
+async function megaBrave(record: string) {
+  localStorage.setItem(
+    'porytools.replay.session',
+    JSON.stringify({ kind: 'study', study: { record: JSON.parse(record), notes: [] } }),
+  )
+  render(
+    <MemoryRouter initialEntries={['/replay']}>
+      <App />
+    </MemoryRouter>,
+  )
+  await screen.findByRole('slider', { name: 'Action' })
+  fireEvent.keyDown(window, { key: 'End' })
+  fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
+  const sheet = screen.getByRole('dialog', { name: 'Analysis' })
+  const choose = (name: string, label: string) => {
+    const select = within(sheet).getAllByRole('combobox', { name }).at(-1)!
+    const option = within(select).getByRole('option', { name: label }) as HTMLOptionElement
+    fireEvent.change(select, { target: { value: option.value } })
+  }
+  choose('Part', 'Can attack')
+  choose('Pokémon', 'Mega Lucario ex')
+  choose('Attack', 'Mega Brave')
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
+  return within(sheet).getAllByRole('article')[0]
+}
+
+describe('a Can attack goal', () => {
+  it('answers with Switch in hand: Switch, then the Energy onto Mega Lucario ex', async () => {
+    const card = await megaBrave(canAttackBoard)
+    expect(card).toHaveTextContent('Mega Lucario ex can attack with Mega Brave')
+    expect(await within(card).findByText('100%', {}, slow)).toBeVisible()
+    expect(card).toHaveTextContent('Play SwitchAttach Basic Fighting Energy to Mega Lucario ex')
+    expect(card).not.toHaveTextContent('No way to get')
+  }, 20_000)
+
+  it('with no way to the Active Spot, says so under 0%', async () => {
+    const card = await megaBrave(noWayBoard)
+    expect(await within(card).findByText('0%', {}, slow)).toBeVisible()
+    expect(card).toHaveTextContent('No way to get Mega Lucario ex into the Active Spot this turn')
+  }, 20_000)
+})
