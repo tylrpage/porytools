@@ -714,6 +714,19 @@ impl<'a> Builder<'a> {
         opponent_print: Option<&str>,
         quiet: bool,
     ) -> usize {
+        let names = self.names_told_apart(&options);
+        self.choose_named(prompt, options, names, opponent_print, quiet)
+    }
+
+    /// `choose_point` with the names it tells apart given (`Point::names`).
+    fn choose_named(
+        &mut self,
+        prompt: String,
+        options: Vec<Pick>,
+        names: BTreeSet<String>,
+        opponent_print: Option<&str>,
+        quiet: bool,
+    ) -> usize {
         if options.len() <= 1 {
             return 0;
         }
@@ -736,7 +749,6 @@ impl<'a> Builder<'a> {
                 .unwrap_or(0)
                 .min(options.len() - 1),
         };
-        let names = self.names_told_apart(&options);
         self.points.push(Point {
             key,
             node: self.actions.len(),
@@ -801,7 +813,9 @@ impl<'a> Builder<'a> {
     }
 
     /// One of these attached cards. Copies on different Pokémon lead to different tables, so
-    /// they're told apart by their holder (and copies on one holder are the same pick).
+    /// they're told apart by their holder (and copies on one holder are the same pick). The
+    /// options are the holders, so the page asks it on the board; the names told apart are
+    /// still the attached cards' (which holder changes no card's text).
     fn choose_attached(&mut self, ids: Vec<Id>, prompt: String) -> Id {
         let holder_sig = |b: &Self, a: Id| {
             let holder = (0..2)
@@ -819,8 +833,25 @@ impl<'a> Builder<'a> {
             .into_iter()
             .filter(|&id| seen.insert(holder_sig(self, id)))
             .collect();
-        let options = distinct.iter().map(|&id| Pick::Instance(id)).collect();
-        distinct[self.choose(prompt, options)]
+        let cards: Vec<Pick> = distinct.iter().map(|&id| Pick::Instance(id)).collect();
+        let names = self.names_told_apart(&cards);
+        let holders: Option<Vec<Id>> = distinct
+            .iter()
+            .map(|&a| {
+                (0..2)
+                    .flat_map(|p| self.pokemon(p))
+                    .find(|(_, pk)| pk.attached.contains(&a))
+                    .map(|(_, pk)| pk.stack[0])
+            })
+            .collect();
+        // Two texts of a name on one holder (or a card not attached): the cards themselves.
+        let options = match holders {
+            Some(h) if h.iter().collect::<BTreeSet<_>>().len() == h.len() => {
+                h.into_iter().map(Pick::Instance).collect()
+            }
+            _ => cards,
+        };
+        distinct[self.choose_named(prompt, options, names, None, false)]
     }
 
     /// A limit on the player ("You can't use more than 1 Lunar Cycle Ability each turn";
@@ -1649,7 +1680,7 @@ impl<'a> Builder<'a> {
         if ids.is_empty() {
             return contra(format!("{card} isn't in play"));
         }
-        let id = self.choose_attached(ids, format!("Which {card} was activated?"));
+        let id = self.choose_attached(ids, format!("Which Pokémon's {card} was activated?"));
         let owner = self.state.cards[&id].owner;
         let holder = (0..2)
             .flat_map(|p| self.pokemon(p))
@@ -2895,7 +2926,7 @@ impl<'a> Builder<'a> {
             if from.is_empty() {
                 return contra(format!("no other Pokémon had {card} to move"));
             }
-            let id = self.choose_attached(from, format!("Which {card} was moved?"));
+            let id = self.choose_attached(from, format!("Which Pokémon was {card} moved from?"));
             return self.change(ChangeKind::Move {
                 cards: vec![id],
                 to: dest,

@@ -69,7 +69,10 @@ for now. Later: several saved sessions to switch between.
   usual, up to the question.
 - **Which card on the board:** the options get the usual highlight outline plus a "Pick"
   label. Tapping one opens its close-up, which has **Confirm** (only for options; the
-  close-up will gain more later). Other cards open their close-up as usual.
+  close-up will gain more later). Other cards open their close-up as usual. A question about
+  an attached card (which Energy moved, which Tool or Energy was activated) asks whose it
+  was: its options are the Pokémon holding one ("Which Pokémon was Basic Grass Energy moved
+  from?"), never a panel of identical attached cards.
 - **Anything else** (a print, a prize): a panel in the board's place (owner, round 6),
   with the options as card images in a balanced grid, so the banner, the scrub buttons and
   the Log column stay in reach. Its sticky top bar holds its actions (Report a problem,

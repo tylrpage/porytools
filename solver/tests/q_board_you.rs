@@ -136,3 +136,103 @@ fn the_lunatone_that_used_lunar_cycle_is_marked() {
     assert_eq!(state.cards[&used[0]].card.as_deref(), Some("MEG-74"));
     assert_eq!(game::queries::ability_uses_this_turn(&state), vec![(0, used[0])]);
 }
+
+const VENUSAUR: &str = "tests/fixtures/live/venusaur-solar-transfer.txt";
+
+/// Which attached Energy moved (Solar Transfer) is asked as whose it was: the options are
+/// the Pokémon it could have moved from, so the page asks it on the board.
+#[test]
+fn whose_energy_moved_is_a_board_pick() {
+    let log = read(VENUSAUR);
+    let input = ImportInput {
+        decklist: decklist(&read("tests/fixtures/live/venusaur-solar-transfer.deck.txt")),
+        ..Default::default()
+    };
+    let r = run(&log, &input);
+    let first = &r.questions[0];
+    assert_eq!(
+        first.key.line,
+        line_of(&log, "Player's Mega Venusaur ex used Solar Transfer.", 0)
+    );
+    assert_eq!(first.prompt, "Which Pokémon was Basic Grass Energy moved from?");
+    let state = game::fold(&r.record, Some(first.node - 1)).unwrap();
+    let ps = &state.players[0];
+    let cards = cards();
+    let name = |id: u32| cards.of_print(state.print_of(id).unwrap()).unwrap().name.clone();
+    assert!(first.options.len() >= 2, "{first:?}");
+    for o in &first.options {
+        let import::Pick::Instance(id) = o else {
+            panic!("{first:?}")
+        };
+        let holder = ps
+            .active
+            .iter()
+            .chain(&ps.bench)
+            .find(|p| p.stack[0] == *id)
+            .unwrap_or_else(|| panic!("not one of your Pokémon: {first:?}"));
+        // A Pokémon that holds a Basic Grass Energy, and not Venusaur itself (the
+        // Energy moves to it).
+        assert!(
+            holder.attached.iter().any(|&a| name(a) == "Basic Grass Energy"),
+            "{first:?}"
+        );
+        assert_ne!(name(*holder.stack.last().unwrap()), "Mega Venusaur ex");
+    }
+    // Every answer still fits.
+    let mut input = input;
+    input.answers = answer_all(&r);
+    assert!(run(&log, &input).questions.is_empty());
+}
+
+/// Which attached card was activated is asked the same way: whose Lucky Helmet it was. The
+/// opponent's second Lucky Helmet (on Chikorita) is added to a real log, so two Pokémon have
+/// one when it's activated.
+#[test]
+fn whose_card_was_activated_is_a_board_pick() {
+    let played = "Opponent played Chikorita to the Bench.\n";
+    let log = read("tests/fixtures/live/alakazam-ogerpon-meganium.txt")
+        .replacen(
+            played,
+            &format!("{played}Opponent attached Lucky Helmet to Chikorita on the Bench.\n"),
+            1,
+        )
+        // One card fewer in hand from then on.
+        .replacen(
+            "- Opponent shuffled 7 cards into their deck.",
+            "- Opponent shuffled 6 cards into their deck.",
+            1,
+        );
+    let input = ImportInput {
+        decklist: decklist(&read("tests/fixtures/live/alakazam-ogerpon-meganium.deck.txt")),
+        ..Default::default()
+    };
+    let r = run(&log, &input);
+    let asked = common::asked_at(&r, &log, "Lucky Helmet was activated.");
+    let [q] = asked[..] else {
+        panic!("{:?}", shape(&r));
+    };
+    assert_eq!(q.prompt, "Which Pokémon's Lucky Helmet was activated?");
+    let state = game::fold(&r.record, Some(q.node - 1)).unwrap();
+    let ps = &state.players[1];
+    let cards = cards();
+    let name = |id: u32| cards.of_print(state.print_of(id).unwrap()).unwrap().name.clone();
+    let mut holders: Vec<String> = q
+        .options
+        .iter()
+        .map(|o| {
+            let import::Pick::Instance(id) = o else {
+                panic!("{q:?}")
+            };
+            let pk = ps
+                .active
+                .iter()
+                .chain(&ps.bench)
+                .find(|p| p.stack[0] == *id)
+                .unwrap_or_else(|| panic!("not one of the opponent's Pokémon: {q:?}"));
+            assert!(pk.attached.iter().any(|&a| name(a) == "Lucky Helmet"));
+            name(*pk.stack.last().unwrap())
+        })
+        .collect();
+    holders.sort();
+    assert_eq!(holders, ["Chikorita", "Teal Mask Ogerpon ex"]);
+}

@@ -8,6 +8,8 @@ import { fixtureFetch } from '../cards/fixture.ts'
 import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import cardsJson from '../../public/data/cards.json?raw'
+import venusaurLog from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.txt?raw'
+import venusaurDeck from '../../../solver/tests/fixtures/live/venusaur-solar-transfer.deck.txt?raw'
 
 beforeAll(async () => {
   const bytes = Uint8Array.from(atob(wasmDataUrl.slice(wasmDataUrl.indexOf(',') + 1)), (c) =>
@@ -271,6 +273,47 @@ describe('Live log import', () => {
     expect(screen.getByRole('button', { name: 'Copy Study' })).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'End' })
     expect(document.querySelector('.caption')!.textContent).toMatch(/Game over/)
+  })
+
+  it('asks whose Energy moved on the board: only the Pokémon it could have come from', async () => {
+    renderReplay()
+    const live = await screen.findByRole('region', { name: 'PTCG Live log' })
+    fireEvent.change(within(live).getByLabelText('PTCG Live log'), {
+      target: { value: venusaurLog },
+    })
+    fireEvent.change(within(live).getByLabelText('Your decklist'), {
+      target: { value: venusaurDeck },
+    })
+    fireEvent.click(within(live).getByRole('button', { name: 'Import' }))
+
+    const prompt = 'Which Pokémon was Basic Grass Energy moved from?'
+    await screen.findByRole('region', { name: 'Import question' })
+    const banner = () => screen.getByRole('region', { name: 'Import question' })
+    expect(banner()).toHaveTextContent(prompt)
+    expect(banner()).toHaveTextContent(/1 of \d/)
+    // Asked on the board: no options panel, nothing to switch to.
+    expect(screen.queryByRole('region', { name: prompt })).toBeNull()
+    expect(within(banner()).queryByRole('button', { name: 'Show board' })).toBeNull()
+
+    // The options are Teal Mask Ogerpon ex holding the Energy; Mega Venusaur ex isn't one.
+    const options = () => screen.getAllByRole('button', { name: /, an option to pick$/ })
+    expect(options().length).toBeGreaterThanOrEqual(2)
+    for (const o of options()) expect(o).toHaveAccessibleName(/^Bench: Teal Mask Ogerpon ex/)
+    const venusaur = screen.getByRole('button', { name: /^Active: Mega Venusaur ex/ })
+    expect(venusaur).not.toHaveAccessibleName(/an option to pick|your pick/)
+    fireEvent.click(venusaur)
+    expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+
+    // Tapping an option and confirming answers it.
+    const next = () => within(banner()).getByRole('button', { name: /^(Next|Finish)$/ })
+    expect(next()).toBeDisabled()
+    fireEvent.click(options()[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+    expect(screen.getByRole('button', { name: /, your pick$/ })).toHaveAccessibleName(
+      /^Bench: Teal Mask Ogerpon ex/,
+    )
+    expect(next()).toBeEnabled()
   })
 
   it("asks the opponent's prints first, picking one or more", async () => {

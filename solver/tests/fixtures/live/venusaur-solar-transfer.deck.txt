@@ -1,0 +1,31 @@
+Pokémon: 11
+2 Meowth ex POR 62
+2 Bayleef MEG 9
+3 Chikorita ASC 8
+2 Bulbasaur MEG 1
+2 Mega Venusaur ex MEG 3
+2 Ivysaur MEG 2
+2 Teal Mask Ogerpon ex TWM 25
+1 Regigigas PRE 86
+1 Fezandipiti ex SFA 38
+2 Teal Mask Ogerpon ex TWM 190
+2 Meganium MEG 10
+
+Trainer: 12
+4 Bug Catching Set PRE 102
+4 Ultra Ball ASC 264
+1 Grand Tree SCR 136
+2 Boss's Orders ASC 256
+1 Night Stretcher SSP 251
+1 Lana's Aid TWM 155
+4 Lillie's Determination ASC 192
+4 Forest of Vitality MEG 117
+1 Wally's Compassion MEG 132
+1 Judge POR 76
+1 Dawn PFL 87
+3 Poké Pad POR 113
+
+Energy: 1
+12 Basic {G} Energy MEE 1
+
+Total Cards: 60

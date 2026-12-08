@@ -1,0 +1,244 @@
+Setup
+Opponent chose heads for the opening coin flip.
+Opponent won the coin toss.
+Opponent decided to go second.
+Opponent drew 7 cards for the opening hand.
+- 7 drawn cards.
+Player drew 7 cards for the opening hand.
+- 7 drawn cards.
+   • Basic Grass Energy, Meowth ex, Ivysaur, Ultra Ball, Basic Grass Energy, Chikorita, Wally's Compassion
+Opponent played N's Zorua to the Active Spot.
+Player played Chikorita to the Active Spot.
+
+Player's Turn
+Player drew Bulbasaur.
+Player played Bulbasaur to the Bench.
+Player attached Basic Grass Energy to Chikorita in the Active Spot.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played N's Zorua to the Bench.
+Opponent played Secret Box.
+- Opponent discarded 3 cards.
+   • Transformation Tome, Basic Darkness Energy, Special Red Card
+- Opponent drew 4 cards.
+   • Buddy-Buddy Poffin, Binding Mochi, Lillie's Determination, N's Castle
+- Opponent shuffled their deck.
+Opponent played Buddy-Buddy Poffin.
+- Opponent drew N's Zorua and played it to the Bench.
+- Opponent shuffled their deck.
+Opponent played N's PP Up.
+- Opponent attached Basic Darkness Energy to N's Zorua on the Bench.
+Opponent attached Binding Mochi to N's Zorua on the Bench.
+Opponent played N's Castle to the Stadium spot.
+Opponent played Lillie's Determination.
+- Opponent shuffled a card into their deck.
+- Opponent drew 8 cards.
+Opponent played N's Darumaka to the Bench.
+Opponent attached Basic Darkness Energy to N's Zorua on the Bench.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Basic Grass Energy.
+Player evolved Bulbasaur to Ivysaur on the Bench.
+Player played Meowth ex to the Bench.
+Player's Meowth ex used Last-Ditch Catch.
+- Player drew Dawn.
+- Player shuffled their deck.
+Player played Dawn.
+- Player drew 3 cards.
+   • Teal Mask Ogerpon ex, Bayleef, Mega Venusaur ex
+- Player shuffled their deck.
+Player evolved Chikorita to Bayleef in the Active Spot.
+Player played Teal Mask Ogerpon ex to the Bench.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Bulbasaur.
+Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+Player ended their turn.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved N's Zorua to N's Zoroark ex on the Bench.
+Opponent evolved N's Zorua to N's Zoroark ex in the Active Spot.
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Buddy-Buddy Poffin.
+- Opponent drew 2 cards.
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Poké Pad.
+- Opponent drew 2 cards.
+Opponent attached Basic Darkness Energy to N's Zoroark ex in the Active Spot.
+Opponent retreated N's Zoroark ex to the Bench.
+Opponent's N's Zoroark ex is now in the Active Spot.
+Opponent attached Binding Mochi to N's Zoroark ex on the Bench.
+Opponent played N's Zekrom to the Bench.
+Opponent's N's Zoroark ex used Night Joker on Player’s Bayleef for 250 damage.
+- Opponent chose Rampaging Thunder
+Player's Bayleef was Knocked Out!
+- 2 cards were discarded from Player's Bayleef.
+   • Basic Grass Energy, Chikorita
+Opponent took a Prize card.
+A card was added to Opponent's hand.
+Player's Teal Mask Ogerpon ex is now in the Active Spot.
+
+Player's Turn
+Player drew Lillie's Determination.
+Player evolved Ivysaur to Mega Venusaur ex on the Bench.
+Player played Lillie's Determination.
+- Player shuffled 3 cards into their deck.
+   • Ultra Ball, Wally's Compassion, Bulbasaur
+- Player drew 8 cards.
+   • Lillie's Determination, Teal Mask Ogerpon ex, Poké Pad, Basic Grass Energy, Ultra Ball, Meganium, Bug Catching Set, Lillie's Determination
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex in the Active Spot.
+- Player drew Ultra Ball.
+Player played Bug Catching Set.
+- Player drew 2 cards.
+   • Basic Grass Energy, Teal Mask Ogerpon ex
+- Player shuffled their deck.
+Player played Teal Mask Ogerpon ex to the Bench.
+Player played Poké Pad.
+- Player drew Chikorita.
+- Player shuffled their deck.
+Player played Teal Mask Ogerpon ex to the Bench.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Basic Grass Energy.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Bulbasaur.
+Player retreated Teal Mask Ogerpon ex to the Bench.
+- Basic Grass Energy was discarded from Player's Teal Mask Ogerpon ex.
+Player's Mega Venusaur ex is now in the Active Spot.
+Player played Chikorita to the Bench.
+Player's Mega Venusaur ex used Solar Transfer.
+- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.
+- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.
+- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.
+- Player attached Basic Grass Energy to Mega Venusaur ex in the Active Spot.
+Player's Mega Venusaur ex used Jungle Dump on Opponent’s N's Zoroark ex for 480 damage. Opponent's N's Zoroark ex took 240 more damage because of Grass Weakness.
+- Damage breakdown:
+   • Base damage: 240 damage
+   • Weakness to Grass: 240 damage
+   • Total damage: 480 damage
+
+Opponent's N's Zoroark ex was Knocked Out!
+- 4 cards were discarded from Opponent's N's Zoroark ex.
+   • Basic Darkness Energy, Basic Darkness Energy, N's Zorua, Binding Mochi
+Player took 2 Prize cards.
+Poké Pad was added to Player's hand.
+Ivysaur was added to Player's hand.
+Opponent's N's Zekrom is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent attached Basic Darkness Energy to N's Zoroark ex on the Bench.
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Transformation Tome.
+- Opponent drew 2 cards.
+Opponent retreated N's Zekrom to the Bench.
+Opponent's N's Zoroark ex is now in the Active Spot.
+Opponent played Black Belt's Training.
+Opponent's N's Zoroark ex used Night Joker on Player’s Mega Venusaur ex for 290 damage.
+- Damage breakdown:
+   • Base damage: 250 damage
+   • (Supporter) Black Belt's Training: 40 damage
+   • Total damage: 290 damage
+
+- Opponent chose Rampaging Thunder
+
+Player's Turn
+Player drew Bug Catching Set.
+Player played Bug Catching Set.
+- Player drew Basic Grass Energy.
+- Player shuffled their deck.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Forest of Vitality.
+Player played Forest of Vitality to the Stadium spot.
+- Opponent discarded N's Castle.
+Player played Poké Pad.
+- Player drew Bayleef.
+- Player shuffled their deck.
+Player evolved Chikorita to Bayleef on the Bench.
+Player evolved Bayleef to Meganium on the Bench.
+Player's Mega Venusaur ex used Solar Transfer.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+Player played Lillie's Determination.
+- Player shuffled 5 cards into their deck.
+   • Lillie's Determination, Ultra Ball, Ultra Ball, Bulbasaur, Ivysaur
+- Player drew 6 cards.
+   • Ultra Ball, Mega Venusaur ex, Grand Tree, Bug Catching Set, Meganium, Bulbasaur
+Player played Bug Catching Set.
+- Player drew 2 cards.
+   • Basic Grass Energy, Basic Grass Energy
+- Player shuffled their deck.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Bug Catching Set.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Forest of Vitality.
+Player's Mega Venusaur ex used Jungle Dump on Opponent’s N's Zoroark ex for 480 damage. Opponent's N's Zoroark ex took 240 more damage because of Grass Weakness.
+- Damage breakdown:
+   • Base damage: 240 damage
+   • Weakness to Grass: 240 damage
+   • Total damage: 480 damage
+
+- Player's Mega Venusaur ex healed 30 damage.
+Opponent's N's Zoroark ex was Knocked Out!
+- 4 cards were discarded from Opponent's N's Zoroark ex.
+   • Basic Darkness Energy, Basic Darkness Energy, N's Zorua, Binding Mochi
+Player took 2 Prize cards.
+Chikorita was added to Player's hand.
+Basic Grass Energy was added to Player's hand.
+Opponent's N's Zekrom is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent evolved N's Zorua to N's Zoroark ex on the Bench.
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Judge.
+- Opponent drew 2 cards.
+Opponent attached Basic Darkness Energy to N's Zoroark ex on the Bench.
+Opponent played N's Castle to the Stadium spot.
+- Player discarded Forest of Vitality.
+Opponent played Lillie's Determination.
+- Opponent shuffled 3 cards into their deck.
+- Opponent drew 6 cards.
+Opponent ended their turn.
+
+Player's Turn
+Player drew Teal Mask Ogerpon ex.
+Player's Teal Mask Ogerpon ex used Teal Dance.
+- Player attached Basic Grass Energy to Teal Mask Ogerpon ex on the Bench.
+- Player drew Regigigas.
+Player played Bug Catching Set.
+- Player drew Ivysaur.
+- Player shuffled their deck.
+Player played Forest of Vitality to the Stadium spot.
+- Opponent discarded N's Castle.
+Player's Mega Venusaur ex used Jungle Dump on Opponent’s N's Zekrom for 240 damage.
+- Player's Mega Venusaur ex healed 30 damage.
+Opponent's N's Zekrom was Knocked Out!
+Player took a Prize card.
+Meowth ex was added to Player's hand.
+Opponent's N's Zoroark ex is now in the Active Spot.
+
+Opponent's Turn
+Opponent drew a card.
+Opponent played Gravity Mountain to the Stadium spot.
+- Player discarded Forest of Vitality.
+Opponent attached Basic Darkness Energy to N's Zoroark ex in the Active Spot.
+Opponent's N's Zoroark ex used Trade.
+- Opponent discarded Boss's Orders.
+- Opponent drew 2 cards.
+Opponent played Munkidori to the Bench.
+Opponent's N's Zoroark ex used Night Joker on Player’s Mega Venusaur ex for 50 damage.
+- Opponent chose Flare
+
+Player's Turn
+Player drew Ultra Ball.
+Opponent conceded. Player wins.
