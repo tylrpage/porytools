@@ -44,7 +44,8 @@ Needs-owner issues first, then confirm-default. For each:
 1. Read it: `gh issue view <n> --repo <repo> --comments` (the last marked comment holds the
    question or the defaults). Read the code or specs it points at only as far as you need to
    give a recommendation.
-2. Put it to the owner in the `grilling` round format: the question in one or two lines,
+2. Put it to the owner in the `grilling` round format, headed by the issue's link
+   (`https://github.com/<repo>/issues/<n>`) so they can cross-reference it: the question in one or two lines,
    the options, your recommendation and why. For rulings, quote what `docs/rulings.md`, the
    rulebook and the compendium say. For a failure, say what failed and whether to retry,
    fix the ticket, or drop it.
