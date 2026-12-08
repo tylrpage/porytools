@@ -177,7 +177,7 @@ fn a_not_exact_error_carries_the_card_the_draw_and_the_harmless_stack() {
 }
 
 #[test]
-fn a_goal_the_line_rules_dont_answer_yet_is_not_covered() {
+fn a_goal_the_line_rules_dont_answer_yet_is_not_answered_yet() {
     // Next turn isn't covered yet: the page says "Not available yet" (M6b 12).
     let s = lillies_the_only_way();
     let record = s.record().clone();
@@ -186,7 +186,7 @@ fn a_goal_the_line_rules_dont_answer_yet_is_not_covered() {
         horizon: Horizon::NextTurn,
         ..question(&record, &goal)
     };
-    assert_eq!(reported_attempt(&q, u64::MAX), Attempt::NotCovered);
+    assert_eq!(reported_attempt(&q, u64::MAX), Attempt::NotAnsweredYet);
 }
 
 #[test]

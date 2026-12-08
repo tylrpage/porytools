@@ -228,7 +228,7 @@ pub enum SolveError {
         reason: String,
     },
     /// The line rules don't answer this goal or horizon yet (M6a: In hand, this turn).
-    NotCovered,
+    NotAnsweredYet,
     /// A draw after a draw group counts apart cards the group counted together as harmless,
     /// so the group's value wouldn't be exact (`docs/solver.md`, "Why a draw group's value is exact for the
     /// line"): the card and the draw. A bug or a missing rule, never a value.
@@ -252,7 +252,7 @@ impl std::fmt::Display for SolveError {
             SolveError::GoingFirstOrSecond => write!(f, "say whether you go first or second"),
             SolveError::GoingFixed => write!(f, "the record says who goes first"),
             SolveError::NoBasicPokemon => write!(f, "the deck has no Basic Pokémon"),
-            SolveError::NotCovered => write!(f, "the line rules don't answer this goal yet"),
+            SolveError::NotAnsweredYet => write!(f, "the line rules don't answer this goal yet"),
             SolveError::NotExact { card, draw } => write!(
                 f,
                 "{draw}'s draw counts {card} apart from cards an earlier draw counted with it as harmless"

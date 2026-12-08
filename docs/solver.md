@@ -457,7 +457,7 @@ they need no argument: each option's value is exact by its own groups.
 
 Built (M6a 09, `sure_outs.rs`, `rules.rs`): **unknown prizes**. Every node of the turn
 answers, before the player's first deck search too; the setup horizons (By your turn 1 / 2)
-are not covered yet (owner, 2026-12-04: the page marks them "Not available yet" and runs
+are not answered yet (owner, 2026-12-04: the page marks them "Not available yet" and runs
 nothing), so `Attempt::BeforeFirstSearch` is gone. Before the first search the player's
 **pool** is the deck and the unknown prizes together (the cards not seen, and those known to
 be in the deck); a draw comes from the deck, and the first search opens the `Prizes` chance:
@@ -890,8 +890,8 @@ attack's text. The goal is checked when the player would attack, so "could decla
 **What the builder offers** (M6b): In hand, In play (in play, Active or Bench), Energy
 attached and Can attack, combined by `and` / `or`. An `and` unites the parts' pieces; an `or`
 is spread out as M6a does. **Built (M6b 12):** the builder offers the four and every goal of
-this turn runs; a goal the line rules don't cover yet (`SolveError::NotCovered`) comes back
-from the site's call as `Attempt::NotCovered`, and the page says "Not available yet". A 0%
+this turn runs; a goal the line rules don't answer yet (`SolveError::NotAnsweredYet`) comes back
+from the site's call as `Attempt::NotAnsweredYet`, and the page says "Not available yet". A 0%
 answer with `noWay` gets the page's one line naming the piece. Tests: "Can attack Mega Lucario
 ex and Rare Candy in hand" (the Rare Candy kept) and an `or` of Mega Lucario ex and Riolu
 (Mega Brave with no way, Accelerating Stab 100%), in `tests/can_attack.rs`.
@@ -951,7 +951,7 @@ Energy a search that can find X or its Basic. Both spend the turn's attachment, 
 rules weigh.
 
 **Built (M6b 08, `solver/src/solver/attack.rs`)**, with no draw: a goal of Can attack parts
-(alone or in an `or`), the prizes known (else not covered), X in play or a Basic X in the hand
+(alone or in an `or`), the prizes known (else not answered yet), X in play or a Basic X in the hand
 to bench (M6b 09 below adds the In play piece).
 - **Ways by DSL word**, through the effect facts (`facts.rs`): a switching card is a Trainer
   with `switches_your_active` (Switch, Kieran's switch mode, which the line picks by that
@@ -985,11 +985,11 @@ to bench (M6b 09 below adds the In play piece).
 - **0% at once**: when every candidate has a piece with no way, the answer's `noWay` names
   the first ("Active", or "Energy" with the units). A candidate that something stops (Asleep,
   Paralyzed, a lockout on the attack) makes no plan of its own; M6b 11's ways below clear it,
-  and a 0% answer with one that nothing clears is not covered rather than a claim of no way.
+  and a 0% answer with one that nothing clears is not answered yet rather than a claim of no way.
 
 **Built (M6b 09)**, the In play piece, still with no draw:
 - **Goals**: Can attack and In play parts (In play of 1, its cards all Pokémon; a Stadium is
-  not covered), alone, in an `or`, or in an `and` with In hand parts already met. An In hand
+  not answered yet), alone, in an `or`, or in an `and` with In hand parts already met. An In hand
   part's cards (as many as it counts) are kept: never discarded by a plan, and the goal's
   check at the line's end reads them (a search for them, and draws with them kept, come later). An In play part
   needs pieces (a), and (b) for the Active Spot; for the Bench, a Pokémon in the Active Spot

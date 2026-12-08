@@ -19,7 +19,7 @@
 //! what blocks a piece or an out (a Stadium, Tool Scrapper, X switched out, the attachment
 //! that cures X) makes the candidate again from after it; a stopped candidate (Asleep,
 //! Paralyzed, a lockout on the attack) makes no plan of its own, and a 0% answer with one
-//! that nothing clears is not covered rather than a claim of no way.
+//! that nothing clears is not answered yet rather than a claim of no way.
 
 use std::cell::{Cell, RefCell};
 
@@ -141,9 +141,9 @@ pub(super) struct Answer {
 pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer, SolveError> {
     let player = search.player;
     if s.state().players[player as usize].deck.contents.is_none() {
-        return Err(SolveError::NotCovered);
+        return Err(SolveError::NotAnsweredYet);
     }
-    // An In play part counts Pokémon only (a Stadium is not covered).
+    // An In play part counts Pokémon only (a Stadium is not answered yet).
     let cards = search.cards;
     let pokemon_only = |group: &CardGroup| {
         group
@@ -160,7 +160,7 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
         .iter()
         .any(|w| matches!(w, Want::InPlay { group, .. } if !pokemon_only(group)))
     {
-        return Err(SolveError::NotCovered);
+        return Err(SolveError::NotAnsweredYet);
     }
     // An `and`'s In hand parts: met already, as many of their cards as each counts kept (no
     // search for them yet).
@@ -174,7 +174,7 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
             } = part
             {
                 if !search.holds_part(part, s) {
-                    return Err(SolveError::NotCovered);
+                    return Err(SolveError::NotAnsweredYet);
                 }
                 let kept: Vec<Id> = state.players[player as usize]
                     .hand
@@ -224,7 +224,7 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
     }
     let odds = best.as_ref().map_or(0.0, LineStep::odds);
     if odds == 0.0 && stopped {
-        return Err(SolveError::NotCovered);
+        return Err(SolveError::NotAnsweredYet);
     }
     let root = match best {
         Some(line) if odds > 0.0 => line,

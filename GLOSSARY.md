@@ -280,6 +280,10 @@ Bench room), or a limit (once a turn, the turn's Supporter). Only a requirement 
 name makes cards outs; a count is met by any card.
 _Avoid_: condition (that's the engine's), cost (only part of it), prerequisite
 
+**Not answered yet**:
+A goal the line rules can't answer so far; the page shows "Not available yet".
+_Avoid_: not covered
+
 **Spent**:
 Of an out: it can't be used again this turn (its Ability used, the turn's Supporter played,
 no copy left that could still reach play); its requirements stop making outs. Never undone

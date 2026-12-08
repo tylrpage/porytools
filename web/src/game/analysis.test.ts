@@ -77,7 +77,7 @@ function events() {
     started: false,
     answer: undefined as GoalAnswer | undefined,
     tooBig: false,
-    notCovered: false,
+    notAnsweredYet: false,
     error: '',
     solver: undefined as SolverReport | undefined,
   }
@@ -85,7 +85,7 @@ function events() {
     onStart: () => (seen.started = true),
     onDone: (a) => (seen.answer = a),
     onTooBig: () => (seen.tooBig = true),
-    onNotCovered: () => (seen.notCovered = true),
+    onNotAnsweredYet: () => (seen.notAnsweredYet = true),
     onError: (e, solver) => {
       seen.error = e
       seen.solver = solver
@@ -131,14 +131,14 @@ describe('the analysis runner', () => {
     expect(answer.solver.draws).toEqual(expect.any(Array))
   })
 
-  it("says a goal the line rules don't answer yet is not covered", () => {
+  it("says a goal the line rules don't answer yet is not answered yet", () => {
     const { runner: r, drain } = runner()
     const run = events()
     // Next turn isn't covered by the line rules yet.
     r.run({ ...job(1), horizon: 'nextTurn' }, run.events)
     drain()
     expect(run.seen.answer).toBeUndefined()
-    expect(run.seen.notCovered).toBe(true)
+    expect(run.seen.notAnsweredYet).toBe(true)
     expect(run.seen.error).toBe('')
   })
 

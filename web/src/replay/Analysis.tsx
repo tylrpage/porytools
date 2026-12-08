@@ -464,7 +464,7 @@ function GoalCard({
       <p className="goal-words">{words}</p>
       <p className="muted small">{horizonWords(when)}</p>
       <HorizonLine when={when} />
-      {(!available || status.kind === 'notCovered') && (
+      {(!available || status.kind === 'notAnsweredYet') && (
         <p className="goal-status muted">Not available yet</p>
       )}
       {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}

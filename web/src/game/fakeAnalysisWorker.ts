@@ -49,11 +49,11 @@ export function tooBig() {
 }
 
 /** Answers the oldest run still going as a goal the line rules don't answer yet. */
-export function notCovered() {
+export function notAnsweredYet() {
   const [run] = running()
   if (!run) throw new Error('No run is going')
   run.worker.answered++
-  const json = JSON.stringify({ kind: 'notCovered' })
+  const json = JSON.stringify({ kind: 'notAnsweredYet' })
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
 

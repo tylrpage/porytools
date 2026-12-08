@@ -7,7 +7,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker, notCovered, running, tooBig } from '../game/fakeAnalysisWorker.ts'
+import { answer, FakeWorker, notAnsweredYet, running, tooBig } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { GoalOdds } from '../game/types/GoalOdds.ts'
@@ -124,7 +124,7 @@ describe('a goal this version can not answer', () => {
     seed([inPlay, inHand])
     const sheet = await open()
     expect(running()).toHaveLength(1)
-    notCovered()
+    notAnsweredYet()
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
     const cards = within(sheet).getAllByRole('article')
     expect(cards[0]).toHaveTextContent('Not available yet')

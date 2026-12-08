@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker, notCovered, running } from '../game/fakeAnalysisWorker.ts'
+import { answer, FakeWorker, notAnsweredYet, running } from '../game/fakeAnalysisWorker.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import { loadSolver } from '../game/solver.ts'
 import { decodeStudy, encodeStudy, type Study, type StudyGoal } from '../replay/study.ts'
@@ -200,7 +200,7 @@ describe('a stored Energy attached goal', () => {
     })
     await renderReplay()
     const sheet = openAnalysis()
-    notCovered()
+    notAnsweredYet()
     expect(goalCards(sheet)[0]).toHaveTextContent('Not available yet')
     expect(within(goalCards(sheet)[0]).queryByRole('button', { name: 'Report issue' })).toBeNull()
   })

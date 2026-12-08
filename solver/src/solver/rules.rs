@@ -34,15 +34,15 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
 }
 
 /// The site's call (`wasm::line_tree`): as `attempt`, a goal the line rules don't answer yet
-/// as `Attempt::NotCovered`, another error as `Attempt::Failed` with the solver section where
+/// as `Attempt::NotAnsweredYet`, another error as `Attempt::Failed` with the solver section where
 /// it was raised (`report.rs`).
 pub fn reported_attempt(q: &Question, max_positions: u64) -> Attempt {
     match attempt_reporting(q, max_positions) {
         Ok((attempt, _)) => attempt,
         Err(Failure {
-            error: SolveError::NotCovered,
+            error: SolveError::NotAnsweredYet,
             ..
-        }) => Attempt::NotCovered,
+        }) => Attempt::NotAnsweredYet,
         Err(failure) => Attempt::Failed {
             message: failure.error.to_string(),
             solver: *failure.solver,
@@ -82,7 +82,7 @@ fn attempt_reporting<'a>(
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
     let of_pieces = super::attack::covers(q.goal);
     if q.horizon != Horizon::ThisTurn || !(reads_only_the_hand(q.goal) || of_pieces) {
-        return Err(SolveError::NotCovered.into());
+        return Err(SolveError::NotAnsweredYet.into());
     }
     let (search, s) = match open(
         q.cards,
