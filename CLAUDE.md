@@ -121,7 +121,9 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   chance steps ([ADR 0004](docs/adr/0004-line-rules-not-exhaustive-search.md)): a line's
   odds are exact and never over-claimed; a line no rule proposes is a **missed line**, fixed
   by a new rule. Outs are ways with requirements ([ADR 0005](docs/adr/0005-outs-are-ways-with-requirements.md)):
-  spent outs stop tracking cards, covered requirements change only the lines proposed. The M6 expectimax is only the tests' reference: never run automatically
+  spent outs stop tracking cards, covered requirements change only the lines proposed. Goal parts
+  only declare pieces; line rules belong to pieces, never to goal parts, and are written once
+  ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md), decided, being built). The M6 expectimax is only the tests' reference: never run automatically
   when it takes over a minute; a bigger run needs the owner's OK and a time estimate.
 - Turns are one global number internally; the UI always shows the player's own count.
 

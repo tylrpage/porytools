@@ -92,6 +92,12 @@ it (owner, 2026-12-05). Takes from M8 the cost and provision halves of continuou
 Special Energy; damage, HP, Weakness, prevention and prize kinds are declared from here and
 applied in M8. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6b)
 
+Before its review, the two sets of line rules (In hand's and the pieces') become one model
+([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md); `docs/solver.md`, "One model"; owner,
+2026-12-08): In hand moves onto it, then the pieces' board rules, then the goals the pieces
+still miss (before the first deck search, `and` with In hand, In play counts above 1, Energy
+attached), then the speed-up session, then the review.
+
 ## Work queue (tooling) ◐
 The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
 `tools/queue/queue.mjs`, and owner calls are parked and answered in `/queue unblock`

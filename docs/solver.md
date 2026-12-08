@@ -1151,6 +1151,121 @@ declare them.
 **The page** is In hand's: one outs list, the line tree, Not considered; plus the 0% piece
 line above.
 
+## One model: goal parts declare pieces (decided, to build)
+
+Owner grill, 2026-12-08 (#66, [ADR 0008](adr/0008-goal-parts-declare-pieces.md)). Today the
+In hand rules ("The line rules (In hand, this turn)") and the pieces' rules ("Can attack goal
+(M6b)") are two sets; the sections above describe each as built. They become one, and this
+section is what the build follows. Words: piece, way, out (`GLOSSARY.md`); "goal card" in the
+sections above reads "a card a way needs".
+
+### The model
+
+- **A goal part only declares its pieces.** In hand: the In hand piece (N of a card or group
+  in the hand at the end; its way is holding them). In play: the In play piece, and Active for
+  the Active Spot. Can attack: In play, Active, Energy, Nothing stops it. Energy attached: the
+  Energy piece. No line rule belongs to a goal part.
+- **Getting rules** get the cards the ways left need into the hand: rules 2 to 7 of "The line
+  rules (In hand, this turn)", searches sharing a deck, taking nothing, the `Prizes` chance
+  before the first deck search, the report's solver section and the table of draw values.
+  Written once. They read only which cards the ways left need, and how many.
+- **Board rules** use those cards, each for one piece: bench, evolve, Rare Candy (In play);
+  retreat, switch (Active); attach, accelerate (Energy); turning an effect off (whatever it
+  blocks). The In hand piece has none.
+- **One loop**, In hand's: at each of the player's decisions the rules propose the next play
+  or options, the engine plays it, and after a draw the rules apply again in each group. The
+  whole-plan builder of M6b 08 goes away.
+- **Each draw group chooses again** among the goal's `or` alternatives, the candidates for X
+  and the ways (retreat or Switch), for In hand goals too: "Riolu or Makuhita in hand" goes
+  for whichever the draw made easier. Today an In hand `or` picks its alternative before the
+  first draw.
+
+### `and`
+
+An `and` adds its parts' pieces up; they share the turn's limits. A card can't serve twice:
+Rare Candy played to evolve isn't the Rare Candy in hand at the end ("Can attack Mega Lucario
+ex and Rare Candy in hand" needs two, or another way into play). Missing In hand cards are
+searched for like any card a way needs. A shuffle-and-draw Supporter is offered with In hand
+cards in the hand: they go back with it and must be found again, and the odds decide (as rule
+3 values a search played or kept). This replaces M6b 09's stopgap (In hand parts already met,
+no Supporter offered).
+
+### Discards by count
+
+One choice for every cost that discards by count (Ultra Ball), in this order:
+1. cards no way left reads;
+2. copies past what the ways left can use this turn (a second Switch; a second Energy when one
+   attachment is all that is left);
+3. cards only another alternative's ways need (the retreat's Energy when the line goes for
+   Switch);
+4. when those run out, a card the line needs that has a **way back** this turn (another copy
+   in the deck that a search in the hand finds, or a card that takes it back from the discard
+   pile): one fixed pick, the card with the most ways back, never an option per card. An In
+   hand piece's cards count the same way.
+
+With no such card, the play isn't proposed. A wrong pick only misses a line.
+
+### Board plays before a shuffle
+
+Before a shuffle-and-draw Supporter, beside rule 3's harmless plays and searches played or
+kept:
+- a board play toward a piece that takes no contested limit (a Basic benched with room to
+  spare, an evolution, Rare Candy) is made first, always;
+- when a limit is contested (the one attachment wanted by X and by the Active's retreat; which
+  of two Riolu; Bench room when short), each use is an option, valued;
+- keeping the limit unused, its card going back with the hand, is offered only when no use
+  toward a piece exists; a spare Basic Energy is then attached as a thin (M6b 10). An Energy X
+  needs and could take now is never held through the shuffle (owner, 2026-12-08).
+
+### Draws
+
+- Every draw is an option whenever a piece is missing, an attach trigger's too (Enriching
+  Energy, attached first to draw for Switch), valued beside the Supporters and Abilities and
+  shown with its groups like any draw.
+- A draw that comes when the goal already holds (Enriching Energy attached last) isn't shown:
+  the line ends at the play, the goal reached. The summed "N others" step goes away.
+
+### No way, for In hand
+
+A 0% In hand goal names its piece like the others ("No way to get Solrock into your hand this
+turn": every copy prized or discarded and nothing takes it back), only when no way is left at
+all, never when the line rules found nothing.
+
+### Exactness
+
+One argument replaces "Why a draw group's value is exact for the line" and M6b 10's extension
+to ways (its full text comes with the build's first step, for the owner to check):
+- the draw groups keep apart the cards the ways left read, of every alternative together (so
+  choosing again in a group reads nothing new), the outs not spent, and what legality and
+  knowledge read;
+- ways are pruned only by facts no later play undoes, so what is tracked only shrinks as the
+  turn goes on;
+- a card a way needs that is discarded or shuffled back stays tracked throughout, so `and`'s
+  shuffle and the discard with a way back change nothing in the argument;
+- `SolveError::NotExact` still checks it at every draw.
+
+The harmless-play limits and the caps (`Playable`, `Class::way_cap`) move over unchanged;
+simplifying them is the speed-up session's (#60).
+
+### Order of the build
+
+1. In hand moves onto the model with no rule changed: every kept odds equal (the small
+   boards, the 812 real nodes, the report fixtures), the missed-lines list unchanged except
+   where choosing again raises an `or` goal. Positions are recorded for the kept nodes from
+   here on, and no node that answers today becomes Too big.
+2. The pieces' board rules move on: every M6b test still equals the reference search.
+3. The gaps: searches before the first deck search for pieces, a Basic benched for its
+   drawing Ability, `and` with In hand parts, the report and the table of draw values for
+   pieces, the discard choice, attach-trigger draws; taking nothing at a search (#52); a
+   search for a card that clears a block (#65, which falls out of the getting rules: its
+   tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
+   it" no-way line (#64). Real nodes may answer Too big meanwhile.
+4. The speed-up session (#60), with a search classed by the pieces it finds (#47) brought in.
+5. The M6b review (#32).
+
+Throughout: nothing above the reference search, and no kept odds fall without the owner's
+say.
+
 ## The line tree
 
 The answer from a node is a **line tree**: at each of the player's decisions the options the

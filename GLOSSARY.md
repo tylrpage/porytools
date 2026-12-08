@@ -260,23 +260,29 @@ when opened.
 _Avoid_: target, condition, win condition, question (that's the import's)
 
 **Out**:
-A way to the goal this turn, wherever it is (deck, hand or in play): a card the goal names, a
-card or Ability that can bring a goal card or another out (a search, a draw, a card back from
-the discard pile), or a card that meets an out's unmet requirement (the Basic Fighting Energy
-Lunar Cycle discards). Worked out from the decklist's card files, never listed by the player;
-a result shows the goal's outs.
-_Avoid_: key card, answer, needed card
+A card or Ability worth having this turn, wherever it is (deck, hand or in play): a card a way
+needs (Switch, Riolu for "Riolu in hand"), a card or Ability that can bring one or another out
+(a search, a draw, a card back from the discard pile), or a card that meets an out's unmet
+requirement (the Basic Fighting Energy Lunar Cycle discards). Worked out from the decklist's
+card files, never listed by the player; a result shows the goal's outs.
+_Avoid_: key card, answer, needed card, goal card (say "a card a way needs")
 
 **Piece**:
-A part of a Can attack or In play goal that may be missing at a node: the Pokémon in play (or
-its Basic and evolution cards, or Rare Candy for a Stage 2), in the Active Spot, the Energy it
-is short of for the attack, nothing stopping it. Each has **ways** (outs
-with requirements, sharing the turn's limits: the one attachment, the one retreat, the
-Supporter); a way a fact of the turn rules out is **pruned** and makes no out. A piece with no
-way left makes the goal 0% this turn. **Turning an effect off** (replacing a Stadium,
-discarding a Tool, switching X out and back) is a way too, offered only when what it turns off
-blocks a piece or an out.
+Something a goal needs to be true that may be missing at a node: the Pokémon in play, in the
+Active Spot, the Energy it is short of for the attack, nothing stopping it, or the cards the
+goal wants in the hand at the end. A goal part only says which pieces it needs
+([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md)). A piece with no way left makes the
+goal 0% this turn.
 _Avoid_: step, component, prerequisite
+
+**Way**:
+One method of making a piece true, sometimes needing a card (Switch, the Basic and its
+evolution cards, Rare Candy), sometimes not (retreat); for cards wanted in the hand, holding
+them. Ways have requirements and share the turn's limits (the one attachment, the one retreat,
+the Supporter). A way a fact of the turn rules out is **pruned** and makes no out. **Turning
+an effect off** (replacing a Stadium, discarding a Tool, switching X out and back) is a way
+too, offered only when what it turns off blocks a piece or an out.
+_Avoid_: route, path (a sequence of play is a line), option (that's the line tree's)
 
 **Requirement**:
 What must hold before an out can be used: a card of a kind or name in the hand or in play (a
@@ -310,7 +316,9 @@ _Avoid_: guaranteed out, hit
 **Line rule**:
 A rule that proposes plays toward a goal the way a player thinks of them, by what cards do,
 never by their names: "search for what's missing", "thin before the shuffle". The solver
-tries only the lines its line rules propose.
+tries only the lines its line rules propose. A **getting rule** gets the cards the ways left
+need into the hand (search, draw, thin), the same for every goal; a **board rule** uses them
+for one piece (bench, evolve, attach, retreat, switch).
 _Avoid_: heuristic, macro move, strategy
 
 **Draw group**:
