@@ -1,5 +1,7 @@
 // Recycle Item (TEST-14), test-only: "Shuffle up to 2 Pokémon from your discard pile into your
-// deck." Sacred Ash's shape: a search of the discard pile into the deck, then a shuffle.
+// deck." Sacred Ash's shape: a search of the discard pile into the deck, then a shuffle. It
+// takes at least 1 when there is one (owner 2026-12-07; TPCi Rules Team 2026-02-19,
+// https://compendium.pokegym.net/ruling/2301/).
 
 card! {
     name: "Recycle Item",
@@ -68,7 +70,7 @@ mod tests {
                 player: 0,
                 kind: ChoiceKind::Search,
                 options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(other)],
-                min: 0,
+                min: 1,
                 max: 2,
                 only: Vec::new(),
             })
@@ -99,26 +101,18 @@ mod tests {
     }
 
     #[test]
-    fn with_one_pokemon_it_may_still_take_none() {
+    fn with_one_pokemon_it_takes_it_with_no_choice() {
         let (mut s, discarded) = with_discarded(&[RIOLU, FIGHTING]);
         let card = in_hand(&s, RECYCLE_ITEM)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        assert_eq!(
-            s.pause(),
-            &Pause::Choice(Choice {
-                player: 0,
-                kind: ChoiceKind::Search,
-                options: vec![Pick::Card(discarded[0])],
-                min: 0,
-                max: 1,
-                only: Vec::new(),
-            })
-        );
-        s.answer(&[]).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             last_changes(&s)[1..],
             [
+                ChangeKind::ToDeck {
+                    cards: vec![discarded[0]],
+                    pos: DeckPos::Pool
+                },
                 ChangeKind::Shuffle { player: 0 },
                 ChangeKind::Move {
                     cards: vec![card],

@@ -218,8 +218,10 @@ pub fn in_play_named(name: &'static str) -> Condition {
 /// number is exactly that many, `up_to(n)` is "up to n". Only from the hand so far.
 ///
 /// Choice: `Discard`, the cards of the hand that pass the filter, min to max from the count
-/// (at most as many as pass). None when exactly the minimum pass: they are all discarded. With
-/// `up_to`, no card chosen writes nothing. Writes one `move` to the discard pile.
+/// (at most as many as pass; `up_to` is at least 1 in a Trainer or an Ability, 0 in an attack:
+/// `up_to`). None when exactly the minimum pass: they are all discarded (Gwynn with one
+/// Pokémon without a Rule Box discards it). In an attack, no card chosen writes nothing.
+/// Writes one `move` to the discard pile.
 ///
 /// It would do nothing when fewer cards pass the filter than the count's minimum, or none do.
 /// As a cost (`only_if`) it can't be paid then (`ConditionNotMet`). An attack's discard takes
@@ -269,8 +271,9 @@ impl Effect {
 /// doesn't know (the opponent's in a player-view record) is `EngineError::Unsupported`.
 ///
 /// Of the discard pile (public): a `Search` choice among the cards themselves, in pile order,
-/// min to max from the count. None when exactly the minimum pass (`exactly(n)` takes them
-/// all). With `up_to`, no card chosen writes nothing. Writes one `move` into the hand or one
+/// min to max from the count (`up_to`: at least 1 in a Trainer or an Ability, so Sacred Ash
+/// with one Pokémon there takes it with no choice; 0 in an attack). None when exactly the
+/// minimum pass (`exactly(n)` takes them all). No card chosen (an attack's) writes nothing. Writes one `move` into the hand or one
 /// `toDeck` into the deck's pool, and no `lookAtDeck`. It would do nothing when no card in the
 /// pile passes the filter, or `to` has no room. Night Stretcher (owner 2026-11-29): any
 /// Pokémon counts, it takes a card when one passes, so it can't be played without one.
@@ -367,7 +370,7 @@ pub fn evolve_skipping_stage_1() -> Effect {
 /// "Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard
 /// them" (`discard_tools_in_play(up_to(2))`). Choice: `Discard`, options every Tool attached
 /// to a Pokémon in play (yours first, each side's Active first), min to max of `count`
-/// (capped at the Tools there are). Changes: one `move` of the chosen Tools to the discard
+/// (capped at the Tools there are; `up_to` is at least 1 in a Trainer). Changes: one `move` of the chosen Tools to the discard
 /// pile (each its owner's). Would do nothing with no Tool in play.
 pub fn discard_tools_in_play(count: Count) -> Effect {
     Effect::DiscardTools { count }
@@ -664,26 +667,39 @@ impl Effect {
     }
 }
 
-/// "A" or "up to n": min 0, max `n`. A search for cards with a property ("a Pokémon") may
-/// find none even when the deck has some (the rulebook: the deck is hidden, so no one could
-/// check). A discard with it may take none.
+/// "A" or "up to n": at most `n`. In a Trainer or an Ability it takes at least 1 when there is
+/// one, wherever the cards come from (the discard pile, in play, the hand); in an attack it may
+/// take 0 (TPCi Rules Team 2026-02-19, https://compendium.pokegym.net/ruling/2301/; owner
+/// 2026-12-07: Tool Scrapper discards at least 1 Tool, Aura Jab may attach none). A search of
+/// the deck may still find none: the deck is hidden, so a search for cards with a property
+/// ("a Pokémon") can fail even when the deck has some (the rulebook).
 pub fn up_to(n: u32) -> Count {
-    Count { min: 0, max: n }
+    Count {
+        min: 1,
+        max: n,
+        up_to: true,
+    }
 }
 
 /// Exactly `n` (fewer when there aren't that many): for a search of a public zone, such as
 /// the discard pile ("Put a Pokémon … from your discard pile into your hand"). Also what a
-/// bare number means. The player must take that many when they can.
+/// bare number means. The player must take that many when they can, in an attack too.
 pub fn exactly(n: u32) -> Count {
-    Count { min: n, max: n }
+    Count {
+        min: n,
+        max: n,
+        up_to: false,
+    }
 }
 
 /// "Any number": min 0, max as many as the player likes (and the destination has room for:
-/// Precious Trolley puts up to the free Bench spaces).
+/// Precious Trolley puts up to the free Bench spaces). It may take 0 anywhere (the 2026-02-19
+/// ruling above).
 pub fn any_number() -> Count {
     Count {
         min: 0,
         max: u32::MAX,
+        up_to: false,
     }
 }
 

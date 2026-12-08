@@ -1,6 +1,7 @@
 // Discard Draw Supporter (TEST-16), test-only: "Discard up to 2 Pokémon from your hand, and draw
 // 2 cards for each card you discarded in this way." Gwynn's shape, for `discard(Hand, up_to(n))`
-// and `draw(n).for_each(card_discarded())`.
+// and `draw(n).for_each(card_discarded())`. A Trainer's "up to" takes at least 1 when there is
+// one (TPCi Rules Team 2026-02-19, https://compendium.pokegym.net/ruling/2301/).
 
 card! {
     name: "Discard Draw Supporter",
@@ -67,7 +68,7 @@ mod tests {
                 player: 0,
                 kind: ChoiceKind::Discard,
                 options: vec![Pick::Card(makuhita), Pick::Card(riolus[0]), Pick::Card(riolus[1])],
-                min: 0,
+                min: 1,
                 max: 2,
                 only: Vec::new(),
             })
@@ -93,19 +94,16 @@ mod tests {
     }
 
     #[test]
-    fn none_discarded_draws_nothing() {
+    fn it_must_discard_at_least_one() {
         let mut s = turn_with(&HAND);
         let card = in_hand(&s, DISCARD_DRAW_SUPPORTER)[0];
-        let hand = s.state().players[0].hand.len();
         s.submit(Command::PlayCard { card }).unwrap();
-        s.answer(&[]).unwrap();
-        assert_eq!(s.pause(), &Pause::Commands(0));
-        assert_eq!(s.state().players[0].hand.len(), hand - 1);
+        assert_eq!(s.answer(&[]), Err(Reason::TooFew));
         assert_checks(&s);
     }
 
     #[test]
-    fn with_one_pokemon_in_hand_it_may_still_keep_it() {
+    fn with_one_pokemon_in_hand_it_discards_it_with_no_choice() {
         let hand = [
             MAKUHITA,
             DISCARD_DRAW_SUPPORTER,
@@ -119,17 +117,9 @@ mod tests {
         let card = in_hand(&s, DISCARD_DRAW_SUPPORTER)[0];
         let riolu = in_hand(&s, RIOLU)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        assert_eq!(
-            s.pause(),
-            &Pause::Choice(Choice {
-                player: 0,
-                kind: ChoiceKind::Discard,
-                options: vec![Pick::Card(riolu)],
-                min: 0,
-                max: 1,
-                only: Vec::new(),
-            })
-        );
+        assert!(draws(&s, 2), "{:?}", s.pause());
+        assert!(s.state().players[0].discard.contains(&riolu));
+        assert_checks(&s);
     }
 
     #[test]

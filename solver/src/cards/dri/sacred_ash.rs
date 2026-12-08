@@ -1,4 +1,6 @@
 // Sacred Ash (DRI-168): "Shuffle up to 5 Pokémon from your discard pile into your deck."
+// "Up to" over the discard pile in a Trainer takes at least 1 when there is one (owner
+// 2026-12-07; TPCi Rules Team 2026-02-19, https://compendium.pokegym.net/ruling/2301/).
 
 card! {
     name: "Sacred Ash",
@@ -67,7 +69,7 @@ mod tests {
                 player: 0,
                 kind: ChoiceKind::Search,
                 options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(other)],
-                min: 0,
+                min: 1,
                 max: 3,
                 only: Vec::new(),
             })
@@ -109,7 +111,7 @@ mod tests {
                 player: 0,
                 kind: ChoiceKind::Search,
                 options: discarded.iter().map(|c| Pick::Card(*c)).collect(),
-                min: 0,
+                min: 1,
                 max: 5,
                 only: Vec::new(),
             })
@@ -122,15 +124,30 @@ mod tests {
     }
 
     #[test]
-    fn it_may_take_none() {
-        let (mut s, _) = with_discarded(&HAND, &[RIOLU, FIGHTING]);
+    fn it_must_take_at_least_one() {
+        let (mut s, discarded) = with_discarded(&HAND, &[RIOLU, RIOLU, FIGHTING]);
         let card = in_hand(&s, ASH)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        s.answer(&[]).unwrap();
+        assert_eq!(s.answer(&[]), Err(Reason::TooFew));
+        s.answer(&[Pick::Card(discarded[0])]).unwrap();
+        assert_eq!(s.pause(), &Pause::Commands(0));
+        assert_eq!(s.state().players[0].discard, vec![discarded[1], discarded[2], card]);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn with_one_pokemon_in_the_discard_pile_it_takes_it() {
+        let (mut s, discarded) = with_discarded(&HAND, &[RIOLU, FIGHTING]);
+        let card = in_hand(&s, ASH)[0];
+        s.submit(Command::PlayCard { card }).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
         assert_eq!(
             last_changes(&s)[1..],
             [
+                ChangeKind::ToDeck {
+                    cards: vec![discarded[0]],
+                    pos: DeckPos::Pool
+                },
                 ChangeKind::Shuffle { player: 0 },
                 ChangeKind::Move {
                     cards: vec![card],

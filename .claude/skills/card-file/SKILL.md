@@ -176,7 +176,7 @@ card that added it. Read the doc comment before using a word.
 | Word | Text it means | Added by |
 |---|---|---|
 | `discard(Hand, n)` | discard n other cards from your hand (a choice; none when the hand holds exactly n that qualify) | Ultra Ball |
-| `discard(Hand, up_to(n))` | discard up to n cards (a choice of 0 to n) | Gwynn |
+| `discard(Hand, up_to(n))` | discard up to n cards (a choice of 1 to n in a Trainer or an Ability, 0 to n in an attack; see `up_to`) | Gwynn |
 | `.of(filter)` (on a discard) | "a Basic Fighting Energy card" (only cards that pass) | Lunatone |
 | `search(Deck, filter, count, Hand \| Bench)` | search your deck for …, put into hand / onto your Bench (Bench: at most the free spaces) | Ultra Ball (Bench: Buddy-Buddy Poffin) |
 | `.reveal()` (on a search) | "reveal it" | Ultra Ball |
@@ -237,9 +237,9 @@ card that added it. Read the doc comment before using a word.
 
 | Word | Text it means | Added by |
 |---|---|---|
-| `up_to(n)` | "a" / "up to n" (min 0; a deck search may always find nothing) | Ultra Ball |
+| `up_to(n)` | "a" / "up to n": in a Trainer or an Ability at least 1 when there is one, from any zone (discard pile, in play, hand); in an attack it may take 0; a deck search may always find nothing (hidden). The engine applies this from where the word runs, never per card: don't write a count of your own for it (TPCi 2026-02-19, compendium ruling 2301; owner 2026-12-07) | Ultra Ball |
 | `exactly(n)` | exactly n (min n; for a public zone such as the discard pile) | Night Stretcher |
-| `any_number()` | "any number" (min 0, up to the room) | Precious Trolley |
+| `any_number()` | "any number" (min 0 anywhere, up to the room) | Precious Trolley |
 
 **Energy words**
 

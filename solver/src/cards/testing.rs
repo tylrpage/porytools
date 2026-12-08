@@ -108,6 +108,11 @@ pub const DRAW_OR_SWITCH_SUPPORTER: &str = "TEST-29";
 /// (`test_only/ace_spec_switch_item.rs`): a switching card Genesect's ACE Nullifier blocks.
 pub const ACE_SPEC_SWITCH_ITEM: &str = "TEST-30";
 
+/// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
+/// "Put up to 2 Pokémon from your discard pile into your hand." (`test_only/gathering_test_pokemon.rs`):
+/// an attack's "up to" may take 0.
+pub const GATHERING_POKEMON: &str = "TEST-31";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -196,7 +201,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Draw or Switch Supporter", "trainer": "Supporter", "id": "TEST-29",
      "rules": ["Choose 1: • Draw a card. • Switch your Active Pokémon with 1 of your Benched Pokémon."]},
     {"kind": "trainer", "name": "ACE SPEC Switch Test Item", "trainer": "Item", "aceSpec": true, "id": "TEST-30",
-     "rules": ["Switch your Active Pokémon with 1 of your Benched Pokémon."]}
+     "rules": ["Switch your Active Pokémon with 1 of your Benched Pokémon."]},
+    {"kind": "pokemon", "name": "Gathering Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+        {"name": "Gather", "cost": [], "damage": "", "text": "Put up to 2 Pokémon from your discard pile into your hand."}],
+     "retreat": 1, "rules": [], "id": "TEST-31"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

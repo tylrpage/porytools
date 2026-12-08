@@ -1,5 +1,7 @@
 // Tool Scrapper (ASC-212): "Choose up to 2 Pokémon Tools attached to Pokémon (yours or your
-// opponent's) and discard them." Each Tool goes to its owner's discard pile. With no Tool in
+// opponent's) and discard them." Each Tool goes to its owner's discard pile. "Up to" in a
+// Trainer takes at least 1 (owner 2026-12-07; TPCi Rules Team 2026-02-19,
+// https://compendium.pokegym.net/ruling/2301/). With no Tool in
 // play it would do nothing, so it can't be played (owner ruling, `docs/engine.md`, "Playing a
 // card whose effect would do nothing").
 
@@ -77,7 +79,7 @@ mod tests {
                 player: 0,
                 kind: ChoiceKind::Discard,
                 options: vec![Pick::Card(yours), Pick::Card(theirs)],
-                min: 0,
+                min: 1,
                 max: 2,
                 only: Vec::new(),
             })
@@ -91,17 +93,21 @@ mod tests {
     }
 
     #[test]
-    fn it_may_discard_none() {
-        let s = facing(&[MAKUHITA, TOOL_SCRAPPER, AIR_BALLOON], 0, &[MAKUHITA], 0);
-        let (mut s, balloon) = attach_to_active(&s, 0, AIR_BALLOON);
+    fn it_must_discard_at_least_one() {
+        let s = facing(
+            &[MAKUHITA, TOOL_SCRAPPER, AIR_BALLOON],
+            0,
+            &[MAKUHITA, BRAVE_BANGLE],
+            0,
+        );
+        let (s, _) = attach_to_active(&s, 0, AIR_BALLOON);
+        let (mut s, theirs) = attach_to_active(&s, 1, BRAVE_BANGLE);
         let card = in_hand(&s, TOOL_SCRAPPER)[0];
         s.submit(Command::PlayCard { card }).unwrap();
-        s.answer(&[]).unwrap();
+        assert_eq!(s.answer(&[]), Err(Reason::TooFew));
+        s.answer(&[Pick::Card(theirs)]).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
-        assert_eq!(
-            s.state().players[0].active.as_ref().unwrap().attached,
-            vec![balloon]
-        );
+        assert_eq!(s.state().players[1].discard, vec![theirs]);
         assert_checks(&s);
     }
 }

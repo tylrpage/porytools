@@ -312,11 +312,24 @@ impl Type {
     }
 }
 
-/// How many cards a step takes: between `min` and `max`.
+/// How many cards a step takes: between `min` and `max` (fewer when there aren't that many).
+/// `up_to` marks a printed "up to": `min` is then 1, what a Trainer or an Ability takes, and
+/// `least` gives the minimum where it is used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Count {
     pub min: u32,
     pub max: u32,
+    pub up_to: bool,
+}
+
+impl Count {
+    /// The least the player takes when they can. "Up to" in an attack may take 0; in a Trainer
+    /// or an Ability it takes at least 1 (TPCi Rules Team 2026-02-19,
+    /// https://compendium.pokegym.net/ruling/2301/; owner 2026-12-07). A deck search with it
+    /// may still find none (the deck is hidden): that is the search's own rule, not this.
+    pub fn least(self, in_attack: bool) -> u32 {
+        if self.up_to && in_attack { 0 } else { self.min }
+    }
 }
 
 impl Filter {
@@ -590,7 +603,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
     match effect {
         Effect::Discard { count, filter, .. } => {
             let passing = discardable(s, player, card, filter);
-            passing == 0 || passing < count.min
+            passing == 0 || passing < count.least(in_attack(s))
         }
         Effect::Search {
             from: Zone::Discard,
@@ -701,6 +714,14 @@ fn queue_mode(s: &mut Session, player: Player, mode: &[Effect]) {
     }
 }
 
+/// Whether the step runs inside an attack (its text), not a Trainer, an Ability or a trigger.
+fn in_attack(s: &Session) -> bool {
+    matches!(
+        s.building.as_ref().map(|b| &b.action.kind),
+        Some(ActionKind::Attack { .. })
+    )
+}
+
 /// How many of the player's other cards in hand pass `filter` (`card` is the one played).
 fn discardable(s: &Session, player: Player, card: Id, filter: &Filter) -> u32 {
     s.state.players[player as usize]
@@ -716,7 +737,7 @@ fn can_pay(s: &Session, player: Player, card: Id, cost: &Effect) -> bool {
             from: Zone::Hand,
             count,
             filter,
-        } => discardable(s, player, card, filter) >= count.min,
+        } => discardable(s, player, card, filter) >= count.least(in_attack(s)),
         _ => false,
     }
 }
@@ -924,7 +945,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     .collect();
                 // A cost is checked before (`can_pay`); an attack's discard takes what it can.
                 let max = count.max.min(hand.len() as u32);
-                let min = count.min.min(max);
+                let min = count.least(in_attack(s)).min(max);
                 if max == 0 {
                     return Ok(None);
                 }
@@ -998,7 +1019,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 // The discard pile is public: its cards have ids, so the options are cards.
                 let found = discard_found(s, player, filter);
                 let max = count.max.min(found.len() as u32).min(room(s, player, to));
-                let min = count.min.min(max);
+                let min = count.least(in_attack(s)).min(max);
                 if max == 0 {
                     return Ok(None);
                 }
@@ -1122,7 +1143,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     player,
                     kind: ChoiceKind::Discard,
                     options: tools.into_iter().map(Pick::Card).collect(),
-                    min: count.min.min(n),
+                    min: count.least(in_attack(s)).min(n),
                     max: count.max.min(n),
                     only: Vec::new(),
                 };
@@ -1323,7 +1344,8 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             let choice = Choice {
                 player,
                 kind: ChoiceKind::Search,
-                min: count.min.min(max),
+                // The deck is hidden: an "up to" search may find none.
+                min: if count.up_to { 0 } else { count.min.min(max) },
                 max,
                 options: found,
                 only: Vec::new(),

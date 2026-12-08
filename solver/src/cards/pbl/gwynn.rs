@@ -1,6 +1,8 @@
 // Gwynn (PBL-78): "Discard up to 2 Pokémon that don't have a Rule Box from your hand, and draw
 // 3 cards for each card you discarded in this way. (Pokémon ex, Pokémon V_atk, etc. have Rule
-// Boxes.)"
+// Boxes.)" It discards at least 1 when there is one (TPCi Rules Team 2026-02-19,
+// https://compendium.pokegym.net/ruling/2301/: in a Trainer or an Ability, "up to" is 1 to the
+// maximum); with exactly one such Pokémon it is discarded with no choice.
 
 card! {
     name: "Gwynn",
@@ -71,7 +73,7 @@ mod tests {
                 player: 0,
                 kind: ChoiceKind::Discard,
                 options: vec![Pick::Card(makuhita), Pick::Card(riolu)],
-                min: 0,
+                min: 1,
                 max: 2,
                 only: Vec::new(),
             })
@@ -98,14 +100,11 @@ mod tests {
     }
 
     #[test]
-    fn none_discarded_draws_nothing() {
+    fn it_must_discard_at_least_one() {
         let mut s = turn_with(&HAND);
         let card = in_hand(&s, GWYNN)[0];
-        let hand = s.state().players[0].hand.len();
         s.submit(Command::PlayCard { card }).unwrap();
-        s.answer(&[]).unwrap();
-        assert_eq!(s.pause(), &Pause::Commands(0));
-        assert_eq!(s.state().players[0].hand.len(), hand - 1);
+        assert_eq!(s.answer(&[]), Err(Reason::TooFew));
         assert_checks(&s);
     }
 

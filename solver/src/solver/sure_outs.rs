@@ -1578,7 +1578,7 @@ fn sure_search(card: &Card) -> Option<(u32, &'static Filter)> {
                 ..
             },
             rest @ ..,
-        ] if count.min == 0 && count.max == 1 && rest.iter().all(|e| *e == Effect::ShuffleDeck) => {
+        ] if count.up_to && count.max == 1 && rest.iter().all(|e| *e == Effect::ShuffleDeck) => {
             Some((cost, filter))
         }
         _ => None,

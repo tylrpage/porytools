@@ -29,6 +29,8 @@ terms are in `GLOSSARY.md`. The record format it writes is
 - A **choice** is what the engine asks for partway through: its candidates, who chooses,
   and how many (min–max). "Choose up to 2 Basic Pokémon from your deck", "choose 2 cards to
   discard", "choose a Benched Pokémon", "you may…", the order of simultaneous triggers.
+  "Up to n" is 1 to n in a Trainer or an Ability and 0 to n in an attack; a deck search may
+  still find none (`docs/rulings.md`, "Playing a card"; `Count::least`).
 - A **chance** step has a random outcome: a draw, a coin flip, a prize taken, a reveal or
   look (Metang's Metal Maker looks at the top 4). Every chance step lists its possible
   outcomes, so it can be resolved **randomly** or **called** (the driver names the outcome:

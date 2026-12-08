@@ -62,7 +62,13 @@ Where each is built is in brackets; the spec there has the detail.
   Tool, Sacred Ash and Night Stretcher take at least 1 card. With none there, the card does
   nothing and can't be played (above). Over hidden cards (a deck search) it may take 0, as
   above. An attack's "up to" may take 0: Mega Lucario ex's Aura Jab may attach no Fighting
-  Energy. (2026-12-07)
+  Energy. (2026-12-07) The compendium says the same and covers every zone: "For effects of
+  attacks, if a card uses the phrase "up to X" you can choose any number between 0 and the
+  maximum. For other effects (such as the effects of Trainer cards and Abilities), you can
+  choose any number between 1 and the maximum." "Any amount" / "any number" may take 0
+  ([TPCi Rules Team, 2026-02-19](https://compendium.pokegym.net/ruling/2301/)). So a choice
+  from the hand takes at least 1 too (Gwynn discards at least 1 Pokémon). [`up_to`,
+  `Count::least` in `solver/src/engine/effect.rs`]
 - The same rules apply to Abilities (activated and triggered). An attack has no costs or
   "would do nothing" check: an attack is legal whatever its effect does.
 - Switching by an effect isn't the turn's retreat. An effect putting a Pokémon onto the
