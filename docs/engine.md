@@ -403,7 +403,10 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
 - **Attach trigger.** "When you attach this card from your hand to a Pokémon": fires only on
   the `attachEnergy` command, never on an attachment by an effect. Its changes go inside that
   `attachEnergy` action, as a played card's script sits inside its `playCard`; a choice
-  (Telepathic Psychic Energy's "up to 2") pauses inside it. Enriching Energy draws 4.
+  (Telepathic Psychic Energy's "up to 2") pauses inside it. Enriching Energy draws 4. "To a
+  Psychic Pokémon" reads the Pokémon's top card after the attachment; onto another, nothing
+  fires. It isn't a card played: the attachment is legal whatever the trigger would do, and a
+  step that can do nothing does nothing (a draw from an empty deck, a search onto a full Bench).
 - **"Choose 1" modes**: a card file offers its modes as a choice (Kieran: switch, or +30
   damage this turn to the opponent's Active ex and V, the latter applied in M8).
 

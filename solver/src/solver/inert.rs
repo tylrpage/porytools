@@ -4,7 +4,7 @@
 //! searches can tell apart), as alike cards are (`key.rs`).
 //!
 //! **Which cards.** A card of the player's the goal doesn't name, and that is
-//! - an Energy card,
+//! - an Energy card with no attach trigger (Enriching Energy's draw),
 //! - an Item or Pokémon Tool with no card file,
 //! - a Supporter, once the player's Supporter for the turn is played (or is being played),
 //! - a Pokémon with no Ability in a card file, unless an effect in the decklist puts a
@@ -114,6 +114,8 @@ struct Carrier {
 enum Use {
     Item,
     Supporter,
+    /// A Special Energy's attach trigger (attached from the hand).
+    Attach,
     /// A Pokémon's Ability: triggered (by benching it from the hand), or activated, and
     /// whether once per turn.
     Ability {
@@ -220,7 +222,7 @@ impl Inert {
                 match c.by {
                     Use::Attack => false,
                     Use::Supporter if supporter_spent => false,
-                    Use::Item | Use::Supporter => self.may_reach_hand(state, player, &c.print),
+                    Use::Item | Use::Supporter | Use::Attach => self.may_reach_hand(state, player, &c.print),
                     Use::Ability {
                         triggered,
                         once_per_turn,
@@ -298,7 +300,8 @@ impl Inert {
             .fold(0u32, |sig, (i, _)| sig | (1 << i));
         let effect = cards::of(&card.id).map(|def| &def.effect);
         let inert = match card.kind {
-            Kind::Energy => true,
+            // Attaching one with an attach trigger runs its effect.
+            Kind::Energy => cards::attach_script(card).is_none(),
             Kind::Trainer if card.is_supporter() => return InertAs::OnceSupporterPlayed(signature),
             Kind::Trainer if card.is_stadium() => self.carriers.is_some() && !self.recovers,
             Kind::Trainer => {
@@ -354,7 +357,8 @@ fn uses(effect: &'static CardEffect) -> Vec<(&'static crate::cards::Script, Use)
     match effect {
         CardEffect::Item(script) => vec![(script, Use::Item)],
         CardEffect::Supporter(script) => vec![(script, Use::Supporter)],
-        CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => Vec::new(),
+        CardEffect::Energy(e) => e.on_attach.iter().map(|t| (&t.script, Use::Attach)).collect(),
+        CardEffect::Tool | CardEffect::Stadium => Vec::new(),
         CardEffect::Pokemon(p) => p
             .ability
             .iter()

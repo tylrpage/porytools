@@ -85,6 +85,10 @@ export function optionWords(db: CardDb, option: LineOption): string {
       return card && 'abilities' in card && card.abilities.length === 1
         ? `Use ${card.abilities[0].name} after the Supporter`
         : `Use ${name}'s Ability after the Supporter`
+    case 'attach':
+      return `Attach ${name}`
+    case 'keepAttach':
+      return `Attach ${name} after the Supporter`
   }
 }
 

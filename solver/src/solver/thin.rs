@@ -230,7 +230,7 @@ impl Thin {
                 };
                 no_ability && self.room_left(cards, state, player, &given, required)
             }
-            Command::AttachEnergy { .. } => data.kind == Kind::Energy,
+            Command::AttachEnergy { .. } => data.kind == Kind::Energy && cards::attach_script(data).is_none(),
             _ => false,
         }
     }

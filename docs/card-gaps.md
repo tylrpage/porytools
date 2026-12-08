@@ -39,7 +39,6 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - Flutter Mane PRE-43 (04; Hex Hurl stays a DSL gap), Psyduck ASC-39, Genesect SFA-40,
   Festival Grounds PRE-108, Tool Scrapper ASC-212 (04)
 - Riolu ASC-112, Mega Lucario ex ASC-113 Mega Brave (05; Aura Jab stays a DSL gap)
-- Enriching Energy SSP-191, Telepathic Psychic Energy POR-88 (06)
 - Kieran PRE-113 (07)
 
 **M8:**

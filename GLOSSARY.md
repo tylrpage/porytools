@@ -120,7 +120,9 @@ deck.
 **Triggered effect**:
 An effect that fires by itself on what just happened ("when you play this Pokémon from your
 hand onto your Bench", "when this Pokémon is Knocked Out"), not by a command. A "may" in it
-is a choice as it fires; several at once give their controller a choice of order.
+is a choice as it fires; several at once give their controller a choice of order. An
+**attach trigger** is a Special Energy's "when you attach this card from your hand", fired
+only by the turn's attachment and run inside it.
 _Avoid_: passive, auto-ability
 
 **Called**:

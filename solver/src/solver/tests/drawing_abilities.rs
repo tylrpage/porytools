@@ -704,3 +704,59 @@ fn a_search_for_a_searching_out_and_one_for_a_requirement_card_are_both_options(
         "{options:?}"
     );
 }
+
+const ENRICHING: &str = "SSP-191"; // Attached from the hand: draw 4 cards
+const MAKUHITA: &str = "MEG-72";
+
+/// Going second, after a Poké Pad that found nothing (the prizes a Riolu and 5 Psychic
+/// Energy): Makuhita Active, Enriching Energy and 4 Psychic Energy in hand, no Energy attached
+/// this turn. The deck: 2 Riolu and 8 Psychic Energy (10 cards).
+fn enriching_in_hand() -> Session<'static> {
+    let deck = contents(&[
+        (MAKUHITA, 1),
+        (POKE_PAD, 1),
+        (ENRICHING, 1),
+        (RIOLU, 3),
+        (PSYCHIC, 18),
+    ]);
+    let hand = [MAKUHITA, POKE_PAD, ENRICHING, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn enriching_energy_in_hand_is_a_draw_out_and_attaching_it_matches_the_reference_search() {
+    // Attached from the hand, it draws 4 of the 10 cards with 2 Riolu: at least 1 Riolu is
+    // 1 − C(8,4)/C(10,4) = 1 − 70/210; both are C(8,2)/C(10,4) = 28/210.
+    let s = enriching_in_hand();
+    assert_eq!(s.state().players[0].deck.size(), 10);
+    let record = s.record().clone();
+    let at = record.main_line_end();
+    for (goal, closed_form) in [
+        (in_hand(RIOLU, 1), 1.0 - 70.0 / 210.0),
+        (in_hand(RIOLU, 2), 28.0 / 210.0),
+    ] {
+        let reference = number(odds(cards(), &record, at, &goal, Horizon::ThisTurn).unwrap());
+        assert!(close(reference, closed_form), "{reference} vs {closed_form}");
+        let GoalAnswer::Odds { odds, tree, outs, .. } = answer(&s, &goal) else {
+            panic!("already true");
+        };
+        assert!(
+            close(odds, reference),
+            "{goal:?}: {odds} vs the reference's {reference}"
+        );
+        let LineStep::Command { command, .. } = &tree.root else {
+            panic!("{:?}", tree.root);
+        };
+        assert!(
+            matches!(command, crate::engine::Command::AttachEnergy { .. }),
+            "{command:?}"
+        );
+        let enriching: Vec<_> = outs.outs.iter().filter(|o| o.print == ENRICHING).collect();
+        assert_eq!(enriching.len(), 1, "{outs:?}");
+        assert_eq!(enriching[0].kind, crate::solver::OutKind::Draw);
+        assert_eq!(enriching[0].place, crate::solver::OutPlace::Hand);
+    }
+}

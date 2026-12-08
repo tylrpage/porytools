@@ -385,7 +385,9 @@ fn choice_words(kind: ChoiceKind) -> String {
 /// The card a command plays or uses.
 fn command_card(command: &Command) -> Option<Id> {
     match command {
-        Command::PlayCard { card } | Command::PlayBasic { card } => Some(*card),
+        Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
+            Some(*card)
+        }
         Command::UseAbility { pokemon } => Some(*pokemon),
         _ => None,
     }
@@ -754,9 +756,13 @@ impl Rules<'_, '_> {
                 Ok(Decision::Line(line)) => Ok(line),
                 Err(e) => Err(e),
             };
-            let (_, print) = self.option_of(s, &Step::Command(drawing[0].clone()));
+            let (play, print) = self.option_of(s, &Step::Command(drawing[0].clone()));
+            let keep = match play {
+                OptionPlay::Attach => OptionPlay::KeepAttach,
+                _ => OptionPlay::KeepAbility,
+            };
             // Kept first, so it stays first when they're equal.
-            let mut lines = vec![(OptionPlay::KeepAbility, print, kept_line)];
+            let mut lines = vec![(keep, print, kept_line)];
             for command in drawing {
                 let (play, print) = self.option_of(s, &Step::Command(command.clone()));
                 let line = self.after(s, parts, kept, "", Step::Command(command));
@@ -889,6 +895,7 @@ impl Rules<'_, '_> {
         let print = |id: Id| state.print_of(id).unwrap_or_default().to_string();
         match step {
             Step::Command(Command::PlayBasic { card }) => (OptionPlay::Bench, print(*card)),
+            Step::Command(Command::AttachEnergy { card, .. }) => (OptionPlay::Attach, print(*card)),
             Step::Command(Command::UseAbility { pokemon }) => {
                 let top = state
                     .players
@@ -1808,7 +1815,36 @@ impl Rules<'_, '_> {
                 found.push(command);
             }
         }
+        // An Energy in the hand whose attach trigger is a plain draw (Enriching Energy),
+        // attached from the hand: one per print, onto the first Pokémon the engine offers.
+        let mut attached: Vec<&str> = Vec::new();
+        for &card in &state.players[self.search.player as usize].hand {
+            let Some(print) = state.print_of(card) else {
+                continue;
+            };
+            if attached.contains(&print) || self.plain_draw_attach(print).is_none() {
+                continue;
+            }
+            let command = legal
+                .iter()
+                .find(|c| matches!(c, Command::AttachEnergy { card: c, .. } if *c == card));
+            if let Some(command) = command {
+                attached.push(print);
+                found.push(command.clone());
+            }
+        }
         found
+    }
+
+    /// The script of the print's attach trigger, if it fires onto any Pokémon and its effect is
+    /// a plain draw (rule 5: Enriching Energy).
+    fn plain_draw_attach(&self, print: &str) -> Option<&'static Script> {
+        let card = self.search.cards.of_print(print)?;
+        let CardEffect::Energy(energy) = &cards::of(&card.id)?.effect else {
+            return None;
+        };
+        let trigger = energy.on_attach.as_ref().filter(|t| t.onto.is_none())?;
+        plain_draw(&trigger.script).then_some(&trigger.script)
     }
 
     /// Rule 5's uses of an Ability in play (`drawing_abilities`).
@@ -1845,18 +1881,7 @@ impl Rules<'_, '_> {
             return None;
         };
         let ability = pokemon.ability.as_ref().filter(|a| a.trigger.is_none())?;
-        let script = &ability.script;
-        let plain = !script.steps.is_empty()
-            && script.steps.iter().all(|e| {
-                matches!(
-                    e,
-                    Effect::Draw {
-                        each_player: false,
-                        ..
-                    }
-                )
-            });
-        (plain && all_classified(script)).then_some(script)
+        plain_draw(&ability.script).then_some(&ability.script)
     }
 
     /// Whether the command uses a drawing Ability (rule 5).
@@ -2695,6 +2720,22 @@ fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {
     })
 }
 
+/// Whether the script's effect is a plain draw (the player draws n, nothing else) and a line
+/// rule classifies it (rule 5).
+fn plain_draw(script: &Script) -> bool {
+    let plain = !script.steps.is_empty()
+        && script.steps.iter().all(|e| {
+            matches!(
+                e,
+                Effect::Draw {
+                    each_player: false,
+                    ..
+                }
+            )
+        });
+    plain && all_classified(script)
+}
+
 /// Whether a line rule classifies every effect of the script. A card with an effect no rule
 /// classifies is never played (`docs/solver.md`, "Outs", Not considered).
 fn all_classified(script: &Script) -> bool {
@@ -2732,7 +2773,8 @@ fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::g
             let scripts: Vec<&Script> = match &def.effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
                 CardEffect::Pokemon(pokemon) => pokemon.ability.iter().map(|a| &a.script).collect(),
-                CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => Vec::new(),
+                CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
+                CardEffect::Tool | CardEffect::Stadium => Vec::new(),
             };
             scripts.iter().any(|script| !all_classified(script))
         })

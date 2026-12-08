@@ -15,9 +15,9 @@
 //!
 //! Only cards the player could use this turn with the card drawn: an Item's effect, a
 //! Supporter's while the turn's Supporter isn't played, a Pokémon's Ability (benched from the
-//! hand, it can use it). Searches that find outs make it a least fixpoint: a card is an out
-//! only through cards already outs, so a search never makes itself one by finding its own
-//! copies. **Requirements**: what an out's costs and conditions read by kind or name (the
+//! hand, it can use it), a Special Energy's attach trigger (attached from the hand). Searches
+//! that find outs make it a least fixpoint: a card is an out only through cards already outs,
+//! so a search never makes itself one by finding its own copies. **Requirements**: what an out's costs and conditions read by kind or name (the
 //! Basic Fighting Energy Lunar Cycle discards, Solrock in play for it), less the other outs
 //! and the names already in play; and so is what an Ability of a Pokémon in play still to use
 //! this turn requires, when it can bring a goal card or an out (the Lunatone on the Bench
@@ -824,7 +824,10 @@ fn names_card(goal: &Goal, print: &str, card: &Card) -> bool {
 
 /// The script the player could use with the card drawn: an Item's, a Supporter's while the
 /// turn's Supporter isn't played, a Pokémon's Ability unless a Pokémon in play gives it
-/// (`given`, by its one-a-turn name).
+/// (`given`, by its one-a-turn name), a Special Energy's attach trigger (Enriching Energy's
+/// draw, a draw out; Telepathic Psychic Energy's search, a search out). The attach trigger is
+/// listed even once the turn's attachment is used, or when no Pokémon its `onto` needs is in
+/// play: an out that can't help only costs speed.
 pub(super) fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
     match &cards::of(&card.id)?.effect {
         CardEffect::Item(script) => Some(script),
@@ -834,7 +837,8 @@ pub(super) fn usable_script(card: &Card, supporter_played: bool, given: &[&str])
             .as_ref()
             .filter(|a| !a.one_per_turn_named.is_some_and(|n| given.contains(&n)))
             .map(|a| &a.script),
-        CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => None,
+        CardEffect::Energy(e) => e.on_attach.as_ref().map(|t| &t.script),
+        CardEffect::Tool | CardEffect::Stadium => None,
     }
 }
 

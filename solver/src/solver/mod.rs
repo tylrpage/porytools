@@ -1601,8 +1601,8 @@ struct Chosen<'s> {
 
 /// Whether two legal commands, each one action that leaves the player at their next command,
 /// don't affect each other: either can follow the other, and both orders reach the same
-/// position. Benching Basics while the Bench has room for both, attaching Energy, and evolving
-/// different Pokémon. Anything else (Items, Supporters, Abilities, retreating) is treated as
+/// position. Benching Basics while the Bench has room for both, attaching Energy with no attach
+/// trigger, and evolving different Pokémon. Anything else (Items, Supporters, Abilities, retreating) is treated as
 /// affecting everything.
 fn independent(s: &Session, a: &Command, b: &Command) -> bool {
     use Command::*;
@@ -1612,6 +1612,17 @@ fn independent(s: &Session, a: &Command, b: &Command) -> bool {
         _ => Vec::new(),
     };
     if cards(a).iter().any(|id| cards(b).contains(id)) {
+        return false;
+    }
+    // An Energy with an attach trigger has an effect of its own (a draw, a search onto the
+    // Bench).
+    let triggers = |c: &Command| match *c {
+        AttachEnergy { card, .. } => s
+            .card(card)
+            .is_some_and(|data| crate::cards::attach_script(data).is_some()),
+        _ => false,
+    };
+    if triggers(a) || triggers(b) {
         return false;
     }
     let state = s.state();

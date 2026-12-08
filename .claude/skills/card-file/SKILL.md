@@ -131,7 +131,8 @@ The card's kind is one of:
   each attack with text. The engine places the printed damage first, then runs the script.
 - For a Special Energy, `energy: provides(Colorless)` (what it provides while attached; a
   list `vec![provides(…), provides(…).when(filter)]` when it depends on the Pokémon, the last
-  that holds wins), then `continuous: …` for its other effects (Mist Energy's prevention,
+  that holds wins), then `when_attached_from_hand: …` for an attach trigger (Enriching
+  Energy's draw), then `continuous: …` for its other effects (Mist Energy's prevention,
   Growing Grass Energy's +20 HP).
 - For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects
   (modifiers and restrictions), one or a `vec![…]`. A Pokémon's Ability that is a continuous effect is `continuous: …`
@@ -245,6 +246,8 @@ card that added it. Read the doc comment before using a word.
 | `provides(Grass)` | "As long as this card is attached to a Pokémon, it provides {G} Energy" (one unit) | Mist Energy, Growing Grass Energy |
 | `.and(Colorless)` | one more unit ("provides {C}{C}") | test-only Double Colorless Test Energy |
 | `.when(filter)` | "If this card is attached to a Basic Pokémon, it provides …" (the Pokémon's top card) | test-only Basic Fighting Test Energy |
+| `when_attached_from_hand: script` (after `energy:`) | "When you attach this card from your hand to a Pokémon, …": an attach trigger, run inside `attachEnergy` | Enriching Energy |
+| `onto(filter, script)` | "… to a Psychic Pokémon, …": the attach trigger fires only onto a Pokémon whose top card passes | Telepathic Psychic Energy |
 
 **Continuous effect words** (modifiers and restrictions; `docs/engine.md`, "Continuous effects")
 

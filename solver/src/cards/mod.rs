@@ -20,7 +20,9 @@
 /// its Ability as `ability: …` (an `Ability`, e.g. `once_per_turn(script)`), then each attack
 /// with text by its printed name, `attack "Poison Jab": …` (a `Script`); its printed damage
 /// is placed first, then the script runs. A Special Energy's card file gives what it provides
-/// as `energy: provides(Colorless)` (a `Provides`, `docs/engine.md`, "Provides").
+/// as `energy: provides(Colorless)` (a `Provides`, `docs/engine.md`, "Provides"), then its
+/// attach trigger, if any, as `when_attached_from_hand: …` (an `AttachTrigger`: a script, or
+/// `onto(filter, script)`).
 macro_rules! card {
     (@continuous) => { Vec::<$crate::engine::ContinuousEffect>::new() };
     (@continuous $continuous:expr) => {
@@ -64,10 +66,14 @@ macro_rules! card {
         print: $print:literal,
         review: $review:ident,
         energy: $provides:expr
+        $(, when_attached_from_hand: $trigger:expr)?
         $(, continuous: $continuous:expr)? $(,)?
     ) => {
         card!(@def $name, $print, $review,
-            $crate::cards::CardEffect::Energy(::core::convert::Into::into($provides)),
+            $crate::cards::CardEffect::Energy($crate::cards::EnergyEffect {
+                on_attach: None$(.or(Some(::core::convert::Into::into($trigger))))?,
+                ..::core::convert::Into::into($provides)
+            }),
             $crate::cards::sourced($crate::engine::continuous::Source::Attached, card!(@continuous $($continuous)?)));
     };
     (
@@ -154,7 +160,7 @@ use crate::card_data::{Card, Cards, Damage, Kind};
 use crate::engine::Type;
 use std::sync::OnceLock;
 
-pub use dsl::{Ability, Script};
+pub use dsl::{Ability, AttachTrigger, Script};
 
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
@@ -192,6 +198,8 @@ const ALL: &[fn() -> CardDef] = &[
     por::growing_grass_energy::def,
     por::judge::def,
     por::meowth_ex::def,
+    por::telepathic_psychic_energy::def,
+    ssp::enriching_energy::def,
     ssp::fuecoco::def,
     ssp::precious_trolley::def,
     tef::mist_energy::def,
@@ -306,11 +314,17 @@ pub enum CardEffect {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnergyEffect {
     pub provides: Vec<Provides>,
+    /// "When you attach this card from your hand to a Pokémon": its attach trigger
+    /// (`docs/engine.md`, "Attach trigger").
+    pub on_attach: Option<AttachTrigger>,
 }
 
 impl From<Vec<Provides>> for EnergyEffect {
     fn from(provides: Vec<Provides>) -> Self {
-        EnergyEffect { provides }
+        EnergyEffect {
+            provides,
+            on_attach: None,
+        }
     }
 }
 
@@ -318,7 +332,17 @@ impl From<Provides> for EnergyEffect {
     fn from(provides: Provides) -> Self {
         EnergyEffect {
             provides: vec![provides],
+            on_attach: None,
         }
+    }
+}
+
+/// The script of the card's attach trigger, if its card file has one: what attaching it from
+/// the hand may run (whether it fires also depends on the Pokémon, `AttachTrigger::onto`).
+pub fn attach_script(card: &Card) -> Option<&'static Script> {
+    match &of(&card.id)?.effect {
+        CardEffect::Energy(effect) => effect.on_attach.as_ref().map(|t| &t.script),
+        _ => None,
     }
 }
 

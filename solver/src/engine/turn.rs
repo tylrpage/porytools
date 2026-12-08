@@ -144,7 +144,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 cards: vec![card],
                 to: at(Zone::Attached { on: onto }),
             })?;
-            s.finish()?;
+            // An attach trigger runs inside this action, which its last step finishes.
+            let trigger = super::effect::attach_steps(s, player, card, onto);
+            if trigger.is_empty() {
+                s.finish()?;
+            }
+            for step in trigger.into_iter().rev() {
+                s.queue.push_front(step);
+            }
             Ok(None)
         }
         Step::Evolve { player, card, onto } => {

@@ -766,6 +766,46 @@ pub(super) fn ability_steps(s: &Session, player: Player, pokemon: Id) -> Vec<Ste
     steps
 }
 
+/// The steps of an attach trigger that fires (`docs/engine.md`, "Attach trigger"): the
+/// Energy `card` just attached from the hand by `attachEnergy`, whose action is still open,
+/// to the Pokémon `onto` (any card of it). Empty when the card has no attach trigger or the
+/// Pokémon's top card doesn't pass its `onto`; else its script, then the end of the action.
+pub(super) fn attach_steps(s: &Session, player: Player, card: Id, onto: Id) -> Vec<Step> {
+    let trigger = match effect(s, card) {
+        Some(CardEffect::Energy(energy)) => energy.on_attach.as_ref(),
+        _ => None,
+    };
+    let Some(trigger) = trigger else {
+        return Vec::new();
+    };
+    let me = &s.state.players[player as usize];
+    let top = me
+        .active
+        .iter()
+        .chain(&me.bench)
+        .find(|pk| pk.stack.contains(&onto))
+        .and_then(|pk| s.card(*pk.stack.last()?));
+    if !trigger
+        .onto
+        .as_ref()
+        .is_none_or(|f| top.is_some_and(|c| f.passes(c)))
+    {
+        return Vec::new();
+    }
+    let script = &trigger.script;
+    let mut steps: Vec<Step> = script
+        .costs
+        .iter()
+        .chain(&script.steps)
+        .map(|effect| Step::Effect {
+            player,
+            effect: effect.clone(),
+        })
+        .collect();
+    steps.push(Step::Finish);
+    steps
+}
+
 pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineError> {
     match step {
         Step::PlayTrainer { player, card } => {

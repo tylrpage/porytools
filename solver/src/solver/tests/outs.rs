@@ -255,3 +255,37 @@ fn a_goal_card_in_the_hand_is_listed_as_an_out_there() {
         ]
     );
 }
+
+#[test]
+fn enriching_energy_is_a_draw_out_and_telepathic_psychic_energy_a_search_out_for_a_basic_psychic_in_play() {
+    // Attach triggers, read by DSL word: Enriching Energy draws 4; Telepathic Psychic Energy
+    // searches for up to 2 Basic Psychic Pokémon onto the Bench, so it finds Abra for "Abra in
+    // play", never for a goal in the hand.
+    const ENRICHING: &str = "SSP-191";
+    const TELEPATHIC: &str = "POR-88";
+    const ABRA: &str = "MEG-54";
+    let hand = [
+        MAKUHITA, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING,
+    ];
+    let s = your_turn_1(
+        deck_with(&[(ENRICHING, 1), (TELEPATHIC, 4), (ABRA, 4)]),
+        &hand,
+        0,
+        &[FIGHTING; 6],
+        FIGHTING,
+    );
+    let in_play = Goal::InPlay {
+        cards: CardGroup {
+            names: vec!["Abra".into()],
+            prints: Vec::new(),
+        },
+        at_least: 1,
+        place: crate::solver::Place::InPlay,
+    };
+    let found = outs_now(&s, &in_play);
+    assert!(found.contains(&(ENRICHING.into(), OutKind::Draw)), "{found:?}");
+    assert!(found.contains(&(TELEPATHIC.into(), OutKind::Search)), "{found:?}");
+    let found = outs_now(&s, &in_hand(ABRA, 1));
+    assert!(found.contains(&(ENRICHING.into(), OutKind::Draw)), "{found:?}");
+    assert!(!found.iter().any(|(p, _)| p == TELEPATHIC), "{found:?}");
+}

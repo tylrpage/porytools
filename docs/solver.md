@@ -349,7 +349,11 @@ At a decision after the draw (no shuffle-and-draw Supporter to play, no search f
 the searches' line doesn't reach and a part is short: each usable plain-draw Ability in play
 and each Basic in the hand with one that could use it once benched is an option, beside rule
 2's next search by the order rules (draw first, search first, a thin, else both valued); each
-option is played and valued, the best kept (equal: the first, the search).
+option is played and valued, the best kept (equal: the first, the search). An Energy in the
+hand whose attach trigger is a plain draw onto any Pokémon (Enriching Energy, M6b 06) is one
+more such option, attached from the hand ("Attach Enriching Energy", or kept for after the
+Supporter); the reference search sees it too: attaching it is never dominated, it is never an
+inert card, it never commutes with another command, and it is never a harmless play.
 Its cost's discard may take a requirement card (`spare_with_requirements`). Its draw splits into
 groups like any draw (`Rules::draw`), so draws chain to any depth. From the first deck search
 a Live import's unnamed prizes count as in the deck here too (`known_deck`, as the engine's
@@ -1184,7 +1188,10 @@ disagree with the line tree). The closed form becomes how a chance step is count
   - a **recovery** whose filter can find a goal card or an out in the discard pile, while one
     is there (Night Stretcher);
   - a **draw**: an Ability that draws (Lunar Cycle), a Supporter that draws while the turn's
-    Supporter isn't played (Lillie's Determination, Iono, Judge).
+    Supporter isn't played (Lillie's Determination, Iono, Judge), a Special Energy whose attach
+    trigger draws (Enriching Energy; a search trigger, Telepathic Psychic Energy, is a search).
+    Read by DSL word like the rest; an attach trigger is listed even after the turn's
+    attachment, which only costs speed.
 - **Needed by an out**: a card an out needs before it can be used keeps its own class without
   being an out (the Basic Fighting Energy Lunar Cycle discards; Solrock in play for it). A
   cost that reads only a count (Ultra Ball's two discards) needs nothing kept apart: the

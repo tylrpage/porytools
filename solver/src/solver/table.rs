@@ -161,6 +161,8 @@ fn option_words(cards: &Cards, option: &LineOption) -> String {
         OptionPlay::TakeNothing => "take nothing".into(),
         OptionPlay::Keep => format!("keep {name} for the shuffle"),
         OptionPlay::KeepAbility => format!("use {name}'s Ability after the Supporter"),
+        OptionPlay::Attach => format!("attach {name}"),
+        OptionPlay::KeepAttach => format!("attach {name} after the Supporter"),
     }
 }
 

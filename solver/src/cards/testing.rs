@@ -95,6 +95,10 @@ pub const REMOVER_POKEMON: &str = "TEST-26";
 /// Clinging Bite (the Defending Pokémon can't retreat), Glare (it can't attack) and Item Jam
 /// (they can't play Item cards) (`test_only/clinging_test_pokemon.rs`).
 pub const CLINGING_POKEMON: &str = "TEST-27";
+/// An Item: "Attach an Energy card from your discard pile to 1 of your Benched Pokémon."
+/// (`test_only/any_energy_attach_item.rs`): an attachment by an effect, which never fires an
+/// attach trigger.
+pub const ANY_ENERGY_ATTACH_ITEM: &str = "TEST-28";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -178,7 +182,9 @@ const TEST_ONLY_CARDS: &str = r#"[
         {"name": "Clinging Bite", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon can't retreat."},
         {"name": "Glare", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon can't attack."},
         {"name": "Item Jam", "cost": [], "damage": "", "text": "During your opponent's next turn, they can't play any Item cards from their hand."}],
-     "retreat": 1, "rules": [], "id": "TEST-27"}
+     "retreat": 1, "rules": [], "id": "TEST-27"},
+    {"kind": "trainer", "name": "Any Energy Attach Item", "trainer": "Item", "id": "TEST-28",
+     "rules": ["Attach an Energy card from your discard pile to 1 of your Benched Pokémon."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

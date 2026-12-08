@@ -165,6 +165,10 @@ pub enum OptionPlay {
     Keep,
     /// Keeps the drawing Ability for after the Supporter's draw (M6a 11).
     KeepAbility,
+    /// Attaches the Energy from the hand (its attach trigger draws: Enriching Energy).
+    Attach,
+    /// Keeps the drawing Energy for after the Supporter's draw.
+    KeepAttach,
 }
 
 /// What a chance step is.

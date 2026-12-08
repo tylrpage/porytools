@@ -197,7 +197,10 @@ fn walk(cards: &Cards, s: &Session, step: &mut LineStep, line: &mut Vec<String>,
                 for option in options.iter_mut() {
                     let at = line.len();
                     use super::line::OptionPlay;
-                    if matches!(option.play, OptionPlay::Keep | OptionPlay::KeepAbility) {
+                    if matches!(
+                        option.play,
+                        OptionPlay::Keep | OptionPlay::KeepAbility | OptionPlay::KeepAttach
+                    ) {
                         line.push(format!("keep {}", print_name(cards, &option.print)));
                     }
                     walk(cards, &s, &mut option.line, line, out);

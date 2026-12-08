@@ -93,7 +93,7 @@ Every action and change may also have:
 | `playCard` | `player`, `card` | Item, Supporter, Stadium, or Tool. |
 | `playBasic` | `player`, `card` | To the Bench from hand. |
 | `evolve` | `player`, `card`, `onto` | |
-| `attachEnergy` | `player`, `card`, `onto` | The once-per-turn attachment from hand. Attachments by effects are changes inside other actions. An attach trigger's changes (Enriching Energy's draw, M6b) go inside it. |
+| `attachEnergy` | `player`, `card`, `onto` | The once-per-turn attachment from hand. Attachments by effects are changes inside other actions. An attach trigger's changes (Enriching Energy's draw, Telepathic Psychic Energy's Bench search and shuffle) go inside it, after the `move`; an attachment by an effect fires none. A Live import writes the trigger as the log does, a `trigger` action of the Energy right after. |
 | `retreat` | `player`, `pokemon`, `to` | |
 | `useAbility` | `player`, `pokemon` | The Ability of the Pokémon's top card (at most one per card). |
 | `useStadium` | `player`, `card` | Using the Stadium in play ("once during each player's turn, that player may…"), its changes inside. Not an Ability: what stops Abilities doesn't stop it. Live logs it as "played Prism Tower." with Prism Tower in the Stadium spot (a Stadium can't be played with one of the same name in play). |

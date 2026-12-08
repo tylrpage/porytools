@@ -13,7 +13,8 @@
 //!   when none puts one back in the hand or deck), and
 //! - a way for a card of the group to reach the hand this turn: a card the player can still
 //!   use (an Item in hand, a Supporter in hand while none is played this turn, any Pokémon in
-//!   hand or in play with an Ability) whose effects draw, search a card of the group into the
+//!   hand or in play with an Ability, an Energy in hand with an attach trigger while the turn's
+//!   attachment isn't used) whose effects draw, search a card of the group into the
 //!   hand, search into the hand a Pokémon with an Ability (benched, it may use it) or an
 //!   Item or Supporter that draws or searches (Meowth ex finding Lillie's Determination), or bring
 //!   Pokémon into play from the deck (which may have an Ability that does).
@@ -28,7 +29,7 @@
 //! card the goal doesn't name from the hand to somewhere else, with no effect of its own, is
 //! skipped: playing an Item or Tool with no card file, benching a Basic or evolving with a
 //! card that has no Ability in a card file and whose name no effect in the decklist reads in
-//! play (Lunar Cycle's "if you have Solrock in play"), attaching an Energy. Why it can't do better than
+//! play (Lunar Cycle's "if you have Solrock in play"), attaching an Energy with no attach trigger. Why it can't do better than
 //! the other commands: take any line that plays such a card and leave that command out. The
 //! card stays in the hand instead; every later command is still legal (a hand with one more
 //! card offers every choice it did, the Bench has as much room, nothing reads the card where
@@ -58,7 +59,7 @@ use crate::card_data::{Card, Cards, Kind};
 use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Command, Condition, Effect};
 use crate::game::action::Zone;
-use crate::game::queries::supporter_played_this_turn;
+use crate::game::queries::{energy_attached_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
 use crate::game::{Id, Player, State};
 
@@ -80,17 +81,19 @@ impl Goal {
     }
 }
 
-/// A card file's scripts: an Item's or Supporter's, or a Pokémon's Ability and attacks.
+/// A card file's scripts: an Item's or Supporter's, a Pokémon's Ability and attacks, or a
+/// Special Energy's attach trigger.
 pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
     match effect {
         CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
+        CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
         CardEffect::Pokemon(p) => p
             .ability
             .iter()
             .map(|a| &a.script)
             .chain(p.attacks.iter().map(|(_, script)| script))
             .collect(),
-        CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => Vec::new(),
+        CardEffect::Tool | CardEffect::Stadium => Vec::new(),
     }
 }
 
@@ -226,7 +229,11 @@ pub(super) fn hand_shufflers(cards: &Cards, list: &Contents) -> Shufflers {
             continue;
         };
         match cards::of(&card.id).map(|def| &def.effect) {
-            None | Some(CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium) => {}
+            None | Some(CardEffect::Tool | CardEffect::Stadium) => {}
+            // An attach trigger is used from the hand as an Item is.
+            Some(CardEffect::Energy(e)) => {
+                found.item |= e.on_attach.as_ref().is_some_and(|t| shuffles_hand(&t.script))
+            }
             Some(CardEffect::Item(script)) => found.item |= shuffles_hand(script),
             Some(CardEffect::Supporter(script)) => found.supporter |= shuffles_hand(script),
             Some(CardEffect::Pokemon(pokemon)) => {
@@ -265,7 +272,8 @@ impl<'a> Reacher<'a> {
                 CardEffect::Pokemon(pokemon) => {
                     pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
                 }
-                CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
+                CardEffect::Energy(e) => e.on_attach.as_ref().is_some_and(|t| fills_deck(&t.script)),
+                CardEffect::Tool | CardEffect::Stadium => false,
             })
         });
         let leaves_play = effects.as_ref().is_none_or(|effects| {
@@ -275,7 +283,8 @@ impl<'a> Reacher<'a> {
                     .ability
                     .as_ref()
                     .is_some_and(|a| takes_from_play(&a.script)),
-                CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
+                CardEffect::Energy(e) => e.on_attach.as_ref().is_some_and(|t| takes_from_play(&t.script)),
+                CardEffect::Tool | CardEffect::Stadium => false,
             })
         });
         let read_in_play = decklist
@@ -360,7 +369,8 @@ impl<'a> Reacher<'a> {
                 Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.is_none(),
                 Some(_) => false,
             },
-            Command::AttachEnergy { .. } => true,
+            // An attach trigger is an effect of its own.
+            Command::AttachEnergy { .. } => cards::attach_script(data).is_none(),
             _ => false,
         }
     }
@@ -422,6 +432,7 @@ impl<'a> Reacher<'a> {
     pub(super) fn can_bring(&self, group: &CardGroup, state: &State) -> bool {
         let me = &state.players[self.player as usize];
         let supporter_used = supporter_played_this_turn(state, self.cards, self.player);
+        let energy_attached = energy_attached_this_turn(state, self.player);
         let group_cards: Vec<&Card> = self
             .decklist
             .iter()
@@ -442,7 +453,8 @@ impl<'a> Reacher<'a> {
                     CardEffect::Pokemon(pokemon) => pokemon.ability.is_some(),
                     CardEffect::Item(script) => moves_cards(script),
                     CardEffect::Supporter(script) => !supporter_used && moves_cards(script),
-                    CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
+                    CardEffect::Energy(e) => e.on_attach.as_ref().is_some_and(|t| moves_cards(&t.script)),
+                    CardEffect::Tool | CardEffect::Stadium => false,
                 })
             })
             .collect();
@@ -460,7 +472,11 @@ impl<'a> Reacher<'a> {
                 return false;
             };
             match cards::of(&card.id).map(|def| &def.effect) {
-                None | Some(CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium) => false,
+                None | Some(CardEffect::Tool | CardEffect::Stadium) => false,
+                // Attached from the hand while the turn's attachment isn't used.
+                Some(CardEffect::Energy(e)) => {
+                    !energy_attached && e.on_attach.as_ref().is_some_and(|t| brings(&t.script))
+                }
                 Some(CardEffect::Item(script)) => brings(script),
                 Some(CardEffect::Supporter(script)) => !supporter_used && brings(script),
                 Some(CardEffect::Pokemon(pokemon)) => {
@@ -517,7 +533,8 @@ impl<'a> Reacher<'a> {
                     .and_then(|pk| pk.stack.last().copied());
                 top.and_then(card_of).and_then(script_brings).unwrap_or(1)
             }
-            Command::AttachEnergy { .. } | Command::Retreat { .. } => 0,
+            Command::AttachEnergy { card, .. } => card_of(*card).and_then(script_brings).unwrap_or(0),
+            Command::Retreat { .. } => 0,
             Command::PlaceStart { .. } | Command::Attack { .. } | Command::EndTurn => 0,
         }
     }
@@ -550,7 +567,8 @@ impl<'a> Reacher<'a> {
         match cards::of(&card.id).map(|def| &def.effect) {
             Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => rank(script),
             Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.as_ref().map_or(0, |a| rank(&a.script)),
-            None | Some(CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium) => 0,
+            Some(CardEffect::Energy(e)) => e.on_attach.as_ref().map_or(0, |t| rank(&t.script)),
+            None | Some(CardEffect::Tool | CardEffect::Stadium) => 0,
         }
     }
 }

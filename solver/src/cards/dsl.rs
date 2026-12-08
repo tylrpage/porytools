@@ -1038,3 +1038,40 @@ impl crate::cards::Provides {
         self
     }
 }
+
+/// A Special Energy's attach trigger, "When you attach this card from your hand to a Pokémon,
+/// …" (`docs/engine.md`, "Attach trigger"): its script runs inside the `attachEnergy` action,
+/// right after the move, and only there: an Energy attached by an effect (Wondrous Patch)
+/// never fires it. Its choices pause inside the action. It isn't a card played, so there is no
+/// "would do nothing" check: the attachment is legal whatever the script does, and a step that
+/// can do nothing (a draw from an empty deck) does nothing. A card file writes it as
+/// `when_attached_from_hand: script`, or `onto(filter, script)`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AttachTrigger {
+    /// "to a Psychic Pokémon": it fires only when the Pokémon's top card passes; none, onto
+    /// any Pokémon.
+    pub onto: Option<Filter>,
+    pub script: Script,
+}
+
+impl From<Script> for AttachTrigger {
+    fn from(script: Script) -> AttachTrigger {
+        AttachTrigger { onto: None, script }
+    }
+}
+
+impl From<Effect> for AttachTrigger {
+    fn from(step: Effect) -> AttachTrigger {
+        Script::from(step).into()
+    }
+}
+
+/// "When you attach this card from your hand to a Psychic Pokémon, …": the attach trigger
+/// fires only when the Pokémon it's attached to (its top card) passes `filter`; attached to
+/// another, nothing happens (no choice, no change beyond the attachment).
+pub fn onto(filter: Filter, script: impl Into<Script>) -> AttachTrigger {
+    AttachTrigger {
+        onto: Some(filter),
+        script: script.into(),
+    }
+}
