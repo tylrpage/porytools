@@ -131,3 +131,11 @@ In a work block, `/queue unblock` walks through `needs-owner` and `confirm-defau
 owner answers in chat; the session posts a short, marked decision note and requeues. The
 owner can also just comment on the issue and run `requeue`: the next session reads the
 comment.
+
+How the unblock session works with the owner:
+- Head each issue with its link, so the owner can cross-reference it.
+- Show every default the built comment lists, as written; don't filter them. (Leaving out
+  settled points is the queue session's job: `queue-session-rules.md`.)
+- Confirm only what the owner explicitly confirmed. When they answer some defaults (overturn
+  3 and 6, say), ask about the rest before posting "other defaults confirmed" or removing
+  `confirm-default`.

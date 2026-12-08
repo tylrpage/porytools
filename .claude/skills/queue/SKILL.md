@@ -39,7 +39,8 @@ nothing is requeued. If nothing else needs the owner, say so and stop.
 
 ### 2. One issue at a time
 
-Needs-owner issues first, then confirm-default. For each:
+Needs-owner issues first, then confirm-default. Follow "How the unblock session works with the
+owner" in `tools/queue/README.md`. For each:
 
 1. Read it: `gh issue view <n> --repo <repo> --comments` (the last marked comment holds the
    question or the defaults). Read the code or specs it points at only as far as you need to
