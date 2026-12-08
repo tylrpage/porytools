@@ -60,12 +60,12 @@ Abilities, triggers, Weakness and Resistance, Special Conditions and Checkup; th
 (ADR 0002), generated vanilla and template cards, support and review status on the site,
 and the `card-file` skill. Cross-checked against PTCG Live and the rulebook.
 
-## M5 — Replay knowledge ◐
+## M5 — Replay knowledge ☑
 Direction (owner, 2026-11-30, `docs/adr/0003-analysis-not-explore.md`): the replay view
 shows everything the player could have known at a node, inferred without the solver
 (`docs/replay-viewer.md`, "Knowledge"): prizes face down until your first deck search, your
 deck and prize lists, the opponent's deck list, the "Both players" viewpoint, known deck
-tops and bottoms. Built; its review is part of M6a's.
+tops and bottoms. Reviewed with M6a (owner, 2026-12-07).
 
 ## M6 — Solver: Odds from here ☑
 Spec: `docs/solver.md`. Odds toward a goal from any node, shown in the replay view's
@@ -73,15 +73,15 @@ Analysis tab. Closed (owner grill, 2026-12-03): the exhaustive expectimax never 
 real turns, so the solver moved to line rules and draw groups in M6a (ADR 0004). What's
 built stays as the tests' reference.
 
-## M6a — Solver: line rules and draw groups ◐
+## M6a — Solver: line rules and draw groups ☑
 Spec: `docs/solver.md`, "Line rules and draw groups" and "The line tree";
 [ADR 0004](docs/adr/0004-line-rules-not-exhaustive-search.md),
 [ADR 0005](docs/adr/0005-outs-are-ways-with-requirements.md),
 [ADR 0007](docs/adr/0007-refused-line-skipped.md). Line rules propose the lines, the engine
 checks every step, draw groups value each chance step by the closed form. A line's odds are
 exact and never over-claimed; a line no rule proposes is a missed line, found by feedback
-and the tests. In hand goals, this turn. Ends with the owner's review (M6a 10), which also
-reviews M5; its code review and the wide run's reruns wait for M6b's (owner, 2026-12-07). [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6a)
+and the tests. In hand goals, this turn. Reviewed and accepted by the owner (M6a 10, with M5,
+2026-12-07); its code review and the wide run's reruns wait for M6b's. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6a)
 
 ## M6b — Can attack goal ☐
 Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
