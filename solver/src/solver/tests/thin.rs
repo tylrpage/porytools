@@ -62,3 +62,30 @@ fn meowth_ex_takes_lillies_rather_than_a_supporter_that_draws_fewer() {
         WITHOUT_MORE_DRAWS,
     );
 }
+
+#[test]
+fn a_tool_or_stadium_that_changes_only_costs_plays_to_no_effect_unless_cards_come_back() {
+    // Air Balloon (a cheaper retreat) and Nighttime Mine (dearer Tera attacks) change only
+    // costs: for a goal in the hand their play changes nothing, until something can take the
+    // Energy a retreat discards back (Night Stretcher ASC-196, from the discard pile).
+    use crate::solver::thin::Thin;
+    const AIR_BALLOON: &str = "ASC-181";
+    const NIGHTTIME_MINE: &str = "ASC-197";
+    const NIGHT_STRETCHER: &str = "ASC-196";
+    let goal = in_hand(RIOLU, 1);
+    let def = |print: &str| crate::cards::of(&cards().of_print(print).unwrap().id);
+    let list = |extra: &str| -> Contents {
+        vec![
+            (AIR_BALLOON.into(), 2),
+            (NIGHTTIME_MINE.into(), 2),
+            (extra.into(), 4),
+            (FIGHTING.into(), 52),
+        ]
+    };
+    let thin = Thin::new(cards(), &goal, Some(&list(RIOLU))).unwrap();
+    assert!(thin.plays_to_no_effect(def(AIR_BALLOON)));
+    assert!(thin.plays_to_no_effect(def(NIGHTTIME_MINE)));
+    let thin = Thin::new(cards(), &goal, Some(&list(NIGHT_STRETCHER))).unwrap();
+    assert!(!thin.plays_to_no_effect(def(AIR_BALLOON)));
+    assert!(!thin.plays_to_no_effect(def(NIGHTTIME_MINE)));
+}

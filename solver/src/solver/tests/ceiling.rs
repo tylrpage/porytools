@@ -389,3 +389,16 @@ fn after_run_away_draw_shuffles_dudunsparce_back_the_ceiling_stop_keeps_the_odds
     assert!(reference > 0.0 && reference < 1.0, "{reference}");
     assert!(on_positions < off_positions, "{on_positions} vs {off_positions}");
 }
+
+#[test]
+fn can_attack_ceiling_counts_an_attacks_own_cost_reduction() {
+    // The test-only Discount Test Pokémon with 1 Fighting attached, this turn's attachment
+    // used: Discount Tackle {C}{C}{C} "costs {C}{C} less" is paid; Full Tackle {C}{C}{C}
+    // can't be.
+    let s = with_attached(DISCOUNT_POKEMON, &[], &[FIGHTING]);
+    assert_eq!(
+        ceiling_of(&s, &can_attack(DISCOUNT_POKEMON, "Discount Tackle")),
+        1.0
+    );
+    assert_eq!(ceiling_of(&s, &can_attack(DISCOUNT_POKEMON, "Full Tackle")), 0.0);
+}

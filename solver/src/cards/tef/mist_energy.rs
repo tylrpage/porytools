@@ -1,14 +1,15 @@
 // Mist Energy (TEF-161): "As long as this card is attached to a Pokémon, it provides {C}
 // Energy. Prevent all effects of attacks used by your opponent's Pokémon done to the Pokémon
 // this card is attached to. (Existing effects are not removed. Damage is not an effect.)"
-// The prevention is declared with the continuous effects (M6b 02) and applied with the
-// damage order (M8); until then it's blank.
+// The prevention is declared (a continuous effect on the holder) and applied with the damage
+// order (M8); until then it does nothing.
 
 card! {
     name: "Mist Energy",
     print: "TEF-161",
     review: Draft,
     energy: provides(Colorless),
+    continuous: prevent_effects_of_attacks(),
 }
 
 #[cfg(test)]
@@ -25,6 +26,24 @@ mod tests {
             .into_iter()
             .find(|(c, _)| *c == Command::Attack { attack: 0 })
             .map(|(_, v)| v)
+    }
+
+    #[test]
+    fn it_declares_the_prevention_on_the_pokemon_it_is_attached_to() {
+        use crate::engine::continuous::Source;
+        use crate::engine::{Modifier, ModifierKind, Prevented, Role, Target};
+        assert_eq!(
+            super::def().continuous,
+            vec![Modifier {
+                source: Source::Attached,
+                target: Target {
+                    role: Role::Holder,
+                    filter: None
+                },
+                condition: None,
+                kind: ModifierKind::Prevent(Prevented::AttackEffects),
+            }]
+        );
     }
 
     #[test]

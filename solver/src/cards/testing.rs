@@ -74,6 +74,15 @@ pub const DOUBLE_COLORLESS_ENERGY: &str = "TEST-20";
 /// A test-only Special Energy that provides {C}, or {F} while attached to a Basic Pokémon
 /// (`test_only/basic_fighting_energy.rs`): a `provides` with a condition.
 pub const BASIC_FIGHTING_ENERGY: &str = "TEST-21";
+/// A test-only Basic Tera Pokémon with a vanilla {C}{C} attack, Tera Tackle (no card file).
+pub const TERA_POKEMON: &str = "TEST-22";
+/// A test-only Stadium that sets the Retreat Cost: "Each Pokémon in play has a Retreat Cost of
+/// {C}{C}{C}." (`test_only/heavy_test_stadium.rs`).
+pub const HEAVY_STADIUM: &str = "TEST-23";
+/// A test-only Basic Pokémon whose attack Discount Tackle {C}{C}{C} "costs {C}{C} less" (its
+/// own cost text, a modifier sourced by the attack), and Full Tackle {C}{C}{C} with none
+/// (`test_only/discount_test_pokemon.rs`).
+pub const DISCOUNT_POKEMON: &str = "TEST-24";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -137,7 +146,17 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "energy", "name": "Double Colorless Test Energy", "basic": false, "id": "TEST-20",
      "rules": ["As long as this card is attached to a Pokémon, it provides {C}{C} Energy."]},
     {"kind": "energy", "name": "Basic Fighting Test Energy", "basic": false, "id": "TEST-21",
-     "rules": ["As long as this card is attached to a Pokémon, it provides {C} Energy. If this card is attached to a Basic Pokémon, it provides {F} Energy instead."]}
+     "rules": ["As long as this card is attached to a Pokémon, it provides {C} Energy. If this card is attached to a Basic Pokémon, it provides {F} Energy instead."]},
+    {"kind": "pokemon", "name": "Tera Test Pokémon", "stage": "Basic", "hp": 100, "types": ["Colorless"], "tags": ["Tera"],
+     "abilities": [], "attacks": [{"name": "Tera Tackle", "cost": ["Colorless", "Colorless"], "damage": "30", "text": ""}],
+     "retreat": 1, "rules": [], "id": "TEST-22"},
+    {"kind": "trainer", "name": "Heavy Test Stadium", "trainer": "Stadium", "id": "TEST-23",
+     "rules": ["Each Pokémon in play has a Retreat Cost of {C}{C}{C}."]},
+    {"kind": "pokemon", "name": "Discount Test Pokémon", "stage": "Basic", "hp": 100, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+       {"name": "Discount Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "This attack costs {C}{C} less."},
+       {"name": "Full Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": ""}],
+     "retreat": 1, "rules": [], "id": "TEST-24"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
@@ -472,10 +491,21 @@ pub fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
 /// The rest of your 60 cards, the prizes and your draws are Makuhita (`MEG-72`), which does
 /// nothing.
 pub fn with_attached(active: &str, bench: &[&str], energy: &[&str]) -> Session<'static> {
+    with_attached_and_hand(active, bench, energy, &[])
+}
+
+/// As `with_attached`, with `extra` in your hand too.
+pub fn with_attached_and_hand(
+    active: &str,
+    bench: &[&str],
+    energy: &[&str],
+    extra: &[&str],
+) -> Session<'static> {
     const FILLER: &str = "MEG-72";
     let mut hand: Vec<&str> = std::iter::once(active)
         .chain(bench.iter().copied())
         .chain(energy.iter().copied())
+        .chain(extra.iter().copied())
         .collect();
     assert!(hand.len() <= 7, "too many cards for the opening hand");
     hand.resize(7, FILLER);

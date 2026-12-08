@@ -126,8 +126,14 @@ The card's kind is one of:
   each attack with text. The engine places the printed damage first, then runs the script.
 - For a Special Energy, `energy: provides(Colorless)` (what it provides while attached; a
   list `vec![provides(…), provides(…).when(filter)]` when it depends on the Pokémon, the last
-  that holds wins). Its other effects (prevention, HP, damage) wait for the continuous
-  effects (M6b 02, M8).
+  that holds wins), then `continuous: …` for its other effects (Mist Energy's prevention,
+  Growing Grass Energy's +20 HP).
+- For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects, one
+  modifier or a `vec![…]`. A Pokémon's Ability that is a continuous effect is `continuous: …`
+  (after `ability:`, before the attacks); an attack's own cost text ("this attack costs {C}
+  less") is a modifier there with `.of_attack("Name")`. The `card!` macro sets each
+  modifier's source from where it's declared. Attack cost and Retreat Cost apply; damage,
+  prevention, HP, Weakness/Resistance and Prize cards are declared now and applied in M8.
 
 A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
 use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
@@ -224,6 +230,19 @@ card that added it. Read the doc comment before using a word.
 | `.and(Colorless)` | one more unit ("provides {C}{C}") | test-only Double Colorless Test Energy |
 | `.when(filter)` | "If this card is attached to a Basic Pokémon, it provides …" (the Pokémon's top card) | test-only Basic Fighting Test Energy |
 
+**Continuous effect words** (modifiers; `docs/engine.md`, "Continuous effects")
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `attack_cost(more(&[Colorless]))` | "attacks … cost {C} more" (`less(…)`, `set(&[…])` too) | Nighttime Mine |
+| `retreat_cost(less(&[Colorless, Colorless]))` | "The Retreat Cost of … is {C}{C} less" (`set(&[])`: "has no Retreat Cost") | Air Balloon |
+| `.to(target)` | whom it applies to, when not the holder: `your_pokemon()`, `opponents_active()`, `each_pokemon_in_play()` | Nighttime Mine |
+| `.that(filter)` | on a target: only those whose top card passes ("each Tera Pokémon": `.that(pokemon().tera())`) | Nighttime Mine |
+| `.when_holder(filter)` | "If the Pokémon this card is attached to …", "The {G} Pokémon this card is attached to" | Growing Grass Energy |
+| `.of_attack("Name")` | the attack's own cost text, on a Pokémon's `continuous:` | test-only Discount Test Pokémon |
+| `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()`, `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)`, `prize_cards(1)` | M8's kinds: declared, not applied yet | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`) |
+| `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
+
 **Ability words**
 
 | Word | Text it means | Added by |
@@ -239,7 +258,8 @@ Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Bo
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
 Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
-(`tef/`, a Special Energy's `provides`), Lunatone
+(`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool),
+Nighttime Mine (`asc/`, a Stadium), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
 (attacks).
 

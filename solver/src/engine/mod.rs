@@ -10,6 +10,7 @@
 
 #[cfg(test)]
 mod checkup_knock_outs;
+pub mod continuous;
 mod effect;
 #[cfg(test)]
 mod exact_draws;
@@ -42,6 +43,7 @@ use crate::game::record::{
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
+pub use continuous::{Amount, CostChange, Modifier, ModifierKind, Prevented, Role, Target, modified_cost};
 pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose};
 pub use rng::Rng;
 pub use trigger::Trigger;

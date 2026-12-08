@@ -22,7 +22,11 @@
 /// is placed first, then the script runs. A Special Energy's card file gives what it provides
 /// as `energy: provides(Colorless)` (a `Provides`, `docs/engine.md`, "Provides").
 macro_rules! card {
-    (@def $name:literal, $print:literal, $review:ident, $kind:ident, $script:expr) => {
+    (@continuous) => { Vec::<$crate::engine::Modifier>::new() };
+    (@continuous $continuous:expr) => {
+        ::core::convert::Into::<Vec<$crate::engine::Modifier>>::into($continuous)
+    };
+    (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
             #[allow(unused_imports)]
             use $crate::cards::dsl::*;
@@ -30,9 +34,14 @@ macro_rules! card {
                 name: $name,
                 print: $print,
                 review: $crate::cards::Review::$review,
-                effect: $crate::cards::CardEffect::$kind(::core::convert::Into::into($script)),
+                effect: $effect,
+                continuous: $continuous,
             }
         }
+    };
+    (@script $name:literal, $print:literal, $review:ident, $kind:ident, $script:expr) => {
+        card!(@def $name, $print, $review,
+            $crate::cards::CardEffect::$kind(::core::convert::Into::into($script)), Vec::new());
     };
     (
         name: $name:literal,
@@ -40,7 +49,7 @@ macro_rules! card {
         review: $review:ident,
         item: $script:expr $(,)?
     ) => {
-        card!(@def $name, $print, $review, Item, $script);
+        card!(@script $name, $print, $review, Item, $script);
     };
     (
         name: $name:literal,
@@ -48,21 +57,43 @@ macro_rules! card {
         review: $review:ident,
         supporter: $script:expr $(,)?
     ) => {
-        card!(@def $name, $print, $review, Supporter, $script);
+        card!(@script $name, $print, $review, Supporter, $script);
     };
     (
         name: $name:literal,
         print: $print:literal,
         review: $review:ident,
-        energy: $provides:expr $(,)?
+        energy: $provides:expr
+        $(, continuous: $continuous:expr)? $(,)?
     ) => {
-        card!(@def $name, $print, $review, Energy, $provides);
+        card!(@def $name, $print, $review,
+            $crate::cards::CardEffect::Energy(::core::convert::Into::into($provides)),
+            $crate::cards::sourced($crate::engine::continuous::Source::Attached, card!(@continuous $($continuous)?)));
+    };
+    (
+        name: $name:literal,
+        print: $print:literal,
+        review: $review:ident,
+        tool: $continuous:expr $(,)?
+    ) => {
+        card!(@def $name, $print, $review, $crate::cards::CardEffect::Tool,
+            $crate::cards::sourced($crate::engine::continuous::Source::Attached, $continuous));
+    };
+    (
+        name: $name:literal,
+        print: $print:literal,
+        review: $review:ident,
+        stadium: $continuous:expr $(,)?
+    ) => {
+        card!(@def $name, $print, $review, $crate::cards::CardEffect::Stadium,
+            $crate::cards::sourced($crate::engine::continuous::Source::Stadium, $continuous));
     };
     (
         name: $name:literal,
         print: $print:literal,
         review: $review:ident,
         $(ability: $ability:expr,)?
+        $(continuous: $continuous:expr,)?
         $(attack $attack:literal: $script:expr),* $(,)?
     ) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
@@ -78,6 +109,10 @@ macro_rules! card {
                     ability,
                     attacks: vec![$(($attack, ::core::convert::Into::into($script))),*],
                 }),
+                continuous: $crate::cards::sourced(
+                    $crate::engine::continuous::Source::Ability,
+                    card!(@continuous $($continuous)?),
+                ),
             }
         }
     };
@@ -121,6 +156,7 @@ pub use dsl::{Ability, Script};
 
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
+    asc::air_balloon::def,
     asc::boss_s_orders::def,
     asc::buddy_buddy_poffin::def,
     asc::fighting_gong::def,
@@ -131,6 +167,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::lillies_determination::def,
     asc::lunatone::def,
     asc::night_stretcher::def,
+    asc::nighttime_mine::def,
     cri::special_red_card::def,
     dri::sacred_ash::def,
     jtg::dunsparce::def,
@@ -162,6 +199,24 @@ pub struct CardDef {
     pub print: &'static str,
     pub review: Review,
     pub effect: CardEffect,
+    /// Its continuous effects' modifiers (`docs/engine.md`, "Continuous effects"), each with
+    /// its source.
+    pub continuous: Vec<crate::engine::Modifier>,
+}
+
+/// The modifiers with their source, from where the card file declares them: a modifier
+/// marked as its attack's own (`Source::Attack`) keeps that.
+pub fn sourced(
+    source: crate::engine::continuous::Source,
+    modifiers: impl Into<Vec<crate::engine::Modifier>>,
+) -> Vec<crate::engine::Modifier> {
+    let mut modifiers = modifiers.into();
+    for m in &mut modifiers {
+        if !matches!(m.source, crate::engine::continuous::Source::Attack(_)) {
+            m.source = source;
+        }
+    }
+    modifiers
 }
 
 /// Whether the owner has checked the card's effect (`docs/engine.md`, "Status").
@@ -229,6 +284,10 @@ pub enum CardEffect {
     Pokemon(PokemonEffect),
     /// A Special Energy: what it provides while attached.
     Energy(EnergyEffect),
+    /// A Pokémon Tool: its effect is its continuous effects (`CardDef::continuous`).
+    Tool,
+    /// A Stadium: its effect is its continuous effects (`CardDef::continuous`).
+    Stadium,
 }
 
 /// What a Special Energy's card file says it provides: the last entry whose condition holds
@@ -293,7 +352,7 @@ impl CardEffect {
     pub fn script(&self) -> Option<&Script> {
         match self {
             CardEffect::Item(script) | CardEffect::Supporter(script) => Some(script),
-            CardEffect::Pokemon(_) | CardEffect::Energy(_) => None,
+            CardEffect::Pokemon(_) | CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => None,
         }
     }
 }
@@ -377,6 +436,11 @@ pub fn energy_may_provide(card: &Card) -> Vec<Unit> {
         }
     }
     vec![Unit(types); most]
+}
+
+/// The type `cards.json` names so ("Fighting").
+pub fn type_named(name: &str) -> Option<Type> {
+    TYPES.iter().copied().find(|t| t.name() == name)
 }
 
 fn basic_unit(card: &Card) -> Option<Unit> {
@@ -465,7 +529,9 @@ pub fn status(card: &Card) -> Status {
     let file = of(&card.id);
     let supported = match card.kind {
         Kind::Pokemon => unsupported_parts(card).is_empty(),
-        Kind::Trainer => file.is_some_and(|def| def.effect.script().is_some()),
+        Kind::Trainer => file.is_some_and(|def| {
+            def.effect.script().is_some() || matches!(def.effect, CardEffect::Tool | CardEffect::Stadium)
+        }),
         Kind::Energy => !energy_may_provide(card).is_empty(),
     };
     if !supported {
@@ -497,6 +563,8 @@ mod tests {
                     card.kind == Kind::Pokemon && (pokemon.ability.is_none() || !card.abilities.is_empty())
                 }
                 CardEffect::Energy(_) => card.kind == Kind::Energy && !card.basic,
+                CardEffect::Tool => card.is_tool(),
+                CardEffect::Stadium => card.is_stadium(),
             };
             assert!(kind_matches, "{}'s card file doesn't fit its kind", def.name);
             assert_eq!(
@@ -505,6 +573,21 @@ mod tests {
                 def.print, def.name
             );
             assert_eq!(card.name, def.name);
+            for m in &def.continuous {
+                match m.source {
+                    crate::engine::continuous::Source::Ability => assert!(
+                        !matches!(def.effect, CardEffect::Pokemon(_)) || !card.abilities.is_empty(),
+                        "{} has no Ability for its continuous effects",
+                        def.name
+                    ),
+                    crate::engine::continuous::Source::Attack(attack) => assert!(
+                        card.attacks.iter().any(|a| a.name == attack),
+                        "{} has no attack {attack}",
+                        def.name
+                    ),
+                    _ => {}
+                }
+            }
             if let CardEffect::Pokemon(pokemon) = &def.effect {
                 for (attack, _) in &pokemon.attacks {
                     assert!(

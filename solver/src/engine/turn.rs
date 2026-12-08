@@ -404,6 +404,12 @@ fn attack_script(s: &Session, player: Player, position: u8) -> Option<Cow<'stati
     cards::attack_script(active_card(s, player)?, position as usize)
 }
 
+/// The cost of the Active's attack at `position`, with the continuous effects that apply
+/// (`docs/engine.md`, "Cost modifiers").
+fn attack_cost(s: &Session, player: Player, position: u8) -> Vec<String> {
+    super::continuous::attack_cost(s, player, position).unwrap_or_default()
+}
+
 /// Whether the Active's attached Energy pays the cost: a matching of the units each card
 /// provides (`cards::energy_provided`) to the symbols, typed symbols by a unit of their type
 /// and {C} by any unit left over.
@@ -528,9 +534,9 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if me.active.is_none() {
                 return Err(Reason::NoActive);
             }
-            let Some(a) = active_attack(s, player, attack) else {
+            if active_attack(s, player, attack).is_none() {
                 return Err(Reason::NotAnOption);
-            };
+            }
             // Global turn 1 is the first player's first turn.
             if s.state.turn == 1 {
                 return Err(Reason::FirstTurnGoingFirst);
@@ -539,7 +545,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if attack_script(s, player, attack).is_none() {
                 return Err(Reason::AttackUnsupported);
             }
-            if !cost_met(s, player, &a.cost) {
+            if !cost_met(s, player, &attack_cost(s, player, attack)) {
                 return Err(Reason::AttackCostNotMet);
             }
             Ok(())
@@ -554,10 +560,10 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
 /// The checks of an attack that a player's board decides, leaving out the going-first turn 1
 /// rule and whether the engine can run the attack's text.
 pub(super) fn attack_ready(s: &Session, player: Player, attack: u8) -> bool {
-    let Some(a) = active_attack(s, player, attack) else {
+    if active_attack(s, player, attack).is_none() {
         return false;
-    };
-    stopped_by_condition(s, player).is_ok() && cost_met(s, player, &a.cost)
+    }
+    stopped_by_condition(s, player).is_ok() && cost_met(s, player, &attack_cost(s, player, attack))
 }
 
 /// Asleep and Paralyzed stop the Active from attacking and retreating.
@@ -789,11 +795,6 @@ fn recovers(pokemon: Id, condition: ConditionKind) -> ChangeKind {
     }
 }
 
-/// The Active's Retreat Cost: its top card's, as printed (no modifiers yet).
-fn retreat_cost(s: &Session, player: Player) -> u32 {
-    active_card(s, player).and_then(|c| c.retreat).unwrap_or(0)
-}
-
 /// How the Active's Retreat Cost can be paid (`docs/engine.md`, "Provides"): by discarding a
 /// **minimal** set of attached Energy cards whose units add up to at least the cost (no card
 /// could be left out and still cover it).
@@ -807,7 +808,7 @@ enum RetreatWays {
 }
 
 fn retreat_ways(s: &Session, player: Player) -> RetreatWays {
-    let cost = retreat_cost(s, player);
+    let cost = super::continuous::retreat_cost(s, player);
     if cost == 0 {
         return RetreatWays::One(Vec::new());
     }

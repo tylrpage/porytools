@@ -1121,7 +1121,10 @@ Planned (owner grill, 2026-12-02; tickets M6 28 and 29):
     - In play: the same, counting copies already at the place; 0 when the place can't hold
       that many (more than 1 Active, more than the Bench limit).
     - Can attack: the Pokémon outside the prizes, and the Energy it's short of within the
-      Energy cap, the Energy needed outside the prizes.
+      Energy cap, the Energy needed outside the prizes. The cost is the least it may be (M6b
+      02): the printed cost less every attack cost reduction a card of the decklist or in play
+      declares, as if all applied, or nothing when one declares a set; additions are left
+      out.
     - Energy attached: the Energy short within the Energy cap, the Energy needed outside the
       prizes, and the Pokémon outside the prizes when none is in play.
     - And / Or: jointly, over how the goal's cards can split between the prizes and the
@@ -1317,6 +1320,12 @@ the 8 cards cover what's missing.
      then takes the turn's Stadium play from no card with an effect and discards none. A
      Stadium with a card file waits for its effect to be classified (Gravity Mountain's
      −30 HP: harmless only while it Knocks Out no Stage 2, since a Knock Out takes a Prize).
+   - A **Tool** whose card file changes only costs (Air Balloon, M6b 02) is a harmless play
+     while nothing in the decklist takes a card back from the discard pile or from play
+     (`Thin::plays_to_no_effect`): attacks aren't made before the goal is checked, and a
+     cheaper retreat only changes the Active and which Energy go from play to the discard
+     pile, where they stay. The same test counts such a Tool or Stadium with the harmless
+     cards in the sure-out groups; a Stadium play still needs every Stadium blank (above).
    - Holds only while nothing the player may still use this turn reads the hand's or the
      deck's size (a "draw until you have n cards", a deck-size count); none is in the
      decklists today, and a test card that reads it keeps the rule off.

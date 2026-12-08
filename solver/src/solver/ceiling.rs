@@ -19,6 +19,8 @@
 
 use crate::card_data::{Card, Kind};
 use crate::cards;
+use crate::engine::continuous::Source;
+use crate::engine::{CostChange, ModifierKind, modified_cost};
 use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::{bench_limit, energy_attached_this_turn};
 use crate::game::record::Contents;
@@ -261,7 +263,7 @@ impl Reacher<'_> {
                     return Need::Yes;
                 };
                 self.carried(pokemon, state, decklist, plan, |attached, plan| {
-                    self.short_of_cost(cost, attached, plan, state, decklist)
+                    self.short_of_cost(&cost, attached, plan, state, decklist)
                 })
             }
             Goal::EnergyAttached {
@@ -364,29 +366,63 @@ impl Reacher<'_> {
         Need::All(vec![found, Need::Any(any)])
     }
 
-    /// The cost of `pokemon`'s attack `attack`, from a card of that name in the decklist or in
-    /// play (`None`: none has it).
-    fn attack_cost<'g>(
-        &'g self,
+    /// The least the attack's cost may be this turn: its printed cost (the first card of that
+    /// name with the attack, in the decklist or in play) less every attack cost reduction a
+    /// card of the decklist or in play declares, as if all applied (none when one declares a
+    /// set), so the ceiling never falls short (`docs/engine.md`, "Cost modifiers").
+    fn attack_cost(
+        &self,
         pokemon: &str,
         attack: &str,
         state: &State,
         decklist: &Contents,
-    ) -> Option<&'g [String]> {
+    ) -> Option<Vec<String>> {
         let me = &state.players[self.player as usize];
         let in_play = me
             .active
             .iter()
             .chain(&me.bench)
             .filter_map(|pk| state.print_of(*pk.stack.last()?));
-        decklist
+        let printed = decklist
             .iter()
             .map(|(print, _)| print.as_str())
             .chain(in_play)
             .filter_map(|print| self.cards.of_print(print))
             .filter(|card| card.name == pokemon)
-            .find_map(|card| card.attacks.iter().find(|a| a.name == attack))
-            .map(|a| a.cost.as_slice())
+            .find_map(|card| card.attacks.iter().find(|a| a.name == attack))?;
+        let on_board = (0..2usize)
+            .flat_map(|p| {
+                let pl = &state.players[p];
+                pl.active.iter().chain(&pl.bench)
+            })
+            .flat_map(|pk| pk.stack.last().into_iter().chain(&pk.attached))
+            .chain(&state.stadium)
+            .filter_map(|&id| state.print_of(id));
+        let mut less = Vec::new();
+        for card in decklist
+            .iter()
+            .map(|(print, _)| print.as_str())
+            .chain(on_board)
+            .filter_map(|print| self.cards.of_print(print))
+        {
+            let Some(def) = cards::of(&card.id) else { continue };
+            for m in &def.continuous {
+                let ModifierKind::AttackCost(change) = &m.kind else {
+                    continue;
+                };
+                if let Source::Attack(name) = m.source
+                    && (card.name != pokemon || name != attack)
+                {
+                    continue;
+                }
+                match change {
+                    CostChange::Set(_) => return Some(Vec::new()),
+                    CostChange::Less(types) => less.extend(types.iter().copied()),
+                    CostChange::More(_) => {}
+                }
+            }
+        }
+        Some(modified_cost(&printed.cost, &[&CostChange::Less(less)]))
     }
 
     /// What paying `cost` needs beyond the `attached` cards: the Energy cards that may provide
@@ -396,7 +432,7 @@ impl Reacher<'_> {
     /// that many symbols, and a unit of more than one type leaves only the count in all.
     fn short_of_cost<'g>(
         &self,
-        cost: &'g [String],
+        cost: &[String],
         attached: &[(&str, &Card)],
         plan: &mut Plan<'g>,
         state: &State,
@@ -424,7 +460,7 @@ impl Reacher<'_> {
                 n: all,
             };
         }
-        let mut short: Vec<(&'g str, u32)> = Vec::new();
+        let mut short: Vec<(&'static str, u32)> = Vec::new();
         let mut colorless = 0u32;
         for symbol in cost {
             if symbol == "Colorless" {
@@ -432,9 +468,12 @@ impl Reacher<'_> {
             } else if let Some(i) = provided.iter().position(|u| u.counts_for(symbol)) {
                 provided.swap_remove(i);
             } else {
-                match short.iter_mut().find(|(t, _)| t == symbol) {
+                let Some(t) = cards::type_named(symbol) else {
+                    return Need::No;
+                };
+                match short.iter_mut().find(|(name, _)| *name == t.name()) {
                     Some((_, n)) => *n += 1,
-                    None => short.push((symbol, 1)),
+                    None => short.push((t.name(), 1)),
                 }
             }
         }

@@ -671,3 +671,87 @@ fn in_play_active_bench_and_stadium_goals_match_brute_force_on_a_tiny_deck() {
     let solved = odds_at(record, before, &in_play(&[DRAGAPULT_EX], 2, Place::InPlay));
     assert!(close(solved, 2.0 / 8.0), "{solved}");
 }
+
+// Can attack with cost modifiers (ticket M6b 02, `docs/engine.md`, "Cost modifiers"):
+// Nighttime Mine (ASC-197) makes each Tera Pokémon's attacks cost {C} more; Air Balloon
+// (ASC-181) makes its holder's Retreat Cost {C}{C} less.
+
+const NIGHTTIME_MINE: &str = "ASC-197";
+const AIR_BALLOON: &str = "ASC-181";
+
+fn play(s: &mut Session, print: &str) {
+    let card = crate::cards::testing::in_hand(s, print)[0];
+    s.submit(Command::PlayCard { card }).unwrap();
+}
+
+#[test]
+fn with_nighttime_mine_in_play_a_tera_pokemons_cc_attack_needs_a_third_unit() {
+    // The test-only Tera Pokémon (Tera Tackle {C}{C}) with 2 Fighting attached, this turn's
+    // attachment used: ready, until Nighttime Mine makes it {C}{C}{C}.
+    let mut s = with_attached_and_hand(TERA_POKEMON, &[], &[FIGHTING, FIGHTING], &[NIGHTTIME_MINE]);
+    let goal = can_attack(TERA_POKEMON, "Tera Tackle");
+    let record = s.record();
+    assert_eq!(
+        answer_at(record, record.main_line_end(), &goal),
+        GoalOdds::AlreadyTrue
+    );
+    play(&mut s, NIGHTTIME_MINE);
+    let record = s.record();
+    assert_eq!(odds_at(record, record.main_line_end(), &goal), 0.0);
+}
+
+#[test]
+fn with_nighttime_mine_in_play_a_non_tera_pokemons_attack_is_unchanged() {
+    // Seedot TEF-3, Hang Down {C}{C}.
+    const SEEDOT: &str = "TEF-3";
+    let mut s = with_attached_and_hand(SEEDOT, &[], &[FIGHTING, FIGHTING], &[NIGHTTIME_MINE]);
+    play(&mut s, NIGHTTIME_MINE);
+    let record = s.record();
+    assert_eq!(
+        answer_at(record, record.main_line_end(), &can_attack(SEEDOT, "Hang Down")),
+        GoalOdds::AlreadyTrue
+    );
+}
+
+#[test]
+fn air_balloon_lets_a_retreat_cost_2_active_retreat_for_free_to_an_attacker() {
+    // Pineco TEF-2 (Retreat Cost 2, no Energy) Active; Riolu SCR-81 (Punch {F}{C}) on the
+    // Bench with 2 Fighting from your turns 1 and 2. With Air Balloon on Pineco it retreats for
+    // free and Riolu can Punch; without it, Pineco can't retreat.
+    const PINECO: &str = "TEF-2";
+    const PUNCH_RIOLU: &str = "SCR-81";
+    let board = |balloon: bool| {
+        let last = if balloon { AIR_BALLOON } else { MAKUHITA };
+        let hand = [PINECO, PUNCH_RIOLU, FIGHTING, FIGHTING, last, MAKUHITA, MAKUHITA];
+        let deck: Contents = vec![
+            (PINECO.into(), 1),
+            (PUNCH_RIOLU.into(), 1),
+            (FIGHTING.into(), 2),
+            (last.into(), if balloon { 1 } else { 0 }),
+            (MAKUHITA.into(), if balloon { 55 } else { 56 }),
+        ]
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .collect();
+        let mut s = your_turn_1_going_second(deck, &hand, 1, &[MAKUHITA; 6], MAKUHITA);
+        let riolu = benched(&s, 0);
+        attach(&mut s, FIGHTING, riolu);
+        next_turn(&mut s, MAKUHITA);
+        attach(&mut s, FIGHTING, riolu);
+        if balloon {
+            let pineco = active(&s);
+            play(&mut s, AIR_BALLOON);
+            if let crate::engine::Pause::Choice(_) = s.pause() {
+                s.answer(&[crate::engine::Pick::Card(pineco)]).unwrap();
+            }
+        }
+        s
+    };
+    let goal = can_attack(PUNCH_RIOLU, "Punch");
+    let s = board(true);
+    let record = s.record();
+    assert_eq!(odds_at(record, record.main_line_end(), &goal), 1.0);
+    let s = board(false);
+    let record = s.record();
+    assert_eq!(odds_at(record, record.main_line_end(), &goal), 0.0);
+}

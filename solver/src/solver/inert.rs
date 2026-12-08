@@ -55,8 +55,9 @@
 //! whose effects are all harmless (`harmless_effect`: none can move a card between zones, so
 //! switching an Active, a Special Condition, more damage this turn, a deck shuffle alone),
 //! while nothing in the decklist takes cards back from the discard pile, and, with nothing
-//! taking cards back either, a Stadium (the engine runs no Stadium's effects yet: one with a
-//! card file must say what it can touch here). Leave such a play out of a line, and any
+//! taking cards back either, a Stadium (a Stadium's card file holds only modifiers, M6b 02,
+//! which change costs: read by attacks, and by retreating, whose discards nothing takes back
+//! here; a Stadium effect of another kind must say what it can touch here). Leave such a play out of a line, and any
 //! Retreat after it: Retreat only changes the Active and discards Energy, and nothing takes it
 //! back. Every other later command stays legal (benching, Abilities and searches don't read
 //! which Pokémon is Active or what damage is to come; a Stadium played this turn only stops
@@ -353,7 +354,7 @@ fn uses(effect: &'static CardEffect) -> Vec<(&'static crate::cards::Script, Use)
     match effect {
         CardEffect::Item(script) => vec![(script, Use::Item)],
         CardEffect::Supporter(script) => vec![(script, Use::Supporter)],
-        CardEffect::Energy(_) => Vec::new(),
+        CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => Vec::new(),
         CardEffect::Pokemon(p) => p
             .ability
             .iter()

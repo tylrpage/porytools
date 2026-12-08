@@ -90,7 +90,7 @@ pub(super) fn scripts_of(effect: &'static CardEffect) -> Vec<&'static Script> {
             .map(|a| &a.script)
             .chain(p.attacks.iter().map(|(_, script)| script))
             .collect(),
-        CardEffect::Energy(_) => Vec::new(),
+        CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => Vec::new(),
     }
 }
 
@@ -182,7 +182,7 @@ pub(super) struct Returns {
 }
 
 impl Returns {
-    fn of(cards: &Cards, list: &Contents) -> Returns {
+    pub(super) fn of(cards: &Cards, list: &Contents) -> Returns {
         let mut found = Returns {
             discard: false,
             play: false,
@@ -226,7 +226,7 @@ pub(super) fn hand_shufflers(cards: &Cards, list: &Contents) -> Shufflers {
             continue;
         };
         match cards::of(&card.id).map(|def| &def.effect) {
-            None | Some(CardEffect::Energy(_)) => {}
+            None | Some(CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium) => {}
             Some(CardEffect::Item(script)) => found.item |= shuffles_hand(script),
             Some(CardEffect::Supporter(script)) => found.supporter |= shuffles_hand(script),
             Some(CardEffect::Pokemon(pokemon)) => {
@@ -265,7 +265,7 @@ impl<'a> Reacher<'a> {
                 CardEffect::Pokemon(pokemon) => {
                     pokemon.ability.as_ref().is_some_and(|a| fills_deck(&a.script))
                 }
-                CardEffect::Energy(_) => false,
+                CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
             })
         });
         let leaves_play = effects.as_ref().is_none_or(|effects| {
@@ -275,7 +275,7 @@ impl<'a> Reacher<'a> {
                     .ability
                     .as_ref()
                     .is_some_and(|a| takes_from_play(&a.script)),
-                CardEffect::Energy(_) => false,
+                CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
             })
         });
         let read_in_play = decklist
@@ -442,7 +442,7 @@ impl<'a> Reacher<'a> {
                     CardEffect::Pokemon(pokemon) => pokemon.ability.is_some(),
                     CardEffect::Item(script) => moves_cards(script),
                     CardEffect::Supporter(script) => !supporter_used && moves_cards(script),
-                    CardEffect::Energy(_) => false,
+                    CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
                 })
             })
             .collect();
@@ -460,7 +460,7 @@ impl<'a> Reacher<'a> {
                 return false;
             };
             match cards::of(&card.id).map(|def| &def.effect) {
-                None | Some(CardEffect::Energy(_)) => false,
+                None | Some(CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium) => false,
                 Some(CardEffect::Item(script)) => brings(script),
                 Some(CardEffect::Supporter(script)) => !supporter_used && brings(script),
                 Some(CardEffect::Pokemon(pokemon)) => {
@@ -477,7 +477,8 @@ impl<'a> Reacher<'a> {
                             CardEffect::Pokemon(pokemon) => {
                                 pokemon.ability.as_ref().is_some_and(|a| brings(&a.script))
                             }
-                            CardEffect::Item(_) | CardEffect::Supporter(_) | CardEffect::Energy(_) => false,
+                            CardEffect::Item(_) | CardEffect::Supporter(_) => false,
+                            CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium => false,
                         })
                 })
             })
@@ -549,7 +550,7 @@ impl<'a> Reacher<'a> {
         match cards::of(&card.id).map(|def| &def.effect) {
             Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => rank(script),
             Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.as_ref().map_or(0, |a| rank(&a.script)),
-            None | Some(CardEffect::Energy(_)) => 0,
+            None | Some(CardEffect::Energy(_) | CardEffect::Tool | CardEffect::Stadium) => 0,
         }
     }
 }

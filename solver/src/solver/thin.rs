@@ -18,6 +18,8 @@
 //!   a name read in play; `outs::required`, M6a 15: that only shrinks during the turn, so it
 //!   stays so), the goal doesn't name it, and its play has no effect that moves a card between
 //!   zones (`inert::harmless_effect`).
+//! - A Tool whose card file changes only costs plays to no effect while nothing in the
+//!   decklist takes a card back from the discard pile or from play (`plays_to_no_effect`).
 //! - A Stadium with no card file plays to no effect while every Stadium of the decklist and
 //!   the one in play has none: the turn's one Stadium play and the Stadium it discards could
 //!   only have gone to a blank one (`stadiums_blank`).
@@ -55,11 +57,13 @@ use crate::game::{Player, State};
 use super::Goal;
 use super::inert::harmless_script;
 use super::outs::{Required, given_in_play};
-use super::reach::{reads_only_the_hand, scripts_of};
+use super::reach::{Returns, reads_only_the_hand, scripts_of};
 
 /// What the rules before a draw need from the decklist.
 pub(super) struct Thin {
     list: Contents,
+    /// Whether the decklist can take cards back from the discard pile or from play.
+    returns: Returns,
 }
 
 impl Thin {
@@ -82,7 +86,10 @@ impl Thin {
                 }
             }
         }
-        Some(Thin { list: list.clone() })
+        Some(Thin {
+            list: list.clone(),
+            returns: Returns::of(cards, list),
+        })
     }
 
     /// Whether the command plays a Supporter whose effect is "shuffle your hand into your
@@ -144,6 +151,29 @@ impl Thin {
         !goal.may_tell_apart(print, card) && !required.card(card)
     }
 
+    /// Whether a Tool's or Stadium's card file plays to no effect for a goal in the hand: its
+    /// continuous effects change only costs (attacks aren't made before the goal is checked; a
+    /// cheaper or dearer retreat only changes the Active and which Energy go from play to the
+    /// discard pile) or kinds not applied yet (M8), and nothing in the decklist takes a card
+    /// back from the discard pile or from play. Anything else isn't a Tool's or Stadium's.
+    pub(super) fn plays_to_no_effect(&self, def: Option<&cards::CardDef>) -> bool {
+        use crate::engine::ModifierKind as K;
+        let Some(def) = def.filter(|d| matches!(d.effect, CardEffect::Tool | CardEffect::Stadium)) else {
+            return false;
+        };
+        let only_costs = def.continuous.iter().all(|m| match m.kind {
+            K::AttackCost(_) | K::RetreatCost(_) => true,
+            K::DamageDone(_)
+            | K::DamageTaken(_)
+            | K::Prevent(_)
+            | K::Hp(_)
+            | K::Weakness(_)
+            | K::Resistance(_)
+            | K::PrizeCards(_) => true,
+        });
+        only_costs && !self.returns.discard && !self.returns.play
+    }
+
     /// Whether the command is a harmless play of a card in the hand (see the module's doc),
     /// with `required` what the outs not spent require at this position.
     #[allow(clippy::too_many_arguments)]
@@ -181,6 +211,7 @@ impl Thin {
                     && match effect {
                         None => true,
                         Some(CardEffect::Item(script)) => harmless_script(script),
+                        Some(CardEffect::Tool) => self.plays_to_no_effect(cards::of(&data.id)),
                         Some(_) => false,
                     }
             }

@@ -1,12 +1,14 @@
 // Growing Grass Energy (POR-86): "As long as this card is attached to a Pokémon, it provides
 // {G} Energy. The {G} Pokémon this card is attached to gets +20 HP." The +20 HP is declared
-// with the continuous effects (M6b 02) and applied in M8; until then it's blank.
+// (a continuous effect on the holder, while it's a Grass Pokémon) and applied in M8; until
+// then Checkup Knock Outs read printed HP.
 
 card! {
     name: "Growing Grass Energy",
     print: "POR-86",
     review: Draft,
     energy: provides(Grass),
+    continuous: hp(20).when_holder(pokemon().of_type(Grass)),
 }
 
 #[cfg(test)]
@@ -23,6 +25,25 @@ mod tests {
             .into_iter()
             .find(|(c, _)| *c == Command::Attack { attack: 1 })
             .map(|(_, v)| v)
+    }
+
+    #[test]
+    fn it_declares_20_more_hp_for_the_grass_pokemon_it_is_attached_to() {
+        use crate::cards::dsl::{Grass, pokemon};
+        use crate::engine::continuous::Source;
+        use crate::engine::{Amount, Modifier, ModifierKind, Role, Target};
+        assert_eq!(
+            super::def().continuous,
+            vec![Modifier {
+                source: Source::Attached,
+                target: Target {
+                    role: Role::Holder,
+                    filter: None
+                },
+                condition: Some(pokemon().of_type(Grass)),
+                kind: ModifierKind::Hp(Amount::By(20)),
+            }]
+        );
     }
 
     #[test]

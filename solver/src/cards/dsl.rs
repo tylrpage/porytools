@@ -678,6 +678,188 @@ impl Filter {
         self.all.push(Property::NoRuleBox);
         self
     }
+
+    /// "Tera Pokémon": a Pokémon card with the Tera tag.
+    pub fn tera(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Tera);
+        self
+    }
+}
+
+// ---- continuous effects -------------------------------------------------------------------
+//
+// A Tool's (`tool: …`), Stadium's (`stadium: …`), Special Energy's (`energy: …, continuous:
+// …`) or Ability's (a Pokémon's `continuous: …`) continuous effects are modifiers
+// (`docs/engine.md`, "Continuous effects"): one, or a `vec![…]`. Each word below makes one
+// for "the Pokémon this card is attached to" / "this Pokémon" (the holder); `.to(…)` names
+// other targets and `.when_holder(…)` a condition. They have no choices and write no
+// changes: the queries of their kind read them each time. Attack cost and Retreat Cost are
+// applied from M6b; the other kinds are declared now and applied in M8.
+
+pub use crate::engine::continuous::Source;
+pub use crate::engine::{Amount, CostChange, Modifier, ModifierKind, Prevented, Role, Target};
+
+fn modifier(kind: ModifierKind) -> Modifier {
+    Modifier {
+        // The `card!` macro sets it from where the card file declares the modifier.
+        source: Source::Attached,
+        target: Target {
+            role: Role::Holder,
+            filter: None,
+        },
+        condition: None,
+        kind,
+    }
+}
+
+/// "Attacks used by … cost {C} more" (`more(&[Colorless])`), "cost {C} less" (`less(…)`), or
+/// a set (`set(&[…])`): the target's attack costs. A set wins over additions and reductions;
+/// additions come before reductions; a reduction takes {C} unless it names a type, and with
+/// nothing left of its type it does nothing.
+pub fn attack_cost(change: CostChange) -> Modifier {
+    modifier(ModifierKind::AttackCost(change))
+}
+
+/// "The Retreat Cost of … is {C}{C} less" (`less(&[Colorless, Colorless])`), "{C} more", or
+/// "has no Retreat Cost" (`set(&[])`): the target's Retreat Cost, combined as attack costs.
+pub fn retreat_cost(change: CostChange) -> Modifier {
+    modifier(ModifierKind::RetreatCost(change))
+}
+
+/// Symbols added to a cost.
+pub fn more(symbols: &[Type]) -> CostChange {
+    CostChange::More(symbols.to_vec())
+}
+
+/// Symbols taken off a cost.
+pub fn less(symbols: &[Type]) -> CostChange {
+    CostChange::Less(symbols.to_vec())
+}
+
+/// What a cost now is ("has no Retreat Cost": `set(&[])`).
+pub fn set(symbols: &[Type]) -> CostChange {
+    CostChange::Set(symbols.to_vec())
+}
+
+/// "Attacks used by this Pokémon do 30 more damage" (`damage_done(30)`, −30 for less): damage
+/// step 2. Declared; applied in M8.
+pub fn damage_done(by: i32) -> Modifier {
+    modifier(ModifierKind::DamageDone(Amount::By(by)))
+}
+
+/// "This Pokémon takes 30 less damage from attacks" (`damage_taken(-30)`): damage step 5.
+/// Declared; applied in M8.
+pub fn damage_taken(by: i32) -> Modifier {
+    modifier(ModifierKind::DamageTaken(Amount::By(by)))
+}
+
+/// "Prevent all damage done to this Pokémon by attacks from your opponent's Pokémon": damage
+/// step 6. Declared; applied in M8.
+pub fn prevent_damage_from_attacks() -> Modifier {
+    modifier(ModifierKind::Prevent(Prevented::AttackDamage))
+}
+
+/// "Prevent all effects of attacks used by your opponent's Pokémon done to the Pokémon this
+/// card is attached to. (Existing effects are not removed. Damage is not an effect.)"
+/// Declared; applied in M8.
+pub fn prevent_effects_of_attacks() -> Modifier {
+    modifier(ModifierKind::Prevent(Prevented::AttackEffects))
+}
+
+/// "gets +20 HP" (`hp(20)`). Declared; applied in M8 (Checkup Knock Outs read printed HP
+/// until then).
+pub fn hp(by: i32) -> Modifier {
+    modifier(ModifierKind::Hp(Amount::By(by)))
+}
+
+/// "The Weakness of … is now {P}" (`weakness(Some(Psychic))`), or "has no Weakness"
+/// (`weakness(None)`). Declared; applied in M8.
+pub fn weakness(now: Option<Type>) -> Modifier {
+    modifier(ModifierKind::Weakness(now))
+}
+
+/// "has no Resistance" (`resistance(None)`), or a Resistance it now has. Declared; applied
+/// in M8.
+pub fn resistance(now: Option<Type>) -> Modifier {
+    modifier(ModifierKind::Resistance(now))
+}
+
+/// "your opponent takes 1 more Prize card" (`prize_cards(1)`) for Knocking Out the target.
+/// Declared; applied in M8.
+pub fn prize_cards(by: i32) -> Modifier {
+    modifier(ModifierKind::PrizeCards(Amount::By(by)))
+}
+
+/// The holder: "the Pokémon this card is attached to", "this Pokémon" (the default).
+pub fn holder() -> Target {
+    Target {
+        role: Role::Holder,
+        filter: None,
+    }
+}
+
+/// "your Pokémon": each of the source owner's Pokémon in play.
+pub fn your_pokemon() -> Target {
+    Target {
+        role: Role::YourPokemon,
+        filter: None,
+    }
+}
+
+/// "your opponent's Active Pokémon".
+pub fn opponents_active() -> Target {
+    Target {
+        role: Role::OpponentsActive,
+        filter: None,
+    }
+}
+
+/// "each Pokémon in play (both yours and your opponent's)".
+pub fn each_pokemon_in_play() -> Target {
+    Target {
+        role: Role::EachPokemonInPlay,
+        filter: None,
+    }
+}
+
+impl Target {
+    /// Only the targets whose top card passes the filter ("each Tera Pokémon in play":
+    /// `each_pokemon_in_play().that(pokemon().tera())`).
+    pub fn that(mut self, filter: Filter) -> Target {
+        self.filter = Some(filter);
+        self
+    }
+}
+
+impl Modifier {
+    /// Whom it applies to, when not the holder.
+    pub fn to(mut self, target: Target) -> Modifier {
+        self.target = target;
+        self
+    }
+
+    /// Only while the Pokémon the source is on (its top card) passes the filter ("If the
+    /// Pokémon this card is attached to has no Rule Box", "The {G} Pokémon this card is
+    /// attached to"). A Stadium's never holds: it's on no Pokémon.
+    pub fn when_holder(mut self, filter: Filter) -> Modifier {
+        self.condition = Some(filter);
+        self
+    }
+
+    /// The attack's own cost text ("This attack costs {C} less …"), on a Pokémon's card file:
+    /// its source is that attack, so it changes only that attack's cost, for the Pokémon
+    /// using it.
+    pub fn of_attack(mut self, attack: &'static str) -> Modifier {
+        self.source = Source::Attack(attack);
+        self
+    }
+}
+
+impl From<Modifier> for Vec<Modifier> {
+    fn from(m: Modifier) -> Vec<Modifier> {
+        vec![m]
+    }
 }
 
 /// A Special Energy's "As long as this card is attached to a Pokémon, it provides {G}

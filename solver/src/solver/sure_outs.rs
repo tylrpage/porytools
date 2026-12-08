@@ -297,6 +297,14 @@ impl Search<'_> {
                 .as_ref()
                 .is_some_and(|thin| thin.unread(self.goal, print, card, &required))
                 && usable(card).is_none_or(harmless_script)
+                // A Tool's or Stadium's card file only when its play changes nothing here.
+                && match cards::of(&card.id).map(|def| &def.effect) {
+                    Some(CardEffect::Tool | CardEffect::Stadium) => self
+                        .thin
+                        .as_ref()
+                        .is_some_and(|thin| thin.plays_to_no_effect(cards::of(&card.id))),
+                    _ => true,
+                }
         };
         // In the `Prizes` chance too (M6a 24): which playable cards are prized changes how
         // many a later draw can bring for the line to play before the shuffle.

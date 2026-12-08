@@ -238,6 +238,8 @@ pub enum Property {
     /// Of this type: a Pokémon of it, or an Energy that provides it ("Basic Fighting
     /// Energy", "Basic Fighting Pokémon").
     OfType(Type),
+    /// A Tera Pokémon.
+    Tera,
 }
 
 /// A Pokémon card's stage.
@@ -329,6 +331,7 @@ impl Filter {
                 Kind::Energy => card.provides.as_deref() == Some(t.name()),
                 _ => false,
             },
+            Property::Tera => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Tera"),
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
 }

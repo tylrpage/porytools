@@ -324,6 +324,16 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   attacker and the Defending Pokémon), a **condition** ("has a Tool attached", "no Rule Box",
   "has Energy attached") and a **kind**. Each value's query collects the effects that apply.
   An Ability's effects apply only while its Pokémon has the Ability (after removal, below).
+  Built in M6b 02 (`engine/continuous.rs`): a card file declares `Modifier`s, `tool: …`,
+  `stadium: …`, `energy: …, continuous: …` or a Pokémon's `continuous: …` (its Ability; one
+  marked `.of_attack("…")` is that attack's own), and `card!` sets the source from where.
+  Targets are roles relative to the source's owner (the holder, your Pokémon, the opponent's
+  Active, each Pokémon in play), narrowed by a filter on the target's top card
+  (`.that(pokemon().tera())`); the condition is a filter on the holder's top card
+  (`.when_holder(…)`; a Stadium is on no Pokémon, so a condition there never holds). The
+  queries read every Stadium in play, then both players' Pokémon in play: the top card's
+  Ability and attack modifiers, and each attached Tool's and Energy's. Ability removal isn't
+  built yet (M6b 04): an Ability's modifiers always apply.
 - **Kinds built in M6b**: attack cost, Retreat Cost, restrictions. **Declared from M6b,
   applied in M8**: damage done (step 2), damage taken (step 5), prevention (step 6), HP,
   Weakness and Resistance, Prize cards. Brave Bangle (holder has no Rule Box, target the
@@ -334,7 +344,10 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   **additions** (Nighttime Mine: +{C} for each Tera Pokémon's attacks, both players'); then
   **reductions**, removing {C} unless the text names a type; a reduction with nothing left to
   remove does nothing, and no symbol goes below 0. An attack's own "costs {C} less for each…"
-  is a modifier whose source is the attack. Air Balloon: Retreat Cost {C}{C} less.
+  is a modifier whose source is the attack. Air Balloon: Retreat Cost {C}{C} less. Several
+  sets (no card yet): the one with the fewest symbols. A Retreat Cost is all {C}, so it's a
+  count. Built in M6b 02 (`continuous::attack_cost`, `continuous::retreat_cost`,
+  `modified_cost`): Nighttime Mine ASC-197 and Air Balloon ASC-181 have card files.
 - **Restrictions** make a command illegal (a reason of its own), never change a value: "has no
   Abilities" (Flutter Mane PRE-43: the opponent's Active, except Midnight Fluttering), "lose
   any Ability that requires the Pokémon to Knock Out itself" (Psyduck ASC-39's Damp, by DSL

@@ -7,6 +7,7 @@ pub mod bench_draw_supporter;
 pub mod damage_item;
 pub mod devolve_item;
 pub mod discard_draw_supporter;
+pub mod discount_test_pokemon;
 pub mod double_colorless_energy;
 pub mod draw_2_pokemon;
 pub mod draw_4_supporter;
@@ -17,6 +18,7 @@ pub mod evolve_draw_pokemon;
 pub mod evolve_draw_stage_2;
 pub mod hand_bottom_item;
 pub mod hand_size_supporter;
+pub mod heavy_test_stadium;
 pub mod recycle_item;
 pub mod search_2_item;
 pub mod unclassified_item;
@@ -30,6 +32,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     damage_item::def,
     devolve_item::def,
     discard_draw_supporter::def,
+    discount_test_pokemon::def,
     double_colorless_energy::def,
     draw_2_pokemon::def,
     draw_4_supporter::def,
@@ -39,6 +42,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     evolve_draw_pokemon::def,
     evolve_draw_stage_2::def,
     hand_bottom_item::def,
+    heavy_test_stadium::def,
     hand_size_supporter::def,
     recycle_item::def,
     search_2_item::def,
