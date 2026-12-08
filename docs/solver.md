@@ -978,8 +978,8 @@ to bench (M6b 09 below adds the In play piece).
   is `OptionPlay::Retreat`, "Retreat into …").
 - **0% at once**: when every candidate has a piece with no way, the answer's `noWay` names
   the first ("Active", or "Energy" with the units). A candidate that something stops (Asleep,
-  Paralyzed, a lockout on the attack) makes no plan until M6b 11's ways; a 0% answer with one
-  is not covered rather than a claim of no way.
+  Paralyzed, a lockout on the attack) makes no plan of its own; M6b 11's ways below clear it,
+  and a 0% answer with one that nothing clears is not covered rather than a claim of no way.
 
 **Built (M6b 09)**, the In play piece, still with no draw:
 - **Goals**: Can attack and In play parts (In play of 1, its cards all Pokémon; a Stadium is
@@ -1074,6 +1074,61 @@ Energy, which Mega Lucario ex is also short of (Switch and the Energy both track
 Lunar Cycle or the Energy then the Supporter, both options (the second better on both decks);
 and the boards with Mega Brave and In play "Mega Lucario ex, Active": no `NotExact`, never
 above the reference.
+
+**Built (M6b 11, `attack.rs`): turning effects off, and piece (d).** A play that turns off
+what blocks a piece or an out makes the candidate again from after it (a **variant**), its
+pieces worked out there. The plays, by DSL word, from the hand:
+- **a Stadium** (it replaces the one in play: another Stadium under Nighttime Mine; Festival
+  Grounds for an Asleep or Paralyzed X);
+- **a card that discards Tools** (the `discards_tools` fact, Tool Scrapper), taking the
+  opponent's Tools (their Genesect's, so an ACE SPEC way can be played);
+- **X switched out** by a switching card or the retreat, to each Benched Pokémon, while
+  something stops X in the Active Spot (Asleep, Paralyzed, a lockout on the attack: moving to
+  the Bench ends it), or while an Ability of the Active is removed (Flutter Mane): then the
+  Active piece again (the retreat back, or a switching card);
+- **the attachment onto X** when it is Asleep or Paralyzed with nothing attached, alone
+  (Festival Grounds in play) or after the Stadium.
+
+Evolving X (the In play piece's evolve way) clears a Special Condition by the engine's rule,
+so piece (d)'s four ways are evolving, the Stadium that removes Special Conditions (the only
+such effect in the card files: no Trainer or Ability effect removes them yet), Festival
+Grounds with Energy on X, and switching X out and back.
+
+**Offered only when it blocks.** A variant is kept only when the engine shows the play turned
+something off: X no longer stopped, a short unit less, a cheaper retreat while X isn't Active,
+or a play the engine refused before and allows after (a card of the hand with a part in a way,
+or an Ability that draws, searches or attaches Energy). A Stadium or a Tool discard must
+leave no piece worse; a switch out may cost Energy (the line values it). So Tool Scrapper is
+not proposed when the Tool blocks nothing (Genesect with no ACE SPEC way in the hand), nor
+another Stadium when the one in play changes nothing X needs. A kept play's card is an out
+(`Named`, in the hand). A variant's dead piece names nothing: the candidate it came from is
+named. A drawing Ability removed while its holder is Active is used after the switch out (a
+draw option of its own).
+
+**Draws.** The draw groups also keep apart the cards these ways read (`Rules::tracked`): while
+an X is stopped or an Ability of the Active is removed, the switching cards, the Stadiums and
+every Energy card (exactly: the cure, the retreat back); while a Stadium is in play, every
+Stadium; while a Tool is in play, every card that discards Tools. Before a draw Supporter's
+shuffle, an X stopped in the Active Spot adds the attachment of a Basic Energy card onto each
+Benched Pokémon (it pays the retreat back) beside the other plays first. A stopped candidate
+that nothing in the hand clears is valued by the draws when such a card is in the deck, and so
+is a candidate with a dead piece while a Stadium in play could be replaced by one in the deck.
+
+**Scope left:** one play per variant (the attachment after a Stadium is the one pair); off
+plays from the hand only (a search for a Stadium or Tool Scrapper comes later); an off card
+in the deck is no out yet; an Ability unblocked other than a drawing one isn't played (no card
+file has an activated searching or attaching Ability).
+
+Tests (`solver/src/solver/tests/turning_off.rs`, each equal to the reference search): the Tera
+Test Pokémon short one unit only because of Nighttime Mine, Festival Grounds in hand (replaced,
+reached) or none (0%, the Energy piece named); Mega Lucario ex locked from Mega Brave with
+Switch in hand (Switch, the Energy onto Riolu, the retreat back) or none (0%); a Paralyzed
+Makuhita with Festival Grounds and an Energy in hand, with Festival Grounds in play already,
+and with only the Energy (0%); a Paralyzed Riolu evolving into Mega Lucario ex; Tool Scrapper
+before the ACE SPEC Switch Test Item against Genesect, and not proposed with Switch, or with
+the Tool on their Makuhita; the draws: the locked Lucario with the Draw 4 Supporter and Switch
+in the deck, the Mine with Festival Grounds in the deck, and Flutter Mane's removed Draw 2
+used after Switch.
 
 **M8 check:** a Knock Out goal is "Can attack + damage at least the HP left"; damage modifiers
 (Brave Bangle, Kieran's +30) become more pieces of the same kind, and their card files already

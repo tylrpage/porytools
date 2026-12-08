@@ -35,6 +35,7 @@ mod sure_out_groups;
 mod thin;
 #[cfg(feature = "trace")]
 mod trace;
+mod turning_off;
 mod unknown_prizes;
 
 const RIOLU: &str = "MEG-76"; // Basic

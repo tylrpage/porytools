@@ -104,6 +104,10 @@ pub const ANY_ENERGY_ATTACH_ITEM: &str = "TEST-28";
 /// Pokémon." (`test_only/draw_or_switch_supporter.rs`): the switch is the second mode.
 pub const DRAW_OR_SWITCH_SUPPORTER: &str = "TEST-29";
 
+/// An ACE SPEC Item: "Switch your Active Pokémon with 1 of your Benched Pokémon."
+/// (`test_only/ace_spec_switch_item.rs`): a switching card Genesect's ACE Nullifier blocks.
+pub const ACE_SPEC_SWITCH_ITEM: &str = "TEST-30";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -190,7 +194,9 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Any Energy Attach Item", "trainer": "Item", "id": "TEST-28",
      "rules": ["Attach an Energy card from your discard pile to 1 of your Benched Pokémon."]},
     {"kind": "trainer", "name": "Draw or Switch Supporter", "trainer": "Supporter", "id": "TEST-29",
-     "rules": ["Choose 1: • Draw a card. • Switch your Active Pokémon with 1 of your Benched Pokémon."]}
+     "rules": ["Choose 1: • Draw a card. • Switch your Active Pokémon with 1 of your Benched Pokémon."]},
+    {"kind": "trainer", "name": "ACE SPEC Switch Test Item", "trainer": "Item", "aceSpec": true, "id": "TEST-30",
+     "rules": ["Switch your Active Pokémon with 1 of your Benched Pokémon."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

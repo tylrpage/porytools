@@ -101,6 +101,9 @@ pub(crate) struct EffectFacts<'a> {
     /// It evolves a Basic straight to a Stage 2 from the hand (Rare Candy): a way to the In
     /// play piece.
     pub(crate) evolves_skipping_stage_1: bool,
+    /// It discards Pokémon Tools in play (Tool Scrapper): a way to turn off what a Tool turns
+    /// on (Genesect's ACE Nullifier), ticket M6b 11. Its other facts stay the unknown kind's.
+    pub(crate) discards_tools: bool,
 }
 
 impl EffectFacts<'static> {
@@ -128,6 +131,7 @@ impl EffectFacts<'static> {
         attaches: 0,
         switches_your_active: false,
         evolves_skipping_stage_1: false,
+        discards_tools: false,
     };
 
     /// A kind no reader knows: the conservative answer to each fact.
@@ -154,6 +158,7 @@ impl EffectFacts<'static> {
         attaches: u32::MAX,
         switches_your_active: false,
         evolves_skipping_stage_1: false,
+        discards_tools: false,
     };
 }
 
@@ -302,7 +307,11 @@ impl Effect {
                 ..q
             },
             // Discards Tools from both players' Pokémon in play: no line rule reads it yet.
-            Effect::DiscardTools { .. } | Effect::Unclassified => EffectFacts::UNKNOWN,
+            Effect::DiscardTools { .. } => EffectFacts {
+                discards_tools: true,
+                ..EffectFacts::UNKNOWN
+            },
+            Effect::Unclassified => EffectFacts::UNKNOWN,
         }
     }
 

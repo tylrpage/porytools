@@ -268,7 +268,9 @@ its Basic and evolution cards, or Rare Candy for a Stage 2), in the Active Spot,
 is short of for the attack, nothing stopping it. Each has **ways** (outs
 with requirements, sharing the turn's limits: the one attachment, the one retreat, the
 Supporter); a way a fact of the turn rules out is **pruned** and makes no out. A piece with no
-way left makes the goal 0% this turn.
+way left makes the goal 0% this turn. **Turning an effect off** (replacing a Stadium,
+discarding a Tool, switching X out and back) is a way too, offered only when what it turns off
+blocks a piece or an out.
 _Avoid_: step, component, prerequisite
 
 **Requirement**:
