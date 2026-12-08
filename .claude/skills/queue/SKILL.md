@@ -39,8 +39,11 @@ nothing is requeued. If nothing else needs the owner, say so and stop.
 
 ### 2. One issue at a time
 
-Needs-owner issues first, then confirm-default. Follow "How the unblock session works with the
-owner" in `tools/queue/README.md`. For each:
+Needs-owner issues first, then confirm-default, each group in the order the queue worked them
+(oldest first: `.queue/history.jsonl`, or the commit order on `main`), not the order `status`
+lists them. Read the last marked comment of every waiting issue before putting the first to the
+owner, so you can say when a later ticket already settled or changed an earlier default.
+Follow "How the unblock session works with the owner" in `tools/queue/README.md`. For each:
 
 1. Read it: `gh issue view <n> --repo <repo> --comments` (the last marked comment holds the
    question or the defaults). Read the code or specs it points at only as far as you need to
