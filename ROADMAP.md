@@ -81,7 +81,7 @@ Spec: `docs/solver.md`, "Line rules and draw groups" and "The line tree";
 checks every step, draw groups value each chance step by the closed form. A line's odds are
 exact and never over-claimed; a line no rule proposes is a missed line, found by feedback
 and the tests. In hand goals, this turn. Ends with the owner's review (M6a 10), which also
-reviews M5. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6a)
+reviews M5; its code review and the wide run's reruns wait for M6b's (owner, 2026-12-07). [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6a)
 
 ## M6b — Can attack goal ☐
 Spec: `docs/solver.md`, "Can attack goal (M6b)"; `docs/engine.md`, "Continuous effects,
