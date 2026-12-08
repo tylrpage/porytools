@@ -148,6 +148,7 @@ mod tests {
                 options: vec![Pick::Card(abra), Pick::Card(dreepy)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(dreepy)]).unwrap();
@@ -186,6 +187,7 @@ mod tests {
                 options: vec![Pick::Card(alakazam), Pick::Card(alakazam_twm)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(alakazam_twm)]).unwrap();

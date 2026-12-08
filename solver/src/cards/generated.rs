@@ -106,18 +106,23 @@ mod tests {
                 .and_then(|n| n.strip_suffix(" Energy"))
                 .unwrap();
             assert_eq!(status(card), Status::Supported(Review::Verified), "{}", card.name);
-            assert_eq!(energy_provided(card), Some(named), "{}", card.name);
+            let holder = cards().of_print("MEG-76").unwrap();
+            let units = energy_provided(card, holder);
+            assert_eq!(units.len(), 1, "{}", card.name);
+            assert_eq!(units[0].0.len(), 1, "{}", card.name);
+            assert_eq!(units[0].0[0].name(), named, "{}", card.name);
         }
     }
 
     #[test]
-    fn a_special_energy_provides_nothing_yet_and_is_unsupported() {
+    fn a_special_energy_without_a_card_file_provides_nothing_and_is_unsupported() {
         // Jet Energy (PAL-190): "As long as this card is attached to a Pokémon, it provides
         // {C} Energy. When you attach this card from your hand to 1 of your Benched Pokémon,
         // switch that Pokémon with your Active Pokémon."
         let card = cards().named("Jet Energy")[0];
         assert_eq!(status(card), Status::Unsupported);
-        assert_eq!(energy_provided(card), None);
+        let holder = cards().of_print("MEG-76").unwrap();
+        assert_eq!(energy_provided(card, holder), Vec::new());
     }
 
     /// Your `attacker` (no card file) attacks the passive opponent's placeholder with its

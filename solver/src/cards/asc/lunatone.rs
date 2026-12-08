@@ -85,6 +85,7 @@ mod tests {
                 options: energy.iter().map(|&id| Pick::Card(id)).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         assert_eq!(

@@ -65,6 +65,7 @@ mod tests {
                 options: energy.iter().map(|c| Pick::Card(*c)).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(energy[0])]).unwrap();

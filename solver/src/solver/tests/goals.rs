@@ -154,6 +154,73 @@ fn a_retreat_that_spends_the_energy_needed_doesnt_reach_can_attack() {
     assert_eq!(odds_at(record, at, &can_attack(MAKUHITA, "Confront")), 0.0);
 }
 
+// Energy attached and Can attack with Special Energy (ticket M6b 01, `docs/engine.md`,
+// "Provides"): Growing Grass Energy (POR-86) provides {G}, Mist Energy (TEF-161) {C}. A type
+// counts units that pay it (Colorless counts for none); Any counts Energy cards.
+
+const GROWING_GRASS: &str = "POR-86";
+const MIST: &str = "TEF-161";
+
+#[test]
+fn energy_attached_counts_a_special_energys_units_by_type_and_cards_for_any() {
+    // Riolu with Growing Grass and then Mist attached, this turn's attachment used.
+    let s = with_attached(RIOLU, &[], &[GROWING_GRASS, MIST]);
+    let record = s.record();
+    let at = record.main_line_end();
+    let already = |goal: &Goal| answer_at(record, at, goal) == GoalOdds::AlreadyTrue;
+    assert!(already(&energy_attached(RIOLU, Some("Grass"), 1)));
+    assert!(already(&energy_attached(RIOLU, None, 2)));
+    // Mist's Colorless unit is no Fighting, and only one unit is Grass.
+    assert_eq!(
+        odds_at(record, at, &energy_attached(RIOLU, Some("Fighting"), 1)),
+        0.0
+    );
+    assert_eq!(
+        odds_at(record, at, &energy_attached(RIOLU, Some("Grass"), 2)),
+        0.0
+    );
+}
+
+#[test]
+fn a_special_energy_in_hand_can_meet_energy_attached_and_can_attack() {
+    // Riolu SCR-81 (Punch {F}{C}) Active with {F} attached from your turn 1; at your turn 2,
+    // Growing Grass and Mist in hand and this turn's attachment unused. Attaching either pays
+    // Punch's {C}; Growing Grass makes Grass ≥ 1; either makes Any ≥ 2; neither is Fighting.
+    const PUNCH_RIOLU: &str = "SCR-81";
+    let hand = [
+        PUNCH_RIOLU,
+        FIGHTING,
+        GROWING_GRASS,
+        MIST,
+        MAKUHITA,
+        MAKUHITA,
+        MAKUHITA,
+    ];
+    let deck: Contents = vec![
+        (PUNCH_RIOLU.into(), 1),
+        (FIGHTING.into(), 1),
+        (GROWING_GRASS.into(), 1),
+        (MIST.into(), 1),
+        (MAKUHITA.into(), 56),
+    ];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &[MAKUHITA; 6], MAKUHITA);
+    let riolu = active(&s);
+    attach(&mut s, FIGHTING, riolu);
+    next_turn(&mut s, MAKUHITA);
+    let record = s.record();
+    let at = record.main_line_end();
+    assert_eq!(odds_at(record, at, &can_attack(PUNCH_RIOLU, "Punch")), 1.0);
+    assert_eq!(
+        odds_at(record, at, &energy_attached(PUNCH_RIOLU, Some("Grass"), 1)),
+        1.0
+    );
+    assert_eq!(odds_at(record, at, &energy_attached(PUNCH_RIOLU, None, 2)), 1.0);
+    assert_eq!(
+        odds_at(record, at, &energy_attached(PUNCH_RIOLU, Some("Fighting"), 2)),
+        0.0
+    );
+}
+
 // Energy attached, against a brute force. The tiny deck: 3 Riolu, 3 Makuhita (Basic
 // Pokémon), 5 Basic Fighting Energy (provides {F}), 5 Basic Fire Energy (provides {R}).
 // Going second; on your turn 1 you drew Fire and attached a Fire to your Active Riolu. From

@@ -69,6 +69,7 @@ mod tests {
                 options: vec![Pick::Card(discarded[0]), Pick::Card(discarded[1])],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(discarded[1])]).unwrap();
@@ -81,6 +82,7 @@ mod tests {
                 options: vec![Pick::Card(bench[0]), Pick::Card(bench[1])],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(bench[1])]).unwrap();

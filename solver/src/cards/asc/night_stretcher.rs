@@ -99,6 +99,7 @@ mod tests {
                 options: vec![Pick::Card(lucario), Pick::Card(energy)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(lucario)]).unwrap();

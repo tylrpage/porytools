@@ -679,3 +679,30 @@ impl Filter {
         self
     }
 }
+
+/// A Special Energy's "As long as this card is attached to a Pokémon, it provides {G}
+/// Energy": one unit of the type while attached (`docs/engine.md`, "Provides"). It pays
+/// attack and Retreat Costs and counts for Energy attached of that type; Colorless counts
+/// for no type. No choices, no changes: it's a value the engine reads, never stored.
+pub fn provides(t: Type) -> crate::cards::Provides {
+    crate::cards::Provides {
+        units: vec![crate::cards::Unit(vec![t])],
+        when: None,
+    }
+}
+
+impl crate::cards::Provides {
+    /// One more unit, of type `t` ("provides {C}{C}").
+    pub fn and(mut self, t: Type) -> Self {
+        self.units.push(crate::cards::Unit(vec![t]));
+        self
+    }
+
+    /// Only while the Pokémon it's attached to (its top card) passes the filter ("If this
+    /// card is attached to a Basic Pokémon, …"); otherwise an earlier `provides` of the card
+    /// applies, or nothing.
+    pub fn when(mut self, holder: Filter) -> Self {
+        self.when = Some(holder);
+        self
+    }
+}

@@ -79,6 +79,7 @@ mod tests {
                 options: vec![Pick::Card(kadabra), Pick::Card(abra)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(abra)]).unwrap();

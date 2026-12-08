@@ -69,6 +69,7 @@ mod tests {
                 options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(other)],
                 min: 0,
                 max: 3,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(makuhita), Pick::Card(riolu)]).unwrap();
@@ -110,6 +111,7 @@ mod tests {
                 options: discarded.iter().map(|c| Pick::Card(*c)).collect(),
                 min: 0,
                 max: 5,
+                only: Vec::new(),
             })
         );
         let all: Vec<Pick> = discarded.iter().map(|c| Pick::Card(*c)).collect();

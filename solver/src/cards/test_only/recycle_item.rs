@@ -70,6 +70,7 @@ mod tests {
                 options: vec![Pick::Card(makuhita), Pick::Card(riolu), Pick::Card(other)],
                 min: 0,
                 max: 2,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(makuhita), Pick::Card(riolu)]).unwrap();
@@ -110,6 +111,7 @@ mod tests {
                 options: vec![Pick::Card(discarded[0])],
                 min: 0,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[]).unwrap();

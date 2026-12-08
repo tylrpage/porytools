@@ -54,6 +54,7 @@ mod tests {
             options: vec![Pick::Card(pokemon)],
             min: 0,
             max: 1,
+            only: Vec::new(),
         })
     }
 

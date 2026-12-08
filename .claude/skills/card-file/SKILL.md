@@ -124,6 +124,10 @@ The card's kind is one of:
   the engine's; the file doesn't repeat them).
 - For a Pokémon, `ability: …` (optional, first) then `attack "Printed Name": script` for
   each attack with text. The engine places the printed damage first, then runs the script.
+- For a Special Energy, `energy: provides(Colorless)` (what it provides while attached; a
+  list `vec![provides(…), provides(…).when(filter)]` when it depends on the Pokémon, the last
+  that holds wins). Its other effects (prevention, HP, damage) wait for the continuous
+  effects (M6b 02, M8).
 
 A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
 use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
@@ -212,6 +216,14 @@ card that added it. Read the doc comment before using a word.
 | `exactly(n)` | exactly n (min n; for a public zone such as the discard pile) | Night Stretcher |
 | `any_number()` | "any number" (min 0, up to the room) | Precious Trolley |
 
+**Energy words**
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `provides(Grass)` | "As long as this card is attached to a Pokémon, it provides {G} Energy" (one unit) | Mist Energy, Growing Grass Energy |
+| `.and(Colorless)` | one more unit ("provides {C}{C}") | test-only Double Colorless Test Energy |
+| `.when(filter)` | "If this card is attached to a Basic Pokémon, it provides …" (the Pokémon's top card) | test-only Basic Fighting Test Energy |
+
 **Ability words**
 
 | Word | Text it means | Added by |
@@ -226,7 +238,8 @@ Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal)
 Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Boss's Orders
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
-Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Lunatone
+Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
+(`tef/`, a Special Energy's `provides`), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
 (attacks).
 

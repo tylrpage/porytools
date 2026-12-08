@@ -99,8 +99,9 @@ end; a goal about using it names what it gets into play instead.
   hold if any one Pokémon of that name does. Can attack uses the engine's own attack checks
   (Asleep, Paralyzed, the cost from attached Energy), except the going-first turn 1 rule and
   whether the engine can run the attack's text yet: the goal is whether the player could
-  attack. Energy attached of a type counts Basic Energy that provides it (Special Energy
-  provides nothing yet, as for attack costs); **Any** counts every Energy card attached.
+  attack. Energy attached of a type counts the units that can pay it (Provides,
+  `docs/engine.md`; a Colorless unit counts for no type, M6b 01); **Any** counts every
+  Energy card attached.
 - `and` / `or` combine parts (as the odds page: `(A or B) and C`). Sets of names ("Dreepy or
   Drakloak") are allowed but rare.
 - **Order of work** (owner, 2026-11-30): in hand, in play (with Stadium), can attack, Energy

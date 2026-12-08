@@ -812,7 +812,9 @@ fn names_card(goal: &Goal, print: &str, card: &Card) -> bool {
         Goal::EnergyAttached { pokemon, energy, .. } => {
             card.name == *pokemon
                 || match energy {
-                    Some(energy) => cards::energy_provided(card) == Some(energy.as_str()),
+                    Some(energy) => cards::energy_may_provide(card)
+                        .iter()
+                        .any(|u| u.counts_for(energy)),
                     None => card.kind == Kind::Energy,
                 }
         }
@@ -832,6 +834,7 @@ pub(super) fn usable_script(card: &Card, supporter_played: bool, given: &[&str])
             .as_ref()
             .filter(|a| !a.one_per_turn_named.is_some_and(|n| given.contains(&n)))
             .map(|a| &a.script),
+        CardEffect::Energy(_) => None,
     }
 }
 
@@ -972,7 +975,7 @@ fn usable_in_play_named(
         let card = cards.of_print(state.print_of(*pk.stack.last()?)?)?;
         match &cards::of(&card.id)?.effect {
             CardEffect::Pokemon(pokemon) => pokemon.ability.as_ref().filter(|a| a.trigger.is_none()),
-            CardEffect::Item(_) | CardEffect::Supporter(_) => None,
+            CardEffect::Item(_) | CardEffect::Supporter(_) | CardEffect::Energy(_) => None,
         }
     };
     let in_play: Vec<_> = me.active.iter().chain(&me.bench).collect();

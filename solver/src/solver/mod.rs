@@ -96,8 +96,8 @@ pub enum Goal {
         attack: String,
     },
     /// At least `at_least` Energy attached to one of the player's Pokémon in play named
-    /// `pokemon` (by its top card): Basic Energy that provides `energy`, or with none, any
-    /// Energy card.
+    /// `pokemon` (by its top card): units of Energy that count as `energy` (`docs/engine.md`,
+    /// "Provides"), or with none, Energy cards.
     #[serde(rename_all = "camelCase")]
     EnergyAttached {
         pokemon: String,
@@ -809,15 +809,18 @@ impl<'a> Search<'a> {
                     .last()
                     .and_then(|&id| s.card(id))
                     .is_some_and(|c| c.name == *pokemon);
-                let counted = pk
-                    .attached
-                    .iter()
-                    .filter_map(|&id| s.card(id))
-                    .filter(|c| match energy {
-                        None => c.kind == Kind::Energy,
-                        Some(t) => cards::energy_provided(c) == Some(t.as_str()),
-                    })
-                    .count();
+                // Units that count as the type, or Energy cards for Any (`docs/engine.md`,
+                // "Provides").
+                let holder = pk.stack.last().and_then(|&id| s.card(id));
+                let attached = pk.attached.iter().filter_map(|&id| s.card(id));
+                let counted = match (energy, holder) {
+                    (None, _) => attached.filter(|c| c.kind == Kind::Energy).count(),
+                    (Some(t), Some(holder)) => attached
+                        .flat_map(|c| cards::energy_provided(c, holder))
+                        .filter(|u| u.counts_for(t))
+                        .count(),
+                    (Some(_), None) => 0,
+                };
                 named && counted as u32 >= *at_least
             }),
             Goal::And { parts } => parts.iter().all(|g| self.holds_part(g, s)),
@@ -1417,9 +1420,13 @@ impl<'a> Search<'a> {
                 .iter()
                 .map(|pick| self.keys.pick(state, &table, pick))
                 .collect();
-            pick_sets_by_class(&choice.options, &classes, choice.min, choice.max)
+            if choice.only.is_empty() {
+                pick_sets_by_class(&choice.options, &classes, choice.min, choice.max)
+            } else {
+                only_by_class(choice, &classes)
+            }
         } else {
-            pick_sets(&choice.options, choice.min, choice.max)
+            answer_sets(choice)
         };
         let mut picks = picks;
         if self.speed_ups.hints {
@@ -1606,7 +1613,7 @@ fn independent(s: &Session, a: &Command, b: &Command) -> bool {
 /// The answers to the opponent's choice, each with its chance: the player doesn't choose for
 /// them (no clairvoyance either way), so every answer is equally likely (owner, 2026-12-01).
 fn their_answers(choice: &Choice) -> Result<Vec<(Vec<Pick>, f64)>, SolveError> {
-    let answers = pick_sets(&choice.options, choice.min, choice.max);
+    let answers = answer_sets(choice);
     if answers.is_empty() {
         return Err(SolveError::OpponentsChoice);
     }
@@ -1614,7 +1621,32 @@ fn their_answers(choice: &Choice) -> Result<Vec<(Vec<Pick>, f64)>, SolveError> {
     Ok(answers.into_iter().map(|picks| (picks, p)).collect())
 }
 
-/// Every answer to a choice: each set of between `min` and `max` picks, a pick as many times
+/// Every answer to a choice: its `only` sets, else `pick_sets`.
+pub(super) fn answer_sets(choice: &Choice) -> Vec<Vec<Pick>> {
+    if choice.only.is_empty() {
+        pick_sets(&choice.options, choice.min, choice.max)
+    } else {
+        choice.only.clone()
+    }
+}
+
+/// A choice's `only` sets, one per set of classes (copies of a card alike).
+fn only_by_class(choice: &Choice, classes: &[Key]) -> Vec<Vec<Pick>> {
+    let class_of = |pick: &Pick| choice.options.iter().position(|o| o == pick).map(|i| &classes[i]);
+    let mut seen: Vec<Vec<Option<&Key>>> = Vec::new();
+    let mut out = Vec::new();
+    for set in &choice.only {
+        let mut key: Vec<Option<&Key>> = set.iter().map(class_of).collect();
+        key.sort();
+        if !seen.contains(&key) {
+            seen.push(key);
+            out.push(set.clone());
+        }
+    }
+    out
+}
+
+/// Every set of between `min` and `max` picks, a pick as many times
 /// as the options list it (copies of a print are one option listed more than once).
 fn pick_sets(options: &[Pick], min: u32, max: u32) -> Vec<Vec<Pick>> {
     let mut distinct: Vec<(&Pick, u32)> = Vec::new();

@@ -2076,6 +2076,7 @@ impl Rules<'_, '_> {
                         candidates.push((Command::PlayBasic { card: id }, &ability.script, id));
                     }
                 }
+                CardEffect::Energy(_) => {}
             }
         }
         let usable = usable_in_play(self.search.cards, state, player);
@@ -2213,6 +2214,7 @@ impl Rules<'_, '_> {
                         (ability.trigger == Some(Trigger::PlayedFromHandToBench))
                             .then_some(&ability.script)?
                     }
+                    CardEffect::Energy(_) => return None,
                 };
                 let effects = searches_into_hand(script);
                 (!effects.is_empty()).then_some((id, effects))
@@ -2730,6 +2732,7 @@ fn not_considered(cards: &crate::card_data::Cards, s: &Session, player: crate::g
             let scripts: Vec<&Script> = match &def.effect {
                 CardEffect::Item(script) | CardEffect::Supporter(script) => vec![script],
                 CardEffect::Pokemon(pokemon) => pokemon.ability.iter().map(|a| &a.script).collect(),
+                CardEffect::Energy(_) => Vec::new(),
             };
             scripts.iter().any(|script| !all_classified(script))
         })

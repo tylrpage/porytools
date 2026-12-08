@@ -12,8 +12,8 @@ use crate::engine::{Command, Pause, Pick, Rng, Session};
 use crate::game::{self, ActionKind, Record};
 use crate::import::{self, Answer, ImportInput};
 
+use super::super::answer_sets;
 use super::super::key::{Key, Keys};
-use super::super::pick_sets;
 use super::{TINY_HAND, tiny_deck};
 
 fn read(path: &str) -> String {
@@ -121,7 +121,7 @@ fn walk(seen: &mut Seen, mut s: Session, rng: &mut Rng, name: &str) {
                 s.submit(command).unwrap();
             }
             Pause::Choice(choice) if choice.player == player => {
-                let sets: Vec<Vec<Pick>> = pick_sets(&choice.options, choice.min, choice.max);
+                let sets: Vec<Vec<Pick>> = answer_sets(&choice);
                 if sets.is_empty() {
                     return;
                 }

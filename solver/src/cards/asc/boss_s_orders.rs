@@ -91,6 +91,7 @@ mod tests {
                 options: bench.iter().copied().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         let budew = bench[1];

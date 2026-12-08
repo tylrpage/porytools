@@ -767,6 +767,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: targets.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -810,6 +811,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     options: hand.into_iter().map(Pick::Card).collect(),
                     min,
                     max,
+                    only: Vec::new(),
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -883,6 +885,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     options: found.into_iter().map(Pick::Card).collect(),
                     min,
                     max,
+                    only: Vec::new(),
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -918,6 +921,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     options: bench.into_iter().map(Pick::Card).collect(),
                     min: 1,
                     max: 1,
+                    only: Vec::new(),
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -1027,6 +1031,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     options: found.into_iter().map(Pick::Card).collect(),
                     min: 1,
                     max: 1,
+                    only: Vec::new(),
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -1045,6 +1050,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     options: targets.into_iter().map(Pick::Card).collect(),
                     min: 1,
                     max: 1,
+                    only: Vec::new(),
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -1064,6 +1070,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     options: basics.into_iter().map(Pick::Card).collect(),
                     min: 1,
                     max: 1,
+                    only: Vec::new(),
                 };
                 s.wait(step, Pause::Choice(choice))
             }
@@ -1151,6 +1158,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 min: count.min.min(max),
                 max,
                 options: found,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -1169,6 +1177,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: stage_2s.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -1190,6 +1199,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: targets.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -1205,6 +1215,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: below.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }

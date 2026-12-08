@@ -44,8 +44,9 @@ enum Atom<'g> {
     Group(&'g CardGroup),
     /// Pokémon of this name.
     Named(&'g str),
-    /// Basic Energy that provides this type, or with none, any Basic Energy.
-    Basic(Option<&'g str>),
+    /// An Energy card that may provide a unit of this type, or with none, any unit
+    /// (`cards::energy_may_provide`).
+    Provides(Option<&'g str>),
     /// Any Energy card.
     Energy,
 }
@@ -55,7 +56,13 @@ impl Atom<'_> {
         match self {
             Atom::Group(group) => names(group, print, card),
             Atom::Named(name) => card.kind == Kind::Pokemon && card.name == *name,
-            Atom::Basic(t) => cards::energy_provided(card).is_some_and(|p| t.is_none_or(|t| p == t)),
+            Atom::Provides(t) => {
+                let units = cards::energy_may_provide(card);
+                match t {
+                    Some(t) => units.iter().any(|u| u.counts_for(t)),
+                    None => !units.is_empty(),
+                }
+            }
             Atom::Energy => card.kind == Kind::Energy,
         }
     }
@@ -263,15 +270,27 @@ impl Reacher<'_> {
                 at_least,
             } => {
                 let atom = match energy {
-                    Some(t) => Atom::Basic(Some(t.as_str())),
+                    Some(t) => Atom::Provides(Some(t.as_str())),
                     None => Atom::Energy,
+                };
+                // A type counts units, which a card may provide several of; Any counts cards.
+                let per_card = if energy.is_some() {
+                    most_units(self.cards, decklist)
+                } else {
+                    1
                 };
                 self.carried(pokemon, state, decklist, plan, |attached, plan| {
                     let have = attached
                         .iter()
-                        .filter(|(print, card)| atom.matches(print, card))
-                        .count() as u32;
-                    let short = at_least.saturating_sub(have);
+                        .map(|(print, card)| match energy {
+                            Some(t) => cards::energy_may_provide(card)
+                                .iter()
+                                .filter(|u| u.counts_for(t))
+                                .count() as u32,
+                            None => u32::from(atom.matches(print, card)),
+                        })
+                        .sum::<u32>();
+                    let short = at_least.saturating_sub(have).div_ceil(per_card);
                     if short > self.energy_cap(state) {
                         return Need::No;
                     }
@@ -370,9 +389,11 @@ impl Reacher<'_> {
             .map(|a| a.cost.as_slice())
     }
 
-    /// What paying `cost` needs beyond the `attached` cards: the Basic Energy of each type
-    /// it's short of and in all, outside the prizes, within the Energy cap. As the engine
-    /// pays a cost (`cost_met`): only Basic Energy provides Energy, one of its type.
+    /// What paying `cost` needs beyond the `attached` cards: the Energy cards that may provide
+    /// each type it's short of and in all, outside the prizes, within the Energy cap. As the
+    /// engine pays a cost (`cost_met`), with the most each card may provide
+    /// (`cards::energy_may_provide`); a card that may provide several units counts as covering
+    /// that many symbols, and a unit of more than one type leaves only the count in all.
     fn short_of_cost<'g>(
         &self,
         cost: &'g [String],
@@ -381,16 +402,34 @@ impl Reacher<'_> {
         state: &State,
         decklist: &Contents,
     ) -> Need {
-        let mut provided: Vec<&str> = attached
+        let mut provided: Vec<cards::Unit> = attached
             .iter()
-            .filter_map(|(_, c)| cards::energy_provided(c))
+            .flat_map(|(_, c)| cards::energy_may_provide(c))
             .collect();
+        let per_card = most_units(self.cards, decklist);
+        if provided.iter().any(|u| u.0.len() > 1) {
+            let all = (cost.len() as u32)
+                .saturating_sub(provided.len() as u32)
+                .div_ceil(per_card);
+            if all > self.energy_cap(state) {
+                return Need::No;
+            }
+            if all == 0 {
+                return Need::All(Vec::new());
+            }
+            let atom = Atom::Provides(None);
+            return Need::AtLeast {
+                atom: plan.atom(atom),
+                base: self.outside(atom, state, decklist, false),
+                n: all,
+            };
+        }
         let mut short: Vec<(&'g str, u32)> = Vec::new();
         let mut colorless = 0u32;
         for symbol in cost {
             if symbol == "Colorless" {
                 colorless += 1;
-            } else if let Some(i) = provided.iter().position(|t| t == symbol) {
+            } else if let Some(i) = provided.iter().position(|u| u.counts_for(symbol)) {
                 provided.swap_remove(i);
             } else {
                 match short.iter_mut().find(|(t, _)| t == symbol) {
@@ -399,23 +438,25 @@ impl Reacher<'_> {
                 }
             }
         }
-        let all = short.iter().map(|(_, n)| n).sum::<u32>() + colorless.saturating_sub(provided.len() as u32);
+        let all = (short.iter().map(|(_, n)| n).sum::<u32>()
+            + colorless.saturating_sub(provided.len() as u32))
+        .div_ceil(per_card);
         if all > self.energy_cap(state) {
             return Need::No;
         }
         let mut needs: Vec<Need> = short
             .into_iter()
             .map(|(t, n)| {
-                let atom = Atom::Basic(Some(t));
+                let atom = Atom::Provides(Some(t));
                 Need::AtLeast {
                     atom: plan.atom(atom),
                     base: self.outside(atom, state, decklist, false),
-                    n,
+                    n: n.div_ceil(per_card),
                 }
             })
             .collect();
         if all > 0 {
-            let atom = Atom::Basic(None);
+            let atom = Atom::Provides(None);
             needs.push(Need::AtLeast {
                 atom: plan.atom(atom),
                 base: self.outside(atom, state, decklist, false),
@@ -510,4 +551,16 @@ fn product(a: &[f64], b: &[f64]) -> Vec<f64> {
         }
     }
     out
+}
+
+/// The most units any Energy card of the decklist may provide (at least 1), so a count of
+/// units short is at least that many cards over it.
+fn most_units(cards: &crate::card_data::Cards, decklist: &Contents) -> u32 {
+    decklist
+        .iter()
+        .filter_map(|(print, _)| cards.of_print(print))
+        .map(|card| cards::energy_may_provide(card).len() as u32)
+        .max()
+        .unwrap_or(0)
+        .max(1)
 }

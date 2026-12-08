@@ -2,10 +2,12 @@
 //! for the speed-up rules' "looks safe but isn't" tests (ticket M6 35), and cards that test
 //! DSL words on their own (`card-gaps.md`, 2026-12-04). Only the crate's own tests see them: `cards::of` adds them under `cfg(test)`.
 
+pub mod basic_fighting_energy;
 pub mod bench_draw_supporter;
 pub mod damage_item;
 pub mod devolve_item;
 pub mod discard_draw_supporter;
+pub mod double_colorless_energy;
 pub mod draw_2_pokemon;
 pub mod draw_4_supporter;
 pub mod energy_attach_item;
@@ -23,10 +25,12 @@ use super::CardDef;
 
 /// Every test-only card file.
 pub const ALL: &[fn() -> CardDef] = &[
+    basic_fighting_energy::def,
     bench_draw_supporter::def,
     damage_item::def,
     devolve_item::def,
     discard_draw_supporter::def,
+    double_colorless_energy::def,
     draw_2_pokemon::def,
     draw_4_supporter::def,
     energy_draw_2_pokemon::def,

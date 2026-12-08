@@ -400,6 +400,7 @@ fn retreating_discards_the_chosen_energy_and_the_benched_pokemon_becomes_active(
             options: vec![Pick::Card(f1), Pick::Card(p), Pick::Card(f2)],
             min: 2,
             max: 2,
+            only: Vec::new(),
         }
     );
     let before = s.record().nodes.len();

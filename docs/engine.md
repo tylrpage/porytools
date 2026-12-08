@@ -146,9 +146,11 @@ worked out from the history like the setup:
     clears its Special Conditions.
   - `Retreat(to)`: the turn's one retreat (`retreated_this_turn`; switching by an effect
     doesn't count). The Active's Retreat Cost is its top card's printed cost, paid by
-    discarding that many Basic Energy attached to it (Special Energy provides nothing yet,
-    as for attack costs). With more Energy than the cost, a `RetreatCost` choice of which
-    (min = max = the cost); with just enough or a cost of 0, no choice. Then the Benched
+    discarding attached Energy cards whose units (Provides, below) add up to at least the
+    cost, a **minimal** set. With more than one minimal set, a `RetreatCost` choice: when
+    every card provides one unit, any `cost` of them (min = max = the cost); otherwise its
+    options are the cards in some minimal set and the choice's `only` lists the sets. With
+    one minimal set or a cost of 0, no choice. Then the Benched
     Pokémon `to` becomes the Active: one `move` of the Energy to the discard pile, then a
     `switch`, as the importer writes it; the fold clears the retreated Pokémon's Special
     Conditions. Offered once per Benched Pokémon, so not at all with an empty Bench
@@ -161,9 +163,9 @@ worked out from the history like the setup:
     rolled or called; a `coinFlip` change in the `attack` action): tails, the attack does
     nothing else and the Pokémon puts 3 damage counters on itself (a `counters` change, so
     no Weakness or Resistance), and the turn still ends. Then the printed damage is placed
-    and the attack's text (its card file's script) runs, in the same `attack` action. The cost is paid from the Active's attached Energy: each typed
-    symbol by an Energy of that type, {C} by any left over. A Basic Energy provides one of
-    its type; Special Energy provides nothing yet. The damage is one `damage` change onto
+    and the attack's text (its card file's script) runs, in the same `attack` action. The cost is paid from the units the Active's attached Energy
+    provides (Provides, below): a matching of units to symbols, each typed symbol by a unit of
+    its type, {C} by any left over. The damage is one `damage` change onto
     the opponent's Active: the printed base damage, ×2 when the Defending Pokémon's top card
     has Weakness to one of the attacker's types, then −30 for Resistance, not below 0 (0
     writes no change). The other steps of the damage order (Modifiers, below) come in M8,
@@ -311,7 +313,10 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   cover it): cost 1 with a 2-unit Energy and a Basic attached, either one, never both. The
   Energy attached goal part counts units that can pay a type (a Colorless-only unit counts for
   no type; an "every type" unit for each); **Any** counts Energy cards. M8's "for each Energy
-  attached" reads the same query.
+  attached" reads the same query. Built in M6b 01: a Special Energy's card file says what it provides
+  (`energy: provides(Colorless)`, with `.when(filter)` for a condition on the Pokémon's top
+  card; no file, nothing), and the solver's ceiling reads the most a card may provide anywhere
+  (`cards::energy_may_provide`), so it never falls short.
 - **One declaration.** A Tool, a Special Energy, an Ability or a Stadium states each continuous
   effect in its card file as a **modifier** or a **restriction** with: a **source** (attached
   to a Pokémon, the Ability of a Pokémon in play, the Stadium in play), a **target** by role
@@ -583,8 +588,9 @@ general rules:
   WASM. `cards::attack_script(card, position)` is the one rule for which attacks the engine
   can run: the card file's script for that attack (by name) wins, else none for an attack
   with no text, else the template's; only printed flat damage (or none) for now, otherwise
-  `AttackUnsupported`. `cards::energy_provided(card)` is the type a Basic Energy provides
-  (Special Energy provides nothing yet).
+  `AttackUnsupported`. `cards::energy_provided(card, holder)` is what an Energy provides
+  attached to `holder`: a Basic Energy one unit of its type, a Special Energy its card file's
+  `provides` (nothing without one).
 - Templates so far (each approved by the owner before it counts as verified): **Special
   Condition** (approved, owner, 2026-11-29), an attack whose whole text is "Your opponent's Active Pokémon is now Asleep."
   (or Burned, Confused, Paralyzed, Poisoned). It matches 77 attacks in `cards.json` (none
@@ -639,7 +645,7 @@ its tests running on a board: an internal page, not in the site's nav (Card cove
 | Item, Supporter | Can be played (counts as the Supporter for the turn); goes to the discard and does nothing. |
 | Pokémon | Can be played, benched, evolved, retreated; takes damage and can be Knocked Out. Per part: an attack without an effect isn't offered (`AttackUnsupported`), nor an Ability without one (`AbilityUnsupported`); its supported attacks work. |
 | Tool, Stadium | Can be attached or played (one Tool per Pokémon, one Stadium per turn); does nothing. |
-| Special Energy | Can be attached (uses the attachment for the turn); provides nothing. |
+| Special Energy | Can be attached (uses the attachment for the turn); provides nothing (with a card file, what the file says). |
 
 A Pokémon with some parts supported (Mr. Mime TEF-63's Eerie Wave) is still unsupported as a
 card, and the site names the parts without an effect. Built in M4 16; the tests are in

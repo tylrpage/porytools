@@ -80,6 +80,7 @@ mod tests {
                 options: vec![Pick::Card(stage_1), Pick::Card(makuhita)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(makuhita)]).unwrap();

@@ -103,6 +103,7 @@ mod tests {
                 options: others,
                 min: 2,
                 max: 2,
+                only: Vec::new(),
             }
         );
         s.answer(&[Pick::Card(energy[0]), Pick::Card(energy[1])]).unwrap();

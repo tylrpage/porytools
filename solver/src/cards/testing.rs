@@ -69,6 +69,11 @@ pub const DEVOLVE_ITEM: &str = "TEST-18";
 /// Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any
 /// cards on the bottom of their deck in this way, they draw 3 cards."
 pub const HAND_BOTTOM_ITEM: &str = "TEST-19";
+/// A test-only Special Energy that provides {C}{C} (`test_only/double_colorless_energy.rs`).
+pub const DOUBLE_COLORLESS_ENERGY: &str = "TEST-20";
+/// A test-only Special Energy that provides {C}, or {F} while attached to a Basic Pokémon
+/// (`test_only/basic_fighting_energy.rs`): a `provides` with a condition.
+pub const BASIC_FIGHTING_ENERGY: &str = "TEST-21";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -128,7 +133,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Devolve Item", "trainer": "Item", "id": "TEST-18",
      "rules": ["Devolve 1 of your evolved Fighting Pokémon by putting any number of Evolution cards on it into your hand. (That Pokémon can't evolve this turn.)"]},
     {"kind": "trainer", "name": "Hand Bottom Item", "trainer": "Item", "id": "TEST-19",
-     "rules": ["You can use this card only if your opponent has 3 or fewer Prize cards remaining.", "Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any cards on the bottom of their deck in this way, they draw 3 cards."]}
+     "rules": ["You can use this card only if your opponent has 3 or fewer Prize cards remaining.", "Your opponent shuffles their hand and puts it on the bottom of their deck. If they put any cards on the bottom of their deck in this way, they draw 3 cards."]},
+    {"kind": "energy", "name": "Double Colorless Test Energy", "basic": false, "id": "TEST-20",
+     "rules": ["As long as this card is attached to a Pokémon, it provides {C}{C} Energy."]},
+    {"kind": "energy", "name": "Basic Fighting Test Energy", "basic": false, "id": "TEST-21",
+     "rules": ["As long as this card is attached to a Pokémon, it provides {C} Energy. If this card is attached to a Basic Pokémon, it provides {F} Energy instead."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
@@ -456,6 +465,42 @@ pub fn with_changes(s: &Session, changes: Vec<ChangeKind>) -> Session<'static> {
             });
     }
     Session::at(cards(), record, Some(last), s.passive(), 1).unwrap()
+}
+
+/// Going second, at your commands with `active` as your Active, `bench` on your Bench and
+/// `energy` attached to your Active, one a turn in that order (this turn's attachment used).
+/// The rest of your 60 cards, the prizes and your draws are Makuhita (`MEG-72`), which does
+/// nothing.
+pub fn with_attached(active: &str, bench: &[&str], energy: &[&str]) -> Session<'static> {
+    const FILLER: &str = "MEG-72";
+    let mut hand: Vec<&str> = std::iter::once(active)
+        .chain(bench.iter().copied())
+        .chain(energy.iter().copied())
+        .collect();
+    assert!(hand.len() <= 7, "too many cards for the opening hand");
+    hand.resize(7, FILLER);
+    let mut deck: Contents = Vec::new();
+    for print in &hand {
+        match deck.iter_mut().find(|(p, _)| p == print) {
+            Some((_, n)) => *n += 1,
+            None => deck.push(((*print).into(), 1)),
+        }
+    }
+    let used: u32 = deck.iter().map(|(_, n)| n).sum();
+    match deck.iter_mut().find(|(p, _)| p == FILLER) {
+        Some((_, n)) => *n += 60 - used,
+        None => deck.push((FILLER.into(), 60 - used)),
+    }
+    let mut s = your_turn_1_going_second(deck, &hand, bench.len(), &[FILLER; 6], FILLER);
+    for (turn, print) in energy.iter().enumerate() {
+        if turn > 0 {
+            next_turn(&mut s, FILLER);
+        }
+        let card = in_hand(&s, print)[0];
+        let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+        s.submit(Command::AttachEnergy { card, onto }).unwrap();
+    }
+    s
 }
 
 /// Going second, at your commands with `attacker` as your Active and `energy` Energy cards

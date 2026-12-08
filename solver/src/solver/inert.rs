@@ -314,7 +314,7 @@ impl Inert {
                     && match effect {
                         None => true,
                         Some(CardEffect::Pokemon(p)) => p.ability.is_none(),
-                        Some(CardEffect::Item(_) | CardEffect::Supporter(_)) => false,
+                        Some(_) => false,
                     }
             }
         };
@@ -353,6 +353,7 @@ fn uses(effect: &'static CardEffect) -> Vec<(&'static crate::cards::Script, Use)
     match effect {
         CardEffect::Item(script) => vec![(script, Use::Item)],
         CardEffect::Supporter(script) => vec![(script, Use::Supporter)],
+        CardEffect::Energy(_) => Vec::new(),
         CardEffect::Pokemon(p) => p
             .ability
             .iter()

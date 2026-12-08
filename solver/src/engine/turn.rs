@@ -10,6 +10,7 @@
 
 use crate::card_data::{Attack, Card, Damage, Kind, RuleBox};
 use std::borrow::Cow;
+use std::cmp::Ordering;
 
 use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
@@ -150,24 +151,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.finish()?;
             Ok(None)
         }
-        Step::Retreat { player, to } => {
-            let cost = retreat_cost(s, player);
-            let energy = retreat_energy(s, player);
-            if energy.len() as u32 > cost {
-                let choice = Choice {
-                    player,
-                    kind: ChoiceKind::RetreatCost,
-                    options: energy.into_iter().map(Pick::Card).collect(),
-                    min: cost,
-                    max: cost,
-                };
-                return s.wait(step, Pause::Choice(choice));
+        Step::Retreat { player, to } => match retreat_ways(s, player) {
+            RetreatWays::Choice(choice) => s.wait(step, Pause::Choice(choice)),
+            RetreatWays::One(energy) => {
+                s.queue.push_front(Step::PayRetreat { player, to, energy });
+                Ok(None)
             }
-            // No choice: all of it pays the cost (or the cost is 0).
-            let energy = energy.into_iter().take(cost as usize).collect();
-            s.queue.push_front(Step::PayRetreat { player, to, energy });
-            Ok(None)
-        }
+            RetreatWays::None => unreachable!("checked"),
+        },
         Step::PayRetreat { player, to, energy } => {
             let pokemon = s.state.players[player as usize]
                 .active
@@ -294,6 +285,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: bench.into_iter().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -412,30 +404,27 @@ fn attack_script(s: &Session, player: Player, position: u8) -> Option<Cow<'stati
     cards::attack_script(active_card(s, player)?, position as usize)
 }
 
-/// Whether the Active's attached Energy pays the cost: each typed symbol needs an Energy of
-/// that type, and {C} is paid by any Energy left over. A Basic Energy provides one Energy of
-/// its type; other Energy cards provide nothing yet.
+/// Whether the Active's attached Energy pays the cost: a matching of the units each card
+/// provides (`cards::energy_provided`) to the symbols, typed symbols by a unit of their type
+/// and {C} by any unit left over.
 fn cost_met(s: &Session, player: Player, cost: &[String]) -> bool {
-    let Some(pk) = &s.state.players[player as usize].active else {
-        return false;
-    };
-    let mut provided: Vec<&str> = pk
-        .attached
-        .iter()
-        .filter_map(|&id| s.card(id))
-        .filter_map(cards::energy_provided)
+    let units: Vec<cards::Unit> = attached_units(s, player)
+        .into_iter()
+        .flat_map(|(_, u)| u)
         .collect();
-    let mut colorless = 0;
-    for symbol in cost {
-        if symbol == "Colorless" {
-            colorless += 1;
-        } else if let Some(i) = provided.iter().position(|t| t == symbol) {
-            provided.swap_remove(i);
-        } else {
-            return false;
-        }
-    }
-    provided.len() >= colorless
+    cards::pays_cost(&units, cost)
+}
+
+/// Each Energy card attached to the Active that provides something, with its units.
+fn attached_units(s: &Session, player: Player) -> Vec<(Id, Vec<cards::Unit>)> {
+    let (Some(pk), Some(holder)) = (&s.state.players[player as usize].active, active_card(s, player)) else {
+        return Vec::new();
+    };
+    pk.attached
+        .iter()
+        .filter_map(|&id| Some((id, cards::energy_provided(s.card(id)?, holder))))
+        .filter(|(_, units)| !units.is_empty())
+        .collect()
 }
 
 /// The player's Pokémon in play, by their bottom card: the Active first, then the Bench.
@@ -530,7 +519,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
             if retreated_this_turn(&s.state, player) {
                 return Err(Reason::AlreadyRetreated);
             }
-            if (retreat_energy(s, player).len() as u32) < retreat_cost(s, player) {
+            if matches!(retreat_ways(s, player), RetreatWays::None) {
                 return Err(Reason::RetreatCostNotMet);
             }
             Ok(())
@@ -805,17 +794,75 @@ fn retreat_cost(s: &Session, player: Player) -> u32 {
     active_card(s, player).and_then(|c| c.retreat).unwrap_or(0)
 }
 
-/// The Energy attached to the Active that can pay its Retreat Cost: Basic Energy, one each.
-/// Other Energy cards provide nothing yet, as for attack costs.
-fn retreat_energy(s: &Session, player: Player) -> Vec<Id> {
-    let Some(pk) = &s.state.players[player as usize].active else {
-        return Vec::new();
+/// How the Active's Retreat Cost can be paid (`docs/engine.md`, "Provides"): by discarding a
+/// **minimal** set of attached Energy cards whose units add up to at least the cost (no card
+/// could be left out and still cover it).
+enum RetreatWays {
+    /// The attached Energy can't cover it.
+    None,
+    /// One way (or a cost of 0, nothing): no choice.
+    One(Vec<Id>),
+    /// A `RetreatCost` choice.
+    Choice(Choice),
+}
+
+fn retreat_ways(s: &Session, player: Player) -> RetreatWays {
+    let cost = retreat_cost(s, player);
+    if cost == 0 {
+        return RetreatWays::One(Vec::new());
+    }
+    let energy = attached_units(s, player);
+    let choice = |options: Vec<Pick>, min: u32, max: u32, only: Vec<Vec<Pick>>| {
+        RetreatWays::Choice(Choice {
+            player,
+            kind: ChoiceKind::RetreatCost,
+            options,
+            min,
+            max,
+            only,
+        })
     };
-    pk.attached
-        .iter()
-        .copied()
-        .filter(|&id| s.card(id).and_then(cards::energy_provided).is_some())
-        .collect()
+    // Every card one unit: the minimal sets are every choice of `cost` cards.
+    if energy.iter().all(|(_, units)| units.len() == 1) {
+        let ids: Vec<Id> = energy.into_iter().map(|(id, _)| id).collect();
+        return match (ids.len() as u32).cmp(&cost) {
+            Ordering::Less => RetreatWays::None,
+            Ordering::Equal => RetreatWays::One(ids),
+            Ordering::Greater => choice(ids.into_iter().map(Pick::Card).collect(), cost, cost, Vec::new()),
+        };
+    }
+    let mut sets: Vec<Vec<Id>> = Vec::new();
+    for mask in 1u64..(1 << energy.len()) {
+        let set: Vec<(Id, u32)> = energy
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mask & (1 << i) != 0)
+            .map(|(_, (id, units))| (*id, units.len() as u32))
+            .collect();
+        let total: u32 = set.iter().map(|(_, n)| n).sum();
+        if total >= cost && set.iter().all(|(_, n)| total - n < cost) {
+            sets.push(set.into_iter().map(|(id, _)| id).collect());
+        }
+    }
+    sets.sort_by_key(Vec::len);
+    match sets.len() {
+        0 => RetreatWays::None,
+        1 => RetreatWays::One(sets.pop().expect("one")),
+        _ => {
+            let options = energy
+                .iter()
+                .map(|(id, _)| *id)
+                .filter(|id| sets.iter().any(|set| set.contains(id)))
+                .map(Pick::Card)
+                .collect();
+            let (min, max) = (sets[0].len() as u32, sets[sets.len() - 1].len() as u32);
+            let only = sets
+                .into_iter()
+                .map(|set| set.into_iter().map(Pick::Card).collect())
+                .collect();
+            choice(options, min, max, only)
+        }
+    }
 }
 
 /// The step that runs a checked command.

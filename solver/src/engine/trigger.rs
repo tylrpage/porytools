@@ -127,6 +127,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: pokemon.iter().copied().map(Pick::Card).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -142,6 +143,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: vec![Pick::Card(pokemon)],
                 min: 0,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -253,6 +255,7 @@ mod tests {
             options: options.iter().copied().map(Pick::Card).collect(),
             min,
             max: 1,
+            only: Vec::new(),
         })
     }
 

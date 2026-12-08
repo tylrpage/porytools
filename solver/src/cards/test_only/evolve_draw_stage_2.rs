@@ -58,6 +58,7 @@ mod tests {
                 options: vec![Pick::Card(makuhita)],
                 min: 0,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(makuhita)]).unwrap();

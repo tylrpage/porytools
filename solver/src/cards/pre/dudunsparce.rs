@@ -160,6 +160,7 @@ mod tests {
                 options: vec![Pick::Card(bench_1), Pick::Card(bench_2)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             })
         );
         s.answer(&[Pick::Card(bench_2)]).unwrap();

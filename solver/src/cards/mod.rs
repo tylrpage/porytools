@@ -19,7 +19,8 @@
 /// A Supporter's effect is `supporter: …` instead of `item: …`. A Pokémon's card file gives
 /// its Ability as `ability: …` (an `Ability`, e.g. `once_per_turn(script)`), then each attack
 /// with text by its printed name, `attack "Poison Jab": …` (a `Script`); its printed damage
-/// is placed first, then the script runs.
+/// is placed first, then the script runs. A Special Energy's card file gives what it provides
+/// as `energy: provides(Colorless)` (a `Provides`, `docs/engine.md`, "Provides").
 macro_rules! card {
     (@def $name:literal, $print:literal, $review:ident, $kind:ident, $script:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
@@ -48,6 +49,14 @@ macro_rules! card {
         supporter: $script:expr $(,)?
     ) => {
         card!(@def $name, $print, $review, Supporter, $script);
+    };
+    (
+        name: $name:literal,
+        print: $print:literal,
+        review: $review:ident,
+        energy: $provides:expr $(,)?
+    ) => {
+        card!(@def $name, $print, $review, Energy, $provides);
     };
     (
         name: $name:literal,
@@ -105,6 +114,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::card_data::{Card, Cards, Damage, Kind};
+use crate::engine::Type;
 use std::sync::OnceLock;
 
 pub use dsl::{Ability, Script};
@@ -133,10 +143,12 @@ const ALL: &[fn() -> CardDef] = &[
     pfl::dawn::def,
     pfl::gligar::def,
     pre::dudunsparce::def,
+    por::growing_grass_energy::def,
     por::judge::def,
     por::meowth_ex::def,
     ssp::fuecoco::def,
     ssp::precious_trolley::def,
+    tef::mist_energy::def,
     tef::morty_s_conviction::def,
     tef::mr_mime::def,
     tef::zeraora::def,
@@ -215,6 +227,56 @@ pub enum CardEffect {
     Supporter(Script),
     /// A Pokémon's Ability and the effects of its attacks with text.
     Pokemon(PokemonEffect),
+    /// A Special Energy: what it provides while attached.
+    Energy(EnergyEffect),
+}
+
+/// What a Special Energy's card file says it provides: the last entry whose condition holds
+/// for the Pokémon it's attached to (a later entry is the more specific, "If this card is
+/// attached to a Basic Pokémon, this card provides every type…"); none, nothing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnergyEffect {
+    pub provides: Vec<Provides>,
+}
+
+impl From<Vec<Provides>> for EnergyEffect {
+    fn from(provides: Vec<Provides>) -> Self {
+        EnergyEffect { provides }
+    }
+}
+
+impl From<Provides> for EnergyEffect {
+    fn from(provides: Provides) -> Self {
+        EnergyEffect {
+            provides: vec![provides],
+        }
+    }
+}
+
+/// One "it provides …" of a card file (`dsl::provides`): its units, and the condition on the
+/// Pokémon it's attached to (its top card), if any.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Provides {
+    pub units: Vec<Unit>,
+    pub when: Option<crate::engine::Filter>,
+}
+
+/// One unit of Energy an attached Energy card provides: the types it can pay
+/// (`docs/engine.md`, "Provides"). A Colorless unit pays only {C}; any unit pays {C}.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unit(pub Vec<Type>);
+
+impl Unit {
+    /// Whether this unit can pay a cost symbol, as `cards.json` names it.
+    pub fn pays(&self, symbol: &str) -> bool {
+        symbol == Type::Colorless.name() || self.counts_for(symbol)
+    }
+
+    /// Whether this unit counts as Energy of the type (named as in `cards.json`): a Colorless
+    /// unit counts for no type.
+    pub fn counts_for(&self, ty: &str) -> bool {
+        ty != Type::Colorless.name() && self.0.iter().any(|t| t.name() == ty)
+    }
 }
 
 /// What a Pokémon's card file gives it (`docs/engine.md`, "Effect kinds").
@@ -231,7 +293,7 @@ impl CardEffect {
     pub fn script(&self) -> Option<&Script> {
         match self {
             CardEffect::Item(script) | CardEffect::Supporter(script) => Some(script),
-            CardEffect::Pokemon(_) => None,
+            CardEffect::Pokemon(_) | CardEffect::Energy(_) => None,
         }
     }
 }
@@ -272,13 +334,102 @@ pub fn attack_script(card: &Card, position: usize) -> Option<Cow<'static, Script
     generated::attack_template(&attack.text).map(Cow::Owned)
 }
 
-/// The type of Energy the card provides when attached: a Basic Energy provides one of its
-/// type. Special Energy provides nothing yet.
-pub fn energy_provided(card: &Card) -> Option<&str> {
-    match card.kind {
-        Kind::Energy if card.basic => card.provides.as_deref(),
-        _ => None,
+/// What an Energy card provides while attached to a Pokémon whose top card is `holder`
+/// (`docs/engine.md`, "Provides"): a Basic Energy one unit of its type, a Special Energy what
+/// its card file says (none: nothing). Never stored.
+pub fn energy_provided(card: &Card, holder: &Card) -> Vec<Unit> {
+    if card.kind != Kind::Energy {
+        return Vec::new();
     }
+    if card.basic {
+        return basic_unit(card).into_iter().collect();
+    }
+    match of(&card.id).map(|def| &def.effect) {
+        Some(CardEffect::Energy(effect)) => effect
+            .provides
+            .iter()
+            .rev()
+            .find(|p| p.when.as_ref().is_none_or(|f| f.passes(holder)))
+            .map(|p| p.units.clone())
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+/// The most an Energy card may provide wherever it's attached, for estimates that must not
+/// fall short (the ceiling, which cards a goal names): its largest entry's count of units,
+/// each unit able to pay every type any of its entries names.
+pub fn energy_may_provide(card: &Card) -> Vec<Unit> {
+    if card.kind != Kind::Energy {
+        return Vec::new();
+    }
+    if card.basic {
+        return basic_unit(card).into_iter().collect();
+    }
+    let Some(CardEffect::Energy(effect)) = of(&card.id).map(|def| &def.effect) else {
+        return Vec::new();
+    };
+    let most = effect.provides.iter().map(|p| p.units.len()).max().unwrap_or(0);
+    let mut types: Vec<Type> = Vec::new();
+    for t in effect.provides.iter().flat_map(|p| &p.units).flat_map(|u| &u.0) {
+        if !types.contains(t) {
+            types.push(*t);
+        }
+    }
+    vec![Unit(types); most]
+}
+
+fn basic_unit(card: &Card) -> Option<Unit> {
+    let name = card.provides.as_deref()?;
+    TYPES.iter().find(|t| t.name() == name).map(|t| Unit(vec![*t]))
+}
+
+const TYPES: [Type; 10] = [
+    Type::Grass,
+    Type::Fire,
+    Type::Water,
+    Type::Lightning,
+    Type::Psychic,
+    Type::Fighting,
+    Type::Darkness,
+    Type::Metal,
+    Type::Dragon,
+    Type::Colorless,
+];
+
+/// Whether the units pay the cost (symbols as `cards.json` names them): a matching of units
+/// to symbols, each typed symbol by a unit of its type, then {C} by any units left.
+pub fn pays_cost(units: &[Unit], cost: &[String]) -> bool {
+    let typed: Vec<&str> = cost
+        .iter()
+        .map(String::as_str)
+        .filter(|s| *s != Type::Colorless.name())
+        .collect();
+    if units.len() < cost.len() {
+        return false;
+    }
+    // Kuhn's augmenting paths: `owner[u]` is the typed symbol unit `u` pays.
+    fn augment(
+        i: usize,
+        typed: &[&str],
+        units: &[Unit],
+        seen: &mut [bool],
+        owner: &mut [Option<usize>],
+    ) -> bool {
+        for u in 0..units.len() {
+            if seen[u] || !units[u].counts_for(typed[i]) {
+                continue;
+            }
+            seen[u] = true;
+            if owner[u].is_none_or(|j| augment(j, typed, units, seen, owner)) {
+                owner[u] = Some(i);
+                return true;
+            }
+        }
+        false
+    }
+    let mut owner = vec![None; units.len()];
+    (0..typed.len()).all(|i| augment(i, &typed, units, &mut vec![false; units.len()], &mut owner))
 }
 
 /// A Pokémon's Ability and attacks (by name, in printed order) that have no effect: they
@@ -307,15 +458,15 @@ pub fn unsupported_parts(card: &Card) -> Vec<&str> {
 }
 
 /// The card's support and review status. A card is supported when every part of it has an
-/// effect: a Pokémon's Ability and each of its attacks, a Trainer's card file, a Basic
-/// Energy's type. Its review is its card file's, if it has one; what's worked out from
-/// `cards.json` alone (vanilla, Basic Energy, an approved template) is verified.
+/// effect: a Pokémon's Ability and each of its attacks, a Trainer's card file, what an
+/// Energy provides (its type, or its card file). Its review is its card file's, if it has
+/// one; what's worked out from `cards.json` alone (vanilla, Basic Energy, an approved template) is verified.
 pub fn status(card: &Card) -> Status {
     let file = of(&card.id);
     let supported = match card.kind {
         Kind::Pokemon => unsupported_parts(card).is_empty(),
         Kind::Trainer => file.is_some_and(|def| def.effect.script().is_some()),
-        Kind::Energy => energy_provided(card).is_some(),
+        Kind::Energy => !energy_may_provide(card).is_empty(),
     };
     if !supported {
         return Status::Unsupported;
@@ -345,6 +496,7 @@ mod tests {
                 CardEffect::Pokemon(pokemon) => {
                     card.kind == Kind::Pokemon && (pokemon.ability.is_none() || !card.abilities.is_empty())
                 }
+                CardEffect::Energy(_) => card.kind == Kind::Energy && !card.basic,
             };
             assert!(kind_matches, "{}'s card file doesn't fit its kind", def.name);
             assert_eq!(

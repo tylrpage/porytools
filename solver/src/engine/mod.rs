@@ -274,7 +274,7 @@ pub enum Pause {
 }
 
 /// What the engine asks a player for partway through: pick between `min` and `max` of the
-/// options.
+/// options, and when `only` isn't empty, one of its sets.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Choice {
     pub player: Player,
@@ -282,6 +282,24 @@ pub struct Choice {
     pub options: Vec<Pick>,
     pub min: u32,
     pub max: u32,
+    /// The only answers allowed, each a set of picks, when min and max can't say them: the
+    /// `RetreatCost` choice's minimal sets when the Energy provide different numbers of units.
+    /// Empty: every set of `min` to `max` options.
+    pub only: Vec<Vec<Pick>>,
+}
+
+impl Choice {
+    /// Whether the answer is one of `only` (in any order), or `only` is empty.
+    pub fn allows(&self, picks: &[Pick]) -> bool {
+        let same = |set: &Vec<Pick>| {
+            set.len() == picks.len()
+                && set.iter().all(|p| {
+                    let times = |list: &[Pick]| list.iter().filter(|q| *q == p).count();
+                    times(set) == times(picks)
+                })
+        };
+        self.only.is_empty() || self.only.iter().any(same)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1153,6 +1171,9 @@ impl<'c> Session<'c> {
         }
         if n > choice.max {
             return Err(Reason::TooMany);
+        }
+        if !choice.allows(picks) {
+            return Err(Reason::NotAnOption);
         }
         let step = self.waiting.take().expect("a choice has its step");
         self.resume(step, Input::Picks(picks.to_vec()));

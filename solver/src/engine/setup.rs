@@ -98,6 +98,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: vec![Pick::Coin(Coin::Heads), Pick::Coin(Coin::Tails)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -116,6 +117,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: vec![Pick::Player(0), Pick::Player(1)],
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
@@ -190,6 +192,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 options: (0..=extra).map(Pick::Count).collect(),
                 min: 1,
                 max: 1,
+                only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
         }
