@@ -133,12 +133,13 @@ The card's kind is one of:
   list `vec![provides(…), provides(…).when(filter)]` when it depends on the Pokémon, the last
   that holds wins), then `continuous: …` for its other effects (Mist Energy's prevention,
   Growing Grass Energy's +20 HP).
-- For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects, one
-  modifier or a `vec![…]`. A Pokémon's Ability that is a continuous effect is `continuous: …`
+- For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects
+  (modifiers and restrictions), one or a `vec![…]`. A Pokémon's Ability that is a continuous effect is `continuous: …`
   (after `ability:`, before the attacks); an attack's own cost text ("this attack costs {C}
   less") is a modifier there with `.of_attack("Name")`. The `card!` macro sets each
-  modifier's source from where it's declared. Attack cost and Retreat Cost apply; damage,
-  prevention, HP, Weakness/Resistance and Prize cards are declared now and applied in M8.
+  effect's source from where it's declared. Attack cost, Retreat Cost and the restrictions
+  apply; damage, prevention, HP, Weakness/Resistance and Prize cards are declared now and
+  applied in M8.
 
 A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
 use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
@@ -200,6 +201,7 @@ card that added it. Read the doc comment before using a word.
 | `more_damage_this_turn(n)` | "During this turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon" | test-only kit (M6 35) |
 | `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |
+| `discard_tools_in_play(up_to(2))` | Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard them. | Tool Scrapper |
 | `flip_a_coin()` | Flip a coin. | Zeraora |
 | `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
 
@@ -235,7 +237,7 @@ card that added it. Read the doc comment before using a word.
 | `.and(Colorless)` | one more unit ("provides {C}{C}") | test-only Double Colorless Test Energy |
 | `.when(filter)` | "If this card is attached to a Basic Pokémon, it provides …" (the Pokémon's top card) | test-only Basic Fighting Test Energy |
 
-**Continuous effect words** (modifiers; `docs/engine.md`, "Continuous effects")
+**Continuous effect words** (modifiers and restrictions; `docs/engine.md`, "Continuous effects")
 
 | Word | Text it means | Added by |
 |---|---|---|
@@ -245,6 +247,13 @@ card that added it. Read the doc comment before using a word.
 | `.that(filter)` | on a target: only those whose top card passes ("each Tera Pokémon": `.that(pokemon().tera())`) | Nighttime Mine |
 | `.when_holder(filter)` | "If the Pokémon this card is attached to …", "The {G} Pokémon this card is attached to" | Growing Grass Energy |
 | `.of_attack("Name")` | the attack's own cost text, on a Pokémon's `continuous:` | test-only Discount Test Pokémon |
+| `.while_holder(in_the_active_spot())` (`has_a_tool_attached()`, `has_energy_attached()`) | "As long as this Pokémon is in the Active Spot", "If this Pokémon has a Pokémon Tool attached" | Flutter Mane, Genesect |
+| `.that_is(has_energy_attached())` | on a target: "Each Pokémon that has any Energy attached" | Festival Grounds |
+| `your_opponent()` | target: "your opponent" (the player), for `cant_play_ace_spec()` | Genesect |
+| `no_abilities()`, `no_abilities_except("Name")` | "has no Abilities(, except for Name)": Ability removal | Flutter Mane, test-only Remover Test Pokémon |
+| `no_knock_out_itself_abilities()` | Damp: "lose any Ability that requires the Pokémon using it to Knock Out itself" (Abilities marked `.knocks_out_itself()`) | Psyduck |
+| `cant_play_ace_spec()` | "can't play any ACE SPEC cards from their hand" | Genesect |
+| `no_special_conditions()` | "recovers from all Special Conditions and can't be affected by any Special Conditions" | Festival Grounds |
 | `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()`, `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)`, `prize_cards(1)` | M8's kinds: declared, not applied yet | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`) |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
 | `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
@@ -257,6 +266,7 @@ card that added it. Read the doc comment before using a word.
 | `.when_played_from_hand_to_bench()` | "when you play this Pokémon from your hand onto your Bench" | Meowth ex |
 | `.when_played_from_hand_to_evolve()` | "when you play this Pokémon from your hand to evolve 1 of your Pokémon" (Rare Candy too) | Kadabra |
 | `.may()` | "you may use this Ability" (a `May` choice; triggered Abilities only) | Meowth ex |
+| `.knocks_out_itself()` | an Ability that requires the Pokémon using it to Knock Out itself (a mark Damp reads; the Knock Out isn't a step yet) | test-only Knock Out Draw Test Pokémon |
 | `.only_one_per_turn_named("Last-Ditch")` | "more than 1 Ability that has "Last-Ditch" in its name", or the whole name ("more than 1 Lunar Cycle Ability each turn") | Meowth ex |
 
 Real files to copy from: Ultra Ball and Poké Pad (`30c/`, cost, search, reveal), Buddy-Buddy
@@ -266,7 +276,8 @@ activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ss
 Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
 (`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a kind applied in M8),
-Nighttime Mine (`asc/`, a Stadium), Lunatone
+Nighttime Mine (`asc/`, a Stadium), Flutter Mane and Genesect (restrictions from an
+Ability), Festival Grounds (a Stadium's restriction), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
 (attacks).
 
@@ -363,7 +374,7 @@ card, unless no real card fits. Card-writer writes the rest of the batch.
    recurses. A new `Condition` needs its arms in `named_in_play` and `prizes_exactly`; a new
    `Trigger`, in `only_benched_from_hand`. A fact no field says yet is a new field, read by the
    solver where it needs it.
-   **Support** (`cards/support.rs`, ADR 0006): a new `ModifierKind` fails to compile in
+   **Support** (`cards/support.rs`, ADR 0006): a restriction counts as applied. A new `ModifierKind` fails to compile in
    `ModifierKind::value`; give it a `ValueKind`, whose row in `ValueKind::applied` (does the
    engine apply it yet) and in `support::reads` (which goal kinds and horizons read it) must
    be filled in. A new `GoalKind` or `Horizon` (a goal ticket, not a card file) fails the same

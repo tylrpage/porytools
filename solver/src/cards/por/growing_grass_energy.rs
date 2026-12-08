@@ -31,17 +31,19 @@ mod tests {
     fn it_declares_20_more_hp_for_the_grass_pokemon_it_is_attached_to() {
         use crate::cards::dsl::{Grass, pokemon};
         use crate::engine::continuous::Source;
-        use crate::engine::{Amount, Modifier, ModifierKind, Role, Target};
+        use crate::engine::{Amount, ContinuousEffect, ContinuousKind, ModifierKind, Role, Target};
         assert_eq!(
             super::def().continuous,
-            vec![Modifier {
+            vec![ContinuousEffect {
                 source: Source::Attached,
                 target: Target {
                     role: Role::Holder,
-                    filter: None
+                    filter: None,
+                    is: None,
                 },
                 condition: Some(pokemon().of_type(Grass)),
-                kind: ModifierKind::Hp(Amount::By(20)),
+                holder_is: None,
+                kind: ContinuousKind::Modifier(ModifierKind::Hp(Amount::By(20))),
             }]
         );
     }

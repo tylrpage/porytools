@@ -6,19 +6,60 @@ use crate::cards::{self, CardEffect};
 use crate::game::state::Pokemon;
 use crate::game::{Id, Player};
 
-use super::{Filter, Session, Type};
+use super::{Filter, Reason, Session, Type};
 
-/// One continuous effect that changes a value: where it comes from, whom it applies to, when,
-/// and what it changes.
+/// One continuous effect (`docs/engine.md`, "One declaration"): where it comes from, whom it
+/// applies to, when, and its kind, a modifier (it changes a value) or a restriction (it makes
+/// commands illegal).
 #[derive(Clone, Debug, PartialEq)]
-pub struct Modifier {
+pub struct ContinuousEffect {
     pub source: Source,
     pub target: Target,
     /// What must hold of the Pokémon the source is on (its top card): Brave Bangle's "If the
     /// Pokémon this card is attached to has no Rule Box". A Stadium has no such Pokémon, so a
     /// condition there never holds.
     pub condition: Option<Filter>,
-    pub kind: ModifierKind,
+    /// What must hold of that Pokémon in play: Flutter Mane's "As long as this Pokémon is in
+    /// the Active Spot", Genesect's "If this Pokémon has a Pokémon Tool attached". Never holds
+    /// for a Stadium.
+    pub holder_is: Option<InPlay>,
+    pub kind: ContinuousKind,
+}
+
+/// A continuous effect's kind.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ContinuousKind {
+    Modifier(ModifierKind),
+    Restriction(Restriction),
+}
+
+/// What a restriction stops (`docs/engine.md`, "Restrictions"). Each gives commands it makes
+/// illegal a reason of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Restriction {
+    /// The target Pokémon has no Abilities, except one of this name ("except for Midnight
+    /// Fluttering"): `Reason::AbilitiesRemoved`. Worked out first (`ability_removal`).
+    NoAbilities { except: Option<&'static str> },
+    /// The target Pokémon loses any Ability that requires it to Knock Out itself (Damp; the
+    /// card file marks such an Ability, `Ability::knocks_out_itself`):
+    /// `Reason::KnockOutAbilityLost`.
+    NoKnockOutItselfAbilities,
+    /// The target player can't play ACE SPEC cards from their hand: `Reason::AceSpecRestricted`.
+    NoAceSpec,
+    /// The target Pokémon recovers from all Special Conditions and can't be affected by any
+    /// (Festival Grounds): no command reason, the conditions are gone.
+    NoSpecialConditions,
+}
+
+/// Something about a Pokémon in play beyond its top card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InPlay {
+    /// In the Active Spot.
+    Active,
+    /// Has a Pokémon Tool attached.
+    ToolAttached,
+    /// Has any Energy attached.
+    EnergyAttached,
 }
 
 /// Where a continuous effect comes from. The `card!` macro sets it from where the card file
@@ -29,7 +70,7 @@ pub enum Source {
     /// A Tool or Special Energy attached to a Pokémon in play (the holder).
     Attached,
     /// The Ability of a Pokémon in play (the holder). It applies while the Pokémon has the
-    /// Ability: always, until Ability removal (M6b 04).
+    /// Ability (`ability_removal`).
     Ability,
     /// The Stadium in play. "Your" is its owner's.
     Stadium,
@@ -37,12 +78,14 @@ pub enum Source {
     Attack(&'static str),
 }
 
-/// Whom a modifier applies to: Pokémon by role, relative to the source's owner (the holder's,
-/// or the Stadium's), and of those, the ones whose top card passes the filter.
+/// Whom a continuous effect applies to: Pokémon (or a player) by role, relative to the
+/// source's owner (the holder's, or the Stadium's), and of those, the ones whose top card
+/// passes the filter and that are as `is` says in play.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
     pub role: Role,
     pub filter: Option<Filter>,
+    pub is: Option<InPlay>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +99,8 @@ pub enum Role {
     /// Each Pokémon in play, both players' ("each Tera Pokémon in play (both yours and your
     /// opponent's)").
     EachPokemonInPlay,
+    /// The source owner's opponent, the player ("your opponent can't play …").
+    Opponent,
 }
 
 /// What a modifier changes. Attack cost and Retreat Cost apply from M6b; the others are
@@ -157,7 +202,7 @@ pub enum Prevented {
 
 /// Where a continuous effect sits in play, for working out whom it applies to.
 struct Placed<'s> {
-    modifier: &'s Modifier,
+    effect: &'s ContinuousEffect,
     owner: Player,
     /// The Pokémon the source is on (its bottom card), none for the Stadium.
     holder: Option<Id>,
@@ -165,15 +210,17 @@ struct Placed<'s> {
 
 /// Every continuous effect in play, with its owner and holder: the Stadium's, then each
 /// Pokémon's (its Ability's and its attacks' own, then its attached cards'), both players.
-fn in_play<'s>(s: &'s Session) -> Vec<Placed<'s>> {
+/// An Ability's effects count whether or not the Ability was removed (`in_play` leaves those
+/// out).
+fn placed(s: &Session) -> Vec<Placed<'static>> {
     let defined = |id: Id| s.card(id).and_then(|c| cards::of(&c.id));
     let mut out = Vec::new();
     for &id in &s.state.stadium {
         let (Some(def), Some(info)) = (defined(id), s.state.cards.get(&id)) else {
             continue;
         };
-        out.extend(def.continuous.iter().map(|modifier| Placed {
-            modifier,
+        out.extend(def.continuous.iter().map(|effect| Placed {
+            effect,
             owner: info.owner,
             holder: None,
         }));
@@ -182,7 +229,7 @@ fn in_play<'s>(s: &'s Session) -> Vec<Placed<'s>> {
         let top = pk.stack.last().copied();
         for id in top.into_iter().chain(pk.attached.iter().copied()) {
             let Some(def) = defined(id) else { continue };
-            // A Pokémon card's modifiers count only as its top card; an attached card's only
+            // A Pokémon card's effects count only as its top card; an attached card's only
             // when it's a Tool or an Energy.
             let fits = match def.effect {
                 CardEffect::Pokemon(_) => Some(id) == top,
@@ -190,8 +237,8 @@ fn in_play<'s>(s: &'s Session) -> Vec<Placed<'s>> {
                 _ => false,
             };
             if fits {
-                out.extend(def.continuous.iter().map(|modifier| Placed {
-                    modifier,
+                out.extend(def.continuous.iter().map(|effect| Placed {
+                    effect,
                     owner,
                     holder: Some(pk.stack[0]),
                 }));
@@ -199,6 +246,23 @@ fn in_play<'s>(s: &'s Session) -> Vec<Placed<'s>> {
         }
     }
     out
+}
+
+/// Every continuous effect that works now: those of `placed`, less the effects of Abilities
+/// that were removed (a cycle of removers removes nothing here: a session stops at it, see
+/// `ability_removal`).
+fn in_play(s: &Session) -> Vec<Placed<'static>> {
+    let all = placed(s);
+    let removed = removal(s, &all).unwrap_or_default();
+    if removed.is_empty() {
+        return all;
+    }
+    all.into_iter()
+        .filter(|p| {
+            !(p.effect.source == Source::Ability
+                && p.holder.is_some_and(|h| removed.iter().any(|r| r.0 == h)))
+        })
+        .collect()
 }
 
 /// Both players' Pokémon in play, with their owner.
@@ -213,44 +277,225 @@ fn find<'s>(s: &'s Session, bottom: Id) -> Option<(Player, &'s Pokemon)> {
     pokemon(s).find(|(_, pk)| pk.stack[0] == bottom)
 }
 
-/// Whether the placed modifier applies to `target` (by its bottom card), owned by `whose`.
-fn applies(s: &Session, placed: &Placed, whose: Player, target: Id) -> bool {
-    let m = placed.modifier;
+/// Whether the Pokémon (by its bottom card) is as `is` says in play.
+fn is(s: &Session, bottom: Id, is: InPlay) -> bool {
+    let Some((owner, pk)) = find(s, bottom) else {
+        return false;
+    };
+    let attached = |test: fn(&crate::card_data::Card) -> bool| {
+        pk.attached
+            .iter()
+            .filter(|&&id| !pk.stack.contains(&id))
+            .any(|&id| s.card(id).is_some_and(test))
+    };
+    match is {
+        InPlay::Active => s.state.players[owner as usize]
+            .active
+            .as_ref()
+            .is_some_and(|a| a.stack[0] == bottom),
+        InPlay::ToolAttached => attached(crate::card_data::Card::is_tool),
+        InPlay::EnergyAttached => attached(|c| c.kind == crate::card_data::Kind::Energy),
+    }
+}
+
+/// Whether the placed effect's condition on its holder holds (always, with none; never for a
+/// Stadium with one).
+fn holder_holds(s: &Session, placed: &Placed) -> bool {
+    let e = placed.effect;
     let top = |bottom: Id| find(s, bottom).and_then(|(_, pk)| s.card(*pk.stack.last()?));
-    if let Some(condition) = &m.condition {
-        let holds = placed
+    let card_ok = e.condition.as_ref().is_none_or(|condition| {
+        placed
             .holder
             .and_then(top)
-            .is_some_and(|card| condition.passes(card));
-        if !holds {
-            return false;
-        }
+            .is_some_and(|card| condition.passes(card))
+    });
+    let in_play_ok = e
+        .holder_is
+        .is_none_or(|want| placed.holder.is_some_and(|h| is(s, h, want)));
+    card_ok && in_play_ok
+}
+
+/// Whether the placed effect applies to `target` (by its bottom card), owned by `whose`.
+fn applies(s: &Session, placed: &Placed, whose: Player, target: Id) -> bool {
+    let e = placed.effect;
+    if !holder_holds(s, placed) {
+        return false;
     }
-    let is_active = s.state.players[whose as usize]
-        .active
-        .as_ref()
-        .is_some_and(|pk| pk.stack[0] == target);
-    let role = match m.target.role {
+    let top = |bottom: Id| find(s, bottom).and_then(|(_, pk)| s.card(*pk.stack.last()?));
+    let role = match e.target.role {
         Role::Holder => placed.holder == Some(target),
         Role::YourPokemon => whose == placed.owner,
-        Role::OpponentsActive => whose != placed.owner && is_active,
+        Role::OpponentsActive => whose != placed.owner && is(s, target, InPlay::Active),
         Role::EachPokemonInPlay => true,
+        Role::Opponent => false,
     };
-    role && m
+    role && e
         .target
         .filter
         .as_ref()
         .is_none_or(|f| top(target).is_some_and(|card| f.passes(card)))
+        && e.target.is.is_none_or(|want| is(s, target, want))
+}
+
+/// Whether the placed effect applies to the player (a restriction on a player: "your
+/// opponent can't play …").
+fn applies_to_player(s: &Session, placed: &Placed, player: Player) -> bool {
+    let role = match placed.effect.target.role {
+        Role::Opponent => player != placed.owner,
+        Role::Holder | Role::YourPokemon | Role::OpponentsActive | Role::EachPokemonInPlay => false,
+    };
+    role && holder_holds(s, placed)
+}
+
+/// The Pokémon whose Ability was removed (by bottom card), each with the reason its
+/// Ability can't be used.
+type Removed = Vec<(Id, Reason)>;
+
+/// Two Abilities that would remove each other (or a longer cycle of them): `Unsupported`,
+/// never a guess (`docs/engine.md`, "Restrictions").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RemovalCycle;
+
+/// The restriction of a placed effect that removes Abilities, if it is one.
+fn remover(placed: &Placed) -> Option<Restriction> {
+    match (placed.effect.source, &placed.effect.kind) {
+        (
+            Source::Ability,
+            ContinuousKind::Restriction(
+                r @ (Restriction::NoAbilities { .. } | Restriction::NoKnockOutItselfAbilities),
+            ),
+        ) => Some(*r),
+        _ => None,
+    }
+}
+
+/// Whether the placed remover would remove the Ability of the Pokémon `target` (by bottom
+/// card), owned by `whose`, if the remover works.
+fn would_remove(s: &Session, placed: &Placed, whose: Player, target: Id) -> Option<Reason> {
+    let restriction = remover(placed)?;
+    let (_, pk) = find(s, target)?;
+    let top = s.card(*pk.stack.last()?)?;
+    let ability = top.abilities.first()?;
+    let covered = match restriction {
+        Restriction::NoAbilities { except } => except != Some(ability.name.as_str()),
+        Restriction::NoKnockOutItselfAbilities => matches!(
+            cards::of(&top.id).map(|def| &def.effect),
+            Some(CardEffect::Pokemon(crate::cards::PokemonEffect {
+                ability: Some(a),
+                ..
+            })) if a.knocks_out_itself
+        ),
+        Restriction::NoAceSpec | Restriction::NoSpecialConditions => false,
+    };
+    (covered && applies(s, placed, whose, target)).then_some(match restriction {
+        Restriction::NoKnockOutItselfAbilities => Reason::KnockOutAbilityLost,
+        _ => Reason::AbilitiesRemoved,
+    })
+}
+
+/// Ability removal, worked out first (`docs/engine.md`, "Restrictions"): an Ability that
+/// removes Abilities works unless removed by another that works. Removers whose working
+/// depends on each other in a cycle are a `RemovalCycle`.
+fn removal(s: &Session, all: &[Placed]) -> Result<Removed, RemovalCycle> {
+    let removers: Vec<&Placed> = all.iter().filter(|p| remover(p).is_some()).collect();
+    if removers.is_empty() {
+        return Ok(Vec::new());
+    }
+    let owner_of = |bottom: Id| find(s, bottom).map(|(owner, _)| owner);
+    // For each remover, the removers that would remove its own Ability.
+    let attackers: Vec<Vec<usize>> = removers
+        .iter()
+        .map(|r| {
+            let holder = r.holder.expect("an Ability's effect has a holder");
+            let whose = owner_of(holder).expect("in play");
+            (0..removers.len())
+                .filter(|&a| would_remove(s, removers[a], whose, holder).is_some())
+                .collect()
+        })
+        .collect();
+    // None: not worked out yet.
+    let mut works: Vec<Option<bool>> = vec![None; removers.len()];
+    loop {
+        let mut changed = false;
+        for i in 0..removers.len() {
+            if works[i].is_some() {
+                continue;
+            }
+            if attackers[i].iter().any(|&a| works[a] == Some(true)) {
+                works[i] = Some(false);
+                changed = true;
+            } else if attackers[i].iter().all(|&a| works[a] == Some(false)) {
+                works[i] = Some(true);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    if works.iter().any(Option::is_none) {
+        return Err(RemovalCycle);
+    }
+    let mut removed = Vec::new();
+    for (whose, pk) in pokemon(s) {
+        let target = pk.stack[0];
+        let reason = removers
+            .iter()
+            .zip(&works)
+            .filter(|(_, w)| **w == Some(true))
+            .find_map(|(r, _)| would_remove(s, r, whose, target));
+        if let Some(reason) = reason {
+            removed.push((target, reason));
+        }
+    }
+    Ok(removed)
+}
+
+/// Ability removal on the board now: the Pokémon whose Ability was removed, or a cycle.
+pub(crate) fn ability_removal(s: &Session) -> Result<Removed, RemovalCycle> {
+    removal(s, &placed(s))
+}
+
+/// The Has Ability query's removal part: why the Pokémon (by its bottom card) can't use its
+/// top card's Ability because a restriction removed it, if one did.
+pub(crate) fn ability_removed(s: &Session, bottom: Id) -> Option<Reason> {
+    ability_removal(s)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|r| r.0 == bottom)
+        .map(|r| r.1)
+}
+
+/// The reason a restriction that works stops the player from playing an ACE SPEC card, if
+/// one does.
+pub(crate) fn ace_spec_restricted(s: &Session, player: Player) -> Option<Reason> {
+    in_play(s)
+        .iter()
+        .filter(|p| p.effect.kind == ContinuousKind::Restriction(Restriction::NoAceSpec))
+        .any(|p| applies_to_player(s, p, player))
+        .then_some(Reason::AceSpecRestricted)
+}
+
+/// Whether a restriction that works keeps the Pokémon (by its bottom card) free of Special
+/// Conditions (Festival Grounds).
+pub(crate) fn protected_from_conditions(s: &Session, bottom: Id) -> bool {
+    let Some((whose, _)) = find(s, bottom) else {
+        return false;
+    };
+    in_play(s)
+        .iter()
+        .filter(|p| p.effect.kind == ContinuousKind::Restriction(Restriction::NoSpecialConditions))
+        .any(|p| applies(s, p, whose, bottom))
 }
 
 /// The player's Active's cost changes of one kind that apply, from the continuous effects in
 /// play (an attack's own only for that attack).
-fn cost_changes<'s>(
-    s: &'s Session,
+fn cost_changes(
+    s: &Session,
     player: Player,
     pick: fn(&ModifierKind) -> Option<&CostChange>,
     attack: Option<&str>,
-) -> Vec<&'s CostChange> {
+) -> Vec<&'static CostChange> {
     let Some(active) = s.state.players[player as usize]
         .active
         .as_ref()
@@ -260,12 +505,15 @@ fn cost_changes<'s>(
     };
     in_play(s)
         .into_iter()
-        .filter(|placed| match placed.modifier.source {
+        .filter(|placed| match placed.effect.source {
             Source::Attack(name) => attack == Some(name) && placed.holder == Some(active),
             _ => true,
         })
         .filter(|placed| applies(s, placed, player, active))
-        .filter_map(|placed| pick(&placed.modifier.kind))
+        .filter_map(|placed| match &placed.effect.kind {
+            ContinuousKind::Modifier(m) => pick(m),
+            ContinuousKind::Restriction(_) => None,
+        })
         .collect()
 }
 

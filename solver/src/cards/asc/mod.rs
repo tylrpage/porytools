@@ -8,3 +8,5 @@ pub(super) mod lillies_determination;
 pub(super) mod lunatone;
 pub(super) mod night_stretcher;
 pub(super) mod nighttime_mine;
+pub(super) mod psyduck;
+pub(super) mod tool_scrapper;

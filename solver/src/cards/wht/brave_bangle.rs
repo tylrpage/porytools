@@ -46,17 +46,19 @@ mod tests {
     fn it_declares_30_more_damage_to_the_opponents_active_ex_while_the_holder_has_no_rule_box() {
         use crate::cards::dsl::pokemon;
         use crate::engine::continuous::Source;
-        use crate::engine::{Amount, Modifier, ModifierKind, Role, Target};
+        use crate::engine::{Amount, ContinuousEffect, ContinuousKind, ModifierKind, Role, Target};
         assert_eq!(
             super::def().continuous,
-            vec![Modifier {
+            vec![ContinuousEffect {
                 source: Source::Attached,
                 target: Target {
                     role: Role::OpponentsActive,
                     filter: Some(pokemon().ex()),
+                    is: None,
                 },
                 condition: Some(pokemon().without_rule_box()),
-                kind: ModifierKind::DamageDone(Amount::By(30)),
+                holder_is: None,
+                kind: ContinuousKind::Modifier(ModifierKind::DamageDone(Amount::By(30))),
             }]
         );
     }

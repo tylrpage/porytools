@@ -37,6 +37,8 @@ pub struct Ability {
     /// "You can't use more than 1 Ability that has "…" in its name each turn": the player's
     /// limit, by this part of the name (`NamedAbilityUsed` after).
     pub one_per_turn_named: Option<&'static str>,
+    /// It requires the Pokémon using it to Knock Out itself: what Damp takes away.
+    pub knocks_out_itself: bool,
     /// Its conditions, costs and steps. The card rule applies as for a card: it can't be used
     /// when its conditions or costs fail (`ConditionNotMet`) or every step would do nothing
     /// (`WouldHaveNoEffect`).
@@ -50,6 +52,7 @@ impl From<Script> for Ability {
             trigger: None,
             may: false,
             one_per_turn_named: None,
+            knocks_out_itself: false,
             script,
         }
     }
@@ -97,6 +100,14 @@ impl Ability {
     /// turn (owner 2026-12-02). Using another is `NamedAbilityUsed`.
     pub fn only_one_per_turn_named(mut self, part: &'static str) -> Ability {
         self.one_per_turn_named = Some(part);
+        self
+    }
+
+    /// The Ability requires the Pokémon using it to Knock Out itself: a mark that Damp
+    /// (`no_knock_out_itself_abilities()`) reads, nothing more. No choice, no change; the
+    /// Knock Out itself isn't a step yet (no card file in play needs it).
+    pub fn knocks_out_itself(mut self) -> Ability {
+        self.knocks_out_itself = true;
         self
     }
 }
@@ -309,6 +320,15 @@ pub fn switch_in_opponents_benched() -> Effect {
 /// included); it never gives `WouldHaveNoEffect`.
 pub fn evolve_skipping_stage_1() -> Effect {
     Effect::EvolveSkippingStage1
+}
+
+/// "Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard
+/// them" (`discard_tools_in_play(up_to(2))`). Choice: `Discard`, options every Tool attached
+/// to a Pokémon in play (yours first, each side's Active first), min to max of `count`
+/// (capped at the Tools there are). Changes: one `move` of the chosen Tools to the discard
+/// pile (each its owner's). Would do nothing with no Tool in play.
+pub fn discard_tools_in_play(count: Count) -> Effect {
+    Effect::DiscardTools { count }
 }
 
 /// "Then, shuffle your deck." Writes one `shuffle`. No choice. On its own it isn't an effect:
@@ -697,40 +717,50 @@ impl Filter {
 // ---- continuous effects -------------------------------------------------------------------
 //
 // A Tool's (`tool: …`), Stadium's (`stadium: …`), Special Energy's (`energy: …, continuous:
-// …`) or Ability's (a Pokémon's `continuous: …`) continuous effects are modifiers
-// (`docs/engine.md`, "Continuous effects"): one, or a `vec![…]`. Each word below makes one
-// for "the Pokémon this card is attached to" / "this Pokémon" (the holder); `.to(…)` names
-// other targets and `.when_holder(…)` a condition. They have no choices and write no
-// changes: the queries of their kind read them each time. Attack cost and Retreat Cost are
-// applied from M6b; the other kinds are declared now and applied in M8.
+// …`) or Ability's (a Pokémon's `continuous: …`) continuous effects are modifiers and
+// restrictions (`docs/engine.md`, "Continuous effects"): one, or a `vec![…]`. Each word below
+// makes one for "the Pokémon this card is attached to" / "this Pokémon" (the holder); `.to(…)`
+// names other targets, `.when_holder(…)` and `.while_holder(…)` a condition. They have no
+// choices and write no changes: the queries of their kind read them each time. Attack cost,
+// Retreat Cost and the restrictions are applied from M6b; the other kinds are declared now and
+// applied in M8.
 
 pub use crate::engine::continuous::Source;
-pub use crate::engine::{Amount, CostChange, Modifier, ModifierKind, Prevented, Role, Target};
+pub use crate::engine::{
+    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, ModifierKind, Prevented, Restriction, Role,
+    Target,
+};
 
-fn modifier(kind: ModifierKind) -> Modifier {
-    Modifier {
-        // The `card!` macro sets it from where the card file declares the modifier.
+fn continuous(kind: ContinuousKind) -> ContinuousEffect {
+    ContinuousEffect {
+        // The `card!` macro sets it from where the card file declares the effect.
         source: Source::Attached,
-        target: Target {
-            role: Role::Holder,
-            filter: None,
-        },
+        target: holder(),
         condition: None,
+        holder_is: None,
         kind,
     }
+}
+
+fn modifier(kind: ModifierKind) -> ContinuousEffect {
+    continuous(ContinuousKind::Modifier(kind))
+}
+
+fn restriction(kind: Restriction) -> ContinuousEffect {
+    continuous(ContinuousKind::Restriction(kind))
 }
 
 /// "Attacks used by … cost {C} more" (`more(&[Colorless])`), "cost {C} less" (`less(…)`), or
 /// a set (`set(&[…])`): the target's attack costs. A set wins over additions and reductions;
 /// additions come before reductions; a reduction takes {C} unless it names a type, and with
 /// nothing left of its type it does nothing.
-pub fn attack_cost(change: CostChange) -> Modifier {
+pub fn attack_cost(change: CostChange) -> ContinuousEffect {
     modifier(ModifierKind::AttackCost(change))
 }
 
 /// "The Retreat Cost of … is {C}{C} less" (`less(&[Colorless, Colorless])`), "{C} more", or
 /// "has no Retreat Cost" (`set(&[])`): the target's Retreat Cost, combined as attack costs.
-pub fn retreat_cost(change: CostChange) -> Modifier {
+pub fn retreat_cost(change: CostChange) -> ContinuousEffect {
     modifier(ModifierKind::RetreatCost(change))
 }
 
@@ -751,50 +781,50 @@ pub fn set(symbols: &[Type]) -> CostChange {
 
 /// "Attacks used by this Pokémon do 30 more damage" (`damage_done(30)`, −30 for less): damage
 /// step 2. Declared; applied in M8.
-pub fn damage_done(by: i32) -> Modifier {
+pub fn damage_done(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::DamageDone(Amount::By(by)))
 }
 
 /// "This Pokémon takes 30 less damage from attacks" (`damage_taken(-30)`): damage step 5.
 /// Declared; applied in M8.
-pub fn damage_taken(by: i32) -> Modifier {
+pub fn damage_taken(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::DamageTaken(Amount::By(by)))
 }
 
 /// "Prevent all damage done to this Pokémon by attacks from your opponent's Pokémon": damage
 /// step 6. Declared; applied in M8.
-pub fn prevent_damage_from_attacks() -> Modifier {
+pub fn prevent_damage_from_attacks() -> ContinuousEffect {
     modifier(ModifierKind::Prevent(Prevented::AttackDamage))
 }
 
 /// "Prevent all effects of attacks used by your opponent's Pokémon done to the Pokémon this
 /// card is attached to. (Existing effects are not removed. Damage is not an effect.)"
 /// Declared; applied in M8.
-pub fn prevent_effects_of_attacks() -> Modifier {
+pub fn prevent_effects_of_attacks() -> ContinuousEffect {
     modifier(ModifierKind::Prevent(Prevented::AttackEffects))
 }
 
 /// "gets +20 HP" (`hp(20)`). Declared; applied in M8 (Checkup Knock Outs read printed HP
 /// until then).
-pub fn hp(by: i32) -> Modifier {
+pub fn hp(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::Hp(Amount::By(by)))
 }
 
 /// "The Weakness of … is now {P}" (`weakness(Some(Psychic))`), or "has no Weakness"
 /// (`weakness(None)`). Declared; applied in M8.
-pub fn weakness(now: Option<Type>) -> Modifier {
+pub fn weakness(now: Option<Type>) -> ContinuousEffect {
     modifier(ModifierKind::Weakness(now))
 }
 
 /// "has no Resistance" (`resistance(None)`), or a Resistance it now has. Declared; applied
 /// in M8.
-pub fn resistance(now: Option<Type>) -> Modifier {
+pub fn resistance(now: Option<Type>) -> ContinuousEffect {
     modifier(ModifierKind::Resistance(now))
 }
 
 /// "your opponent takes 1 more Prize card" (`prize_cards(1)`) for Knocking Out the target.
 /// Declared; applied in M8.
-pub fn prize_cards(by: i32) -> Modifier {
+pub fn prize_cards(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::PrizeCards(Amount::By(by)))
 }
 
@@ -803,6 +833,7 @@ pub fn holder() -> Target {
     Target {
         role: Role::Holder,
         filter: None,
+        is: None,
     }
 }
 
@@ -811,6 +842,7 @@ pub fn your_pokemon() -> Target {
     Target {
         role: Role::YourPokemon,
         filter: None,
+        is: None,
     }
 }
 
@@ -819,6 +851,7 @@ pub fn opponents_active() -> Target {
     Target {
         role: Role::OpponentsActive,
         filter: None,
+        is: None,
     }
 }
 
@@ -827,7 +860,67 @@ pub fn each_pokemon_in_play() -> Target {
     Target {
         role: Role::EachPokemonInPlay,
         filter: None,
+        is: None,
     }
+}
+
+/// "your opponent": the player, for a restriction on what they can play.
+pub fn your_opponent() -> Target {
+    Target {
+        role: Role::Opponent,
+        filter: None,
+        is: None,
+    }
+}
+
+/// "is in the Active Spot".
+pub fn in_the_active_spot() -> InPlay {
+    InPlay::Active
+}
+
+/// "has a Pokémon Tool attached".
+pub fn has_a_tool_attached() -> InPlay {
+    InPlay::ToolAttached
+}
+
+/// "has any Energy attached".
+pub fn has_energy_attached() -> InPlay {
+    InPlay::EnergyAttached
+}
+
+/// "has no Abilities": the target's Abilities are removed (`AbilitiesRemoved` for its
+/// `UseAbility`, and its Ability's continuous effects stop). Ability removal is worked out
+/// first: a remover works unless a remover that works removes it; two that would remove each
+/// other stop the session with `Unsupported`.
+pub fn no_abilities() -> ContinuousEffect {
+    restriction(Restriction::NoAbilities { except: None })
+}
+
+/// "has no Abilities, except for Midnight Fluttering": as `no_abilities()`, sparing the
+/// Ability of that name.
+pub fn no_abilities_except(name: &'static str) -> ContinuousEffect {
+    restriction(Restriction::NoAbilities { except: Some(name) })
+}
+
+/// "lose any Ability that requires the Pokémon using it to Knock Out itself" (Damp): removes
+/// only Abilities marked `.knocks_out_itself()` (`KnockOutAbilityLost`), worked out with the
+/// other removers.
+pub fn no_knock_out_itself_abilities() -> ContinuousEffect {
+    restriction(Restriction::NoKnockOutItselfAbilities)
+}
+
+/// "can't play any ACE SPEC cards from their hand", with `.to(your_opponent())`: playing an ACE
+/// SPEC card is `AceSpecRestricted`.
+pub fn cant_play_ace_spec() -> ContinuousEffect {
+    restriction(Restriction::NoAceSpec)
+}
+
+/// "recovers from all Special Conditions and can't be affected by any Special Conditions": the
+/// target loses its Special Conditions as soon as the effect applies (in the action that made
+/// it apply: the Stadium played, an Energy attached), and a Special Condition put on it does
+/// nothing.
+pub fn no_special_conditions() -> ContinuousEffect {
+    restriction(Restriction::NoSpecialConditions)
 }
 
 impl Target {
@@ -837,11 +930,18 @@ impl Target {
         self.filter = Some(filter);
         self
     }
+
+    /// Only the targets that are so in play ("Each Pokémon that has any Energy attached":
+    /// `each_pokemon_in_play().that_is(has_energy_attached())`).
+    pub fn that_is(mut self, is: InPlay) -> Target {
+        self.is = Some(is);
+        self
+    }
 }
 
-impl Modifier {
+impl ContinuousEffect {
     /// Whom it applies to, when not the holder.
-    pub fn to(mut self, target: Target) -> Modifier {
+    pub fn to(mut self, target: Target) -> ContinuousEffect {
         self.target = target;
         self
     }
@@ -849,23 +949,31 @@ impl Modifier {
     /// Only while the Pokémon the source is on (its top card) passes the filter ("If the
     /// Pokémon this card is attached to has no Rule Box", "The {G} Pokémon this card is
     /// attached to"). A Stadium's never holds: it's on no Pokémon.
-    pub fn when_holder(mut self, filter: Filter) -> Modifier {
+    pub fn when_holder(mut self, filter: Filter) -> ContinuousEffect {
         self.condition = Some(filter);
+        self
+    }
+
+    /// Only while the Pokémon the source is on is so in play ("As long as this Pokémon is in
+    /// the Active Spot": `.while_holder(in_the_active_spot())`; "If this Pokémon has a Pokémon
+    /// Tool attached": `.while_holder(has_a_tool_attached())`). A Stadium's never holds.
+    pub fn while_holder(mut self, is: InPlay) -> ContinuousEffect {
+        self.holder_is = Some(is);
         self
     }
 
     /// The attack's own cost text ("This attack costs {C} less …"), on a Pokémon's card file:
     /// its source is that attack, so it changes only that attack's cost, for the Pokémon
     /// using it.
-    pub fn of_attack(mut self, attack: &'static str) -> Modifier {
+    pub fn of_attack(mut self, attack: &'static str) -> ContinuousEffect {
         self.source = Source::Attack(attack);
         self
     }
 }
 
-impl From<Modifier> for Vec<Modifier> {
-    fn from(m: Modifier) -> Vec<Modifier> {
-        vec![m]
+impl From<ContinuousEffect> for Vec<ContinuousEffect> {
+    fn from(e: ContinuousEffect) -> Vec<ContinuousEffect> {
+        vec![e]
     }
 }
 

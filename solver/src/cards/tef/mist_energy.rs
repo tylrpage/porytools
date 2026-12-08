@@ -31,17 +31,19 @@ mod tests {
     #[test]
     fn it_declares_the_prevention_on_the_pokemon_it_is_attached_to() {
         use crate::engine::continuous::Source;
-        use crate::engine::{Modifier, ModifierKind, Prevented, Role, Target};
+        use crate::engine::{ContinuousEffect, ContinuousKind, ModifierKind, Prevented, Role, Target};
         assert_eq!(
             super::def().continuous,
-            vec![Modifier {
+            vec![ContinuousEffect {
                 source: Source::Attached,
                 target: Target {
                     role: Role::Holder,
-                    filter: None
+                    filter: None,
+                    is: None,
                 },
                 condition: None,
-                kind: ModifierKind::Prevent(Prevented::AttackEffects),
+                holder_is: None,
+                kind: ContinuousKind::Modifier(ModifierKind::Prevent(Prevented::AttackEffects)),
             }]
         );
     }

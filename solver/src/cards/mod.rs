@@ -22,9 +22,9 @@
 /// is placed first, then the script runs. A Special Energy's card file gives what it provides
 /// as `energy: provides(Colorless)` (a `Provides`, `docs/engine.md`, "Provides").
 macro_rules! card {
-    (@continuous) => { Vec::<$crate::engine::Modifier>::new() };
+    (@continuous) => { Vec::<$crate::engine::ContinuousEffect>::new() };
     (@continuous $continuous:expr) => {
-        ::core::convert::Into::<Vec<$crate::engine::Modifier>>::into($continuous)
+        ::core::convert::Into::<Vec<$crate::engine::ContinuousEffect>>::into($continuous)
     };
     (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
@@ -139,6 +139,7 @@ mod por;
 mod pre;
 #[path = "30c/mod.rs"]
 mod set_30c;
+mod sfa;
 mod ssp;
 mod tef;
 mod wht;
@@ -169,6 +170,8 @@ const ALL: &[fn() -> CardDef] = &[
     asc::lunatone::def,
     asc::night_stretcher::def,
     asc::nighttime_mine::def,
+    asc::psyduck::def,
+    asc::tool_scrapper::def,
     cri::special_red_card::def,
     dri::sacred_ash::def,
     jtg::dunsparce::def,
@@ -181,6 +184,9 @@ const ALL: &[fn() -> CardDef] = &[
     pfl::dawn::def,
     pfl::gligar::def,
     pre::dudunsparce::def,
+    pre::festival_grounds::def,
+    pre::flutter_mane::def,
+    sfa::genesect::def,
     por::growing_grass_energy::def,
     por::judge::def,
     por::meowth_ex::def,
@@ -201,24 +207,24 @@ pub struct CardDef {
     pub print: &'static str,
     pub review: Review,
     pub effect: CardEffect,
-    /// Its continuous effects' modifiers (`docs/engine.md`, "Continuous effects"), each with
-    /// its source.
-    pub continuous: Vec<crate::engine::Modifier>,
+    /// Its continuous effects, modifiers and restrictions (`docs/engine.md`, "Continuous
+    /// effects"), each with its source.
+    pub continuous: Vec<crate::engine::ContinuousEffect>,
 }
 
-/// The modifiers with their source, from where the card file declares them: a modifier
+/// The continuous effects with their source, from where the card file declares them: one
 /// marked as its attack's own (`Source::Attack`) keeps that.
 pub fn sourced(
     source: crate::engine::continuous::Source,
-    modifiers: impl Into<Vec<crate::engine::Modifier>>,
-) -> Vec<crate::engine::Modifier> {
-    let mut modifiers = modifiers.into();
-    for m in &mut modifiers {
-        if !matches!(m.source, crate::engine::continuous::Source::Attack(_)) {
-            m.source = source;
+    effects: impl Into<Vec<crate::engine::ContinuousEffect>>,
+) -> Vec<crate::engine::ContinuousEffect> {
+    let mut effects = effects.into();
+    for e in &mut effects {
+        if !matches!(e.source, crate::engine::continuous::Source::Attack(_)) {
+            e.source = source;
         }
     }
-    modifiers
+    effects
 }
 
 /// Whether the owner has checked the card's effect (`docs/engine.md`, "Status").

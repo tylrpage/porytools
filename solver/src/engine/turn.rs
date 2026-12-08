@@ -121,7 +121,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             s.queue.push_front(Step::EndTurn { player });
             Ok(None)
         }
-        Step::Main { player } => Ok(Some(Pause::Commands(player))),
+        Step::Main { player } => {
+            // Which Abilities work decides the commands: a cycle of removers is never guessed.
+            if super::continuous::ability_removal(s).is_err() {
+                return Err(EngineError::Unsupported("Abilities that would remove each other"));
+            }
+            Ok(Some(Pause::Commands(player)))
+        }
         Step::PlayBasic { player, card } => {
             s.begin(ActionKind::PlayBasic { player, card })?;
             s.change(ChangeKind::Move {

@@ -125,6 +125,11 @@ pub enum Effect {
     OpponentDraws {
         count: u32,
     },
+    /// The player chooses `count` Pokémon Tools attached to Pokémon in play (both players')
+    /// and discards them, each to its owner's discard pile (Tool Scrapper).
+    DiscardTools {
+        count: Count,
+    },
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
@@ -365,6 +370,11 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
     let Some(data) = s.card(card).filter(|c| c.kind == Kind::Trainer) else {
         return Err(Reason::NotATrainer);
     };
+    if data.ace_spec
+        && let Some(reason) = super::continuous::ace_spec_restricted(s, player)
+    {
+        return Err(reason);
+    }
     if data.is_stadium() {
         return check_stadium(s, player, data);
     }
@@ -422,7 +432,7 @@ fn tool_targets(s: &Session, player: Player) -> Vec<Id> {
 }
 
 /// The Ability of the player's Pokémon that `pokemon` is part of (its top card's), if it has
-/// a card file.
+/// a card file and no restriction removed it (the Has Ability query).
 pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'static Ability, Reason> {
     let me = &s.state.players[player as usize];
     let pk = me
@@ -438,6 +448,9 @@ pub(super) fn ability(s: &Session, player: Player, pokemon: Id) -> Result<&'stat
         .ok_or(Reason::NoAbility)?;
     if top.abilities.is_empty() {
         return Err(Reason::NoAbility);
+    }
+    if let Some(reason) = super::continuous::ability_removed(s, pk.stack[0]) {
+        return Err(reason);
     }
     match cards::of(&top.id).map(|def| &def.effect) {
         Some(CardEffect::Pokemon(PokemonEffect {
@@ -628,6 +641,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
+        Effect::DiscardTools { .. } => tools_in_play(s, player).is_empty(),
         Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => false,
     }
 }
@@ -670,6 +684,18 @@ fn attach_targets(s: &Session, player: Player, to: Zone, onto: &Filter) -> Vec<I
                 .is_some_and(|c| onto.passes(c))
         })
         .map(|pk| pk.stack[0])
+        .collect()
+}
+
+/// Every Pokémon Tool attached to a Pokémon in play, both players' (the player's first, each
+/// side's Active first).
+fn tools_in_play(s: &Session, player: Player) -> Vec<Id> {
+    [player, 1 - player]
+        .into_iter()
+        .map(|p| &s.state.players[p as usize])
+        .flat_map(|me| me.active.iter().chain(&me.bench))
+        .flat_map(|pk| pk.attached.iter().copied())
+        .filter(|&id| s.card(id).is_some_and(Card::is_tool))
         .collect()
 }
 
@@ -991,6 +1017,22 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            Effect::DiscardTools { count } => {
+                let tools = tools_in_play(s, player);
+                if tools.is_empty() {
+                    return Ok(None);
+                }
+                let n = tools.len() as u32;
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::Discard,
+                    options: tools.into_iter().map(Pick::Card).collect(),
+                    min: count.min.min(n),
+                    max: count.max.min(n),
+                    only: Vec::new(),
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
             Effect::OpponentDraws { count } => {
                 let them = Whose::Opponents.of(player);
                 let count = count.min(s.state.players[them as usize].deck.size());
@@ -1113,6 +1155,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::SpecialCondition { whose, condition } => {
                 if let Some(pk) = &s.state.players[whose.of(player) as usize].active {
                     let pokemon = pk.stack[0];
+                    // "can't be affected by any Special Conditions" (Festival Grounds).
+                    if super::continuous::protected_from_conditions(s, pokemon) {
+                        return Ok(None);
+                    }
                     s.change(ChangeKind::Condition {
                         pokemon,
                         add: Some(condition),
@@ -1369,6 +1415,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::Devolve { .. }
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
+        | Effect::DiscardTools { .. }
         | Effect::MoreDamageThisTurn { .. }
         | Effect::Unclassified => {
             unreachable!("always supported")
@@ -1458,10 +1505,11 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
     match effect {
         // "Up to": none chosen.
         Effect::Discard { .. }
+        | Effect::DiscardTools { .. }
         | Effect::Search {
             from: Zone::Discard, ..
         } if picks.is_empty() => Ok(()),
-        Effect::Discard { .. } => {
+        Effect::Discard { .. } | Effect::DiscardTools { .. } => {
             let cards = picks.into_iter().map(card_pick).collect();
             discard(s, cards)
         }

@@ -145,6 +145,13 @@ A continuous or lasting effect that makes a command illegal ("has no Abilities",
 ACE SPEC cards", "can't retreat"). Changes no value, unlike a modifier.
 _Avoid_: lock (alone), block, ban
 
+**Ability removal**:
+A restriction that takes Abilities away ("has no Abilities", Damp's "lose any Ability that
+requires the Pokémon to Knock Out itself"). Worked out before any other effect: a remover
+works unless a remover that works removes it; removers that would remove each other are
+`Unsupported`.
+_Avoid_: ability lock, nullify, negate
+
 **Lockout**:
 A lasting restriction from an attack on a Pokémon or player for a later turn ("during your
 next turn, this Pokémon can't use Mega Brave", "can't attack during your opponent's next

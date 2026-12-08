@@ -5,8 +5,8 @@
 //! new goal kind, horizon or value kind doesn't compile until its row is filled in.
 
 use crate::card_data::{Card, Kind};
-use crate::engine::ValueKind;
 use crate::engine::continuous::Source;
+use crate::engine::{ContinuousKind, ValueKind};
 use crate::solver::{GoalKind, Horizon};
 
 use super::{CardEffect, PokemonEffect, attack_script, energy_may_provide, of};
@@ -150,11 +150,21 @@ pub fn parts(card: &Card) -> Vec<Part<'_>> {
             (Kind::Pokemon, _) => card.abilities.first().map(|a| a.name.as_str()),
             _ => None,
         };
-        let value = m.kind.value();
-        out.push(Part {
-            name,
-            affects: Affects::Value(value),
-            applied: value.applied(),
+        out.push(match &m.kind {
+            ContinuousKind::Modifier(kind) => {
+                let value = kind.value();
+                Part {
+                    name,
+                    affects: Affects::Value(value),
+                    applied: value.applied(),
+                }
+            }
+            // Restrictions are applied from M6b 04: they decide which commands are legal.
+            ContinuousKind::Restriction(_) => Part {
+                name,
+                affects: Affects::Script(When::Turn),
+                applied: true,
+            },
         });
     }
     out

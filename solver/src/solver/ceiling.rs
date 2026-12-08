@@ -20,7 +20,7 @@
 use crate::card_data::{Card, Kind};
 use crate::cards;
 use crate::engine::continuous::Source;
-use crate::engine::{CostChange, ModifierKind, modified_cost};
+use crate::engine::{ContinuousKind, CostChange, ModifierKind, modified_cost};
 use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::{bench_limit, energy_attached_this_turn};
 use crate::game::record::Contents;
@@ -407,7 +407,7 @@ impl Reacher<'_> {
         {
             let Some(def) = cards::of(&card.id) else { continue };
             for m in &def.continuous {
-                let ModifierKind::AttackCost(change) = &m.kind else {
+                let ContinuousKind::Modifier(ModifierKind::AttackCost(change)) = &m.kind else {
                     continue;
                 };
                 if let Source::Attack(name) = m.source

@@ -44,6 +44,9 @@ pub struct Card {
     /// As printed: "ex", "MEGA", "Tera", "Ancient", "Future".
     #[serde(default)]
     pub tags: Vec<String>,
+    /// An ACE SPEC card.
+    #[serde(default)]
+    pub ace_spec: bool,
     /// Energy: a Basic Energy, and the type it provides.
     #[serde(default)]
     pub basic: bool,
@@ -140,6 +143,7 @@ impl Card {
             retreat: None,
             rules: Vec::new(),
             tags: Vec::new(),
+            ace_spec: false,
             basic: false,
             provides: None,
             text: String::new(),

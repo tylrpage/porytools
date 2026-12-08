@@ -291,7 +291,8 @@ impl Effect {
                 touches_opponents_hand: true,
                 ..q
             },
-            Effect::Unclassified => EffectFacts::UNKNOWN,
+            // Discards Tools from both players' Pokémon in play: no line rule reads it yet.
+            Effect::DiscardTools { .. } | Effect::Unclassified => EffectFacts::UNKNOWN,
         }
     }
 

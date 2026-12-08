@@ -154,22 +154,26 @@ impl Thin {
     /// Whether a Tool's or Stadium's card file plays to no effect for a goal in the hand: its
     /// continuous effects change only costs (attacks aren't made before the goal is checked; a
     /// cheaper or dearer retreat only changes the Active and which Energy go from play to the
-    /// discard pile) or kinds not applied yet (M8), and nothing in the decklist takes a card
+    /// discard pile) or kinds not applied yet (M8), with no restriction, and nothing in the decklist takes a card
     /// back from the discard pile or from play. Anything else isn't a Tool's or Stadium's.
     pub(super) fn plays_to_no_effect(&self, def: Option<&cards::CardDef>) -> bool {
-        use crate::engine::ModifierKind as K;
+        use crate::engine::{ContinuousKind as C, ModifierKind as K};
         let Some(def) = def.filter(|d| matches!(d.effect, CardEffect::Tool | CardEffect::Stadium)) else {
             return false;
         };
-        let only_costs = def.continuous.iter().all(|m| match m.kind {
-            K::AttackCost(_) | K::RetreatCost(_) => true,
-            K::DamageDone(_)
-            | K::DamageTaken(_)
-            | K::Prevent(_)
-            | K::Hp(_)
-            | K::Weakness(_)
-            | K::Resistance(_)
-            | K::PrizeCards(_) => true,
+        // A restriction (Festival Grounds' Special Conditions) can make a command legal or not.
+        let only_costs = def.continuous.iter().all(|m| match &m.kind {
+            C::Modifier(K::AttackCost(_) | K::RetreatCost(_)) => true,
+            C::Modifier(
+                K::DamageDone(_)
+                | K::DamageTaken(_)
+                | K::Prevent(_)
+                | K::Hp(_)
+                | K::Weakness(_)
+                | K::Resistance(_)
+                | K::PrizeCards(_),
+            ) => true,
+            C::Restriction(_) => false,
         });
         only_costs && !self.returns.discard && !self.returns.play
     }

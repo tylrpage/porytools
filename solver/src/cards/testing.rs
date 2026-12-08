@@ -83,6 +83,14 @@ pub const HEAVY_STADIUM: &str = "TEST-23";
 /// own cost text, a modifier sourced by the attack), and Full Tackle {C}{C}{C} with none
 /// (`test_only/discount_test_pokemon.rs`).
 pub const DISCOUNT_POKEMON: &str = "TEST-24";
+/// A test-only Basic Pokémon whose Ability requires it to Knock Out itself: "Once during your
+/// turn, you may draw 2 cards. Then, this Pokémon is Knocked Out." (what Damp takes away;
+/// `test_only/knock_out_draw_pokemon.rs`).
+pub const KNOCK_OUT_DRAW_POKEMON: &str = "TEST-25";
+/// A test-only Basic Pokémon whose Ability removes Abilities with no exception: "As long as
+/// this Pokémon is in the Active Spot, your opponent's Active Pokémon has no Abilities."
+/// (`test_only/remover_test_pokemon.rs`). Two facing each other are a cycle.
+pub const REMOVER_POKEMON: &str = "TEST-26";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -156,7 +164,13 @@ const TEST_ONLY_CARDS: &str = r#"[
      "abilities": [], "attacks": [
        {"name": "Discount Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": "This attack costs {C}{C} less."},
        {"name": "Full Tackle", "cost": ["Colorless", "Colorless", "Colorless"], "damage": "30", "text": ""}],
-     "retreat": 1, "rules": [], "id": "TEST-24"}
+     "retreat": 1, "rules": [], "id": "TEST-24"},
+    {"kind": "pokemon", "name": "Knock Out Draw Test Pokémon", "stage": "Basic", "hp": 60, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Final Draw", "text": "Once during your turn, you may draw 2 cards. Then, this Pokémon is Knocked Out."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-25"},
+    {"kind": "pokemon", "name": "Remover Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Hush", "text": "As long as this Pokémon is in the Active Spot, your opponent's Active Pokémon has no Abilities."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-26"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
@@ -278,6 +292,58 @@ pub fn against(first: Player, you: Side, them: Side) -> Session<'static> {
     s.call(Outcome::Cards(prints(&[you.draw]))).unwrap();
     assert_eq!(s.pause(), &Pause::Commands(0));
     s
+}
+
+/// Going first, at your turn 1's commands against an opponent with a known deck: your opening
+/// hand is `yours` (its first card Active, the next `your_bench` Benched) and theirs `theirs`
+/// (likewise), each filled up to 7 with Makuhita (`MEG-72`), as are the rest of both decks,
+/// the prizes and the draws. For a board that faces both players' Pokémon (restrictions).
+pub fn facing<'a>(
+    yours: &[&'a str],
+    your_bench: usize,
+    theirs: &[&'a str],
+    their_bench: usize,
+) -> Session<'static> {
+    const FILLER: &str = "MEG-72";
+    let hand = |cards: &[&'a str]| -> Vec<&'a str> {
+        let mut h = cards.to_vec();
+        assert!(h.len() <= 7, "too many cards for the opening hand");
+        h.resize(7, FILLER);
+        h
+    };
+    let deck = |hand: &[&str]| {
+        let mut deck: Contents = Vec::new();
+        for print in hand {
+            match deck.iter_mut().find(|(p, _)| p == print) {
+                Some((_, n)) => *n += 1,
+                None => deck.push(((*print).into(), 1)),
+            }
+        }
+        let used: u32 = deck.iter().map(|(_, n)| n).sum();
+        match deck.iter_mut().find(|(p, _)| p == FILLER) {
+            Some((_, n)) => *n += 60 - used,
+            None => deck.push((FILLER.into(), 60 - used)),
+        }
+        deck
+    };
+    let (y, t) = (hand(yours), hand(theirs));
+    against(
+        0,
+        Side {
+            deck: deck(&y),
+            hand: &y,
+            bench: your_bench,
+            prizes: &[FILLER; 6],
+            draw: FILLER,
+        },
+        Side {
+            deck: deck(&t),
+            hand: &t,
+            bench: their_bench,
+            prizes: &[FILLER; 6],
+            draw: FILLER,
+        },
+    )
 }
 
 /// The same board after you take your first Prize card into your hand (a `takePrizes`

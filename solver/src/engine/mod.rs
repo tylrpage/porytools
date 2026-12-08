@@ -44,7 +44,8 @@ use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
 pub use continuous::{
-    Amount, CostChange, Modifier, ModifierKind, Prevented, Role, Target, ValueKind, modified_cost,
+    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, ModifierKind, Prevented, Restriction, Role,
+    Target, ValueKind, modified_cost,
 };
 pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose};
 pub use rng::Rng;
@@ -885,6 +886,15 @@ pub enum Reason {
     /// The Ability isn't used by a command: it fires by itself when its trigger happens
     /// (Meowth ex: when you play it from your hand onto your Bench).
     TriggeredAbility,
+    /// A restriction that works says the Pokémon has no Abilities (Flutter Mane's Midnight
+    /// Fluttering, on the opponent's Active).
+    AbilitiesRemoved,
+    /// A restriction that works takes away Abilities that require the Pokémon to Knock Out
+    /// itself (Psyduck's Damp).
+    KnockOutAbilityLost,
+    /// A restriction that works says the player can't play ACE SPEC cards (Genesect's ACE
+    /// Nullifier, with a Tool attached).
+    AceSpecRestricted,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1444,7 +1454,40 @@ impl<'c> Session<'c> {
         Ok(())
     }
 
+    /// "recovers from all Special Conditions" (Festival Grounds): each Pokémon in play with a
+    /// Special Condition that a restriction now protects loses them all, in the action that
+    /// made the restriction apply (the Stadium played, an Energy attached).
+    fn recover(&mut self) -> Result<(), EngineError> {
+        let mut changes = Vec::new();
+        for me in &self.state.players {
+            for pk in me.active.iter().chain(&me.bench) {
+                let c = pk.conditions;
+                let any = c.rotation.is_some() || c.poisoned || c.burned;
+                if !any || !continuous::protected_from_conditions(self, pk.stack[0]) {
+                    continue;
+                }
+                let kinds = c
+                    .rotation
+                    .into_iter()
+                    .chain(c.poisoned.then_some(ConditionKind::Poisoned))
+                    .chain(c.burned.then_some(ConditionKind::Burned));
+                for remove in kinds {
+                    changes.push(ChangeKind::Condition {
+                        pokemon: pk.stack[0],
+                        add: None,
+                        remove: Some(remove),
+                    });
+                }
+            }
+        }
+        for change in changes {
+            self.change(change)?;
+        }
+        Ok(())
+    }
+
     fn finish(&mut self) -> Result<(), EngineError> {
+        self.recover()?;
         let Building { action } = self.building.take().expect("an action to finish");
         let action = Arc::new(action);
         let index = self.node_index();

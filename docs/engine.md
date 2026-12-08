@@ -324,16 +324,19 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   attacker and the Defending Pokémon), a **condition** ("has a Tool attached", "no Rule Box",
   "has Energy attached") and a **kind**. Each value's query collects the effects that apply.
   An Ability's effects apply only while its Pokémon has the Ability (after removal, below).
-  Built in M6b 02 (`engine/continuous.rs`): a card file declares `Modifier`s, `tool: …`,
+  Built in M6b 02 (`engine/continuous.rs`): a card file declares `ContinuousEffect`s (kind a
+  modifier or, from M6b 04, a restriction) as `tool: …`,
   `stadium: …`, `energy: …, continuous: …` or a Pokémon's `continuous: …` (its Ability; one
   marked `.of_attack("…")` is that attack's own), and `card!` sets the source from where.
   Targets are roles relative to the source's owner (the holder, your Pokémon, the opponent's
   Active, each Pokémon in play), narrowed by a filter on the target's top card
-  (`.that(pokemon().tera())`); the condition is a filter on the holder's top card
-  (`.when_holder(…)`; a Stadium is on no Pokémon, so a condition there never holds). The
+  (`.that(pokemon().tera())`) and, from M6b 04, by where it is in play (`.that_is(…)`: has
+  Energy attached); the condition is a filter on the holder's top card (`.when_holder(…)`)
+  and, from M6b 04, where the holder is in play (`.while_holder(…)`: in the Active Spot, has a
+  Tool attached); a Stadium is on no Pokémon, so a condition there never holds. The
   queries read every Stadium in play, then both players' Pokémon in play: the top card's
-  Ability and attack modifiers, and each attached Tool's and Energy's. Ability removal isn't
-  built yet (M6b 04): an Ability's modifiers always apply.
+  Ability and attack modifiers, and each attached Tool's and Energy's, less the effects of an
+  Ability that was removed (M6b 04).
 - **Kinds built in M6b**: attack cost, Retreat Cost, restrictions. **Declared from M6b,
   applied in M8**: damage done (step 2), damage taken (step 5), prevention (step 6), HP,
   Weakness and Resistance, Prize cards. Brave Bangle (holder has no Rule Box, target the
@@ -359,6 +362,20 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   Your Active Flutter Mane facing their Active Psyduck: Psyduck has no Abilities, so Damp stops.
   Their Active Flutter Mane removes your Active's Abilities. Two removers that would remove
   each other: `Unsupported`, never a guess.
+  Built in M6b 04 (`continuous::ability_removal`, the restriction words in `dsl.rs`): removal
+  is the grounded fixpoint over the Ability removers in play (a remover works when every
+  remover that would remove it doesn't; it doesn't when one that works would); any remover
+  left undecided is a cycle, and the session stops with `Unsupported` when it would pause for
+  commands. Damp's restriction removes only Abilities whose card file marks them
+  `.knocks_out_itself()`. A target may also be a player (`.to(your_opponent())`). Reasons:
+  `AbilitiesRemoved` ("has no Abilities"), `KnockOutAbilityLost` (Damp), `AceSpecRestricted`
+  (an ACE SPEC card, `aceSpec` in `cards.json`). Festival Grounds has no reason: a protected
+  Pokémon's Special Conditions are removed at the end of whichever action made the
+  restriction apply (the Stadium's `playCard`, an `attachEnergy`), as `condition` changes in
+  that action, and a Special Condition put on it writes nothing. Card files: Flutter Mane
+  PRE-43 (Hex Hurl an attack gap), Psyduck ASC-39, Genesect SFA-40, Festival Grounds PRE-108,
+  Tool Scrapper ASC-212 (`discard_tools_in_play(up_to(2))`: a `Discard` choice of the Tools
+  on both sides' Pokémon, each to its owner's discard pile).
 - **Lockouts** are lasting effects from an attack, read from the history (the turn and its
   boundary, "The turn and when effects end"): "during your next turn, this Pokémon can't use
   Mega Brave" (Mega Lucario ex ASC-113, Riolu ASC-112) and the opponent's ("the Defending
