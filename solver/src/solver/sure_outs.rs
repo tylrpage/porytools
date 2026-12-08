@@ -144,6 +144,9 @@ struct Class {
     /// Harmless, tracked only as prints seen going back into the deck (their prize weights
     /// aren't even): the exactness check counts it with the harmless cards (M6a 25).
     listed_harmless: bool,
+    /// A card of a way left counted up to its cap (M6b 10): its cards past the cap count with
+    /// the harmless cards in a group's key.
+    way_cap: bool,
 }
 
 /// What a tracked class is to the goal, for a draw group's name by its outs.
@@ -199,6 +202,25 @@ pub(super) struct Draw {
     in_play_searches: Vec<Vec<usize>>,
 }
 
+/// The cards the pieces line rules' ways left read at a draw (M6b 10, `attack.rs`), each
+/// counted exactly or up to a cap (an Energy card of a short type, up to the cards one
+/// attachment needs, less those in the hand).
+#[derive(Default, Debug)]
+pub(super) struct PiecesTracked {
+    pub(super) prints: Vec<(Print, Option<u32>)>,
+    /// Whether a way left reads the turn's manual attachment: an Energy card is then never a
+    /// harmless play.
+    pub(super) attachment_read: bool,
+}
+
+impl PiecesTracked {
+    /// `None`: no way left reads the print; `Some(None)`: counted exactly; `Some(Some(n))`: up
+    /// to `n`.
+    pub(super) fn cap(&self, print: &str) -> Option<Option<u32>> {
+        self.prints.iter().find(|(p, _)| p == print).map(|(_, cap)| *cap)
+    }
+}
+
 /// A group: its key, whether it is covered, its vectors and its chance.
 pub(super) struct Group {
     key: Vec<u32>,
@@ -232,6 +254,23 @@ impl Search<'_> {
         playable: bool,
         thinning: bool,
     ) -> Option<Draw> {
+        self.draw_groups_for(s, chance, unknown_prizes, classes, playable, thinning, None)
+    }
+
+    /// As `draw_groups`, for the pieces line rules when `pieces` is given (M6b 10,
+    /// `attack.rs`): the goal's parts are none (an `and`'s In hand cards come in `pieces`), the
+    /// cards the ways left read are tracked, each up to its cap, and no group is covered.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw_groups_for(
+        &self,
+        s: &Session,
+        chance: &Chance,
+        unknown_prizes: bool,
+        classes: bool,
+        playable: bool,
+        thinning: bool,
+        pieces: Option<&PiecesTracked>,
+    ) -> Option<Draw> {
         let (player, count, prizes) = match chance.kind {
             ChanceKind::Cards { player, count } => (player, count, false),
             ChanceKind::Prizes { player, count } if unknown_prizes => (player, count, true),
@@ -261,7 +300,10 @@ impl Search<'_> {
                 })
             })
             .flatten();
-        let goal_parts = hand_parts(self.goal)?;
+        let goal_parts = match pieces {
+            Some(_) => Vec::new(),
+            None => hand_parts(self.goal)?,
+        };
         let state = s.state();
         let me = &state.players[self.player as usize];
         let pool: Vec<&(Print, u32)> = chance.pool.iter().filter(|(_, n)| *n > 0).collect();
@@ -293,6 +335,16 @@ impl Search<'_> {
         let usable = |card: &Card| usable_script(card, spent, &given);
         let required = self.required(s);
         let harmless_card = |print: &str, card: &Card| {
+            if let Some(pieces) = pieces {
+                // Tracked by the ways left, or a Tool or Stadium whose play may change something.
+                return pieces.cap(print).is_none()
+                    && !required.card(card)
+                    && usable(card).is_none_or(harmless_script)
+                    && !matches!(
+                        cards::of(&card.id).map(|def| &def.effect),
+                        Some(CardEffect::Tool | CardEffect::Stadium)
+                    );
+            }
             self.thin
                 .as_ref()
                 .is_some_and(|thin| thin.unread(self.goal, print, card, &required))
@@ -309,7 +361,7 @@ impl Search<'_> {
         // In the `Prizes` chance too (M6a 24): which playable cards are prized changes how
         // many a later draw can bring for the line to play before the shuffle.
         let limits = playable
-            .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card))
+            .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card, pieces.is_some()))
             .flatten();
 
         let thin_takes = |card: &Card| thin_filter.as_ref().is_some_and(|f| f.passes(card));
@@ -321,6 +373,7 @@ impl Search<'_> {
         let mut sure_prints: Vec<(Vec<usize>, u32, Vec<usize>)> = Vec::new();
         let mut tracked_print = vec![false; pool.len()];
         let mut listed_harmless = vec![false; pool.len()];
+        let mut pieces_capped = vec![false; pool.len()];
         for (i, (print, _)) in pool.iter().enumerate() {
             let card = card_of(print)?;
             if let Some(k) = part_of_print(print, card) {
@@ -361,10 +414,13 @@ impl Search<'_> {
                 };
             let harmless = harmless_card(print, card)
                 || spent_out
-                    && self
-                        .thin
-                        .as_ref()
-                        .is_some_and(|thin| thin.unread(self.goal, print, card, &required));
+                    && match pieces {
+                        Some(pieces) => pieces.cap(print).is_none() && !required.card(card),
+                        None => self
+                            .thin
+                            .as_ref()
+                            .is_some_and(|thin| thin.unread(self.goal, print, card, &required)),
+                    };
             // A print seen going back into the deck is tracked in a draw: its hands' later
             // chances differ by which copies they drew. In the `Prizes` chance a harmless one
             // is counted with the harmless cards, its weights convolved with theirs: after it
@@ -372,7 +428,19 @@ impl Search<'_> {
             // thin's search can take is tracked.
             let listed_here = listed.iter().any(|(p, _)| p == print) && !(prizes && harmless && !out);
             let weighed = listed_here || thin_takes(card);
-            tracked_print[i] = out || !harmless || weighed;
+            // A card of a way left with a cap is tracked up to it (below), unless tracked
+            // anyway.
+            let capped_way = pieces.and_then(|p| p.cap(print)).is_some_and(|cap| cap.is_some());
+            if capped_way
+                && !out
+                && !weighed
+                && usable(card).is_none_or(harmless_script)
+                && !required.card(card)
+            {
+                pieces_capped[i] = true;
+            }
+
+            tracked_print[i] = (out || !harmless || weighed) && !pieces_capped[i];
             listed_harmless[i] = listed_here && harmless && !out && !thin_takes(card);
         }
 
@@ -455,12 +523,32 @@ impl Search<'_> {
                 {
                     Role::Requirement
                 }
+                // A card of a way left (M6b 10): Switch, an Energy of a short type.
+                _ if members
+                    .iter()
+                    .any(|&i| pieces.is_some_and(|p| p.cap(&pool[i].0).is_some())) =>
+                {
+                    Role::Out
+                }
                 _ => Role::Other,
             };
             // While a shuffle is still to come, harmless cards the line plays before it are
             // tracked by class, each count up to its limit (`Playable`).
             let untracked = !members.iter().any(|&i| tracked_print[i]);
+            // A card of a way left counted up to its cap (M6b 10): past it, a hand's copies are
+            // read by no way left.
+            let way_cap = members
+                .iter()
+                .filter(|&&i| pieces_capped[i])
+                .filter_map(|&i| pieces.and_then(|p| p.cap(&pool[i].0)).flatten())
+                .max();
             let cap = match &limits {
+                _ if untracked && way_cap.is_some() => {
+                    if inert {
+                        return None;
+                    }
+                    if prizes { Some(None) } else { Some(way_cap) }
+                }
                 Some(limits) if untracked => {
                     let cap = card_of(&pool[members[0]].0).and_then(|card| limits.cap(card));
                     if cap.is_some() && inert {
@@ -481,6 +569,7 @@ impl Search<'_> {
                 in_hand: members.iter().map(|&i| in_hand(&pool[i].0)).sum(),
                 searches,
                 cap,
+                way_cap: untracked && way_cap.is_some(),
                 listed_harmless: cap.is_none()
                     && members.iter().all(|&i| listed_harmless[i])
                     && limits.as_ref().is_none_or(|limits| {
@@ -551,7 +640,7 @@ impl Search<'_> {
         let (weights, harmless_weights) = weights(chance, &tracked, &harmless).unzip();
         Some(Draw {
             prizes,
-            can_cover: !prizes && chance.unknown.is_none(),
+            can_cover: !prizes && chance.unknown.is_none() && pieces.is_none(),
             count,
             hand: me.hand.len() as u32 + count,
             all,
@@ -681,9 +770,12 @@ impl Search<'_> {
         s: &Session,
         pool: &[&(Print, u32)],
         harmless_card: &dyn Fn(&str, &Card) -> bool,
+        pieces: bool,
     ) -> Option<Playable> {
         use crate::game::queries::{bench_limit, energy_attached_this_turn, stadium_played_this_turn};
-        self.thin.as_ref()?;
+        if self.thin.is_none() && !pieces {
+            return None;
+        }
         let state = s.state();
         if supporter_spent_or_playing(state, self.cards, self.player) {
             return None;
@@ -843,11 +935,24 @@ impl Draw {
                     .collect()
             } else {
                 // A playable class counts up to its limit: a card past it goes back with the
-                // shuffle like any harmless card.
+                // shuffle like any harmless card. A way's card past its cap counts with the
+                // harmless cards (M6b 10).
+                let past: u32 = self
+                    .tracked
+                    .iter()
+                    .zip(&v)
+                    .filter(|(class, _)| class.way_cap)
+                    .map(|(class, &k)| match class.cap {
+                        Some(Some(cap)) => k.saturating_sub(cap),
+                        _ => 0,
+                    })
+                    .sum();
+                let harmless = self.tracked.len();
                 v.iter()
                     .enumerate()
                     .map(|(c, &k)| match self.tracked.get(c).and_then(|class| class.cap) {
                         Some(Some(cap)) => k.min(cap),
+                        _ if c == harmless => k + past,
                         _ => k,
                     })
                     .collect()

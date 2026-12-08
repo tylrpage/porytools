@@ -985,7 +985,7 @@ to bench (M6b 09 below adds the In play piece).
 - **Goals**: Can attack and In play parts (In play of 1, its cards all Pokémon; a Stadium is
   not covered), alone, in an `or`, or in an `and` with In hand parts already met. An In hand
   part's cards (as many as it counts) are kept: never discarded by a plan, and the goal's
-  check at the line's end reads them (a search for them comes with M6b 10). An In play part
+  check at the line's end reads them (a search for them, and draws with them kept, come later). An In play part
   needs pieces (a), and (b) for the Active Spot; for the Bench, a Pokémon in the Active Spot
   is no candidate.
 - **The In play piece's ways make the candidates for X**: a Pokémon in play that fits; then,
@@ -1005,13 +1005,75 @@ to bench (M6b 09 below adds the In play piece).
   way, and the searches (hand or deck) that find either in the deck. They count unless every
   candidate that puts that card into play has a dead piece. A card that only a draw can reach
   (in the deck, no search in hand) makes no candidate: its outs count, and the answer is 0%
-  with no piece named. Its other pieces' outs come once draws are played (M6b 10).
+  with no piece named. Its other pieces' outs aren't listed yet; M6b 10's draws play the
+  card once drawn.
 - **0% at once**: no candidate and no way left to put a card that fits into play: the answer's
   `noWay` names the In play piece.
 - **Discards** a plan's step asks for (Ultra Ball's) never take a card the plan or the goal
   keeps, and take cards with no part in any way first (a Pokémon, an Energy card, a Trainer
   that switches, searches, attaches Energy or is Rare Candy have one). A discard that can only
   take a kept card makes the plan no line.
+
+**Built (M6b 10, `attack.rs`, `sure_outs.rs`): draws on pieces.** M6a's rules 3, 4, 5 and 7
+on the pieces, with the same draw groups (`Search::draw_groups_for`):
+- **Options**: beside the best line with no draw, each shuffle-and-draw Supporter in the hand
+  (the turn's Supporter not played, no In hand part's cards kept), and each drawing Ability
+  usable now (a plain draw, by name), each valued by its draw groups, the best kept. In each
+  group the rules run again: the plans with no draw, then the draws left, so chains of draws
+  come in either order (Lunar Cycle then the Supporter, or the Supporter then Lunar Cycle).
+- **Before the shuffle**: for each candidate already in play or put into play from the hand
+  (no search: rule 3's searches played or kept aren't built for pieces), its steps and the
+  manual attachment of an Energy card in the hand that fills its short units when nothing in
+  the decklist accelerates. With no such attachment, playing nothing first is an option too.
+  Then the thin: every harmless Item in the hand, and a Basic Energy card onto the Active
+  when no way left reads the turn's attachment (no card of the decklist reads the hand's or
+  deck's size). A proposal, so no proof; but a way's card counted up to its cap must not go
+  back with the hand, or a later draw would split what an earlier one counted together.
+- **What the groups keep apart** (`Rules::tracked`, read at the draw from the decklist, so a
+  superset of what the rules read for the rest of the turn): an In hand part's kept cards;
+  the cards that can be X, and Rare Candy when one is an evolution; the switching cards
+  while X (or another candidate) isn't Active, a Supporter one while the turn's Supporter
+  isn't played or being played; while the attachment is unused, each Energy card that fills
+  a unit an X is short of (X in play, or a card that can be X left in the hand or the deck,
+  with nothing attached), and each giving what the retreat needs when the retreat may take
+  the attachment; the cards that attach Energy while X is short and the decklist
+  accelerates; and the searches that find any of these. The outs as before (draws, the
+  requirements of the outs not spent: Lunar Cycle's Basic Fighting Energy) and every card
+  whose effect moves cards stay tracked. The rest is harmless, counted together.
+- **The Energy up to the units needed**: with no acceleration one attachment fills at most
+  one Energy card's units, so an Energy card that fills is counted up to 1, and not at all
+  when the hand holds one of its print already; a card past the cap counts with the harmless
+  cards in the group's key (`Class::way_cap`). While an out not spent requires it (Lunar
+  Cycle's discard), it is counted exactly instead.
+- **The exactness argument** is M6a's ("Why a draw group's value is exact for the line"),
+  with the view reading the ways left. *Ways are pruned by facts no later play undoes*, as
+  spent outs are ("Why spent is exact"): the attachment used stays used, the retreat made
+  stays made, the Supporter played stays played, an acceleration card can only leave the
+  places it could be used from, X once Active stays there (nothing in a plan moves it back),
+  and the units X is short of only fall (attached Energy stays: nothing in the scope removes
+  it this turn). So the cards the ways left read only shrink as the turn goes on: a card
+  harmless at one draw stays harmless at every later one, and the check at each draw
+  (`SolveError::NotExact`) holds. The cap: two hands of a group with the cap reached differ
+  only in how many copies past it they hold, which no way reads (one attachment takes one
+  card, and a discard takes cards by count, the plan's kept card never), and a later draw
+  then counts that print with the harmless cards (`Draw::harmless_prints_in`), since the hand
+  holds one already or the attachment is used. A card kept back for the shuffle with its
+  copies past the cap would break that, which is why the attachment before the shuffle
+  leaves no "nothing first" option.
+- **Scope left**: the prizes known for searches (a draw before the first search groups by the
+  pool, M6a 09, but a search's `Prizes` chance makes no plan yet); no Basic with a drawing
+  Ability benched to use it; In hand parts must hold already (no search for them, no
+  Supporter that would shuffle them away); the draw groups' report and the table of draw
+  values (`Rules::draws`) aren't built for pieces.
+
+Tests (`solver/src/solver/tests/draws_on_pieces.rs`, each equal to the reference search): the
+Lucario board with the Draw 4 Supporter and Switch in the deck (the Energy attached before the
+shuffle, groups by Switch only); no Energy in hand (Switch and a Basic Fighting Energy needed:
+4 groups, a second Energy counted with the harmless cards); Lunar Cycle discarding the only
+Energy, which Mega Lucario ex is also short of (Switch and the Energy both tracked, 4 groups);
+Lunar Cycle or the Energy then the Supporter, both options (the second better on both decks);
+and the boards with Mega Brave and In play "Mega Lucario ex, Active": no `NotExact`, never
+above the reference.
 
 **M8 check:** a Knock Out goal is "Can attack + damage at least the HP left"; damage modifiers
 (Brave Bangle, Kieran's +30) become more pieces of the same kind, and their card files already

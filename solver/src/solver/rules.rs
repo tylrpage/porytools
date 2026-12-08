@@ -2765,7 +2765,7 @@ pub(super) fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {
 
 /// Whether the script's effect is a plain draw (the player draws n, nothing else) and a line
 /// rule classifies it (rule 5).
-fn plain_draw(script: &Script) -> bool {
+pub(super) fn plain_draw(script: &Script) -> bool {
     let plain = !script.steps.is_empty()
         && script.steps.iter().all(|e| {
             matches!(
