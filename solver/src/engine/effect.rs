@@ -314,15 +314,20 @@ impl Type {
 
 /// How many cards a step takes: between `min` and `max` (fewer when there aren't that many).
 /// `up_to` marks a printed "up to": `min` is then 1, what a Trainer or an Ability takes, and
-/// `least` gives the minimum where it is used.
+/// `least` gives the minimum where it is used. The raw minimum is private: always read it
+/// through `least()`, which knows an attack's "up to" may take 0.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Count {
-    pub min: u32,
+    min: u32,
     pub max: u32,
     pub up_to: bool,
 }
 
 impl Count {
+    pub fn new(min: u32, max: u32, up_to: bool) -> Count {
+        Count { min, max, up_to }
+    }
+
     /// The least the player takes when they can. "Up to" in an attack may take 0; in a Trainer
     /// or an Ability it takes at least 1 (TPCi Rules Team 2026-02-19,
     /// https://compendium.pokegym.net/ruling/2301/; owner 2026-12-07). A deck search with it

@@ -2497,7 +2497,7 @@ fn effect_passes(effect: &Effect, card: &Card) -> bool {
 fn costs_paid(script: &Script, spare: &[&Card]) -> bool {
     script.costs.iter().all(|cost| match cost.facts().discard {
         Some(d) if d.from == Zone::Hand => {
-            spare.iter().filter(|c| d.filter.passes(c)).count() as u32 >= d.count.min
+            spare.iter().filter(|c| d.filter.passes(c)).count() as u32 >= d.count.least(false)
         }
         _ => false,
     })

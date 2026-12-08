@@ -1564,7 +1564,7 @@ fn sure_search(card: &Card) -> Option<(u32, &'static Filter)> {
                 from: Zone::Hand,
                 count,
                 filter,
-            } if filter.is_any() && count.min == count.max => cost += count.min,
+            } if filter.is_any() && count.least(false) == count.max => cost += count.least(false),
             _ => return None,
         }
     }

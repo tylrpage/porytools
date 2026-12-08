@@ -674,33 +674,21 @@ impl Effect {
 /// the deck may still find none: the deck is hidden, so a search for cards with a property
 /// ("a Pokémon") can fail even when the deck has some (the rulebook).
 pub fn up_to(n: u32) -> Count {
-    Count {
-        min: 1,
-        max: n,
-        up_to: true,
-    }
+    Count::new(1, n, true)
 }
 
 /// Exactly `n` (fewer when there aren't that many): for a search of a public zone, such as
 /// the discard pile ("Put a Pokémon … from your discard pile into your hand"). Also what a
 /// bare number means. The player must take that many when they can, in an attack too.
 pub fn exactly(n: u32) -> Count {
-    Count {
-        min: n,
-        max: n,
-        up_to: false,
-    }
+    Count::new(n, n, false)
 }
 
 /// "Any number": min 0, max as many as the player likes (and the destination has room for:
 /// Precious Trolley puts up to the free Bench spaces). It may take 0 anywhere (the 2026-02-19
 /// ruling above).
 pub fn any_number() -> Count {
-    Count {
-        min: 0,
-        max: u32::MAX,
-        up_to: false,
-    }
+    Count::new(0, u32::MAX, false)
 }
 
 /// "a Pokémon": a Pokémon card. Every property of a filter must hold.
