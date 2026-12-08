@@ -75,8 +75,8 @@ fn attempt_reporting<'a>(
 ) -> Result<(Attempt, Option<Session<'a>>), Failure> {
     let attempt = |a: Attempt| Ok((a, None));
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
-    let can_attack = super::attack::covers(q.goal);
-    if q.horizon != Horizon::ThisTurn || !(reads_only_the_hand(q.goal) || can_attack) {
+    let of_pieces = super::attack::covers(q.goal);
+    if q.horizon != Horizon::ThisTurn || !(reads_only_the_hand(q.goal) || of_pieces) {
         return Err(SolveError::NotCovered.into());
     }
     let (search, s) = match open(
@@ -97,8 +97,8 @@ fn attempt_reporting<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
-    if can_attack {
-        return can_attack_answer(q, &search, s);
+    if of_pieces {
+        return pieces_answer(q, &search, s);
     }
     let rules = Rules::new(&search, max_positions);
     let mut root = match rules.best_line(&s) {
@@ -134,8 +134,8 @@ fn attempt_reporting<'a>(
     Ok((answer, Some(s)))
 }
 
-/// The Can attack line rules' answer (`attack.rs`, M6b 08).
-fn can_attack_answer<'a>(
+/// The pieces line rules' answer (`attack.rs`, M6b 08 and 09): Can attack and In play goals.
+fn pieces_answer<'a>(
     q: &Question<'a>,
     search: &Search<'a>,
     s: Session<'a>,

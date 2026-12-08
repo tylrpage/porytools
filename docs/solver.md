@@ -946,7 +946,7 @@ rules weigh.
 
 **Built (M6b 08, `solver/src/solver/attack.rs`)**, with no draw: a goal of Can attack parts
 (alone or in an `or`), the prizes known (else not covered), X in play or a Basic X in the hand
-to bench (else not covered until M6b 09's In play piece).
+to bench (M6b 09 below adds the In play piece).
 - **Ways by DSL word**, through the effect facts (`facts.rs`): a switching card is a Trainer
   with `switches_your_active` (Switch, Kieran's switch mode, which the line picks by that
   fact); a search is a deck-to-hand search (a Trainer's, a bench trigger's or an Ability's)
@@ -980,6 +980,38 @@ to bench (else not covered until M6b 09's In play piece).
   the first ("Active", or "Energy" with the units). A candidate that something stops (Asleep,
   Paralyzed, a lockout on the attack) makes no plan until M6b 11's ways; a 0% answer with one
   is not covered rather than a claim of no way.
+
+**Built (M6b 09)**, the In play piece, still with no draw:
+- **Goals**: Can attack and In play parts (In play of 1, its cards all Pokémon; a Stadium is
+  not covered), alone, in an `or`, or in an `and` with In hand parts already met. An In hand
+  part's cards (as many as it counts) are kept: never discarded by a plan, and the goal's
+  check at the line's end reads them (a search for them comes with M6b 10). An In play part
+  needs pieces (a), and (b) for the Active Spot; for the Bench, a Pokémon in the Active Spot
+  is no candidate.
+- **The In play piece's ways make the candidates for X**: a Pokémon in play that fits; then,
+  for each card that fits, from the hand or found in the deck by a search the player can
+  play now (one candidate per print and source): a Basic benched; each Pokémon in play that
+  can evolve now into it (its top card's name is the card's "evolves from"); each Basic in
+  play that Rare Candy can evolve now into it (a Trainer with the `evolve_skipping_stage_1`
+  fact, from the hand or found by a search). "Can evolve now" is the engine's timing rule
+  (`Session::can_evolve_now`: not either player's first turn, not a Pokémon put into play or
+  evolved this turn), so a Riolu benched this turn has no evolve way. Each candidate is played
+  by the engine up to X in play (a way it doesn't allow makes no candidate); its other pieces
+  are worked out from there, with the turn's facts read after it (its search may be the
+  Supporter).
+- **Outs of the In play piece**, for each card that fits with a way to put it into play this
+  turn (a Basic; a Pokémon in play that can evolve into it now; a Basic in play Rare Candy can
+  evolve now, with a Rare Candy left in the hand or the deck): the card, Rare Candy for the last
+  way, and the searches (hand or deck) that find either in the deck. They count unless every
+  candidate that puts that card into play has a dead piece. A card that only a draw can reach
+  (in the deck, no search in hand) makes no candidate: its outs count, and the answer is 0%
+  with no piece named. Its other pieces' outs come once draws are played (M6b 10).
+- **0% at once**: no candidate and no way left to put a card that fits into play: the answer's
+  `noWay` names the In play piece.
+- **Discards** a plan's step asks for (Ultra Ball's) never take a card the plan or the goal
+  keeps, and take cards with no part in any way first (a Pokémon, an Energy card, a Trainer
+  that switches, searches, attaches Energy or is Rare Candy have one). A discard that can only
+  take a kept card makes the plan no line.
 
 **M8 check:** a Knock Out goal is "Can attack + damage at least the HP left"; damage modifiers
 (Brave Bangle, Kieran's +30) become more pieces of the same kind, and their card files already

@@ -570,7 +570,7 @@ fn stage_2_targets(s: &Session, player: Player) -> Vec<(Id, Vec<Id>)> {
 
 /// Whether `card` is a Stage 2 that evolves from a Stage 1 that evolves from `basic` (by
 /// name).
-fn skips_stage_1(cards: &Cards, card: &Card, basic: &str) -> bool {
+pub fn skips_stage_1(cards: &Cards, card: &Card, basic: &str) -> bool {
     card.stage.as_deref() == Some("Stage 2")
         && card.evolves_from.as_deref().is_some_and(|stage_1| {
             cards

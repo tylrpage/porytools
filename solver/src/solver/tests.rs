@@ -18,6 +18,7 @@ mod ceiling;
 mod draw_before_shuffle;
 mod drawing_abilities;
 mod goals;
+mod in_play_piece;
 mod inert;
 mod keys;
 mod line_rules;

@@ -48,7 +48,7 @@ pub use continuous::{
     Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, ModifierKind, Prevented, Restriction, Role,
     Target, ValueKind, modified_cost,
 };
-pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose};
+pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose, skips_stage_1};
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
 pub use trigger::Trigger;
@@ -1134,6 +1134,13 @@ impl<'c> Session<'c> {
     /// matter (the Can attack goal part, `docs/solver.md`).
     pub fn attack_ready(&self, player: Player, position: u8) -> bool {
         turn::attack_ready(self, player, position)
+    }
+
+    /// Whether the timing rules let the Pokémon `onto` (its bottom card) evolve now, by any
+    /// means (Rare Candy too): not on either player's first turn, not the turn it was put into
+    /// play, not twice in a turn.
+    pub fn can_evolve_now(&self, onto: Id) -> bool {
+        turn::can_evolve_now(self, onto).is_ok()
     }
 
     /// The lockouts from attacks in force on the player this turn (`lockout::lockouts`).

@@ -1,19 +1,22 @@
-//! The Can attack line rules with no draw (ticket M6b 08, `docs/solver.md`, "Can attack goal
-//! (M6b)"). The goal turns into missing pieces (the Pokémon X in the Active Spot, the Energy it
-//! is short of for the attack), each with ways read from the card files by DSL word (the
-//! effect facts, `facts.rs`), never by card name. A way a fact of the turn rules out is
-//! pruned: it makes no plan and no out. A plan picks one way per piece within the turn's
-//! shared limits (the one manual attachment, the one retreat, the Supporter), and the engine
-//! plays and checks it: searches first, then accelerations onto X on the Bench, then X into
-//! the Active Spot, then the manual attachment onto X last, so an attach trigger's draw comes
-//! after everything else.
+//! The pieces line rules with no draw (tickets M6b 08 and 09, `docs/solver.md`, "Can attack
+//! goal (M6b)"). A Can attack or In play goal turns into missing pieces (the Pokémon X in
+//! play, in the Active Spot, the Energy it is short of for the attack), each with ways read
+//! from the card files by DSL word (the effect facts, `facts.rs`), never by card name. A way a
+//! fact of the turn rules out is pruned: it makes no plan and no out. The In play piece's ways
+//! make the candidates for X (in play already, a Basic benched, an evolution, Rare Candy, each
+//! after a search when its card is in the deck); then a plan picks one way per other piece
+//! within the turn's shared limits (the one manual attachment, the one retreat, the
+//! Supporter), and the engine plays and checks it: searches first, then accelerations onto X
+//! on the Bench, then X into the Active Spot, then the manual attachment onto X last, so an
+//! attach trigger's draw comes after everything else.
 //!
-//! Scope: Can attack parts (alone or in an `or`), the prizes known (after the player's first
-//! deck search), X in play or a Basic X in the hand to bench. No draw is played: a line that
-//! needs one is a missed line (M6b 10). A candidate whose piece has no way left gives 0% at
-//! once, and when every candidate has one the answer names it. "Nothing stops it" has no ways
-//! yet (M6b 11): a stopped candidate (Asleep, Paralyzed, a lockout on the attack) makes no
-//! plan, and a 0% answer with one is not covered rather than a claim of no way.
+//! Scope: Can attack and In play (of 1 Pokémon card or group) parts, alone, in an `or`, or in
+//! an `and` with In hand parts already met (their cards kept); the prizes known (after the
+//! player's first deck search). No draw is played: a line that needs one is a missed line
+//! (M6b 10). A candidate whose piece has no way left gives 0% at once, and when every
+//! candidate has one the answer names it. "Nothing stops it" has no ways yet (M6b 11): a
+//! stopped candidate (Asleep, Paralyzed, a lockout on the attack) makes no plan, and a 0%
+//! answer with one is not covered rather than a claim of no way.
 
 use std::cell::{Cell, RefCell};
 
@@ -21,7 +24,7 @@ use crate::card_data::{Card, Kind};
 use crate::cards::{self, CardEffect, Script, Status, Unit};
 use crate::engine::continuous;
 use crate::engine::{
-    ChanceKind, Choice, ChoiceKind, Command, Effect, Filter, Outcome, Pause, Pick, Session, Type,
+    ChanceKind, Choice, ChoiceKind, Command, Effect, Filter, Outcome, Pause, Pick, Session, Type, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
@@ -32,22 +35,77 @@ use super::line::{ChanceStep, LineStep, NoWay, OptionPlay, Others, Piece, Skip};
 use super::outs::{Out, OutKind, OutPlace, Outs};
 use super::report::Annex;
 use super::rules::{Played, Step, chain, known_deck, one_or_options, play_step};
-use super::{Goal, Search, SolveError};
+use super::{CardGroup, Goal, Place, Search, SolveError};
 
-/// Whether these rules answer the goal: a Can attack part, or an `or` of them.
+/// Whether these rules answer the goal: a part of pieces (Can attack, In play of 1), an `or`
+/// of them, or an `and` of one of those with In hand parts.
 pub(super) fn covers(goal: &Goal) -> bool {
     match goal {
-        Goal::CanAttack { .. } => true,
-        Goal::Or { parts } => !parts.is_empty() && parts.iter().all(covers),
+        Goal::And { parts } => {
+            parts.iter().filter(|p| of_pieces(p)).count() == 1
+                && parts
+                    .iter()
+                    .all(|p| of_pieces(p) || matches!(p, Goal::InHand { .. }))
+        }
+        goal => of_pieces(goal),
+    }
+}
+
+/// A goal the pieces answer: a Can attack part, an In play part of 1, or an `or` of them.
+fn of_pieces(goal: &Goal) -> bool {
+    match goal {
+        Goal::CanAttack { .. } | Goal::InPlay { at_least: 1, .. } => true,
+        Goal::Or { parts } => !parts.is_empty() && parts.iter().all(of_pieces),
         _ => false,
     }
 }
 
-/// The goal's alternatives: each Can attack part, by the Pokémon's name and the attack's.
-fn alternatives(goal: &Goal) -> Vec<(&str, &str)> {
+/// What a part of pieces wants of the Pokémon X.
+#[derive(Clone, Copy)]
+enum Want<'g> {
+    /// X Active, its attack `attack` paid and nothing stopping it (pieces a to d).
+    Attack { pokemon: &'g str, attack: &'g str },
+    /// X in play at the place (pieces a, and b for the Active Spot).
+    InPlay { group: &'g CardGroup, place: Place },
+}
+
+impl Want<'_> {
+    /// Whether the card (of this print) can be X, and its attack's position (an In play part:
+    /// 0).
+    fn fits(&self, card: &Card, print: &str) -> Option<u8> {
+        match self {
+            Want::Attack { pokemon, attack } if card.name == *pokemon => {
+                card.attacks.iter().position(|a| a.name == *attack).map(|i| i as u8)
+            }
+            Want::Attack { .. } => None,
+            Want::InPlay { group, .. } => (card.kind == Kind::Pokemon
+                && (group.prints.iter().any(|p| p == print) || group.names.contains(&card.name)))
+            .then_some(0),
+        }
+    }
+
+    fn place(&self) -> Place {
+        match self {
+            Want::Attack { .. } => Place::Active,
+            Want::InPlay { place, .. } => *place,
+        }
+    }
+
+    fn attack(&self) -> Option<&str> {
+        match self {
+            Want::Attack { attack, .. } => Some(attack),
+            Want::InPlay { .. } => None,
+        }
+    }
+}
+
+/// The goal's alternatives: each part of pieces.
+fn alternatives(goal: &Goal) -> Vec<Want<'_>> {
     match goal {
-        Goal::CanAttack { pokemon, attack } => vec![(pokemon.as_str(), attack.as_str())],
+        Goal::CanAttack { pokemon, attack } => vec![Want::Attack { pokemon, attack }],
+        Goal::InPlay { cards, place, .. } => vec![Want::InPlay { group: cards, place: *place }],
         Goal::Or { parts } => parts.iter().flat_map(alternatives).collect(),
+        Goal::And { parts } => parts.iter().filter(|p| of_pieces(p)).flat_map(alternatives).collect(),
         _ => Vec::new(),
     }
 }
@@ -67,9 +125,54 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
     if s.state().players[player as usize].deck.contents.is_none() {
         return Err(SolveError::NotCovered);
     }
+    // An In play part counts Pokémon only (a Stadium is not covered).
+    let cards = search.cards;
+    let pokemon_only = |group: &CardGroup| {
+        group
+            .prints
+            .iter()
+            .all(|p| cards.of_print(p).is_some_and(|c| c.kind == Kind::Pokemon))
+            && group
+                .names
+                .iter()
+                .all(|n| cards.named(n).iter().all(|c| c.kind == Kind::Pokemon))
+    };
+    let wants = alternatives(search.goal);
+    if wants
+        .iter()
+        .any(|w| matches!(w, Want::InPlay { group, .. } if !pokemon_only(group)))
+    {
+        return Err(SolveError::NotCovered);
+    }
+    // An `and`'s In hand parts: met already, as many of their cards as each counts kept (a
+    // search for them is M6b 10's).
+    let mut keep = Vec::new();
+    if let Goal::And { parts } = search.goal {
+        let state = s.state();
+        for part in parts {
+            if let Goal::InHand {
+                cards: group,
+                at_least,
+            } = part
+            {
+                if !search.holds_part(part, s) {
+                    return Err(SolveError::NotCovered);
+                }
+                let kept: Vec<Id> = state.players[player as usize]
+                    .hand
+                    .iter()
+                    .copied()
+                    .filter(|id| search.in_group(group, state, *id) && !keep.contains(id))
+                    .take(*at_least as usize)
+                    .collect();
+                keep.extend(kept);
+            }
+        }
+    }
     let rules = Rules {
         search,
         player,
+        keep,
         skipped: RefCell::new(Vec::new()),
         positions: Cell::new(0),
     };
@@ -78,8 +181,8 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
     let mut no_way = None;
     let mut stopped = false;
     let mut any_way = false;
-    for (pokemon, attack) in alternatives(search.goal) {
-        let alt = rules.alternative(s, pokemon, attack)?;
+    for want in wants {
+        let alt = rules.alternative(s, want)?;
         stopped |= alt.stopped;
         for out in alt.outs {
             if !outs.iter().any(|o| o.print == out.print && o.place == out.place) {
@@ -124,6 +227,8 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
 struct Rules<'r, 'c> {
     search: &'r Search<'c>,
     player: Player,
+    /// The cards of an `and`'s In hand parts: never discarded.
+    keep: Vec<Id>,
     /// The plans dropped because the engine refused one of their choices (ADR 0007).
     skipped: RefCell<Vec<Skip>>,
     positions: Cell<u64>,
@@ -140,12 +245,16 @@ struct Alternative {
     stopped: bool,
 }
 
-/// A Pokémon that can be X: one in play, or a Basic in the hand once benched.
+/// A Pokémon that can be X, by a way of the In play piece: one in play, a Basic benched from
+/// the hand (or found by a search first), a Pokémon in play evolved into X (X from the hand or
+/// found by a search), a Basic in play evolved by Rare Candy.
 struct Candidate<'c> {
     /// The session with X in play.
     at: Session<'c>,
-    /// The steps that put it there (benching it), with their nodes.
+    /// The steps that put it there, with their nodes.
     prefix: Vec<Played>,
+    /// The print of the card the steps put into play as X; none when X was in play already.
+    put: Option<Print>,
     /// Its bottom card.
     x: Id,
     /// The attack's position on its top card.
@@ -154,6 +263,7 @@ struct Candidate<'c> {
 
 /// The pieces of a candidate that may be missing.
 struct Pieces {
+    /// X is Active, or the part doesn't need it there.
     active: bool,
     /// The units of Energy it is short of for the attack's cost.
     short: u32,
@@ -208,6 +318,8 @@ struct Ctx {
     find: Option<Print>,
     /// The card being played (a "Choose 1" takes its switching mode).
     playing: Option<Id>,
+    /// The print an evolution choice takes (Rare Candy's Stage 2).
+    evolve_to: Option<Print>,
     /// Cards the plan still needs: never discarded.
     keep: Vec<Id>,
 }
@@ -224,42 +336,46 @@ impl<'c> Rules<'_, 'c> {
             .collect()
     }
 
-    fn alternative(&self, s: &Session<'c>, pokemon: &str, attack: &str) -> Result<Alternative, SolveError> {
-        let candidates = self.candidates(s, pokemon, attack)?;
-        // X not in play, no Basic X to bench: the In play piece (M6b 09).
-        if candidates.is_empty() {
-            return Err(SolveError::NotCovered);
-        }
-        let turn = self.turn(s);
+    fn alternative(&self, s: &Session<'c>, want: Want) -> Result<Alternative, SolveError> {
+        let candidates = self.candidates(s, want)?;
         let mut alt = Alternative {
             line: None,
             outs: Vec::new(),
             no_way: None,
             stopped: false,
         };
+        let name = self.pokemon_name(want);
+        // The In play piece's outs, by the print each would put into play as X.
+        let in_play_outs = self.in_play_outs(s, want);
+        if candidates.is_empty() && in_play_outs.is_empty() {
+            alt.no_way = Some(NoWay {
+                pokemon: name,
+                piece: Piece::InPlay,
+            });
+            return Ok(alt);
+        }
+        let mut alive: Vec<&Print> = Vec::new();
         let mut lines: Vec<(OptionPlay, Print, LineStep)> = Vec::new();
         for c in &candidates {
-            let pieces = self.pieces(&c.at, c.x, c.position, attack);
+            let pieces = self.pieces(&c.at, c.x, c.position, want);
             if pieces.stopped {
                 alt.stopped = true;
                 continue;
             }
+            let turn = self.turn(&c.at);
             let ways = self.ways(&c.at, c, &pieces, &turn);
             if let Some(piece) = ways.no_way.clone() {
                 alt.no_way = alt.no_way.or(Some(NoWay {
-                    pokemon: pokemon.to_string(),
+                    pokemon: name.clone(),
                     piece,
                 }));
                 continue;
             }
+            if let Some(put) = &c.put {
+                alive.push(put);
+            }
             for out in ways.outs.iter() {
-                if !alt
-                    .outs
-                    .iter()
-                    .any(|o| o.print == out.print && o.place == out.place)
-                {
-                    alt.outs.push(out.clone());
-                }
+                add_out(&mut alt.outs, out);
             }
             for group in self.plans(&c.at, c, &pieces, &ways) {
                 let mut best: Option<LineStep> = None;
@@ -281,74 +397,341 @@ impl<'c> Rules<'_, 'c> {
             // A candidate with a way left: the alternative has a line, if only to 0%.
             alt.line.get_or_insert(LineStep::End { reached: false });
         }
+        // The In play piece's outs for each print no candidate puts into play (it needs a
+        // draw first), or that a candidate with no dead piece puts into play.
+        for (put, outs) in &in_play_outs {
+            let built = candidates.iter().any(|c| c.put.as_ref() == Some(put));
+            if !built || alive.contains(&put) {
+                if !built {
+                    alt.line.get_or_insert(LineStep::End { reached: false });
+                }
+                for out in outs {
+                    add_out(&mut alt.outs, out);
+                }
+            }
+        }
         if !lines.is_empty() {
             alt.line = Some(one_or_options(lines));
         }
         Ok(alt)
     }
 
-    /// Each Pokémon that can be X: the player's Pokémon in play named `pokemon` with the
-    /// attack on its top card, then each Basic of that name in the hand (one per print), benched.
-    fn candidates(
-        &self,
-        s: &Session<'c>,
-        pokemon: &str,
-        attack: &str,
-    ) -> Result<Vec<Candidate<'c>>, SolveError> {
-        let me = &s.state().players[self.player as usize];
-        let position = |card: &Card| {
-            card.attacks
+    /// The Pokémon the part names, for the answer's piece with no way: a Can attack part's,
+    /// an In play part's first card's.
+    fn pokemon_name(&self, want: Want) -> String {
+        match want {
+            Want::Attack { pokemon, .. } => pokemon.to_string(),
+            Want::InPlay { group, .. } => group
+                .prints
                 .iter()
-                .position(|a| a.name == attack)
-                .map(|i| i as u8)
-        };
+                .find_map(|p| self.search.cards.of_print(p))
+                .map(|c| c.name.clone())
+                .or_else(|| group.names.first().cloned())
+                .unwrap_or_default(),
+        }
+    }
+
+    /// The searches the player can play now (a Trainer's, a bench trigger's, an Ability's),
+    /// one per print, with the filters of their deck-to-hand searches.
+    fn search_commands(&self, s: &Session) -> Vec<(Print, Command, Vec<&'static Filter>)> {
+        let state = s.state();
+        let mut out: Vec<(Print, Command, Vec<&'static Filter>)> = Vec::new();
+        for (command, verdict) in s.legal_commands() {
+            if verdict.is_err() {
+                continue;
+            }
+            let card = match &command {
+                Command::PlayCard { card } | Command::PlayBasic { card } => *card,
+                Command::UseAbility { pokemon } => self.top_of(s, *pokemon).unwrap_or(*pokemon),
+                _ => continue,
+            };
+            let Some(data) = s.card(card) else { continue };
+            let print = state.print_of(card).unwrap_or_default().to_string();
+            let filters = deck_searches(data);
+            if !filters.is_empty() && !out.iter().any(|(p, _, _)| *p == print) {
+                out.push((print, command, filters));
+            }
+        }
+        out
+    }
+
+    /// Each Pokémon that can be X, by the In play piece's ways: the player's Pokémon in play
+    /// that fit, then for each card that fits, in the hand or found by a search the player can
+    /// play now (one per print and source): a Basic benched, each Pokémon in play that can
+    /// evolve into it now, each Basic in play Rare Candy can evolve into it now (Rare Candy
+    /// from the hand or found by a search). A way the engine doesn't allow makes no candidate.
+    fn candidates(&self, s: &Session<'c>, want: Want) -> Result<Vec<Candidate<'c>>, SolveError> {
+        let state = s.state();
+        let cards = self.search.cards;
+        let me = &state.players[self.player as usize];
+        let place = want.place();
         let mut out = Vec::new();
-        for pk in me.active.iter().chain(&me.bench) {
+        // Where X may be once in play: a Bench goal can't use the Active.
+        let fits_place = |active: bool| !(place == Place::Bench && active);
+        for (i, pk) in me.active.iter().chain(&me.bench).enumerate() {
             let Some(top) = pk.stack.last().and_then(|&id| s.card(id)) else {
                 continue;
             };
-            if top.name != pokemon {
-                continue;
-            }
-            if let Some(position) = position(top) {
+            let print = state.print_of(*pk.stack.last().unwrap_or(&pk.stack[0])).unwrap_or_default();
+            let active = i == 0 && me.active.is_some();
+            if let Some(position) = want.fits(top, print).filter(|_| fits_place(active)) {
                 out.push(Candidate {
                     at: s.clone(),
                     prefix: Vec::new(),
+                    put: None,
                     x: pk.stack[0],
                     position,
                 });
             }
         }
-        let mut seen: Vec<&str> = Vec::new();
-        for &id in &me.hand {
-            let (Some(card), Some(print)) = (s.card(id), s.state().print_of(id)) else {
-                continue;
-            };
-            if !card.is_basic_pokemon() || card.name != pokemon || seen.contains(&print) {
-                continue;
+        // The sources of a card: the hand, or a search found by its command.
+        let searches = self.search_commands(s);
+        let deck: Vec<Print> = known_deck(s, self.player)
+            .into_iter()
+            .filter(|(_, n)| *n > 0)
+            .map(|(p, _)| p)
+            .collect();
+        let sources = |fits: &dyn Fn(&Card, &str) -> bool| -> Vec<(Print, Option<Command>)> {
+            let mut found: Vec<(Print, Option<Command>)> = Vec::new();
+            for &id in &me.hand {
+                let (Some(card), Some(print)) = (s.card(id), state.print_of(id)) else {
+                    continue;
+                };
+                if fits(card, print) && !found.iter().any(|(p, c)| p == print && c.is_none()) {
+                    found.push((print.to_string(), None));
+                }
             }
-            let Some(position) = position(card) else {
-                continue;
-            };
-            seen.push(print);
-            let mut at = s.clone();
-            let mut prefix = Vec::new();
-            let ctx = Ctx {
-                x: id,
-                position,
-                ..Ctx::default()
-            };
-            if self.run(&mut at, &mut prefix, Command::PlayBasic { card: id }, &ctx)? != Ran::Done {
-                continue;
+            for print in &deck {
+                let Some(card) = cards.of_print(print) else { continue };
+                if !fits(card, print) {
+                    continue;
+                }
+                for (_, command, filters) in &searches {
+                    if filters.iter().any(|f| f.passes(card)) {
+                        found.push((print.clone(), Some(command.clone())));
+                    }
+                }
             }
-            out.push(Candidate {
-                at,
-                prefix,
-                x: id,
-                position,
-            });
+            found
+        };
+        let xs = sources(&|card, print| want.fits(card, print).is_some());
+        let candies = sources(&|card, _| rare_candy(card));
+        // The Pokémon in play that can evolve now, by bottom card, top card and whether Active.
+        let evolvable: Vec<(Id, &Card, bool)> = me
+            .active
+            .iter()
+            .map(|pk| (pk, true))
+            .chain(me.bench.iter().map(|pk| (pk, false)))
+            .filter(|(pk, _)| s.can_evolve_now(pk.stack[0]))
+            .filter_map(|(pk, active)| Some((pk.stack[0], s.card(*pk.stack.last()?)?, active)))
+            .collect();
+        for (print, search) in &xs {
+            let Some(card) = cards.of_print(print) else { continue };
+            let Some(position) = want.fits(card, print) else {
+                continue;
+            };
+            let mut ways: Vec<(Id, Vec<Put>)> = Vec::new();
+            if card.is_basic_pokemon() {
+                ways.push((Id::MAX, vec![(search.as_ref(), PutStep::Bench)]));
+            }
+            for &(bottom, top, active) in &evolvable {
+                if !fits_place(active) {
+                    continue;
+                }
+                if card.evolves_from.as_deref() == Some(top.name.as_str()) {
+                    ways.push((bottom, vec![(search.as_ref(), PutStep::Evolve(bottom))]));
+                }
+                if top.is_basic_pokemon() && skips_stage_1(cards, card, &top.name) {
+                    for (candy, candy_search) in &candies {
+                        if search.is_some() && candy_search.is_some() && search == candy_search {
+                            continue;
+                        }
+                        ways.push((
+                            bottom,
+                            vec![
+                                (search.as_ref(), PutStep::Find),
+                                (candy_search.as_ref(), PutStep::Candy(candy.clone())),
+                            ],
+                        ));
+                    }
+                }
+            }
+            for (bottom, steps) in ways {
+                if let Some(c) = self.put_into_play(s, print, position, bottom, &steps)? {
+                    out.push(c);
+                }
+            }
         }
         Ok(out)
+    }
+
+    /// Plays the steps that put the card (`print`) into play as X onto the Pokémon `bottom`
+    /// (`Id::MAX`: benched), each after its search. None when the engine doesn't allow one.
+    fn put_into_play(
+        &self,
+        s: &Session<'c>,
+        print: &str,
+        position: u8,
+        bottom: Id,
+        steps: &[Put],
+    ) -> Result<Option<Candidate<'c>>, SolveError> {
+        let mut at = s.clone();
+        let mut prefix = Vec::new();
+        let candy_print = steps.iter().find_map(|(_, step)| match step {
+            PutStep::Candy(p) => Some(p.clone()),
+            _ => None,
+        });
+        let mut keep = self.keep.clone();
+        keep.extend(self.in_hand(s, print));
+        if let Some(candy) = &candy_print {
+            keep.extend(self.in_hand(s, candy));
+        }
+        let ctx = Ctx {
+            x: bottom,
+            position,
+            evolve_to: Some(print.to_string()),
+            keep,
+            ..Ctx::default()
+        };
+        let go = |at: &mut Session<'c>, prefix: &mut Vec<Played>, command: Command, ctx: &Ctx| {
+            self.run(at, prefix, command, ctx)
+                .map(|ran| ran == Ran::Done && matches!(at.pause(), Pause::Commands(_)))
+        };
+        let mut x = bottom;
+        for (search, step) in steps {
+            if let Some(command) = search {
+                let find = match step {
+                    PutStep::Candy(candy) => candy.clone(),
+                    _ => print.to_string(),
+                };
+                let ctx = Ctx {
+                    find: Some(find),
+                    ..ctx.clone()
+                };
+                if !go(&mut at, &mut prefix, (*command).clone(), &ctx)? {
+                    return Ok(None);
+                }
+            }
+            let command = match step {
+                PutStep::Find => continue,
+                PutStep::Bench => {
+                    let Some(card) = self.in_hand(&at, print) else {
+                        return Ok(None);
+                    };
+                    x = card;
+                    Command::PlayBasic { card }
+                }
+                PutStep::Evolve(onto) => {
+                    let Some(card) = self.in_hand(&at, print) else {
+                        return Ok(None);
+                    };
+                    Command::Evolve { card, onto: *onto }
+                }
+                PutStep::Candy(candy) => {
+                    let Some(card) = self.in_hand(&at, candy) else {
+                        return Ok(None);
+                    };
+                    Command::PlayCard { card }
+                }
+            };
+            let ctx = Ctx { x, ..ctx.clone() };
+            if !go(&mut at, &mut prefix, command, &ctx)? {
+                return Ok(None);
+            }
+        }
+        // The engine put the card on X.
+        let on_x = self
+            .top_of(&at, x)
+            .is_some_and(|top| at.state().print_of(top) == Some(print));
+        Ok(on_x.then(|| Candidate {
+            at,
+            prefix,
+            put: Some(print.to_string()),
+            x,
+            position,
+        }))
+    }
+
+    /// The In play piece's outs, by the print of the card that fits: for each such card the
+    /// player could still use this turn (in the hand or the deck) with a way to put it into
+    /// play (a Basic; a Pokémon in play that can evolve into it now; a Basic in play Rare Candy
+    /// can evolve into it now, with a Rare Candy left): the card, Rare Candy for the last way,
+    /// and the searches that find either in the deck.
+    fn in_play_outs(&self, s: &Session, want: Want) -> Vec<(Print, Vec<Out>)> {
+        let state = s.state();
+        let cards = self.search.cards;
+        let me = &state.players[self.player as usize];
+        let supporter_played = supporter_played_this_turn(state, cards, self.player);
+        let usable = |card: &Card| !card.is_supporter() || !supporter_played;
+        let available = self.available(s);
+        let candies: Vec<&(Print, OutPlace)> = available
+            .iter()
+            .filter(|(p, _)| cards.of_print(p).is_some_and(|c| usable(c) && rare_candy(c)))
+            .collect();
+        let evolvable: Vec<&Card> = me
+            .active
+            .iter()
+            .filter(|_| want.place() != Place::Bench)
+            .chain(&me.bench)
+            .filter(|pk| s.can_evolve_now(pk.stack[0]))
+            .filter_map(|pk| s.card(*pk.stack.last()?))
+            .collect();
+        let searches_for = |card: &Card| -> Vec<Out> {
+            available
+                .iter()
+                .filter(|(p, _)| {
+                    cards
+                        .of_print(p)
+                        .is_some_and(|c| usable(c) && deck_searches(c).iter().any(|f| f.passes(card)))
+                })
+                .map(|(p, place)| new_out(cards, p, *place, OutKind::Search))
+                .collect()
+        };
+        let mut out: Vec<(Print, Vec<Out>)> = Vec::new();
+        for (print, place) in &available {
+            let Some(card) = cards.of_print(print).filter(|c| want.fits(c, print).is_some()) else {
+                continue;
+            };
+            let evolves = evolvable
+                .iter()
+                .any(|top| card.evolves_from.as_deref() == Some(top.name.as_str()));
+            let candy = !candies.is_empty()
+                && evolvable
+                    .iter()
+                    .any(|top| top.is_basic_pokemon() && skips_stage_1(cards, card, &top.name));
+            if !(card.is_basic_pokemon() || evolves || candy) {
+                continue;
+            }
+            let mut outs = vec![new_out(cards, print, *place, OutKind::Named)];
+            if *place == OutPlace::Deck {
+                outs.extend(searches_for(card));
+            }
+            if candy {
+                for (p, at) in &candies {
+                    outs.push(new_out(cards, p, *at, OutKind::Named));
+                    if *at == OutPlace::Deck
+                        && let Some(c) = cards.of_print(p)
+                    {
+                        outs.extend(searches_for(c));
+                    }
+                }
+            }
+            match out.iter_mut().find(|(p, _)| p == print) {
+                Some((_, all)) => {
+                    for o in outs {
+                        add_out(all, &o);
+                    }
+                }
+                None => {
+                    let mut all = Vec::new();
+                    for o in outs {
+                        add_out(&mut all, &o);
+                    }
+                    out.push((print.clone(), all));
+                }
+            }
+        }
+        out
     }
 
     fn turn(&self, s: &Session) -> Turn {
@@ -368,9 +751,17 @@ impl<'c> Rules<'_, 'c> {
         }
     }
 
-    fn pieces(&self, s: &Session, x: Id, position: u8, attack: &str) -> Pieces {
+    fn pieces(&self, s: &Session, x: Id, position: u8, want: Want) -> Pieces {
         let me = &s.state().players[self.player as usize];
         let active = me.active.as_ref().filter(|pk| pk.stack[0] == x);
+        let Some(attack) = want.attack() else {
+            // An In play part: X Active only for the Active Spot.
+            return Pieces {
+                active: active.is_some() || want.place() != Place::Active,
+                short: 0,
+                stopped: false,
+            };
+        };
         let stopped = active.is_some_and(|pk| {
             matches!(
                 pk.conditions.rotation,
@@ -981,6 +1372,10 @@ impl<'c> Rules<'_, 'c> {
             match s.pause().clone() {
                 Pause::Choice(choice) if choice.player == self.player => {
                     let picks = self.pick(s, &choice, &ctx);
+                    // A discard that would take a card the plan or the goal keeps.
+                    if picks.len() < choice.min as usize {
+                        return Ok(Ran::NotAllowed);
+                    }
                     let step = Step::Choice(picks);
                     let nodes = play_step(s, &step, &name)?;
                     steps.push((step, nodes));
@@ -1030,14 +1425,25 @@ impl<'c> Rules<'_, 'c> {
                 choice.options.iter().find(|o| **o == Pick::Card(ctx.x)).cloned()
             }
             ChoiceKind::Mode => self.switch_mode(s, choice, ctx),
-            ChoiceKind::Discard => {
-                return choice
+            ChoiceKind::Evolution => ctx.evolve_to.as_ref().and_then(|to| {
+                choice
                     .options
                     .iter()
-                    .filter(|o| !matches!(o, Pick::Card(id) if ctx.keep.contains(id)))
-                    .take(min)
+                    .find(|o| matches!(o, Pick::Card(id) if state.print_of(*id) == Some(to.as_str())))
                     .cloned()
+            }),
+            ChoiceKind::Discard => {
+                // Never a card the plan or the goal keeps; cards with no part in a way first.
+                let mut options: Vec<&Pick> = choice
+                    .options
+                    .iter()
+                    .filter(|o| !matches!(o, Pick::Card(id) if ctx.keep.contains(id) || self.keep.contains(id)))
                     .collect();
+                options.sort_by_key(|o| match o {
+                    Pick::Card(id) => s.card(*id).is_some_and(has_a_way),
+                    _ => false,
+                });
+                return options.into_iter().take(min).cloned().collect();
             }
             _ => None,
         };
@@ -1081,6 +1487,40 @@ struct Ways {
     retreat: bool,
 }
 
+/// A step that puts X into play, after the search that finds its card when it has one.
+type Put<'a> = (Option<&'a Command>, PutStep);
+
+/// What a step that puts X into play plays.
+enum PutStep {
+    /// The search finds X, played later by another step.
+    Find,
+    /// X benched.
+    Bench,
+    /// X evolves this Pokémon (its bottom card).
+    Evolve(Id),
+    /// Rare Candy of this print evolves X's Basic into X.
+    Candy(Print),
+}
+
+/// Adds the out unless one of its print and place is there.
+fn add_out(outs: &mut Vec<Out>, out: &Out) {
+    if !outs.iter().any(|o| o.print == out.print && o.place == out.place) {
+        outs.push(out.clone());
+    }
+}
+
+fn new_out(cards: &crate::card_data::Cards, print: &str, place: OutPlace, kind: OutKind) -> Out {
+    Out {
+        print: print.to_string(),
+        kind,
+        supported: cards
+            .of_print(print)
+            .is_some_and(|card| matches!(cards::status(card), Status::Supported(_))),
+        place,
+        ability: None,
+    }
+}
+
 /// How a command of a plan went.
 #[derive(PartialEq, Eq)]
 enum Ran {
@@ -1120,6 +1560,24 @@ fn deck_searches(card: &Card) -> Vec<&'static Filter> {
         .filter(|search| search.from == Zone::Deck && search.to == Zone::Hand)
         .map(|search| search.filter)
         .collect()
+}
+
+/// Whether the card can take part in a way of some piece: an Energy card, a Pokémon, a
+/// Trainer that switches, searches, attaches Energy or is Rare Candy.
+fn has_a_way(card: &Card) -> bool {
+    match card.kind {
+        Kind::Energy | Kind::Pokemon => true,
+        Kind::Trainer => switching(card) || !deck_searches(card).is_empty() || attaches(card).is_some() || rare_candy(card),
+    }
+}
+
+/// Whether the card is a Trainer whose effect evolves a Basic straight to a Stage 2 (Rare
+/// Candy).
+fn rare_candy(card: &Card) -> bool {
+    card.kind == Kind::Trainer
+        && turn_scripts(card)
+            .into_iter()
+            .any(|script| facts::of_script(script).any(|f| f.evolves_skipping_stage_1))
 }
 
 /// The filter of the Pokémon an effect of the card attaches Energy onto (`attach`, a Trainer's

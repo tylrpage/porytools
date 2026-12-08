@@ -77,12 +77,15 @@ pub struct NoWay {
     pub piece: Piece,
 }
 
-/// A piece of a Can attack goal (`docs/solver.md`, "Pieces and ways"). The In play piece and
-/// "nothing stops it" come with their tickets.
+/// A piece of a Can attack or In play goal (`docs/solver.md`, "Pieces and ways"). "Nothing
+/// stops it" comes with its ticket.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", tag = "piece")]
 #[ts(export)]
 pub enum Piece {
+    /// The Pokémon in play: in play already, or a way to put it there this turn (benched,
+    /// evolved, Rare Candy).
+    InPlay,
     /// The Pokémon in the Active Spot.
     Active,
     /// `units` more units of Energy on the Pokémon for the attack's cost.

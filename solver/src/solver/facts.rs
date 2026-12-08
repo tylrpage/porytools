@@ -98,6 +98,9 @@ pub(crate) struct EffectFacts<'a> {
     /// It switches the player's own Active with one of their Benched Pokémon (Switch, Kieran's
     /// first mode): a way to the Can attack goal's Active piece.
     pub(crate) switches_your_active: bool,
+    /// It evolves a Basic straight to a Stage 2 from the hand (Rare Candy): a way to the In
+    /// play piece.
+    pub(crate) evolves_skipping_stage_1: bool,
 }
 
 impl EffectFacts<'static> {
@@ -124,6 +127,7 @@ impl EffectFacts<'static> {
         draws: false,
         attaches: 0,
         switches_your_active: false,
+        evolves_skipping_stage_1: false,
     };
 
     /// A kind no reader knows: the conservative answer to each fact.
@@ -149,6 +153,7 @@ impl EffectFacts<'static> {
         draws: true,
         attaches: u32::MAX,
         switches_your_active: false,
+        evolves_skipping_stage_1: false,
     };
 }
 
@@ -217,6 +222,7 @@ impl Effect {
             Effect::EvolveSkippingStage1 => EffectFacts {
                 harmless: false,
                 changes_pokemon_in_play: true,
+                evolves_skipping_stage_1: true,
                 ..q
             },
             Effect::Draw {

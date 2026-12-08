@@ -24,7 +24,7 @@ const ENERGY_ATTACH_ITEM: &str = "TEST-17";
 const ENRICHING: &str = "SSP-191";
 const PUNCH_RIOLU: &str = "SCR-81";
 
-fn can_attack(pokemon: &str, attack: &str) -> Goal {
+pub(super) fn can_attack(pokemon: &str, attack: &str) -> Goal {
     Goal::CanAttack {
         pokemon: name(pokemon),
         attack: attack.into(),
@@ -36,7 +36,7 @@ fn mega_brave() -> Goal {
 }
 
 /// The decklist: `list`, filled to 60 with Hariyama.
-fn decklist(list: &[(&str, u32)]) -> Contents {
+pub(super) fn decklist(list: &[(&str, u32)]) -> Contents {
     let mut deck = contents(list);
     let used: u32 = deck.iter().map(|(_, n)| n).sum();
     deck.push((HARIYAMA.into(), 60 - used));
@@ -44,7 +44,7 @@ fn decklist(list: &[(&str, u32)]) -> Contents {
 }
 
 /// Adds one copy of each print to the list.
-fn add(list: &mut Vec<(&'static str, u32)>, prints: &[&'static str]) {
+pub(super) fn add(list: &mut Vec<(&'static str, u32)>, prints: &[&'static str]) {
     for &p in prints {
         match list.iter_mut().find(|(q, _)| *q == p) {
             Some((_, n)) => *n += 1,
@@ -53,15 +53,15 @@ fn add(list: &mut Vec<(&'static str, u32)>, prints: &[&'static str]) {
     }
 }
 
-fn active(s: &Session) -> Id {
+pub(super) fn active(s: &Session) -> Id {
     s.state().players[0].active.as_ref().unwrap().stack[0]
 }
 
-fn benched(s: &Session, i: usize) -> Id {
+pub(super) fn benched(s: &Session, i: usize) -> Id {
     s.state().players[0].bench[i].stack[0]
 }
 
-fn attach(s: &mut Session, print: &str, onto: Id) {
+pub(super) fn attach(s: &mut Session, print: &str, onto: Id) {
     let card = crate::cards::testing::in_hand(s, print)[0];
     s.submit(Command::AttachEnergy { card, onto }).unwrap();
 }
@@ -110,7 +110,7 @@ fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)])
 }
 
 /// The rules' answer, after checking its odds equal the reference search's (never above).
-fn checked(s: &Session<'static>, goal: &Goal) -> (f64, GoalAnswer) {
+pub(super) fn checked(s: &Session<'static>, goal: &Goal) -> (f64, GoalAnswer) {
     let answer = answer(s, goal);
     let GoalAnswer::Odds { odds, .. } = &answer else {
         panic!("already true");
@@ -121,7 +121,7 @@ fn checked(s: &Session<'static>, goal: &Goal) -> (f64, GoalAnswer) {
     (*odds, answer)
 }
 
-fn outs_of(answer: &GoalAnswer) -> Vec<(String, OutPlace, OutKind)> {
+pub(super) fn outs_of(answer: &GoalAnswer) -> Vec<(String, OutPlace, OutKind)> {
     let GoalAnswer::Odds { outs, .. } = answer else {
         panic!("already true");
     };
@@ -131,7 +131,7 @@ fn outs_of(answer: &GoalAnswer) -> Vec<(String, OutPlace, OutKind)> {
         .collect()
 }
 
-fn no_way_of(answer: &GoalAnswer) -> Option<NoWay> {
+pub(super) fn no_way_of(answer: &GoalAnswer) -> Option<NoWay> {
     let GoalAnswer::Odds { no_way, .. } = answer else {
         panic!("already true");
     };
@@ -140,7 +140,7 @@ fn no_way_of(answer: &GoalAnswer) -> Option<NoWay> {
 
 /// The commands and choices of the best line, in words: each command's card ("Switch",
 /// "attach Basic Fighting Energy", "retreat"), and each choice's picks.
-fn best_line(s: &Session<'static>, answer: &GoalAnswer) -> Vec<String> {
+pub(super) fn best_line(s: &Session<'static>, answer: &GoalAnswer) -> Vec<String> {
     let GoalAnswer::Odds { tree, .. } = answer else {
         panic!("already true");
     };
@@ -156,6 +156,7 @@ fn best_line(s: &Session<'static>, answer: &GoalAnswer) -> Vec<String> {
                     Command::PlayBasic { card } => format!("bench {}", name(*card)),
                     Command::AttachEnergy { card, .. } => format!("attach {}", name(*card)),
                     Command::Retreat { .. } => "retreat".into(),
+                    Command::Evolve { card, .. } => format!("evolve into {}", name(*card)),
                     other => format!("{other:?}"),
                 });
                 at.submit(command.clone()).unwrap();

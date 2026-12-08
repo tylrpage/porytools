@@ -263,8 +263,9 @@ a result shows the goal's outs.
 _Avoid_: key card, answer, needed card
 
 **Piece**:
-A part of a Can attack goal that may be missing at a node: the Pokémon in play, in the Active
-Spot, the Energy it is short of for the attack, nothing stopping it. Each has **ways** (outs
+A part of a Can attack or In play goal that may be missing at a node: the Pokémon in play (or
+its Basic and evolution cards, or Rare Candy for a Stage 2), in the Active Spot, the Energy it
+is short of for the attack, nothing stopping it. Each has **ways** (outs
 with requirements, sharing the turn's limits: the one attachment, the one retreat, the
 Supporter); a way a fact of the turn rules out is **pruned** and makes no out. A piece with no
 way left makes the goal 0% this turn.
