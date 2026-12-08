@@ -27,9 +27,11 @@ The owner decides what you can't settle from the issue, the specs, the code and 
 the project names. Sort each call:
 
 - **Small and reversible** (wording, a name, where something sits in the UI, a glossary term,
-  an implementation choice the issue leaves open, a default the issue already proposes):
-  take the issue's default, or the one most in line with the specs, build, and list it under
-  `defaults` in your result so the owner confirms it.
+  an implementation choice the issue leaves open): take the one most in line with the specs,
+  build, and list it under `defaults` in your result so the owner confirms it, with the
+  option you didn't take. `defaults` holds only calls the issue, the specs, the rulings and
+  the ADRs leave open: what they already settle (a default the issue proposes, a rule a spec
+  states) and build details (test-only cards, where a test sits) go in your summary at most.
 - **A bug next to the issue's work** (a crash or a wrong result in what the issue builds or
   in code it changes, even where the specs say to keep it): fix it in the issue when the fix
   is small, with a test that fails first, and list it under `defaults`. Never leave it as a
