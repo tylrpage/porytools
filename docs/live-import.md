@@ -181,8 +181,14 @@ A per-card table in the importer, each entry tested against a real log:
   `search-finds-bottom`, where Ultra Ball finds the card Recon Directive put on the bottom).
   The opponent's searches get no `lookAtDeck`; a `shuffle` before the search takes its cards
   returns their known cards to the pool (how their look shows in your projection), so the
-  search can find them too (a made-up log, `opponent-search-finds-bottom`). Special Red Card's hand still goes to the
-  pool for now ([#45](https://github.com/tylrpage/porytools/issues/45)). A look that puts its cards back on top has no log yet.
+  search can find them too (a made-up log, `opponent-search-finds-bottom`). Special Red Card's hand
+  ("shuffled their hand", "put N cards on the bottom of their deck") goes on the bottom as
+  one bottom group with no order (`deck.bottomGroups`, issue #45), for either player: known
+  cards stay known there, the rest are unknown bottom cards, and the 3 drawn come from
+  above them (made-up logs, `special-red-card-bottom`, `special-red-card-own-bottom`). A
+  draw that reaches the group takes the card it names (your own draws) or, unnamed, one the
+  record doesn't know, leaving the known ones on the bottom; the next shuffle returns them
+  to the pool. A look that puts its cards back on top has no log yet.
 - **Log quirks**: Festival Lead prints the damage breakdown twice plus a repeated "- …
   used Do the Wave" line and "- chose Do the Wave"; Ability uses worded as playing the card
   ("played Dudunsparce" = Run Away Draw). Your listed opening hand is your *first* hand:

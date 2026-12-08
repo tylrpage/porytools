@@ -316,6 +316,7 @@ export class Describer {
           pool: 'into the deck',
           top: 'on top of the deck',
           bottom: 'on the bottom of the deck',
+          bottomGroup: 'on the bottom of the deck, in no known order',
         }
         return [...this.list(c.cards.map(this.card)), ` ${where[c.pos]}`]
       }

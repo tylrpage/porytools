@@ -191,9 +191,11 @@ fn their_hand_shuffled_into_their_deck_stays_known_through_their_draws() {
 }
 
 #[test]
-fn their_hand_put_on_the_bottom_stays_in_their_deck_or_hand() {
+fn their_hand_put_on_the_bottom_stays_known_on_the_bottom() {
     // alakazam-mlucario-2: Meowth ex's Last-Ditch Catch finds Boss's Orders; your Special
-    // Red Card puts their hand (with it) on the bottom of their deck; they play it later.
+    // Red Card puts their hand (with it) on the bottom of their deck, where it's a known
+    // bottom card (issue #45). They play a Boss's Orders before any shuffle: another copy, as
+    // the known one is still under their pool.
     let record = import_log("alakazam-mlucario-2");
     let cards = cards();
     let found = searched(&record, &cards, 1, "Boss's Orders")[0];
@@ -203,15 +205,30 @@ fn their_hand_put_on_the_bottom_stays_in_their_deck_or_hand() {
         .find(|&n| n > found)
         .unwrap();
     assert!(red_card < boss);
+    let mut on_bottom = 0;
     for node in found..boss {
         let k = deck_at(&record, Some(node), 0);
         let (in_deck, _) = their_deck(&k, &cards);
-        assert_eq!(in_deck.get("Boss's Orders"), Some(&1), "node {node}");
+        let state = game::fold(&record, Some(node)).unwrap();
+        let bottom = state.players[1]
+            .deck
+            .bottom
+            .iter()
+            .filter(|&&id| {
+                state
+                    .print_of(id)
+                    .is_some_and(|p| cards.of_print(p).unwrap().name == "Boss's Orders")
+            })
+            .count();
+        on_bottom += usize::from(bottom == 1);
+        let known = in_deck.get("Boss's Orders").copied().unwrap_or(0) as usize + bottom;
+        assert_eq!(known, 1, "node {node}");
     }
+    assert!(on_bottom > 0, "a known bottom card after Special Red Card");
     let k = deck_at(&record, Some(boss), 0);
     let (in_deck, seen) = their_deck(&k, &cards);
     assert_eq!(in_deck.get("Boss's Orders"), None);
-    assert_eq!(seen["Boss's Orders"], 1);
+    assert_eq!(seen["Boss's Orders"], 2);
 }
 
 #[test]

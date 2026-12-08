@@ -20,4 +20,10 @@ contents: Array<[string, number]> | null,
 /**
  * Bottom last.
  */
-bottom: Array<number>, };
+bottom: Array<number>, 
+/**
+ * `bottom` split into groups, top to bottom, by size (they sum to its length): no one
+ * knows the order inside a group (a hand shuffled onto the bottom, Special Red Card's);
+ * a card put there on its own is a group of 1.
+ */
+bottomGroups: Array<number>, };

@@ -17,6 +17,8 @@ mod exact_draws;
 #[cfg(test)]
 mod known_cards_search;
 #[cfg(test)]
+mod known_bottom_group;
+#[cfg(test)]
 mod known_deck_order;
 pub mod lockout;
 mod rng;
@@ -101,6 +103,14 @@ enum Step {
         player: Player,
         count: u32,
         to: Zone,
+    },
+    /// `Cards` once the pool's part is known (`new`): the known bottom cards it reaches, a
+    /// chance first when it takes part of a group with no order.
+    DeckCards {
+        player: Player,
+        count: u32,
+        to: Zone,
+        new: Vec<(Option<String>, Id)>,
     },
     Finish,
     // Turns (`turn.rs`).

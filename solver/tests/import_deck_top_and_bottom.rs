@@ -1,6 +1,7 @@
 //! Imports put cards on the deck's top or bottom where the game did (ticket M5 06): Recon
 //! Directive's other card and Ruler's Roar's rest on the bottom, Ciphermaniac's Codebreaking's
-//! two cards on top, until the next shuffle. Special Red Card's hand still goes to the pool.
+//! two cards on top, and Special Red Card's hand on the bottom as one group with no order
+//! (issue #45), until the next shuffle.
 //! Each log is cut just after the card's entry and the deck read at the end of what's left.
 
 use porytools_solver::game::{self, Record, State};
@@ -161,9 +162,80 @@ fn ciphermaniacs_two_cards_are_drawn_first() {
 }
 
 #[test]
-fn special_red_cards_hand_still_goes_to_the_pool() {
-    let s = after("alakazam-hydrapple", "Player played Special Red Card.", 0);
-    assert!(s.players[OPPONENT].deck.bottom.is_empty());
+fn special_red_cards_hand_goes_on_the_bottom_in_a_real_log() {
+    let (b, a) = (
+        before("alakazam-hydrapple", "Player played Special Red Card.", 0),
+        after("alakazam-hydrapple", "Player played Special Red Card.", 0),
+    );
+    let (db, da) = (&b.players[OPPONENT].deck, &a.players[OPPONENT].deck);
+    assert!(db.bottom.is_empty());
+    assert_eq!(da.bottom_groups, [9]);
+    assert_eq!(da.count, db.count - 3);
+}
+
+const RED_CARD: &str = "special-red-card-bottom";
+
+#[test]
+fn special_red_cards_hand_goes_on_the_bottom_known_cards_by_name() {
+    // Made up from the real lines: the opponent's hand of 5 holds the Drakloak their Ultra
+    // Ball found. It goes on the bottom as one group; the 3 drawn come from above it.
+    let (b, a) = (
+        before(RED_CARD, "Player played Special Red Card.", 0),
+        after(RED_CARD, "Player played Special Red Card.", 0),
+    );
+    let hand = b.players[OPPONENT].hand.clone();
+    assert_eq!(hand.len(), 5);
+    let deck = &a.players[OPPONENT].deck;
+    assert_eq!(deck.bottom, hand);
+    assert_eq!(deck.bottom_groups, [5]);
+    assert_eq!(deck.count, b.players[OPPONENT].deck.count - 3);
+    let known: Vec<&str> = deck.bottom.iter().filter_map(|&id| a.print_of(id)).collect();
+    assert_eq!(known.len(), 1);
+    assert_eq!(cards().of_print(known[0]).unwrap().name, "Drakloak");
+    assert!(a.players[OPPONENT].hand.iter().all(|id| !hand.contains(id)));
+}
+
+#[test]
+fn the_next_shuffle_returns_special_red_cards_hand_to_the_pool() {
+    let log = read(&format!("tests/fixtures/live/{RED_CARD}.txt"));
+    let s = end_state(&import_log(RED_CARD, &log));
+    let deck = &s.players[OPPONENT].deck;
+    assert!(deck.bottom.is_empty());
+    assert!(deck.bottom_groups.is_empty());
+}
+
+const OWN_RED_CARD: &str = "special-red-card-own-bottom";
+
+#[test]
+fn special_red_card_on_your_hand_puts_it_on_the_bottom_by_name() {
+    // Made up: the opponent plays Special Red Card on your hand of 6 (Drakloak, Ultra Ball,
+    // 4 Basic Psychic Energy).
+    let (b, a) = (
+        before(OWN_RED_CARD, "Opponent played Special Red Card.", 0),
+        after(OWN_RED_CARD, "Opponent played Special Red Card.", 0),
+    );
+    let hand = b.players[0].hand.clone();
+    assert_eq!(hand.len(), 6);
+    let deck = &a.players[0].deck;
+    assert_eq!(deck.bottom, hand);
+    assert_eq!(deck.bottom_groups, [6]);
+    let mut names: Vec<&str> = deck.bottom.iter().map(|&id| a.print_of(id).unwrap()).collect();
+    names.sort();
+    assert_eq!(names, ["MEE-13", "MEE-13", "MEE-13", "MEE-13", "SVI-196", "TWM-129"]);
+}
+
+#[test]
+fn your_draw_past_the_pool_takes_the_named_card_from_the_group() {
+    // Your draws empty the pool; the next draws Ultra Ball, out of the group in no order.
+    let log = read(&format!("tests/fixtures/live/{OWN_RED_CARD}.txt"));
+    let red = after(OWN_RED_CARD, "Opponent played Special Red Card.", 0);
+    let s = end_state(&import_log(OWN_RED_CARD, &log));
+    let deck = &s.players[0].deck;
+    assert_eq!(deck.count, 0);
+    assert_eq!(deck.bottom_groups, [5]);
+    let ultra_ball = red.players[0].deck.bottom.iter().find(|&&id| red.print_of(id) == Some("SVI-196"));
+    assert!(s.players[0].hand.contains(ultra_ball.unwrap()));
+    assert!(deck.bottom.iter().all(|&id| s.print_of(id) != Some("SVI-196")));
 }
 
 #[test]

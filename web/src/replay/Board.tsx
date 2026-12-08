@@ -22,7 +22,14 @@ import {
   type ListSection,
 } from './context.ts'
 import { opponentDeckList } from './opponentPiles.ts'
-import { CARDS_NOT_KNOWN, orderLines, ownDeckList, ownPrizeList } from './ownPiles.ts'
+import {
+  bottomSection,
+  CARDS_NOT_KNOWN,
+  knownBottom,
+  orderLines,
+  ownDeckList,
+  ownPrizeList,
+} from './ownPiles.ts'
 import { cardName } from './steps.ts'
 import UnsupportedMark from './UnsupportedMark.tsx'
 
@@ -261,9 +268,8 @@ function Deck({ player }: { player: number }) {
   const deck = state.players[player].deck
   const count = deck.count + deck.top.length + deck.bottom.length
   const topPrint = deck.top.length ? (state.cards[deck.top[0]]?.card ?? null) : null
-  const bottomPrint = deck.bottom.length
-    ? (state.cards[deck.bottom[deck.bottom.length - 1]]?.card ?? null)
-    : null
+  const bottomId = knownBottom(deck)
+  const bottomPrint = bottomId === undefined ? null : (state.cards[bottomId]?.card ?? null)
   const sections: ListSection[] = []
   if (deck.top.length) sections.push({ label: 'Top (top first)', items: group(state, deck.top) })
   sections.push(
@@ -281,8 +287,7 @@ function Deck({ player }: { player: number }) {
           note: deck.count ? CARDS_NOT_KNOWN : undefined,
         },
   )
-  if (deck.bottom.length)
-    sections.push({ label: 'Bottom (bottom last)', items: group(state, deck.bottom) })
+  if (deck.bottom.length) sections.push(bottomSection(state, deck))
   const hit = v.focus?.decks.has(player) || touched(v, [...deck.top, ...deck.bottom])
   const known = [
     topPrint && `top: ${cardName(db, topPrint)}`,

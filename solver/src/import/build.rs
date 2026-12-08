@@ -1140,6 +1140,45 @@ impl<'a> Builder<'a> {
         (self.top_name(a) == Some(name)).then(|| a.stack[0])
     }
 
+    /// `new_cards` for a draw of `count`: a name that a known bottom card the draw reaches
+    /// past the pool answers keeps that card's print rather than counting a new copy. Those
+    /// come last, where `off_the_top` puts the bottom cards.
+    fn drawn_cards(&mut self, p: Player, names: &[String], count: u32) -> R<Vec<NewCard>> {
+        let deck = &self.state.players[p as usize].deck;
+        let past = (count as usize).saturating_sub(deck.top.len() + deck.count as usize);
+        let mut reach: Vec<Id> = Vec::new();
+        for group in deck.bottom_by_group() {
+            if reach.len() >= past {
+                break;
+            }
+            reach.extend_from_slice(group);
+        }
+        let mut rest = Vec::new();
+        let mut known = Vec::new();
+        for name in names {
+            let at = reach
+                .iter()
+                .position(|&id| self.name_of(id) == Some(name.as_str()))
+                .filter(|_| known.len() < past);
+            match at {
+                Some(i) => {
+                    let id = reach.remove(i);
+                    let print = self.state.print_of(id).map(str::to_string);
+                    known.push(NewCard { id, card: print });
+                }
+                None => rest.push(name.clone()),
+            }
+        }
+        let new_count = count - known.len() as u32;
+        let mut cards = if new_count == 0 {
+            Vec::new()
+        } else {
+            self.new_cards(p, &rest, new_count)?
+        };
+        cards.extend(known);
+        Ok(cards)
+    }
+
     fn new_cards(&mut self, p: Player, names: &[String], count: u32) -> R<Vec<NewCard>> {
         if names.is_empty() {
             if p == YOU && !self.kept.is_empty() {
@@ -1611,7 +1650,7 @@ impl<'a> Builder<'a> {
                 unreachable!()
             };
             let names: Vec<String> = card.iter().cloned().collect();
-            let cards = self.new_cards(who, &names, 1)?;
+            let cards = self.drawn_cards(who, &names, 1)?;
             self.draw(who, cards)?;
         }
         self.turn_open = Some(who);
@@ -2363,7 +2402,10 @@ impl<'a> Builder<'a> {
                     Some((c, part)) => table::fetch(c, part.as_deref()),
                     None => Fetch::Draw,
                 };
-                let cards = self.new_cards(*who, &names, *count)?;
+                let cards = match fetch {
+                    Fetch::Draw => self.drawn_cards(*who, &names, *count)?,
+                    _ => self.new_cards(*who, &names, *count)?,
+                };
                 match fetch {
                     Fetch::Draw => self.draw(*who, cards),
                     Fetch::Search { whole_deck: false } => self.take_looked(*who, cards, hand(*who)),
@@ -2706,10 +2748,10 @@ impl<'a> Builder<'a> {
                     ));
                 }
                 self.reveal_hand(*who, &sub.names())?;
-                // To the pool, not the known bottom, for now (issue #45).
+                // The hand was shuffled first ("shuffled their hand"): one group, no order.
                 self.change(ChangeKind::ToDeck {
                     cards: hand_ids,
-                    pos: DeckPos::Pool,
+                    pos: DeckPos::BottomGroup,
                 })
             }
             SubEvent::DamageBreakdown
@@ -3082,12 +3124,13 @@ impl<'a> Builder<'a> {
 
     /// `cards` as they come off the top of `who`'s deck, in the fold's order (M5 05): the
     /// known top cards, then new instances from the pool, then the known bottom cards once
-    /// the pool is empty. Each keeps the print it's named as.
+    /// the pool is empty, group by group. Each keeps the print it's named as.
     fn off_the_top(&self, who: Player, cards: Vec<NewCard>) -> Vec<NewCard> {
         let deck = &self.state.players[who as usize].deck;
         let mut tops = deck.top.iter().copied();
         let mut pool = deck.count;
-        let mut bottoms = deck.bottom.iter().copied();
+        let mut groups = deck.bottom_by_group().into_iter().map(<[Id]>::to_vec);
+        let mut group: Vec<Id> = Vec::new();
         cards
             .into_iter()
             .map(|c| match tops.next() {
@@ -3096,12 +3139,29 @@ impl<'a> Builder<'a> {
                     pool -= 1;
                     c
                 }
-                None => match bottoms.next() {
-                    Some(id) => NewCard { id, ..c },
-                    None => c,
-                },
+                None => {
+                    if group.is_empty() {
+                        group = groups.next().unwrap_or_default();
+                    }
+                    match self.take_from_group(&mut group, c.card.as_deref()) {
+                        Some(id) => NewCard { id, ..c },
+                        None => c,
+                    }
+                }
             })
             .collect()
+    }
+
+    /// The card of a bottom group with no order that a draw took: one named as the drawn
+    /// card if any; else one the record doesn't know, which the draw names (or, unnamed,
+    /// leaves the known ones on the bottom); else the first.
+    fn take_from_group(&self, group: &mut Vec<Id>, drawn: Option<&str>) -> Option<Id> {
+        let name = drawn.and_then(|p| self.input.cards.of_print(p)).map(|c| c.name.as_str());
+        let at = name
+            .and_then(|n| group.iter().position(|&id| self.name_of(id) == Some(n)))
+            .or_else(|| group.iter().position(|&id| self.state.print_of(id).is_none()))
+            .or((!group.is_empty()).then_some(0))?;
+        Some(group.remove(at))
     }
 
     fn draw(&mut self, who: Player, cards: Vec<NewCard>) -> R<()> {

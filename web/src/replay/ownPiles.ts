@@ -16,6 +16,24 @@ export const CARDS_NOT_KNOWN = 'Cards not known'
 export const orderLines = (deck: { top: unknown[]; bottom: unknown[] }) =>
   deck.top.length || deck.bottom.length ? [ORDER_NOT_KNOWN] : []
 
+/** A deck's known bottom cards. A group shuffled onto the bottom (Special Red Card's hand) has
+ * no order, so the heading drops "bottom last" for "Order not known". */
+export function bottomSection(
+  state: State,
+  deck: { bottom: number[]; bottomGroups: number[] },
+): ListSection {
+  const ordered = deck.bottomGroups.every((n) => n === 1)
+  return {
+    label: ordered ? 'Bottom (bottom last)' : 'Bottom',
+    lines: ordered ? undefined : [ORDER_NOT_KNOWN],
+    items: group(state, deck.bottom),
+  }
+}
+
+/** The bottom card when it's known which one it is (not inside a group with no order). */
+export const knownBottom = (deck: { bottom: number[]; bottomGroups: number[] }) =>
+  deck.bottomGroups.at(-1) === 1 ? deck.bottom.at(-1) : undefined
+
 const items = (contents: [string, number][]): ListItem[] =>
   contents.map(([print, count]) => ({ print, count }))
 const size = (contents: [string, number][]) => contents.reduce((n, [, c]) => n + c, 0)
@@ -63,8 +81,7 @@ export function ownDeckList(state: State, player: number, own: OwnDeck) {
       items: items(own.knownInDeck),
     })
   if (own.notSeenYet.length) sections.push(notSeenYet(own, order))
-  if (deck.bottom.length)
-    sections.push({ label: 'Bottom (bottom last)', items: group(state, deck.bottom) })
+  if (deck.bottom.length) sections.push(bottomSection(state, deck))
   return titled('Deck', deck.count + deck.top.length + deck.bottom.length, sections)
 }
 

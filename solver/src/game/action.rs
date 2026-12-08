@@ -214,6 +214,9 @@ pub enum DeckPos {
     Pool,
     Top,
     Bottom,
+    /// On the bottom as one group with no order inside (shuffled first, as Special Red
+    /// Card's hand): a draw that reaches it takes any of them.
+    BottomGroup,
 }
 
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Hash)]

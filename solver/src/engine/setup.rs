@@ -15,6 +15,7 @@
 use crate::game::action::{ActionKind, ChangeKind, Coin, DeckPos, Loc, NewCard, Zone};
 use crate::game::queries::bench_limit;
 use crate::game::record::PLACEHOLDER;
+use crate::game::record::Contents;
 use crate::game::state::Deck;
 use crate::game::{Id, Player, Viewer};
 
@@ -227,7 +228,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             let face_down = to == Zone::Prizes && s.record.viewpoint == Viewer::Player(player);
             match &deck.contents {
                 _ if from_pool == 0 => {
-                    put_cards(s, player, to, count, Vec::new())?;
+                    s.queue.push_front(Step::DeckCards {
+                        player,
+                        count,
+                        to,
+                        new: Vec::new(),
+                    });
                     Ok(None)
                 }
                 // Known top and bottom cards aren't random: the chance is for the pool's part.
@@ -253,11 +259,24 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 // unknown instances.
                 _ => {
                     let new = (0..from_pool).map(|_| (None::<String>, s.new_id())).collect();
-                    put_cards(s, player, to, count, new)?;
+                    s.queue.push_front(Step::DeckCards { player, count, to, new });
                     Ok(None)
                 }
             }
         }
+        Step::DeckCards {
+            player,
+            count,
+            to,
+            ref new,
+        } => match bottom_cards(s, player, count, new.len(), None)? {
+            Ok(bottom) => {
+                let new = new.clone();
+                put_cards(s, player, to, count, new, bottom)?;
+                Ok(None)
+            }
+            Err(chance) => s.wait(step, Pause::Chance(chance)),
+        },
         Step::Finish => {
             s.finish()?;
             Ok(None)
@@ -302,7 +321,21 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         }
         (Step::Cards { player, count, to }, Input::Outcome(Outcome::Cards(prints))) => {
             let new = prints.into_iter().map(|p| (Some(p), s.new_id())).collect();
-            put_cards(s, player, to, count, new)?;
+            s.queue.push_front(Step::DeckCards { player, count, to, new });
+        }
+        (
+            Step::DeckCards {
+                player,
+                count,
+                to,
+                new,
+            },
+            Input::Outcome(Outcome::Cards(prints)),
+        ) => {
+            let Ok(bottom) = bottom_cards(s, player, count, new.len(), Some(&prints))? else {
+                unreachable!("the picks settle the group")
+            };
+            put_cards(s, player, to, count, new, bottom)?;
         }
         (step, _) => unreachable!("{step:?} got an answer it didn't ask for"),
     }
@@ -315,18 +348,82 @@ fn from_pool(deck: &Deck, count: u32) -> u32 {
     count.saturating_sub(deck.top.len() as u32).min(deck.count)
 }
 
+/// The known bottom cards a draw of `count` takes past its known top cards and `from_pool`
+/// pool cards: whole groups from the top down, then part of the next group. Which cards of a
+/// group with no order is a chance by print (`Err`), unless `picks` names them or they're
+/// all alike to the viewer.
+fn bottom_cards(
+    s: &Session,
+    player: Player,
+    count: u32,
+    from_pool: usize,
+    picks: Option<&[String]>,
+) -> Result<Result<Vec<Id>, Chance>, EngineError> {
+    let deck = &s.state.players[player as usize].deck;
+    let from_top = (count as usize).min(deck.top.len());
+    let count = (count as usize - from_top - from_pool).min(deck.bottom.len());
+    let mut taken = Vec::new();
+    for group in deck.bottom_by_group() {
+        let left = count - taken.len();
+        if group.len() <= left {
+            taken.extend_from_slice(group);
+            continue;
+        }
+        if left == 0 {
+            break;
+        }
+        let prints: Vec<Option<&str>> = group.iter().map(|&id| s.state.print_of(id)).collect();
+        if prints.iter().all(|p| *p == prints[0]) {
+            taken.extend_from_slice(&group[..left]);
+            break;
+        }
+        if prints.contains(&None) {
+            return Err(EngineError::Unsupported(
+                "a draw of part of a bottom group with cards the viewer doesn't know",
+            ));
+        }
+        let Some(picks) = picks else {
+            let mut pool: Contents = Vec::new();
+            for p in prints.into_iter().flatten() {
+                match pool.iter_mut().find(|(q, _)| q == p) {
+                    Some(entry) => entry.1 += 1,
+                    None => pool.push((p.to_string(), 1)),
+                }
+            }
+            return Ok(Err(Chance {
+                kind: ChanceKind::Cards {
+                    player,
+                    count: left as u32,
+                },
+                pool,
+                unknown: None,
+            }));
+        };
+        let mut rest = group.to_vec();
+        for pick in picks {
+            let i = rest
+                .iter()
+                .position(|&id| s.state.print_of(id) == Some(pick.as_str()))
+                .expect("a called outcome is possible");
+            taken.push(rest.remove(i));
+        }
+        break;
+    }
+    Ok(Ok(taken))
+}
+
 /// `count` cards from the top of the player's deck: its known top cards, then `new` (the
-/// pool's part, as new instances), then its known bottom cards from the top down.
+/// pool's part, as new instances), then `bottom` (its known bottom cards the draw reaches).
 fn put_cards(
     s: &mut Session,
     player: Player,
     to: Zone,
     count: u32,
     new: Vec<(Option<String>, Id)>,
+    bottom: Vec<Id>,
 ) -> Result<(), EngineError> {
     let deck = &s.state.players[player as usize].deck;
     let from_top = (count as usize).min(deck.top.len());
-    let from_bottom = (count as usize - from_top - new.len()).min(deck.bottom.len());
     let known = |id: &Id| NewCard {
         id: *id,
         card: s.state.print_of(*id).map(str::to_string),
@@ -335,7 +432,7 @@ fn put_cards(
         .iter()
         .map(known)
         .chain(new.into_iter().map(|(card, id)| NewCard { id, card }))
-        .chain(deck.bottom[..from_bottom].iter().map(known))
+        .chain(bottom.iter().map(known))
         .collect();
     match to {
         Zone::Hand => s.change(ChangeKind::Draw { player, cards }),

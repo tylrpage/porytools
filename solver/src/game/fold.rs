@@ -258,7 +258,9 @@ fn take(state: &mut State, id: Id) -> Result<Place, String> {
             match place {
                 Place::Hand(_) => remove(&mut ps.hand),
                 Place::DeckTop(_) => remove(&mut ps.deck.top),
-                Place::DeckBottom(_) => remove(&mut ps.deck.bottom),
+                Place::DeckBottom(_) => {
+                    ps.deck.take_from_bottom(id);
+                }
                 Place::Discard(_) => remove(&mut ps.discard),
                 Place::Prizes(_) => remove(&mut ps.prizes),
                 Place::LostZone(_) => remove(&mut ps.lost_zone),
@@ -312,7 +314,7 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
             let zone = match pos {
                 DeckPos::Pool => Zone::Deck,
                 DeckPos::Top => Zone::DeckTop,
-                DeckPos::Bottom => Zone::DeckBottom,
+                DeckPos::Bottom | DeckPos::BottomGroup => Zone::DeckBottom,
             };
             // Listed top to bottom: put on top in reverse so the first listed ends on top.
             let order: Vec<Id> = if *pos == DeckPos::Top {
@@ -322,6 +324,15 @@ pub(crate) fn apply_change(state: &mut State, change: &Change, face_down: bool) 
             };
             for id in order {
                 move_card(state, id, &Loc { zone, player: None }, face_down)?;
+            }
+            // Each went on as a group of 1: the last ones are one group.
+            if *pos == DeckPos::BottomGroup
+                && let Some(&first) = cards.first()
+            {
+                let deck = &mut state.players[owner(state, first)? as usize].deck;
+                let groups = &mut deck.bottom_groups;
+                groups.truncate(groups.len() - cards.len());
+                groups.push(cards.len() as u32);
             }
         }
         ChangeKind::Shuffle { player } => {
@@ -422,16 +433,18 @@ fn take_from_deck(state: &mut State, player: Player, card: &NewCard, top_first: 
         deck.top.remove(0);
         return known_as(state, top, card).map(|()| top);
     }
-    // A draw past the pool takes the known bottom cards, from the top down.
-    if top_first
-        && deck.count == 0
-        && let Some(&bottom) = deck.bottom.first()
-    {
-        if card.id != bottom {
-            return Err(format!("drew {}, but the next card is {bottom}", card.id));
+    // A draw past the pool takes the known bottom cards, from the top down: any card of the
+    // upper group.
+    if top_first && deck.count == 0 && !deck.bottom.is_empty() {
+        if !deck.first_bottom_group().contains(&card.id) {
+            return Err(format!(
+                "drew {}, but the next card is one of {:?}",
+                card.id,
+                deck.first_bottom_group()
+            ));
         }
-        deck.bottom.remove(0);
-        return known_as(state, bottom, card).map(|()| bottom);
+        deck.take_from_bottom(card.id);
+        return known_as(state, card.id, card).map(|()| card.id);
     }
     if state.cards.contains_key(&card.id) {
         return Err(format!("card ID {} is already in use", card.id));
@@ -490,6 +503,7 @@ fn rejoin_pool(state: &mut State, player: Player) {
     let deck = &mut state.players[player as usize].deck;
     let mut known: Vec<Id> = std::mem::take(&mut deck.top);
     known.append(&mut deck.bottom);
+    deck.bottom_groups.clear();
     for id in known {
         end_into_pool(state, player, id);
     }
@@ -566,7 +580,7 @@ fn put(state: &mut State, id: Id, to: &Loc, face_down: bool) -> Result<(), Strin
     match to.zone {
         Zone::Deck => end_into_pool(state, player, id),
         Zone::DeckTop => state.players[player as usize].deck.top.insert(0, id),
-        Zone::DeckBottom => state.players[player as usize].deck.bottom.push(id),
+        Zone::DeckBottom => state.players[player as usize].deck.put_on_bottom(&[id], false),
         Zone::Active => {
             let ps = &mut state.players[player as usize];
             if ps.active.is_some() {
@@ -674,6 +688,11 @@ fn check_consistency(state: &State) -> Result<(), String> {
         return Err("more than 2 Stadium cards in play".to_string());
     }
     for p in &state.players {
+        if p.deck.bottom_groups.iter().sum::<u32>() as usize != p.deck.bottom.len()
+            || p.deck.bottom_groups.contains(&0)
+        {
+            return Err("the deck's bottom groups don't match its bottom cards".to_string());
+        }
         for list in [&p.hand, &p.deck.top, &p.deck.bottom, &p.prizes, &p.pending] {
             for &id in list {
                 visit(id, false)?;

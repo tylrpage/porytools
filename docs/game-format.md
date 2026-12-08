@@ -116,7 +116,7 @@ when its identity is unknown to the viewer.
 | `draw` | `player`, `cards: NewCard[]` | From the top of the deck to hand: known top cards first, then the pool, then known bottom cards. |
 | `fromDeck` | `player`, `cards: NewCard[]`, `to: Loc`, `seen`? | Search or look: takes cards from the pool. |
 | `move` | `cards: id[]`, `to: Loc` | Moves exactly those instances. |
-| `toDeck` | `cards: id[]`, `pos` (`pool`/`top`/`bottom`) | Into the pool ends the instances. |
+| `toDeck` | `cards: id[]`, `pos` (`pool`/`top`/`bottom`/`bottomGroup`) | Into the pool ends the instances. `bottomGroup`: on the bottom as one group with no order inside (a hand shuffled first, Special Red Card's). |
 | `shuffle` | `player` | Known top and bottom cards rejoin the pool; their instances end. |
 | `reveal` | `cards: { id: print }`, `to` (`0`/`1`/`all`) | Makes identities known. |
 | `lookAtDeck` | `player`, `contents`?: `[print, count][]` | The player sees their whole deck (e.g. a search). Its known top and bottom cards rejoin the pool first, prints counted, as at the search's shuffle (M6a 21), so the search finds them like any other card; `contents` is the whole deck then. In the other player's projection it is a `shuffle` (they see the search, not the deck). Without `contents`: they saw it, but the record doesn't know all of it (a Live import with unknown prizes); the consistency check skips it. |
@@ -173,7 +173,8 @@ State
   history        the actions so far (the path from the start), indexed by turn
 
 PlayerState
-  deck           { top: id[], count, contents: [print, count][] | null, bottom: id[] }
+  deck           { top: id[], count, contents: [print, count][] | null, bottom: id[],
+                   bottomGroups: number[] }
   hand           id[]
   active         Pokemon | null
   bench          Pokemon[]                     order is display only
@@ -220,7 +221,14 @@ The fold applies these rulebook facts itself, because no card changes them:
 - `toDeck` with `top` lists cards top first (the first listed ends on top); `bottom` lists
   them top to bottom. Drawing takes known top cards first, then new instances
   from the pool, and only once the pool is empty the known bottom cards, from the top down
-  (M5 05): a drawn `NewCard` must name the instance it takes. A `shuffle` or a `lookAtDeck`
+  (M5 05): a drawn `NewCard` must name the instance it takes.
+- `deck.bottomGroups` splits `bottom` into groups top to bottom, by size (they sum to its
+  length). A card put on the bottom on its own is a group of 1; `toDeck` with `bottomGroup`
+  makes its cards one group, whose order no one knows, so the record never fixes it
+  (issue #45). A draw that reaches a group takes any of its cards: the `NewCard` names one
+  of them. In the engine, a draw that takes part of a group whose cards differ is a chance
+  by print over the group (after the pool's chance, if the draw takes the pool too); a
+  part of a group whose cards the viewer doesn't all know is unsupported. A `shuffle` or a `lookAtDeck`
   (a search of the whole deck) returns the known top and bottom cards to the pool, their
   prints counted in its contents (M6a 21; owner, 2026-12-07: every whole-deck search ends
   with a shuffle, and which copy it found doesn't matter). A look at the top N isn't a
@@ -284,6 +292,7 @@ on the table). The card-effect authoring skill (M4) points here.
 | Fact | Where | Needed by |
 |---|---|---|
 | Deck pool count, known top/bottom, known contents | `PlayerState.deck` (the known top and bottom rejoin the pool at a shuffle or a whole-deck search) | Draws, searches, Recon Directive (bottom), deck-out |
+| Bottom groups with no order (`deck.bottomGroups`) | `toDeck` with `bottomGroup` makes one; draws take from the upper group; a shuffle or a whole-deck search clears them with the bottom | Special Red Card's hand on the bottom (issue #45): a draw that reaches it is a pick from the group (a chance in the engine), not the first card listed |
 | Hand, discard, Lost Zone, prizes | `PlayerState` | Every zone rule; Lost Zone (out of play, rulebook appendix 8) |
 | Pending zone | `PlayerState.pending` | Cards being played (an Item while its effect runs, M4 05) or looked at (Recon Directive's 2) |
 | Mulligan count | `PlayerState.mulligans` | Opponent's extra draws |

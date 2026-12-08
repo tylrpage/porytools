@@ -50,6 +50,11 @@ A record reduced to one player's viewpoint: whatever that player didn't see beco
 A single card that can still be told apart from its copies, because it's known where it went.
 A shuffle into the deck ends it.
 
+**Bottom group**:
+Known bottom cards of a deck whose order among themselves no one knows, such as a hand
+shuffled and put on the bottom (Special Red Card). A draw that reaches it takes any of them.
+A card put on the bottom on its own is a group of 1.
+
 **Inferred**:
 A flag on an action or change the source never stated, but the rules or a known card effect
 imply.

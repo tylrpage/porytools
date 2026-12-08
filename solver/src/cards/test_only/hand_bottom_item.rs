@@ -83,7 +83,7 @@ mod tests {
             changes[1],
             ChangeKind::ToDeck {
                 cards: theirs.clone(),
-                pos: DeckPos::Bottom
+                pos: DeckPos::BottomGroup
             }
         );
         assert!(
@@ -92,6 +92,8 @@ mod tests {
         );
         assert_eq!(s.state().players[1].hand.len(), 3);
         assert_eq!(s.state().players[1].deck.bottom, theirs);
+        // Shuffled first: one group, in no order.
+        assert_eq!(s.state().players[1].deck.bottom_groups, [theirs.len() as u32]);
         assert_checks(&s);
     }
 

@@ -4,7 +4,7 @@
 import type { OpponentDeck } from '../game/types/OpponentDeck'
 import type { State } from '../game/solver.ts'
 import { group, type ListItem, type ListSection } from './context.ts'
-import { CARDS_NOT_KNOWN, orderLines, titled } from './ownPiles.ts'
+import { bottomSection, CARDS_NOT_KNOWN, orderLines, titled } from './ownPiles.ts'
 
 const items = (contents: [string, number][]): ListItem[] =>
   contents.map(([print, count]) => ({ print, count }))
@@ -14,8 +14,7 @@ export function opponentDeckList(state: State, player: number, theirs: OpponentD
   const count = deck.count + deck.top.length + deck.bottom.length
   const sections: ListSection[] = []
   if (deck.top.length) sections.push({ label: 'Top (top first)', items: group(state, deck.top) })
-  if (deck.bottom.length)
-    sections.push({ label: 'Bottom (bottom last)', items: group(state, deck.bottom) })
+  if (deck.bottom.length) sections.push(bottomSection(state, deck))
   if (theirs.inDeckOrHand.length)
     sections.push({
       label: 'In their deck or hand',

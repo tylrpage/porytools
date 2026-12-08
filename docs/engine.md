@@ -95,7 +95,9 @@ has to wait, and `pause()` says for what:
   are drawn as unknown instances without a pause. A draw from a deck with known top or
   bottom cards (M5 05) takes the known top cards first, then the pool, then the known
   bottom cards from the top down; only the pool's part is a chance (N is the cards it
-  gives), and a draw of known cards alone doesn't pause. A shuffle returns them all to the
+  gives), and a draw of known cards alone doesn't pause. A bottom group with no order (a
+  hand shuffled onto the bottom, Special Red Card's; issue #45) is the exception: a draw
+  that takes part of it, when its cards differ, is a second chance by print over the group. A shuffle returns them all to the
   pool, and so does a search of the whole deck as the player looks at it (M6a 21), so the
   search finds them like any other card. A draw from the player's own deck when its contents aren't known is a chance too
   ("Draws from an unknown deck" below; M6 ticket 01): its `unknown` (`UnknownDeck`) holds

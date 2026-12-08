@@ -491,6 +491,8 @@ impl<'a> Keys<'a> {
             key.push(END);
             key.extend(me.deck.bottom.iter().map(|&id| class(id)));
             key.push(END);
+            key.extend(&me.deck.bottom_groups);
+            key.push(END);
             key.push(me.deck.count);
             match &me.deck.contents {
                 None => key.push(NONE),

@@ -90,11 +90,70 @@ pub struct Deck {
     pub contents: Option<Contents>,
     /// Bottom last.
     pub bottom: Vec<Id>,
+    /// `bottom` split into groups, top to bottom, by size (they sum to its length): no one
+    /// knows the order inside a group (a hand shuffled onto the bottom, Special Red Card's);
+    /// a card put there on its own is a group of 1.
+    #[serde(default)]
+    pub bottom_groups: Vec<u32>,
 }
 
 impl Deck {
     pub fn size(&self) -> u32 {
         self.count + self.top.len() as u32 + self.bottom.len() as u32
+    }
+
+    /// The upper known bottom group: the cards a draw past the pool takes next, in no order
+    /// when there are several.
+    pub fn first_bottom_group(&self) -> &[Id] {
+        let n = self.bottom_groups.first().map_or(0, |&n| n as usize);
+        &self.bottom[..n]
+    }
+
+    /// The known bottom cards as groups, top to bottom.
+    pub fn bottom_by_group(&self) -> Vec<&[Id]> {
+        let mut at = 0;
+        self.bottom_groups
+            .iter()
+            .map(|&n| {
+                let group = &self.bottom[at..at + n as usize];
+                at += n as usize;
+                group
+            })
+            .collect()
+    }
+
+    /// Puts cards under the known bottom ones, top to bottom: each its own group, or
+    /// together as one group with no order (`unordered`).
+    pub fn put_on_bottom(&mut self, cards: &[Id], unordered: bool) {
+        if cards.is_empty() {
+            return;
+        }
+        self.bottom.extend_from_slice(cards);
+        if unordered {
+            self.bottom_groups.push(cards.len() as u32);
+        } else {
+            self.bottom_groups.extend(std::iter::repeat_n(1, cards.len()));
+        }
+    }
+
+    /// Takes a card out of the known bottom ones; whether it was there.
+    pub fn take_from_bottom(&mut self, id: Id) -> bool {
+        let Some(at) = self.bottom.iter().position(|&b| b == id) else {
+            return false;
+        };
+        self.bottom.remove(at);
+        let mut end = 0;
+        for g in 0..self.bottom_groups.len() {
+            end += self.bottom_groups[g] as usize;
+            if at < end {
+                self.bottom_groups[g] -= 1;
+                if self.bottom_groups[g] == 0 {
+                    self.bottom_groups.remove(g);
+                }
+                break;
+            }
+        }
+        true
     }
 }
 

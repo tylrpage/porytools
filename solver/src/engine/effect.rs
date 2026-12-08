@@ -1174,13 +1174,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 Ok(None)
             }
             Effect::HandToDeckBottom { whose } => {
-                // Shuffled first, so no one knows their order: the record lists them in hand
-                // order.
+                // Shuffled first, so no one knows their order: one bottom group.
                 let hand = s.state.players[whose.of(player) as usize].hand.clone();
                 if !hand.is_empty() {
                     s.change(ChangeKind::ToDeck {
                         cards: hand,
-                        pos: DeckPos::Bottom,
+                        pos: DeckPos::BottomGroup,
                     })?;
                 }
                 Ok(None)

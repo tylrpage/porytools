@@ -1,0 +1,11 @@
+Pokémon: 2
+2 Dreepy TWM 128
+1 Drakloak TWM 129
+
+Trainer: 1
+1 Ultra Ball SVI 196
+
+Energy: 1
+16 Basic {P} Energy MEE 13
+
+Total Cards: 20
