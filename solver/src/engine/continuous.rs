@@ -507,6 +507,17 @@ fn cost_changes(
     else {
         return Vec::new();
     };
+    cost_changes_of(s, player, active, pick, attack)
+}
+
+/// As `cost_changes`, for the player's Pokémon `target` (its bottom card) where it is now.
+fn cost_changes_of(
+    s: &Session,
+    player: Player,
+    active: Id,
+    pick: fn(&ModifierKind) -> Option<&CostChange>,
+    attack: Option<&str>,
+) -> Vec<&'static CostChange> {
     in_play(s)
         .into_iter()
         .filter(|placed| match placed.effect.source {
@@ -541,6 +552,16 @@ pub(crate) fn attack_cost(s: &Session, player: Player, position: u8) -> Option<V
     let pk = s.state.players[player as usize].active.as_ref()?;
     let attack = s.card(*pk.stack.last()?)?.attacks.get(position as usize)?;
     let changes = cost_changes(s, player, attack_change, Some(attack.name.as_str()));
+    Some(modified_cost(&attack.cost, &changes))
+}
+
+/// The cost of the attack at `position` on the top card of the player's Pokémon `bottom`, with
+/// the attack cost modifiers that apply to it where it is now (the Can attack line rules'
+/// Energy piece, for a Pokémon on the Bench too). None when there's no such attack.
+pub(crate) fn attack_cost_of(s: &Session, player: Player, bottom: Id, position: u8) -> Option<Vec<String>> {
+    let (_, pk) = find(s, bottom)?;
+    let attack = s.card(*pk.stack.last()?)?.attacks.get(position as usize)?;
+    let changes = cost_changes_of(s, player, bottom, attack_change, Some(attack.name.as_str()));
     Some(modified_cost(&attack.cost, &changes))
 }
 

@@ -12,6 +12,7 @@ use crate::game::{Record, project};
 
 use super::{CardGroup, Goal, GoalOdds, Horizon, SpeedUps, odds, odds_with};
 
+mod can_attack;
 mod capped_groups;
 mod ceiling;
 mod draw_before_shuffle;

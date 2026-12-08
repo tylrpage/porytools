@@ -38,6 +38,7 @@ fn reproduce_a_report() {
                     not_considered,
                     skipped,
                     solver,
+                    ..
                 },
             positions,
         } => {

@@ -95,6 +95,9 @@ pub(crate) struct EffectFacts<'a> {
     pub(crate) draws: bool,
     /// The most Energy it attaches (`u32::MAX`: no most).
     pub(crate) attaches: u32,
+    /// It switches the player's own Active with one of their Benched Pokémon (Switch, Kieran's
+    /// first mode): a way to the Can attack goal's Active piece.
+    pub(crate) switches_your_active: bool,
 }
 
 impl EffectFacts<'static> {
@@ -120,6 +123,7 @@ impl EffectFacts<'static> {
         moves_cards: false,
         draws: false,
         attaches: 0,
+        switches_your_active: false,
     };
 
     /// A kind no reader knows: the conservative answer to each fact.
@@ -144,6 +148,7 @@ impl EffectFacts<'static> {
         moves_cards: true,
         draws: true,
         attaches: u32::MAX,
+        switches_your_active: false,
     };
 }
 
@@ -192,8 +197,11 @@ impl Effect {
                 },
                 ..q
             },
+            Effect::SwitchActive { whose } => EffectFacts {
+                switches_your_active: *whose == Whose::Yours,
+                ..q
+            },
             Effect::ShuffleDeck
-            | Effect::SwitchActive { .. }
             | Effect::SpecialCondition { .. }
             | Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)

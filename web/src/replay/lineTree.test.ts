@@ -89,5 +89,6 @@ describe("an option's words", () => {
     expect(optionWords(db, option('keepAttach', 'SSP-191'))).toBe(
       'Attach Enriching Energy after the Supporter',
     )
+    expect(optionWords(db, option('retreat', 'ASC-105'))).toBe('Retreat into Lunatone')
   })
 })

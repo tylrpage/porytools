@@ -163,6 +163,7 @@ fn option_words(cards: &Cards, option: &LineOption) -> String {
         OptionPlay::KeepAbility => format!("use {name}'s Ability after the Supporter"),
         OptionPlay::Attach => format!("attach {name}"),
         OptionPlay::KeepAttach => format!("attach {name} after the Supporter"),
+        OptionPlay::Retreat => format!("retreat into {name}"),
     }
 }
 

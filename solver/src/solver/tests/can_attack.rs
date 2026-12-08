@@ -1,0 +1,462 @@
+//! The Can attack line rules with no draw (ticket M6b 08, `docs/solver.md`, "Can attack goal
+//! (M6b)"): the pieces (Active, Energy), their ways and the turn's shared limits, pruning,
+//! the outs from the ways left, and 0% at once naming a piece with no way. Each board is
+//! small, with the prizes known (after a Poké Pad that found nothing), and the rules' odds are
+//! checked against the reference search's.
+//!
+//! The cards, from their text: Riolu (MEG-76) Accelerating Stab {F}, Retreat Cost 2; Mega
+//! Lucario ex (MEG-77) evolves from Riolu, Mega Brave {F}{F}; Riolu (SCR-81) Punch {F}{C};
+//! Switch switches your Active with 1 of your Benched Pokémon; Kieran's first mode is the
+//! switch; Meowth ex, benched from the hand, may search your deck for a Supporter; the
+//! test-only Energy Attach Item attaches a Basic Fighting Energy from your discard pile to 1 of
+//! your Benched Fighting Pokémon; Enriching Energy provides {C} and draws 4 when attached from
+//! the hand. Hariyama (a Stage 1 with no Makuhita in play) can't be played.
+
+use super::inert::{MEOWTH_EX, PSYCHIC, SWITCH, contents, play_first};
+use super::line_rules::answer;
+use super::*;
+use crate::engine::{Command, Pick, Session};
+use crate::game::Id;
+use crate::solver::{GoalAnswer, LineStep, NoWay, OptionPlay, OutKind, OutPlace, Piece};
+
+const KIERAN: &str = "PRE-113";
+const ENERGY_ATTACH_ITEM: &str = "TEST-17";
+const ENRICHING: &str = "SSP-191";
+const PUNCH_RIOLU: &str = "SCR-81";
+
+fn can_attack(pokemon: &str, attack: &str) -> Goal {
+    Goal::CanAttack {
+        pokemon: name(pokemon),
+        attack: attack.into(),
+    }
+}
+
+fn mega_brave() -> Goal {
+    can_attack(MEGA_LUCARIO_EX, "Mega Brave")
+}
+
+/// The decklist: `list`, filled to 60 with Hariyama.
+fn decklist(list: &[(&str, u32)]) -> Contents {
+    let mut deck = contents(list);
+    let used: u32 = deck.iter().map(|(_, n)| n).sum();
+    deck.push((HARIYAMA.into(), 60 - used));
+    deck
+}
+
+/// Adds one copy of each print to the list.
+fn add(list: &mut Vec<(&'static str, u32)>, prints: &[&'static str]) {
+    for &p in prints {
+        match list.iter_mut().find(|(q, _)| *q == p) {
+            Some((_, n)) => *n += 1,
+            None => list.push((p, 1)),
+        }
+    }
+}
+
+fn active(s: &Session) -> Id {
+    s.state().players[0].active.as_ref().unwrap().stack[0]
+}
+
+fn benched(s: &Session, i: usize) -> Id {
+    s.state().players[0].bench[i].stack[0]
+}
+
+fn attach(s: &mut Session, print: &str, onto: Id) {
+    let card = crate::cards::testing::in_hand(s, print)[0];
+    s.submit(Command::AttachEnergy { card, onto }).unwrap();
+}
+
+/// Going second: Riolu Active with a Psychic Energy (Retreat Cost 2: one more needed), Mega
+/// Lucario ex on the Bench with `on_lucario` Fighting Energy (Mega Brave {F}{F}), at your
+/// commands after a Poké Pad that found nothing (the prizes known), this turn's attachment
+/// unused. In hand: a Fighting Energy, `hand` and Hariyama; the deck also holds `deck`.
+fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+    let mut list = deck.to_vec();
+    add(
+        &mut list,
+        &[
+            RIOLU,
+            RIOLU,
+            PSYCHIC,
+            POKE_PAD,
+            FIGHTING,
+            MEGA_LUCARIO_EX,
+            FIGHTING,
+        ],
+    );
+    for _ in 1..on_lucario {
+        add(&mut list, &[FIGHTING]);
+    }
+    add(&mut list, hand);
+    let opening = [RIOLU, RIOLU, PSYCHIC, POKE_PAD, FIGHTING, HARIYAMA, HARIYAMA];
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    let riolu = active(&s);
+    attach(&mut s, PSYCHIC, riolu);
+    next_turn(&mut s, MEGA_LUCARIO_EX);
+    let bench = benched(&s, 0);
+    let card = crate::cards::testing::in_hand(&s, MEGA_LUCARIO_EX)[0];
+    s.submit(Command::Evolve { card, onto: bench }).unwrap();
+    attach(&mut s, FIGHTING, bench);
+    for _ in 1..on_lucario {
+        next_turn(&mut s, FIGHTING);
+        attach(&mut s, FIGHTING, bench);
+    }
+    for &print in hand {
+        next_turn(&mut s, print);
+    }
+    next_turn(&mut s, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+/// The rules' answer, after checking its odds equal the reference search's (never above).
+fn checked(s: &Session<'static>, goal: &Goal) -> (f64, GoalAnswer) {
+    let answer = answer(s, goal);
+    let GoalAnswer::Odds { odds, .. } = &answer else {
+        panic!("already true");
+    };
+    let record = s.record();
+    let reference = odds_at(record, record.main_line_end(), goal);
+    assert!(close(*odds, reference), "{odds} by the rules vs {reference}");
+    (*odds, answer)
+}
+
+fn outs_of(answer: &GoalAnswer) -> Vec<(String, OutPlace, OutKind)> {
+    let GoalAnswer::Odds { outs, .. } = answer else {
+        panic!("already true");
+    };
+    outs.outs
+        .iter()
+        .map(|o| (o.print.clone(), o.place, o.kind))
+        .collect()
+}
+
+fn no_way_of(answer: &GoalAnswer) -> Option<NoWay> {
+    let GoalAnswer::Odds { no_way, .. } = answer else {
+        panic!("already true");
+    };
+    no_way.as_deref().cloned()
+}
+
+/// The commands and choices of the best line, in words: each command's card ("Switch",
+/// "attach Basic Fighting Energy", "retreat"), and each choice's picks.
+fn best_line(s: &Session<'static>, answer: &GoalAnswer) -> Vec<String> {
+    let GoalAnswer::Odds { tree, .. } = answer else {
+        panic!("already true");
+    };
+    let mut at = s.clone();
+    let mut out = Vec::new();
+    let mut step = &tree.root;
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                let name = |id: Id| at.card(id).unwrap().name.clone();
+                out.push(match command {
+                    Command::PlayCard { card } => name(*card),
+                    Command::PlayBasic { card } => format!("bench {}", name(*card)),
+                    Command::AttachEnergy { card, .. } => format!("attach {}", name(*card)),
+                    Command::Retreat { .. } => "retreat".into(),
+                    other => format!("{other:?}"),
+                });
+                at.submit(command.clone()).unwrap();
+                step = next;
+            }
+            LineStep::Choice { picks, next, .. } => {
+                let words: Vec<String> = picks
+                    .iter()
+                    .map(|p| match p {
+                        Pick::Print(print) => cards().of_print(print).unwrap().name.clone(),
+                        Pick::Card(id) => {
+                            let me = &at.state().players[0];
+                            let top = me
+                                .active
+                                .iter()
+                                .chain(&me.bench)
+                                .find(|pk| pk.stack[0] == *id)
+                                .map_or(*id, |pk| *pk.stack.last().unwrap());
+                            at.card(top).unwrap().name.clone()
+                        }
+                        Pick::Count(i) => format!("mode {i}"),
+                        other => format!("{other:?}"),
+                    })
+                    .collect();
+                out.push(format!("({})", words.join(", ")));
+                at.answer(picks).unwrap();
+                step = next;
+            }
+            LineStep::Options { options, .. } => step = &options[0].line,
+            LineStep::Chance { .. } => {
+                out.push("draw".into());
+                break;
+            }
+            LineStep::End { reached } => {
+                assert!(*reached || out.is_empty(), "{out:?} doesn't reach");
+                break;
+            }
+        }
+    }
+    out
+}
+
+// The owner's example: Mega Lucario ex on the Bench short one Fighting, the Active needing one
+// more Energy to retreat, and no acceleration in the decklist. Both need the one attachment,
+// so the retreat way is dropped: a switching card is the only way to the Active piece.
+
+#[test]
+fn with_switch_in_hand_the_line_switches_then_attaches() {
+    let s = lucario(1, &[SWITCH], &[]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Switch", "attach Basic Fighting Energy"]
+    );
+}
+
+#[test]
+fn with_switch_only_in_the_deck_there_is_no_line_with_no_draw_but_switch_is_an_out() {
+    // No draw is played (M6b 10): 0%, but the Active piece has a way left (Switch in the
+    // deck), so no piece is named.
+    let s = lucario(1, &[], &[(SWITCH, 1)]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 0.0);
+    assert_eq!(no_way_of(&answer), None);
+    let outs = outs_of(&answer);
+    assert!(
+        outs.contains(&(SWITCH.into(), OutPlace::Deck, OutKind::Named)),
+        "{outs:?}"
+    );
+    // The Energy in the hand fills the short unit.
+    assert!(
+        outs.contains(&(FIGHTING.into(), OutPlace::Hand, OutKind::Named)),
+        "{outs:?}"
+    );
+}
+
+#[test]
+fn the_outs_are_switching_cards_and_the_searches_that_find_them() {
+    // Meowth ex benched searches for a Supporter: Kieran, whose switch the line picks (not its
+    // first offered mode by position, by its effect). Switch is in the deck too.
+    let s = lucario(1, &[MEOWTH_EX], &[(KIERAN, 1), (SWITCH, 1)]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    assert_eq!(
+        best_line(&s, &answer),
+        [
+            "bench Meowth ex",
+            "(Meowth ex)",
+            "(Kieran)",
+            "Kieran",
+            "(mode 0)",
+            "(Mega Lucario ex)",
+            "attach Basic Fighting Energy"
+        ]
+    );
+    let outs = outs_of(&answer);
+    for out in [
+        (SWITCH.into(), OutPlace::Deck, OutKind::Named),
+        (KIERAN.into(), OutPlace::Deck, OutKind::Named),
+        (MEOWTH_EX.into(), OutPlace::Hand, OutKind::Search),
+    ] {
+        assert!(outs.contains(&out), "{out:?} not in {outs:?}");
+    }
+    // No other card is a way: the Psychic Energy would only pay the dropped retreat.
+    assert!(
+        outs.iter()
+            .all(|(p, _, _)| [SWITCH, KIERAN, MEOWTH_EX, FIGHTING].contains(&p.as_str()))
+    );
+}
+
+#[test]
+fn with_no_switching_card_and_no_retreat_way_it_is_0_at_once_naming_the_active_piece() {
+    let s = lucario(1, &[], &[]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 0.0);
+    assert_eq!(
+        no_way_of(&answer),
+        Some(NoWay {
+            pokemon: "Mega Lucario ex".into(),
+            piece: Piece::Active,
+        })
+    );
+    // The candidate is dead: none of its ways' cards is an out, not even the Energy in hand.
+    assert_eq!(outs_of(&answer), []);
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        unreachable!()
+    };
+    assert_eq!(tree.root, LineStep::End { reached: false });
+}
+
+#[test]
+fn with_mega_brave_paid_the_attachment_pays_the_retreat() {
+    // Mega Lucario ex has {F}{F}: the Energy piece is met, so the attachment is free for the
+    // retreat way: attach to Riolu, retreat (discarding its 2 Energy) into Mega Lucario ex.
+    let s = lucario(2, &[], &[]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    let line = best_line(&s, &answer);
+    assert_eq!(line[0], "attach Basic Fighting Energy");
+    assert_eq!(line[1], "retreat");
+}
+
+#[test]
+fn acceleration_in_the_decklist_keeps_the_retreat_way() {
+    // The Energy Attach Item puts the Fighting Energy from the discard pile onto Mega Lucario
+    // ex on the Bench, so the attachment pays the retreat.
+    let s = lucario(1, &[ENERGY_ATTACH_ITEM, FIGHTING], &[]);
+    let spare = crate::cards::testing::in_hand(&s, FIGHTING)[0];
+    let s = with_in_discard(&s, &[spare]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    let line = best_line(&s, &answer);
+    assert_eq!(line[0], "Energy Attach Item");
+    assert!(line.contains(&"retreat".to_string()), "{line:?}");
+}
+
+#[test]
+fn with_acceleration_the_energy_piece_has_a_way_with_the_attachment_used() {
+    // The attachment already used on Riolu: Mega Lucario ex's short Fighting comes from the
+    // Energy Attach Item alone, and Switch puts it Active.
+    let mut s = lucario(1, &[ENERGY_ATTACH_ITEM, SWITCH, FIGHTING], &[]);
+    let riolu = active(&s);
+    attach(&mut s, FIGHTING, riolu);
+    let spare = crate::cards::testing::in_hand(&s, FIGHTING)[0];
+    let s = with_in_discard(&s, &[spare]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    assert_eq!(best_line(&s, &answer)[0], "Energy Attach Item");
+    // Without the Item, no way to the Energy piece: named with its units.
+    let mut s = lucario(1, &[SWITCH], &[]);
+    let riolu = active(&s);
+    attach(&mut s, FIGHTING, riolu);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 0.0);
+    assert_eq!(
+        no_way_of(&answer),
+        Some(NoWay {
+            pokemon: "Mega Lucario ex".into(),
+            piece: Piece::Energy { units: 1 },
+        })
+    );
+}
+
+// Which Pokémon is X: each candidate an option.
+
+/// Going second: Riolu Active with nothing attached, a second Riolu on the Bench with a
+/// Fighting Energy, after a Poké Pad that found nothing; a Fighting Energy and Switch in hand.
+fn two_riolu() -> Session<'static> {
+    let list = [
+        (RIOLU, 2),
+        (FIGHTING, 2),
+        (POKE_PAD, 1),
+        (SWITCH, 1),
+    ];
+    let opening = [RIOLU, RIOLU, FIGHTING, POKE_PAD, SWITCH, FIGHTING, HARIYAMA];
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    let bench = benched(&s, 0);
+    attach(&mut s, FIGHTING, bench);
+    next_turn(&mut s, HARIYAMA);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn each_riolu_is_an_option_valued() {
+    let s = two_riolu();
+    let (odds, answer) = checked(&s, &can_attack(RIOLU, "Accelerating Stab"));
+    assert_eq!(odds, 1.0);
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        unreachable!()
+    };
+    let LineStep::Options { options, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let picks: Vec<(OptionPlay, &str, f64)> = options
+        .iter()
+        .map(|o| (o.play, o.print.as_str(), o.odds))
+        .collect();
+    // The Active one: attach. The Benched one, with its Energy: Switch it in.
+    assert_eq!(
+        picks,
+        [
+            (OptionPlay::Attach, FIGHTING, 1.0),
+            (OptionPlay::Play, SWITCH, 1.0)
+        ]
+    );
+}
+
+// The attach rule: each Energy card in hand that fills a short unit is an option.
+
+/// Going second: Riolu (SCR-81, Punch {F}{C}) Active with a Fighting Energy, after a Poké Pad
+/// that found nothing; Enriching Energy, a Fighting and a Psychic Energy in hand.
+fn punch_short_a_colorless() -> Session<'static> {
+    let list = [
+        (PUNCH_RIOLU, 1),
+        (FIGHTING, 2),
+        (ENRICHING, 1),
+        (PSYCHIC, 1),
+        (POKE_PAD, 1),
+    ];
+    let opening = [
+        PUNCH_RIOLU,
+        FIGHTING,
+        ENRICHING,
+        FIGHTING,
+        POKE_PAD,
+        HARIYAMA,
+        HARIYAMA,
+    ];
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 0, &[HARIYAMA; 6], HARIYAMA);
+    let riolu = active(&s);
+    attach(&mut s, FIGHTING, riolu);
+    next_turn(&mut s, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn enriching_and_basic_energy_are_each_an_option_for_a_colorless() {
+    let s = punch_short_a_colorless();
+    let (odds, answer) = checked(&s, &can_attack(PUNCH_RIOLU, "Punch"));
+    assert_eq!(odds, 1.0);
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        unreachable!()
+    };
+    let LineStep::Options { options, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let mut picks: Vec<(OptionPlay, &str, f64)> = options
+        .iter()
+        .map(|o| (o.play, o.print.as_str(), o.odds))
+        .collect();
+    picks.sort_by(|a, b| a.1.cmp(b.1));
+    assert_eq!(
+        picks,
+        [
+            (OptionPlay::Attach, FIGHTING, 1.0),
+            (OptionPlay::Attach, PSYCHIC, 1.0),
+            (OptionPlay::Attach, ENRICHING, 1.0),
+        ]
+    );
+    // Enriching's draw comes last, and every hand it draws leaves Punch paid.
+    let enriching = options.iter().find(|o| o.print == ENRICHING).unwrap();
+    let LineStep::Command { next, .. } = &*enriching.line else {
+        panic!("{:?}", enriching.line);
+    };
+    assert!(
+        matches!(&**next, LineStep::Chance { odds, .. } if *odds == 1.0),
+        "{next:?}"
+    );
+}
+
+#[test]
+fn a_choose_1_supporter_is_played_for_its_switching_mode_wherever_it_sits() {
+    // The switch is the second mode: the line picks it by its effect.
+    let s = lucario(1, &[DRAW_OR_SWITCH_SUPPORTER], &[]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["Draw or Switch Supporter", "(mode 1)", "attach Basic Fighting Energy"]
+    );
+}

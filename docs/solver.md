@@ -944,6 +944,43 @@ An attach trigger is an out of the kind it fits: Enriching Energy a draw, Telepa
 Energy a search that can find X or its Basic. Both spend the turn's attachment, which the
 rules weigh.
 
+**Built (M6b 08, `solver/src/solver/attack.rs`)**, with no draw: a goal of Can attack parts
+(alone or in an `or`), the prizes known (else not covered), X in play or a Basic X in the hand
+to bench (else not covered until M6b 09's In play piece).
+- **Ways by DSL word**, through the effect facts (`facts.rs`): a switching card is a Trainer
+  with `switches_your_active` (Switch, Kieran's switch mode, which the line picks by that
+  fact); a search is a deck-to-hand search (a Trainer's, a bench trigger's or an Ability's)
+  whose filter passes the card it is for; acceleration is an `attach` fact (a Trainer's or an
+  Ability's, not an attack's).
+- **Pruning** (facts no later play undoes): the turn's attachment used, the retreat made, the
+  Supporter played, and whether a card of the decklist accelerates. The Energy piece has no
+  way when X is short of more units than one attachment of an Energy card left (deck or hand)
+  fills and nothing accelerates. The retreat way is dropped when the retreat is made, or when
+  the Active needs Energy for it and the attachment can't go there (used, or the Energy piece
+  needs it with nothing accelerating, or no Energy card left gives enough units). The Active
+  piece has no way when X isn't Active, the retreat is dropped and no switching card is left
+  (deck or hand; a Supporter one only while the turn's isn't played).
+- **Outs** (the page's list) are the cards of the ways left of every candidate with no dead
+  piece: switching cards, the searches that find one in the deck, Energy cards that fill a
+  short unit (while the attachment is unused) and the searches that find one, and the cards
+  that accelerate onto X; switching and Energy cards are `Named`, searches `Search`. The
+  retreat's Energy is a requirement by count and makes no out. A candidate with a dead piece
+  makes no outs.
+- **Plans**: one way per piece within the shared limits; the engine plays each: searches,
+  then acceleration onto X on the Bench, then X into the Active Spot (retreat, with the
+  attachment onto the Active first when it needs it, or a switching card), then the manual
+  attachment onto X last. An attach trigger's draw (Enriching Energy) comes last and is one
+  step with chance 1 (`others`): the goal reads only the Active, its attached cards and what
+  stops it, which a draw doesn't change. A plan whose command the engine doesn't allow is no
+  line (not a skip).
+- **Options**: one per candidate and per way of the attachment (each Energy card that fills a
+  short unit, by units and trigger), its best plan's line, named by its first play (a retreat
+  is `OptionPlay::Retreat`, "Retreat into …").
+- **0% at once**: when every candidate has a piece with no way, the answer's `noWay` names
+  the first ("Active", or "Energy" with the units). A candidate that something stops (Asleep,
+  Paralyzed, a lockout on the attack) makes no plan until M6b 11's ways; a 0% answer with one
+  is not covered rather than a claim of no way.
+
 **M8 check:** a Knock Out goal is "Can attack + damage at least the HP left"; damage modifiers
 (Brave Bangle, Kieran's +30) become more pieces of the same kind, and their card files already
 declare them.

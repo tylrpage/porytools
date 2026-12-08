@@ -58,7 +58,35 @@ pub enum GoalAnswer {
         /// Empty from the reference search.
         #[serde(default)]
         solver: SolverReport,
+        /// For a 0% answer because a piece of the goal has no way left this turn (M6b 08,
+        /// `docs/solver.md`, "Pieces and ways"): which, for the page's line.
+        #[serde(default, rename = "noWay", skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        no_way: Option<Box<NoWay>>,
     },
+}
+
+/// A piece of a Can attack goal with no way left this turn (M6b 08): the goal's answer is 0%
+/// at once ("No way to get 2 more Energy onto Mega Lucario ex this turn").
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct NoWay {
+    /// The Pokémon the goal names (its top card's name).
+    pub pokemon: String,
+    pub piece: Piece,
+}
+
+/// A piece of a Can attack goal (`docs/solver.md`, "Pieces and ways"). The In play piece and
+/// "nothing stops it" come with their tickets.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", tag = "piece")]
+#[ts(export)]
+pub enum Piece {
+    /// The Pokémon in the Active Spot.
+    Active,
+    /// `units` more units of Energy on the Pokémon for the attack's cost.
+    Energy { units: u32 },
 }
 
 /// A skipped line (ADR 0007): the card whose step the engine refused, the step, and the
@@ -169,6 +197,9 @@ pub enum OptionPlay {
     Attach,
     /// Keeps the drawing Energy for after the Supporter's draw.
     KeepAttach,
+    /// Retreats the Active into the Benched Pokémon (`print`: its top card), toward a Can
+    /// attack goal (M6b 08).
+    Retreat,
 }
 
 /// What a chance step is.
@@ -434,6 +465,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             not_considered: Vec::new(),
             skipped: Vec::new(),
             solver: SolverReport::default(),
+            no_way: None,
         },
         search.stats(),
     ))

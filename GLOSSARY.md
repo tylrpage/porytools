@@ -262,6 +262,14 @@ Lunar Cycle discards). Worked out from the decklist's card files, never listed b
 a result shows the goal's outs.
 _Avoid_: key card, answer, needed card
 
+**Piece**:
+A part of a Can attack goal that may be missing at a node: the Pokémon in play, in the Active
+Spot, the Energy it is short of for the attack, nothing stopping it. Each has **ways** (outs
+with requirements, sharing the turn's limits: the one attachment, the one retreat, the
+Supporter); a way a fact of the turn rules out is **pruned** and makes no out. A piece with no
+way left makes the goal 0% this turn.
+_Avoid_: step, component, prerequisite
+
 **Requirement**:
 What must hold before an out can be used: a card of a kind or name in the hand or in play (a
 Basic Fighting Energy to discard, Solrock in play), a count (Ultra Ball's two other cards,

@@ -75,7 +75,8 @@ fn attempt_reporting<'a>(
 ) -> Result<(Attempt, Option<Session<'a>>), Failure> {
     let attempt = |a: Attempt| Ok((a, None));
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
-    if q.horizon != Horizon::ThisTurn || !reads_only_the_hand(q.goal) {
+    let can_attack = super::attack::covers(q.goal);
+    if q.horizon != Horizon::ThisTurn || !(reads_only_the_hand(q.goal) || can_attack) {
         return Err(SolveError::NotCovered.into());
     }
     let (search, s) = match open(
@@ -96,6 +97,9 @@ fn attempt_reporting<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
+    if can_attack {
+        return can_attack_answer(q, &search, s);
+    }
     let rules = Rules::new(&search, max_positions);
     let mut root = match rules.best_line(&s) {
         Ok(root) => root,
@@ -123,10 +127,42 @@ fn attempt_reporting<'a>(
                 draws,
                 ..SolverReport::default()
             },
+            no_way: None,
         },
         positions: rules.positions.get(),
     };
     Ok((answer, Some(s)))
+}
+
+/// The Can attack line rules' answer (`attack.rs`, M6b 08).
+fn can_attack_answer<'a>(
+    q: &Question<'a>,
+    search: &Search<'a>,
+    s: Session<'a>,
+) -> Result<(Attempt, Option<Session<'a>>), Failure> {
+    let answer = match super::attack::answer(search, &s) {
+        Ok(answer) => answer,
+        Err(SolveError::TooBig) => return Ok((Attempt::TooBig, None)),
+        Err(e) => return Err(e.into()),
+    };
+    let tree = LineTree {
+        record: s.record().clone(),
+        node: q.node,
+        root: answer.root,
+    };
+    let attempt = Attempt::Answer {
+        answer: GoalAnswer::Odds {
+            odds: tree.root.odds(),
+            tree: Box::new(tree),
+            outs: answer.outs,
+            not_considered: not_considered(q.cards, &s, search.player),
+            skipped: answer.skipped,
+            solver: SolverReport::default(),
+            no_way: answer.no_way,
+        },
+        positions: answer.positions,
+    };
+    Ok((attempt, Some(s)))
 }
 
 /// A part of a conjunction: at least `n` cards of `group` in hand.
@@ -327,13 +363,14 @@ enum Decision {
 }
 
 /// A step of a line: a command, or the answer to the choice the engine asks.
+#[derive(Clone)]
 pub(super) enum Step {
     Command(Command),
     Choice(Vec<Pick>),
 }
 
 /// A step of the line as played, and the record nodes it finished.
-type Played = (Step, Vec<Node>);
+pub(super) type Played = (Step, Vec<Node>);
 
 /// Plays a step of the line, `card` being the card it plays or whose choice it answers.
 /// Returns the record nodes it finished. A step the engine refuses is `SolveError::Refused`
@@ -2478,7 +2515,7 @@ fn searches_into_hand(script: &'static Script) -> Vec<&'static Effect> {
 /// when the record doesn't name some prizes (a Live import), every unseen card, those prizes
 /// counted as in the deck (`docs/engine.md`, "Draws from an unknown deck"), as the engine's
 /// draws and searches count them.
-fn known_deck(s: &Session, player: crate::game::Player) -> crate::game::record::Contents {
+pub(super) fn known_deck(s: &Session, player: crate::game::Player) -> crate::game::record::Contents {
     let state = s.state();
     if let Some(contents) = &state.players[player as usize].deck.contents {
         return contents.clone();
@@ -2623,7 +2660,7 @@ impl Rules<'_, '_> {
 }
 
 /// The options' step, or the one line left when skips dropped the others (ADR 0007).
-fn one_or_options(mut lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
+pub(super) fn one_or_options(mut lines: Vec<(OptionPlay, Print, LineStep)>) -> LineStep {
     if lines.len() == 1 {
         return lines.remove(0).2;
     }
@@ -2706,7 +2743,7 @@ fn own_steps(lines: &[(OptionPlay, Print, LineStep)]) -> Vec<u32> {
         .collect()
 }
 
-fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {
+pub(super) fn chain(steps: Vec<Played>, end: LineStep) -> LineStep {
     steps.into_iter().rev().fold(end, |next, (step, nodes)| {
         let odds = next.odds();
         match step {

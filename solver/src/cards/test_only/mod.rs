@@ -13,6 +13,7 @@ pub mod discount_test_pokemon;
 pub mod double_colorless_energy;
 pub mod draw_2_pokemon;
 pub mod draw_4_supporter;
+pub mod draw_or_switch_supporter;
 pub mod energy_attach_item;
 pub mod energy_draw_2_pokemon;
 pub mod energy_draw_3_supporter;
@@ -42,6 +43,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     double_colorless_energy::def,
     draw_2_pokemon::def,
     draw_4_supporter::def,
+    draw_or_switch_supporter::def,
     energy_draw_2_pokemon::def,
     energy_attach_item::def,
     energy_draw_3_supporter::def,
