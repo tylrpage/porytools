@@ -682,7 +682,9 @@ fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
         let mut q = question(&cards, &record, &goal);
         q.node = Some(NODE_158);
         let Attempt::Answer {
-            answer: GoalAnswer::Odds { odds, skipped, tree, .. },
+            answer: GoalAnswer::Odds {
+                odds, skipped, tree, ..
+            },
             ..
         } = rules_attempt(&q, POSITION_CAP).unwrap()
         else {

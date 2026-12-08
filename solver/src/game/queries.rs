@@ -342,6 +342,76 @@ pub fn last_evolved_turn(state: &State, card: Id) -> Option<u32> {
     play_turns(state, card)?.1
 }
 
+/// The stack (bottom → top) of the Pokémon whose bottom card is `bottom`, as it was just before
+/// the history's action at `index`: followed from the changes that moved cards into, onto and
+/// out of play. Empty if it wasn't in play then.
+pub fn stack_before(state: &State, bottom: Id, index: usize) -> Vec<Id> {
+    let mut stack: Vec<Id> = Vec::new();
+    for step in &state.history[..index.min(state.history.len())] {
+        for change in &step.action.changes {
+            let (cards, zone): (Vec<Id>, Option<Zone>) = match &change.kind {
+                ChangeKind::Move { cards, to } => (cards.clone(), Some(to.zone)),
+                ChangeKind::FromDeck { cards, to, .. } => {
+                    (cards.iter().map(|c| c.id).collect(), Some(to.zone))
+                }
+                ChangeKind::ToDeck { cards, .. } => (cards.clone(), None),
+                _ => continue,
+            };
+            match zone {
+                Some(Zone::Stack { on }) if stack.contains(&on) => {
+                    stack.retain(|c| !cards.contains(c));
+                    stack.extend(cards);
+                }
+                Some(Zone::Active | Zone::Bench) => {
+                    if cards.contains(&bottom) && stack.is_empty() {
+                        stack.push(bottom);
+                    }
+                }
+                Some(Zone::Attached { .. }) => {}
+                _ => {
+                    if cards.contains(&bottom) {
+                        stack.clear();
+                    } else {
+                        stack.retain(|c| !cards.contains(c));
+                    }
+                }
+            }
+        }
+    }
+    stack
+}
+
+/// Whether the Pokémon that `card` is part of is its owner's Active and has stayed there,
+/// neither evolving nor devolving, since the history's action at `index` (the boundary of a
+/// lockout, `docs/engine.md`, "Lockouts"): after that action, no switch of its owner's Active,
+/// no card put onto it, and no card it had then moved anywhere.
+pub fn stayed_active_since(state: &State, card: Id, index: usize) -> bool {
+    let Some(owner) = state
+        .players
+        .iter()
+        .position(|p| p.active.as_ref().is_some_and(|pk| pk.stack.contains(&card)))
+    else {
+        return false;
+    };
+    let now = &state.players[owner].active.as_ref().expect("found").stack;
+    let then = stack_before(state, now[0], index + 1);
+    if then.is_empty() {
+        return false;
+    }
+    let ours = |id: &Id| then.contains(id) || now.contains(id);
+    state.history.iter().skip(index + 1).all(|step| {
+        step.action.changes.iter().all(|change| match &change.kind {
+            ChangeKind::Switch { player, .. } => *player as usize != owner,
+            ChangeKind::Move { cards, to } => {
+                !cards.iter().any(ours) && !matches!(to.zone, Zone::Stack { on } if ours(&on))
+            }
+            ChangeKind::FromDeck { to, .. } => !matches!(to.zone, Zone::Stack { on } if ours(&on)),
+            ChangeKind::ToDeck { cards, .. } => !cards.iter().any(ours),
+            _ => true,
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

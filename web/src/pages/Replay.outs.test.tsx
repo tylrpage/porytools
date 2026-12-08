@@ -53,10 +53,11 @@ describe('the outs line', () => {
     const outs = summary.closest('details')!
     // One list (owner, 2026-12-04): Riolu, the Basic Fighting Energy Lunar Cycle discards (in
     // the deck and in the hand, named once), and Lunar Cycle itself on the Lunatone in play, by
-    // Ability and Pokémon: no "for what". Riolu's attack has no effect yet.
-    expect(summary).toHaveTextContent(/^Outs \(3, 1 unsupported\)$/)
+    // Ability and Pokémon: no "for what". Riolu (MEG-76) is supported: its Accelerating Stab
+    // has a card file (an unsupported out: Replay.analysis-wasm.test.tsx).
+    expect(summary).toHaveTextContent(/^Outs \(3\)$/)
     expect(outs).toHaveTextContent(
-      /^Outs \(3, 1 unsupported\)Riolu \(unsupported\), Basic Fighting Energy, Lunar Cycle \(Lunatone\)$/,
+      /^Outs \(3\)Riolu, Basic Fighting Energy, Lunar Cycle \(Lunatone\)$/,
     )
   }, 20_000)
 })

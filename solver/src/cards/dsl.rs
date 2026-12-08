@@ -18,7 +18,9 @@ pub use crate::engine::Type::{
     Colorless, Darkness, Dragon, Fighting, Fire, Grass, Lightning, Metal, Psychic, Water,
 };
 pub use crate::engine::Whose::{Opponents, Yours};
-pub use crate::engine::{Condition, Count, Each, Effect, Filter, Property, Stage, Trigger, Type, Whose};
+pub use crate::engine::{
+    Condition, Count, Each, Effect, Filter, Lockout, Property, Stage, Trigger, Type, Whose,
+};
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
 
@@ -478,6 +480,39 @@ pub fn draw_until(n: u32) -> Effect {
 /// for the test-only kit (M6 35, owner 2026-12-03).
 pub fn more_damage_this_turn(n: u32) -> Effect {
     Effect::MoreDamageThisTurn { amount: n }
+}
+
+/// "During your next turn, this Pokémon can't use `attack`." A lockout (`docs/engine.md`,
+/// "Lockouts"): nothing happens as the attack runs and it writes no change; on its user's next
+/// turn the Lockouts query reads it from the attack in the history, and using that attack is
+/// `AttackLockedOut` while the Pokémon has stayed in the Active Spot, neither evolving nor
+/// devolving. Only as a step the attack always runs (not under a condition or a coin flip).
+/// Added by Riolu ASC-112 and Mega Lucario ex ASC-113.
+pub fn this_pokemon_cant_use_next_turn(attack: &'static str) -> Effect {
+    Effect::Lockout(Lockout::ThisPokemonCantUse(attack))
+}
+
+/// "During your opponent's next turn, the Defending Pokémon can't attack." A lockout, read as
+/// `this_pokemon_cant_use_next_turn` is: on the opponent's next turn, their Active that was the
+/// Defending Pokémon and has stayed in the Active Spot, neither evolving nor devolving, can't
+/// attack (`AttackLockedOut`). Added for M6b 05 (no real card file yet).
+pub fn defending_cant_attack_next_turn() -> Effect {
+    Effect::Lockout(Lockout::DefendingCantAttack)
+}
+
+/// "During your opponent's next turn, the Defending Pokémon can't retreat." As
+/// `defending_cant_attack_next_turn`; retreating is `RetreatLockedOut` (switching by an effect
+/// is still legal). Added by the test-only Clinging Test Pokémon.
+pub fn defending_cant_retreat_next_turn() -> Effect {
+    Effect::Lockout(Lockout::DefendingCantRetreat)
+}
+
+/// "During your opponent's next turn, they can't play any Item cards from their hand." A
+/// lockout on the player: on the opponent's next turn, playing an Item card (a Trainer whose
+/// kind is Item; Pokémon Tools aren't Items) is `ItemsLockedOut`. Added by the test-only
+/// Clinging Test Pokémon.
+pub fn opponent_cant_play_items_next_turn() -> Effect {
+    Effect::Lockout(Lockout::OpponentCantPlayItems)
 }
 
 /// Test-only (M6 35): an effect no speed-up rule has classified. It does nothing, and no

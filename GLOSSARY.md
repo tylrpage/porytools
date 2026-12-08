@@ -155,7 +155,7 @@ _Avoid_: ability lock, nullify, negate
 **Lockout**:
 A lasting restriction from an attack on a Pokémon or player for a later turn ("during your
 next turn, this Pokémon can't use Mega Brave", "can't attack during your opponent's next
-turn"). On a Pokémon it ends when that Pokémon moves to the Bench or evolves.
+turn"). On a Pokémon it ends when that Pokémon moves to the Bench, evolves or devolves.
 _Avoid_: cooldown, attack lock
 
 **Provides**:

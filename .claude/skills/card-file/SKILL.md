@@ -205,6 +205,15 @@ card that added it. Read the doc comment before using a word.
 | `flip_a_coin()` | Flip a coin. | Zeraora |
 | `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
 
+**Lockout words** (an attack's lasting "can't", `docs/engine.md`, "Lockouts"; a step the attack always runs, never under a condition or a coin flip)
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `this_pokemon_cant_use_next_turn("Mega Brave")` | "During your next turn, this Pokémon can't use Mega Brave." | Riolu ASC-112, Mega Lucario ex |
+| `defending_cant_attack_next_turn()` | "During your opponent's next turn, the Defending Pokémon can't attack." | M6b 05 (test-only Clinging Test Pokémon) |
+| `defending_cant_retreat_next_turn()` | "During your opponent's next turn, the Defending Pokémon can't retreat." | test-only Clinging Test Pokémon |
+| `opponent_cant_play_items_next_turn()` | "During your opponent's next turn, they can't play any Item cards from their hand." | test-only Clinging Test Pokémon |
+
 **Filters** (every property must hold; build a `Filter` only with these words, never by its fields)
 
 | Word | Text it means | Added by |
@@ -279,7 +288,7 @@ Bangle (`wht/`, a Tool with a target, a condition and a kind applied in M8),
 Nighttime Mine (`asc/`, a Stadium), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
-(attacks).
+(attacks), Riolu and Mega Lucario ex (`asc/`, a lockout).
 
 ## 6. Rules the card must follow (owner rulings, `docs/engine.md`)
 

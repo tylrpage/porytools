@@ -18,6 +18,7 @@ mod exact_draws;
 mod known_cards_search;
 #[cfg(test)]
 mod known_deck_order;
+pub mod lockout;
 mod rng;
 mod setup;
 mod trigger;
@@ -48,6 +49,7 @@ pub use continuous::{
     Target, ValueKind, modified_cost,
 };
 pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose};
+pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
 pub use trigger::Trigger;
 
@@ -895,6 +897,14 @@ pub enum Reason {
     /// A restriction that works says the player can't play ACE SPEC cards (Genesect's ACE
     /// Nullifier, with a Tool attached).
     AceSpecRestricted,
+    /// A lockout from last turn's attack says the Pokémon can't use this attack (Mega Brave:
+    /// "During your next turn, this Pokémon can't use Mega Brave"; the Defending Pokémon
+    /// "can't attack").
+    AttackLockedOut,
+    /// A lockout from the opponent's last attack says the Defending Pokémon can't retreat.
+    RetreatLockedOut,
+    /// A lockout from the opponent's last attack says the player can't play Item cards.
+    ItemsLockedOut,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1121,6 +1131,11 @@ impl<'c> Session<'c> {
     /// matter (the Can attack goal part, `docs/solver.md`).
     pub fn attack_ready(&self, player: Player, position: u8) -> bool {
         turn::attack_ready(self, player, position)
+    }
+
+    /// The lockouts from attacks in force on the player this turn (`lockout::lockouts`).
+    pub fn lockouts(&self, player: Player) -> Lockouts {
+        lockout::lockouts(self, player)
     }
 
     /// Runs a command, or rejects it with the reason (writing nothing).

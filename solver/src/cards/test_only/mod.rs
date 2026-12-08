@@ -4,6 +4,7 @@
 
 pub mod basic_fighting_energy;
 pub mod bench_draw_supporter;
+pub mod clinging_test_pokemon;
 pub mod damage_item;
 pub mod devolve_item;
 pub mod discard_draw_supporter;
@@ -31,6 +32,7 @@ use super::CardDef;
 pub const ALL: &[fn() -> CardDef] = &[
     basic_fighting_energy::def,
     bench_draw_supporter::def,
+    clinging_test_pokemon::def,
     damage_item::def,
     devolve_item::def,
     discard_draw_supporter::def,

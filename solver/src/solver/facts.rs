@@ -198,7 +198,8 @@ impl Effect {
             Effect::ShuffleDeck
             | Effect::SwitchActive { .. }
             | Effect::SpecialCondition { .. }
-            | Effect::MoreDamageThisTurn { .. } => q,
+            | Effect::MoreDamageThisTurn { .. }
+            | Effect::Lockout(_) => q,
             Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
                 harmless: false,
                 shuffles_hand: true,

@@ -382,6 +382,21 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   Pokémon can't attack / retreat during your opponent's next turn", "can't play Items"), when
   that card has a card file. A lockout on a Pokémon ends when it moves to the Bench or evolves
   (Mega Brave again after Switch and back; Riolu evolved is free).
+  Built in M6b 05 (`engine/lockout.rs`): an attack's script states a lockout as a step that
+  does nothing as it runs (`this_pokemon_cant_use_next_turn("…")`,
+  `defending_cant_attack_next_turn()`, `defending_cant_retreat_next_turn()`,
+  `opponent_cant_play_items_next_turn()`); only a step the attack always runs counts (not
+  under a condition or a coin flip). The Lockouts query reads the player's own attack of
+  global turn t−2 and the opponent's of t−1 from the history, with the attacking Pokémon's
+  top card then, and keeps a lockout on a Pokémon while it has stayed in the Active Spot since
+  the attack (no switch of its owner's Active, no card put onto it, no card of it moved): so
+  devolving ends it too, as it ends Special Conditions. "The Defending Pokémon" is the locked
+  player's Active, if it has stayed there since. Reasons: `AttackLockedOut`,
+  `RetreatLockedOut` (switching by an effect stays legal), `ItemsLockedOut` (Item cards only:
+  Pokémon Tools aren't Items). An opponent's attack with no card file has no script, so no
+  lockout. The solver's Can attack reads it (`attack_ready`), and the position key holds the
+  lockouts in force. Card files: Riolu ASC-112, Mega Lucario ex ASC-113 (Mega Brave; Aura Jab
+  a gap), test-only Clinging Test Pokémon (the opponent's three).
 - **The opponent's board.** From a replay node, restrictions and modifiers come from the
   opponent's real public board (their Active, Tools, Stadium, last attack); their unknown hand
   is never read. From a decklist or the setup horizons the placeholder has no effects.
@@ -704,7 +719,7 @@ test-only cards in `solver/src/cards/testing.rs` (`BLANK_ITEM`, `BLANK_ITEM_2`,
 card has their prints, so no card file can claim them, and writing a card file never breaks a
 test about something else. Real cards stand in only where a test is about that card (and
 `unsupported.rs`, which asserts each card it uses is unsupported). Real cards the solver tests
-still rely on as blank (Kadabra, Mega Lucario ex…) are listed in `testing::USED_AS_BLANK`; a
+still rely on as blank (Alakazam, Hariyama…) are listed in `testing::USED_AS_BLANK`; a
 fast test fails, naming the card, once one gets a card file. `testing::real_cards()` is the
 data without them (the card support data).
 

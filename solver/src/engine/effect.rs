@@ -97,6 +97,9 @@ pub enum Effect {
     MoreDamageThisTurn {
         amount: u32,
     },
+    /// A lasting "can't" effect of an attack (`lockout::Lockout`): nothing happens as it
+    /// runs; the Lockouts query reads it from the attack in the history.
+    Lockout(super::Lockout),
     /// The player draws `count` cards for each of `each` (as many as the deck has, if fewer).
     DrawFor {
         count: u32,
@@ -375,6 +378,9 @@ pub(super) fn check_play(s: &Session, player: Player, card: Id) -> Result<(), Re
     {
         return Err(reason);
     }
+    if data.trainer.as_deref() == Some("Item") && super::lockout::lockouts(s, player).items {
+        return Err(Reason::ItemsLockedOut);
+    }
     if data.is_stadium() {
         return check_stadium(s, player, data);
     }
@@ -642,7 +648,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
         Effect::DiscardTools { .. } => tools_in_play(s, player).is_empty(),
-        Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => false,
+        Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => false,
     }
 }
 
@@ -1102,7 +1108,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
-            Effect::MoreDamageThisTurn { .. } | Effect::Unclassified => Ok(None),
+            Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
             Effect::EvolveSkippingStage1 => {
                 let basics: Vec<Id> = stage_2_targets(s, player)
                     .into_iter()
@@ -1417,6 +1423,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::OpponentDraws { .. }
         | Effect::DiscardTools { .. }
         | Effect::MoreDamageThisTurn { .. }
+        | Effect::Lockout(_)
         | Effect::Unclassified => {
             unreachable!("always supported")
         }
@@ -1576,6 +1583,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
         | Effect::MoreDamageThisTurn { .. }
+        | Effect::Lockout(_)
         | Effect::Unclassified => {
             unreachable!("this step has no choice")
         }

@@ -333,7 +333,10 @@ fn a_deck_search_never_offers_more_than_the_cards_left_in_the_deck() {
     assert!(search.options.contains(&Pick::Print(BUDEW.into())), "{search:?}");
     assert!(search.options.contains(&Pick::Print(DREEPY.into())), "{search:?}");
     assert_eq!((search.min, search.max), (0, 1));
-    assert!(s.answer(&[Pick::Print(BUDEW.into()), Pick::Print(DREEPY.into())]).is_err());
+    assert!(
+        s.answer(&[Pick::Print(BUDEW.into()), Pick::Print(DREEPY.into())])
+            .is_err()
+    );
     s.answer(&[Pick::Print(DREEPY.into())]).unwrap();
     assert_eq!(s.state().players[0].deck.count, 0);
     assert_checks(&s);

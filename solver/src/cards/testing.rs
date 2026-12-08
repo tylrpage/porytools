@@ -91,6 +91,10 @@ pub const KNOCK_OUT_DRAW_POKEMON: &str = "TEST-25";
 /// this Pokémon is in the Active Spot, your opponent's Active Pokémon has no Abilities."
 /// (`test_only/remover_test_pokemon.rs`). Two facing each other are a cycle.
 pub const REMOVER_POKEMON: &str = "TEST-26";
+/// A test-only Basic Pokémon whose free attacks lock out the opponent for their next turn:
+/// Clinging Bite (the Defending Pokémon can't retreat), Glare (it can't attack) and Item Jam
+/// (they can't play Item cards) (`test_only/clinging_test_pokemon.rs`).
+pub const CLINGING_POKEMON: &str = "TEST-27";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -101,8 +105,6 @@ pub const USED_AS_BLANK: &[&str] = &[
     "ASC-160", // Dragapult ex
     "MEG-73",  // Hariyama
     "MEG-75",  // Solrock
-    "MEG-76",  // Riolu
-    "MEG-77",  // Mega Lucario ex
     "MEG-127", // Risky Ruins
 ];
 
@@ -170,7 +172,13 @@ const TEST_ONLY_CARDS: &str = r#"[
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-25"},
     {"kind": "pokemon", "name": "Remover Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Hush", "text": "As long as this Pokémon is in the Active Spot, your opponent's Active Pokémon has no Abilities."}],
-     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-26"}
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-26"},
+    {"kind": "pokemon", "name": "Clinging Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+        {"name": "Clinging Bite", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon can't retreat."},
+        {"name": "Glare", "cost": [], "damage": "", "text": "During your opponent's next turn, the Defending Pokémon can't attack."},
+        {"name": "Item Jam", "cost": [], "damage": "", "text": "During your opponent's next turn, they can't play any Item cards from their hand."}],
+     "retreat": 1, "rules": [], "id": "TEST-27"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

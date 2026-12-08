@@ -9,10 +9,9 @@ file lands.
 - **Damage-counter placement** (2): Flutter Mane PRE-43 (Hex Hurl, in any way you like),
   Alakazam MEG-56 (Powerful Hand, counters per card in hand). Alakazam's Psychic Draw is
   covered (`when_played_from_hand_to_evolve`, as Kadabra's).
-- **Attack lockout, "can't use this attack next turn"** (2): Riolu ASC-112 (Accelerating
-  Stab), Mega Lucario ex ASC-113 (Mega Brave). M6b 05.
 - **Attach several Energy from the discard pile in any way you like** (1): Mega Lucario ex
-  ASC-113 (Aura Jab); nearest word attaches one card to one Pokémon.
+  ASC-113 (Aura Jab; its Mega Brave has a card file); nearest word attaches one card to one
+  Pokémon.
 - **Look at the top N cards, take some** (1): Bug Catching Set PRE-102.
 - **Item / Tool / Stadium filters in `dsl.rs`** (1): Secret Box TWM-163 (everything else
   exists; best next candidate for the main session).

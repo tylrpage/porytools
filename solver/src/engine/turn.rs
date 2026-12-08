@@ -528,6 +528,9 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
                 return Err(Reason::NotOnBench);
             }
             stopped_by_condition(s, player)?;
+            if super::lockout::lockouts(s, player).retreat_locked(active_bottom(s, player)) {
+                return Err(Reason::RetreatLockedOut);
+            }
             if retreated_this_turn(&s.state, player) {
                 return Err(Reason::AlreadyRetreated);
             }
@@ -548,6 +551,9 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
                 return Err(Reason::FirstTurnGoingFirst);
             }
             stopped_by_condition(s, player)?;
+            if attack_locked(s, player, attack) {
+                return Err(Reason::AttackLockedOut);
+            }
             if attack_script(s, player, attack).is_none() {
                 return Err(Reason::AttackUnsupported);
             }
@@ -569,7 +575,27 @@ pub(super) fn attack_ready(s: &Session, player: Player, attack: u8) -> bool {
     if active_attack(s, player, attack).is_none() {
         return false;
     }
-    stopped_by_condition(s, player).is_ok() && cost_met(s, player, &attack_cost(s, player, attack))
+    stopped_by_condition(s, player).is_ok()
+        && !attack_locked(s, player, attack)
+        && cost_met(s, player, &attack_cost(s, player, attack))
+}
+
+/// The bottom card of the player's Active (checked to be there).
+fn active_bottom(s: &Session, player: Player) -> Id {
+    s.state.players[player as usize]
+        .active
+        .as_ref()
+        .expect("checked")
+        .stack[0]
+}
+
+/// Whether a lockout from last turn's attacks stops the Active's attack at `position`
+/// (`lockout::lockouts`).
+fn attack_locked(s: &Session, player: Player, position: u8) -> bool {
+    let Some(name) = active_attack(s, player, position).map(|a| a.name.as_str()) else {
+        return false;
+    };
+    super::lockout::lockouts(s, player).attack_locked(active_bottom(s, player), name)
 }
 
 /// Asleep and Paralyzed stop the Active from attacking and retreating.

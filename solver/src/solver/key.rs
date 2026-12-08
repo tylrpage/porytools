@@ -6,7 +6,8 @@
 //! A key covers everything that can change what follows: the whole table (each deck's known
 //! top and bottom, its pool's count and contents), the facts the rules read from the history
 //! (what each player did this turn, when each Pokémon in play came into play, last
-//! evolved and whether it devolved this turn, which used its Ability, who has looked at their deck), and, before the player's
+//! evolved and whether it devolved this turn, which used its Ability, the lockouts in force,
+//! who has looked at their deck), and, before the player's
 //! first deck search, what they knew of their deck (draws and searches are chances from it).
 //! The history before the node the search starts from is the same for every position of the
 //! search, so its other facts are left out.
@@ -54,7 +55,7 @@ use std::collections::HashMap;
 
 use super::inert::{Inert, InertAs};
 use crate::card_data::{Cards, Kind};
-use crate::engine::{Command, Pick, Session};
+use crate::engine::{Command, Locked, Pick, Session};
 use crate::game::action::ConditionKind;
 use crate::game::knowledge::own_deck_with_weights;
 use crate::game::queries::{
@@ -390,6 +391,7 @@ impl<'a> Keys<'a> {
     pub(super) fn table(&self, s: &Session) -> Table {
         let state = s.state();
         let used = abilities_used_this_turn(state);
+        let locks = [s.lockouts(0), s.lockouts(1)];
         let describe = |pk: &Pokemon| {
             let mut key: Key = pk.stack.iter().map(|&id| self.print(state, id)).collect();
             key.push(END);
@@ -416,6 +418,22 @@ impl<'a> Keys<'a> {
             if conditions.rotation == Some(ConditionKind::Paralyzed) {
                 key.push(paralysis_ends(state, bottom).unwrap_or(NONE));
             }
+            // Attacking and retreating read the lockouts in force on it.
+            let top = pk.stack.last().and_then(|&id| s.card(id));
+            let locked: Vec<u32> = locks
+                .iter()
+                .flat_map(|l| &l.pokemon)
+                .filter(|(id, _)| *id == bottom)
+                .map(|(_, locked)| match locked {
+                    Locked::Attack(name) => top
+                        .and_then(|c| c.attacks.iter().position(|a| a.name == *name))
+                        .map_or(NONE - 3, |i| i as u32),
+                    Locked::AnyAttack => NONE - 2,
+                    Locked::Retreat => NONE - 1,
+                })
+                .collect();
+            key.push(locked.len() as u32);
+            key.extend(locked);
             Described {
                 stack: pk.stack.clone(),
                 attached: pk.attached.clone(),
@@ -495,6 +513,7 @@ impl<'a> Keys<'a> {
                 supporter_played_this_turn(state, self.cards, p) as u32,
                 stadium_played_this_turn(state, self.cards, p) as u32,
                 retreated_this_turn(state, p) as u32,
+                s.lockouts(p).items as u32,
             ]);
             for (place, d) in &table.pokemon[p as usize] {
                 key.push(*place as u32);

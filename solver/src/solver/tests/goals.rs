@@ -102,6 +102,48 @@ fn a_paralyzed_or_asleep_active_fails_can_attack() {
 }
 
 #[test]
+fn a_lockout_from_last_turns_attack_fails_can_attack() {
+    // Going first: Riolu (ASC-112) with {F} on turn 1; on turn 2 it evolves into Mega Lucario
+    // ex, a second {F}, and uses Mega Brave ("During your next turn, this Pokémon can't use
+    // Mega Brave"). At your turn 3 nothing in hand can move it to the Bench: Mega Brave can't
+    // be used this turn, though its cost is paid. The turn after, it can.
+    const RIOLU_ASC: &str = "ASC-112";
+    let deck = vec![
+        (RIOLU_ASC.into(), 4),
+        (MEGA_LUCARIO_EX.into(), 4),
+        (FIGHTING.into(), 52),
+    ];
+    let hand = [
+        RIOLU_ASC,
+        MEGA_LUCARIO_EX,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+        FIGHTING,
+    ];
+    let mut s = your_turn_1(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
+    let lucario = active(&s);
+    attach(&mut s, FIGHTING, lucario);
+    next_turn(&mut s, FIGHTING);
+    let card = crate::cards::testing::in_hand(&s, MEGA_LUCARIO_EX)[0];
+    s.submit(Command::Evolve { card, onto: lucario }).unwrap();
+    attach(&mut s, FIGHTING, lucario);
+    attack(&mut s, 1);
+    s.call(crate::engine::Outcome::Cards(prints(&[FIGHTING])))
+        .unwrap();
+    let goal = can_attack(MEGA_LUCARIO_EX, "Mega Brave");
+    let record = s.record();
+    assert_eq!(odds_at(record, record.main_line_end(), &goal), 0.0);
+    next_turn(&mut s, FIGHTING);
+    let record = s.record();
+    assert_eq!(
+        answer_at(record, record.main_line_end(), &goal),
+        GoalOdds::AlreadyTrue
+    );
+}
+
+#[test]
 fn a_cost_one_short_fails_can_attack() {
     // Makuhita with {F} attached and this turn's Energy already attached: Confront {F}{F} is
     // one Energy short.
