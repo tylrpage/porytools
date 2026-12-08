@@ -5,7 +5,7 @@
 // (whose build image has no Rust) it installs both first: rustup's minimal profile and the
 // prebuilt wasm-pack binary, about a minute.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -33,6 +33,23 @@ function run(cmd: string, args: string[], cwd = web): void {
 
 function sh(script: string): void {
   execFileSync('sh', ['-c', script], { stdio: 'inherit' })
+}
+
+// --if-stale (`npm test` and `npm run dev` run it first): build only when a solver source is
+// newer than the built WASM, e.g. after the work queue lands a ticket or a pull. Git gives the
+// files it changes a fresh mtime, so mtimes are enough.
+if (process.argv.includes('--if-stale')) {
+  const built = path.join(web, 'src', 'game', 'wasm', 'porytools_solver_bg.wasm')
+  const builtAt = existsSync(built) ? statSync(built).mtimeMs : 0
+  const sources = ['src', '.cargo', 'Cargo.toml', 'Cargo.lock'].map((p) => path.join(solver, p))
+  const newest = (p: string): number => {
+    if (!existsSync(p)) return 0
+    const stat = statSync(p)
+    if (!stat.isDirectory()) return stat.mtimeMs
+    return Math.max(stat.mtimeMs, ...readdirSync(p).map((e) => newest(path.join(p, e))))
+  }
+  if (Math.max(...sources.map(newest)) <= builtAt) process.exit(0)
+  console.log('The solver changed since the last WASM build: rebuilding (about a minute)…')
 }
 
 if (!has('cargo')) {
