@@ -1,6 +1,9 @@
 {
   "$comment": "Fixes and additions on top of the sources. patches: fields merged over a source card, keyed by print ID (\"PBL-42\") or, to fix a wrong number, the source's own ID (\"zsv10pt5-80\"). sets / cards: sets and cards the sources haven't added yet, in pokemon-tcg-data's format; cards are keyed by set ID. The build warns when an entry becomes redundant.",
   "patches": {
+    "TWM-226": {
+      "regulationMark": "G"
+    },
     "PBL-42": {
       "subtypes": ["Basic"]
     },
