@@ -57,6 +57,12 @@ Where each is built is in brackets; the spec there has the detail.
   Energy") may find nothing even when the deck holds one, since whether it does is hidden. A
   search for "any card" must take one when the deck has cards, since that is public.
   (2026-12-07)
+- "Up to N" in a Trainer or an Ability, over cards both players can see (in play, the
+  discard pile), must take at least 1 when there is one: Tool Scrapper discards at least 1
+  Tool, Sacred Ash and Night Stretcher take at least 1 card. With none there, the card does
+  nothing and can't be played (above). Over hidden cards (a deck search) it may take 0, as
+  above. An attack's "up to" may take 0: Mega Lucario ex's Aura Jab may attach no Fighting
+  Energy. (2026-12-07)
 - The same rules apply to Abilities (activated and triggered). An attack has no costs or
   "would do nothing" check: an attack is legal whatever its effect does.
 - Switching by an effect isn't the turn's retreat. An effect putting a Pokémon onto the
