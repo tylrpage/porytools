@@ -3,3 +3,4 @@
 pub(super) mod dudunsparce;
 pub(super) mod festival_grounds;
 pub(super) mod flutter_mane;
+pub(super) mod kieran;

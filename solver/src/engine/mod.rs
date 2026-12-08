@@ -345,6 +345,9 @@ pub enum ChoiceKind {
     /// How far a Pokémon devolves: the card of its stack left on top (the Evolution cards
     /// above it go to the hand).
     Devolve,
+    /// Which mode of a "Choose 1" card runs: one option per mode offered, its index in the
+    /// card file (`Pick::Count`).
+    Mode,
 }
 
 /// One pick of a choice's answer. Crosses to the web in a line tree (as `ChoicePick`: the

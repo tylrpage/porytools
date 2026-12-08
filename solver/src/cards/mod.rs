@@ -194,6 +194,7 @@ const ALL: &[fn() -> CardDef] = &[
     pre::dudunsparce::def,
     pre::festival_grounds::def,
     pre::flutter_mane::def,
+    pre::kieran::def,
     sfa::genesect::def,
     por::growing_grass_energy::def,
     por::judge::def,

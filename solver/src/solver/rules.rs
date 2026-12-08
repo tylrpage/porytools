@@ -378,6 +378,7 @@ fn choice_words(kind: ChoiceKind) -> String {
         ChoiceKind::Search => "its search".into(),
         ChoiceKind::May => "whether to use its Ability".into(),
         ChoiceKind::InPlay => "the Pokémon it goes onto".into(),
+        ChoiceKind::Mode => "its mode".into(),
         other => format!("its {other:?} choice"),
     }
 }
@@ -2263,9 +2264,14 @@ impl Rules<'_, '_> {
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
     /// a discard takes spare cards.
     fn answer(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
-        // Which Pokémon a Tool goes onto (or Rare Candy evolves), or which Benched Pokémon
-        // Switch brings in, doesn't change an In hand goal: the first that may.
-        if matches!(choice.kind, ChoiceKind::InPlay | ChoiceKind::Benched) {
+        // Which Pokémon a Tool goes onto (or Rare Candy evolves), which Benched Pokémon
+        // Switch brings in, or which mode of a "Choose 1" card runs (Kieran's: a switch or
+        // more damage), doesn't change an In hand goal: the first that may. A card whose modes
+        // move cards will need its mode picked by the effect the rule played it for.
+        if matches!(
+            choice.kind,
+            ChoiceKind::InPlay | ChoiceKind::Benched | ChoiceKind::Mode
+        ) {
             return choice.options.iter().take(choice.min as usize).cloned().collect();
         }
         if self.thinning.get() {

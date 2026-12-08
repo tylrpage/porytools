@@ -8,8 +8,9 @@
 //! take cards back from anywhere.
 //!
 //! Facts that depend on a card (does this search find it?) carry filters and zones, not
-//! answers. `When` and `FlipCoin` carry their inner effect, and `Effect::walk` yields the
-//! facts of an effect and of every effect inside it, so readers never recurse themselves.
+//! answers. `When` and `FlipCoin` carry their inner effect and `Modes` each mode's steps
+//! (`Effect::inner`), and `Effect::walk` yields the facts of an effect and of every effect
+//! inside it, so readers never recurse themselves: each mode reads as its own effects.
 //!
 //! Readers that match a whole script's shape keep their own match, as the facts can't say it:
 //! - `thin::shuffle_then_draw`: a Supporter that is exactly "shuffle your hand into your deck,
@@ -49,7 +50,7 @@ pub(crate) struct SearchFact<'a> {
     pub(crate) filter: &'a Filter,
 }
 
-/// What the solver reads of one effect, not counting the effect inside it (`inner`).
+/// What the solver reads of one effect, not counting the effects inside it (`Effect::inner`).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct EffectFacts<'a> {
     /// The facts below are the kind's own; `false`: the conservative answers of an unknown kind.
@@ -60,8 +61,6 @@ pub(crate) struct EffectFacts<'a> {
     /// Harmless for a goal in the hand (owner, 2026-12-03): it can't move a card between zones
     /// (effects on damage, switching an Active, Special Conditions and a deck shuffle alone).
     pub(crate) harmless: bool,
-    /// The effect that runs inside this one (`When`'s `then`, `FlipCoin`'s `heads`).
-    pub(crate) inner: Option<&'a Effect>,
     /// A condition the effect reads (`When`'s, or a draw's count instead).
     pub(crate) condition: Option<Condition>,
     pub(crate) discard: Option<DiscardFact<'a>>,
@@ -104,7 +103,6 @@ impl EffectFacts<'static> {
         known: true,
         classified: true,
         harmless: true,
-        inner: None,
         condition: None,
         discard: None,
         search: None,
@@ -129,7 +127,6 @@ impl EffectFacts<'static> {
         known: false,
         classified: false,
         harmless: false,
-        inner: None,
         condition: None,
         discard: None,
         search: None,
@@ -199,6 +196,8 @@ impl Effect {
             | Effect::SwitchActive { .. }
             | Effect::SpecialCondition { .. }
             | Effect::MoreDamageThisTurn { .. }
+            | Effect::ThisTurn(_)
+            | Effect::Modes(_)
             | Effect::Lockout(_) => q,
             Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
                 harmless: false,
@@ -222,15 +221,11 @@ impl Effect {
                 draws: true,
                 ..q
             },
-            Effect::When { condition, then } => EffectFacts {
-                inner: Some(then),
+            Effect::When { condition, .. } => EffectFacts {
                 condition: Some(*condition),
                 ..q
             },
-            Effect::FlipCoin { heads } => EffectFacts {
-                inner: heads.as_deref(),
-                ..q
-            },
+            Effect::FlipCoin { .. } => q,
             Effect::ShuffleThisPokemonIntoDeck => EffectFacts {
                 harmless: false,
                 returns_from_play: true,
@@ -297,9 +292,26 @@ impl Effect {
         }
     }
 
-    /// The facts of this effect, then of each effect inside it.
+    /// The effects that run inside this one: `When`'s `then`, `FlipCoin`'s `heads`, each
+    /// step of each of `Modes`' modes.
+    fn inner(&self) -> Vec<&Effect> {
+        match self {
+            Effect::When { then, .. } => vec![then],
+            Effect::FlipCoin { heads } => heads.as_deref().into_iter().collect(),
+            Effect::Modes(modes) => modes.iter().flatten().collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The facts of this effect, then of each effect inside it, depth first.
     pub(crate) fn walk(&self) -> impl Iterator<Item = EffectFacts<'_>> {
-        std::iter::successors(Some(self.facts()), |f| f.inner.map(Effect::facts))
+        let mut out = Vec::new();
+        let mut stack = vec![self];
+        while let Some(effect) = stack.pop() {
+            out.push(effect.facts());
+            stack.extend(effect.inner().into_iter().rev());
+        }
+        out.into_iter()
     }
 }
 
@@ -340,5 +352,25 @@ impl Trigger {
             Trigger::PlayedFromHandToBench => true,
             Trigger::PlayedFromHandToEvolve => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::cards::dsl::*;
+
+    #[test]
+    fn a_choose_one_walks_each_modes_steps_as_its_own_effects() {
+        // A draw in one mode and a search in the other: both are read, after the modes.
+        let modes = choose_one([
+            Script::from(draw(2)),
+            search(Deck, pokemon(), up_to(1), Hand).then(shuffle_deck()),
+        ]);
+        let facts: Vec<_> = modes.walk().collect();
+        assert_eq!(facts.len(), 4);
+        assert!(facts[0].harmless && !facts[0].draws);
+        assert!(facts[1].draws);
+        assert!(facts[2].search.is_some());
+        assert!(!facts.iter().all(|f| f.harmless));
     }
 }

@@ -160,6 +160,7 @@ card that added it. Read the doc comment before using a word.
 | `provided(condition)` | "if you have Solrock in play" (a condition of playing it) | Lunatone |
 | `in_play_named("Solrock")` | a Pokémon of yours in play with that name | Lunatone |
 | `when(condition, step)` | "If …, step" | Dudunsparce |
+| `choose_one([mode, mode, …])` | "Choose 1: • … • …" (each mode a script of steps; a mode that would do nothing isn't offered; `Mode` choice, none with one left) | Kieran |
 
 **Conditions**
 
@@ -199,6 +200,7 @@ card that added it. Read the doc comment before using a word.
 | `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon | Wondrous Patch |
 | `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand | Strange Timepiece |
 | `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck | Dudunsparce |
+| `during_this_turn(effect)` | "During this turn, …" + a continuous effect (Kieran: `damage_done(30).to(opponents_active().that(pokemon().ex()))`); declared, never applied yet, so its value's goals make the card unsupported | Kieran |
 | `more_damage_this_turn(n)` | "During this turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon" | test-only kit (M6 35) |
 | `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |

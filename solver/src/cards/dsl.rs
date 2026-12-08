@@ -294,6 +294,46 @@ pub fn switch_active() -> Effect {
     Effect::SwitchActive { whose: Whose::Yours }
 }
 
+/// "Choose 1: • … • …": the card's modes, each a script of steps only (no conditions or
+/// costs: they come before the `choose_one`), in printed order.
+///
+/// Choice: `Mode`, one option per mode offered (`Pick::Count`, its index here), exactly 1;
+/// none when only one is offered, which then just runs. A mode is offered when its steps'
+/// conditions hold and not every one of them would do nothing, from what both players can see
+/// (the card rule on effects that would do nothing). Writes only what the chosen mode's steps
+/// write. It would do nothing (`WouldHaveNoEffect`) when every mode would; it can't be played
+/// (`ConditionNotMet`) when no mode's conditions hold. The solver's facts read every mode, each
+/// as its own effects. Added by Kieran PRE-113.
+pub fn choose_one<M: Into<Script>>(modes: impl IntoIterator<Item = M>) -> Effect {
+    let modes: Vec<Vec<Effect>> = modes
+        .into_iter()
+        .map(|mode| {
+            let mode = mode.into();
+            assert!(
+                mode.conditions.is_empty() && mode.costs.is_empty(),
+                "a mode is steps only: conditions and costs come before choose_one"
+            );
+            mode.steps
+        })
+        .collect();
+    assert!(modes.len() >= 2, "choose_one needs at least 2 modes");
+    Effect::Modes(modes)
+}
+
+/// "During this turn, …" followed by a continuous effect (a modifier or a restriction):
+/// `during_this_turn(damage_done(30).to(opponents_active().that(pokemon().ex())))` is "During
+/// this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon
+/// ex". The player's Pokémon hold it for the rest of the turn (`Source::ThisTurn`). No choice;
+/// it writes nothing and never does nothing. Declared: no query reads it yet, whatever its
+/// kind, so its part counts as not applied (`cards::support`) and an offered goal that reads
+/// its value leaves the card unsupported. Added by Kieran PRE-113.
+pub fn during_this_turn(effect: ContinuousEffect) -> Effect {
+    Effect::ThisTurn(Box::new(ContinuousEffect {
+        source: Source::ThisTurn,
+        ..effect
+    }))
+}
+
 /// "Switch in 1 of your opponent's Benched Pokémon to the Active Spot": the player chooses
 /// which; the opponent's old Active goes to the Bench.
 ///

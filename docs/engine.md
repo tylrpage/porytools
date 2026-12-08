@@ -408,7 +408,13 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   fires. It isn't a card played: the attachment is legal whatever the trigger would do, and a
   step that can do nothing does nothing (a draw from an empty deck, a search onto a full Bench).
 - **"Choose 1" modes**: a card file offers its modes as a choice (Kieran: switch, or +30
-  damage this turn to the opponent's Active ex and V, the latter applied in M8).
+  damage this turn to the opponent's Active ex and V, the latter applied in M8). A mode that
+  would do nothing, from what both players can see, isn't offered (the card rule on effects
+  that would do nothing): Kieran with an empty Bench offers only the damage mode, which then
+  just runs; the card would do nothing only when every mode would. The solver's facts read
+  each mode as its own effects. Built in M6b 07 (`choose_one`). A "During this turn, …"
+  continuous effect from a played card (`during_this_turn`, `Source::ThisTurn`) is declared
+  like M8's kinds: no query reads it yet, so its part counts as not applied for support.
 
 ### The turn and when effects end
 

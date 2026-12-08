@@ -20,7 +20,6 @@ file lands.
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
 - **Nullify an attack unless a Pokémon is on the Bench, and ignore Weakness/Resistance** (1):
   Solrock ASC-106 (Cosmic Beam).
-- **"Choose 1" modes** (1): Kieran PRE-113. M6b 07.
 
 Closed 2026-12-04 (words in `docs/engine.md`, "Words from card-gaps.md"): the evolve trigger,
 a discard-pile search into the deck, one-of-each searches (no word: one search per kind),

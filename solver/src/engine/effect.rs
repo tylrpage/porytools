@@ -133,6 +133,14 @@ pub enum Effect {
     DiscardTools {
         count: Count,
     },
+    /// "Choose 1:": the player picks one of the modes, each a list of steps, and its steps run.
+    /// A mode whose steps would all do nothing, from what both players can see, isn't offered
+    /// (the card rule on effects that would do nothing); with one mode left there's no choice.
+    Modes(Vec<Vec<Effect>>),
+    /// "During this turn, …": a continuous effect for the rest of the turn, held by the
+    /// player's Pokémon (`Source::ThisTurn`). Nothing happens as it runs; declared, and no
+    /// query reads it yet (so `cards::support` counts it as not applied).
+    ThisTurn(Box<super::ContinuousEffect>),
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
@@ -528,6 +536,9 @@ fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Res
 fn condition_met(s: &Session, player: Player, effect: &Effect) -> bool {
     match effect {
         Effect::EvolveSkippingStage1 => !stage_2_targets(s, player).is_empty(),
+        Effect::Modes(modes) => modes
+            .iter()
+            .any(|mode| mode.iter().all(|e| condition_met(s, player, e))),
         _ => true,
     }
 }
@@ -648,7 +659,45 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
         Effect::DiscardTools { .. } => tools_in_play(s, player).is_empty(),
-        Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => false,
+        Effect::Modes(modes) => modes.iter().all(|mode| mode_does_nothing(s, player, card, mode)),
+        Effect::MoreDamageThisTurn { .. }
+        | Effect::ThisTurn(_)
+        | Effect::Lockout(_)
+        | Effect::Unclassified => false,
+    }
+}
+
+/// Whether every step of a mode would do nothing (its earlier steps are its `before`).
+fn mode_does_nothing(s: &Session, player: Player, card: Id, mode: &[Effect]) -> bool {
+    mode.iter()
+        .enumerate()
+        .all(|(i, e)| does_nothing(s, player, card, &mode[..i], e))
+}
+
+/// The modes of a "Choose 1" the player is offered, by index: those whose conditions hold and
+/// that wouldn't do nothing.
+fn offered_modes(s: &Session, player: Player, modes: &[Vec<Effect>]) -> Vec<usize> {
+    // The card played or the Pokémon using its Ability: not one of the hand's other cards.
+    let card = match s.building.as_ref().map(|b| &b.action.kind) {
+        Some(ActionKind::PlayCard { card, .. }) | Some(ActionKind::AttachEnergy { card, .. }) => *card,
+        Some(ActionKind::UseAbility { pokemon, .. }) => *pokemon,
+        _ => Id::MAX,
+    };
+    (0..modes.len())
+        .filter(|&i| {
+            modes[i].iter().all(|e| condition_met(s, player, e))
+                && !mode_does_nothing(s, player, card, &modes[i])
+        })
+        .collect()
+}
+
+/// A mode's steps, next in the queue.
+fn queue_mode(s: &mut Session, player: Player, mode: &[Effect]) {
+    for effect in mode.iter().rev() {
+        s.queue.push_front(Step::Effect {
+            player,
+            effect: effect.clone(),
+        });
     }
 }
 
@@ -1148,7 +1197,28 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
-            Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
+            Effect::MoreDamageThisTurn { .. }
+            | Effect::ThisTurn(_)
+            | Effect::Lockout(_)
+            | Effect::Unclassified => Ok(None),
+            Effect::Modes(ref modes) => match offered_modes(s, player, modes)[..] {
+                [] => Ok(None),
+                [only] => {
+                    queue_mode(s, player, &modes[only]);
+                    Ok(None)
+                }
+                ref offered => {
+                    let choice = Choice {
+                        player,
+                        kind: ChoiceKind::Mode,
+                        options: offered.iter().map(|&i| Pick::Count(i as u32)).collect(),
+                        min: 1,
+                        max: 1,
+                        only: Vec::new(),
+                    };
+                    s.wait(step, Pause::Choice(choice))
+                }
+            },
             Effect::EvolveSkippingStage1 => {
                 let basics: Vec<Id> = stage_2_targets(s, player)
                     .into_iter()
@@ -1463,6 +1533,8 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::OpponentDraws { .. }
         | Effect::DiscardTools { .. }
         | Effect::MoreDamageThisTurn { .. }
+        | Effect::Modes(_)
+        | Effect::ThisTurn(_)
         | Effect::Lockout(_)
         | Effect::Unclassified => {
             unreachable!("always supported")
@@ -1611,6 +1683,13 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             s.queue.push_front(Step::Stage2Onto { player, onto });
             Ok(())
         }
+        Effect::Modes(modes) => {
+            let Some(Pick::Count(mode)) = picks.into_iter().next() else {
+                unreachable!("a mode is picked by its index")
+            };
+            queue_mode(s, player, &modes[mode as usize]);
+            Ok(())
+        }
         Effect::ShuffleDeck
         | Effect::ShuffleHandIntoDeck { .. }
         | Effect::Draw { .. }
@@ -1623,6 +1702,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
         | Effect::MoreDamageThisTurn { .. }
+        | Effect::ThisTurn(_)
         | Effect::Lockout(_)
         | Effect::Unclassified => {
             unreachable!("this step has no choice")

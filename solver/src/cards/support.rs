@@ -6,7 +6,7 @@
 
 use crate::card_data::{Card, Kind};
 use crate::engine::continuous::Source;
-use crate::engine::{ContinuousKind, ValueKind};
+use crate::engine::{ContinuousEffect, ContinuousKind, Effect, ValueKind};
 use crate::solver::{GoalKind, Horizon};
 
 use super::{CardEffect, PokemonEffect, attack_script, energy_may_provide, of};
@@ -105,7 +105,8 @@ pub struct Part<'c> {
 }
 
 /// Every part of the card: a Pokémon's Ability and attacks, a Trainer's or Energy's own
-/// effect, then each continuous effect its card file declares.
+/// effect, then each continuous effect its card file declares, then each "During this turn"
+/// effect in its scripts (`during_this_turn`: no query reads one yet, so never applied).
 pub fn parts(card: &Card) -> Vec<Part<'_>> {
     let file = of(&card.id);
     let mut out = Vec::new();
@@ -167,7 +168,59 @@ pub fn parts(card: &Card) -> Vec<Part<'_>> {
             },
         });
     }
+    for (name, script) in scripts(card, file.map(|def| &def.effect)) {
+        let mut declared = Vec::new();
+        this_turn(&script.steps, &mut declared);
+        out.extend(declared.into_iter().map(|e| Part {
+            name,
+            affects: match &e.kind {
+                ContinuousKind::Modifier(kind) => Affects::Value(kind.value()),
+                ContinuousKind::Restriction(_) => Affects::Script(When::Turn),
+            },
+            applied: false,
+        }));
+    }
     out
+}
+
+/// The card file's scripts, each with the part's name: a Trainer's (no name), a Pokémon's
+/// Ability's and attacks'.
+fn scripts<'c>(
+    card: &'c Card,
+    effect: Option<&'static CardEffect>,
+) -> Vec<(Option<&'c str>, &'static super::Script)> {
+    match effect {
+        Some(CardEffect::Item(script) | CardEffect::Supporter(script)) => vec![(None, script)],
+        Some(CardEffect::Pokemon(pokemon)) => {
+            let ability = pokemon
+                .ability
+                .iter()
+                .map(|a| (card.abilities.first().map(|a| a.name.as_str()), &a.script));
+            let attacks = pokemon.attacks.iter().map(|(name, script)| {
+                let name = card
+                    .attacks
+                    .iter()
+                    .find(|a| a.name == *name)
+                    .map(|a| a.name.as_str());
+                (name, script)
+            });
+            ability.chain(attacks).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The "During this turn" effects among the steps and the effects inside them.
+fn this_turn<'e>(steps: &'e [Effect], out: &mut Vec<&'e ContinuousEffect>) {
+    for step in steps {
+        match step {
+            Effect::ThisTurn(effect) => out.push(effect),
+            Effect::When { then, .. } => this_turn(std::slice::from_ref(then), out),
+            Effect::FlipCoin { heads: Some(heads) } => this_turn(std::slice::from_ref(heads), out),
+            Effect::Modes(modes) => modes.iter().for_each(|mode| this_turn(mode, out)),
+            _ => {}
+        }
+    }
 }
 
 /// The parts without their effect that an offered analysis reads.

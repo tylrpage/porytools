@@ -76,6 +76,10 @@ pub enum Source {
     Stadium,
     /// The attack of this name, on its own cost ("this attack costs {C} less for each…").
     Attack(&'static str),
+    /// A step of a card played or an effect used this turn ("During this turn, …",
+    /// `Effect::ThisTurn`): the player's Pokémon hold it until the turn ends. Declared; no
+    /// query reads it yet.
+    ThisTurn,
 }
 
 /// Whom a continuous effect applies to: Pokémon (or a player) by role, relative to the
