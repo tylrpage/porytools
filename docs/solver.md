@@ -609,7 +609,7 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   showed; a line that chose differently by what that says about the prizes could tell the
   hands apart. None of the boards above has one. q-dialogs node 18 now passes the check but is
   Too big, within the CI cap and the page's: Lillie's draw of 8 tracks every print that went
-  back with the hand. Tests: `unknown_prizes.rs` (the reference's odds of the hands alike, the
+  back with the hand (making it fit: #55). Tests: `unknown_prizes.rs` (the reference's odds of the hands alike, the
   board's odds equal to the reference's, Lillie's hands apart).
 
 The Draw 4 board of 05 with the Basic Fighting Energy in hand: 76.50% ("Riolu in hand") and
