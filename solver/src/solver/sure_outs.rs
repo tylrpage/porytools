@@ -141,6 +141,9 @@ struct Class {
     /// them can be played before it; `None` for no limit (Items, and every class in the
     /// `Prizes` chance).
     cap: Option<Option<u32>>,
+    /// Harmless, tracked only as prints seen going back into the deck (their prize weights
+    /// aren't even): the exactness check counts it with the harmless cards (M6a 25).
+    listed_harmless: bool,
 }
 
 /// What a tracked class is to the goal, for a draw group's name by its outs.
@@ -309,6 +312,7 @@ impl Search<'_> {
         let mut parts_prints: Vec<Vec<usize>> = vec![Vec::new(); goal_parts.len()];
         let mut sure_prints: Vec<(Vec<usize>, u32, Vec<usize>)> = Vec::new();
         let mut tracked_print = vec![false; pool.len()];
+        let mut listed_harmless = vec![false; pool.len()];
         for (i, (print, _)) in pool.iter().enumerate() {
             let card = card_of(print)?;
             if let Some(k) = part_of_print(print, card) {
@@ -361,6 +365,7 @@ impl Search<'_> {
             let listed_here = listed.iter().any(|(p, _)| p == print) && !(prizes && harmless && !out);
             let weighed = listed_here || thin_takes(card);
             tracked_print[i] = out || !harmless || weighed;
+            listed_harmless[i] = listed_here && harmless && !out && !thin_takes(card);
         }
 
         // The classes: a class with a tracked print is tracked.
@@ -468,6 +473,11 @@ impl Search<'_> {
                 in_hand: members.iter().map(|&i| in_hand(&pool[i].0)).sum(),
                 searches,
                 cap,
+                listed_harmless: cap.is_none()
+                    && members.iter().all(|&i| listed_harmless[i])
+                    && limits.as_ref().is_none_or(|limits| {
+                        card_of(&pool[members[0]].0).is_none_or(|card| limits.cap(card).is_none())
+                    }),
             };
             if let Some(Some(_)) = cap {
                 capped.extend(members.iter().map(|&i| pool[i].0.clone()));
@@ -759,15 +769,18 @@ impl Draw {
             .collect()
     }
 
-    /// What a print of the pool is counted with: its tracked class, or the harmless cards
-    /// (`None`); `Err` when it isn't in the pool.
+    /// What a print of the pool is counted with, for the exactness check: its tracked class,
+    /// or the harmless cards (`None`); `Err` when it isn't in the pool. A harmless print
+    /// tracked only as seen going back into the deck counts with the harmless cards: hands
+    /// that differ only in harmless cards have the same value whichever of them went back
+    /// (M6a 25, `docs/solver.md`).
     pub(super) fn bucket(&self, print: &str) -> Result<Option<usize>, ()> {
         if let Some(i) = self
             .tracked
             .iter()
             .position(|c| c.prints.iter().any(|(p, n)| p == print && *n > 0))
         {
-            return Ok(Some(i));
+            return Ok((!self.tracked[i].listed_harmless).then_some(i));
         }
         let harmless = self
             .harmless

@@ -184,6 +184,26 @@ pub(super) fn lunar_cycle_draw_4_and(
     s
 }
 
+/// The Lunar Cycle board with 2 Gravity Mountain and Energy Draw 2 Pokémon in the deck
+/// (after the first search, Poké Pad): a group of Lunar Cycle's draw that reached the Stadium's
+/// limit of 1 holds one, and Energy Draw 2's draw before the shuffle still counts the Stadium
+/// apart (a Stadium's limit doesn't leave out those in hand, M6a 24): `NotExact`.
+pub(super) fn lunar_cycle_and_a_stadium() -> Session<'static> {
+    use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
+    const GRAVITY_MOUNTAIN: &str = "SSP-177"; // Stadium, no card file
+    lunar_cycle_draw_4_and(
+        [FIGHTING, BLANK_SUPPORTER, BLANK_SUPPORTER],
+        1,
+        BLANK_SUPPORTER,
+        &[
+            (FIGHTING, 3),
+            (GRAVITY_MOUNTAIN, 2),
+            (BLANK_SUPPORTER, 3),
+            (ENERGY_DRAW_2_POKEMON, 1),
+        ],
+    )
+}
+
 fn add<'a>(list: &mut Vec<(&'a str, u32)>, print: &'a str, n: u32) {
     match list.iter_mut().find(|(p, _)| *p == print) {
         Some((_, k)) => *k += n,
@@ -230,7 +250,11 @@ fn two_energy_drawn_before_the_shuffle_attach_one_and_the_group_matches_the_refe
     // Lunar Cycle draws, one is attached and the rest go back with the shuffle, like the Blank
     // Supporters it draws.
     let s = lunar_cycle_draw_4_and(
-        [FIGHTING, BLANK_SUPPORTER, BLANK_SUPPORTER],
+        [
+            FIGHTING,
+            crate::cards::testing::BLANK_SUPPORTER,
+            crate::cards::testing::BLANK_SUPPORTER,
+        ],
         1,
         BLANK_SUPPORTER,
         &[(PSYCHIC, 6), (BLANK_SUPPORTER, 3)],

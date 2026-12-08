@@ -98,13 +98,7 @@ fn goals(cards: &Cards, record: &Record, node: usize) -> Vec<Goal> {
 
 /// Known failures within the CI cap (M6a 18): the game, the node, and words of the message.
 /// Each is a missing case to fix, not an accepted outcome; a fixed one must leave the list.
-const KNOWN: [(&str, usize, &str); 1] = [
-    // A missing exactness case (`SolveError::NotExact`): a draw before the first deck search
-    // counts harmless cards together, then a shuffle-and-draw Supporter puts the hand back,
-    // and its draw tracks the prints seen going back (their prize weights aren't even), so it
-    // counts apart what the earlier draw counted together (M6a 24 found it; its own ticket).
-    ("q-dialogs", 18, "Lillie's Determination's draw counts"),
-];
+const KNOWN: [(&str, usize, &str); 0] = [];
 
 /// Whether a failure (`failures`) is one of `KNOWN`.
 fn known(failure: &str, (game, node, words): (&str, usize, &str)) -> bool {

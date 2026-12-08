@@ -441,7 +441,9 @@ hand's, played by the rules. That holds for every hand of the group:
     in no count it reads. What makes a card tracked (the goal naming it, an out, a card an out
     still needs, an effect that reads it in play, a discard filter) only goes away as the
     turn goes on, so this holds; the rules check it at every later draw, and a draw that
-    splits them is an error (`SolveError::NotExact`), never a value.
+    splits them is an error (`SolveError::NotExact`), never a value. The check counts a
+    harmless print tracked only as seen going back into the deck with the harmless cards
+    (M6a 25, "Unknown prizes").
   So every hand of the group gets the same line (but for which spare cards it discards),
   with the same chances at every later draw, and the same value.
 Options compared before the draw (played or kept, which Supporter) only choose a line, so
@@ -573,14 +575,37 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   later draw may count it apart; at it, the hand holds the limit, so for Energy, Basics and
   Tools (whose limits leave out those in hand) the later draw's limit of that kind is 0 and
   it counts them as harmless again (a Stadium's limit doesn't, so a later draw before the
-  shuffle still raises `NotExact` there). A `NotExact` names the card the
+  shuffle still raises `NotExact` there: the trace and report tests use that board,
+  `lunar_cycle_and_a_stadium`). A `NotExact` names the card the
   later draw counts apart (the one in a tracked class), not the first harmless card that
   differs. Test: `unknown_prizes.rs`, the reference search's odds.
-- *Still `NotExact`*: q-dialogs node 18. Lunar Cycle draws before the first deck search,
-  counting Boss's Orders and Basic Fighting Energy together as harmless; Lillie's
-  Determination then shuffles the hand back, and its draw tracks the prints seen going back
-  into the deck (their prize weights aren't even), so it counts them apart. A different
-  cause, its own ticket.
+- *A draw, a shuffle, then another draw, before the first search* (M6a 25). q-dialogs node 18
+  was `NotExact`: Lunar Cycle draws before the first deck search and counts the harmless cards
+  together (Boss's Orders, Basic Fighting Energy, Mega Lucario ex for a Solrock goal);
+  Lillie's Determination shuffles the hand back, so the drawn cards are seen going back into
+  the deck, and its draw tracks those prints (their prize weights aren't even), counting apart
+  what Lunar Cycle counted together. Settled against the reference search
+  (`unknown_prizes.rs`, the Gong, Lunar Cycle and Lillie's board with 3 Hariyama, "2 Makuhita
+  in hand"): Lunar Cycle hands that differ only in which harmless card they drew (Hariyama or
+  Psychic Energy, with or without a Switch) have the same odds; so did, by hand, a board with
+  more to decide after the Supporter's draw (Draw 2 Pokémon's draw, the Draw 4 Supporter, then
+  Fighting Gong and Energy Draw 2 Pokémon, goals 1 to 3 Riolu). Why: at Lunar Cycle's draw
+  those prints are not listed (a listed print is tracked there), so their copies are alike to
+  the player, and which one
+  was drawn changes nothing they know about the prizes; it only decides which harmless print
+  is later seen going back. So **the check was too strict, not the groups too coarse**: the
+  check now counts a harmless print tracked only as seen going back with the harmless cards
+  (`Draw::bucket`, `Class::listed_harmless`), and Lunar Cycle's groups need no more classes.
+  Lillie's draw itself still tracks them: inside it, which harmless print went back does change
+  the odds (the same board, Lillie's drew Fighting Gong, Makuhita, Switch, Riolu and 4 Psychic
+  Energy, or 2 Hariyama and 2 Psychic Energy: the reference gives them different odds, since a
+  print seen going back that is drawn tells the player less about the prizes than an unseen
+  one). Caveat: this rests on what follows not acting on which harmless print a later draw
+  showed; a line that chose differently by what that says about the prizes could tell the
+  hands apart. None of the boards above has one. q-dialogs node 18 now passes the check but is
+  Too big, within the CI cap and the page's: Lillie's draw of 8 tracks every print that went
+  back with the hand. Tests: `unknown_prizes.rs` (the reference's odds of the hands alike, the
+  board's odds equal to the reference's, Lillie's hands apart).
 
 The Draw 4 board of 05 with the Basic Fighting Energy in hand: 76.50% ("Riolu in hand") and
 19.25% ("2 Riolu"), equal to the reference search, Lunar Cycle first. Node 44 of the Lucario
@@ -713,8 +738,7 @@ played. The page shows "1 line couldn't be checked: the odds may be low" under t
 "Report issue" carries the skips (`"skipped"`). `solver/tests/solver_no_refusals.rs` runs the
 line rules over every turn node of the imported Live games within 5,000 positions in CI (about
 3 minutes) and fails on any skip or error other than Too big, except its `KNOWN` list (each a
-case to fix, failing again once it's gone): the `NotExact` of
-mlucario-ceruledge node 24 and q-dialogs node 18 (Lillie's Determination). Its page-cap run
+case to fix, failing again once it's gone), empty since M6a 25. Its page-cap run
 stays by hand. The sweep also found draw groups built in quadratic time (108,646 groups at
 alakazam-mkangaskhan node 24, minutes outside the position count): `Draw::groups` indexes them
 by key.

@@ -3,9 +3,8 @@
 //! carries the harmless stack where its error was raised and, for `NotExact`, the card and
 //! the draw. Expected values from the card text and the closed forms.
 
-use super::draw_before_shuffle::lunar_cycle_draw_4_and;
+use super::draw_before_shuffle::{lunar_cycle_and_a_stadium, lunar_cycle_draw_4_and};
 use super::line_rules::{lillies_the_only_way, question};
-use super::unknown_prizes::gong_lunar_cycle_and_lillies;
 use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
 use crate::engine::Outcome;
@@ -16,6 +15,7 @@ use crate::solver::{
 
 const FIGHTING_GONG: &str = "ASC-187";
 const PSYCHIC: &str = "MEE-5";
+const GRAVITY_MOUNTAIN: &str = "SSP-177";
 
 fn reported(s: &Session, goal: &Goal) -> Attempt {
     let record = s.record().clone();
@@ -159,21 +159,21 @@ fn a_draw_inside_a_group_has_the_earlier_draws_harmless_cards_on_its_stack() {
 
 #[test]
 fn a_not_exact_error_carries_the_card_the_draw_and_the_harmless_stack() {
-    // The trace's board (`trace.rs`): Lunar Cycle's draw counts the Psychic Energy as
-    // harmless, and Lillie's Determination's draw inside it counts it apart.
-    let s = gong_lunar_cycle_and_lillies(3);
-    let Attempt::Failed { message, solver } = reported(&s, &in_hand(MAKUHITA, 2)) else {
+    // The trace's board (`trace.rs`): Lunar Cycle's draw counts Gravity Mountain past its limit
+    // as harmless, and Energy Draw 2 Pokémon's draw inside it counts it apart.
+    let s = lunar_cycle_and_a_stadium();
+    let Attempt::Failed { message, solver } = reported(&s, &in_hand(RIOLU, 1)) else {
         panic!("not failed");
     };
     let not_exact = solver.not_exact.expect("NotExact's card and draw");
-    assert_eq!(not_exact.card, "Basic Psychic Energy");
-    assert_eq!(not_exact.draw, "Lillie's Determination");
-    assert!(message.contains("Basic Psychic Energy"), "{message}");
-    // Raised inside Lunar Cycle's draw, which counted the Psychic Energy as harmless.
+    assert_eq!(not_exact.card, "Gravity Mountain");
+    assert_eq!(not_exact.draw, "Energy Draw 2 Pokémon");
+    assert!(message.contains("Gravity Mountain"), "{message}");
+    // Raised inside Lunar Cycle's draw, which counted Gravity Mountain as harmless.
     let [earlier] = &solver.harmless[..] else {
         panic!("one earlier draw: {:?}", solver.harmless);
     };
-    assert!(earlier.iter().any(|p| p == PSYCHIC), "{earlier:?}");
+    assert!(earlier.iter().any(|p| p == GRAVITY_MOUNTAIN), "{earlier:?}");
     assert!(solver.draws.is_empty());
 }
 

@@ -1,9 +1,9 @@
 //! The solver trace (ticket M6a 22, `docs/solver.md`, "Tracing a line"), with the `trace`
 //! feature on: `cargo test --features trace`.
 
+use super::draw_before_shuffle::lunar_cycle_and_a_stadium;
 use super::inert::MEOWTH_EX;
 use super::line_rules::{question, ultra_ball_to_play};
-use super::unknown_prizes::gong_lunar_cycle_and_lillies;
 use super::*;
 use crate::engine::Pick;
 use crate::solver::rules::{Step, options_line};
@@ -19,18 +19,17 @@ fn lines_with<'t>(text: &'t str, words: &[&str]) -> Vec<&'t str> {
 
 #[test]
 fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_far() {
-    // The board of `unknown_prizes.rs` with Hariyama, before the first deck search: Lunar
-    // Cycle's draw counts Hariyama and the Psychic Energy together as harmless, then Lillie's
-    // Determination shuffles the hand back, and its draw tracks the prints seen going back into
-    // the deck (q-dialogs node 18's case): `NotExact`.
-    let s = gong_lunar_cycle_and_lillies(3);
-    let goal = in_hand(MAKUHITA, 2);
+    // The Lunar Cycle board with 2 Gravity Mountain and Energy Draw 2 Pokémon in the deck:
+    // Lunar Cycle's draw counts a Gravity Mountain past the Stadium's limit as harmless, and
+    // Energy Draw 2's draw before the shuffle counts it apart: `NotExact`.
+    let s = lunar_cycle_and_a_stadium();
+    let goal = in_hand(RIOLU, 1);
     let record = s.record().clone();
     let (result, text) = capture(|| rules_attempt(&question(&record, &goal), u64::MAX));
     let Err(SolveError::NotExact { card, .. }) = result else {
         panic!("{result:?}");
     };
-    assert_eq!(card, "Basic Psychic Energy");
+    assert_eq!(card, "Gravity Mountain");
 
     // Each draw: its harmless stack, then its groups, harmless cards and what it splits.
     assert!(
@@ -41,10 +40,10 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     assert!(
         !lines_with(
             &text,
-            &["draw (", "harmless stack [", "Basic Psychic Energy (MEE-5)"]
+            &["draw (", "harmless stack [", "Gravity Mountain (SSP-177)"]
         )
         .is_empty(),
-        "a later draw's stack holds the Psychic Energy:
+        "a later draw's stack holds Gravity Mountain:
 {text}"
     );
     assert!(
@@ -53,7 +52,7 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     );
     // The groups, named by their outs, with their chances.
     assert!(
-        !lines_with(&text, &["group 1 [Makuhita (MEG-72)]: chance "]).is_empty(),
+        !lines_with(&text, &["group 1 [Riolu (MEG-76)]: chance "]).is_empty(),
         "{text}"
     );
     assert!(
@@ -62,13 +61,13 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     );
     // The split card, where the error is raised, with the line that led there.
     assert!(
-        !lines_with(&text, &["draw (", "splits [Basic Psychic Energy (MEE-5)]"]).is_empty(),
+        !lines_with(&text, &["draw (", "splits [Gravity Mountain (SSP-177)]"]).is_empty(),
         "{text}"
     );
     let lines: Vec<&str> = text.lines().collect();
     let at = lines
         .iter()
-        .position(|l| l.contains("NotExact:") && l.contains("Basic Psychic Energy"))
+        .position(|l| l.contains("NotExact:") && l.contains("Gravity Mountain"))
         .unwrap_or_else(|| {
             panic!(
                 "no NotExact line:
@@ -79,13 +78,13 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     assert!(line_so_far.contains("line so far:"), "{line_so_far}");
     for step in [
         "Lunatone: use its Ability",
-        "Lunatone's draw: ",
-        "Lillie's Determination: play it",
+        "Energy Draw 2 Pokémon: bench it",
+        "Energy Draw 2 Pokémon: use its Ability",
     ] {
         assert!(line_so_far.contains(step), "{step} missing from {line_so_far}");
     }
     assert!(
-        line_so_far.find("Lunatone").unwrap() < line_so_far.find("Lillie's Determination").unwrap(),
+        line_so_far.find("Lunatone").unwrap() < line_so_far.find("Energy Draw 2 Pokémon: use").unwrap(),
         "in the order played: {line_so_far}"
     );
 }

@@ -443,3 +443,68 @@ fn the_prizes_chance_counts_apart_the_cards_the_line_can_play_before_a_shuffle()
     eprintln!("rules {odds}, reference {reference}");
     assert!(close(odds, reference), "{odds} vs the reference's {reference}");
 }
+
+/// The board with 3 Hariyama after Lunar Cycle drew `drawn` (paying with the Basic Fighting
+/// Energy), before the first deck search.
+fn after_lunar_cycle_drew(drawn: &[&str]) -> Session<'static> {
+    let mut s = gong_lunar_cycle_and_lillies(3);
+    let lunatone = s.state().players[0].active.as_ref().unwrap().stack[0];
+    s.submit(Command::UseAbility { pokemon: lunatone }).unwrap();
+    while let Pause::Choice(choice) = s.pause().clone() {
+        s.answer(&choice.options[..choice.min as usize]).unwrap();
+    }
+    s.call(Outcome::Cards(prints(drawn))).unwrap();
+    s
+}
+
+#[test]
+fn lunar_cycle_hands_that_differ_only_in_a_harmless_card_have_the_same_odds_after_lillies() {
+    // q-dialogs node 18's case (M6a 25): Lunar Cycle draws before the first deck search and
+    // counts Hariyama and the Psychic Energy together (both harmless for "2 Makuhita in
+    // hand"). Lillie's Determination shuffles the hand back, so the one drawn is seen going
+    // back into the deck and its prize weights aren't even. The reference search gives every
+    // such hand the same odds: the group's value holds for all of them.
+    let goal = in_hand(MAKUHITA, 2);
+    for alike in [
+        [[HARIYAMA, PSYCHIC, PSYCHIC], [HARIYAMA, HARIYAMA, PSYCHIC]],
+        [[HARIYAMA, HARIYAMA, HARIYAMA], [HARIYAMA, HARIYAMA, PSYCHIC]],
+        [[SWITCH, PSYCHIC, PSYCHIC], [SWITCH, HARIYAMA, PSYCHIC]],
+    ] {
+        let [a, b] = alike.map(|drawn| reference_odds(&after_lunar_cycle_drew(&drawn), &goal));
+        assert!(close(a, b), "{alike:?}: {a} vs {b}");
+    }
+}
+
+#[test]
+fn a_draw_before_the_first_search_then_lillies_draw_matches_the_reference() {
+    // The same board before Lunar Cycle: Lillie's Determination's draw tracks Hariyama and the
+    // Psychic Energy seen going back into the deck, which Lunar Cycle's draw counted together.
+    // Both are harmless, so that is no split (it was NotExact).
+    let s = gong_lunar_cycle_and_lillies(3);
+    let goal = in_hand(MAKUHITA, 2);
+    let reference = reference_odds(&s, &goal);
+    let odds = rules_odds(&s, &goal);
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
+}
+
+#[test]
+fn inside_lillies_draw_which_harmless_print_went_back_changes_the_odds() {
+    // Why Lillie's Determination's draw still tracks the prints seen going back (M6a 25): its
+    // hands that differ only in a harmless card, Hariyama seen going back or a Psychic Energy,
+    // tell the player different things about the prizes, so the reference search gives them
+    // different odds (Fighting Gong then finds the second Makuhita unless both are prized).
+    let goal = in_hand(MAKUHITA, 2);
+    const FIGHTING_GONG: &str = "ASC-187";
+    let after_lillies = |harmless: [&'static str; 4]| {
+        let mut s = after_lunar_cycle_drew(&[HARIYAMA, PSYCHIC, PSYCHIC]);
+        let lillie = crate::cards::testing::in_hand(&s, LILLIES_DETERMINATION)[0];
+        s.submit(Command::PlayCard { card: lillie }).unwrap();
+        let mut drawn = vec![FIGHTING_GONG, MAKUHITA, SWITCH, RIOLU];
+        drawn.extend(harmless);
+        s.call(Outcome::Cards(prints(&drawn))).unwrap();
+        reference_odds(&s, &goal)
+    };
+    let psychic = after_lillies([PSYCHIC; 4]);
+    let hariyama = after_lillies([HARIYAMA, HARIYAMA, PSYCHIC, PSYCHIC]);
+    assert!(!close(psychic, hariyama), "{psychic} vs {hariyama}");
+}
