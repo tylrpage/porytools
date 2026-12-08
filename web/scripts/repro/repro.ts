@@ -94,7 +94,8 @@ function solverWords(db: CardDb, solver: SolverReport | ReportedSolver): string[
       )
     }
     const left = 'groupsLeft' in draw ? draw.groupsLeft : undefined
-    if (left) out.push(`  * ${left.count} less likely groups left out, ${percent(left.chance)} chance`)
+    if (left)
+      out.push(`  * ${left.count} less likely groups left out, ${percent(left.chance)} chance`)
   }
   if ('drawsLeft' in solver && solver.drawsLeft) out.push(`${solver.drawsLeft} more draws left out`)
   return out
