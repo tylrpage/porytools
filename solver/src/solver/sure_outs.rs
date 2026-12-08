@@ -616,7 +616,8 @@ pub(super) struct Playable {
     /// The Pokémon in play (a Tool each, whether one is attached or not) less the harmless
     /// Tools in the hand.
     tools: u32,
-    /// 1 while no Stadium was played this turn.
+    /// 1 while no Stadium was played this turn and the hand holds no harmless Stadium the
+    /// line can play (one in hand takes the turn's Stadium play just as well, M6a 26).
     stadium: u32,
 }
 
@@ -718,7 +719,18 @@ impl Search<'_> {
         let basics = room.saturating_sub(held(&|c| c.is_basic_pokemon() && no_ability(c)));
         let tools =
             (me.active.iter().count() as u32 + me.bench.len() as u32).saturating_sub(held(&|c| c.is_tool()));
-        let stadium = u32::from(!stadium_played_this_turn(state, self.cards, self.player));
+        // A held Stadium of the same name as the one in play can't be played: it leaves the
+        // limit at 1 (erring high).
+        let in_play: Vec<&str> = state
+            .stadium
+            .iter()
+            .filter_map(|&id| self.cards.of_print(state.print_of(id)?))
+            .map(|c| c.name.as_str())
+            .collect();
+        let stadium = u32::from(
+            !stadium_played_this_turn(state, self.cards, self.player)
+                && held(&|c| c.is_stadium() && !in_play.contains(&c.name.as_str())) == 0,
+        );
         Some(Playable {
             energy,
             basics,

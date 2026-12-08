@@ -1,7 +1,7 @@
 //! The solver trace (ticket M6a 22, `docs/solver.md`, "Tracing a line"), with the `trace`
 //! feature on: `cargo test --features trace`.
 
-use super::draw_before_shuffle::lunar_cycle_and_a_stadium;
+use super::draw_before_shuffle::lunar_cycle_and_a_tool;
 use super::inert::MEOWTH_EX;
 use super::line_rules::{question, ultra_ball_to_play};
 use super::*;
@@ -19,17 +19,18 @@ fn lines_with<'t>(text: &'t str, words: &[&str]) -> Vec<&'t str> {
 
 #[test]
 fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_far() {
-    // The Lunar Cycle board with 2 Gravity Mountain and Energy Draw 2 Pokémon in the deck:
-    // Lunar Cycle's draw counts a Gravity Mountain past the Stadium's limit as harmless, and
-    // Energy Draw 2's draw before the shuffle counts it apart: `NotExact`.
-    let s = lunar_cycle_and_a_stadium();
+    // The Lunar Cycle board with Air Balloons and Energy Draw 2 Pokémon in the deck: Lunar
+    // Cycle's draw counts an Air Balloon past the Tools' limit as harmless, and Energy Draw 2's
+    // draw before the shuffle, with Energy Draw 2 Pokémon on the Bench, counts it apart:
+    // `NotExact`.
+    let s = lunar_cycle_and_a_tool();
     let goal = in_hand(RIOLU, 1);
     let record = s.record().clone();
     let (result, text) = capture(|| rules_attempt(&question(&record, &goal), u64::MAX));
     let Err(SolveError::NotExact { card, .. }) = result else {
         panic!("{result:?}");
     };
-    assert_eq!(card, "Gravity Mountain");
+    assert_eq!(card, "Air Balloon");
 
     // Each draw: its harmless stack, then its groups, harmless cards and what it splits.
     assert!(
@@ -40,10 +41,10 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     assert!(
         !lines_with(
             &text,
-            &["draw (", "harmless stack [", "Gravity Mountain (SSP-177)"]
+            &["draw (", "harmless stack [", "Air Balloon (ASC-181)"]
         )
         .is_empty(),
-        "a later draw's stack holds Gravity Mountain:
+        "a later draw's stack holds Air Balloon:
 {text}"
     );
     assert!(
@@ -61,13 +62,13 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     );
     // The split card, where the error is raised, with the line that led there.
     assert!(
-        !lines_with(&text, &["draw (", "splits [Gravity Mountain (SSP-177)]"]).is_empty(),
+        !lines_with(&text, &["draw (", "splits [Air Balloon (ASC-181)]"]).is_empty(),
         "{text}"
     );
     let lines: Vec<&str> = text.lines().collect();
     let at = lines
         .iter()
-        .position(|l| l.contains("NotExact:") && l.contains("Gravity Mountain"))
+        .position(|l| l.contains("NotExact:") && l.contains("Air Balloon"))
         .unwrap_or_else(|| {
             panic!(
                 "no NotExact line:

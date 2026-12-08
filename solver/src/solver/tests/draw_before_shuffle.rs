@@ -184,12 +184,12 @@ pub(super) fn lunar_cycle_draw_4_and(
     s
 }
 
-/// The Lunar Cycle board with 2 Gravity Mountain and Energy Draw 2 Pokémon in the deck
-/// (after the first search, Poké Pad): a group of Lunar Cycle's draw that reached the Stadium's
-/// limit of 1 holds one, and Energy Draw 2's draw before the shuffle still counts the Stadium
-/// apart (a Stadium's limit doesn't leave out those in hand, M6a 24): `NotExact`.
+/// The Lunar Cycle board with 2 Gravity Mountain and Draw 2 Pokémon in the deck (after the
+/// first search, Poké Pad): a group of Lunar Cycle's draw that reached the Stadium's limit of 1
+/// holds one, and Draw 2 Pokémon's draw before the shuffle then counts Stadiums with the
+/// harmless cards (a harmless Stadium in hand takes the turn's Stadium play, M6a 26).
 pub(super) fn lunar_cycle_and_a_stadium() -> Session<'static> {
-    use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
+    use crate::cards::testing::{BLANK_SUPPORTER, DRAW_2_POKEMON};
     const GRAVITY_MOUNTAIN: &str = "SSP-177"; // Stadium, no card file
     lunar_cycle_draw_4_and(
         [FIGHTING, BLANK_SUPPORTER, BLANK_SUPPORTER],
@@ -199,9 +199,46 @@ pub(super) fn lunar_cycle_and_a_stadium() -> Session<'static> {
             (FIGHTING, 3),
             (GRAVITY_MOUNTAIN, 2),
             (BLANK_SUPPORTER, 3),
+            (DRAW_2_POKEMON, 1),
+        ],
+    )
+}
+
+/// The Lunar Cycle board with an Air Balloon in hand, 3 more and Energy Draw 2 Pokémon in the
+/// deck: a group of Lunar Cycle's draw that reached the Tools' limit of 1 (2 Pokémon in play,
+/// 1 Air Balloon in hand) holds one or more; Energy Draw 2 Pokémon then goes onto the Bench, so
+/// Energy Draw 2's draw before the shuffle has room for one more Tool and counts Air Balloon
+/// apart. That is `NotExact`, rightly: a hand of the group with 2 more Air Balloons plays one
+/// more before the shuffle than a hand with 1.
+pub(super) fn lunar_cycle_and_a_tool() -> Session<'static> {
+    use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
+    lunar_cycle_draw_4_and(
+        [FIGHTING, AIR_BALLOON, BLANK_SUPPORTER],
+        1,
+        BLANK_SUPPORTER,
+        &[
+            (FIGHTING, 3),
+            (AIR_BALLOON, 3),
+            (BLANK_SUPPORTER, 2),
             (ENERGY_DRAW_2_POKEMON, 1),
         ],
     )
+}
+
+/// Air Balloon: a Tool whose card file only changes Retreat Costs, so it plays to no effect for
+/// a goal in the hand.
+pub(super) const AIR_BALLOON: &str = "ASC-181";
+
+#[test]
+fn a_harmless_stadium_in_hand_leaves_a_later_draw_before_the_shuffle_exact_and_matches_the_reference_search() {
+    // Lunar Cycle may draw a Gravity Mountain, played before the Supporter. Draw 2 Pokémon's
+    // draw then counts the second as harmless: the hand's Gravity Mountain already takes the
+    // turn's Stadium play (it was NotExact).
+    let s = lunar_cycle_and_a_stadium();
+    let goal = in_hand(RIOLU, 1);
+    let reference = reference(&s, &goal);
+    let odds = rules_odds(&s, &goal);
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
 }
 
 fn add<'a>(list: &mut Vec<(&'a str, u32)>, print: &'a str, n: u32) {
@@ -381,3 +418,5 @@ fn the_tables_give_the_same_answers_as_without_them_and_save_positions_with_the_
         }
     }
 }
+
+

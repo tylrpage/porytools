@@ -534,7 +534,8 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   this turn (in the hand or the pool), the harmless cards split by what can be played before
   it, each class's count capped: Basic Energy up to 1 (the turn's attachment unused and no
   harmless Energy in hand), Basics without an Ability up to the Bench room less those in
-  hand, Tools up to the Pokémon in play less those in hand, a Stadium up to 1 (none played this turn), Items
+  hand, Tools up to the Pokémon in play less those in hand, a Stadium up to 1 (none played this
+  turn and no harmless Stadium in hand the line can play, M6a 26), Items
   uncapped, the rest together. Each limit errs high: splitting more is safe, less is not. A
   card past its limit goes back with the shuffle like any harmless card, so hands of a group
   thin the same number of each class. Outs that no longer help are harmless: a Supporter once
@@ -579,9 +580,16 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   reached its limit. Below it, every hand of the group has that class's exact count, so a
   later draw may count it apart; at it, the hand holds the limit, so for Energy, Basics and
   Tools (whose limits leave out those in hand) the later draw's limit of that kind is 0 and
-  it counts them as harmless again (a Stadium's limit doesn't, so a later draw before the
-  shuffle still raises `NotExact` there: the trace and report tests use that board,
-  `lunar_cycle_and_a_stadium`). A `NotExact` names the card the
+  it counts them as harmless again. The Stadium's limit left out those in hand only from
+  M6a 26: a harmless Stadium in hand takes the turn's Stadium play as surely as one played,
+  so a later draw before the shuffle counted Stadiums apart and raised `NotExact` for
+  nothing (`lunar_cycle_and_a_stadium`, Draw 2 Pokémon's draw after Lunar Cycle's, now
+  equal to the reference search). One in hand with the name of the Stadium in play can't be
+  played and leaves the limit at 1. A later draw still rightly raises `NotExact` when a
+  limit rises between the draws: Energy Draw 2 Pokémon benched after Lunar Cycle's draw
+  reached the Tools' limit makes room for one more Tool, so hands of that group with more
+  Tools would play more (the trace and report tests use that board,
+  `lunar_cycle_and_a_tool`). A `NotExact` names the card the
   later draw counts apart (the one in a tracked class), not the first harmless card that
   differs. Test: `unknown_prizes.rs`, the reference search's odds.
 - *A draw, a shuffle, then another draw, before the first search* (M6a 25). q-dialogs node 18
