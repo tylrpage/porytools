@@ -116,7 +116,7 @@ fn with_no_other_stadium_the_energy_piece_has_no_way() {
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Tera Test Pokémon".into(),
+            name: "Tera Test Pokémon".into(),
             piece: Piece::Energy { units: 1 },
         })
     );

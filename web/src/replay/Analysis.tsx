@@ -398,16 +398,16 @@ const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
 /** The piece of the goal with no way left, for a 0% answer ("No way to get 2 more Energy onto
  *  Mega Lucario ex this turn", "No way to get Solrock into your hand this turn"). */
-function noWayWords({ pokemon, piece }: NoWay): string {
+function noWayWords({ name, piece }: NoWay): string {
   switch (piece.piece) {
     case 'inPlay':
-      return `No way to get ${pokemon} into play this turn`
+      return `No way to get ${name} into play this turn`
     case 'active':
-      return `No way to get ${pokemon} into the Active Spot this turn`
+      return `No way to get ${name} into the Active Spot this turn`
     case 'energy':
-      return `No way to get ${piece.units} more Energy onto ${pokemon} this turn`
+      return `No way to get ${piece.units} more Energy onto ${name} this turn`
     case 'inHand':
-      return `No way to get ${piece.count === 1 ? '' : `${piece.count} `}${pokemon} into your hand this turn`
+      return `No way to get ${piece.count === 1 ? '' : `${piece.count} `}${name} into your hand this turn`
   }
 }
 

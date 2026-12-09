@@ -340,7 +340,7 @@ fn with_no_switching_card_and_no_retreat_way_it_is_0_at_once_naming_the_active_p
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Mega Lucario ex".into(),
+            name: "Mega Lucario ex".into(),
             piece: Piece::Active,
         })
     );
@@ -399,7 +399,7 @@ fn with_acceleration_the_energy_piece_has_a_way_with_the_attachment_used() {
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Mega Lucario ex".into(),
+            name: "Mega Lucario ex".into(),
             piece: Piece::Energy { units: 1 },
         })
     );

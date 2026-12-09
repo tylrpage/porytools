@@ -185,7 +185,7 @@ fn in_hand_no_way(search: &Search, s: &Session, goal: &Goal) -> Option<NoWay> {
             // Whether a card brings one to the hand is read only at the player's commands.
             let mine = matches!(s.pause(), Pause::Commands(p) if *p == search.player);
             (search.ceiling_for(goal, s, !mine) == Some(0.0)).then(|| NoWay {
-                pokemon: group_name(search, cards),
+                name: group_name(search, cards),
                 piece: Piece::InHand { count: *at_least },
             })
         }

@@ -93,7 +93,7 @@ fn rare_candy_needed_twice_one_to_evolve_and_one_to_hold() {
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Dragapult ex".into(),
+            name: "Dragapult ex".into(),
             piece: Piece::InPlay,
         })
     );

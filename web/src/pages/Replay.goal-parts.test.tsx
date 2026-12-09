@@ -259,7 +259,7 @@ describe('a 0% answer', () => {
     seed(canAttack)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { pokemon: 'Mega Lucario ex', piece: { piece: 'energy', units: 2 } } }))
+    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'energy', units: 2 } } }))
     expect(goalCards(sheet)[0]).toHaveTextContent(
       'No way to get 2 more Energy onto Mega Lucario ex this turn',
     )
@@ -269,8 +269,8 @@ describe('a 0% answer', () => {
     seed(canAttack, canAttack)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { pokemon: 'Mega Lucario ex', piece: { piece: 'active' } } }))
-    answer(zero({ noWay: { pokemon: 'Mega Lucario ex', piece: { piece: 'inPlay' } } }))
+    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'active' } } }))
+    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'inPlay' } } }))
     expect(goalCards(sheet)[0]).toHaveTextContent(
       'No way to get Mega Lucario ex into the Active Spot this turn',
     )
@@ -287,8 +287,8 @@ describe('a 0% answer', () => {
     seed(inHand, inHand)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { pokemon: 'Solrock', piece: { piece: 'inHand', count: 1 } } }))
-    answer(zero({ noWay: { pokemon: 'Solrock', piece: { piece: 'inHand', count: 2 } } }))
+    answer(zero({ noWay: { name: 'Solrock', piece: { piece: 'inHand', count: 1 } } }))
+    answer(zero({ noWay: { name: 'Solrock', piece: { piece: 'inHand', count: 2 } } }))
     expect(goalCards(sheet)[0]).toHaveTextContent('No way to get Solrock into your hand this turn')
     expect(goalCards(sheet)[1]).toHaveTextContent(
       'No way to get 2 Solrock into your hand this turn',

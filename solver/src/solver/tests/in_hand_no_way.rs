@@ -22,7 +22,7 @@ const NIGHT_STRETCHER: &str = "ASC-196";
 
 fn solrock_no_way() -> Option<NoWay> {
     Some(NoWay {
-        pokemon: "Solrock".into(),
+        name: "Solrock".into(),
         piece: Piece::InHand { count: 1 },
     })
 }
@@ -108,7 +108,7 @@ fn two_solrock_with_one_left_names_the_count() {
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Solrock".into(),
+            name: "Solrock".into(),
             piece: Piece::InHand { count: 2 },
         })
     );

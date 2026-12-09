@@ -58,7 +58,7 @@ fn an_energy_that_doesnt_count_leaves_no_way() {
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Mega Lucario ex".into(),
+            name: "Mega Lucario ex".into(),
             piece: Piece::Energy { units: 1 },
         })
     );
@@ -69,7 +69,7 @@ fn an_energy_that_doesnt_count_leaves_no_way() {
     assert_eq!(
         no_way_of(&answer),
         Some(NoWay {
-            pokemon: "Mega Lucario ex".into(),
+            name: "Mega Lucario ex".into(),
             piece: Piece::Energy { units: 2 },
         })
     );

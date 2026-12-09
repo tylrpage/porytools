@@ -11,4 +11,4 @@ export type NoWay = {
  * The card the piece is for: the Pokémon the goal names (its top card's name), or an In
  * hand part's cards ("Riolu or Solrock").
  */
-pokemon: string, piece: Piece, };
+name: string, piece: Piece, };

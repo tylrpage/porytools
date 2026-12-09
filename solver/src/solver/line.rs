@@ -75,7 +75,7 @@ pub enum GoalAnswer {
 pub struct NoWay {
     /// The card the piece is for: the Pokémon the goal names (its top card's name), or an In
     /// hand part's cards ("Riolu or Solrock").
-    pub pokemon: String,
+    pub name: String,
     pub piece: Piece,
 }
 

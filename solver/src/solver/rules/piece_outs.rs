@@ -159,7 +159,7 @@ impl<'c> Rules<'_, 'c> {
         } else {
             parts.iter().find_map(|(way, _, piece)| {
                 Some(Box::new(NoWay {
-                    pokemon: self.pokemon_name(way),
+                    name: self.pokemon_name(way),
                     piece: piece.clone()?,
                 }))
             })
