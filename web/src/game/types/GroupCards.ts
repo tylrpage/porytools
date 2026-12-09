@@ -21,4 +21,9 @@ search?: boolean,
  * Any one of `prints`' cards (entries that differ only by which goal card was drawn,
  * shown as one: "Riolu or Solrock").
  */
-oneOf?: boolean, };
+oneOf?: boolean, 
+/**
+ * Thinnable cards drawn, no out: named because the draw kept apart how many stay in the
+ * deck for a thin later this turn ("Hariyama drawn", #81).
+ */
+thinnable?: boolean, };

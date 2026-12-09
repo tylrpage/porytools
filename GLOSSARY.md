@@ -331,7 +331,8 @@ _Avoid_: heuristic, macro move, strategy
 **Draw group**:
 The outcomes of a chance step (a draw, or which cards are prized) that the line rules can't
 tell apart, valued once, with one chance from the closed form. Named by its outs: "Riolu and
-a search", "No outs", and by its thinning cards when its line thins ("Basic Fighting Energy,
+a search", "No outs", by its thinnable cards when the draw kept them apart ("No outs,
+Hariyama drawn"), and by its thinning cards when its line thins ("Basic Fighting Energy,
 1 thinning card"). The line tree shows groups with the same name and odds as one entry.
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
@@ -368,8 +369,12 @@ _Avoid_: dumping, deck thinning (just "thinning")
 
 **Thinnable**:
 Of a card in the deck that helps nothing this turn: a search still usable this turn could
-take it out as thinning. A **thinning card** is one a line did thin.
-_Avoid_: thin target, junk card
+take it out as thinning. A **thinning card** is one a line did thin. Draw groups keep apart
+how many thinnable cards stay in the deck, only up to what the rest of the turn could still
+use ("enough left"); a group that kept them apart names them as drawn ("No outs, Hariyama
+drawn"), and the line tree shows that where it tells entries apart. After the turn's last
+possible draw nothing is thinnable.
+_Avoid_: thin target, junk card, non-out (too wide: most non-outs are no search's)
 
 **Line**:
 One sequence of play that reaches (or tries to reach) a goal, shown as a game record.

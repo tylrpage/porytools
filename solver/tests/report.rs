@@ -8,7 +8,7 @@ mod common;
 use common::report::{POSITION_CAP, Report, dump, hand, solver_section};
 use porytools_solver::solver::missed_lines::Source;
 use porytools_solver::solver::positions::{self, Positions};
-use porytools_solver::solver::{Attempt, GoalAnswer};
+use porytools_solver::solver::{Attempt, GoalAnswer, rules_attempt};
 
 #[test]
 #[ignore = "run by hand on a report's job file"]
@@ -108,8 +108,11 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     // the page (529,052 positions): Air Balloon and Gravity Mountain, harmless but seen going
     // back into the deck with Lillie's, were classes of their own in every Prizes chance; they
     // are counted with the harmless cards there now (M6a 19). 62.52%, Ultra Ball first.
+    // Too big for the page again since #81 (398,961 positions: the thinnable cards kept apart
+    // before the first deck search, up to enough with the 6 unknown prizes); the owner judges
+    // that from the positions baseline. Run here with a raised cap.
     let report = Report::load("tests/fixtures/reports/lucario-node-26-ultra-ball-prizes.job.json");
-    let attempt = report.attempt();
+    let attempt = rules_attempt(&report.question(), 4 * POSITION_CAP);
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, skipped, .. },
         positions,
@@ -118,7 +121,7 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
         panic!("{attempt:?}");
     };
     println!("{odds} in {positions} positions");
-    assert!(positions <= POSITION_CAP, "{positions}");
+    assert!(positions <= 4 * POSITION_CAP, "{positions}");
     assert!((odds - 0.6252).abs() < 5e-5, "{odds}");
     // No line skipped (M6a 18: the source fix, not a skip).
     assert!(skipped.is_empty(), "{skipped:?}");

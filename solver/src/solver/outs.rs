@@ -947,7 +947,7 @@ pub(super) fn usable_in_play(cards: &Cards, state: &State, player: Player) -> Ve
 
 /// As `usable_in_play`, each with the name its Ability is limited to once a turn by, if any;
 /// the Pokémon whose Ability is being used (`in_use`) counted as having used it.
-fn usable_in_play_named(
+pub(super) fn usable_in_play_named(
     cards: &Cards,
     state: &State,
     player: Player,

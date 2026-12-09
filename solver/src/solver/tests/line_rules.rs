@@ -967,6 +967,7 @@ fn a_draws_groups_are_named_by_their_outs() {
             prints: vec![RIOLU.to_string()],
             search,
             one_of: false,
+            thinnable: false,
         }]
     };
     assert_eq!(named.len(), 2, "{named:?}");

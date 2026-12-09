@@ -98,7 +98,7 @@ use crate::game::action::Zone;
 use super::facts;
 use super::groups::Step;
 use super::inert::{harmless_script, supporter_spent_or_playing};
-use super::outs::{OutKind, given_in_play, outs_at, usable_in_play, usable_script};
+use super::outs::{OutKind, given_in_play, outs_at, usable_in_play, usable_in_play_named, usable_script};
 use super::pieces::Need;
 use super::reach::names;
 use super::{Goal, GroupCards, Search, SolveError, Sum, choose};
@@ -154,6 +154,21 @@ struct Class {
     /// A card of a way left counted up to its cap (M6b 10): its cards past the cap count with
     /// the harmless cards in a group's key.
     way_cap: bool,
+    /// A thinnable class (#81, `Thinners`): how many of its cards left in the deck are enough
+    /// for the rest of the turn. A group keeps its count apart only below that; at or above
+    /// it, its cards count with the harmless cards.
+    enough: Option<u32>,
+}
+
+/// A thinnable class's key in a group whose deck keeps enough of it (`Class::enough`).
+const ENOUGH: u32 = u32::MAX;
+
+impl Class {
+    /// Whether a thinnable class leaves enough of its cards in the deck with `k` of them drawn
+    /// (or prized).
+    fn left_enough(&self, k: u32) -> bool {
+        self.enough.is_some_and(|n| self.size - k >= n)
+    }
 }
 
 /// What a tracked class is to the goal, for a draw group's name by its outs.
@@ -167,6 +182,8 @@ enum Role {
     Out,
     /// A requirement card (the Basic Fighting Energy Lunar Cycle discards).
     Requirement,
+    /// A thinnable class (#81): named as drawn when a group keeps it apart.
+    Thinnable,
     /// Tracked, but no out: left out of the name.
     Other,
 }
@@ -252,8 +269,9 @@ impl Search<'_> {
     /// `playable`: while a shuffle-and-draw Supporter is still to come, harmless cards the line
     /// plays before it are counted by class, each up to its limit (`Playable`, M6a 11); `None`
     /// when a class merges different cards that would need it (build without classes).
-    /// `thinning`: the `Prizes` chance of rule 5's thin, whose search takes a card its filter
-    /// passes by print (M6a 12): each such print keeps its own identity.
+    /// `thinning`: the harmless cards rule 5's thin could still take out of the deck are kept
+    /// apart by class, as many left as the turn could still use (`Thinners`, #81), in draws
+    /// and in the `Prizes` chance alike.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_groups(
         &self,
@@ -310,17 +328,6 @@ impl Search<'_> {
             .unknown
             .as_ref()
             .map_or(&[][..], |u| u.weights.0.as_slice());
-        // The filter of the thin's search the `Prizes` chance opens: what it can take.
-        let thin_filter = (thinning && prizes)
-            .then(|| {
-                s.effects_ahead().find_map(|e| {
-                    e.facts()
-                        .search
-                        .filter(|search| search.from == Zone::Deck)
-                        .map(|search| search.filter.clone())
-                })
-            })
-            .flatten();
         let state = s.state();
         let me = &state.players[self.player as usize];
         let pool: Vec<&(Print, u32)> = chance.pool.iter().filter(|(_, n)| *n > 0).collect();
@@ -381,7 +388,9 @@ impl Search<'_> {
             .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card, pieces.is_some()))
             .flatten();
 
-        let thin_takes = |card: &Card| thin_filter.as_ref().is_some_and(|f| f.passes(card));
+        let thinners = thinning
+            .then(|| self.thinners(s, chance, &pool, prizes, decklist, &usable, &in_hand))
+            .flatten();
 
         // Each print's goal part, and its sure search's cost and filter.
         let part_of_print =
@@ -445,10 +454,9 @@ impl Search<'_> {
             // A print seen going back into the deck is tracked in a draw: its hands' later
             // chances differ by which copies they drew. In the `Prizes` chance a harmless one
             // is counted with the harmless cards, its weights convolved with theirs: after it
-            // the deck is known and nothing reads the weights again (M6a 19). A print the
-            // thin's search can take is tracked.
+            // the deck is known and nothing reads the weights again (M6a 19).
             let listed_here = listed.iter().any(|(p, _)| p == print) && !(prizes && harmless && !out);
-            let weighed = listed_here || thin_takes(card);
+            let weighed = listed_here;
             // A card of a way left with a cap is tracked up to it (below), unless tracked
             // anyway.
             let capped_way = pieces.and_then(|p| p.cap(print)).is_some_and(|cap| cap.is_some());
@@ -462,7 +470,7 @@ impl Search<'_> {
             }
 
             tracked_print[i] = (out || !harmless || weighed) && !pieces_capped[i];
-            listed_harmless[i] = listed_here && harmless && !out && !thin_takes(card);
+            listed_harmless[i] = listed_here && harmless && !out;
         }
 
         // The classes: a class with a tracked print is tracked.
@@ -478,14 +486,48 @@ impl Search<'_> {
         let own = |i: usize| {
             parts_prints.iter().any(|p| p.contains(&i)) || sure_prints.iter().any(|(p, _, _)| p.contains(&i))
         };
+        let weighed = |i: usize| listed.iter().any(|(p, _)| *p == pool[i].0);
+        // The thinnable classes (#81): an untracked class whose cards a search still usable
+        // could take out of the deck, by which searches can take them (Hariyama and Makuhita
+        // when only Poké Pad takes both). Cards the outcomes merge must be taken by the same
+        // searches, else the draw is built without classes; a print seen going back keeps
+        // its own class (its prize weights).
+        // A class counted up to a limit (`Playable`, a way's cap) keeps its own.
+        let limited = |i: usize| {
+            pieces_capped[i]
+                || limits
+                    .as_ref()
+                    .is_some_and(|l| card_of(&pool[i].0).is_some_and(|c| l.cap(c).is_some()))
+        };
+        let mut merged: Vec<(Vec<usize>, Option<Vec<usize>>)> = Vec::new();
+        for (_, members) in classes {
+            let taking = match &thinners {
+                Some(thinners) if !members.iter().any(|&i| tracked_print[i]) => {
+                    let mut each = members
+                        .iter()
+                        .map(|&i| card_of(&pool[i].0).map_or_else(Vec::new, |card| thinners.taking(card)));
+                    let first = each.next().unwrap_or_default();
+                    if each.any(|t| t != first) {
+                        return None;
+                    }
+                    (!first.is_empty()).then_some(first)
+                }
+                _ => None,
+            };
+            let joins = |m: &[usize]| taking.is_some() && !m.iter().any(|&i| weighed(i) || limited(i));
+            match merged
+                .iter_mut()
+                .find(|(m, t)| *t == taking && joins(m) && joins(&members))
+            {
+                Some((m, _)) => m.extend(members),
+                None => merged.push((members, taking)),
+            }
+        }
         let mut tracked: Vec<Class> = Vec::new();
         let mut harmless: Vec<Class> = Vec::new();
         let mut capped: Vec<Print> = Vec::new();
         let mut class_of_print = vec![usize::MAX; pool.len()];
-        for (_, members) in &classes {
-            let weighed = |i: usize| {
-                listed.iter().any(|(p, _)| *p == pool[i].0) || card_of(&pool[i].0).is_some_and(thin_takes)
-            };
+        for (members, taking) in &merged {
             if members.len() > 1 && members.iter().any(|&i| own(i) || weighed(i)) {
                 // A goal print or a sure search's print shares its class.
                 return None;
@@ -563,7 +605,18 @@ impl Search<'_> {
                 .filter(|&&i| pieces_capped[i])
                 .filter_map(|&i| pieces.and_then(|p| p.cap(&pool[i].0)).flatten())
                 .max();
+            // A thinnable class keeps apart how many stay in the deck below what is enough; a
+            // class where every outcome leaves enough is harmless as before.
+            let size: u32 = members.iter().map(|&i| pool[i].1).sum();
+            let enough = taking
+                .as_ref()
+                .zip(thinners.as_ref())
+                .map(|(taking, thinners)| thinners.enough(taking))
+                .filter(|&n| size - count.min(size) < n);
+            // Thinnable and counted up to a limit too: counted exactly.
+            let thin_exact = enough.is_some() && members.iter().any(|&i| limited(i));
             let cap = match &limits {
+                _ if thin_exact => Some(None),
                 _ if untracked && way_cap.is_some() => {
                     if inert {
                         return None;
@@ -582,6 +635,12 @@ impl Search<'_> {
                 }
                 _ => None,
             };
+            let enough = enough.filter(|_| !thin_exact);
+            let role = if enough.is_some() || thin_exact {
+                Role::Thinnable
+            } else {
+                role
+            };
             let class = Class {
                 role,
                 cost,
@@ -590,8 +649,10 @@ impl Search<'_> {
                 in_hand: members.iter().map(|&i| in_hand(&pool[i].0)).sum(),
                 searches,
                 cap,
-                way_cap: untracked && way_cap.is_some(),
+                way_cap: untracked && way_cap.is_some() && !thin_exact,
+                enough,
                 listed_harmless: cap.is_none()
+                    && enough.is_none()
                     && members.iter().all(|&i| listed_harmless[i])
                     && limits.as_ref().is_none_or(|limits| {
                         card_of(&pool[members[0]].0).is_none_or(|card| limits.cap(card).is_none())
@@ -600,7 +661,7 @@ impl Search<'_> {
             if let Some(Some(_)) = cap {
                 capped.extend(members.iter().map(|&i| pool[i].0.clone()));
             }
-            if !untracked || cap.is_some() {
+            if !untracked || cap.is_some() || enough.is_some() {
                 for &i in members {
                     class_of_print[i] = tracked.len();
                 }
@@ -853,6 +914,146 @@ impl Search<'_> {
     }
 }
 
+/// What rule 5's thin can still read of the deck's harmless cards this turn (#81,
+/// `docs/solver.md`, "One model", "Exactness", "Coarser keys"): a harmless card in the deck is
+/// **thinnable** while a search still usable this turn could take it out as a thin.
+pub(super) struct Thinners<'a> {
+    /// Each search into the hand from the deck the player could still play this turn (a card
+    /// in the hand or the pool, an Ability in play not used, a search ahead in the effect
+    /// being played): its filters and how many times it could be played.
+    searches: Vec<(Vec<&'a Filter>, u32)>,
+    /// What a class needs on top of its searches' uses: the cards the draws before the
+    /// turn's last possible one could take (all the later draws but the smallest), and the
+    /// unknown prizes before the first deck search.
+    base: u32,
+}
+
+impl Thinners<'_> {
+    /// The searches that can take the card, by index: its class among the thinnable cards.
+    fn taking(&self, card: &Card) -> Vec<usize> {
+        self.searches
+            .iter()
+            .enumerate()
+            .filter(|(_, (filters, _))| filters.iter().any(|f| f.passes(card)))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    /// How many cards of a class the searches `taking` can take are enough left in the deck:
+    /// one for each use of those searches, and what `base` holds.
+    fn enough(&self, taking: &[usize]) -> u32 {
+        taking
+            .iter()
+            .map(|&i| self.searches[i].1)
+            .fold(self.base, u32::saturating_add)
+    }
+}
+
+impl Search<'_> {
+    /// The thins still possible after this chance step (`Thinners`); `None` when no draw can
+    /// come after it: a thin after the turn's last draw changes nothing a draw reads, so no
+    /// card is thinnable. Every count errs high (more groups, never fewer hands told apart
+    /// than needed), and each only falls as the turn goes on, but for the draws and thins
+    /// themselves ("once enough, always enough"): a copy is counted where it is, in the hand,
+    /// the pool or play, a Supporter only while the turn's isn't spent, an Ability only while
+    /// not used (the one being used counts as used).
+    #[allow(clippy::too_many_arguments)]
+    fn thinners<'s>(
+        &self,
+        s: &'s Session,
+        chance: &Chance,
+        pool: &[&(Print, u32)],
+        prizes: bool,
+        decklist: &crate::game::record::Contents,
+        usable: &dyn Fn(&Card) -> Option<&'static Script>,
+        in_hand: &dyn Fn(&str) -> u32,
+    ) -> Option<Thinners<'s>> {
+        let all: u32 = pool.iter().map(|(_, n)| n).sum();
+        let into_hand = |script: &'static Script| -> Vec<&'static Filter> {
+            facts::of_script(script)
+                .filter_map(|f| f.search)
+                .filter(|search| search.from == Zone::Deck && search.to == Zone::Hand)
+                .map(|search| search.filter)
+                .collect()
+        };
+        // No draw takes more than the pool.
+        let draws_most = |facts: &mut dyn Iterator<Item = facts::EffectFacts<'_>>| -> u32 {
+            facts
+                .filter(|f| f.draws)
+                .map(|f| f.draws_most.min(all))
+                .fold(0, u32::saturating_add)
+        };
+        let mut searches: Vec<(Vec<&'s Filter>, u32)> = Vec::new();
+        let mut draws: Vec<u32> = Vec::new();
+        let mut supporter_draws = 0;
+        for (print, _) in decklist {
+            let Some(card) = self.cards.of_print(print) else {
+                continue;
+            };
+            let Some(script) = usable(card) else {
+                continue;
+            };
+            let copies = in_hand(print) + pool.iter().find(|(p, _)| p == print).map_or(0, |(_, n)| *n);
+            if copies == 0 {
+                continue;
+            }
+            // One Supporter a turn.
+            let supporter = card.is_supporter();
+            let filters = into_hand(script);
+            if !filters.is_empty() {
+                searches.push((filters, if supporter { 1 } else { copies }));
+            }
+            let most = draws_most(&mut facts::of_script(script));
+            if most > 0 {
+                if supporter {
+                    supporter_draws = supporter_draws.max(most);
+                } else {
+                    draws.extend(std::iter::repeat_n(most, copies as usize));
+                }
+            }
+        }
+        if supporter_draws > 0 {
+            draws.push(supporter_draws);
+        }
+        let state = s.state();
+        for (script, _) in usable_in_play_named(self.cards, state, self.player, s.ability_in_use()) {
+            let filters = into_hand(script);
+            if !filters.is_empty() {
+                searches.push((filters, 1));
+            }
+            let most = draws_most(&mut facts::of_script(script));
+            if most > 0 {
+                draws.push(most);
+            }
+        }
+        for effect in s.effects_ahead() {
+            for f in effect.walk() {
+                if let Some(search) = f.search
+                    && search.from == Zone::Deck
+                    && search.to == Zone::Hand
+                {
+                    searches.push((vec![search.filter], 1));
+                }
+            }
+            let most = draws_most(&mut effect.walk());
+            if most > 0 {
+                draws.push(most);
+            }
+        }
+        let smallest = *draws.iter().min()?;
+        let later = draws.iter().fold(0u32, |a, &d| a.saturating_add(d)) - smallest;
+        let unknown = if prizes {
+            0
+        } else {
+            chance.unknown.as_ref().map_or(0, |u| u.prizes)
+        };
+        Some(Thinners {
+            searches,
+            base: later.saturating_add(unknown),
+        })
+    }
+}
+
 impl Draw {
     /// The prints a later draw must count together for this draw's groups to be exact: the
     /// harmless classes', and the playable classes' with a limit, whose cards past it go back
@@ -873,11 +1074,15 @@ impl Draw {
         if group.covered {
             return self.harmless_prints();
         }
+        // And each thinnable class whose deck keeps enough of it in the group (#81): every
+        // later chance step this turn keeps enough of it too, so counts it with the harmless
+        // cards ("once enough, always enough").
         let reached = self
             .tracked
             .iter()
             .enumerate()
             .filter(|(c, class)| match class.cap {
+                _ if class.enough.is_some() => group.key[*c] == ENOUGH,
                 Some(Some(cap)) => group.key[*c] >= cap,
                 _ => false,
             });
@@ -957,23 +1162,27 @@ impl Draw {
             } else {
                 // A playable class counts up to its limit: a card past it goes back with the
                 // shuffle like any harmless card. A way's card past its cap counts with the
-                // harmless cards (M6b 10).
+                // harmless cards (M6b 10), and so does a thinnable class whose deck keeps
+                // enough of it (#81).
                 let past: u32 = self
                     .tracked
                     .iter()
                     .zip(&v)
-                    .filter(|(class, _)| class.way_cap)
                     .map(|(class, &k)| match class.cap {
-                        Some(Some(cap)) => k.saturating_sub(cap),
+                        _ if class.left_enough(k) => k,
+                        Some(Some(cap)) if class.way_cap => k.saturating_sub(cap),
                         _ => 0,
                     })
                     .sum();
                 let harmless = self.tracked.len();
                 v.iter()
                     .enumerate()
-                    .map(|(c, &k)| match self.tracked.get(c).and_then(|class| class.cap) {
-                        Some(Some(cap)) => k.min(cap),
-                        _ if c == harmless => k + past,
+                    .map(|(c, &k)| match self.tracked.get(c) {
+                        Some(class) if class.left_enough(k) => ENOUGH,
+                        Some(Class {
+                            cap: Some(Some(cap)), ..
+                        }) => k.min(*cap),
+                        None if c == harmless => k + past,
                         _ => k,
                     })
                     .collect()
@@ -1208,6 +1417,7 @@ impl Draw {
                     prints,
                     search,
                     one_of: false,
+                    thinnable: false,
                 }),
             }
         };
@@ -1253,6 +1463,21 @@ impl Draw {
         for (finds, n) in searches {
             push(n.min(short), prints(&part_classes(&finds)), true);
         }
+        // A thinnable class the group kept apart, drawn (#81): "No outs, Hariyama drawn".
+        if !group.covered {
+            for (c, class) in self.tracked.iter().enumerate() {
+                let k = group.key[c];
+                if class.role == Role::Thinnable && k != ENOUGH && k > 0 {
+                    name.push(GroupCards {
+                        count: k,
+                        prints: prints(&[c]),
+                        search: false,
+                        one_of: false,
+                        thinnable: true,
+                    });
+                }
+            }
+        }
         name
     }
 
@@ -1284,7 +1509,11 @@ impl Draw {
                 self.tracked
                     .iter()
                     .enumerate()
-                    .filter(|(_, class)| class.role != Role::Other)
+                    .filter(|(c, class)| match class.role {
+                        Role::Other => false,
+                        Role::Thinnable => group.key[*c] != ENOUGH,
+                        _ => true,
+                    })
                     .map(|(c, _)| c),
             );
         }

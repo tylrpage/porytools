@@ -292,8 +292,10 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      turn that need it (each Ability in play not yet used, and each Basic in the hand whose
      drawing Ability rule 5 could bench and use, an Ability limited by name counted once). A
      covered card stays tracked for the draw groups; this only changes which line is proposed.
-     The thin's `Prizes` chance (its search the first look at the deck) keeps each print the
-     search's filter passes apart, since the search takes one by print.
+     What a thin can take is read from the deck's harmless cards, so every chance step before
+     it, the draws and the thin's own `Prizes` chance (its search the first look at the
+     deck) alike, keeps the **thinnable** classes apart up to what the turn can still use
+     (#81, "One model", "Exactness", "Coarser keys").
    Otherwise (the search finds two parts and a third has none, a search for a searching out)
    the search first is one more option, valued.
 6. **Costs by count**: a discard takes spare cards, never what the line still needs: a goal
@@ -397,8 +399,12 @@ played or kept, rule 5's orders, rule 7's Supporters from the hand or from a sea
 draw group's branch carries its name by its outs (`GroupCards`, `Draw::name`; owner,
 2026-12-04): the goal cards drawn (each part at most what it is short), the searches by the
 goal parts they find (at most the cards short), the other outs by name, and a card an out
-needs as drawn or not; tracked cards that are no out (and a class of different inert cards
-the outcomes merge) are left out; none is "No outs". Its `thinning` counts the cards it drew
+needs as drawn or not; a thinnable class the draw kept apart, drawn, after the outs
+(`GroupCards::thinnable`, #81: "No outs, Hariyama drawn" beside "No outs"; the tree shows
+entries that differ only by thinnable cards as one, named by their outs, when every entry
+with those outs has the same odds, so it names them only where they tell entries apart); other tracked
+cards that are no out (and a class of different inert cards the outcomes merge) are left out;
+none is "No outs". Its `thinning` counts the cards it drew
 that its line plays before the next draw and its name doesn't count (owner, 2026-12-04:
 they tell apart groups with the same outs at different odds; "Basic Fighting Energy, 1
 thinning card" at the Lucario sample's node 67, where Poké Pad thins before Lunar Cycle;
@@ -628,7 +634,7 @@ hand already holds enough of** (rule 5's thin, above). "Lunar Cycle after Fighti
 "Hariyama": 75.38%, the reference's (Fighting Gong takes the second Energy, or Lunatone when
 the deck holds no Energy, then Lunar Cycle draws 3 of 4). That needed the thin's `Prizes`
 chance to tell a deck with Lunatone from one without: its groups had merged them as harmless,
-though the thin's search reads them. Node 67 of the Lucario sample, "Unfair Stamp in hand":
+though the thin's search reads them (since #81 by the thinnable classes, as draws do). Node 67 of the Lucario sample, "Unfair Stamp in hand":
 33.72% → 34.09%, Lillie's groups with an Energy now thinning with Fighting Gong too (1 to 6
 cards thinned). Node 44 (88.55%) and node 26 (99.91%) unchanged. Tests:
 `solver/src/solver/tests/drawing_abilities.rs` (the kept board; two drawing Abilities that
@@ -1376,8 +1382,10 @@ player's first deck search, the deck and the unknown prizes together) is **track
 - *what legality and knowledge read*: while a shuffle-and-draw Supporter is still to come, the
   cards the line plays before it, by kind, each up to its limit (`Playable`: the attachment,
   Bench room, a Tool per Pokémon, the Stadium; Items with no limit); before the first deck
-  search, a print seen going back into the deck (its prize weights aren't even); in the
-  `Prizes` chance of a thin, each print the thin's search can take.
+  search, a print seen going back into the deck (its prize weights aren't even);
+- *what a thin reads* (#81): each **thinnable** class, the harmless cards a search still
+  usable this turn could take out of the deck, counted up to what the turn can still use
+  ("Coarser keys").
 
 Everything else is harmless, and the harmless cards are counted **together**, as one number. No
 way left needs a harmless card, no out not spent requires it, its play moves no other card, and
@@ -1440,10 +1448,10 @@ hand back):
   shuffle is tracked by its limit), and whether a play is legal reads the hand's tracked cards,
   enough other cards by count, the board and the turn's facts. A search offers the pool's
   prints its filter passes, and the rules take tracked ones: a card a way needs, an out, or
-  before a shuffle a Basic to bench, tracked there by its limit (the one exception is the
-  known gap below). A card that takes cards back from the discard pile is the same: the rules
-  take tracked ones. A discard is offered every card, and the rules take spare ones by count:
-  where the
+  before a shuffle a Basic to bench, tracked there by its limit; rule 5's thin takes a card
+  of a thinnable class, kept apart while the deck may run short of it ("Coarser keys"). A
+  card that takes cards back from the discard pile is the same: the rules take tracked ones.
+  A discard is offered every card, and the rules take spare ones by count: where the
   example discards a harmless card, the other hand discards one of its own. So each step of
   the line plays from both positions, and leaves two positions with the same view again.
 - *A later chance step is the same step.* Its pool has the same count of every tracked class
@@ -1494,7 +1502,7 @@ decklist, wherever the copies are. A card a way needs that is discarded or shuff
 the hand is counted apart by the next draw exactly as before, so `and`'s shuffle with In hand
 cards in the hand and a discard with a way back change nothing above.
 
-**Coarser keys.** In three places a key holds less than the exact counts, each with its own
+**Coarser keys.** In four places a key holds less than the exact counts, each with its own
 reason:
 
 - *Covered groups* (`sure_outs.rs`, "Why a covered group is worth 1"): from a deck the player
@@ -1512,6 +1520,55 @@ reason:
 - *A way's cap* (M6b 10, `Class::way_cap`): with one attachment left and nothing that
   accelerates, an Energy card that fills a short unit counts up to 1; copies past the cap are
   read by no way left and count with the harmless cards.
+- *Thinnable cards, "enough left"* (#81, owner grill 2026-12-09, `sure_outs::Thinners`,
+  `Class::enough`). Rule 5's thin plays a search to take a card that helps nothing out of the
+  deck, so it reads which harmless cards the deck still holds: a harmless card in the deck is
+  **thinnable** while a search still usable this turn could take it out as a thin. Thinnable
+  cards that the same searches can take are one class (Hariyama and Makuhita when only Poké
+  Pad takes both). At every chance step of the line rules, a draw or the `Prizes` chance, a
+  class keeps apart how many of its cards stay in the deck (the pool, before the first deck
+  search) only below **enough**: one for each use of its searches still possible (each copy
+  in the hand or the pool, a Supporter once while the turn's isn't spent, each Ability in
+  play not used, a search ahead in the effect being played), plus the cards the later draws
+  could take but the smallest of them (whichever comes last, the thins that matter come
+  before it), plus the unknown prizes before the first deck search. With no draw possible
+  after the step, nothing is thinnable: a thin then changes nothing a draw reads. At or above
+  enough a hand counts the class with the harmless cards; below, exactly. A class where every
+  outcome leaves enough is harmless as before. Every count errs high (more groups, never fewer
+  hands told apart than needed). A class counted up to a limit too (`Playable`, a way's cap) is
+  counted exactly. A print seen going back into the deck keeps a class of its own.
+
+  *Why it's exact.* Two hands of a group that both leave enough of a class differ only in
+  harmless cards, as before, and in how many of the class stay in the deck, both at least
+  enough. **Once enough, always enough**: from one chance step to the next, the thins played
+  take at most one card each and use up one use each, a shuffle of the hand only adds cards
+  to the deck, and the draws counted only leave (the next draw takes at most its own count,
+  which enough counted unless it is the smallest, and then the next step's enough drops by at
+  least as much), so the class leaves enough at every later step of the turn in both hands,
+  and every later step counts it with the harmless cards (`Draw::harmless_prints_in`; the
+  check holds it). So every thin the line plays finds a card of the class in both hands, and
+  the class reads as harmless cards for the rest of the turn. Below enough the count is exact,
+  the same in every hand. The sum over a group's hands is then the example's, by the
+  induction above. What is tracked still only shrinks: searches and draws only leave the
+  places they are counted in, and the check (`NotExact`) stays as it is.
+
+  On the two boards that showed the gap (`drawing_abilities.rs`): the Draw 4 Supporter, then
+  Poké Pad taking the one Hariyama before Lunar Cycle, now equals the reference search (80.97%;
+  81.23% before); with Fighting Gong and Makuhita too, 74.67% to the reference's 74.69%
+  (74.71% before). A draw that kept a class apart names it in its groups as drawn ("No outs,
+  Hariyama drawn" beside "No outs").
+
+  Cost, measured on the Analysis reports (owner to judge, #81): lucario-67 ("Unfair Stamp in
+  hand") 30,628 positions before, 72,915 now (each thinnable print tracked exactly instead:
+  105,795), odds 35.66% → 35.97%; lucario-26 ("2 Riolu and Makuhita") 160,273 before, 398,961
+  now (exactly: 519,765), so Too big for the page's 250,000 cap, odds unchanged (62.52%). Most
+  of node 26's rise is before the first deck search, where enough adds the 6 unknown prizes.
+  Over the whole positions baseline (833 entries): 720 unchanged, 95 with more positions, 2.3
+  times the positions in total (1.76M to 4.03M over the entries that answer both ways), and
+  three more entries Too big, all at alakazam-dragapult node 37 (Abra and Dudunsparce,
+  Kadabra and Abra, Kadabra and Dudunsparce; 95k to 106k positions before). lucario-67's are
+  the only kept odds that moved. The cost falls on big decks mid-game; turning thinning off
+  there is #60's.
 
 **Unknown prizes** (M6a 09, 19, 25). The view holds the prize weights. Hands of a draw group
 differ only in harmless cards of even weight, so the weights after the draw are the same and
@@ -1549,20 +1606,9 @@ comparisons with the reference search:
 - M6a 25's caveat: a draw before the first deck search counts together harmless prints that a
   later shuffle shows going back, which is right while no line acts on what that says about
   the prizes;
-- **Known gap, found writing this (M6b 14), not fixed yet (#81): a thin after a draw.** Rule 5's
-  thin plays a search to take a card that helps nothing out of the deck, so it reads which
-  *harmless* cards the deck still holds: a harmless card its filter passes must be left. Two
-  hands of a group can differ in exactly that (one drew the last such card, the other didn't),
-  and the group is valued by its example hand. When the example can thin and another hand
-  can't, the group's odds are **too high**: the Draw 4 Supporter, then Poké Pad taking the one
-  Hariyama before Lunar Cycle, 81.23% to the reference search's 80.97% on a 9-card deck
-  (`drawing_abilities.rs`, `a_thin_after_a_draw_is_never_above_the_reference_search`, ignored
-  until fixed). It needs a small deck: the draw must be able to take every card the thin's
-  search could. The check doesn't see it (both cards are harmless at every draw). The thin's
-  own `Prizes` chance already keeps those prints apart (M6a 12); a draw doesn't. The fix is
-  the same idea for draws: while a search that could thin is still usable, a harmless card
-  its filter passes is counted apart from the ones it doesn't. No kept comparison is above
-  its reference, so none shows it.
+- the thinnable classes' "enough" counts every search into the hand and every draw still
+  possible this turn (`sure_outs::Thinners`): one it missed would make enough too low, and the
+  check sees that only where a later step counts the class apart again.
 
 The harmless-play limits and the caps (`Playable`, `Class::way_cap`) moved over unchanged;
 simplifying them is the speed-up session's (#60).
@@ -1790,7 +1836,7 @@ now, the ten biggest rises and any odds that rose (`cargo test -- --nocapture`),
 step shows where the positions go. It needs no reference search, so it also covers the stale
 games of the wide run. The default run takes the real nodes that answered within 5,000
 positions at the baseline (743 of them, a few seconds); all 812 are
-`cargo test --test solver_missed_lines -- --ignored --nocapture` (about 8 minutes), run at the
+`cargo test --test solver_missed_lines -- --ignored --nocapture` (about 45 minutes since #81, 8 before), run at the
 end of each step of the build. The baseline stays as recorded;
 `PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
 a fall the owner accepts).
@@ -2123,6 +2169,10 @@ disagree with the line tree). The closed form becomes how a chance step is count
   carrying a live filter. After capped chance groups: build 1, measure node 44, then 2,
   and report; if they don't reach
   about 10 s, next is bound pruning (ticket 29), never an inexact merge.
+  The line rules' draw groups do 2 as built (#81, "One model", "Exactness", "Coarser keys",
+  thinnable cards): the harmless cards each set of searches still usable can take are one
+  class, its count kept apart only below what the turn's searches and draws can still use;
+  enough left counts with the harmless cards, and after the turn's last draw nothing does.
 - **Thinning** before a shuffle: its commands are the search's, by class, with one pruning
   rule since the owner grill of 2026-12-03 ("Thin before the shuffle", below). How much a
   thinning choice was worth (Lillie's right away 84%, after thinning 87% at node 26) is shown

@@ -7,8 +7,9 @@ use super::inert::{LUNATONE, MEOWTH_EX, SOLROCK, contents, play_first};
 use super::line_rules::answer;
 use super::line_rules::{chances, option_words};
 use super::*;
+use crate::engine::Outcome;
 use crate::engine::Session;
-use crate::solver::{GoalAnswer, LineStep, OptionPlay};
+use crate::solver::{GoalAnswer, GroupCards, LineStep, OptionPlay};
 
 const PSYCHIC: &str = "MEE-5";
 
@@ -762,15 +763,99 @@ fn enriching_energy_in_hand_is_a_draw_out_and_attaching_it_matches_the_reference
 }
 
 #[test]
-#[ignore = "known gap (docs/solver.md, \"One model\", \"Exactness\"): a thin after a draw reads the deck's harmless cards"]
-fn a_thin_after_a_draw_is_never_above_the_reference_search() {
+fn a_thin_after_a_draw_equals_the_reference_search() {
     // "Mega Lucario ex in hand" (Poké Pad can't find it: a Rule Box). Lunatone Active, Solrock
     // on the Bench; the Draw 4 Supporter and 4 Psychic Energy in hand; the deck holds a Poké
     // Pad, 2 Mega Lucario ex, 3 Basic Fighting Energy, 2 Psychic Energy and 1 Hariyama, the
     // only card Poké Pad can take. After the Supporter's draw, a hand with Poké Pad and a
     // Basic Fighting Energy thins Hariyama out before Lunar Cycle, unless it drew the Hariyama.
-    // Both hands are in one draw group (Hariyama and Psychic Energy are harmless, counted
-    // together), valued by the example hand that can thin: 81.23% to the reference's 80.97%.
+    // Hariyama is thinnable (#81): the draw keeps apart the hands that drew it, since Lunar
+    // Cycle's draw is still to come and one card is less than enough (Poké Pad's uses). Counted
+    // with the harmless cards, the group was valued by its example hand that can thin: 81.23%
+    // to the reference's 80.97%.
+    let s = thin_after_a_draw();
+    let goal = in_hand(MEGA_LUCARIO_EX, 1);
+    let record = s.record().clone();
+    let reference = number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
+}
+
+#[test]
+fn a_draw_that_kept_a_thinnable_card_apart_names_it_drawn() {
+    // As above: the Supporter's draw keeps apart the hands that drew the Hariyama (#81). Their
+    // groups say so ("Basic Fighting Energy, Hariyama drawn" beside "Basic Fighting Energy").
+    // In the line tree, entries that differ only by thinnable cards drawn are one when they
+    // have the same odds: here a hand that drew the Hariyama can't thin, like one with no Poké
+    // Pad, and the hands that thin are told apart by their thinning card.
+    let s = thin_after_a_draw();
+    let GoalAnswer::Odds { tree, solver, .. } = answer(&s, &in_hand(MEGA_LUCARIO_EX, 1)) else {
+        panic!("already true");
+    };
+    let card = |print: &str, thinnable: bool| GroupCards {
+        count: 1,
+        prints: vec![print.to_string()],
+        search: false,
+        one_of: false,
+        thinnable,
+    };
+    let (energy, hariyama) = (card(FIGHTING, false), card(HARIYAMA, true));
+    let draw = &solver.draws[0];
+    let named: Vec<&Vec<GroupCards>> = draw.groups.iter().map(|g| &g.cards).collect();
+    assert!(
+        named.contains(&&vec![energy.clone(), hariyama.clone()]),
+        "{named:?}"
+    );
+    assert!(named.contains(&&vec![energy.clone()]), "{named:?}");
+    for group in &draw.groups {
+        let Outcome::Cards(hand) = &group.example else {
+            unreachable!()
+        };
+        // Named so exactly when the example hand drew it.
+        assert_eq!(
+            group.cards.contains(&hariyama),
+            hand.contains(&HARIYAMA.to_string()),
+            "{group:?}"
+        );
+    }
+    let mut step = &tree.root;
+    let outcomes = loop {
+        match step {
+            LineStep::Command { next, .. } | LineStep::Choice { next, .. } => step = next,
+            LineStep::Options { options, .. } => step = &options[0].line,
+            LineStep::Chance { outcomes, .. } => break outcomes,
+            LineStep::End { .. } => panic!("{:?}", tree.root),
+        }
+    };
+    let shown: Vec<(Vec<GroupCards>, Option<u32>)> = outcomes
+        .iter()
+        .map(|o| (o.group.clone().unwrap(), o.thinning))
+        .collect();
+    assert_eq!(
+        shown,
+        vec![
+            (vec![card(MEGA_LUCARIO_EX, false)], None),
+            (vec![energy.clone()], None),
+            (vec![energy], Some(1)),
+        ]
+    );
+    assert!(outcomes[2].odds > outcomes[1].odds, "{shown:?}");
+    // The merged entry marks no Hariyama: it isn't named.
+    assert!(
+        outcomes[1]
+            .named
+            .as_ref()
+            .is_some_and(|n| !n.contains(&HARIYAMA.to_string())),
+        "{:?}",
+        outcomes[1].named
+    );
+}
+
+/// "Mega Lucario ex in hand" after Poké Pad: the Draw 4 Supporter, then Lunar Cycle, with one
+/// Hariyama in a 9-card deck (`a_thin_after_a_draw_equals_the_reference_search`).
+fn thin_after_a_draw() -> Session<'static> {
     let deck = contents(&[
         (LUNATONE, 1),
         (SOLROCK, 1),
@@ -794,27 +879,17 @@ fn a_thin_after_a_draw_is_never_above_the_reference_search() {
     let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
     assert_eq!(s.state().players[0].deck.size(), 9);
-    let goal = in_hand(MEGA_LUCARIO_EX, 1);
-    let record = s.record().clone();
-    let reference = number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
-    let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
-        panic!("already true");
-    };
-    assert!(
-        odds <= reference + 1e-9,
-        "{odds} above the reference's {reference}"
-    );
+    s
 }
 
 #[test]
-#[ignore = "known gap (docs/solver.md, \"One model\", \"Exactness\"): a thin after a draw reads the deck's harmless cards"]
 fn two_searches_that_could_each_thin_after_a_draw_are_never_above_the_reference_search() {
     // As above, with Fighting Gong and Makuhita in the deck too: after the Draw 4 Supporter,
     // Poké Pad can thin Hariyama or Makuhita, and Fighting Gong (a Basic Fighting Energy or
     // Basic Fighting Pokémon) Makuhita, or a Basic Fighting Energy once the hand covers Lunar
     // Cycle's. The two filters pass different harmless cards; counted together,
-    // 74.71% to the reference's 74.69%. Tracking each print the filters pass apart (#81's
-    // first try) gave 74.67%, below the reference: a missed line, not an over-claim.
+    // 74.71% to the reference's 74.69%. Hariyama (Poké Pad's) and Makuhita (both searches')
+    // are two thinnable classes now (#81).
     let deck = contents(&[
         (LUNATONE, 1),
         (SOLROCK, 1),
@@ -846,6 +921,7 @@ fn two_searches_that_could_each_thin_after_a_draw_are_never_above_the_reference_
     let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
         panic!("already true");
     };
+    println!("{odds} vs the reference's {reference}");
     assert!(
         odds <= reference + 1e-9,
         "{odds} above the reference's {reference}"

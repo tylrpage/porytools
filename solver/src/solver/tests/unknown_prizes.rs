@@ -227,6 +227,7 @@ fn a_prizes_chances_groups_are_named_by_the_goal_cards_left_in_the_deck() {
             prints: vec![RIOLU.to_string()],
             search: false,
             one_of: false,
+            thinnable: false,
         }])
     );
     assert!(close(left.chance, 1.0 - all_prized), "{}", left.chance);

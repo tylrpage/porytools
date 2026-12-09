@@ -66,6 +66,22 @@ describe("a draw group's words", () => {
     expect(groupWords(db, [{ count: 1, prints: [riolu] }])).toBe('Riolu')
     expect(groupWords(db, [], 1)).toBe('No outs, 1 thinning card')
   })
+
+  it('names a thinnable card the draw kept apart as drawn, after the outs', () => {
+    const hariyama = 'MEG-73'
+    expect(groupWords(db, [{ count: 1, prints: [hariyama], thinnable: true }])).toBe(
+      'No outs, Hariyama drawn',
+    )
+    expect(
+      groupWords(db, [
+        { count: 1, prints: [hariyama], thinnable: true },
+        { count: 1, prints: [riolu] },
+      ]),
+    ).toBe('Riolu, Hariyama drawn')
+    expect(groupWords(db, [{ count: 1, prints: [hariyama], thinnable: true }], 1)).toBe(
+      'No outs, Hariyama drawn, 1 thinning card',
+    )
+  })
 })
 
 describe("an option's words", () => {

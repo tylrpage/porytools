@@ -302,6 +302,10 @@ pub struct GroupCards {
     /// shown as one: "Riolu or Solrock").
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub one_of: bool,
+    /// Thinnable cards drawn, no out: named because the draw kept apart how many stay in the
+    /// deck for a thin later this turn ("Hariyama drawn", #81).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thinnable: bool,
 }
 
 /// A chance step's outcomes with no way to the goal, summed together.

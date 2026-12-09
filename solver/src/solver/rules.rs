@@ -20,7 +20,8 @@ use crate::game::record::Node;
 use crate::game::{Id, Print};
 
 use super::line::{
-    ChanceBranch, ChanceStep, GroupCards, LineOption, NoWay, OptionPlay, OptionTarget, Others, Piece, Skip, Slot,
+    ChanceBranch, ChanceStep, GroupCards, LineOption, NoWay, OptionPlay, OptionTarget, Others, Piece, Skip,
+    Slot,
 };
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::pieces::{self, Need};
@@ -1262,18 +1263,17 @@ impl Rules<'_, '_> {
         // While a shuffle is still to come, the harmless cards the line plays before it are
         // counted by class up to their limits; a class merging different cards of them is
         // built without classes.
-        let thinning = self.thinning.get();
         trace!("draw ({playing}): harmless stack {}", self.trace_stack());
         let Some(mut draw) = self
-            .groups_for(s, chance, needs, true, thinning)
-            .or_else(|| self.groups_for(s, chance, needs, false, thinning))
+            .groups_for(s, chance, needs, true)
+            .or_else(|| self.groups_for(s, chance, needs, false))
         else {
             trace!("draw ({playing}): no draw groups value it, unreached");
             return Ok(LineStep::End { reached: false });
         };
         let mut split = split_by(&draw);
         if split.is_some()
-            && let Some(plain) = self.groups_for(s, chance, needs, false, thinning)
+            && let Some(plain) = self.groups_for(s, chance, needs, false)
         {
             trace!(
                 "draw ({playing}): with classes it splits {}, built again without classes",
@@ -1333,7 +1333,8 @@ impl Rules<'_, '_> {
         line
     }
 
-    /// A draw split into groups (`Search::draw_groups`). With pieces on the board, by the cards
+    /// A draw split into groups (`Search::draw_groups`), thinnable cards kept apart as far as
+    /// the turn can still use them (#81). With pieces on the board, by the cards
     /// their ways' requirements read (`piece_outs.rs`, `Rules::pieces_tracked`, M6b 10) and every In hand need's cards,
     /// each counted exactly, every alternative's together.
     fn groups_for(
@@ -1342,12 +1343,11 @@ impl Rules<'_, '_> {
         chance: &crate::engine::Chance,
         needs: &[Need],
         classes: bool,
-        thinning: bool,
     ) -> Option<super::sure_outs::Draw> {
         let Some(board) = &self.board else {
             return self
                 .search
-                .draw_groups(s, chance, needs, true, classes, true, thinning);
+                .draw_groups(s, chance, needs, true, classes, true, true);
         };
         let mut tracked = self.pieces_tracked(s);
         let decklist = s.record().start.players[self.search.player as usize]
@@ -1374,7 +1374,7 @@ impl Rules<'_, '_> {
             }
         }
         self.search
-            .draw_groups_for(s, chance, &[], true, classes, true, thinning, Some(&tracked))
+            .draw_groups_for(s, chance, &[], true, classes, true, true, Some(&tracked))
     }
 
     /// A draw's key for the table of draw values (M6a 11): the reference search's key of the
@@ -1692,11 +1692,54 @@ impl Rules<'_, '_> {
                 into.named = other.named.clone();
             }
         };
-        for branch in outcomes {
+        // Entries that differ only by the thinnable cards drawn (#81) are one too, named by
+        // their outs alone, when every entry with those outs has the same odds: the thinnable
+        // cards are named only where they tell entries apart.
+        let outs_only = |group: &Option<Vec<GroupCards>>| {
+            group
+                .as_ref()
+                .map(|g| g.iter().filter(|c| !c.thinnable).cloned().collect::<Vec<_>>())
+        };
+        let one_odds = |branch: &ChanceBranch| {
+            outcomes
+                .iter()
+                .filter(|o| outs_only(&o.group) == outs_only(&branch.group) && o.thinning == branch.thinning)
+                .all(|o| same_odds(o.odds, branch.odds))
+        };
+        let alike: Vec<bool> = outcomes.iter().map(one_odds).collect();
+        for (branch, alike) in outcomes.into_iter().zip(alike) {
+            let name = |b: &ChanceBranch| {
+                if alike {
+                    outs_only(&b.group)
+                } else {
+                    b.group.clone()
+                }
+            };
             match shown.iter_mut().find(|s| {
-                s.group == branch.group && s.thinning == branch.thinning && same_odds(s.odds, branch.odds)
+                name(s) == name(&branch) && s.thinning == branch.thinning && same_odds(s.odds, branch.odds)
             }) {
-                Some(s) => join(s, &branch),
+                Some(s) => {
+                    // The thinnable cards of either name, no longer named.
+                    let gone: Vec<Print> = if s.group == branch.group {
+                        Vec::new()
+                    } else {
+                        s.group
+                            .iter()
+                            .chain(&branch.group)
+                            .flatten()
+                            .filter(|c| c.thinnable)
+                            .flat_map(|c| c.prints.iter().cloned())
+                            .collect()
+                    };
+                    if s.group != branch.group {
+                        s.group = outs_only(&s.group);
+                    }
+                    join(s, &branch);
+                    let outs: Vec<Print> = s.group.iter().flatten().flat_map(|c| c.prints.clone()).collect();
+                    if let Some(named) = &mut s.named {
+                        named.retain(|p| !gone.contains(p) || outs.contains(p));
+                    }
+                }
                 None => shown.push(branch),
             }
         }
@@ -3134,7 +3177,7 @@ fn one_goal_card_apart(
     let ([x], [y]) = (only_a.as_slice(), only_b.as_slice()) else {
         return None;
     };
-    let goal_cards = |g: &GroupCards| !g.search && g.prints.iter().all(goal_card);
+    let goal_cards = |g: &GroupCards| !g.search && !g.thinnable && g.prints.iter().all(goal_card);
     if x.count != y.count || !goal_cards(x) || !goal_cards(y) {
         return None;
     }
@@ -3145,6 +3188,7 @@ fn one_goal_card_apart(
         prints,
         search: false,
         one_of: true,
+        thinnable: false,
     };
     Some(
         a.iter()

@@ -115,20 +115,23 @@ function playWords(db: CardDb, option: LineOption): string {
 
 /** A draw group by its outs: "Riolu, a search for Solrock", "2 Riolu", "No outs". A class of
  *  many alike cards (more than two names) reads "5 other cards"; the example hand names them.
- *  `thinning`: the cards drawn that its line plays to thin the deck ("Riolu, 1 thinning card"),
- *  which tell apart groups with the same outs. */
+ *  Thinnable cards the draw kept apart come after the outs, as drawn ("No outs, Hariyama
+ *  drawn"). `thinning`: the cards drawn that its line plays to thin the deck ("Riolu, 1
+ *  thinning card"), which tell apart groups with the same outs. */
 export function groupWords(db: CardDb, group: GroupCards[], thinning = 0): string {
   const thin = thinning > 0 ? [`${thinning} thinning ${thinning === 1 ? 'card' : 'cards'}`] : []
-  if (group.length === 0) return ['No outs', ...thin].join(', ')
-  const words = group.map((g) => {
+  const cards = (g: GroupCards) => {
     const names = [...new Set(g.prints.map((p) => db.cardOfPrint(p)?.name ?? db.printLabel(p)))]
     if (!g.search && !g.oneOf && names.length > 2)
       return `${g.count} other ${g.count === 1 ? 'card' : 'cards'}`
     const of = names.join(' or ')
     if (g.search) return g.count === 1 ? `a search for ${of}` : `${g.count} searches for ${of}`
     return g.count === 1 ? of : `${g.count} ${of}`
-  })
-  const text = [...words, ...thin].join(', ')
+  }
+  const outs = group.filter((g) => !g.thinnable).map(cards)
+  const drawn = group.filter((g) => g.thinnable).map((g) => `${cards(g)} drawn`)
+  if (outs.length === 0) return ['No outs', ...drawn, ...thin].join(', ')
+  const text = [...outs, ...drawn, ...thin].join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 

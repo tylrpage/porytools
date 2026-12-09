@@ -93,6 +93,8 @@ pub(crate) struct EffectFacts<'a> {
     pub(crate) moves_cards: bool,
     /// It draws cards (any card may come).
     pub(crate) draws: bool,
+    /// The most cards it draws (`u32::MAX`: no most, such as "draw until").
+    pub(crate) draws_most: u32,
     /// The most Energy it attaches (`u32::MAX`: no most).
     pub(crate) attaches: u32,
     /// It switches the player's own Active with one of their Benched Pokémon (Switch, Kieran's
@@ -128,6 +130,7 @@ impl EffectFacts<'static> {
         fills_deck: false,
         moves_cards: false,
         draws: false,
+        draws_most: 0,
         attaches: 0,
         switches_your_active: false,
         evolves_skipping_stage_1: false,
@@ -155,6 +158,7 @@ impl EffectFacts<'static> {
         fills_deck: true,
         moves_cards: true,
         draws: true,
+        draws_most: u32::MAX,
         attaches: u32::MAX,
         switches_your_active: false,
         evolves_skipping_stage_1: false,
@@ -231,13 +235,16 @@ impl Effect {
                 ..q
             },
             Effect::Draw {
-                instead, each_player, ..
+                count,
+                instead,
+                each_player,
             } => EffectFacts {
                 harmless: false,
                 condition: instead.map(|(c, _)| c),
                 touches_opponents_hand: *each_player,
                 moves_cards: true,
                 draws: true,
+                draws_most: instead.map_or(*count, |(_, n)| n.max(*count)),
                 ..q
             },
             Effect::When { condition, .. } => EffectFacts {
@@ -259,6 +266,7 @@ impl Effect {
                 reads_sizes: true,
                 moves_cards: true,
                 draws: true,
+                draws_most: u32::MAX,
                 ..q
             },
             Effect::DrawFor { .. } => EffectFacts {
@@ -266,6 +274,7 @@ impl Effect {
                 classified: false,
                 moves_cards: true,
                 draws: true,
+                draws_most: u32::MAX,
                 ..q
             },
             Effect::Attach {
