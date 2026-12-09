@@ -77,11 +77,10 @@ fn lines(tree: &LineTree) -> Vec<(Record, bool)> {
             LineStep::Chance {
                 odds,
                 outcomes,
-                others,
                 no_way,
                 ..
             } => {
-                let rest = [others, no_way].into_iter().flatten();
+                let rest = no_way.iter();
                 let total: f64 = outcomes.iter().map(|o| o.chance).sum::<f64>()
                     + rest.clone().map(|o| o.chance).sum::<f64>();
                 assert!((total - 1.0).abs() < 1e-9, "the chances sum to {total}");

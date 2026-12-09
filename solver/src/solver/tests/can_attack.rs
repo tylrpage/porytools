@@ -70,7 +70,11 @@ pub(super) fn attach(s: &mut Session, print: &str, onto: Id) {
 /// Lucario ex on the Bench with `on_lucario` Fighting Energy (Mega Brave {F}{F}), at your
 /// commands after a Poké Pad that found nothing (the prizes known), this turn's attachment
 /// unused. In hand: a Fighting Energy, `hand` and Hariyama; the deck also holds `deck`.
-pub(super) fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn lucario(
+    on_lucario: u32,
+    hand: &[&'static str],
+    deck: &[(&'static str, u32)],
+) -> Session<'static> {
     let mut s = lucario_before_a_search(on_lucario, hand, deck, &[HARIYAMA; 6]);
     play_first(&mut s, POKE_PAD);
     s
@@ -480,15 +484,58 @@ fn enriching_and_basic_energy_are_each_an_option_for_a_colorless() {
             (OptionPlay::Attach, ENRICHING, 1.0),
         ]
     );
-    // Enriching's draw comes last, and every hand it draws leaves Punch paid.
+    // Enriching's draw comes once Punch is paid: it isn't shown, the line ends at the
+    // attachment, the goal reached (M6b 21).
     let enriching = options.iter().find(|o| o.print == ENRICHING).unwrap();
     let LineStep::Command { next, .. } = &*enriching.line else {
         panic!("{:?}", enriching.line);
     };
-    assert!(
-        matches!(&**next, LineStep::Chance { odds, .. } if *odds == 1.0),
-        "{next:?}"
-    );
+    assert_eq!(**next, LineStep::End { reached: true });
+}
+
+/// Going second: Riolu (SCR-81, Punch {F}{C}) Active with a Fighting Energy, after a Poké Pad
+/// that found nothing; Enriching Energy the only Energy in hand.
+fn punch_with_only_enriching() -> Session<'static> {
+    let list = [(PUNCH_RIOLU, 1), (FIGHTING, 1), (ENRICHING, 1), (POKE_PAD, 1)];
+    let opening = [
+        PUNCH_RIOLU,
+        FIGHTING,
+        ENRICHING,
+        POKE_PAD,
+        HARIYAMA,
+        HARIYAMA,
+        HARIYAMA,
+    ];
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 0, &[HARIYAMA; 6], HARIYAMA);
+    let riolu = active(&s);
+    attach(&mut s, FIGHTING, riolu);
+    next_turn(&mut s, HARIYAMA);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn the_line_ends_at_enriching_energy_its_draw_after_the_goal_not_shown() {
+    // Attached, Enriching Energy pays Punch; its draw comes after and isn't shown (M6b 21).
+    // `solver-enriching-last-board.json`: the web's end to end test of the line's end.
+    let s = punch_with_only_enriching();
+    let (odds, answer) = checked(&s, &can_attack(PUNCH_RIOLU, "Punch"));
+    assert_eq!(odds, 1.0);
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        unreachable!()
+    };
+    let LineStep::Command {
+        command, nodes, next, ..
+    } = &tree.root
+    else {
+        panic!("{:?}", tree.root);
+    };
+    let enriching = crate::cards::testing::in_hand(&s, ENRICHING)[0];
+    assert!(matches!(command, Command::AttachEnergy { card, .. } if *card == enriching));
+    // Its action waits for the draw: no node.
+    assert!(nodes.is_empty());
+    assert_eq!(**next, LineStep::End { reached: true });
+    super::line_rules::fixture("solver-enriching-last-board.json", s.record().to_json());
 }
 
 #[test]

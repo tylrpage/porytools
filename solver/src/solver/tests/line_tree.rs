@@ -135,7 +135,6 @@ impl Walk<'_> {
                 odds,
                 kind,
                 outcomes,
-                others,
                 no_way,
                 ..
             } => {
@@ -148,7 +147,7 @@ impl Walk<'_> {
                     ChanceKind::CoinFlip => ChanceStep::CoinFlip,
                 };
                 assert_eq!(*kind, what);
-                let rest = [others, no_way].into_iter().flatten();
+                let rest = no_way.iter();
                 let total: f64 = outcomes.iter().map(|o| o.chance).sum::<f64>()
                     + rest.clone().map(|o| o.chance).sum::<f64>();
                 assert!((total - 1.0).abs() < EPS, "the chances sum to {total}");
@@ -257,11 +256,11 @@ fn with_supporters_and_blank_trainers_the_tree_is_still_the_best_and_its_lines_p
 }
 
 #[test]
-fn a_chance_step_lists_its_top_outcomes_lines_and_sums_the_rest() {
+fn a_chance_step_lists_every_outcome_and_its_top_outcomes_lines() {
     let deck: Contents = TRAINER_DECK.iter().map(|(p, n)| (p.to_string(), *n)).collect();
     let s = your_turn_1_going_second(deck, &TRAINER_HAND, 0, &TRAINER_PRIZES, LILLIES_DETERMINATION);
     let record = s.record();
-    let expand = Expand { lines: 1, listed: 2 };
+    let expand = Expand { lines: 1 };
     let (mut chances, mut expanded) = (0, 0);
     for goal in trainer_goals() {
         let tree = tree_of(record, &goal, SpeedUps::ALL, expand);
@@ -281,18 +280,15 @@ fn a_chance_step_lists_its_top_outcomes_lines_and_sums_the_rest() {
                     moves.push(Move::Choice { picks: picks.clone() });
                     step = next;
                 }
-                LineStep::Chance {
-                    outcomes,
-                    others,
-                    odds,
-                    ..
-                } => {
+                LineStep::Chance { outcomes, no_way, .. } => {
                     chances += 1;
-                    assert!(outcomes.len() <= 2);
                     assert!(outcomes[0].next.is_some());
                     assert!(outcomes.iter().skip(1).all(|o| o.next.is_none()));
-                    assert!(others.is_none_or(|o| o.count > 0 && o.odds > 0.0), "{odds}");
-                    if outcomes.len() == 2 {
+                    // Nothing summed but the outcomes with no way.
+                    let total =
+                        outcomes.iter().map(|o| o.chance).sum::<f64>() + no_way.map_or(0.0, |o| o.chance);
+                    assert!((total - 1.0).abs() < EPS, "{total}");
+                    if outcomes.len() >= 2 {
                         // The listed outcome without its line expands on its own, to its odds.
                         let mut to = moves.clone();
                         to.push(Move::Chance {

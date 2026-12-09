@@ -227,7 +227,12 @@ fn lunatone_benched_for_lunar_cycle_is_the_best_line_and_matches_the_reference()
     // hand, Switch only in the deck. With no draw it is 0. Attaching the Energy leaves nothing
     // to pay Lunar Cycle's discard: Lunatone benched, Lunar Cycle discarding the Energy, and
     // its 3 cards bring Switch and another Basic Fighting Energy.
-    let s = board(RIOLU, &[SOLROCK], &[LUNATONE, FIGHTING], &[(SWITCH, 1), (FIGHTING, 2), (PSYCHIC, 4)]);
+    let s = board(
+        RIOLU,
+        &[SOLROCK],
+        &[LUNATONE, FIGHTING],
+        &[(SWITCH, 1), (FIGHTING, 2), (PSYCHIC, 4)],
+    );
     let n = deck_size(&s);
     let expected = (c(n - 1, 2) - c(n - 3, 2)) / c(n, 3);
     let (odds, answer) = checked(&s, &mega_brave());
@@ -273,4 +278,89 @@ fn the_table_of_draw_values_gives_a_pieces_goal_the_same_odds() {
     assert!(close(odds, plain), "{odds} vs {plain}");
     let record = s.record();
     assert!(close(odds, odds_at(record, record.main_line_end(), &goal)));
+}
+
+// M6b 21: every draw is an option whenever a piece is missing, an attach trigger's too.
+
+const ENRICHING: &str = "SSP-191"; // Provides {C}; attached from the hand: draw 4 cards
+
+/// Going second, the prizes 6 Hariyama: Riolu Active with nothing attached (Retreat Cost 2: one
+/// attachment can't pay it), Mega Lucario ex on the Bench with both its Fighting Energy (Mega
+/// Brave {F}{F}), after a Poké Pad that found nothing, the attachment unused. Only Switch is
+/// missing, in the deck. In hand: Enriching Energy, `third` and Hariyama.
+fn enriching_for_switch(third: &'static str, deck: &[(&'static str, u32)]) -> Session<'static> {
+    let opening = [RIOLU, RIOLU, FIGHTING, FIGHTING, POKE_PAD, ENRICHING, HARIYAMA];
+    let mut list: Vec<(&'static str, u32)> = deck.to_vec();
+    add(&mut list, &opening);
+    add(&mut list, &[HARIYAMA, MEGA_LUCARIO_EX, third]);
+    for _ in 0..6 {
+        add(&mut list, &[HARIYAMA]);
+    }
+    let mut s = your_turn_1_going_second(contents(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    let riolu = benched(&s, 0);
+    attach(&mut s, FIGHTING, riolu);
+    next_turn(&mut s, MEGA_LUCARIO_EX);
+    let card = hand_ids(&s, MEGA_LUCARIO_EX)[0];
+    s.submit(Command::Evolve { card, onto: riolu }).unwrap();
+    attach(&mut s, FIGHTING, riolu);
+    next_turn(&mut s, third);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn enriching_energy_is_attached_to_draw_for_switch() {
+    // No piece needs the attachment: Enriching Energy's draw is the line's only draw, its 4
+    // cards bringing Switch.
+    for switches in [1, 2] {
+        let s = enriching_for_switch(HARIYAMA, &[(SWITCH, switches), (PSYCHIC, 7 - switches)]);
+        let n = deck_size(&s);
+        let expected = 1.0 - c(n - switches, 4) / c(n, 4);
+        let (odds, answer) = checked(&s, &mega_brave());
+        assert!(close(odds, expected), "{switches} Switch: {odds} vs {expected}");
+        let GoalAnswer::Odds { tree, .. } = &answer else {
+            panic!("already true");
+        };
+        let LineStep::Command { command, .. } = &tree.root else {
+            panic!("{:?}", tree.root);
+        };
+        let enriching = hand_ids(&s, ENRICHING)[0];
+        assert!(
+            matches!(command, Command::AttachEnergy { card, .. } if *card == enriching),
+            "{command:?}"
+        );
+        // Shown with its groups, by how many Switch: none drawn has no way.
+        let draw = first_draw(&answer);
+        assert_eq!(group_count(draw), 1 + switches as usize);
+        let LineStep::Chance { no_way, .. } = draw else {
+            unreachable!()
+        };
+        assert!(no_way.is_some(), "{draw:?}");
+    }
+}
+
+#[test]
+fn enriching_energy_is_valued_beside_the_supporter() {
+    // Enriching Energy first (then the Supporter when it misses), or the Supporter first (then
+    // Enriching Energy): each draw is an option, the best equal to the reference search.
+    let s = enriching_for_switch(DRAW_4_SUPPORTER, &[(SWITCH, 1), (PSYCHIC, 6)]);
+    let (odds, answer) = checked(&s, &mega_brave());
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        panic!("already true");
+    };
+    let LineStep::Options { options, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let words: Vec<_> = options.iter().map(|o| (o.play, o.print.as_str())).collect();
+    assert_eq!(
+        words,
+        [
+            (OptionPlay::Attach, ENRICHING),
+            (OptionPlay::KeepAttach, ENRICHING)
+        ]
+    );
+    // Attached first: its 4 cards, then the Supporter's when they miss.
+    let n = deck_size(&s);
+    assert!(odds > 4.0 / f64::from(n), "{odds}");
+    assert!(options[1].odds < odds, "{options:?}");
 }

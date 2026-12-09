@@ -12,7 +12,7 @@ mod board;
 
 use crate::card_data::Card;
 use crate::cards::Script;
-use crate::engine::{ChoiceKind, Command, Effect, Outcome, Pause, Pick, Session};
+use crate::engine::{ChanceKind, ChoiceKind, Command, Effect, Outcome, Pause, Pick, Session};
 use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
@@ -686,6 +686,12 @@ impl Rules<'_, '_> {
                     }
                     Step::Choice(picks)
                 }
+                // A draw that comes once the goal holds isn't shown: the line ends at the play
+                // (Enriching Energy attached last, `docs/solver.md`, "Draws").
+                Pause::Chance(_) if self.goal_holds_whatever_is_drawn(&s) => {
+                    self.note(LineRule::GoalHolds);
+                    break LineStep::End { reached: true };
+                }
                 Pause::Chance(chance) => break self.draw(&s, &chance, needs, &playing)?,
                 // An engine stop in the middle of a line (an effect reaching into an empty
                 // unknown deck) drops the line as a refusal does (ADR 0007).
@@ -709,13 +715,31 @@ impl Rules<'_, '_> {
         Ok(chain(steps, end))
     }
 
+    /// At a chance, whether the goal holds already and nothing after it can undo that: the
+    /// chance deals cards (a draw) and no card effect is left to run in the action. Cards
+    /// coming into the hand undo no goal.
+    fn goal_holds_whatever_is_drawn(&self, s: &Session) -> bool {
+        let Pause::Chance(chance) = s.pause() else {
+            return false;
+        };
+        matches!(chance.kind, ChanceKind::Cards { .. })
+            && s.effects_ahead().next().is_none()
+            && self.search.holds(s)
+    }
+
     /// Whether taking nothing at this search is one more option (`OptionPlay::TakeNothing`,
     /// `docs/solver.md`, "Taking nothing"), a getting rule for every piece: the search is for a
     /// kind of card (it may take none; a search for "any card" must take one while the deck has
     /// cards, owner 2026-12-07), the rules' answer takes some, and nothing it can find is needed
     /// by the ways left or usable this turn (`useful_finds`), or the deck is short (`deck_short`).
     /// By what the search finds, never by card name.
-    fn takes_nothing(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick], needs: &[Need]) -> bool {
+    fn takes_nothing(
+        &self,
+        s: &Session,
+        choice: &crate::engine::Choice,
+        picks: &[Pick],
+        needs: &[Need],
+    ) -> bool {
         if choice.kind != ChoiceKind::Search || choice.min > 0 || picks.is_empty() {
             return false;
         }
@@ -724,7 +748,11 @@ impl Rules<'_, '_> {
         }
         let useful = self.useful_finds(s, needs);
         !choice.options.iter().any(|option| match option {
-            Pick::Print(print) => self.search.cards.of_print(print).is_none_or(|card| useful(print, card)),
+            Pick::Print(print) => self
+                .search
+                .cards
+                .of_print(print)
+                .is_none_or(|card| useful(print, card)),
             _ => true,
         })
     }
@@ -1547,7 +1575,6 @@ impl Rules<'_, '_> {
                 ChanceStep::Draw
             },
             outcomes,
-            others: None,
             no_way: (no_way.count > 0).then_some(no_way),
             report: Annex(Some(Box::new(report))),
         })
@@ -3048,7 +3075,6 @@ fn unexpanded(odds: f64) -> LineStep {
         odds,
         kind: ChanceStep::Draw,
         outcomes: Vec::new(),
-        others: None,
         no_way: None,
         report: Annex::default(),
     }
@@ -3059,12 +3085,7 @@ fn reaches_unexpanded(step: &LineStep) -> bool {
     match step {
         LineStep::Command { next, .. } | LineStep::Choice { next, .. } => reaches_unexpanded(next),
         LineStep::Options { options, .. } => options.iter().any(|o| reaches_unexpanded(&o.line)),
-        LineStep::Chance {
-            outcomes,
-            others,
-            no_way,
-            ..
-        } => outcomes.is_empty() && others.is_none() && no_way.is_none(),
+        LineStep::Chance { outcomes, no_way, .. } => outcomes.is_empty() && no_way.is_none(),
         LineStep::End { .. } => false,
     }
 }

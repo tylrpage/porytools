@@ -143,11 +143,10 @@ fn chance_steps_summing_to_1(step: &LineStep) -> usize {
         LineStep::Chance {
             odds,
             outcomes,
-            others,
             no_way,
             ..
         } => {
-            let rest = [others, no_way].into_iter().flatten();
+            let rest = no_way.iter();
             let total =
                 outcomes.iter().map(|o| o.chance).sum::<f64>() + rest.clone().map(|o| o.chance).sum::<f64>();
             assert!((total - 1.0).abs() < 1e-9, "the groups' chances sum to {total}");
@@ -441,13 +440,8 @@ fn node_44_with_a_basic_fighting_energy_in_hand_answers_within_the_cap() {
             LineStep::Options { options, .. } => {
                 options.iter().for_each(|o| every_entry_has_its_line(&o.line))
             }
-            LineStep::Chance {
-                outcomes,
-                others,
-                no_way,
-                ..
-            } => {
-                assert!(!outcomes.is_empty() || others.is_some() || no_way.is_some());
+            LineStep::Chance { outcomes, no_way, .. } => {
+                assert!(!outcomes.is_empty() || no_way.is_some());
                 for o in outcomes {
                     let next = o.next.as_ref().expect("an entry without its line");
                     assert!(

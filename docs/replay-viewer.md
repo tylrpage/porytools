@@ -356,6 +356,9 @@ One line at a time, never nested (M6a 07; `docs/solver.md`, "The line tree"; the
   before the plays every option makes (Lillie's Determination).
 - Picking another option or group rewrites every row below at once (the solver valued them
   all up front); a picker that exists only under one option appears only then.
+- A play whose draw comes once the goal holds (Enriching Energy attached last) ends the line:
+  its row in words ("Attach Enriching Energy to Riolu"), then "Goal reached"; the draw isn't
+  shown (M6b 21). No step sums outcomes into "N others".
 - It opens on the **default line**: the best option at each decision, and at each chance step
   the likeliest group that can still reach the goal. A line ends "Goal reached" or "Can't
   reach the goal".

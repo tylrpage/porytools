@@ -190,18 +190,11 @@ fn a_setup_goal_has_a_line_tree_from_the_opening_hand_with_only_hands_that_have_
     };
     assert!(close(odds, closed_form(20, 3, 2, 1)), "{odds}");
     // The tree starts at the opening hand: its chances, mulligans averaged out, sum to 1.
-    let LineStep::Chance {
-        outcomes,
-        others,
-        no_way,
-        ..
-    } = &tree.root
-    else {
+    let LineStep::Chance { outcomes, no_way, .. } = &tree.root else {
         panic!("{:?}", tree.root);
     };
-    let total: f64 = outcomes.iter().map(|o| o.chance).sum::<f64>()
-        + others.as_ref().map_or(0.0, |o| o.chance)
-        + no_way.as_ref().map_or(0.0, |o| o.chance);
+    let total: f64 =
+        outcomes.iter().map(|o| o.chance).sum::<f64>() + no_way.as_ref().map_or(0.0, |o| o.chance);
     assert!(close(total, 1.0), "{total}");
 }
 

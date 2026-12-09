@@ -229,11 +229,10 @@ export function picksOdds(step: LineStep, picks: ReadonlyMap<string, number>, ke
     }
     case 'chance': {
       const at = chanceKey(key)
-      const groups = step.outcomes.reduce(
+      return step.outcomes.reduce(
         (sum, o, i) => sum + o.chance * (o.next ? picksOdds(o.next, picks, `${at}${i}`) : o.odds),
         0,
       )
-      return groups + (step.others ? step.others.chance * step.others.odds : 0)
     }
     case 'end':
       return step.reached ? 1 : 0

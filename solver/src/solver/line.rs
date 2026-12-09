@@ -15,9 +15,9 @@
 //! of its own line, and each path can be written as a branch of the record.
 //!
 //! Size: a chance step lists its outcomes likeliest first. The first `Expand::lines` of the
-//! outcomes with a way to the goal carry their line; the rest of the first `Expand::listed`
-//! carry only their chance and odds (`line_tree_from` expands one when asked); outcomes past
-//! those are summed into `others`, and outcomes with no way to the goal into `no_way`.
+//! outcomes with a way to the goal carry their line; the rest carry only their chance and odds
+//! (`line_tree_from` expands one when asked); outcomes with no way to the goal are summed into
+//! `no_way`. Nothing else is summed (M6b 21: the "N others" step is gone).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -135,15 +135,14 @@ pub enum LineStep {
         nodes: Vec<Node>,
         next: Box<LineStep>,
     },
-    /// A chance step: its outcomes, likeliest first. The chances of `outcomes`, `others` and
-    /// `no_way` sum to 1, and `odds` is their odds weighted by chance.
+    /// A chance step: its outcomes, likeliest first. The chances of `outcomes` and `no_way` sum
+    /// to 1, and `odds` is their odds weighted by chance.
     ///
     #[serde(rename_all = "camelCase")]
     Chance {
         odds: f64,
         kind: ChanceStep,
         outcomes: Vec<ChanceBranch>,
-        others: Option<Others>,
         no_way: Option<Others>,
         /// The line rules' report of the draw, until `report::take_draws` moves it into the
         /// answer's solver section. Never serialized.
@@ -301,7 +300,7 @@ pub struct GroupCards {
     pub one_of: bool,
 }
 
-/// Outcomes of a chance step summed together.
+/// A chance step's outcomes with no way to the goal, summed together.
 #[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -325,20 +324,15 @@ pub enum Move {
 /// How much of a chance step's outcomes the tree writes out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Expand {
-    /// Outcomes with a way to the goal that carry their line.
+    /// Outcomes with a way to the goal that carry their line; the rest are listed without.
     pub lines: usize,
-    /// Outcomes with a way to the goal listed (with or without their line).
-    pub listed: usize,
 }
 
 impl Expand {
-    /// What the Analysis tab shows: the top 4 outcomes' lines, more of them listed.
-    pub const SHOWN: Expand = Expand { lines: 4, listed: 20 };
+    /// What the Analysis tab shows: the top 4 outcomes' lines.
+    pub const SHOWN: Expand = Expand { lines: 4 };
     /// Every outcome with its line.
-    pub const ALL: Expand = Expand {
-        lines: usize::MAX,
-        listed: usize::MAX,
-    };
+    pub const ALL: Expand = Expand { lines: usize::MAX };
 }
 
 /// The odds of reaching `goal` from `node` of `record` by `horizon`, with the line tree.
@@ -631,7 +625,7 @@ type Branch = (Outcome, Option<Vec<Pick>>, f64);
 
 impl Search<'_> {
     /// A chance step (or the opponent's choice) from its branches: outcomes likeliest first,
-    /// the first ones with their lines, the rest summed.
+    /// the first ones with their lines.
     fn chance_step(
         &self,
         s: &Session,
@@ -662,12 +656,7 @@ impl Search<'_> {
         all.sort_by(|a, b| b.2.total_cmp(&a.2).then(b.3.total_cmp(&a.3)));
         let (some_way, no_way): (Vec<_>, Vec<_>) = all.into_iter().partition(|(_, _, _, v)| *v > 0.0);
         let mut outcomes = Vec::new();
-        let mut others = Vec::new();
         for (i, (outcome, picks, chance, odds)) in some_way.into_iter().enumerate() {
-            if i >= expand.listed {
-                others.push((outcome, chance, odds));
-                continue;
-            }
             let next = after(&outcome, &picks);
             let line = if i < expand.lines {
                 Some(Box::new(self.line(&next, &[], expand)?))
@@ -692,7 +681,6 @@ impl Search<'_> {
             odds,
             kind,
             outcomes,
-            others: summed(&others),
             no_way: summed(&no_way),
             report: Annex::default(),
         })

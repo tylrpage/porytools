@@ -525,20 +525,12 @@ pub(super) fn lillies_the_only_way() -> Session<'static> {
     s
 }
 
-/// The chances of a chance step's outcomes, summed with its others and no-way outcomes.
+/// The chances of a chance step's outcomes, summed with its no-way outcomes.
 pub(super) fn chances(step: &LineStep) -> f64 {
-    let LineStep::Chance {
-        outcomes,
-        others,
-        no_way,
-        ..
-    } = step
-    else {
+    let LineStep::Chance { outcomes, no_way, .. } = step else {
         panic!("not a chance step: {step:?}");
     };
-    outcomes.iter().map(|o| o.chance).sum::<f64>()
-        + others.map_or(0.0, |o| o.chance)
-        + no_way.map_or(0.0, |o| o.chance)
+    outcomes.iter().map(|o| o.chance).sum::<f64>() + no_way.map_or(0.0, |o| o.chance)
 }
 
 #[test]

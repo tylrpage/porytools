@@ -52,7 +52,7 @@ export type TreePicks = ReadonlyMap<string, number>
 type Row =
   | { kind: 'action'; key: string; upTo: Node[] }
   /** A play whose action waits for a chance step, with no record node in this line ("No way
-   *  to the goal" picked): its card, in words. */
+   *  to the goal" picked, or a draw after the goal holds, not shown): its card, in words. */
   | { kind: 'play'; key: string; print: string; text: string }
   | {
       kind: 'picker'
@@ -102,18 +102,27 @@ export default function LineTreeView({
     return out
   }
 
-  /** A command's play in words ("Play Lillie's Determination"), from the board after `nodes`. */
+  /** A command's play in words ("Play Lillie's Determination", "Attach Enriching Energy to
+   *  Riolu"), from the board after `nodes`. */
   const playWords = (command: Command, nodes: Node[]) => {
     const id =
-      command.command === 'playCard' || command.command === 'playBasic'
+      command.command === 'playCard' ||
+      command.command === 'playBasic' ||
+      command.command === 'attachEnergy'
         ? command.card
         : command.command === 'useAbility'
           ? command.pokemon
           : null
     if (id === null) return null
-    const print = solver.fold(lineRecord(tree, nodes)).cards[id]?.card
+    const cards = solver.fold(lineRecord(tree, nodes)).cards
+    const nameOf = (print: string) => db.cardOfPrint(print)?.name ?? db.printLabel(print)
+    const print = cards[id]?.card
     if (!print) return null
-    const name = db.cardOfPrint(print)?.name ?? db.printLabel(print)
+    const name = nameOf(print)
+    if (command.command === 'attachEnergy') {
+      const onto = cards[command.onto]?.card
+      return { print, text: onto ? `Attach ${name} to ${nameOf(onto)}` : `Attach ${name}` }
+    }
     const verb =
       command.command === 'playCard' ? 'Play' : command.command === 'playBasic' ? 'Bench' : 'Use'
     return {
@@ -209,12 +218,6 @@ export default function LineTreeView({
             disabled: !o.next,
           }),
         )
-        if (chance.others)
-          entries.push({
-            value: chance.outcomes.length,
-            text: `${chance.others.count} others · ${wholePercent(chance.others.chance)} → ${wholePercent(chance.others.odds)}`,
-            disabled: true,
-          })
         if (chance.noWay)
           entries.push({
             value: NO_WAY,
@@ -264,6 +267,10 @@ export default function LineTreeView({
         break
       }
       case 'end':
+        // A play whose draw comes once the goal holds ends the line (M6b 21): its row, then
+        // the end.
+        if (waiting) push({ kind: 'play', key: `${key}:play`, ...waiting })
+        waiting = null
         close()
         push({
           kind: 'end',

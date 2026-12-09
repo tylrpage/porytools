@@ -3,8 +3,10 @@
 // a Psychic Energy (Retreat Cost 2), Mega Lucario ex on the Bench with one Fighting Energy
 // (Mega Brave {F}{F}), a Fighting Energy in hand and the prizes known.
 // `solver-can-attack-board.json` has Switch in hand too; `solver-no-way-board.json` has no
-// switching card, and the one attachment can't pay both the retreat and Mega Brave. A file of
-// its own, since the card data loads once per file.
+// switching card, and the one attachment can't pay both the retreat and Mega Brave.
+// `solver-enriching-last-board.json` (`can_attack.rs`, `punch_with_only_enriching`): Riolu
+// (SCR-81, Punch {F}{C}) Active with a Fighting Energy, Enriching Energy the only Energy in hand.
+// A file of its own, since the card data loads once per file.
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +16,7 @@ import { loadSolver } from '../game/solver.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
 import canAttackBoard from '../../../solver/tests/fixtures/solver-can-attack-board.json?raw'
 import noWayBoard from '../../../solver/tests/fixtures/solver-no-way-board.json?raw'
+import enrichingLastBoard from '../../../solver/tests/fixtures/solver-enriching-last-board.json?raw'
 import cardsJson from '../../public/data/cards.json?raw'
 
 beforeAll(async () => {
@@ -33,6 +36,11 @@ const slow = { timeout: 5000 }
 
 /** Opens the record at its last node and asks "Mega Lucario ex can attack with Mega Brave". */
 async function megaBrave(record: string) {
+  return canAttack(record, 'Mega Lucario ex', 'Mega Brave')
+}
+
+/** Opens the record at its last node and asks "`pokemon` can attack with `attack`". */
+async function canAttack(record: string, pokemon: string, attack: string) {
   localStorage.setItem(
     'porytools.replay.session',
     JSON.stringify({ kind: 'study', study: { record: JSON.parse(record), notes: [] } }),
@@ -52,8 +60,8 @@ async function megaBrave(record: string) {
     fireEvent.change(select, { target: { value: option.value } })
   }
   choose('Part', 'Can attack')
-  choose('Pokémon', 'Mega Lucario ex')
-  choose('Attack', 'Mega Brave')
+  choose('Pokémon', pokemon)
+  choose('Attack', attack)
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
   return within(sheet).getAllByRole('article')[0]
 }
@@ -65,6 +73,20 @@ describe('a Can attack goal', () => {
     expect(await within(card).findByText('100%', {}, slow)).toBeVisible()
     expect(card).toHaveTextContent('Play SwitchAttach Basic Fighting Energy to Mega Lucario ex')
     expect(card).not.toHaveTextContent('No way to get')
+  }, 20_000)
+
+  it('ends the line at Enriching Energy, goal reached, its draw after the goal not shown', async () => {
+    // M6b 21: the draw comes once Punch is paid; no chance step, no summed "others" entry.
+    const card = await canAttack(enrichingLastBoard, 'Riolu', 'Punch')
+    expect(await within(card).findByText('100%', {}, slow)).toBeVisible()
+    const tree = within(card).getByRole('list', { name: 'Line tree' })
+    const rows = within(tree).getAllByRole('listitem')
+    expect(rows.map((r) => r.textContent)).toEqual([
+      'Attach Enriching Energy to Riolu',
+      'Goal reached',
+    ])
+    expect(within(tree).queryByRole('combobox')).toBeNull()
+    expect(tree).not.toHaveTextContent('others')
   }, 20_000)
 
   it('with no way to the Active Spot, says so under 0%', async () => {

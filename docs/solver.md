@@ -1134,6 +1134,8 @@ kept:
 - A draw that comes when the goal already holds (Enriching Energy attached last) isn't shown:
   the line ends at the play, the goal reached. The summed "N others" step goes away.
 
+**Built in M6b 21** (below).
+
 ### Taking nothing
 
 A getting rule, written once for every piece (#52; owner, 2026-12-07, `docs/rulings.md`
@@ -1413,7 +1415,8 @@ simplifying them is the speed-up session's (#60).
    play and Active built in M6b 16, Can attack in M6b 17 (below).**
 3. The gaps: searches before the first deck search for pieces (**built in M6b 18**, below),
    `and` with In hand parts (**built in M6b 19**, below), the
-   discard choice (**built in M6b 20**, below), attach-trigger draws; taking nothing at a search (**built in M6b 26**, below); a
+   discard choice (**built in M6b 20**, below), attach-trigger draws (**built in M6b 21**,
+   below); taking nothing at a search (**built in M6b 26**, below); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
    tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
    it" no-way line (#64). Real nodes may answer Too big meanwhile.
@@ -1510,8 +1513,8 @@ Every M6b test still equals the reference search. Three lines read differently, 
 same: the Energy X needs goes on first, before the searches for a switching card (a board play
 is never held back); each candidate for X is an alternative, so the line is the best one's,
 not an options step naming each; an attach trigger's draw (Enriching Energy) is split into its
-groups (each reaching) rather than one summed step. Still not built: a draw that comes when
-the goal already holds is shown ("Draws" above).
+groups (each reaching) rather than one summed step. A draw that comes when the goal already
+holds was still shown until M6b 21.
 
 **Built (M6b 18, `attack.rs`): pieces before the first deck search.** In play and Can attack
 goals answer before the player's first deck search too: the pieces' outs and piece with no way
@@ -1582,6 +1585,24 @@ and never offers taking nothing. No kept odds moved and no node became Too big; 
 nodes visit slightly fewer positions (a search played before a shuffle with nothing useful to
 find is no longer valued kept too), the report fixture of node 67 more (6,013 to 30,628: each of
 its thinning searches now values taking nothing too). The positions baseline is recorded again.
+
+**Built (M6b 21, `rules.rs`, `line.rs`): every draw an option; no draw after the goal
+holds.** An attach trigger's draw was already a getting rule's draw for every piece (M6b 17):
+with only a switching card missing, Enriching Energy is attached to draw for it, and beside a
+shuffle-and-draw Supporter attaching it first and keeping it for after the Supporter are each
+an option, valued by their groups. New: at a chance that deals cards with no card effect left
+in the action (`Rules::goal_holds_whatever_is_drawn`), a goal that holds already ends the line,
+reached: cards coming into the hand undo no goal, so the draw isn't shown and the line ends at
+the play (Enriching Energy attached last), its action with no record node; the page shows the
+play's row ("Attach Enriching Energy to Riolu") and "Goal reached". The summed "N others" step
+is gone: the line rules never built it, and the reference search's tree (`Expand`, tests
+only) now lists every outcome with a way, the first ones with their lines. Tests (each equal
+to the reference search): `draws_on_pieces.rs` (Enriching Energy attached for Switch, 1 −
+C(n − k, 4)/C(n, 4) for k Switch, its groups shown; beside the Draw 4 Supporter, attached first
+the better option), `can_attack.rs` (Punch paid by Enriching Energy: the line ends at the
+attachment, and the web fixture `solver-enriching-last-board.json`), and the page
+(`Replay.can-attack-wasm.test.tsx`: the attachment's row, "Goal reached", no picker). No kept
+odds moved.
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

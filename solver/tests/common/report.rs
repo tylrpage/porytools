@@ -301,7 +301,6 @@ fn step(out: &mut String, cards: &Cards, s: &Session, at: &LineStep, depth: usiz
                 odds,
                 kind,
                 outcomes,
-                others,
                 no_way,
                 ..
             } => {
@@ -355,17 +354,15 @@ fn step(out: &mut String, cards: &Cards, s: &Session, at: &LineStep, depth: usiz
                         step(out, cards, &after, next, depth + 1);
                     }
                 }
-                for (label, rest) in [("others", others), ("no way", no_way)] {
-                    if let Some(r) = rest {
-                        writeln!(
-                            out,
-                            "{pad}* {label}: {} outcomes, {} chance, then {}",
-                            r.count,
-                            percent(r.chance),
-                            percent(r.odds)
-                        )
-                        .unwrap();
-                    }
+                if let Some(r) = no_way {
+                    writeln!(
+                        out,
+                        "{pad}* no way: {} outcomes, {} chance, then {}",
+                        r.count,
+                        percent(r.chance),
+                        percent(r.odds)
+                    )
+                    .unwrap();
                 }
                 return;
             }
