@@ -95,8 +95,10 @@ applied in M8. [Tickets](https://github.com/tylrpage/porytools/issues?q=mileston
 Before its review, the two sets of line rules (In hand's and the pieces') become one model
 ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md); `docs/solver.md`, "One model"; owner,
 2026-12-08): In hand moves onto it, then the pieces' board rules, then the goals the pieces
-still miss (before the first deck search, `and` with In hand, In play counts above 1, Energy
-attached, two board parts in one `and`), then the speed-up session, then the review.
+still miss (before the first deck search, `and` with In hand, Energy attached; then several
+board parts in one `and` as a list of wanted Pokémon, with In play counts above 1 and a
+Stadium in play: `docs/solver.md`, "Several board parts in one `and`", owner, 2026-12-09),
+then the speed-up session, then the review.
 
 ## Work queue (tooling) ◐
 The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by

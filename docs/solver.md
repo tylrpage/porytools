@@ -104,6 +104,17 @@ end; a goal about using it names what it gets into play instead.
   Energy card attached.
 - Built (M6b 23): Energy attached goals are answered by the one loop ("One model", "Energy
   attached").
+- **Same copy** (owner grill, 2026-12-09, #87; decided, not built): within one `and`, after
+  its `or`s are spread out, the Can attack and Energy attached parts that name the same
+  Pokémon are about one copy of it, which must meet all of them. "Fire Energy on Dragapult ex
+  and Psychic Energy on Dragapult ex" doesn't hold with two Dragapult ex holding one each: no
+  player asking it means two. Each part is still counted on its own on that copy, so one
+  attached Energy may count for several parts: the Energy that pays the attack counts toward
+  "at least 2 Energy", and a single unit that counts as every type passes both "1 Fire" and
+  "1 Psychic" (whether an attack is paid is the Can attack part's question, which uses the
+  engine's cost payment). In play parts stay plain counts: "Riolu in play and Basic Pokémon in
+  play" holds with one Riolu, and a Pokémon an In play part counts may be the copy of a Can
+  attack part too.
 - `and` / `or` combine parts (as the odds page: `(A or B) and C`). Sets of names ("Dreepy or
   Drakloak") are allowed but rare.
 - **Order of work** (owner, 2026-11-30): in hand, in play (with Stadium), can attack, Energy
@@ -1206,11 +1217,94 @@ more Energy onto Mega Lucario ex this turn"). Nothing stops it and the Active pi
 pieces.
 
 Scope: one part of pieces per `and`, as for Can attack, so two Energy attached parts ("Fire +
-Psychic" on one Pokémon) are not answered yet. Tests, each equal to the reference search:
+Psychic" on one Pokémon) are not answered yet ("Several board parts in one `and`", below). Tests, each equal to the reference search:
 `tests/energy_attached.rs` (one attachment short, Any counting a Psychic Energy, an Energy that
 doesn't count leaving no way, two short with nothing accelerating, the Energy Attach Item giving
 the second, Fighting Gong finding the Energy, the Draw 4 Supporter drawing for it, Any attached
 before the Supporter, Makuhita benched first); the page: `Replay.energy-attached-wasm.test.tsx`.
+
+### Several board parts in one `and`: wanted Pokémon (decided, not built)
+
+Owner grill, 2026-12-09 (#87). Today an alternative holds at most one board way, so an `and`
+with two board parts is not answered yet. One mechanism answers every `and` of Can attack,
+Energy attached and In play parts, whichever parts they are; nothing is written per
+combination.
+
+**The list.** An alternative (the goal with its `or`s spread out) is its In hand needs and a
+list of **wanted Pokémon** (`GLOSSARY.md`), each with what the goal asks of it: the cards that
+can be it (a name or a group), where (in play, Active, Bench), the Energy it must have (an
+attack's cost, N units of a type, or several of these), and nothing stopping its attack when
+it has one. A part only adds to the list:
+
+| Part | Adds |
+|---|---|
+| Can attack X with Y | one wanted X: Active, Y's cost, not stopped |
+| Energy attached on X | one wanted X: those units |
+| In play, N of a group at a place | N wanted Pokémon of the group at that place |
+
+Can attack and Energy attached parts with the same name fold into one wanted Pokémon ("Goals",
+"Same copy"): the only place a part's kind matters. Two Can attack parts on one X ask for both
+attacks' costs; on two different X the goal is 0% (one Active Spot), by the Active piece having
+no way. Each wanted Pokémon has its pieces (In play, Active, Energy, Nothing stops it), and the
+board rules there are (bench, evolve, Rare Candy, switch, retreat, attach, accelerate, turning
+an effect off) run for each wanted Pokémon instead of for the one X. The getting rules don't
+change: they read the cards the ways left need.
+
+**Shared limits**, the rule of "Board plays before a shuffle", over every wanted Pokémon's
+pieces together:
+- a play toward any piece that takes no contested limit is made at once;
+- a contested limit makes each use an option, valued: the one attachment (X's Energy, Y's
+  Energy, the Active's retreat), Bench room when short, what an accelerator attaches to, the
+  turn's Stadium play;
+- pruning counts the wanted Pokémon together: X short 1 and Y short 1, one attachment, nothing
+  accelerating, is 0% at once though each alone has a way. Still a fact no later play undoes.
+
+**A play that takes away what another part counts** (evolving the Riolu that "Riolu in play"
+counts, or the one holding the Energy an Energy attached part counts) is a contested play: an
+option, valued beside the others, never made at once and never banned. "Riolu in play and Mega
+Lucario ex in play" with one Riolu in play and Mega Lucario ex and a second Riolu in the hand
+evolves the old Riolu (one benched this turn can't evolve) and benches the new one. Pieces are
+worked out again at every node, so a part that stops holding gets its ways back. A way's need
+for X can therefore come back after X was in play: "Exactness" ("What is tracked only shrinks")
+says it never does, and is rechecked when this is built (the cards that can be a wanted Pokémon
+are tracked from the decklist all turn, which is what the argument should rest on).
+
+**Which copy** is a wanted Pokémon, when several in play could be: the way decides. The stay
+way takes the Active copy; the switch and retreat ways take the Benched copy short of the
+fewest units, even when another copy is Active; each draw group chooses again among the ways,
+so the odds pick the copy. Active X short 2, Benched X short 1 and Switch in the hand: attach
+to the Benched X, then Switch (owner, 2026-12-09). Today the Energy rules take the Active copy
+whenever one is Active, whatever the way: a known missed line for a single Can attack part
+too, fixed first. An Energy attached part alone keeps "short of the fewest"; folded with a Can
+attack part it follows the attack's copy.
+
+**How the choices multiply.** Each wanted Pokémon's put (from the hand, or Rare Candy) and the
+Active one's move (stay, switch, retreat) are spread as alternatives, so they multiply: "2
+Dreepy in play and Can attack with Dragapult ex" is up to 2 × 2 × 2 × 3 = 24. Only the certain
+cuts are made: Rare Candy only for a Stage 2, no combination needing more Rare Candy or
+switching cards than the decklist holds, a move only for the one wanted Pokémon that must be
+Active. A goal with several wanted Pokémon may be Too big until the speed-up session (#60);
+the odds stay exact and the positions baseline shows the cost (owner, 2026-12-09).
+
+**No way.** When one piece has no way by itself the line is as today. When the pieces only fail
+together, the page names the ones that compete: "No way to get all of these this turn: 1 more
+Energy onto Mega Lucario ex, 1 more Energy onto Riolu."
+
+**Outs** stay one flat list, every wanted Pokémon's together: a search or a draw serves
+several parts, so sections per Pokémon would repeat them.
+
+**A Stadium in play** (an In play part naming a Stadium) is a piece of its own, not a wanted
+Pokémon, and its own ticket: its way is playing the Stadium card, found by the getting rules
+like any card a way needs. It counts whoever played it, as the goal check does. A Stadium the
+goal wants is never replaced by a turning-off play, and playing it takes the turn's Stadium
+play, contested with a turning-off Stadium like any limit.
+
+**Order of the build**, each on small boards equal to the reference search: which copy the
+ways take; the same copy in the goal check and the reference search; the list of wanted
+Pokémon with same-name parts folded (every goal answered today keeps its odds and positions);
+several wanted Pokémon (shared limits, pruning together, the 0% line, plays that take away what
+another part counts, the Exactness recheck); In play counts above 1; a Stadium in play. Next
+turn stays shelved.
 
 ### Exactness
 

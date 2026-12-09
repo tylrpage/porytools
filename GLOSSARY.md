@@ -271,9 +271,16 @@ _Avoid_: key card, answer, needed card, goal card (say "a card a way needs")
 Something a goal needs to be true that may be missing at a node: the Pokémon in play, in the
 Active Spot, the Energy it is short of for the attack, nothing stopping it, or the cards the
 goal wants in the hand at the end. A goal part only says which pieces it needs
-([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md)). A piece with no way left makes the
-goal 0% this turn.
+([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md)). A piece belongs to a wanted Pokémon,
+or to the hand. A piece with no way left makes the goal 0% this turn.
 _Avoid_: step, component, prerequisite
+
+**Wanted Pokémon**:
+One Pokémon a goal asks for, with what it asks of it: which cards can be it, where (in play,
+Active, Bench), the Energy it must have, nothing stopping its attack. Parts of one `and` that
+name the same Pokémon to attack or hold Energy are about one wanted Pokémon; "2 Dreepy in
+play" is two. Internal only: the page never uses the word.
+_Avoid_: slot, target, subject
 
 **Way**:
 One method of making a piece true, sometimes needing a card (Switch, the Basic and its
