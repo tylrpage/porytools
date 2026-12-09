@@ -773,7 +773,9 @@ date: a new missed line, changed odds, or one that's gone because a rule now fin
 rewrites the list, keeping every report added by hand and the owner's fields (`state`:
 `known`, `fixedBy` a rule, or `accepted`; `betterLine`; `note`) of the entries it finds
 again. The format is `solver::missed_lines` (`MissedLine`; a report's `source` is
-`{"kind": "report", "report": "<its file>"}`, its `referenceOdds` left out when unknown).
+`{"kind": "report", "report": "<its file>"}`, its `referenceOdds` left out when unknown; an
+`or` goal of the names has `"or": true`, an `and` leaves it out). Every missed line goes in the
+list, `or` goals too: the kept small boards' `or` comparison owns those entries.
 Stale games of the wide run (below) are skipped, and their entries kept as they are.
 
 **Feedback** (no backend yet): each goal's answer, and "Too big for now", has **Report issue** (was "Know a better line?", renamed by the owner 2026-12-04). It opens a box ("Please fill in what lines of play are missing, or what looks wrong") and a **Copy** button for
@@ -1427,9 +1429,8 @@ committing gave 111/126), and the `or` of each kept small board's goal cards, ne
 reference search. On those, against committing: "tiny deck after the draw", Riolu or Mega
 Lucario ex rose from 46.43% to 78.57%, the reference's; "blank Items before Lillie's" and
 "Lillie's with Pad, Gong and Ultra Ball" were already at the reference; "kit cards", Riolu or
-Makuhita, is unchanged at 60.23% to the reference's 72.80%, a missed line (the same board's
-`and` goals are listed missed lines; `missed-lines.json` holds `and` goals only, so it isn't
-listed there).
+Makuhita, is unchanged at 60.23% to the reference's 72.80%, a missed line, listed in
+`missed-lines.json` (`"or": true`).
 
 **Built (M6b 16, `rules/board.rs`): In play and Active on the loop.** In play goals (In play
 parts of 1, alone, in an `or`, or in an `and` with In hand parts already met, the scope M6b 09

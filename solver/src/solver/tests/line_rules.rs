@@ -338,6 +338,7 @@ fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is
                     board: kept.board.clone(),
                 },
                 goal: kept.goal.clone(),
+                or: false,
                 solver_odds: odds,
                 reference_odds: Some(kept.odds),
                 better_line: None,
@@ -347,7 +348,8 @@ fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is
         }
     }
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), missed_lines::PATH);
-    missed_lines::check_file(&path, |s| matches!(s, Source::SmallBoard { .. }), &found);
+    let owns = |m: &MissedLine| matches!(m.source, Source::SmallBoard { .. }) && !m.or;
+    missed_lines::check_file(&path, owns, &found);
     // The same runs against the positions baseline (`positions.rs`).
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), positions::PATH);
     positions::check_file(&path, |p| matches!(p.source, Source::SmallBoard { .. }), &visited);
@@ -1114,8 +1116,10 @@ fn a_draw_group_chooses_again_among_the_or_alternatives() {
 fn on_the_kept_small_boards_an_or_of_the_goal_cards_is_never_above_the_reference_search() {
     // Soundness of choosing again (M6b 15): for each kept goal of two or more names, "any of
     // them in hand". A line's odds are never above best play, so the line rules are never
-    // above the reference search, whichever alternative each draw group goes for.
-    let mut below = Vec::new();
+    // above the reference search, whichever alternative each draw group goes for. Below is a
+    // missed line, listed in `missed-lines.json`.
+    use crate::solver::missed_lines::{self, MissedLine, Source};
+    let mut found = Vec::new();
     for kept in super::small_boards::kept_list() {
         if kept.goal.len() < 2 {
             continue;
@@ -1171,8 +1175,21 @@ fn on_the_kept_small_boards_an_or_of_the_goal_cards_is_never_above_the_reference
             kept.goal
         );
         if odds < reference - 1e-9 {
-            below.push((kept.board.clone(), kept.goal.clone()));
+            found.push(MissedLine {
+                source: Source::SmallBoard {
+                    board: kept.board.clone(),
+                },
+                goal: kept.goal.clone(),
+                or: true,
+                solver_odds: odds,
+                reference_odds: Some(reference),
+                better_line: None,
+                state: Default::default(),
+                note: None,
+            });
         }
     }
-    println!("below the reference: {below:?}");
+    let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), missed_lines::PATH);
+    let owns = |m: &MissedLine| matches!(m.source, Source::SmallBoard { .. }) && m.or;
+    missed_lines::check_file(&path, owns, &found);
 }

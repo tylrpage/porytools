@@ -26,6 +26,20 @@
   },
   {
     "source": {
+      "kind": "smallBoard",
+      "board": "kit cards"
+    },
+    "goal": [
+      "Riolu",
+      "Makuhita"
+    ],
+    "or": true,
+    "solverOdds": 0.6023391812865497,
+    "referenceOdds": 0.7280219780219781,
+    "state": "known"
+  },
+  {
+    "source": {
       "kind": "realNode",
       "game": "alakazam-dragapult",
       "node": 74

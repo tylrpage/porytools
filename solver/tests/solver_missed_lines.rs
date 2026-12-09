@@ -67,6 +67,7 @@ fn on_the_kept_real_nodes_the_line_rules_are_never_above_and_each_one_below_is_a
                         node: k.node,
                     },
                     goal: k.goal.clone(),
+                    or: false,
                     solver_odds: odds,
                     reference_odds: Some(k.odds),
                     better_line: None,
@@ -78,7 +79,9 @@ fn on_the_kept_real_nodes_the_line_rules_are_never_above_and_each_one_below_is_a
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), missed_lines::PATH);
-    let owns = |s: &Source| matches!(s, Source::RealNode { game, .. } if current.contains(&game.as_str()));
+    let owns = |m: &MissedLine| {
+        !m.or && matches!(&m.source, Source::RealNode { game, .. } if current.contains(&game.as_str()))
+    };
     missed_lines::check_file(&path, owns, &found);
 }
 
