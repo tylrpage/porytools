@@ -2,11 +2,13 @@
 import type { Piece } from "./Piece.ts";
 
 /**
- * A piece of a Can attack goal with no way left this turn (M6b 08): the goal's answer is 0%
- * at once ("No way to get 2 more Energy onto Mega Lucario ex this turn").
+ * A piece of the goal with no way left this turn (M6b 08; In hand, M6b 22): the goal's answer
+ * is 0% at once ("No way to get 2 more Energy onto Mega Lucario ex this turn", "No way to get
+ * Solrock into your hand this turn").
  */
 export type NoWay = { 
 /**
- * The Pokémon the goal names (its top card's name).
+ * The card the piece is for: the Pokémon the goal names (its top card's name), or an In
+ * hand part's cards ("Riolu or Solrock").
  */
 pokemon: string, piece: Piece, };

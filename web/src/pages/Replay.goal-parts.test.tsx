@@ -279,6 +279,22 @@ describe('a 0% answer', () => {
     )
   })
 
+  it('names an In hand piece with no way', async () => {
+    const inHand = {
+      rows: [[{ part: 'inHand' as const, key: 'card:ASC-113', atLeast: 1 }]],
+      horizon: 'thisTurn' as const,
+    }
+    seed(inHand, inHand)
+    await renderReplay()
+    const sheet = openAnalysis()
+    answer(zero({ noWay: { pokemon: 'Solrock', piece: { piece: 'inHand', count: 1 } } }))
+    answer(zero({ noWay: { pokemon: 'Solrock', piece: { piece: 'inHand', count: 2 } } }))
+    expect(goalCards(sheet)[0]).toHaveTextContent('No way to get Solrock into your hand this turn')
+    expect(goalCards(sheet)[1]).toHaveTextContent(
+      'No way to get 2 Solrock into your hand this turn',
+    )
+  })
+
   it('for another reason has no such line', async () => {
     seed(canAttack)
     await renderReplay()

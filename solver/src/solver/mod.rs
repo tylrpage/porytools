@@ -897,6 +897,11 @@ impl<'a> Search<'a> {
 
     /// As `ceiling`, `only_prizes` as `Reacher::ceiling`'s.
     fn ceiling_of(&self, s: &Session, only_prizes: bool) -> Option<f64> {
+        self.ceiling_for(self.goal, s, only_prizes)
+    }
+
+    /// As `ceiling_of`, for `goal` (a part of the question's goal).
+    fn ceiling_for(&self, goal: &Goal, s: &Session, only_prizes: bool) -> Option<f64> {
         let state = s.state();
         let me = &state.players[self.player as usize];
         let Some(decklist) = &self.reacher.decklist else {
@@ -958,7 +963,7 @@ impl<'a> Search<'a> {
                 weights: PrizeWeights::default(),
             }
         };
-        Some(self.reacher.ceiling(self.goal, state, &prizes, only_prizes))
+        Some(self.reacher.ceiling(goal, state, &prizes, only_prizes))
     }
 
     fn checked(&self, s: &Session) -> f64 {

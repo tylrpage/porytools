@@ -1168,6 +1168,19 @@ A 0% In hand goal names its piece like the others ("No way to get Solrock into y
 turn": every copy prized or discarded and nothing takes it back), only when no way is left at
 all, never when the line rules found nothing.
 
+**Built in M6b 22** (`rules.rs`, `in_hand_no_way`). "No way left at all" is the part's
+ceiling being 0 ("Ceiling stop"): every copy prized (known), in the discard pile or Lost Zone
+with nothing in the decklist taking it back, or nothing left that brings one to the hand (read
+only at the player's commands). The ceiling is above every line, so the claim is exact; a 0%
+with the ceiling above 0 names nothing. An In hand goal names its part (`Piece::InHand`, with
+the count: "No way to get 2 Solrock into your hand this turn" past one); an `and` names its
+first In hand part with no way when its pieces name none; an `or` names its first part when
+every part has none. The line isn't built then, as for the other pieces. Tests:
+`in_hand_no_way.rs` (discarded, prized, two with one left, the part of an `and`; Night
+Stretcher in the hand is a way, and a 0% from one search for two Rare Candy names nothing).
+The rules don't play a recovery yet (Night Stretcher in the hand taking Solrock back answers
+0%, the reference 100%): a missed line, not a claim of no way.
+
 ### Exactness
 
 One argument for every draw group, whatever the goal (M6b 14; **for the owner to check**). It
@@ -1541,8 +1554,8 @@ for two missing cards (0%); "Can attack Dragapult ex and Rare Candy in hand" wit
 Supporter shuffling a kept Rare Candy back to draw for it and Switch, the best line, and drawing
 for both when every Rare Candy is in the deck. Still not built: the piece with no way doesn't
 yet see that a kept card can't serve a way too (Dragapult ex with the one Rare Candy kept
-answers 0% with no piece named, rather than the In play piece), and an In hand part with no way
-isn't named ("No way, for In hand").
+answers 0% with no piece named, rather than the In play piece). An In hand part with no way
+is named since M6b 22 ("No way, for In hand").
 
 **Built (M6b 20, `rules.rs`, `Rules::discard_choice`): one discard choice.** Every cost
 that discards by count goes through one choice, for In hand and every piece: a search's cost

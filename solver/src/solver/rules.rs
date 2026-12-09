@@ -18,7 +18,7 @@ use crate::game::record::Node;
 use crate::game::{Id, Print};
 
 use super::line::{
-    ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, OptionTarget, Others, Skip, Slot,
+    ChanceBranch, ChanceStep, GroupCards, LineOption, NoWay, OptionPlay, OptionTarget, Others, Piece, Skip, Slot,
 };
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::pieces::{self, Need};
@@ -125,6 +125,11 @@ fn attempt_reporting<'a>(
             Err(e) => return Err(e.into()),
         }
     }
+    // An In hand part with no way left at all (M6b 22): its ceiling is 0, so no line reaches
+    // it. A 0% the rules merely find names nothing.
+    if no_way.is_none() {
+        no_way = in_hand_no_way(&search, &s, q.goal).map(Box::new);
+    }
     let rules = Rules::new(&search, max_positions).with_board(&s);
     let best = if no_way.is_some() {
         Ok(LineStep::End { reached: false })
@@ -166,6 +171,44 @@ fn attempt_reporting<'a>(
         positions: rules.positions.get(),
     };
     Ok((answer, Some(s)))
+}
+
+/// The goal's first In hand part with no way left at all, when that makes the goal 0%
+/// (`docs/solver.md`, "No way, for In hand"): every copy prized, or in the discard pile or
+/// Lost Zone with nothing to take it back, or nothing left that brings one to the hand. That
+/// is the part's ceiling being 0 (`ceiling.rs`): above every line, so no line reaches it.
+fn in_hand_no_way(search: &Search, s: &Session, goal: &Goal) -> Option<NoWay> {
+    match goal {
+        Goal::InHand { cards, at_least } => {
+            // Whether a card brings one to the hand is read only at the player's commands.
+            let mine = matches!(s.pause(), Pause::Commands(p) if *p == search.player);
+            (search.ceiling_for(goal, s, !mine) == Some(0.0)).then(|| NoWay {
+                pokemon: group_name(search, cards),
+                piece: Piece::InHand { count: *at_least },
+            })
+        }
+        Goal::And { parts } => parts.iter().find_map(|part| in_hand_no_way(search, s, part)),
+        Goal::Or { parts } => {
+            let each: Option<Vec<NoWay>> = parts.iter().map(|part| in_hand_no_way(search, s, part)).collect();
+            each?.into_iter().next()
+        }
+        _ => None,
+    }
+}
+
+/// The names of a group's cards, "Riolu or Solrock".
+fn group_name(search: &Search, group: &CardGroup) -> String {
+    let mut names: Vec<String> = Vec::new();
+    let of_prints = group
+        .prints
+        .iter()
+        .filter_map(|p| search.cards.of_print(p).map(|c| c.name.clone()));
+    for name in of_prints.chain(group.names.iter().cloned()) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names.join(" or ")
 }
 
 struct Rules<'r, 'c> {

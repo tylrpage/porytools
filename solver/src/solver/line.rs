@@ -66,19 +66,21 @@ pub enum GoalAnswer {
     },
 }
 
-/// A piece of a Can attack goal with no way left this turn (M6b 08): the goal's answer is 0%
-/// at once ("No way to get 2 more Energy onto Mega Lucario ex this turn").
+/// A piece of the goal with no way left this turn (M6b 08; In hand, M6b 22): the goal's answer
+/// is 0% at once ("No way to get 2 more Energy onto Mega Lucario ex this turn", "No way to get
+/// Solrock into your hand this turn").
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct NoWay {
-    /// The Pokémon the goal names (its top card's name).
+    /// The card the piece is for: the Pokémon the goal names (its top card's name), or an In
+    /// hand part's cards ("Riolu or Solrock").
     pub pokemon: String,
     pub piece: Piece,
 }
 
-/// A piece of a Can attack or In play goal (`docs/solver.md`, "Pieces and ways"). "Nothing
-/// stops it" comes with its ticket.
+/// A piece of a goal (`docs/solver.md`, "Pieces and ways"). "Nothing stops it" comes with its
+/// ticket.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", tag = "piece")]
 #[ts(export)]
@@ -90,6 +92,8 @@ pub enum Piece {
     Active,
     /// `units` more units of Energy on the Pokémon for the attack's cost.
     Energy { units: u32 },
+    /// `count` cards in the hand (an In hand part).
+    InHand { count: u32 },
 }
 
 /// A skipped line (ADR 0007): the card whose step the engine refused, the step, and the
