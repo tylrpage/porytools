@@ -26,7 +26,7 @@ fn aura_jab() -> Goal {
     can_attack(MEGA_LUCARIO_EX, "Aura Jab")
 }
 
-fn in_play(print: &str, place: Place) -> Goal {
+pub(super) fn in_play(print: &str, place: Place) -> Goal {
     Goal::InPlay {
         cards: CardGroup {
             names: Vec::new(),

@@ -15,11 +15,13 @@
 
 use super::can_attack::{best_line, can_attack, checked, lucario, no_way_of, outs_of};
 use super::draws_on_pieces::{c, deck_size, switch_needed};
-use super::in_play_piece::{DRAGAPULT_EX, DREEPY, RARE_CANDY, board, in_hand_of, jet_headbutt, line_end};
+use super::in_play_piece::{
+    DRAGAPULT_EX, DREEPY, RARE_CANDY, board, in_hand_of, in_play, jet_headbutt, line_end,
+};
 use super::inert::{PSYCHIC, SWITCH};
 use super::*;
-use crate::cards::testing::{ITEM_SEARCH_ITEM, in_hand as hand_ids};
-use crate::solver::{NoWay, OutKind, OutPlace, Piece};
+use crate::cards::testing::{EVOLVE_DRAW_STAGE_2, ITEM_SEARCH_ITEM, in_hand as hand_ids};
+use crate::solver::{NoWay, OutKind, OutPlace, Piece, Place};
 
 fn mega_brave_and_rare_candy() -> Goal {
     Goal::And {
@@ -187,4 +189,23 @@ fn with_no_rare_candy_in_hand_the_supporter_draws_for_both() {
             "{line:?}"
         );
     }
+}
+
+#[test]
+fn rare_candy_into_an_evolve_draw_may_find_the_second_rare_candy() {
+    // The goal is the test-only Evolve Draw Stage 2 in play and a Rare Candy in hand (the
+    // Ability: "Draw 3 cards" when played from the hand to evolve). One Rare Candy in hand,
+    // one in the deck: playing the held one is the only line (the Stage 2 isn't in play
+    // otherwise), and its draw of 3 finds the other with chance 3 in the deck's size.
+    let s = board(MAKUHITA, &[RARE_CANDY, EVOLVE_DRAW_STAGE_2], &[(RARE_CANDY, 1)]);
+    let goal = Goal::And {
+        parts: vec![
+            in_play(EVOLVE_DRAW_STAGE_2, Place::InPlay),
+            in_hand_of(RARE_CANDY, 1),
+        ],
+    };
+    let (odds, answer) = checked(&s, &goal);
+    let expected = 3.0 / deck_size(&s) as f64;
+    assert!(close(odds, expected), "{odds} vs {expected}");
+    assert_eq!(best_line(&s, &answer)[0], "Rare Candy");
 }

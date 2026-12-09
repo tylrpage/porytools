@@ -21,13 +21,14 @@
 
 use super::can_attack::{active, add, attach, best_line, can_attack, checked, decklist, no_way_of};
 use super::inert::{SWITCH, contents, play_first};
+use super::line_rules::question;
 use super::*;
 use crate::cards::testing::{
     ACE_SPEC_SWITCH_ITEM, DRAW_2_POKEMON, DRAW_4_SUPPORTER, TERA_POKEMON, in_hand as hand_ids, next_turn,
 };
 use crate::engine::{Command, Session};
 use crate::game::action::{ChangeKind, ConditionKind, Loc, Zone};
-use crate::solver::{GoalAnswer, LineStep, NoWay, Piece};
+use crate::solver::{GoalAnswer, LineStep, NoWay, Piece, SolveError, rules_attempt};
 
 const NIGHTTIME_MINE: &str = "ASC-197";
 const FESTIVAL_GROUNDS: &str = "PRE-108";
@@ -185,6 +186,54 @@ fn a_locked_mega_lucario_with_no_switch_has_no_line() {
     let s = after_mega_brave(&[]);
     let (odds, _) = checked(&s, &can_attack(MEGA_LUCARIO_EX, "Mega Brave"));
     assert_eq!(odds, 0.0);
+}
+
+// A stopped X (Asleep) with nothing in the hand that clears it makes no no-way claim.
+
+/// Going first: Makuhita Active, Riolu (SCR-81, Retreat Cost 1) on the Bench. Turn 1 a Fighting
+/// Energy onto Makuhita, so Corkscrew Punch {F} is paid; at your turn 2's commands Makuhita is
+/// Asleep, after a Poké Pad that found nothing; in hand a Fighting Energy and `hand`.
+fn asleep_makuhita(hand: &[&'static str]) -> Session<'static> {
+    let mut list = vec![(MAKUHITA, 1), (PUNCH_RIOLU, 1), (FIGHTING, 3), (POKE_PAD, 1)];
+    add(&mut list, hand);
+    let mut opening = vec![MAKUHITA, PUNCH_RIOLU, FIGHTING, POKE_PAD];
+    opening.extend_from_slice(hand);
+    opening.resize(7, HARIYAMA);
+    let mut s = your_turn_1(decklist(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    let makuhita = active(&s);
+    attach(&mut s, FIGHTING, makuhita);
+    next_turn(&mut s, FIGHTING);
+    let mut s = with_conditions(&s, makuhita, &[ConditionKind::Asleep]);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn an_asleep_x_with_nothing_to_clear_it_makes_no_no_way_claim() {
+    // Riolu's retreat can't be paid for Makuhita's sake (Makuhita's own retreat takes its
+    // Energy), and nothing switches: the reference is 0%, and the rules stay not answered yet
+    // (no claim of no way).
+    let s = asleep_makuhita(&[]);
+    let goal = can_attack(MAKUHITA, "Corkscrew Punch");
+    let record = s.record();
+    assert_eq!(odds_at(record, record.main_line_end(), &goal), 0.0);
+    let attempt = rules_attempt(&question(record, &goal), u64::MAX);
+    assert!(matches!(attempt, Err(SolveError::NotAnsweredYet)), "{attempt:?}");
+}
+
+#[test]
+fn an_asleep_x_with_a_switching_card_in_the_hand_switches_out_and_back() {
+    // Switch puts Riolu Active (Makuhita, on the Bench, wakes up); the Energy onto Riolu pays
+    // its retreat back into Makuhita, whose {F} stays.
+    let s = asleep_makuhita(&[SWITCH]);
+    let (odds, answer) = checked(&s, &can_attack(MAKUHITA, "Corkscrew Punch"));
+    assert_eq!(odds, 1.0);
+    let line = best_line(&s, &answer);
+    let at = |word: &str| line.iter().position(|w| w == word);
+    let (Some(switch), Some(retreat)) = (at("Switch"), at("retreat")) else {
+        panic!("{line:?}");
+    };
+    assert!(switch < retreat, "{line:?}");
 }
 
 // Festival Grounds with Energy on X.
