@@ -359,6 +359,11 @@ Getting cards out of the deck the player will draw from, so a draw finds an out 
 playing cards from the hand before a Supporter shuffles the hand back, or searching cards out.
 _Avoid_: dumping, deck thinning (just "thinning")
 
+**Thinnable**:
+Of a card in the deck that helps nothing this turn: a search still usable this turn could
+take it out as thinning. A **thinning card** is one a line did thin.
+_Avoid_: thin target, junk card
+
 **Line**:
 One sequence of play that reaches (or tries to reach) a goal, shown as a game record.
 _Avoid_: path, combo, sequence
