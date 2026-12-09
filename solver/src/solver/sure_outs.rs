@@ -209,7 +209,7 @@ pub(super) struct Draw {
     in_play_searches: Vec<Vec<usize>>,
 }
 
-/// The cards the pieces line rules' ways left read at a draw (M6b 10, `attack.rs`), each
+/// The cards the pieces line rules' ways left read at a draw (M6b 10, `rules/piece_outs.rs`), each
 /// counted exactly or up to a cap (an Energy card of a short type, up to the cards one
 /// attachment needs, less those in the hand).
 #[derive(Default, Debug)]
@@ -278,7 +278,7 @@ impl Search<'_> {
     }
 
     /// As `draw_groups`, for the pieces line rules when `pieces` is given (M6b 10,
-    /// `attack.rs`): `needs` is empty (an `and`'s In hand cards come in `pieces`), the
+    /// `rules/piece_outs.rs`): `needs` is empty (an `and`'s In hand cards come in `pieces`), the
     /// cards the ways left read are tracked, each up to its cap, and no group is covered.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_groups_for(

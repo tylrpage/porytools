@@ -19,7 +19,7 @@ use super::in_play_piece::{DRAGAPULT_EX, DREEPY, RARE_CANDY, board, in_hand_of, 
 use super::inert::{PSYCHIC, SWITCH};
 use super::*;
 use crate::cards::testing::{ITEM_SEARCH_ITEM, in_hand as hand_ids};
-use crate::solver::{OutKind, OutPlace};
+use crate::solver::{NoWay, OutKind, OutPlace, Piece};
 
 fn mega_brave_and_rare_candy() -> Goal {
     Goal::And {
@@ -88,6 +88,15 @@ fn rare_candy_needed_twice_one_to_evolve_and_one_to_hold() {
     // With Rare Candy in hand too, that one can't serve twice, and there's no other.
     let (odds, answer) = checked(&s, &jet_headbutt_and_rare_candy());
     assert_eq!(odds, 0.0);
+    // The kept Rare Candy serves no way, and Dreepy has nothing else to evolve it (M6b 25):
+    // the In play piece has no way.
+    assert_eq!(
+        no_way_of(&answer),
+        Some(NoWay {
+            pokemon: "Dragapult ex".into(),
+            piece: Piece::InPlay,
+        })
+    );
     // The deck holds no other Rare Candy: nothing in the deck is an out.
     assert!(
         outs_of(&answer).iter().all(|o| o.1 != OutPlace::Deck),
@@ -155,7 +164,11 @@ fn with_no_rare_candy_in_hand_the_supporter_draws_for_both() {
     for (switches, candies) in [(1, 1), (2, 1), (1, 2)] {
         let s = switch_needed(
             &[FIGHTING, HARIYAMA],
-            &[(SWITCH, switches), (RARE_CANDY, candies), (PSYCHIC, 7 - switches - candies)],
+            &[
+                (SWITCH, switches),
+                (RARE_CANDY, candies),
+                (PSYCHIC, 7 - switches - candies),
+            ],
         );
         // The deck, and the two Hariyama shuffled back.
         let n = deck_size(&s) + 2;

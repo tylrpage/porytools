@@ -974,44 +974,49 @@ come first, a play toward a piece (the Energy X needs, a switching card) is made
 shuffle, never held back through it. The draws are split by M6b 10's classes (below), with
 every In hand need's cards counted exactly, every alternative's together.
 
-**Outs and no way** still come from the pieces' ways (`attack.rs`, `outs_and_no_way`), the
-line not built:
-- **Ways by DSL word**, through the effect facts (`facts.rs`): a switching card is a Trainer
-  with `switches_your_active` (Switch, Kieran's switch mode); a search is a deck-to-hand search
-  (a Trainer's, a bench trigger's or an Ability's) whose filter passes the card it is for;
-  acceleration is an `attach` fact (a Trainer's or an Ability's, not an attack's).
-- **The candidates for X** are the In play piece's ways: a Pokémon in play that fits; then, for
-  each card that fits, from the hand or found in the deck by a search the player can play now
-  (one candidate per print and source): a Basic benched; each Pokémon in play that can evolve
-  now into it; each Basic in play that Rare Candy can evolve now into it (from the hand or
-  found by a search). "Can evolve now" is the engine's timing rule (`Session::can_evolve_now`).
-  A play that turns off what blocks a piece (rule 2 above) makes the candidate again from
-  after it.
-- **Pruning** for the outs: the turn's attachment used, the retreat made, the Supporter played,
-  and whether a card of the decklist accelerates. The Energy piece has no way when X is short
-  of more units than one attachment of an Energy card left (deck or hand) fills and nothing
-  accelerates. The retreat way is dropped when the retreat is made, or when the Active needs
-  Energy for it and the attachment can't go there (used, or the Energy piece needs it with
-  nothing accelerating, or no Energy card left gives enough units). The Active piece has no
-  way when X isn't Active, the retreat is dropped and no switching card is left (deck or hand;
-  a Supporter one only while the turn's isn't played).
-- **Outs** (the page's list) are the cards of the ways left of every candidate with no dead
-  piece: switching cards, the searches that find one in the deck, Energy cards that fill a
-  short unit (while the attachment is unused) and the searches that find one, the cards that
-  accelerate onto X, and the In play piece's cards (the card that fits, Rare Candy, the
-  searches that find either); a kept turning-off play's card. Switching and Energy cards are
+**Outs and no way** come from the loop's ways (M6b 25, `rules/piece_outs.rs`,
+`Rules::piece_answer`; [ADR 0005](adr/0005-outs-are-ways-with-requirements.md)): each way of the
+board (its put, its move, the Energy piece) is read at the position, the line not built.
+- **Ways by DSL word**, through the effect facts (`facts.rs`, `rules/way_facts.rs`): a switching
+  card is a Trainer with `switches_your_active` (Switch, Kieran's switch mode); a search is a
+  deck-to-hand search (a Trainer's, a bench trigger's or an Ability's) whose filter passes the
+  card it is for; acceleration is an `attach` fact (a Trainer's or an Ability's, not an
+  attack's).
+- **A card left** is a copy in the deck as the player knows it, or in the hand and not kept
+  for an `and`'s In hand part: a kept card serves no way (Dragapult ex with its only Rare Candy
+  kept names the In play piece).
+- **The In play piece** of a way not met: a card left that can be X, benched (a Basic, not for
+  the stay way), evolving a Pokémon in play that can evolve now and sits where the way wants X,
+  or, for the Rare Candy put with a Rare Candy left, onto such a Basic it skips to X. "Can
+  evolve now" is the engine's timing rule (`Session::can_evolve_now`).
+- **Pruning**: the turn's attachment used, the retreat made, the Supporter played, and whether
+  a card of the decklist accelerates. The Energy piece (on X in play, or on the card coming
+  into play with what it keeps from the Pokémon it evolves) has no way when X is short of more
+  units than one attachment of an Energy card left fills and nothing accelerates, unless a
+  Stadium in play could be replaced (one of another name in the deck, or a turning-off play in
+  the hand). The switch way's Active piece has no way with no switching card left (a Supporter
+  one only while the turn's isn't played); the retreat way's when the retreat is made, or the
+  Active needs Energy for it and the attachment can't go there (used, or the Energy piece
+  needs it with nothing accelerating, or no Energy card left gives enough units).
+- **Nothing stops it**: X stopped in the Active Spot with no turning-off play, switching card
+  or free retreat in the hand makes no claim either way; a 0% answer with one is not answered
+  yet.
+- **Outs** (the page's list) are the cards that meet a requirement of the ways with no piece
+  dead: the In play piece's cards (the card that can be X, Rare Candy, the searches that find
+  either in the deck), switching cards and the searches that find one, Energy cards that fill
+  a short unit (while the attachment is unused) and the searches that find one, the cards that
+  accelerate onto X, and a turning-off play's card in the hand. Switching and Energy cards are
   `Named`, searches `Search`. The retreat's Energy is a requirement by count and makes no out.
-- **0% at once**: when every candidate has a piece with no way (or there is no candidate and
-  no way left to put a card that fits into play), the answer's `noWay` names the first ("In
-  play", "Active", or "Energy" with the units), and the page says so in one line ("No way to
-  get 2 more Energy onto Mega Lucario ex this turn"). A variant's dead piece names nothing (the
-  candidate it came from is named), nor does one while a Stadium in the deck could replace
-  the one in play. A candidate something stops that nothing in the hand clears makes no claim
-  of no way: a 0% answer with one is not answered yet.
+- **0% at once**: when every way has a piece with no way, the answer's `noWay` names, for the
+  goal's first part, the piece of the way that got furthest ("In play", then "Active", then
+  "Energy" with the units; a stay way with X in play but not Active names the Active piece),
+  and the page says so in one line ("No way to get 2 more Energy onto Mega Lucario ex this
+  turn").
 - **Discards** a step asks for take cards the line doesn't need (the getting rules' `spare`).
 
-**What the groups keep apart** (M6b 10, `attack.rs`, `Rules::tracked`, read at the draw from
-the decklist, so a superset of what the rules read for the rest of the turn): an In hand
+**What the groups keep apart** (M6b 10, `rules/piece_outs.rs`, `Rules::pieces_tracked`, read
+from each goal part's ways at the draw, from the decklist, so a superset of what the rules
+read for the rest of the turn): an In hand
 part's kept cards; the cards that can be X, and Rare Candy when one is an evolution; the
 switching cards while X (or another candidate) isn't Active, a Supporter one while the turn's
 Supporter isn't played or being played; while the attachment is unused, each Energy card that
@@ -1186,7 +1191,7 @@ The rules don't play a recovery yet (Night Stretcher in the hand taking Solrock 
 ### Energy attached
 
 An Energy attached part ("at least 2 Fighting Energy on Mega Lucario ex") declares the Energy
-piece on X, the Pokémon it names. **Built in M6b 23** (`attack.rs`, `rules/board.rs`): its ways
+piece on X, the Pokémon it names. **Built in M6b 23** (`rules/board.rs`): its ways
 are spread like an In play part's, at the place "in play" (a put: from the hand or Rare Candy,
 when no X is in play), each with the Energy piece; nothing else is new. The piece asks for
 units that count as the type (Provides, `docs/engine.md`; a Colorless unit counts for no type),
@@ -1579,10 +1584,9 @@ search (the test-only Item Search Item, with the `item()` filter) beside Switch,
 for two missing cards (0%); "Can attack Dragapult ex and Rare Candy in hand" with one Rare Candy
 (0%: it can't serve twice) and a second behind the search (100%, one held); and the Draw 4
 Supporter shuffling a kept Rare Candy back to draw for it and Switch, the best line, and drawing
-for both when every Rare Candy is in the deck. Still not built: the piece with no way doesn't
-yet see that a kept card can't serve a way too (Dragapult ex with the one Rare Candy kept
-answers 0% with no piece named, rather than the In play piece). An In hand part with no way
-is named since M6b 22 ("No way, for In hand").
+for both when every Rare Candy is in the deck. The piece with no way sees that a kept card can't
+serve a way too since M6b 25 (Dragapult ex with the one Rare Candy kept names the In play
+piece). An In hand part with no way is named since M6b 22 ("No way, for In hand").
 
 **Built (M6b 20, `rules.rs`, `Rules::discard_choice`): one discard choice.** Every cost
 that discards by count goes through one choice, for In hand and every piece: a search's cost
@@ -1643,6 +1647,19 @@ the better option), `can_attack.rs` (Punch paid by Enriching Energy: the line en
 attachment, and the web fixture `solver-enriching-last-board.json`), and the page
 (`Replay.can-attack-wasm.test.tsx`: the attachment's row, "Goal reached", no picker). No kept
 odds moved.
+
+**Built (M6b 25, `rules/piece_outs.rs`): outs and no way from the loop's ways.** The pieces'
+outs, their piece with no way, the draw groups' classes and the thin before a shuffle are read
+from the board's ways (`Rules::piece_answer`, `Rules::pieces_tracked`, `Rules::pieces_thin`),
+not from M6b 09's candidates, which played each candidate for X out on a copy of the session;
+`attack.rs` is gone, and what the board rules read of the card files is in `rules/way_facts.rs`.
+A card kept for an `and`'s In hand part serves no way, so the piece with no way sees parts that
+compete for one card: Dragapult ex with its only Rare Candy kept answers 0% naming the In play
+piece (it named none). Against the code before, on every board of the solver's tests, the
+outs and the piece with no way are unchanged except there, and with a second Rare Candy behind a
+search the kept one in the hand is no longer listed as an out. The classes and the thin read
+each goal part's ways as M6b 10's read its part, so no odds moved; the real nodes and the
+report fixtures are In hand goals and don't reach them.
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

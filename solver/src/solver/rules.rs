@@ -9,6 +9,8 @@
 //! where it is checked (`Search::holds`, rule 1 and a line's end) and bounded (`ceiling.rs`).
 
 mod board;
+mod piece_outs;
+mod way_facts;
 
 use crate::card_data::Card;
 use crate::cards::Script;
@@ -87,7 +89,7 @@ fn attempt_reporting<'a>(
 ) -> Result<(Attempt, Option<Session<'a>>), Failure> {
     let attempt = |a: Attempt| Ok((a, None));
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
-    let of_pieces = super::attack::covers(q.goal);
+    let of_pieces = way_facts::covers(q.goal);
     if q.horizon != Horizon::ThisTurn || !(pieces::alternatives(q.goal).is_some() || of_pieces) {
         return Err(SolveError::NotAnsweredYet.into());
     }
@@ -109,13 +111,14 @@ fn attempt_reporting<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
-    // Goals of pieces (In play, Can attack): the line from the loop; the outs and the piece
-    // with no way from the pieces' ways (`attack.rs`).
+    // Goals of pieces (In play, Can attack, Energy attached): the line, the outs and the piece
+    // with no way all from the loop's ways (`rules/piece_outs.rs`).
+    let rules = Rules::new(&search, max_positions).with_board(&s);
     let mut no_way = None;
     let mut piece_outs = None;
     let mut stopped = false;
     if of_pieces {
-        match super::attack::outs_and_no_way(&search, &s) {
+        match rules.piece_answer(&s) {
             Ok(found) => {
                 piece_outs = Some(found.outs);
                 no_way = found.no_way;
@@ -130,7 +133,6 @@ fn attempt_reporting<'a>(
     if no_way.is_none() {
         no_way = in_hand_no_way(&search, &s, q.goal).map(Box::new);
     }
-    let rules = Rules::new(&search, max_positions).with_board(&s);
     let best = if no_way.is_some() {
         Ok(LineStep::End { reached: false })
     } else {
@@ -1332,7 +1334,7 @@ impl Rules<'_, '_> {
     }
 
     /// A draw split into groups (`Search::draw_groups`). With pieces on the board, by the cards
-    /// their ways read (`attack.rs`, `Rules::tracked`, M6b 10) and every In hand need's cards,
+    /// their ways' requirements read (`piece_outs.rs`, `Rules::pieces_tracked`, M6b 10) and every In hand need's cards,
     /// each counted exactly, every alternative's together.
     fn groups_for(
         &self,
@@ -1347,7 +1349,7 @@ impl Rules<'_, '_> {
                 .search
                 .draw_groups(s, chance, needs, true, classes, true, thinning);
         };
-        let mut tracked = super::attack::tracked(self.search, s);
+        let mut tracked = self.pieces_tracked(s);
         let decklist = s.record().start.players[self.search.player as usize]
             .deck
             .contents
@@ -2352,9 +2354,9 @@ impl Rules<'_, '_> {
     /// None when the decklist reads the hand's or the deck's size.
     fn harmless_play(&self, s: &Session) -> Option<Command> {
         if self.board.is_some() {
-            // Pieces on the board: `attack.rs`'s thin (a harmless Item, the Energy onto the Active
-            // when no way reads the attachment).
-            return super::attack::thinning_play(self.search, s, None).filter(|c| self.legal(s).contains(c));
+            // Pieces on the board: their thin (`piece_outs.rs`: a harmless Item, the Energy onto
+            // the Active when no way reads the attachment).
+            return self.pieces_thin(s).filter(|c| self.legal(s).contains(c));
         }
         let thin = self.search.thin.as_ref()?;
         let state = s.state();

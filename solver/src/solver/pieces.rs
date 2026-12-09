@@ -6,8 +6,9 @@
 //! So far the In hand piece (M6b 14): N cards of a group in the hand at the end. Its one way
 //! is holding them, which no fact of the turn prunes, so its need is the same all turn. The In
 //! play and Active pieces are on the loop since M6b 16, Can attack's since M6b 17
-//! (`rules/board.rs`: their ways, read from the board); their draw groups still read M6b 10's
-//! classes (`attack.rs`), so `Needs` reads the goal for them.
+//! (`rules/board.rs`: their ways, read from the board); their outs, piece with no way and draw
+//! groups read those ways' requirements (`rules/piece_outs.rs`, M6b 25), so `Needs` reads the
+//! goal for them.
 
 use crate::card_data::{Card, Kind};
 

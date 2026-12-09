@@ -15,7 +15,7 @@
 //!
 //! What they read is in the view (`docs/solver.md`, "Exactness"): the board, the turn's
 //! facts, and the cards of the ways in the hand, all tracked by the pieces' draw groups
-//! (`attack.rs`, `Rules::tracked`).
+//! (`piece_outs.rs`, `Rules::pieces_tracked`).
 
 use crate::card_data::{Card, Cards, Kind};
 use crate::cards;
@@ -25,7 +25,7 @@ use crate::game::action::ConditionKind;
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
 use crate::game::{Id, Print};
 
-use super::super::attack::{
+use super::way_facts::{
     Cost, attaches, deck_searches, discards_tools, energy_type, has_a_way, plain_draw_ability, rare_candy,
     switching,
 };
@@ -182,7 +182,7 @@ fn counted_energy(
 }
 
 /// The goal's alternatives with the pieces' ways spread out: each the In hand needs and at
-/// most one way (an `and` holds one part of pieces, `attack::covers`). `None` for a goal with
+/// most one way (an `and` holds one part of pieces, `way_facts::covers`). `None` for a goal with
 /// another part.
 pub(super) fn alternatives<'g>(
     goal: &'g Goal,
@@ -298,11 +298,11 @@ pub(super) fn alternatives<'g>(
 }
 
 /// One of the player's Pokémon in play: its bottom card, its top card, whether Active.
-struct InPlay<'s> {
-    bottom: Id,
-    top: &'s Card,
-    top_print: &'s str,
-    active: bool,
+pub(super) struct InPlay<'s> {
+    pub(super) bottom: Id,
+    pub(super) top: &'s Card,
+    pub(super) top_print: &'s str,
+    pub(super) active: bool,
 }
 
 impl Rules<'_, '_> {
@@ -444,7 +444,7 @@ impl Rules<'_, '_> {
             .copied()
     }
 
-    fn in_play<'s>(&self, s: &'s Session) -> Vec<InPlay<'s>> {
+    pub(super) fn in_play<'s>(&self, s: &'s Session) -> Vec<InPlay<'s>> {
         let state = s.state();
         let me = &state.players[self.search.player as usize];
         me.active
@@ -464,7 +464,7 @@ impl Rules<'_, '_> {
     }
 
     /// Whether the card can be X (with the attack, for a Can attack part).
-    fn is_x(&self, way: &Way, print: &str, card: &Card) -> bool {
+    pub(super) fn is_x(&self, way: &Way, print: &str, card: &Card) -> bool {
         card.kind == Kind::Pokemon
             && super::names(&way.x, print, card)
             && way
@@ -474,7 +474,7 @@ impl Rules<'_, '_> {
     }
 
     /// Whether X may be here: a Bench part's X on the Bench, a Stay way's in the Active Spot.
-    fn place_allows(way: &Way, active: bool) -> bool {
+    pub(super) fn place_allows(way: &Way, active: bool) -> bool {
         match (way.place, way.moved) {
             (Place::Bench, _) => !active,
             (_, Move::Stay) => active,
@@ -483,14 +483,14 @@ impl Rules<'_, '_> {
     }
 
     /// An X in play where the way wants it (the In play piece met): its bottom card.
-    fn x_placed(&self, s: &Session, way: &Way) -> Option<Id> {
+    pub(super) fn x_placed(&self, s: &Session, way: &Way) -> Option<Id> {
         self.in_play(s)
             .into_iter()
             .find(|pk| self.is_x(way, pk.top_print, pk.top) && Self::place_allows(way, pk.active))
             .map(|pk| pk.bottom)
     }
 
-    fn x_active(&self, s: &Session, way: &Way) -> bool {
+    pub(super) fn x_active(&self, s: &Session, way: &Way) -> bool {
         self.in_play(s)
             .iter()
             .any(|pk| pk.active && self.is_x(way, pk.top_print, pk.top))
@@ -499,7 +499,7 @@ impl Rules<'_, '_> {
     /// The X the Energy piece is for, with what the piece asks of it: for an attack the Active
     /// one, else the one on the Bench short of the fewest units (the first of equals); for an
     /// Energy attached part the one short of the fewest units.
-    fn target_x(&self, s: &Session, way: &Way) -> Option<(Id, Cost)> {
+    pub(super) fn target_x(&self, s: &Session, way: &Way) -> Option<(Id, Cost)> {
         if let Some(units) = way.units {
             return self
                 .in_play(s)
@@ -533,13 +533,13 @@ impl Rules<'_, '_> {
     }
 
     /// The units of Energy X is short of for its Energy piece, with `more` attached too.
-    fn short(&self, s: &Session, x: Id, cost: Cost, more: &[&Card]) -> u32 {
+    pub(super) fn short(&self, s: &Session, x: Id, cost: Cost, more: &[&Card]) -> u32 {
         cost.short(s, self.search.player, x, more)
     }
 
     /// Whether something stops X's attack: Asleep or Paralyzed in the Active Spot, or a
     /// lockout on the attack.
-    fn stopped(&self, s: &Session, way: &Way, x: Id) -> bool {
+    pub(super) fn stopped(&self, s: &Session, way: &Way, x: Id) -> bool {
         let Some(attack) = &way.attack else {
             return false;
         };
@@ -561,7 +561,7 @@ impl Rules<'_, '_> {
     }
 
     /// Whether X is the Active Pokémon and something stops its attack.
-    fn x_stopped_active(&self, s: &Session, way: &Way) -> bool {
+    pub(super) fn x_stopped_active(&self, s: &Session, way: &Way) -> bool {
         self.in_play(s)
             .iter()
             .find(|pk| pk.active && self.is_x(way, pk.top_print, pk.top))
@@ -570,7 +570,7 @@ impl Rules<'_, '_> {
 
     /// Whether a card of the decklist the player can still use this turn attaches Energy by
     /// its effect (a Trainer or an Ability).
-    fn accelerates(&self, s: &Session) -> bool {
+    pub(super) fn accelerates(&self, s: &Session) -> bool {
         let state = s.state();
         let supporter_played = supporter_played_this_turn(state, self.search.cards, self.search.player);
         s.record().start.players[self.search.player as usize]
@@ -587,7 +587,7 @@ impl Rules<'_, '_> {
 
     /// The units of Energy the Active is short of for its Retreat Cost; `None` once the turn's
     /// retreat is made.
-    fn retreat_short(&self, s: &Session) -> Option<u32> {
+    pub(super) fn retreat_short(&self, s: &Session) -> Option<u32> {
         let state = s.state();
         let player = self.search.player;
         if retreated_this_turn(state, player) {
@@ -1005,7 +1005,7 @@ impl Rules<'_, '_> {
     /// attachment onto an Asleep or Paralyzed X after it: Festival Grounds), a card that
     /// discards Tools taking the opponent's (Tool Scrapper on their Genesect), and the
     /// attachment onto an Asleep or Paralyzed X with nothing attached.
-    fn off_plays(&self, s: &Session, way: &Way) -> Vec<Command> {
+    pub(super) fn off_plays(&self, s: &Session, way: &Way) -> Vec<Command> {
         let Some((x, cost)) = self.target_x(s, way) else {
             return Vec::new();
         };

@@ -26,7 +26,6 @@ use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
 
-mod attack;
 mod ceiling;
 mod facts;
 mod groups;
