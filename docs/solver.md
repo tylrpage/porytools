@@ -901,198 +901,150 @@ which in one line ("No way to get 2 more Energy onto Mega Lucario ex this turn")
 
 ### Line rules
 
-M6a's rules run on the pieces unchanged (search for what's missing, draws, thin, outs with
-requirements, draw groups keyed by the pieces' cards), plus board rules:
-- **Evolve** toward X.
-- **Attach**: the turn's Energy where a short unit is. Each Energy card in the hand that fills
-  a short unit on X is an option, valued; cards with the same units and no trigger count as
-  one. Attaching to the Active for its Retreat Cost is the retreat way's requirement.
-- **Accelerate** with effects that attach Energy.
-- **Get X Active**: retreat (paid with Energy X doesn't need) or a switching effect.
-- **Turn an effect off**, as above.
-- **Which Pokémon is X**: each candidate (two Riolu, a Basic X in the hand to bench and switch
-  in) is an option, valued. One put into play this turn can't evolve (the engine's rule), so
-  its evolve ways are dropped.
+**On the one loop (M6b 17, `solver/src/solver/rules/board.rs`).** The getting rules (search for
+what's missing, draws, thin, outs with requirements, draw groups keyed by the pieces' cards,
+the report's solver section and the table of draw values) run on the pieces unchanged, and
+each piece's board rules play its ways; the whole-plan builder of M6b 08 to 11 is gone. A Can
+attack part's ways are spread out as the goal's alternatives like an In play part's (M6b 16,
+"One model"): how X gets into play (a put: from the hand, or Rare Candy) and into the Active
+Spot (stay, a switching card, the retreat), so each draw group chooses again among them.
+Which Pokémon is X is a way too: each candidate is valued as its alternative, and the Energy
+rules and a switch take the Active X, else the X on the Bench short of the fewest units (the
+first of equals).
 
-An attach trigger is an out of the kind it fits: Enriching Energy a draw, Telepathic Psychic
-Energy a search that can find X or its Basic. Both spend the turn's attachment, which the
-rules weigh.
+At each of the player's decisions the board rules come first, in this order:
 
-**Built (M6b 08, `solver/src/solver/attack.rs`)**, with no draw: a goal of Can attack parts
-(alone or in an `or`), the prizes known (else not answered yet), X in play or a Basic X in the hand
-to bench (M6b 09 below adds the In play piece).
+1. **X into play** (In play): bench, evolve, Rare Candy.
+2. **Turn an effect off** (Nothing stops it, and what blocks the other pieces), from the hand:
+   a Stadium (it replaces the one in play: another under Nighttime Mine; Festival Grounds,
+   alone or with the attachment onto an Asleep or Paralyzed X after it), a card that discards
+   Tools taking the opponent's (`discards_tools`: Tool Scrapper on their Genesect, so an ACE
+   SPEC way can be played), the attachment onto an Asleep or Paralyzed X with nothing
+   attached. Each is played only when the engine shows it turned something off and left no
+   piece worse: X no longer stopped, a unit less short, a cheaper retreat while X isn't
+   Active, or a play of a way's card (or an Ability that draws, searches or attaches Energy)
+   the engine refused before and allows after. So Tool Scrapper is not proposed when the Tool
+   blocks nothing, nor another Stadium when the one in play changes nothing X needs.
+   **X stopped in the Active Spot** (Asleep, Paralyzed, a lockout on the attack), in the switch
+   and retreat ways: moving it to the Bench ends it. Each switching card in the hand to each
+   Benched Pokémon, the retreat to each when X keeps the Energy its attack needs, and, for the
+   retreat way with no switching card in the hand, the attachment of a Basic Energy card onto
+   each Benched Pokémon to pay the retreat back (before a draw finds the switching card): each
+   an option, valued. Then the Active piece's way again (the retreat back, or a switching
+   card). Evolving X (the In play piece's evolve way) clears a Special Condition by the
+   engine's rule.
+3. **Accelerate** (Energy): while X is short, an effect usable now that attaches Energy (an
+   `attach` fact, a Trainer's or an Ability's) whose target filter passes X; its choices take
+   X and an Energy that fills a short unit.
+4. **Get X Active**: a switching card (its Benched choice takes X; a "Choose 1" its switching
+   mode, by that fact), or the retreat once it is paid.
+5. **Attach** (Energy): each Energy card in the hand that fills a unit X is short of, one per
+   units and trigger, is an option; so is the attachment onto the Active for its Retreat Cost,
+   beside them in the retreat way, and in every way when nothing else uses the attachment (the
+   pieces' draw groups count an Energy in the hand as the one it takes). Each drawing Ability
+   whose cost only that Energy can pay (Lunar Cycle's discard) is one more option. The one
+   attachment is the contested limit ("Board plays before a shuffle"): each use is valued.
+
+A way's needs (`Rules::needs_now`), beside the In play and Active pieces' (M6b 16), add for a
+Can attack part: while the attachment is unused and X is short, the Energy cards that pay
+the first short symbol (the decklist's Energy cards grouped by the symbol of the attack's cost
+they pay, typed symbols first, a group with a card in the hand first); and, for the retreat way
+with X stopped in the Active Spot, a switching card. The getting rules find them like any
+card a way needs: a search for a switching card or an Energy, a draw.
+
+**Pruning** (the line toward the way ends unreached), facts no later play undoes: the In play
+and Active pieces' (M6b 16); the stay way's X locked out of its attack (only moving to the
+Bench ends it); X short of more units than the turn can still give it (the attachment used,
+or more than one Energy card of the decklist gives), nothing usable in the decklist
+accelerating and no Stadium in play that another could replace.
+
+**Draws** are the getting rules' (rules 3 to 5 and 7): each shuffle-and-draw Supporter, each
+drawing Ability usable now and each Basic with one benched to use it (Lunatone for Lunar
+Cycle), valued by their draw groups. An attach trigger's draw (Enriching Energy) is a draw like
+any other, split into its groups (the summed "N others" step is gone). Since the board rules
+come first, a play toward a piece (the Energy X needs, a switching card) is made before a
+shuffle, never held back through it. The draws are split by M6b 10's classes (below), with
+every In hand need's cards counted exactly, every alternative's together.
+
+**Outs and no way** still come from the pieces' ways (`attack.rs`, `outs_and_no_way`), the
+line not built:
 - **Ways by DSL word**, through the effect facts (`facts.rs`): a switching card is a Trainer
-  with `switches_your_active` (Switch, Kieran's switch mode, which the line picks by that
-  fact); a search is a deck-to-hand search (a Trainer's, a bench trigger's or an Ability's)
-  whose filter passes the card it is for; acceleration is an `attach` fact (a Trainer's or an
-  Ability's, not an attack's).
-- **Pruning** (facts no later play undoes): the turn's attachment used, the retreat made, the
-  Supporter played, and whether a card of the decklist accelerates. The Energy piece has no
-  way when X is short of more units than one attachment of an Energy card left (deck or hand)
-  fills and nothing accelerates. The retreat way is dropped when the retreat is made, or when
-  the Active needs Energy for it and the attachment can't go there (used, or the Energy piece
-  needs it with nothing accelerating, or no Energy card left gives enough units). The Active
-  piece has no way when X isn't Active, the retreat is dropped and no switching card is left
-  (deck or hand; a Supporter one only while the turn's isn't played).
+  with `switches_your_active` (Switch, Kieran's switch mode); a search is a deck-to-hand search
+  (a Trainer's, a bench trigger's or an Ability's) whose filter passes the card it is for;
+  acceleration is an `attach` fact (a Trainer's or an Ability's, not an attack's).
+- **The candidates for X** are the In play piece's ways: a Pokémon in play that fits; then, for
+  each card that fits, from the hand or found in the deck by a search the player can play now
+  (one candidate per print and source): a Basic benched; each Pokémon in play that can evolve
+  now into it; each Basic in play that Rare Candy can evolve now into it (from the hand or
+  found by a search). "Can evolve now" is the engine's timing rule (`Session::can_evolve_now`).
+  A play that turns off what blocks a piece (rule 2 above) makes the candidate again from
+  after it.
+- **Pruning** for the outs: the turn's attachment used, the retreat made, the Supporter played,
+  and whether a card of the decklist accelerates. The Energy piece has no way when X is short
+  of more units than one attachment of an Energy card left (deck or hand) fills and nothing
+  accelerates. The retreat way is dropped when the retreat is made, or when the Active needs
+  Energy for it and the attachment can't go there (used, or the Energy piece needs it with
+  nothing accelerating, or no Energy card left gives enough units). The Active piece has no
+  way when X isn't Active, the retreat is dropped and no switching card is left (deck or hand;
+  a Supporter one only while the turn's isn't played).
 - **Outs** (the page's list) are the cards of the ways left of every candidate with no dead
   piece: switching cards, the searches that find one in the deck, Energy cards that fill a
-  short unit (while the attachment is unused) and the searches that find one, and the cards
-  that accelerate onto X; switching and Energy cards are `Named`, searches `Search`. The
-  retreat's Energy is a requirement by count and makes no out. A candidate with a dead piece
-  makes no outs.
-- **Plans**: one way per piece within the shared limits; the engine plays each: searches,
-  then acceleration onto X on the Bench, then X into the Active Spot (retreat, with the
-  attachment onto the Active first when it needs it, or a switching card), then the manual
-  attachment onto X last. An attach trigger's draw (Enriching Energy) comes last and is one
-  step with chance 1 (`others`): the goal reads only the Active, its attached cards and what
-  stops it, which a draw doesn't change. A plan whose command the engine doesn't allow is no
-  line (not a skip).
-- **Options**: one per candidate and per way of the attachment (each Energy card that fills a
-  short unit, by units and trigger), its best plan's line, named by its first play (a retreat
-  is `OptionPlay::Retreat`, "Retreat into …"); options that read alike collapse into the best
-  (#69, above).
-- **0% at once**: when every candidate has a piece with no way, the answer's `noWay` names
-  the first ("Active", or "Energy" with the units). A candidate that something stops (Asleep,
-  Paralyzed, a lockout on the attack) makes no plan of its own; M6b 11's ways below clear it,
-  and a 0% answer with one that nothing clears is not answered yet rather than a claim of no way.
+  short unit (while the attachment is unused) and the searches that find one, the cards that
+  accelerate onto X, and the In play piece's cards (the card that fits, Rare Candy, the
+  searches that find either); a kept turning-off play's card. Switching and Energy cards are
+  `Named`, searches `Search`. The retreat's Energy is a requirement by count and makes no out.
+- **0% at once**: when every candidate has a piece with no way (or there is no candidate and
+  no way left to put a card that fits into play), the answer's `noWay` names the first ("In
+  play", "Active", or "Energy" with the units), and the page says so in one line ("No way to
+  get 2 more Energy onto Mega Lucario ex this turn"). A variant's dead piece names nothing (the
+  candidate it came from is named), nor does one while a Stadium in the deck could replace
+  the one in play. A candidate something stops that nothing in the hand clears makes no claim
+  of no way: a 0% answer with one is not answered yet.
+- **Discards** a step asks for take cards the line doesn't need (the getting rules' `spare`).
 
-**Built (M6b 09)**, the In play piece, still with no draw:
-- **Goals**: Can attack and In play parts (In play of 1, its cards all Pokémon; a Stadium is
-  not answered yet), alone, in an `or`, or in an `and` with In hand parts already met. An In hand
-  part's cards (as many as it counts) are kept: never discarded by a plan, and the goal's
-  check at the line's end reads them (a search for them, and draws with them kept, come later). An In play part
-  needs pieces (a), and (b) for the Active Spot; for the Bench, a Pokémon in the Active Spot
-  is no candidate.
-- **The In play piece's ways make the candidates for X**: a Pokémon in play that fits; then,
-  for each card that fits, from the hand or found in the deck by a search the player can
-  play now (one candidate per print and source): a Basic benched; each Pokémon in play that
-  can evolve now into it (its top card's name is the card's "evolves from"); each Basic in
-  play that Rare Candy can evolve now into it (a Trainer with the `evolve_skipping_stage_1`
-  fact, from the hand or found by a search). "Can evolve now" is the engine's timing rule
-  (`Session::can_evolve_now`: not either player's first turn, not a Pokémon put into play or
-  evolved this turn), so a Riolu benched this turn has no evolve way. Each candidate is played
-  by the engine up to X in play (a way it doesn't allow makes no candidate); its other pieces
-  are worked out from there, with the turn's facts read after it (its search may be the
-  Supporter).
-- **Outs of the In play piece**, for each card that fits with a way to put it into play this
-  turn (a Basic; a Pokémon in play that can evolve into it now; a Basic in play Rare Candy can
-  evolve now, with a Rare Candy left in the hand or the deck): the card, Rare Candy for the last
-  way, and the searches (hand or deck) that find either in the deck. They count unless every
-  candidate that puts that card into play has a dead piece. A card that only a draw can reach
-  (in the deck, no search in hand) makes no candidate: its outs count, and the answer is 0%
-  with no piece named. Its other pieces' outs aren't listed yet; M6b 10's draws play the
-  card once drawn.
-- **0% at once**: no candidate and no way left to put a card that fits into play: the answer's
-  `noWay` names the In play piece.
-- **Discards** a plan's step asks for (Ultra Ball's) never take a card the plan or the goal
-  keeps, and take cards with no part in any way first (a Pokémon, an Energy card, a Trainer
-  that switches, searches, attaches Energy or is Rare Candy have one). A discard that can only
-  take a kept card makes the plan no line.
+**What the groups keep apart** (M6b 10, `attack.rs`, `Rules::tracked`, read at the draw from
+the decklist, so a superset of what the rules read for the rest of the turn): an In hand
+part's kept cards; the cards that can be X, and Rare Candy when one is an evolution; the
+switching cards while X (or another candidate) isn't Active, a Supporter one while the turn's
+Supporter isn't played or being played; while the attachment is unused, each Energy card that
+fills a unit an X is short of (X in play, or a card that can be X left in the hand or the deck,
+with nothing attached), and each giving what the retreat needs when the retreat may take the
+attachment; the cards that attach Energy while X is short and the decklist accelerates; and the
+searches that find any of these. While an X is stopped or an Ability of the Active is removed,
+the switching cards, the Stadiums and every Energy card (exactly: the cure, the retreat back);
+while a Stadium is in play, every Stadium; while a Tool is in play, every card that discards
+Tools. The outs as before (draws, the requirements of the outs not spent: Lunar Cycle's Basic
+Fighting Energy) and every card whose effect moves cards stay tracked. The rest is harmless,
+counted together.
 
-**Built (M6b 10, `attack.rs`, `sure_outs.rs`): draws on pieces.** M6a's rules 3, 4, 5 and 7
-on the pieces, with the same draw groups (`Search::draw_groups_for`):
-- **Options**: beside the best line with no draw, each shuffle-and-draw Supporter in the hand
-  (the turn's Supporter not played, no In hand part's cards kept), and each drawing Ability
-  usable now (a plain draw, by name), each valued by its draw groups, the best kept. In each
-  group the rules run again: the plans with no draw, then the draws left, so chains of draws
-  come in either order (Lunar Cycle then the Supporter, or the Supporter then Lunar Cycle).
-- **Before the shuffle**: for each candidate already in play or put into play from the hand
-  (no search: rule 3's searches played or kept aren't built for pieces), its steps and the
-  manual attachment of an Energy card in the hand that fills its short units when nothing in
-  the decklist accelerates. With no such attachment, playing nothing first is an option too.
-  Then the thin: every harmless Item in the hand, and a Basic Energy card onto the Active
-  when no way left reads the turn's attachment (no card of the decklist reads the hand's or
-  deck's size). A proposal, so no proof; but a way's card counted up to its cap must not go
-  back with the hand, or a later draw would split what an earlier one counted together.
-- **What the groups keep apart** (`Rules::tracked`, read at the draw from the decklist, so a
-  superset of what the rules read for the rest of the turn): an In hand part's kept cards;
-  the cards that can be X, and Rare Candy when one is an evolution; the switching cards
-  while X (or another candidate) isn't Active, a Supporter one while the turn's Supporter
-  isn't played or being played; while the attachment is unused, each Energy card that fills
-  a unit an X is short of (X in play, or a card that can be X left in the hand or the deck,
-  with nothing attached), and each giving what the retreat needs when the retreat may take
-  the attachment; the cards that attach Energy while X is short and the decklist
-  accelerates; and the searches that find any of these. The outs as before (draws, the
-  requirements of the outs not spent: Lunar Cycle's Basic Fighting Energy) and every card
-  whose effect moves cards stay tracked. The rest is harmless, counted together.
-- **The Energy up to the units needed**: with no acceleration one attachment fills at most
-  one Energy card's units, so an Energy card that fills is counted up to 1, and not at all
-  when the hand holds one of its print already; a card past the cap counts with the harmless
-  cards in the group's key (`Class::way_cap`). While an out not spent requires it (Lunar
-  Cycle's discard), it is counted exactly instead.
-- **The exactness argument** is the one argument ("One model", "Exactness": "Ways" for the
-  facts that prune these ways, "Coarser keys" for the Energy's cap). A card kept back for the
-  shuffle with its copies past the cap would break the cap's argument, which is why the
-  attachment before the shuffle leaves no "nothing first" option.
-- **Scope left**: the prizes known for searches (a draw before the first search groups by the
-  pool, M6a 09, but a search's `Prizes` chance makes no plan yet); no Basic with a drawing
-  Ability benched to use it; In hand parts must hold already (no search for them, no
-  Supporter that would shuffle them away); the draw groups' report and the table of draw
-  values (`Rules::draws`) aren't built for pieces.
+**The Energy up to the units needed**: with no acceleration one attachment fills at most one
+Energy card's units, so an Energy card that fills is counted up to 1, and not at all when the
+hand holds one of its print already; a card past the cap counts with the harmless cards in the
+group's key (`Class::way_cap`). While an out not spent requires it (Lunar Cycle's discard), it
+is counted exactly instead. The exactness argument is the one argument ("One model",
+"Exactness": "Ways" for the facts that prune these ways, "Coarser keys" for the Energy's cap):
+the attachment the Energy cap counts on is never held back through a shuffle, since the board
+rules make it first.
 
-Tests (`solver/src/solver/tests/draws_on_pieces.rs`, each equal to the reference search): the
-Lucario board with the Draw 4 Supporter and Switch in the deck (the Energy attached before the
-shuffle, groups by Switch only); no Energy in hand (Switch and a Basic Fighting Energy needed:
-4 groups, a second Energy counted with the harmless cards); Lunar Cycle discarding the only
-Energy, which Mega Lucario ex is also short of (Switch and the Energy both tracked, 4 groups);
-Lunar Cycle or the Energy then the Supporter, both options (the second better on both decks);
-and the boards with Mega Brave and In play "Mega Lucario ex, Active": no `NotExact`, never
-above the reference.
+**Scope left**: one turning-off play from the hand at a time (a search for a Stadium or Tool
+Scrapper comes later, and an off card in the deck is no out yet); an Ability unblocked other
+than a drawing one isn't played (no card file has an activated searching or attaching
+Ability); for the stay way, nothing switches X out and back; a search played or kept before a
+shuffle isn't built for pieces; In hand parts in an `and` must hold already.
 
-**Built (M6b 11, `attack.rs`): turning effects off, and piece (d).** A play that turns off
-what blocks a piece or an out makes the candidate again from after it (a **variant**), its
-pieces worked out there. The plays, by DSL word, from the hand:
-- **a Stadium** (it replaces the one in play: another Stadium under Nighttime Mine; Festival
-  Grounds for an Asleep or Paralyzed X);
-- **a card that discards Tools** (the `discards_tools` fact, Tool Scrapper), taking the
-  opponent's Tools (their Genesect's, so an ACE SPEC way can be played);
-- **X switched out** by a switching card or the retreat, to each Benched Pokémon, while
-  something stops X in the Active Spot (Asleep, Paralyzed, a lockout on the attack: moving to
-  the Bench ends it), or while an Ability of the Active is removed (Flutter Mane): then the
-  Active piece again (the retreat back, or a switching card);
-- **the attachment onto X** when it is Asleep or Paralyzed with nothing attached, alone
-  (Festival Grounds in play) or after the Stadium.
-
-Evolving X (the In play piece's evolve way) clears a Special Condition by the engine's rule,
-so piece (d)'s four ways are evolving, the Stadium that removes Special Conditions (the only
-such effect in the card files: no Trainer or Ability effect removes them yet), Festival
-Grounds with Energy on X, and switching X out and back.
-
-**Offered only when it blocks.** A variant is kept only when the engine shows the play turned
-something off: X no longer stopped, a short unit less, a cheaper retreat while X isn't Active,
-or a play the engine refused before and allows after (a card of the hand with a part in a way,
-or an Ability that draws, searches or attaches Energy). A Stadium or a Tool discard must
-leave no piece worse; a switch out may cost Energy (the line values it). So Tool Scrapper is
-not proposed when the Tool blocks nothing (Genesect with no ACE SPEC way in the hand), nor
-another Stadium when the one in play changes nothing X needs. A kept play's card is an out
-(`Named`, in the hand). A variant's dead piece names nothing: the candidate it came from is
-named. A drawing Ability removed while its holder is Active is used after the switch out (a
-draw option of its own).
-
-**Draws.** The draw groups also keep apart the cards these ways read (`Rules::tracked`): while
-an X is stopped or an Ability of the Active is removed, the switching cards, the Stadiums and
-every Energy card (exactly: the cure, the retreat back); while a Stadium is in play, every
-Stadium; while a Tool is in play, every card that discards Tools. Before a draw Supporter's
-shuffle, an X stopped in the Active Spot adds the attachment of a Basic Energy card onto each
-Benched Pokémon (it pays the retreat back) beside the other plays first. A stopped candidate
-that nothing in the hand clears is valued by the draws when such a card is in the deck, and so
-is a candidate with a dead piece while a Stadium in play could be replaced by one in the deck.
-
-**Scope left:** one play per variant (the attachment after a Stadium is the one pair); off
-plays from the hand only (a search for a Stadium or Tool Scrapper comes later); an off card
-in the deck is no out yet; an Ability unblocked other than a drawing one isn't played (no card
-file has an activated searching or attaching Ability).
-
-Tests (`solver/src/solver/tests/turning_off.rs`, each equal to the reference search): the Tera
-Test Pokémon short one unit only because of Nighttime Mine, Festival Grounds in hand (replaced,
-reached) or none (0%, the Energy piece named); Mega Lucario ex locked from Mega Brave with
-Switch in hand (Switch, the Energy onto Riolu, the retreat back) or none (0%); a Paralyzed
-Makuhita with Festival Grounds and an Energy in hand, with Festival Grounds in play already,
-and with only the Energy (0%); a Paralyzed Riolu evolving into Mega Lucario ex; Tool Scrapper
-before the ACE SPEC Switch Test Item against Genesect, and not proposed with Switch, or with
-the Tool on their Makuhita; the draws: the locked Lucario with the Draw 4 Supporter and Switch
-in the deck, the Mine with Festival Grounds in the deck, and Flutter Mane's removed Draw 2
-used after Switch.
+Tests, each equal to the reference search: `tests/can_attack.rs` (Switch then the attachment;
+the retreat paid by the attachment; acceleration keeping the retreat; each candidate for X;
+Enriching and Basic Energy each an option; a "Choose 1" switching mode; the `and` with Rare
+Candy kept; the `or` of two attackers; 0% naming the Active and Energy pieces);
+`tests/draws_on_pieces.rs` (the Draw 4 Supporter after the Energy; a second Energy harmless;
+Lunar Cycle discarding the Energy X also needs, and before the Supporter's draw, both options;
+Lunatone benched from the hand for Lunar Cycle as the best line; the table of draw values
+giving the same odds); `tests/turning_off.rs` (the Stadium replacing
+Nighttime Mine; the locked Mega Lucario ex switched out and retreated back, and with a draw for
+Switch; Festival Grounds and the attachment curing a Paralyzed X; evolving clears it; Tool
+Scrapper before the ACE SPEC switch, and not proposed when the Tool blocks nothing; Flutter
+Mane's removed Draw 2 used after Switch); `tests/report.rs` (a Can attack answer's solver
+section: its draw's groups, the line rules in each).
 
 **M8 check:** a Knock Out goal is "Can attack + damage at least the HP left"; damage modifiers
 (Brave Bangle, Kieran's +30) become more pieces of the same kind, and their card files already
@@ -1124,12 +1076,11 @@ sections above reads "a card a way needs".
   blocks). The In hand piece has none.
 - **One loop**, In hand's: at each of the player's decisions the rules propose the next play
   or options, the engine plays it, and after a draw the rules apply again in each group. The
-  whole-plan builder of M6b 08 goes away.
+  whole-plan builder of M6b 08 is gone (M6b 17).
 - **Each draw group chooses again** among the goal's `or` alternatives, the candidates for X
   and the ways (retreat or Switch), for In hand goals too: "Riolu or Makuhita in hand" goes
   for whichever the draw made easier. Built for the goal's `or` alternatives (M6b 15, "Order
-  of the build") and the In play and Active pieces' ways (M6b 16); the Energy piece's come
-  with Can attack.
+  of the build"), the In play and Active pieces' ways (M6b 16) and Can attack's (M6b 17).
 
 ### `and`
 
@@ -1311,7 +1262,12 @@ never comes back:
   that away), the Bench is full (it only fills), the Active can't become X, the retreat is made
   or out of the attachment's reach (the attachment used stays used); and a way's need for X
   ends once X is in play where it wants it, which nothing in scope undoes (only a way toward
-  the Active Spot moves X, into it).
+  the Active Spot moves X, into it). Can attack's (M6b 17): the stay way's X locked out of its
+  attack stays locked while it stays Active, which that way needs; X's units short only fall
+  (nothing in scope removes attached Energy, and a Stadium in play that raises a cost is why the
+  prune waits while one is in play); the attachment used stays used, and a card that
+  accelerates only leaves the places it could be used from. A way's need for an Energy ends
+  with the attachment, and for a switching card once X is no longer stopped in the Active Spot.
 - *A limit before a shuffle* only falls as the line plays (the attachment made, the Bench
   filling), or ends when the Supporter is played; the one known way a limit rises is caught
   by the check (below).
@@ -1401,10 +1357,9 @@ simplifying them is the speed-up session's (#60).
    here on, and no node that answers today becomes Too big. **Built in two tickets: M6b 14
    and M6b 15 (below).**
 2. The pieces' board rules move on: every M6b test still equals the reference search. **In
-   play and Active built in M6b 16 (below)**; Can attack next (expand, then contract).
-3. The gaps: searches before the first deck search for pieces, a Basic benched for its
-   drawing Ability, `and` with In hand parts, the report and the table of draw values for
-   pieces, the discard choice, attach-trigger draws; taking nothing at a search (#52); a
+   play and Active built in M6b 16, Can attack in M6b 17 (below).**
+3. The gaps: searches before the first deck search for pieces, `and` with In hand parts, the
+   discard choice, attach-trigger draws; taking nothing at a search (#52); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
    tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
    it" no-way line (#64). Real nodes may answer Too big meanwhile.
@@ -1457,8 +1412,8 @@ listed there).
 
 **Built (M6b 16, `rules/board.rs`): In play and Active on the loop.** In play goals (In play
 parts of 1, alone, in an `or`, or in an `and` with In hand parts already met, the scope M6b 09
-had) are answered by the one loop; Can attack stays on the whole-plan builder (`attack.rs`)
-until the next ticket. The In play piece's ways and the Active piece's are spread out as the
+had) are answered by the one loop; Can attack stayed on the whole-plan builder (`attack.rs`)
+until M6b 17. The In play piece's ways and the Active piece's are spread out as the
 goal's alternatives beside its `or`s, each a **put** (X from the hand, benched or evolving a
 Pokémon in play; or Rare Candy) and, for the Active Spot, a **move** (X put onto the Active
 Pokémon; a switching card; the retreat), so each draw group chooses again among them as among
@@ -1489,6 +1444,21 @@ unchanged and equal to the reference search through the loop, and `in_play_loop.
 benched and an evolution made before the Draw 4 Supporter; the last Bench spot contested
 between "Riolu Active" and "Makuhita in play", both valued, the better one the answer on
 each deck, equal to the reference and the closed forms).
+
+**Built (M6b 17, `rules/board.rs`): Can attack on the loop; the whole-plan builder removed.**
+Can attack goals (alone, in an `or`, or in an `and` with In hand parts already met) are
+answered by the one loop, and `attack.rs` keeps only the pieces' outs and piece with no way,
+the draw groups' classes and the thin before a shuffle. The Energy piece's board rules
+(accelerate, attach), Nothing stops it and turning an effect off are each a board rule of its
+piece ("Can attack goal (M6b)", "Line rules"). What the pieces lacked came from the getting
+rules with no code of their own: the report's solver section and the table of draw values for
+a Can attack goal, and a Basic benched to use its drawing Ability (Lunatone for Lunar Cycle).
+Every M6b test still equals the reference search. Three lines read differently, the odds the
+same: the Energy X needs goes on first, before the searches for a switching card (a board play
+is never held back); each candidate for X is an alternative, so the line is the best one's,
+not an options step naming each; an attach trigger's draw (Enriching Energy) is split into its
+groups (each reaching) rather than one summed step. Still not built: a draw that comes when
+the goal already holds is shown ("Draws" above).
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

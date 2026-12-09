@@ -1,37 +1,27 @@
-//! The pieces line rules with no draw (tickets M6b 08 and 09, `docs/solver.md`, "Can attack
-//! goal (M6b)"). A Can attack or In play goal turns into missing pieces (the Pokémon X in
-//! play, in the Active Spot, the Energy it is short of for the attack), each with ways read
+//! The pieces' ways (tickets M6b 08 to 11, `docs/solver.md`, "Can attack goal (M6b)"): a Can
+//! attack or In play goal turns into missing pieces (the Pokémon X in play, in the Active
+//! Spot, the Energy it is short of for the attack, nothing stopping it), each with ways read
 //! from the card files by DSL word (the effect facts, `facts.rs`), never by card name. A way a
-//! fact of the turn rules out is pruned: it makes no plan and no out. The In play piece's ways
-//! make the candidates for X (in play already, a Basic benched, an evolution, Rare Candy, each
-//! after a search when its card is in the deck); then a plan picks one way per other piece
-//! within the turn's shared limits (the one manual attachment, the one retreat, the
-//! Supporter), and the engine plays and checks it: searches first, then accelerations onto X
-//! on the Bench, then X into the Active Spot, then the manual attachment onto X last, so an
-//! attach trigger's draw comes after everything else.
+//! fact of the turn rules out is pruned: it makes no out. The In play piece's ways make the
+//! candidates for X (in play already, a Basic benched, an evolution, Rare Candy, each after a
+//! search when its card is in the deck); a play that turns off what blocks a piece or an out
+//! (a Stadium, Tool Scrapper, X switched out, the attachment that cures X) makes the candidate
+//! again from after it.
 //!
-//! In play goals are answered by the one loop since M6b 16 (`rules/board.rs`): for them these
-//! rules give only the outs and the piece with no way (`outs_and_no_way`), the draw groups'
-//! classes (`tracked`) and the thin before a shuffle (`thinning_play`).
+//! The lines are the one loop's (`rules.rs`, `rules/board.rs`, M6b 16 and 17): these rules give
+//! only the outs and the piece with no way (`outs_and_no_way`), the draw groups' classes
+//! (`tracked`) and the thin before a shuffle (`thinning_play`).
 //!
 //! Scope: Can attack and In play (of 1 Pokémon card or group) parts, alone, in an `or`, or in
-//! an `and` with In hand parts already met (their cards kept); the prizes known for searches
-//! (after the player's first deck search). Draws (M6b 10): each shuffle-and-draw Supporter and
-//! drawing Ability is an option beside the plans, its draw split into groups by the cards of
-//! the ways left (`Rules::tracked`). A candidate whose piece has no way left gives 0% at once, and when every
-//! candidate has one the answer names it. Turning effects off (M6b 11): a play that turns off
-//! what blocks a piece or an out (a Stadium, Tool Scrapper, X switched out, the attachment
-//! that cures X) makes the candidate again from after it; a stopped candidate (Asleep,
-//! Paralyzed, a lockout on the attack) makes no plan of its own, and a 0% answer with one
-//! that nothing clears is not answered yet rather than a claim of no way.
+//! an `and` with In hand parts already met (their cards kept).
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 
 use crate::card_data::{Card, Kind};
 use crate::cards::{self, CardEffect, Script, Status, Unit};
 use crate::engine::continuous;
 use crate::engine::{
-    Chance, ChanceKind, Choice, ChoiceKind, Command, Effect, Filter, Outcome, Pause, Pick, Reason, Session,
+    Choice, ChoiceKind, Command, Effect, Filter, Pause, Pick, Reason, Session,
     Type, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
@@ -40,14 +30,11 @@ use crate::game::{Id, Player, Print};
 
 use super::facts;
 use super::inert::{harmless_script, supporter_spent_or_playing};
-use super::line::ChanceBranch;
-use super::line::{ChanceStep, LineStep, NoWay, OptionPlay, Others, Piece, Skip};
+use super::line::{NoWay, Piece};
 use super::outs::{Out, OutKind, OutPlace, Outs};
 use super::reach::scripts_of;
-use super::report::Annex;
-use super::rules::{Played, Step, chain, known_deck, one_or_options, plain_draw, play_step};
-use super::sure_outs::{Draw, PiecesTracked};
-use super::thin::draw_range;
+use super::rules::{Played, Step, known_deck, plain_draw, play_step};
+use super::sure_outs::PiecesTracked;
 use super::{CardGroup, Goal, Place, Search, SolveError};
 
 /// Whether these rules answer the goal: a part of pieces (Can attack, In play of 1), an `or`
@@ -132,71 +119,45 @@ fn alternatives(goal: &Goal) -> Vec<Want<'_>> {
     }
 }
 
-/// The rules' answer.
-pub(super) struct Answer {
-    pub root: LineStep,
+/// The pieces' outs and piece with no way.
+pub(super) struct PieceAnswer {
     pub outs: Outs,
     pub no_way: Option<Box<NoWay>>,
-    pub skipped: Vec<Skip>,
-    pub positions: u64,
+    /// Some candidate is stopped (Asleep, Paralyzed, a lockout on the attack) and nothing in
+    /// the hand clears it: a 0% answer is not answered yet rather than a claim of no way.
+    pub stopped: bool,
 }
 
-/// Whether the goal's pieces are only In play pieces (and In hand parts in an `and`): the one
-/// loop answers it (`rules.rs`, M6b 16), these rules only its outs and its piece with no way.
-pub(super) fn in_play_only(goal: &Goal) -> bool {
-    fn no_attack(goal: &Goal) -> bool {
-        match goal {
-            Goal::CanAttack { .. } => false,
-            Goal::Or { parts } | Goal::And { parts } => parts.iter().all(no_attack),
-            _ => true,
-        }
-    }
-    covers(goal) && no_attack(goal)
-}
-
-/// The rules' answer from `s`, the goal not holding there.
-pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer, SolveError> {
-    answer_with(search, s, true)
-}
-
-/// The In play pieces' outs and piece with no way from `s` (`in_play_only`): the answer with
-/// no line built.
-pub(super) fn outs_and_no_way<'c>(
-    search: &Search<'c>,
-    s: &Session<'c>,
-) -> Result<(Outs, Option<Box<NoWay>>), SolveError> {
-    let answer = answer_with(search, s, false)?;
-    Ok((answer.outs, answer.no_way))
+/// The pieces' outs and piece with no way from `s`, the goal not holding there.
+pub(super) fn outs_and_no_way<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<PieceAnswer, SolveError> {
+    answer_with(search, s)
 }
 
 /// The cards the In play pieces' ways left read at `s`, for a draw's groups (`Rules::tracked`),
 /// with no In hand cards kept.
 pub(super) fn tracked(search: &Search, s: &Session) -> PiecesTracked {
-    rules_for(search, Vec::new(), false).tracked(s)
+    rules_for(search, Vec::new()).tracked(s)
 }
 
 /// The play before a shuffle that thins the deck (`Rules::thin`'s next play), none past it.
 pub(super) fn thinning_play(search: &Search, s: &Session, supporter: Option<Id>) -> Option<Command> {
-    let rules = rules_for(search, Vec::new(), false);
+    let rules = rules_for(search, Vec::new());
     if rules.reads_sizes(s) {
         return None;
     }
     rules.next_thin(s, supporter.unwrap_or(Id::MAX), &[])
 }
 
-fn rules_for<'r, 'c>(search: &'r Search<'c>, keep: Vec<Id>, lines: bool) -> Rules<'r, 'c> {
+fn rules_for<'r, 'c>(search: &'r Search<'c>, keep: Vec<Id>) -> Rules<'r, 'c> {
     Rules {
         search,
         player: search.player,
         keep,
-        lines,
-        skipped: RefCell::new(Vec::new()),
         positions: Cell::new(0),
-        harmless: RefCell::new(Vec::new()),
     }
 }
 
-fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>, lines: bool) -> Result<Answer, SolveError> {
+fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<PieceAnswer, SolveError> {
     let player = search.player;
     if s.state().players[player as usize].deck.contents.is_none() {
         return Err(SolveError::NotAnsweredYet);
@@ -245,8 +206,7 @@ fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>, lines: bool) -> Result<
             }
         }
     }
-    let rules = rules_for(search, keep, lines);
-    let mut best: Option<LineStep> = None;
+    let rules = rules_for(search, keep);
     let mut outs: Vec<Out> = Vec::new();
     let mut no_way = None;
     let mut stopped = false;
@@ -259,28 +219,12 @@ fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>, lines: bool) -> Result<
                 outs.push(out);
             }
         }
-        match alt.line {
-            Some(line) => {
-                any_way = true;
-                if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
-                    best = Some(line);
-                }
-            }
-            None => no_way = no_way.or(alt.no_way),
+        if alt.way {
+            any_way = true;
+        } else {
+            no_way = no_way.or(alt.no_way);
         }
     }
-    // The draws (M6b 10): each a line of its own beside the best with no draw.
-    if lines && any_way && best.as_ref().is_none_or(|b| b.odds() < 1.0) {
-        best = rules.with_draws(s, best)?;
-    }
-    let odds = best.as_ref().map_or(0.0, LineStep::odds);
-    if odds == 0.0 && stopped {
-        return Err(SolveError::NotAnsweredYet);
-    }
-    let root = match best {
-        Some(line) if odds > 0.0 => line,
-        _ => LineStep::End { reached: false },
-    };
     let order = |place: OutPlace| match place {
         OutPlace::Deck => 0,
         OutPlace::Hand => 1,
@@ -289,12 +233,10 @@ fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>, lines: bool) -> Result<
     let decklist = rules.decklist(s);
     let position = |print: &Print| decklist.iter().position(|p| p == print).unwrap_or(usize::MAX);
     outs.sort_by_key(|o| (order(o.place), o.kind, position(&o.print)));
-    Ok(Answer {
-        root,
+    Ok(PieceAnswer {
         outs: Outs { outs },
         no_way: if any_way { None } else { no_way.map(Box::new) },
-        skipped: rules.skipped.take(),
-        positions: rules.positions.get(),
+        stopped,
     })
 }
 
@@ -303,20 +245,13 @@ struct Rules<'r, 'c> {
     player: Player,
     /// The cards of an `and`'s In hand parts: never discarded.
     keep: Vec<Id>,
-    /// Whether to build the lines; else only the outs and the pieces with no way.
-    lines: bool,
-    /// The plans dropped because the engine refused one of their choices (ADR 0007).
-    skipped: RefCell<Vec<Skip>>,
     positions: Cell<u64>,
-    /// The prints each draw the line is inside counted as harmless, outermost first: a later
-    /// draw must count them together (`docs/solver.md`, "One model", "Exactness").
-    harmless: RefCell<Vec<Vec<Print>>>,
 }
 
 /// One alternative's answer.
 struct Alternative {
-    /// The best line, or none when every candidate has a piece with no way left.
-    line: Option<LineStep>,
+    /// Some candidate has a way left for every piece, or a draw may still find one.
+    way: bool,
     outs: Vec<Out>,
     /// The first candidate's piece with no way left.
     no_way: Option<NoWay>,
@@ -345,9 +280,6 @@ struct Candidate<'c> {
     variant: bool,
     /// The card of that play, an out when the candidate has a line.
     off: Option<Print>,
-    /// The plays that play allowed which the engine refused before it (an Ability once its
-    /// holder left the Active Spot).
-    unblocked: Vec<Command>,
 }
 
 /// The pieces of a candidate that may be missing.
@@ -370,35 +302,6 @@ struct Turn {
     supporter_played: bool,
     /// A card of the decklist can attach Energy by its effect (a Trainer or an Ability).
     accelerates: bool,
-}
-
-/// How X gets into the Active Spot.
-#[derive(Clone)]
-enum ActiveWay {
-    Already,
-    /// Retreat, first attaching this Energy card to the Active when it needs it.
-    Retreat(Option<Id>),
-    /// A switching card in the hand.
-    Switch(Command),
-    /// A search that finds a switching card in the deck, then that card.
-    SearchSwitch(Command, Print),
-}
-
-/// The manual attachment onto X.
-#[derive(Clone)]
-enum EnergyWay {
-    Nothing,
-    Attach(Id),
-    /// A search that finds an Energy card in the deck, then attaching it.
-    SearchAttach(Command, Print),
-}
-
-#[derive(Clone)]
-struct Plan {
-    active: ActiveWay,
-    energy: EnergyWay,
-    /// Play the effects that attach Energy onto X while it is on the Bench.
-    accelerate: bool,
 }
 
 /// What a plan's choices are answered by.
@@ -450,7 +353,7 @@ impl<'c> Rules<'_, 'c> {
         let base = candidates.len();
         candidates.extend(variants);
         let mut alt = Alternative {
-            line: None,
+            way: false,
             outs: Vec::new(),
             no_way: None,
             stopped: false,
@@ -466,26 +369,23 @@ impl<'c> Rules<'_, 'c> {
             return Ok(alt);
         }
         let mut alive: Vec<&Print> = Vec::new();
-        let mut lines: Vec<(OptionPlay, Print, LineStep)> = Vec::new();
         for (i, c) in candidates.iter().enumerate() {
             let pieces = self.pieces(&c.at, c.x, c.position, want);
             if pieces.stopped {
                 if i < base && !cleared.contains(&i) {
                     // Nothing in the hand clears it: a draw may still find a way's card.
                     alt.stopped = true;
-                    if self.off_cards_in_deck(s) {
-                        alt.line.get_or_insert(LineStep::End { reached: false });
-                    }
+                    alt.way |= self.off_cards_in_deck(s);
                 }
                 continue;
             }
             let turn = self.turn(&c.at);
-            let ways = self.ways(&c.at, c, &pieces, &turn);
+            let ways = self.ways(&c.at, &pieces, &turn, c.x, c.position);
             if let Some(piece) = ways.no_way.clone() {
                 if c.variant || self.stadium_in_deck_may_help(s) {
                     // The candidate it came from is named, or has a way of its own; or a
                     // Stadium a draw may find would replace the one in play.
-                    alt.line.get_or_insert(LineStep::End { reached: false });
+                    alt.way = true;
                 } else {
                     alt.no_way = alt.no_way.or(Some(NoWay {
                         pokemon: name.clone(),
@@ -506,46 +406,18 @@ impl<'c> Rules<'_, 'c> {
                     &new_out(self.search.cards, off, OutPlace::Hand, OutKind::Named),
                 );
             }
-            let plans = if self.lines {
-                self.plans(&c.at, c, &pieces, &ways)
-            } else {
-                Vec::new()
-            };
-            for group in plans {
-                let mut best: Option<LineStep> = None;
-                for plan in group {
-                    let Some(line) = self.plan_line(c, &plan)? else {
-                        continue;
-                    };
-                    if best.as_ref().is_none_or(|b| line.odds() > b.odds()) {
-                        best = Some(line);
-                    }
-                }
-                if let Some(line) = best {
-                    let (play, print) = first_play(s, &line);
-                    if !lines.iter().any(|(_, _, l)| *l == line) {
-                        lines.push((play, print, line));
-                    }
-                }
-            }
-            // A candidate with a way left: the alternative has a line, if only to 0%.
-            alt.line.get_or_insert(LineStep::End { reached: false });
+            alt.way = true;
         }
         // The In play piece's outs for each print no candidate puts into play (it needs a
         // draw first), or that a candidate with no dead piece puts into play.
         for (put, outs) in &in_play_outs {
             let built = candidates.iter().any(|c| c.put.as_ref() == Some(put));
             if !built || alive.contains(&put) {
-                if !built {
-                    alt.line.get_or_insert(LineStep::End { reached: false });
-                }
+                alt.way |= !built;
                 for out in outs {
                     add_out(&mut alt.outs, out);
                 }
             }
-        }
-        if !lines.is_empty() {
-            alt.line = Some(one_or_options(s, lines));
         }
         Ok(alt)
     }
@@ -620,7 +492,6 @@ impl<'c> Rules<'_, 'c> {
                     position,
                     variant: false,
                     off: None,
-                    unblocked: Vec::new(),
                 });
             }
         }
@@ -796,7 +667,6 @@ impl<'c> Rules<'_, 'c> {
             position,
             variant: false,
             off: None,
-            unblocked: Vec::new(),
         }))
     }
 
@@ -985,7 +855,7 @@ impl<'c> Rules<'_, 'c> {
     }
 
     /// The candidate's ways left, after pruning, and their outs.
-    fn ways(&self, s: &Session, c: &Candidate, pieces: &Pieces, turn: &Turn) -> Ways {
+    fn ways(&self, s: &Session, pieces: &Pieces, turn: &Turn, x: Id, position: u8) -> Ways {
         let cards = self.search.cards;
         let available = self.available(s);
         let card_of = |print: &str| cards.of_print(print);
@@ -994,13 +864,13 @@ impl<'c> Rules<'_, 'c> {
                 .iter()
                 .any(|(p, at)| p == print && *at == OutPlace::Deck)
         };
-        let x_top = self.units_on(s, c.x).map(|(holder, _)| holder);
+        let x_top = self.units_on(s, x).map(|(holder, _)| holder);
 
         // Energy: what one manual attachment can fill, and whether acceleration can.
         let fills = |card: &Card| {
             pieces
                 .short
-                .saturating_sub(self.short(s, c.x, c.position, &[card]))
+                .saturating_sub(self.short(s, x, position, &[card]))
         };
         let energy: Vec<&(Print, OutPlace)> = available
             .iter()
@@ -1055,7 +925,6 @@ impl<'c> Rules<'_, 'c> {
             return Ways {
                 no_way,
                 outs,
-                retreat: false,
             };
         }
         let mut out = |print: &str, place: OutPlace, kind: OutKind| {
@@ -1133,157 +1002,7 @@ impl<'c> Rules<'_, 'c> {
         Ways {
             no_way: None,
             outs,
-            retreat: retreat_alive,
         }
-    }
-
-    /// The candidate's plans, in groups the line tree shows as one option each (one per way of
-    /// the manual attachment: each Energy card that fills a short unit, by units and trigger),
-    /// each group in the order its plans are preferred.
-    fn plans(&self, s: &Session, c: &Candidate, pieces: &Pieces, ways: &Ways) -> Vec<Vec<Plan>> {
-        let state = s.state();
-        let legal: Vec<Command> = s
-            .legal_commands()
-            .into_iter()
-            .filter(|(_, verdict)| verdict.is_ok())
-            .map(|(command, _)| command)
-            .collect();
-        let deck: Vec<Print> = known_deck(s, self.player)
-            .into_iter()
-            .filter(|(_, n)| *n > 0)
-            .map(|(p, _)| p)
-            .collect();
-        let card_of = |id: Id| s.card(id);
-        let print_of = |id: Id| state.print_of(id).unwrap_or_default().to_string();
-        let mut switch_cmds: Vec<(Print, Command)> = Vec::new();
-        let mut search_cmds: Vec<(Print, Command, Vec<&'static Filter>)> = Vec::new();
-        let mut accel = false;
-        for command in &legal {
-            let card = match command {
-                Command::PlayCard { card } | Command::PlayBasic { card } => *card,
-                Command::UseAbility { pokemon } => self.top_of(s, *pokemon).unwrap_or(*pokemon),
-                _ => continue,
-            };
-            let Some(data) = card_of(card) else { continue };
-            let print = print_of(card);
-            if matches!(command, Command::PlayCard { .. })
-                && switching(data)
-                && !switch_cmds.iter().any(|(p, _)| *p == print)
-            {
-                switch_cmds.push((print.clone(), command.clone()));
-            }
-            let filters = deck_searches(data);
-            if !filters.is_empty() && !search_cmds.iter().any(|(p, _, _)| *p == print) {
-                search_cmds.push((print.clone(), command.clone(), filters));
-            }
-            accel |= !matches!(command, Command::PlayBasic { .. }) && attaches(data).is_some();
-        }
-        // The Energy cards in the hand that fill a short unit on X, one per units and trigger.
-        let me = &state.players[self.player as usize];
-        let x_top = self.units_on(s, c.x).map(|(holder, _)| holder);
-        let mut classes: Vec<(Vec<Unit>, Option<Print>, Id)> = Vec::new();
-        let mut spare_energy: Vec<Id> = Vec::new();
-        for &id in &me.hand {
-            let (Some(card), Some(x)) = (card_of(id), x_top) else {
-                continue;
-            };
-            if card.kind != Kind::Energy {
-                continue;
-            }
-            let trigger = cards::attach_script(card).map(|_| print_of(id));
-            if trigger.is_none() && !spare_energy.iter().any(|&e| print_of(e) == print_of(id)) {
-                spare_energy.push(id);
-            }
-            if self.short(s, c.x, c.position, &[card]) >= pieces.short {
-                continue;
-            }
-            let units = cards::energy_provided(card, x);
-            if !classes.iter().any(|(u, t, _)| *u == units && *t == trigger) {
-                classes.push((units, trigger, id));
-            }
-        }
-        let finds = |filters: &[&Filter], print: &str| {
-            self.search
-                .cards
-                .of_print(print)
-                .is_some_and(|card| filters.iter().any(|f| f.passes(card)))
-        };
-
-        let mut active_ways = Vec::new();
-        if pieces.active {
-            active_ways.push(ActiveWay::Already);
-        } else {
-            if ways.retreat {
-                active_ways.push(ActiveWay::Retreat(None));
-            }
-            for (_, command) in &switch_cmds {
-                active_ways.push(ActiveWay::Switch(command.clone()));
-            }
-            for (_, command, filters) in &search_cmds {
-                for print in &deck {
-                    let switches = self.search.cards.of_print(print).is_some_and(switching);
-                    if switches && finds(filters, print) {
-                        active_ways.push(ActiveWay::SearchSwitch(command.clone(), print.clone()));
-                    }
-                }
-            }
-            if ways.retreat && !energy_attached_this_turn(state, self.player) {
-                for &e in &spare_energy {
-                    active_ways.push(ActiveWay::Retreat(Some(e)));
-                }
-            }
-        }
-        let mut energy_ways: Vec<EnergyWay> = Vec::new();
-        if pieces.short == 0 {
-            energy_ways.push(EnergyWay::Nothing);
-        } else {
-            if accel {
-                energy_ways.push(EnergyWay::Nothing);
-            }
-            for (_, _, id) in &classes {
-                energy_ways.push(EnergyWay::Attach(*id));
-            }
-            if !energy_attached_this_turn(state, self.player) {
-                for (_, command, filters) in &search_cmds {
-                    for print in &deck {
-                        let fills = self.search.cards.of_print(print).is_some_and(|card| {
-                            card.kind == Kind::Energy
-                                && self.short(s, c.x, c.position, &[card]) < pieces.short
-                        });
-                        if fills && finds(filters, print) {
-                            energy_ways.push(EnergyWay::SearchAttach(command.clone(), print.clone()));
-                        }
-                    }
-                }
-            }
-        }
-        let accelerate: &[bool] = if accel && pieces.short > 0 {
-            &[false, true]
-        } else {
-            &[false]
-        };
-        let mut groups = Vec::new();
-        for energy in &energy_ways {
-            let mut group = Vec::new();
-            for active in &active_ways {
-                let attaches_twice =
-                    matches!(active, ActiveWay::Retreat(Some(_))) && !matches!(energy, EnergyWay::Nothing);
-                if attaches_twice {
-                    continue;
-                }
-                for &accelerate in accelerate {
-                    group.push(Plan {
-                        active: active.clone(),
-                        energy: energy.clone(),
-                        accelerate,
-                    });
-                }
-            }
-            if !group.is_empty() {
-                groups.push(group);
-            }
-        }
-        groups
     }
 
     /// The top card of the player's Pokémon `bottom`.
@@ -1296,154 +1015,6 @@ impl<'c> Rules<'_, 'c> {
             .and_then(|pk| pk.stack.last().copied())
     }
 
-    /// The plan played from the candidate's session, up to the goal's check; none when the
-    /// engine doesn't allow one of its commands (the plan doesn't apply here).
-    fn plan_line(&self, c: &Candidate<'c>, plan: &Plan) -> Result<Option<LineStep>, SolveError> {
-        match self.try_plan(c, plan) {
-            Err(SolveError::Refused { card, step, reason }) => {
-                let skip = Skip { card, step, reason };
-                let mut skipped = self.skipped.borrow_mut();
-                if !skipped.contains(&skip) {
-                    skipped.push(skip);
-                }
-                Ok(None)
-            }
-            other => other,
-        }
-    }
-
-    fn try_plan(&self, c: &Candidate<'c>, plan: &Plan) -> Result<Option<LineStep>, SolveError> {
-        let mut s = c.at.clone();
-        let mut steps = c.prefix.clone();
-        let mut keep = Vec::new();
-        if let ActiveWay::Switch(Command::PlayCard { card }) | ActiveWay::Retreat(Some(card)) = &plan.active {
-            keep.push(*card);
-        }
-        if let EnergyWay::Attach(card) = &plan.energy {
-            keep.push(*card);
-        }
-        let ctx = Ctx {
-            x: c.x,
-            position: c.position,
-            keep,
-            ..Ctx::default()
-        };
-        // Done, and back at the player's commands (no draw before the last step).
-        let go = |s: &mut Session<'c>, steps: &mut Vec<Played>, command: Command, ctx: &Ctx| {
-            self.run(s, steps, command, ctx)
-                .map(|ran| ran == Ran::Done && matches!(s.pause(), Pause::Commands(_)))
-        };
-        // Searches first.
-        let mut searches = Vec::new();
-        if let ActiveWay::SearchSwitch(command, print) = &plan.active {
-            searches.push((command, print));
-        }
-        if let EnergyWay::SearchAttach(command, print) = &plan.energy {
-            searches.push((command, print));
-        }
-        for (command, print) in searches {
-            let ctx = Ctx {
-                find: Some(print.clone()),
-                ..ctx.clone()
-            };
-            if !go(&mut s, &mut steps, command.clone(), &ctx)? {
-                return Ok(None);
-            }
-        }
-        // Accelerations onto X on the Bench.
-        if plan.accelerate {
-            let mut tried: Vec<Id> = Vec::new();
-            while self.short(&s, c.x, c.position, &[]) > 0 {
-                let next = s.legal_commands().into_iter().find_map(|(command, verdict)| {
-                    let card = match &command {
-                        Command::PlayCard { card } => *card,
-                        Command::UseAbility { pokemon } => *pokemon,
-                        _ => return None,
-                    };
-                    let data = match &command {
-                        Command::UseAbility { pokemon } => s.card(self.top_of(&s, *pokemon)?)?,
-                        _ => s.card(card)?,
-                    };
-                    (verdict.is_ok()
-                        && !tried.contains(&card)
-                        && !ctx.keep.contains(&card)
-                        && attaches(data).is_some())
-                    .then_some((card, command))
-                });
-                let Some((card, command)) = next else { break };
-                tried.push(card);
-                if !go(&mut s, &mut steps, command, &ctx)? {
-                    return Ok(None);
-                }
-            }
-        }
-        // X into the Active Spot.
-        match &plan.active {
-            ActiveWay::Already => {}
-            ActiveWay::Retreat(attach) => {
-                if let Some(card) = attach {
-                    let Some(onto) = s.state().players[self.player as usize]
-                        .active
-                        .as_ref()
-                        .map(|pk| pk.stack[0])
-                    else {
-                        return Ok(None);
-                    };
-                    if !go(
-                        &mut s,
-                        &mut steps,
-                        Command::AttachEnergy { card: *card, onto },
-                        &ctx,
-                    )? {
-                        return Ok(None);
-                    }
-                }
-                if !go(&mut s, &mut steps, Command::Retreat { to: c.x }, &ctx)? {
-                    return Ok(None);
-                }
-            }
-            ActiveWay::Switch(command) => {
-                if !go(&mut s, &mut steps, command.clone(), &ctx)? {
-                    return Ok(None);
-                }
-            }
-            ActiveWay::SearchSwitch(_, print) => {
-                let Some(card) = self.in_hand(&s, print) else {
-                    return Ok(None);
-                };
-                if !go(&mut s, &mut steps, Command::PlayCard { card }, &ctx)? {
-                    return Ok(None);
-                }
-            }
-        }
-        // The manual attachment onto X, last: its trigger's draw comes after everything else.
-        let card = match &plan.energy {
-            EnergyWay::Nothing => None,
-            EnergyWay::Attach(card) => Some(*card),
-            EnergyWay::SearchAttach(_, print) => match self.in_hand(&s, print) {
-                Some(card) => Some(card),
-                None => return Ok(None),
-            },
-        };
-        if let Some(card) = card
-            && self.run(
-                &mut s,
-                &mut steps,
-                Command::AttachEnergy { card, onto: c.x },
-                &ctx,
-            )? != Ran::Done
-        {
-            return Ok(None);
-        }
-        let end = match s.pause().clone() {
-            Pause::Chance(chance) => self.draw_end(&s, &chance)?,
-            _ => LineStep::End {
-                reached: self.search.holds(&s),
-            },
-        };
-        Ok(Some(chain(steps, end)))
-    }
-
     /// A copy of the print in the player's hand.
     fn in_hand(&self, s: &Session, print: &str) -> Option<Id> {
         let state = s.state();
@@ -1452,36 +1023,6 @@ impl<'c> Rules<'_, 'c> {
             .iter()
             .copied()
             .find(|&id| state.print_of(id) == Some(print))
-    }
-
-    /// An attach trigger's draw at the end of a plan. The goal reads only the Active, its
-    /// attached cards and what stops it, and a draw only moves cards from the deck to the
-    /// hand: every outcome gives the same answer, so the draw is one step with the chance 1.
-    fn draw_end(&self, s: &Session, chance: &crate::engine::Chance) -> Result<LineStep, SolveError> {
-        let ChanceKind::Cards { count, .. } = chance.kind else {
-            return Ok(LineStep::End { reached: false });
-        };
-        let example: Vec<Print> = chance
-            .pool
-            .iter()
-            .flat_map(|(p, n)| std::iter::repeat_n(p.clone(), *n as usize))
-            .take(count as usize)
-            .collect();
-        let mut after = s.clone();
-        let reached = after.call(Outcome::Cards(example)).is_ok() && self.search.holds(&after);
-        let odds = if reached { 1.0 } else { 0.0 };
-        Ok(LineStep::Chance {
-            odds,
-            kind: ChanceStep::Draw,
-            outcomes: Vec::new(),
-            others: Some(Others {
-                count: hands(&chance.pool, count),
-                chance: 1.0,
-                odds,
-            }),
-            no_way: None,
-            report: Annex::default(),
-        })
     }
 
     /// Plays the command and answers the choices it asks. `Ran::NotAllowed` when the engine
@@ -1814,7 +1355,6 @@ impl<'c> Rules<'_, 'c> {
                         position: c.position,
                         variant: true,
                         off: off.clone(),
-                        unblocked,
                     });
                 }
             }
@@ -1899,315 +1439,10 @@ impl<'c> Rules<'_, 'c> {
     }
 }
 
-/// The draws (ticket M6b 10, `docs/solver.md`, "Can attack goal (M6b)", "Draws on pieces"):
-/// M6a's rules 3 to 5 and 7 on the pieces. Each shuffle-and-draw Supporter in the hand is an
-/// option, after the plays before the shuffle (a candidate put into play from the hand, the
-/// manual attachment of an Energy card that fills its short units, then every harmless Item);
-/// each drawing Ability usable now is an option. Each draw splits into draw groups keyed by
-/// the cards of the ways left (`tracked`), and in each group the rules run again.
+/// The draw groups' classes and the thin before a shuffle (ticket M6b 10, `docs/solver.md`,
+/// "Can attack goal (M6b)", "Draws on pieces"): the cards the ways left read, for the one
+/// loop's draws (`rules.rs`, `Rules::groups_for`).
 impl<'c> Rules<'_, 'c> {
-    /// The best of `best` (the line with no draw, if any) and each draw's line.
-    fn with_draws(&self, s: &Session<'c>, best: Option<LineStep>) -> Result<Option<LineStep>, SolveError> {
-        let mut lines: Vec<(OptionPlay, Print, LineStep)> = Vec::new();
-        if let Some(line) = best.as_ref().filter(|line| line.odds() > 0.0) {
-            let (play, print) = first_play(s, line);
-            lines.push((play, print, line.clone()));
-        }
-        for line in self.draw_lines(s)? {
-            if line.odds() > 0.0 {
-                let (play, print) = first_play(s, &line);
-                lines.push((play, print, line));
-            }
-        }
-        Ok(if lines.is_empty() {
-            best
-        } else {
-            Some(one_or_options(s, lines))
-        })
-    }
-
-    /// A draw group's line: the goal holds, or the best line from there, draws included.
-    fn group_line(&self, s: &Session<'c>) -> Result<LineStep, SolveError> {
-        if self.search.holds(s) {
-            return Ok(LineStep::End { reached: true });
-        }
-        if !matches!(s.pause(), Pause::Commands(p) if *p == self.player) {
-            return Ok(LineStep::End { reached: false });
-        }
-        let mut best: Option<LineStep> = None;
-        for want in alternatives(self.search.goal) {
-            let alt = self.alternative(s, want)?;
-            if let Some(line) = alt.line
-                && best.as_ref().is_none_or(|b| line.odds() > b.odds())
-            {
-                best = Some(line);
-            }
-        }
-        // No way left for any piece: no draw can help (pruning).
-        if best.as_ref().is_some_and(|b| b.odds() < 1.0) {
-            best = self.with_draws(s, best)?;
-        }
-        Ok(best
-            .filter(|line| line.odds() > 0.0)
-            .unwrap_or(LineStep::End { reached: false }))
-    }
-
-    /// Each draw option's line: each shuffle-and-draw Supporter in the hand (by print), after
-    /// each way of playing before its shuffle, and each drawing Ability usable now (by name).
-    fn draw_lines(&self, s: &Session<'c>) -> Result<Vec<LineStep>, SolveError> {
-        let state = s.state();
-        let cards = self.search.cards;
-        let me = &state.players[self.player as usize];
-        let legal: Vec<Command> = s
-            .legal_commands()
-            .into_iter()
-            .filter(|(_, verdict)| verdict.is_ok())
-            .map(|(command, _)| command)
-            .collect();
-        let ctx = Ctx {
-            keep: self.keep.clone(),
-            ..Ctx::default()
-        };
-        let mut out = Vec::new();
-        // An `and`'s In hand cards would go back into the deck with the hand.
-        if self.keep.is_empty() && !supporter_played_this_turn(state, cards, self.player) {
-            let mut seen: Vec<&str> = Vec::new();
-            for &card in &me.hand {
-                let Some(print) = state.print_of(card) else {
-                    continue;
-                };
-                if seen.contains(&print)
-                    || draw_range(cards, state, self.player, print).is_none()
-                    || !legal.contains(&Command::PlayCard { card })
-                {
-                    continue;
-                }
-                seen.push(print);
-                let name = s.card(card).map_or_else(String::new, |c| c.name.clone());
-                for (mut at, mut steps) in self.before_the_shuffle(s, card)? {
-                    if self.run(&mut at, &mut steps, Command::PlayCard { card }, &ctx)? != Ran::Done {
-                        continue;
-                    }
-                    let Pause::Chance(chance) = at.pause().clone() else {
-                        continue;
-                    };
-                    let end = self.draw(&at, &chance, &name)?;
-                    out.push(chain(steps, end));
-                }
-            }
-        }
-        let mut used: Vec<&str> = Vec::new();
-        for pk in me.active.iter().chain(&me.bench) {
-            let command = Command::UseAbility { pokemon: pk.stack[0] };
-            let Some(top) = pk.stack.last().and_then(|&id| s.card(id)) else {
-                continue;
-            };
-            if used.contains(&top.name.as_str())
-                || plain_draw_ability(top).is_none()
-                || !legal.contains(&command)
-            {
-                continue;
-            }
-            used.push(&top.name);
-            let mut at = s.clone();
-            let mut steps = Vec::new();
-            if self.run(&mut at, &mut steps, command, &ctx)? != Ran::Done {
-                continue;
-            }
-            let Pause::Chance(chance) = at.pause().clone() else {
-                continue;
-            };
-            let end = self.draw(&at, &chance, &top.name)?;
-            out.push(chain(steps, end));
-        }
-        // A drawing Ability removed while its holder is Active (Flutter Mane), used after a
-        // play that switches it out (M6b 11), once per Ability and switching play.
-        if self.active_ability_removed(s) {
-            let mut tried: Vec<(String, Option<Print>)> = Vec::new();
-            for want in alternatives(self.search.goal) {
-                for c in self.candidates(s, want)? {
-                    if c.searched {
-                        continue;
-                    }
-                    for v in self.off_variants(&c, want)? {
-                        for command in &v.unblocked {
-                            let Command::UseAbility { pokemon } = command else {
-                                continue;
-                            };
-                            let Some(top) = self.top_of(&v.at, *pokemon).and_then(|id| v.at.card(id)) else {
-                                continue;
-                            };
-                            let key = (top.name.clone(), v.off.clone());
-                            if plain_draw_ability(top).is_none() || tried.contains(&key) {
-                                continue;
-                            }
-                            tried.push(key);
-                            let mut at = v.at.clone();
-                            let mut steps = v.prefix.clone();
-                            if self.run(&mut at, &mut steps, command.clone(), &ctx)? != Ran::Done {
-                                continue;
-                            }
-                            let Pause::Chance(chance) = at.pause().clone() else {
-                                continue;
-                            };
-                            let end = self.draw(&at, &chance, &top.name)?;
-                            out.push(chain(steps, end));
-                        }
-                    }
-                }
-            }
-        }
-        Ok(out)
-    }
-
-    /// The ways of playing before the shuffle of `supporter`: for each candidate put into play
-    /// from the hand or already there (no search: rule 3's searches played or kept aren't
-    /// built for pieces), its steps and the manual attachment of an Energy card in the hand
-    /// that fills its short units when nothing else could fill them (no acceleration); with no
-    /// such attachment, nothing first too. Then every harmless Item in the hand (thin before
-    /// the shuffle). A card kept for the shuffle goes back into the deck, and a way's card
-    /// counted up to its cap (`tracked`) must not, or a later draw would read what an earlier
-    /// one counted together.
-    fn before_the_shuffle(
-        &self,
-        s: &Session<'c>,
-        supporter: Id,
-    ) -> Result<Vec<(Session<'c>, Vec<Played>)>, SolveError> {
-        let mut variants: Vec<(Session<'c>, Vec<Played>)> = Vec::new();
-        let mut attached = false;
-        for want in alternatives(self.search.goal) {
-            for c in self.candidates(s, want)? {
-                if c.searched {
-                    continue;
-                }
-                let pieces = self.pieces(&c.at, c.x, c.position, want);
-                let turn = self.turn(&c.at);
-                if pieces.stopped && pieces.active && turn.attach_unused {
-                    variants.extend(self.attach_to_the_bench(&c, supporter)?);
-                }
-                let mut at = c.at.clone();
-                let mut steps = c.prefix.clone();
-                if turn.attach_unused && pieces.short > 0 && !turn.accelerates {
-                    let state = at.state();
-                    let energy = state.players[self.player as usize]
-                        .hand
-                        .iter()
-                        .copied()
-                        .find(|&id| {
-                            id != supporter
-                                && !self.keep.contains(&id)
-                                && at.card(id).is_some_and(|card| {
-                                    card.kind == Kind::Energy
-                                        && cards::attach_script(card).is_none()
-                                        && self.short(&at, c.x, c.position, &[card]) < pieces.short
-                                })
-                        });
-                    if let Some(card) = energy {
-                        let ctx = Ctx {
-                            x: c.x,
-                            position: c.position,
-                            keep: self.keep.clone(),
-                            ..Ctx::default()
-                        };
-                        let command = Command::AttachEnergy { card, onto: c.x };
-                        if self.run(&mut at, &mut steps, command, &ctx)? != Ran::Done
-                            || !matches!(at.pause(), Pause::Commands(_))
-                        {
-                            continue;
-                        }
-                        attached = true;
-                    }
-                }
-                if !steps.is_empty() && at.state().players[self.player as usize].hand.contains(&supporter) {
-                    variants.push((at, steps));
-                }
-            }
-        }
-        if !attached {
-            variants.insert(0, (s.clone(), Vec::new()));
-        }
-        for (at, steps) in &mut variants {
-            self.thin(at, steps, supporter)?;
-        }
-        Ok(variants)
-    }
-
-    /// For an X something stops in the Active Spot (M6b 11): the attachment of each Basic
-    /// Energy card in the hand onto each Benched Pokémon before the shuffle, for the retreat
-    /// back once X is switched out.
-    fn attach_to_the_bench(
-        &self,
-        c: &Candidate<'c>,
-        supporter: Id,
-    ) -> Result<Vec<(Session<'c>, Vec<Played>)>, SolveError> {
-        let state = c.at.state();
-        let me = &state.players[self.player as usize];
-        let mut energy: Vec<Id> = Vec::new();
-        for &id in &me.hand {
-            let fresh = !energy.iter().any(|&e| state.print_of(e) == state.print_of(id));
-            let basic =
-                c.at.card(id)
-                    .is_some_and(|card| card.kind == Kind::Energy && cards::attach_script(card).is_none());
-            if fresh && basic && id != supporter && !self.keep.contains(&id) {
-                energy.push(id);
-            }
-        }
-        let ctx = Ctx {
-            keep: self.keep.clone(),
-            ..Ctx::default()
-        };
-        let mut out = Vec::new();
-        for pk in &me.bench {
-            for &card in &energy {
-                let mut at = c.at.clone();
-                let mut steps = c.prefix.clone();
-                let command = Command::AttachEnergy {
-                    card,
-                    onto: pk.stack[0],
-                };
-                if self.run(&mut at, &mut steps, command, &ctx)? == Ran::Done
-                    && matches!(at.pause(), Pause::Commands(_))
-                {
-                    out.push((at, steps));
-                }
-            }
-        }
-        Ok(out)
-    }
-
-    /// Thin before the shuffle: plays every harmless Item in the hand, one no way left reads
-    /// (`tracked`) whose effect moves no card between zones, and a Basic Energy card onto the
-    /// Active when no way left reads the turn's attachment, while nothing in the decklist
-    /// reads the hand's or the deck's size (`thin.rs`, the coupling argument: the card would
-    /// go back into the deck and only make it bigger).
-    fn thin(&self, s: &mut Session<'c>, steps: &mut Vec<Played>, supporter: Id) -> Result<(), SolveError> {
-        if self.reads_sizes(s) {
-            return Ok(());
-        }
-        let ctx = Ctx {
-            keep: self.keep.clone(),
-            ..Ctx::default()
-        };
-        let mut tried: Vec<Id> = Vec::new();
-        loop {
-            let Some(command) = self.next_thin(s, supporter, &tried) else {
-                return Ok(());
-            };
-            let (Command::PlayCard { card } | Command::AttachEnergy { card, .. }) = command else {
-                return Ok(());
-            };
-            tried.push(card);
-            let mut at = s.clone();
-            let mut more = Vec::new();
-            if self.run(&mut at, &mut more, command, &ctx)? == Ran::Done
-                && matches!(at.pause(), Pause::Commands(_))
-            {
-                *s = at;
-                steps.extend(more);
-            }
-        }
-    }
-
     /// `thin`'s next play, `tried` left out: a harmless Item in the hand, else a Basic Energy
     /// card onto the Active when no way left reads the turn's attachment.
     fn next_thin(&self, s: &Session, supporter: Id, tried: &[Id]) -> Option<Command> {
@@ -2500,121 +1735,10 @@ impl<'c> Rules<'_, 'c> {
         tracked
     }
 
-    /// A draw split into its groups by the cards the ways left read, after the check that it
-    /// counts together what every earlier draw counted as harmless.
-    fn draw(&self, s: &Session<'c>, chance: &Chance, playing: &str) -> Result<LineStep, SolveError> {
-        let tracked = self.tracked(s);
-        let groups_of = |classes: bool| {
-            self.search
-                .draw_groups_for(s, chance, &[], true, classes, true, false, Some(&tracked))
-        };
-        let split_by = |draw: &Draw| {
-            self.harmless.borrow().iter().find_map(|earlier| {
-                let mut buckets = earlier
-                    .iter()
-                    .filter_map(|print| draw.bucket(print).ok().map(|b| (print, b)));
-                let (first_print, first) = buckets.next()?;
-                buckets
-                    .find(|(_, b)| *b != first)
-                    .map(|(print, b)| if b.is_none() { first_print } else { print }.clone())
-            })
-        };
-        let Some(mut draw) = groups_of(true).or_else(|| groups_of(false)) else {
-            return Ok(LineStep::End { reached: false });
-        };
-        let mut split = split_by(&draw);
-        if split.is_some()
-            && let Some(plain) = groups_of(false)
-        {
-            split = split_by(&plain);
-            draw = plain;
-        }
-        if let Some(card) = split {
-            return Err(SolveError::NotExact {
-                card: self
-                    .search
-                    .cards
-                    .of_print(&card)
-                    .map_or_else(|| card.clone(), |c| c.name.clone()),
-                draw: playing.to_string(),
-            });
-        }
-        self.harmless.borrow_mut().push(draw.harmless_prints());
-        let line = self.groups(s, &draw);
-        self.harmless.borrow_mut().pop();
-        line
-    }
-
-    /// The draw's groups, each valued by its example hand's line.
-    fn groups(&self, s: &Session<'c>, draw: &Draw) -> Result<LineStep, SolveError> {
-        let mut outcomes = Vec::new();
-        let mut no_way = Others {
-            count: 0,
-            chance: 0.0,
-            odds: 0.0,
-        };
-        let mut odds = 0.0;
-        for group in draw.groups() {
-            if group.chance == 0.0 {
-                continue;
-            }
-            let count = self.positions.get() + 1;
-            self.positions.set(count);
-            if count > self.search.max_positions {
-                return Err(SolveError::TooBig);
-            }
-            let example = draw.example(&group);
-            let mut next = s.clone();
-            let written = next.record().nodes.len();
-            if next.call(example.clone()).is_err() {
-                no_way.count += 1;
-                no_way.chance += group.chance;
-                continue;
-            }
-            let nodes = next.record().nodes[written..].to_vec();
-            if let Some(top) = self.harmless.borrow_mut().last_mut() {
-                *top = draw.harmless_prints_in(&group);
-            }
-            let line = self.group_line(&next)?;
-            let value = line.odds();
-            odds += group.chance * value;
-            if value == 0.0 {
-                no_way.count += 1;
-                no_way.chance += group.chance;
-                continue;
-            }
-            let named = draw.named(&group, &example);
-            outcomes.push(ChanceBranch {
-                outcome: example,
-                picks: None,
-                chance: group.chance,
-                odds: value,
-                nodes,
-                next: Some(Box::new(line)),
-                group: Some(draw.name(&group)),
-                named: Some(named),
-                groups: None,
-                thinning: None,
-            });
-        }
-        outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
-        Ok(LineStep::Chance {
-            odds,
-            kind: if draw.prizes {
-                ChanceStep::Prizes
-            } else {
-                ChanceStep::Draw
-            },
-            outcomes,
-            others: None,
-            no_way: (no_way.count > 0).then_some(no_way),
-            report: Annex::default(),
-        })
-    }
 }
 
 /// The script of the card's activated Ability when it is a plain draw (Lunar Cycle).
-fn plain_draw_ability(card: &Card) -> Option<&'static Script> {
+pub(super) fn plain_draw_ability(card: &Card) -> Option<&'static Script> {
     let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
         return None;
     };
@@ -2627,8 +1751,6 @@ struct Ways {
     /// A piece with no way left: the candidate can't reach the goal this turn.
     no_way: Option<Piece>,
     outs: Vec<Out>,
-    /// The retreat way is left.
-    retreat: bool,
 }
 
 /// A step that puts X into play, after the search that finds its card when it has one.
@@ -2693,7 +1815,7 @@ pub(super) fn switching(card: &Card) -> bool {
 }
 
 /// The filters of the card's searches of the deck into the hand (a Trainer's, an Ability's).
-fn deck_searches(card: &Card) -> Vec<&'static Filter> {
+pub(super) fn deck_searches(card: &Card) -> Vec<&'static Filter> {
     if card.kind == Kind::Energy {
         return Vec::new();
     }
@@ -2709,7 +1831,7 @@ fn deck_searches(card: &Card) -> Vec<&'static Filter> {
 /// Whether the card can take part in a way of some piece: an Energy card, a Pokémon, a
 /// Trainer that switches, searches, attaches Energy or is Rare Candy, a Stadium, a card that
 /// discards Tools.
-fn has_a_way(card: &Card) -> bool {
+pub(super) fn has_a_way(card: &Card) -> bool {
     match card.kind {
         Kind::Energy | Kind::Pokemon => true,
         Kind::Trainer => {
@@ -2724,7 +1846,7 @@ fn has_a_way(card: &Card) -> bool {
 }
 
 /// Whether the card is a Trainer whose effect discards Pokémon Tools in play (Tool Scrapper).
-fn discards_tools(card: &Card) -> bool {
+pub(super) fn discards_tools(card: &Card) -> bool {
     card.kind == Kind::Trainer
         && turn_scripts(card)
             .into_iter()
@@ -2742,7 +1864,7 @@ pub(super) fn rare_candy(card: &Card) -> bool {
 
 /// The filter of the Pokémon an effect of the card attaches Energy onto (`attach`, a Trainer's
 /// or an Ability's), if it has one.
-fn attaches(card: &Card) -> Option<&'static Filter> {
+pub(super) fn attaches(card: &Card) -> Option<&'static Filter> {
     if card.kind == Kind::Energy {
         return None;
     }
@@ -2755,7 +1877,7 @@ fn attaches(card: &Card) -> Option<&'static Filter> {
 
 /// The units a cost is short of from these units: its symbols less the most the units can pay
 /// at once (typed symbols each by a unit of the type, {C} by any unit left).
-fn shortage(units: &[Unit], cost: &[String]) -> u32 {
+pub(super) fn shortage(units: &[Unit], cost: &[String]) -> u32 {
     let colorless = Type::Colorless.name();
     let typed: Vec<&str> = cost
         .iter()
@@ -2790,49 +1912,6 @@ fn shortage(units: &[Unit], cost: &[String]) -> u32 {
     (cost.len() - matched - colorless_paid) as u32
 }
 
-/// How many different hands of `count` cards the pool can give.
-fn hands(pool: &crate::game::record::Contents, count: u32) -> u32 {
-    let mut ways = vec![0u64; count as usize + 1];
-    ways[0] = 1;
-    for (_, n) in pool {
-        let mut next = vec![0u64; count as usize + 1];
-        for (have, w) in ways.iter().enumerate() {
-            for take in 0..=(*n as usize).min(count as usize - have) {
-                next[have + take] += w;
-            }
-        }
-        ways = next;
-    }
-    ways[count as usize].min(u32::MAX as u64) as u32
-}
-
-/// An option's play and card, from the first step of its line: what the picker names.
-fn first_play(s: &Session, line: &LineStep) -> (OptionPlay, Print) {
-    let state = s.state();
-    let print = |id: Id| state.print_of(id).unwrap_or_default().to_string();
-    let top = |bottom: Id| {
-        state
-            .players
-            .iter()
-            .flat_map(|p| p.active.iter().chain(&p.bench))
-            .find(|pk| pk.stack[0] == bottom)
-            .and_then(|pk| pk.stack.last().copied())
-            .unwrap_or(bottom)
-    };
-    match line {
-        LineStep::Command { command, .. } => match command {
-            Command::PlayBasic { card } => (OptionPlay::Bench, print(*card)),
-            Command::AttachEnergy { card, .. } => (OptionPlay::Attach, print(*card)),
-            Command::UseAbility { pokemon } => (OptionPlay::UseAbility, print(top(*pokemon))),
-            Command::Retreat { to } => (OptionPlay::Retreat, print(top(*to))),
-            Command::PlayCard { card } | Command::Evolve { card, .. } => (OptionPlay::Play, print(*card)),
-            _ => (OptionPlay::Play, Print::new()),
-        },
-        LineStep::Options { options, .. } => (options[0].play, options[0].print.clone()),
-        _ => (OptionPlay::Play, Print::new()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2859,14 +1938,5 @@ mod tests {
             0
         );
         assert_eq!(shortage(&units(&[&[c], &[c]]), &cost(&["Fighting"])), 1);
-    }
-
-    #[test]
-    fn hands_counts_the_different_draws_from_a_pool() {
-        let pool = vec![("A".to_string(), 2), ("B".to_string(), 1)];
-        // AA, AB.
-        assert_eq!(hands(&pool, 2), 2);
-        assert_eq!(hands(&pool, 3), 1);
-        assert_eq!(hands(&pool, 1), 2);
     }
 }

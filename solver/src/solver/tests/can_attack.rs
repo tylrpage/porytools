@@ -234,20 +234,22 @@ fn with_switch_only_in_the_deck_there_is_no_line_with_no_draw_but_switch_is_an_o
 #[test]
 fn the_outs_are_switching_cards_and_the_searches_that_find_them() {
     // Meowth ex benched searches for a Supporter: Kieran, whose switch the line picks (not its
-    // first offered mode by position, by its effect). Switch is in the deck too.
+    // first offered mode by position, by its effect). Switch is in the deck too. On the one
+    // loop (M6b 17) the Energy Mega Lucario ex needs goes on first, a board play never held
+    // back.
     let s = lucario(1, &[MEOWTH_EX], &[(KIERAN, 1), (SWITCH, 1)]);
     let (odds, answer) = checked(&s, &mega_brave());
     assert_eq!(odds, 1.0);
     assert_eq!(
         best_line(&s, &answer),
         [
+            "attach Basic Fighting Energy",
             "bench Meowth ex",
             "(Meowth ex)",
             "(Kieran)",
             "Kieran",
             "(mode 0)",
             "(Mega Lucario ex)",
-            "attach Basic Fighting Energy"
         ]
     );
     let outs = outs_of(&answer);
@@ -354,28 +356,14 @@ fn two_riolu() -> Session<'static> {
 }
 
 #[test]
-fn each_riolu_is_an_option_valued() {
+fn each_riolu_is_valued_and_the_best_kept() {
+    // Each candidate for X is a way of the pieces, so a goal's alternative on the one loop (M6b
+    // 17): the Active one takes the attachment, the Benched one with its Energy is switched
+    // in. Both reach; the first of equals, the Active one, is the line.
     let s = two_riolu();
     let (odds, answer) = checked(&s, &can_attack(RIOLU, "Accelerating Stab"));
     assert_eq!(odds, 1.0);
-    let GoalAnswer::Odds { tree, .. } = &answer else {
-        unreachable!()
-    };
-    let LineStep::Options { options, .. } = &tree.root else {
-        panic!("{:?}", tree.root);
-    };
-    let picks: Vec<(OptionPlay, &str, f64)> = options
-        .iter()
-        .map(|o| (o.play, o.print.as_str(), o.odds))
-        .collect();
-    // The Active one: attach. The Benched one, with its Energy: Switch it in.
-    assert_eq!(
-        picks,
-        [
-            (OptionPlay::Attach, FIGHTING, 1.0),
-            (OptionPlay::Play, SWITCH, 1.0)
-        ]
-    );
+    assert_eq!(best_line(&s, &answer), ["attach Basic Fighting Energy"]);
 }
 
 // The attach rule: each Energy card in hand that fills a short unit is an option.

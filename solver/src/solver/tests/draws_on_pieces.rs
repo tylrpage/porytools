@@ -19,11 +19,11 @@ use crate::cards::testing::{DRAW_4_SUPPORTER, in_hand as hand_ids, next_turn};
 use crate::engine::{Command, Session};
 use crate::solver::{GoalAnswer, LineStep, OptionPlay, Place};
 
-fn mega_brave() -> Goal {
+pub(super) fn mega_brave() -> Goal {
     can_attack(MEGA_LUCARIO_EX, "Mega Brave")
 }
 
-fn c(n: u32, k: u32) -> f64 {
+pub(super) fn c(n: u32, k: u32) -> f64 {
     choose(n, k)
 }
 
@@ -68,7 +68,7 @@ fn board(
 /// Riolu Active with nothing attached (Retreat Cost 2: one attachment can't pay it), so the
 /// Active piece's only way is Switch, in the deck. In hand: the Draw 4 Supporter, Hariyama and
 /// `hand`.
-fn switch_needed(hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn switch_needed(hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
     let mut rest = vec![DRAW_4_SUPPORTER];
     rest.extend_from_slice(hand);
     while rest.len() < 3 {
@@ -77,7 +77,7 @@ fn switch_needed(hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session
     board(RIOLU, &[], &rest, deck)
 }
 
-fn deck_size(s: &Session) -> u32 {
+pub(super) fn deck_size(s: &Session) -> u32 {
     s.state().players[0].deck.size()
 }
 
@@ -216,4 +216,61 @@ fn no_draw_board_raises_not_exact_or_goes_above_the_reference() {
             checked(s, &goal);
         }
     }
+}
+
+// M6b 17: Can attack on the one loop, its draws and the getting rules shared with In hand.
+
+#[test]
+fn lunatone_benched_for_lunar_cycle_is_the_best_line_and_matches_the_reference() {
+    // Riolu Active with nothing attached (Retreat Cost 2: no retreat way), Solrock on the
+    // Bench, Mega Lucario ex one Fighting Energy short; Lunatone and a Basic Fighting Energy in
+    // hand, Switch only in the deck. With no draw it is 0. Attaching the Energy leaves nothing
+    // to pay Lunar Cycle's discard: Lunatone benched, Lunar Cycle discarding the Energy, and
+    // its 3 cards bring Switch and another Basic Fighting Energy.
+    let s = board(RIOLU, &[SOLROCK], &[LUNATONE, FIGHTING], &[(SWITCH, 1), (FIGHTING, 2), (PSYCHIC, 4)]);
+    let n = deck_size(&s);
+    let expected = (c(n - 1, 2) - c(n - 3, 2)) / c(n, 3);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert!(close(odds, expected), "{odds} vs {expected}");
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        panic!("already true");
+    };
+    // Lunatone benched, then Lunar Cycle (the attachment's line reaches nothing).
+    let LineStep::Command { command, next, .. } = &tree.root else {
+        panic!("{:?}", tree.root);
+    };
+    let lunatone = crate::cards::testing::in_hand(&s, LUNATONE)[0];
+    assert_eq!(*command, Command::PlayBasic { card: lunatone });
+    assert!(
+        matches!(&**next, LineStep::Command { command: Command::UseAbility { pokemon }, .. } if *pokemon == lunatone),
+        "{next:?}"
+    );
+}
+
+#[test]
+fn the_table_of_draw_values_gives_a_pieces_goal_the_same_odds() {
+    // Lunar Cycle or the Energy then the Supporter: draws inside draw groups, valued once by
+    // their key (M6a 11), with no code of the pieces' own.
+    let s = lunar_cycle(true, &[(SWITCH, 1), (FIGHTING, 4), (PSYCHIC, 2)]);
+    let goal = mega_brave();
+    let record = s.record().clone();
+    let with = super::line_rules::question(&record, &goal);
+    let without = crate::solver::Question {
+        speed_ups: crate::solver::SpeedUps {
+            transpositions: false,
+            ..crate::solver::SpeedUps::ALL
+        },
+        ..super::line_rules::question(&record, &goal)
+    };
+    let run = |q: &crate::solver::Question| match crate::solver::rules_attempt(q, u64::MAX).unwrap() {
+        crate::solver::Attempt::Answer {
+            answer: GoalAnswer::Odds { odds, .. },
+            positions,
+        } => (odds, positions),
+        other => panic!("{other:?}"),
+    };
+    let ((odds, _), (plain, _)) = (run(&with), run(&without));
+    assert!(close(odds, plain), "{odds} vs {plain}");
+    let record = s.record();
+    assert!(close(odds, odds_at(record, record.main_line_end(), &goal)));
 }

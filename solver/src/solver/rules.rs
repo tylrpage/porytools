@@ -1,7 +1,7 @@
 //! The line rules (M6a, `docs/solver.md`, "Line rules and draw groups"): the solver proposes
 //! the plays toward the goal, and the engine plays and checks each step. This turn, for the
-//! goals whose pieces are on the one model (`pieces.rs`; the In hand piece, and the In play
-//! and Active pieces with their board rules, `board.rs`).
+//! goals whose pieces are on the one model (`pieces.rs`; the In hand piece, and the In play,
+//! Active, Energy and Nothing stops it pieces with their board rules, `board.rs`).
 //!
 //! These are the **getting rules** (`docs/solver.md`, "One model: goal parts declare
 //! pieces"): they get the cards the ways left need into the hand, and read only those needs
@@ -109,19 +109,17 @@ fn attempt_reporting<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
-    let in_play = super::attack::in_play_only(q.goal);
-    if of_pieces && !in_play {
-        return pieces_answer(q, &search, s);
-    }
-    // In play goals (M6b 16): the line from the loop; the outs and the piece with no way from
-    // the pieces' ways (`attack.rs`).
+    // Goals of pieces (In play, Can attack): the line from the loop; the outs and the piece
+    // with no way from the pieces' ways (`attack.rs`).
     let mut no_way = None;
     let mut piece_outs = None;
-    if in_play {
+    let mut stopped = false;
+    if of_pieces {
         match super::attack::outs_and_no_way(&search, &s) {
-            Ok((outs, none)) => {
-                piece_outs = Some(outs);
-                no_way = none;
+            Ok(found) => {
+                piece_outs = Some(found.outs);
+                no_way = found.no_way;
+                stopped = found.stopped;
             }
             Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
             Err(e) => return Err(e.into()),
@@ -141,6 +139,10 @@ fn attempt_reporting<'a>(
             return Err(Failure { error, solver });
         }
     };
+    // Something stops X and nothing the rules found clears it: not a claim of no way.
+    if stopped && root.odds() == 0.0 {
+        return Err(SolveError::NotAnsweredYet.into());
+    }
     let outs = piece_outs.unwrap_or_else(|| search.outs(&s));
     let draws = super::report::take_draws(q.cards, &s, &mut root);
     let tree = LineTree {
@@ -166,43 +168,15 @@ fn attempt_reporting<'a>(
     Ok((answer, Some(s)))
 }
 
-/// The pieces line rules' answer (`attack.rs`, M6b 08 and 09): Can attack goals.
-fn pieces_answer<'a>(
-    q: &Question<'a>,
-    search: &Search<'a>,
-    s: Session<'a>,
-) -> Result<(Attempt, Option<Session<'a>>), Failure> {
-    let answer = match super::attack::answer(search, &s) {
-        Ok(answer) => answer,
-        Err(SolveError::TooBig) => return Ok((Attempt::TooBig, None)),
-        Err(e) => return Err(e.into()),
-    };
-    let tree = LineTree {
-        record: s.record().clone(),
-        node: q.node,
-        root: answer.root,
-    };
-    let attempt = Attempt::Answer {
-        answer: GoalAnswer::Odds {
-            odds: tree.root.odds(),
-            tree: Box::new(tree),
-            outs: answer.outs,
-            not_considered: not_considered(q.cards, &s, search.player),
-            skipped: answer.skipped,
-            solver: SolverReport::default(),
-            no_way: answer.no_way,
-        },
-        positions: answer.positions,
-    };
-    Ok((attempt, Some(s)))
-}
-
 struct Rules<'r, 'c> {
     search: &'r Search<'c>,
     max_positions: u64,
-    /// For a goal with In play pieces (M6b 16): its alternatives with the ways spread out, and
-    /// the cards the ways read (`board.rs`). `None`: the goal's alternatives are its `or`s.
+    /// For a goal with pieces on the board (M6b 16, 17): its alternatives with the ways spread
+    /// out, and the cards the ways read (`board.rs`). `None`: the goal's alternatives are its
+    /// `or`s.
     board: Option<Board<'c>>,
+    /// The Benched Pokémon a switch out of X takes (`board.rs`), until its choice is answered.
+    switch_out_to: std::cell::Cell<Option<Id>>,
     positions: std::cell::Cell<u64>,
     /// The goal part rule 2 chose the last search for: its search takes that part's cards
     /// first.
@@ -245,14 +219,14 @@ struct Rules<'r, 'c> {
     raised: std::cell::RefCell<Vec<(SolveError, Vec<Vec<Print>>)>>,
 }
 
-/// A goal with In play pieces, on the loop (`board.rs`).
+/// A goal with pieces on the board, on the loop (`board.rs`).
 struct Board<'c> {
     cards: board::WayCards,
-    alternatives: Vec<(Vec<Need<'c>>, Option<board::Way<'c>>)>,
+    alternatives: Vec<(Vec<Need<'c>>, Option<board::Way>)>,
 }
 
 impl<'r, 'c> Rules<'r, 'c> {
-    /// The rules for a goal with In play pieces, from the session the line starts at (the
+    /// The rules for a goal with pieces on the board, from the session the line starts at (the
     /// decklist's cards the ways read).
     fn with_board(mut self, s: &Session) -> Self {
         let decklist = s.record().start.players[self.search.player as usize]
@@ -261,7 +235,7 @@ impl<'r, 'c> Rules<'r, 'c> {
             .clone()
             .unwrap_or_default();
         let cards = board::WayCards::of(self.search.cards, &decklist);
-        if let Some(alternatives) = board::alternatives(self.search.goal, &cards)
+        if let Some(alternatives) = board::alternatives(self.search.goal, &cards, self.search.cards, &decklist)
             && alternatives.iter().any(|(_, way)| way.is_some())
         {
             self.board = Some(Board { cards, alternatives });
@@ -270,7 +244,7 @@ impl<'r, 'c> Rules<'r, 'c> {
     }
 
     /// The goal's alternatives, each what its In hand pieces need: its `or`s spread out, and
-    /// with In play pieces each of their ways (`board.rs`).
+    /// with pieces on the board each of their ways (`board.rs`).
     fn alternatives(&self) -> Vec<Vec<Need<'c>>> {
         match &self.board {
             Some(board) => board.alternatives.iter().map(|(needs, _)| needs.clone()).collect(),
@@ -283,6 +257,7 @@ impl<'r, 'c> Rules<'r, 'c> {
             search,
             max_positions,
             board: None,
+            switch_out_to: std::cell::Cell::new(None),
             positions: std::cell::Cell::new(0),
             target: std::cell::RefCell::new(None),
             before_shuffle: std::cell::Cell::new(false),
@@ -767,7 +742,7 @@ impl Rules<'_, '_> {
     /// 2), else every harmless play first, then each search in the hand played first or kept,
     /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
     fn decide(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
-        // The board rules first: a play toward an In play piece is never held back.
+        // The board rules first: a play toward a piece is never held back.
         if let Some(decision) = self.board_play(s, needs, kept)? {
             return Ok(self.by(LineRule::BoardPlay, decision));
         }
@@ -1074,6 +1049,17 @@ impl Rules<'_, '_> {
         match step {
             Step::Command(Command::PlayBasic { card }) => (OptionPlay::Bench, print(*card)),
             Step::Command(Command::AttachEnergy { card, .. }) => (OptionPlay::Attach, print(*card)),
+            Step::Command(Command::Evolve { card, .. }) => (OptionPlay::Play, print(*card)),
+            Step::Command(Command::Retreat { to }) => {
+                let top = state
+                    .players
+                    .iter()
+                    .flat_map(|p| p.active.iter().chain(&p.bench))
+                    .find(|pk| pk.stack[0] == *to)
+                    .and_then(|pk| pk.stack.last().copied())
+                    .unwrap_or(*to);
+                (OptionPlay::Retreat, print(top))
+            }
             Step::Command(Command::UseAbility { pokemon }) => {
                 let top = state
                     .players
@@ -1239,7 +1225,7 @@ impl Rules<'_, '_> {
         line
     }
 
-    /// A draw split into groups (`Search::draw_groups`). With In play pieces, by the cards
+    /// A draw split into groups (`Search::draw_groups`). With pieces on the board, by the cards
     /// their ways read (`attack.rs`, `Rules::tracked`, M6b 10) and every In hand need's cards,
     /// each counted exactly, every alternative's together.
     fn groups_for(
@@ -2134,7 +2120,7 @@ impl Rules<'_, '_> {
     /// kept for the shuffle, whose cost can be paid from cards the shuffle can spare
     /// (`spare_before_shuffle`).
     fn search_before_shuffle(&self, s: &Session, kept: &[Id]) -> Option<Command> {
-        // Not built for In play pieces yet: their draw groups don't count the cards a search
+        // Not built for pieces on the board yet: their draw groups don't count the cards a search
         // played before the shuffle would play.
         if self.board.is_some() {
             return None;
@@ -2189,7 +2175,7 @@ impl Rules<'_, '_> {
     /// None when the decklist reads the hand's or the deck's size.
     fn harmless_play(&self, s: &Session) -> Option<Command> {
         if self.board.is_some() {
-            // In play pieces: `attack.rs`'s thin (a harmless Item, the Energy onto the Active
+            // Pieces on the board: `attack.rs`'s thin (a harmless Item, the Energy onto the Active
             // when no way reads the attachment).
             return super::attack::thinning_play(self.search, s, None).filter(|c| self.legal(s).contains(c));
         }

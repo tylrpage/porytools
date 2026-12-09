@@ -233,3 +233,38 @@ fn a_draw_below_a_playable_limit_counts_it_exactly_so_a_later_draw_may_count_it_
         assert!(odds > 0.0, "{goal:?}");
     }
 }
+
+#[test]
+fn a_can_attack_answer_carries_its_draws_groups_with_no_code_of_the_pieces_own() {
+    // Mega Brave with Switch only in the deck (`draws_on_pieces.rs`): the Energy goes onto
+    // Mega Lucario ex, then the Draw 4 Supporter draws 4 of the deck and the Hariyama shuffled
+    // back, looking for Switch. The report's solver section is the In hand one's.
+    use super::draws_on_pieces::{c, deck_size, mega_brave, switch_needed};
+    const SWITCH: &str = super::inert::SWITCH;
+    let s = switch_needed(&[FIGHTING], &[(SWITCH, 1), (PSYCHIC, 6)]);
+    let n = deck_size(&s) + 2;
+    let expected = 1.0 - c(n - 1, 4) / c(n, 4);
+    let (odds, solver) = solver_of(reported(&s, &mega_brave()));
+    assert!(close(odds, expected), "{odds} vs {expected}");
+    let [draw] = &solver.draws[..] else {
+        panic!("one draw: {:?}", solver.draws);
+    };
+    assert_eq!(draw.card, "Draw 4 Supporter");
+    assert_eq!(draw.kind, ChanceStep::Draw);
+    assert_eq!(draw.line.last().map(String::as_str), Some("play Draw 4 Supporter"));
+    assert!(draw.stack.is_empty(), "{:?}", draw.stack);
+    assert!(draw.harmless.iter().any(|p| p == PSYCHIC), "{:?}", draw.harmless);
+    assert!(!draw.harmless.iter().any(|p| p == SWITCH), "{:?}", draw.harmless);
+    let total: f64 = draw.groups.iter().map(|g| g.chance).sum();
+    assert!(close(total, 1.0), "{total}");
+    let valued: f64 = draw.groups.iter().map(|g| g.chance * g.odds).sum();
+    assert!(close(valued, odds), "{valued} vs {odds}");
+    // Switch drawn: the board rule switches Mega Lucario ex in, and the goal holds.
+    let switch = draw
+        .groups
+        .iter()
+        .find(|g| drew(&g.example, &[SWITCH]))
+        .expect("a group with Switch");
+    assert_eq!(switch.odds, 1.0);
+    assert_eq!(rules_of(&switch.source), [LineRule::BoardPlay, LineRule::GoalHolds]);
+}
