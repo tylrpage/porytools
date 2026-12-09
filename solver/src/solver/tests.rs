@@ -19,6 +19,7 @@ mod draw_before_shuffle;
 mod drawing_abilities;
 mod draws_on_pieces;
 mod goals;
+mod in_play_loop;
 mod in_play_piece;
 mod inert;
 mod keys;

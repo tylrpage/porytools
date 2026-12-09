@@ -820,7 +820,8 @@ version stays 1, and older reports simply lack it; "Too big for now" has none):
   `goalHolds`, `goalSearch`, `outSearch`, `searchesLine`, `harmlessPlay`,
   `searchPlayedOrKept`, `abilityNowOrKept`, `supporter`, `searchesOrSupporter`,
   `searchForADraw`, `searchBeforeTheDraw`, `drawingAbility`, `supporterPick`, `outPick`,
-  `takeNothing`, `noPlay`; a rule that offered options is listed, each option's line is its
+  `takeNothing`, `boardPlay` (a board rule's play toward an In play or Active piece),
+  `noPlay`; a rule that offered options is listed, each option's line is its
   own), `refused` (the card, step and engine's reason: unreached, ADR 0007) or `ceiling`
   (no line reaches the goal from it).
 - **An error's** `harmless`: the harmless stack where the line rules raised it (empty before
@@ -1127,7 +1128,8 @@ sections above reads "a card a way needs".
 - **Each draw group chooses again** among the goal's `or` alternatives, the candidates for X
   and the ways (retreat or Switch), for In hand goals too: "Riolu or Makuhita in hand" goes
   for whichever the draw made easier. Built for the goal's `or` alternatives (M6b 15, "Order
-  of the build"); the candidates for X and the ways come with the pieces' board rules.
+  of the build") and the In play and Active pieces' ways (M6b 16); the Energy piece's come
+  with Can attack.
 
 ### `and`
 
@@ -1304,7 +1306,12 @@ never comes back:
   made stays made, the Supporter played stays played, a card that attaches Energy can only
   leave the places it could be used from, the units X is short of only fall since nothing in
   scope removes attached Energy this turn); each is checked again when its board rules move
-  onto the loop.
+  onto the loop. The In play and Active pieces' (M6b 16): a way is ruled out only when no
+  Pokémon in play can evolve into X now (evolving, or being put into play this turn, only takes
+  that away), the Bench is full (it only fills), the Active can't become X, the retreat is made
+  or out of the attachment's reach (the attachment used stays used); and a way's need for X
+  ends once X is in play where it wants it, which nothing in scope undoes (only a way toward
+  the Active Spot moves X, into it).
 - *A limit before a shuffle* only falls as the line plays (the attachment made, the Bench
   filling), or ends when the Supporter is played; the one known way a limit rises is caught
   by the check (below).
@@ -1393,7 +1400,8 @@ simplifying them is the speed-up session's (#60).
    where choosing again raises an `or` goal. Positions are recorded for the kept nodes from
    here on, and no node that answers today becomes Too big. **Built in two tickets: M6b 14
    and M6b 15 (below).**
-2. The pieces' board rules move on: every M6b test still equals the reference search.
+2. The pieces' board rules move on: every M6b test still equals the reference search. **In
+   play and Active built in M6b 16 (below)**; Can attack next (expand, then contract).
 3. The gaps: searches before the first deck search for pieces, a Basic benched for its
    drawing Ability, `and` with In hand parts, the report and the table of draw values for
    pieces, the discard choice, attach-trigger draws; taking nothing at a search (#52); a
@@ -1446,6 +1454,41 @@ Lucario ex rose from 46.43% to 78.57%, the reference's; "blank Items before Lill
 Makuhita, is unchanged at 60.23% to the reference's 72.80%, a missed line (the same board's
 `and` goals are listed missed lines; `missed-lines.json` holds `and` goals only, so it isn't
 listed there).
+
+**Built (M6b 16, `rules/board.rs`): In play and Active on the loop.** In play goals (In play
+parts of 1, alone, in an `or`, or in an `and` with In hand parts already met, the scope M6b 09
+had) are answered by the one loop; Can attack stays on the whole-plan builder (`attack.rs`)
+until the next ticket. The In play piece's ways and the Active piece's are spread out as the
+goal's alternatives beside its `or`s, each a **put** (X from the hand, benched or evolving a
+Pokémon in play; or Rare Candy) and, for the Active Spot, a **move** (X put onto the Active
+Pokémon; a switching card; the retreat), so each draw group chooses again among them as among
+the `or`s (M6b 15). A way's needs are read from the board at each step (`Rules::needs_now`):
+X while it isn't in play where the way wants it, Rare Candy for that put, the switching card or
+the Energy the retreat still needs; the getting rules find them like any card a way needs. A
+way the board rules out (nothing in play X can evolve now, no Bench room for a Basic X, an
+Active that can't become X, a retreat made or out of reach) ends its line unreached.
+
+The board rules come first at every decision, before the getting rules: bench X, evolve into
+X, play Rare Candy (its choices take a Basic that skips to X, and X), then a switching card (its
+Benched choice takes X) or the retreat. The attachment the retreat needs is made onto the
+Active as soon as it can be, in every way toward the Active Spot: nothing else in an In play
+goal reads the attachment, and the pieces' draw groups count an Energy in the hand as the one
+the attachment will take. So before a shuffle a play toward a piece is never held back
+("Board plays before a shuffle"), and where several compete (which Pokémon to evolve, which
+Basic to bench) each is an option, valued. Bench room wanted by two alternatives (the last
+spot, for Riolu now or Makuhita after the draw) is valued as each alternative's line, the
+better kept. Before the shuffle, rule 3's thin is M6b 10's (a harmless Item, the Energy onto
+the Active when no way reads the attachment); a search played or kept and a Basic benched for
+its drawing Ability aren't built for pieces yet (step 3). The draws are split by M6b 10's
+classes (`attack.rs`, `Rules::tracked`: the cards that can be X, Rare Candy, the switching
+cards, the Energy the retreat needs up to the attachment's one card, the searches that find
+them) with every In hand need's cards counted exactly, every alternative's together. The
+outs and the piece with no way still come from the pieces' ways as M6b 09 built them, the
+line not built (`attack::outs_and_no_way`). Tests: `in_play_piece.rs` and `draws_on_pieces.rs`
+unchanged and equal to the reference search through the loop, and `in_play_loop.rs` (a Basic
+benched and an evolution made before the Draw 4 Supporter; the last Bench spot contested
+between "Riolu Active" and "Makuhita in play", both valued, the better one the answer on
+each deck, equal to the reference and the closed forms).
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

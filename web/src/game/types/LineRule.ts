@@ -3,4 +3,4 @@
 /**
  * A line rule (`docs/solver.md`, "The line rules"), as a group's source names it.
  */
-export type LineRule = "goalHolds" | "goalSearch" | "outSearch" | "searchesLine" | "harmlessPlay" | "searchPlayedOrKept" | "abilityNowOrKept" | "supporter" | "searchesOrSupporter" | "searchForADraw" | "searchBeforeTheDraw" | "drawingAbility" | "supporterPick" | "outPick" | "takeNothing" | "noPlay";
+export type LineRule = "goalHolds" | "goalSearch" | "outSearch" | "searchesLine" | "harmlessPlay" | "searchPlayedOrKept" | "abilityNowOrKept" | "supporter" | "searchesOrSupporter" | "searchForADraw" | "searchBeforeTheDraw" | "drawingAbility" | "supporterPick" | "outPick" | "takeNothing" | "boardPlay" | "noPlay";

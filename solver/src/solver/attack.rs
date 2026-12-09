@@ -10,6 +10,10 @@
 //! on the Bench, then X into the Active Spot, then the manual attachment onto X last, so an
 //! attach trigger's draw comes after everything else.
 //!
+//! In play goals are answered by the one loop since M6b 16 (`rules/board.rs`): for them these
+//! rules give only the outs and the piece with no way (`outs_and_no_way`), the draw groups'
+//! classes (`tracked`) and the thin before a shuffle (`thinning_play`).
+//!
 //! Scope: Can attack and In play (of 1 Pokémon card or group) parts, alone, in an `or`, or in
 //! an `and` with In hand parts already met (their cards kept); the prizes known for searches
 //! (after the player's first deck search). Draws (M6b 10): each shuffle-and-draw Supporter and
@@ -137,8 +141,62 @@ pub(super) struct Answer {
     pub positions: u64,
 }
 
+/// Whether the goal's pieces are only In play pieces (and In hand parts in an `and`): the one
+/// loop answers it (`rules.rs`, M6b 16), these rules only its outs and its piece with no way.
+pub(super) fn in_play_only(goal: &Goal) -> bool {
+    fn no_attack(goal: &Goal) -> bool {
+        match goal {
+            Goal::CanAttack { .. } => false,
+            Goal::Or { parts } | Goal::And { parts } => parts.iter().all(no_attack),
+            _ => true,
+        }
+    }
+    covers(goal) && no_attack(goal)
+}
+
 /// The rules' answer from `s`, the goal not holding there.
 pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer, SolveError> {
+    answer_with(search, s, true)
+}
+
+/// The In play pieces' outs and piece with no way from `s` (`in_play_only`): the answer with
+/// no line built.
+pub(super) fn outs_and_no_way<'c>(
+    search: &Search<'c>,
+    s: &Session<'c>,
+) -> Result<(Outs, Option<Box<NoWay>>), SolveError> {
+    let answer = answer_with(search, s, false)?;
+    Ok((answer.outs, answer.no_way))
+}
+
+/// The cards the In play pieces' ways left read at `s`, for a draw's groups (`Rules::tracked`),
+/// with no In hand cards kept.
+pub(super) fn tracked(search: &Search, s: &Session) -> PiecesTracked {
+    rules_for(search, Vec::new(), false).tracked(s)
+}
+
+/// The play before a shuffle that thins the deck (`Rules::thin`'s next play), none past it.
+pub(super) fn thinning_play(search: &Search, s: &Session, supporter: Option<Id>) -> Option<Command> {
+    let rules = rules_for(search, Vec::new(), false);
+    if rules.reads_sizes(s) {
+        return None;
+    }
+    rules.next_thin(s, supporter.unwrap_or(Id::MAX), &[])
+}
+
+fn rules_for<'r, 'c>(search: &'r Search<'c>, keep: Vec<Id>, lines: bool) -> Rules<'r, 'c> {
+    Rules {
+        search,
+        player: search.player,
+        keep,
+        lines,
+        skipped: RefCell::new(Vec::new()),
+        positions: Cell::new(0),
+        harmless: RefCell::new(Vec::new()),
+    }
+}
+
+fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>, lines: bool) -> Result<Answer, SolveError> {
     let player = search.player;
     if s.state().players[player as usize].deck.contents.is_none() {
         return Err(SolveError::NotAnsweredYet);
@@ -187,14 +245,7 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
             }
         }
     }
-    let rules = Rules {
-        search,
-        player,
-        keep,
-        skipped: RefCell::new(Vec::new()),
-        positions: Cell::new(0),
-        harmless: RefCell::new(Vec::new()),
-    };
+    let rules = rules_for(search, keep, lines);
     let mut best: Option<LineStep> = None;
     let mut outs: Vec<Out> = Vec::new();
     let mut no_way = None;
@@ -219,7 +270,7 @@ pub(super) fn answer<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<Answer,
         }
     }
     // The draws (M6b 10): each a line of its own beside the best with no draw.
-    if any_way && best.as_ref().is_none_or(|b| b.odds() < 1.0) {
+    if lines && any_way && best.as_ref().is_none_or(|b| b.odds() < 1.0) {
         best = rules.with_draws(s, best)?;
     }
     let odds = best.as_ref().map_or(0.0, LineStep::odds);
@@ -252,6 +303,8 @@ struct Rules<'r, 'c> {
     player: Player,
     /// The cards of an `and`'s In hand parts: never discarded.
     keep: Vec<Id>,
+    /// Whether to build the lines; else only the outs and the pieces with no way.
+    lines: bool,
     /// The plans dropped because the engine refused one of their choices (ADR 0007).
     skipped: RefCell<Vec<Skip>>,
     positions: Cell<u64>,
@@ -453,7 +506,12 @@ impl<'c> Rules<'_, 'c> {
                     &new_out(self.search.cards, off, OutPlace::Hand, OutKind::Named),
                 );
             }
-            for group in self.plans(&c.at, c, &pieces, &ways) {
+            let plans = if self.lines {
+                self.plans(&c.at, c, &pieces, &ways)
+            } else {
+                Vec::new()
+            };
+            for group in plans {
                 let mut best: Option<LineStep> = None;
                 for plan in group {
                     let Some(line) = self.plan_line(c, &plan)? else {
@@ -2132,47 +2190,8 @@ impl<'c> Rules<'_, 'c> {
         };
         let mut tried: Vec<Id> = Vec::new();
         loop {
-            let tracked = self.tracked(s);
-            let required = self.search.required(s);
-            let state = s.state();
-            let item = state.players[self.player as usize]
-                .hand
-                .iter()
-                .copied()
-                .find(|&id| {
-                    let Some(card) = s.card(id) else { return false };
-                    let harmless = card.trainer.as_deref() == Some("Item")
-                        && cards::of(&card.id)
-                            .and_then(|def| def.effect.script())
-                            .is_some_and(|script| harmless_script(script) && !script.steps.is_empty())
-                        && state.print_of(id).is_some_and(|p| tracked.cap(p).is_none())
-                        && !required.card(card);
-                    id != supporter && !self.keep.contains(&id) && !tried.contains(&id) && harmless
-                });
-            // An Energy card when no way left reads the turn's attachment, onto the Active.
-            let me = &state.players[self.player as usize];
-            let energy = (!tracked.attachment_read && !energy_attached_this_turn(state, self.player))
-                .then(|| {
-                    me.hand.iter().copied().find(|&id| {
-                        id != supporter
-                            && !self.keep.contains(&id)
-                            && !tried.contains(&id)
-                            && s.card(id).is_some_and(|card| {
-                                card.kind == Kind::Energy
-                                    && cards::attach_script(card).is_none()
-                                    && !required.card(card)
-                            })
-                            && state.print_of(id).is_some_and(|p| tracked.cap(p).is_none())
-                    })
-                })
-                .flatten();
-            let command = match (item, energy, me.active.as_ref()) {
-                (Some(card), _, _) => Command::PlayCard { card },
-                (None, Some(card), Some(active)) => Command::AttachEnergy {
-                    card,
-                    onto: active.stack[0],
-                },
-                _ => return Ok(()),
+            let Some(command) = self.next_thin(s, supporter, &tried) else {
+                return Ok(());
             };
             let (Command::PlayCard { card } | Command::AttachEnergy { card, .. }) = command else {
                 return Ok(());
@@ -2186,6 +2205,53 @@ impl<'c> Rules<'_, 'c> {
                 *s = at;
                 steps.extend(more);
             }
+        }
+    }
+
+    /// `thin`'s next play, `tried` left out: a harmless Item in the hand, else a Basic Energy
+    /// card onto the Active when no way left reads the turn's attachment.
+    fn next_thin(&self, s: &Session, supporter: Id, tried: &[Id]) -> Option<Command> {
+        let tracked = self.tracked(s);
+        let required = self.search.required(s);
+        let state = s.state();
+        let item = state.players[self.player as usize]
+            .hand
+            .iter()
+            .copied()
+            .find(|&id| {
+                let Some(card) = s.card(id) else { return false };
+                let harmless = card.trainer.as_deref() == Some("Item")
+                    && cards::of(&card.id)
+                        .and_then(|def| def.effect.script())
+                        .is_some_and(|script| harmless_script(script) && !script.steps.is_empty())
+                    && state.print_of(id).is_some_and(|p| tracked.cap(p).is_none())
+                    && !required.card(card);
+                id != supporter && !self.keep.contains(&id) && !tried.contains(&id) && harmless
+            });
+        // An Energy card when no way left reads the turn's attachment, onto the Active.
+        let me = &state.players[self.player as usize];
+        let energy = (!tracked.attachment_read && !energy_attached_this_turn(state, self.player))
+            .then(|| {
+                me.hand.iter().copied().find(|&id| {
+                    id != supporter
+                        && !self.keep.contains(&id)
+                        && !tried.contains(&id)
+                        && s.card(id).is_some_and(|card| {
+                            card.kind == Kind::Energy
+                                && cards::attach_script(card).is_none()
+                                && !required.card(card)
+                        })
+                        && state.print_of(id).is_some_and(|p| tracked.cap(p).is_none())
+                })
+            })
+            .flatten();
+        match (item, energy, me.active.as_ref()) {
+            (Some(card), _, _) => Some(Command::PlayCard { card }),
+            (None, Some(card), Some(active)) => Some(Command::AttachEnergy {
+                card,
+                onto: active.stack[0],
+            }),
+            _ => None,
         }
     }
 
@@ -2619,7 +2685,7 @@ fn turn_scripts(card: &Card) -> Vec<&'static Script> {
 
 /// Whether the card is a Trainer whose effect switches the player's Active (`switch_active`,
 /// in any mode of a "Choose 1").
-fn switching(card: &Card) -> bool {
+pub(super) fn switching(card: &Card) -> bool {
     card.kind == Kind::Trainer
         && turn_scripts(card)
             .into_iter()
@@ -2667,7 +2733,7 @@ fn discards_tools(card: &Card) -> bool {
 
 /// Whether the card is a Trainer whose effect evolves a Basic straight to a Stage 2 (Rare
 /// Candy).
-fn rare_candy(card: &Card) -> bool {
+pub(super) fn rare_candy(card: &Card) -> bool {
     card.kind == Kind::Trainer
         && turn_scripts(card)
             .into_iter()

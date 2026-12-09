@@ -144,6 +144,9 @@ pub enum LineRule {
     OutPick,
     /// Searches sharing a deck: taking nothing, so a later search can take the cards left.
     TakeNothing,
+    /// A board rule: a play toward an In play or Active piece (bench, evolve, Rare Candy,
+    /// switch, retreat), made before any other rule.
+    BoardPlay,
     /// No rule proposes a play: the line ends unreached.
     NoPlay,
 }

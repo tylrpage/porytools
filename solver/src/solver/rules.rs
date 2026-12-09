@@ -1,11 +1,14 @@
 //! The line rules (M6a, `docs/solver.md`, "Line rules and draw groups"): the solver proposes
 //! the plays toward the goal, and the engine plays and checks each step. This turn, for the
-//! goals whose pieces are on the one model (`pieces.rs`; so far the In hand piece).
+//! goals whose pieces are on the one model (`pieces.rs`; the In hand piece, and the In play
+//! and Active pieces with their board rules, `board.rs`).
 //!
 //! These are the **getting rules** (`docs/solver.md`, "One model: goal parts declare
 //! pieces"): they get the cards the ways left need into the hand, and read only those needs
 //! (`Need`: which cards and how many), never the goal's parts. The goal itself is read only
 //! where it is checked (`Search::holds`, rule 1 and a line's end) and bounded (`ceiling.rs`).
+
+mod board;
 
 use crate::card_data::Card;
 use crate::cards::Script;
@@ -106,11 +109,31 @@ fn attempt_reporting<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
-    if of_pieces {
+    let in_play = super::attack::in_play_only(q.goal);
+    if of_pieces && !in_play {
         return pieces_answer(q, &search, s);
     }
-    let rules = Rules::new(&search, max_positions);
-    let mut root = match rules.best_line(&s) {
+    // In play goals (M6b 16): the line from the loop; the outs and the piece with no way from
+    // the pieces' ways (`attack.rs`).
+    let mut no_way = None;
+    let mut piece_outs = None;
+    if in_play {
+        match super::attack::outs_and_no_way(&search, &s) {
+            Ok((outs, none)) => {
+                piece_outs = Some(outs);
+                no_way = none;
+            }
+            Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let rules = Rules::new(&search, max_positions).with_board(&s);
+    let best = if no_way.is_some() {
+        Ok(LineStep::End { reached: false })
+    } else {
+        rules.best_line(&s)
+    };
+    let mut root = match best {
         Ok(root) => root,
         Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
         Err(error) => {
@@ -118,7 +141,7 @@ fn attempt_reporting<'a>(
             return Err(Failure { error, solver });
         }
     };
-    let outs = search.outs(&s);
+    let outs = piece_outs.unwrap_or_else(|| search.outs(&s));
     let draws = super::report::take_draws(q.cards, &s, &mut root);
     let tree = LineTree {
         record: s.record().clone(),
@@ -136,14 +159,14 @@ fn attempt_reporting<'a>(
                 draws,
                 ..SolverReport::default()
             },
-            no_way: None,
+            no_way,
         },
         positions: rules.positions.get(),
     };
     Ok((answer, Some(s)))
 }
 
-/// The pieces line rules' answer (`attack.rs`, M6b 08 and 09): Can attack and In play goals.
+/// The pieces line rules' answer (`attack.rs`, M6b 08 and 09): Can attack goals.
 fn pieces_answer<'a>(
     q: &Question<'a>,
     search: &Search<'a>,
@@ -177,6 +200,9 @@ fn pieces_answer<'a>(
 struct Rules<'r, 'c> {
     search: &'r Search<'c>,
     max_positions: u64,
+    /// For a goal with In play pieces (M6b 16): its alternatives with the ways spread out, and
+    /// the cards the ways read (`board.rs`). `None`: the goal's alternatives are its `or`s.
+    board: Option<Board<'c>>,
     positions: std::cell::Cell<u64>,
     /// The goal part rule 2 chose the last search for: its search takes that part's cards
     /// first.
@@ -219,11 +245,44 @@ struct Rules<'r, 'c> {
     raised: std::cell::RefCell<Vec<(SolveError, Vec<Vec<Print>>)>>,
 }
 
+/// A goal with In play pieces, on the loop (`board.rs`).
+struct Board<'c> {
+    cards: board::WayCards,
+    alternatives: Vec<(Vec<Need<'c>>, Option<board::Way<'c>>)>,
+}
+
 impl<'r, 'c> Rules<'r, 'c> {
+    /// The rules for a goal with In play pieces, from the session the line starts at (the
+    /// decklist's cards the ways read).
+    fn with_board(mut self, s: &Session) -> Self {
+        let decklist = s.record().start.players[self.search.player as usize]
+            .deck
+            .contents
+            .clone()
+            .unwrap_or_default();
+        let cards = board::WayCards::of(self.search.cards, &decklist);
+        if let Some(alternatives) = board::alternatives(self.search.goal, &cards)
+            && alternatives.iter().any(|(_, way)| way.is_some())
+        {
+            self.board = Some(Board { cards, alternatives });
+        }
+        self
+    }
+
+    /// The goal's alternatives, each what its In hand pieces need: its `or`s spread out, and
+    /// with In play pieces each of their ways (`board.rs`).
+    fn alternatives(&self) -> Vec<Vec<Need<'c>>> {
+        match &self.board {
+            Some(board) => board.alternatives.iter().map(|(needs, _)| needs.clone()).collect(),
+            None => alternatives(self.search.goal),
+        }
+    }
+
     fn new(search: &'r Search<'c>, max_positions: u64) -> Self {
         Rules {
             search,
             max_positions,
+            board: None,
             positions: std::cell::Cell::new(0),
             target: std::cell::RefCell::new(None),
             before_shuffle: std::cell::Cell::new(false),
@@ -334,8 +393,8 @@ pub(super) fn options_line(
         panic!("no search at the node");
     };
     s.submit(first).expect("the first command plays");
-    let rules = Rules::new(&search, u64::MAX);
-    let alternatives = alternatives(q.goal);
+    let rules = Rules::new(&search, u64::MAX).with_board(&s);
+    let alternatives = rules.alternatives();
     let line = rules
         .best_option(&s, &alternatives[0], &[], playing, options.into_iter())
         .map(|decision| match decision {
@@ -441,7 +500,7 @@ impl Rules<'_, '_> {
     /// The best line the rules find: the goal's alternatives (its `or`s) tried in turn, the
     /// one with the best odds kept (the first of equals).
     fn best_line(&self, s: &Session) -> Result<LineStep, SolveError> {
-        let alternatives = alternatives(self.search.goal);
+        let alternatives = self.alternatives();
         let mut best: Option<(usize, LineStep)> = None;
         let mut refused = None;
         for (i, needs) in alternatives.iter().enumerate() {
@@ -485,7 +544,7 @@ impl Rules<'_, '_> {
         run: impl Fn(&[Need]) -> Result<T, SolveError>,
         odds: impl Fn(&T) -> f64,
     ) -> Result<T, SolveError> {
-        let alternatives = alternatives(self.search.goal);
+        let alternatives = self.alternatives();
         if alternatives.len() <= 1 {
             return run(needs);
         }
@@ -596,7 +655,8 @@ impl Rules<'_, '_> {
                     }
                     self.before_shuffle.set(false);
                     self.thinning.set(false);
-                    let decision = self.keeping(&s, || self.decide(&s, needs, mode, kept))?;
+                    let now = self.needs_now(&s, needs);
+                    let decision = self.keeping(&s, || self.decide(&s, &now, mode, kept))?;
                     self.note(match decision {
                         Decision::End => LineRule::NoPlay,
                         _ => self.rule.get(),
@@ -611,6 +671,14 @@ impl Rules<'_, '_> {
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
+                    if let Some(picks) = self.board_answer(&s, &choice, &playing) {
+                        let step = Step::Choice(picks);
+                        let nodes = play_step(&mut s, &step, &playing).map_err(|e| self.raised(e))?;
+                        steps.push((step, nodes));
+                        continue;
+                    }
+                    let now = self.needs_now(&s, needs);
+                    let needs = &now[..];
                     let picks = self.keeping(&s, || self.answer(&s, &choice, needs));
                     let mut options = self.supporter_options(&s, &choice, &picks);
                     let mut rule = LineRule::SupporterPick;
@@ -699,6 +767,10 @@ impl Rules<'_, '_> {
     /// 2), else every harmless play first, then each search in the hand played first or kept,
     /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
     fn decide(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
+        // The board rules first: a play toward an In play piece is never held back.
+        if let Some(decision) = self.board_play(s, needs, kept)? {
+            return Ok(self.by(LineRule::BoardPlay, decision));
+        }
         let rule_2 = |s: &Session| match self.next_play(s, needs) {
             Some((rule, command)) => self.by(rule, Decision::Play(command)),
             None => Decision::End,
@@ -1099,21 +1171,15 @@ impl Rules<'_, '_> {
         let thinning = self.thinning.get();
         trace!("draw ({playing}): harmless stack {}", self.trace_stack());
         let Some(mut draw) = self
-            .search
-            .draw_groups(s, chance, needs, true, true, true, thinning)
-            .or_else(|| {
-                self.search
-                    .draw_groups(s, chance, needs, true, false, true, thinning)
-            })
+            .groups_for(s, chance, needs, true, thinning)
+            .or_else(|| self.groups_for(s, chance, needs, false, thinning))
         else {
             trace!("draw ({playing}): no draw groups value it, unreached");
             return Ok(LineStep::End { reached: false });
         };
         let mut split = split_by(&draw);
         if split.is_some()
-            && let Some(plain) = self
-                .search
-                .draw_groups(s, chance, needs, true, false, true, thinning)
+            && let Some(plain) = self.groups_for(s, chance, needs, false, thinning)
         {
             trace!(
                 "draw ({playing}): with classes it splits {}, built again without classes",
@@ -1171,6 +1237,50 @@ impl Rules<'_, '_> {
             self.draws.borrow_mut().insert(key, line.odds());
         }
         line
+    }
+
+    /// A draw split into groups (`Search::draw_groups`). With In play pieces, by the cards
+    /// their ways read (`attack.rs`, `Rules::tracked`, M6b 10) and every In hand need's cards,
+    /// each counted exactly, every alternative's together.
+    fn groups_for(
+        &self,
+        s: &Session,
+        chance: &crate::engine::Chance,
+        needs: &[Need],
+        classes: bool,
+        thinning: bool,
+    ) -> Option<super::sure_outs::Draw> {
+        let Some(board) = &self.board else {
+            return self
+                .search
+                .draw_groups(s, chance, needs, true, classes, true, thinning);
+        };
+        let mut tracked = super::attack::tracked(self.search, s);
+        let decklist = s.record().start.players[self.search.player as usize]
+            .deck
+            .contents
+            .clone()
+            .unwrap_or_default();
+        for (needs, _) in &board.alternatives {
+            for need in needs {
+                for (print, _) in &decklist {
+                    let named = self
+                        .search
+                        .cards
+                        .of_print(print)
+                        .is_some_and(|card| names(need.cards, print, card));
+                    if !named {
+                        continue;
+                    }
+                    match tracked.prints.iter_mut().find(|(p, _)| p == print) {
+                        Some((_, cap)) => *cap = None,
+                        None => tracked.prints.push((print.clone(), None)),
+                    }
+                }
+            }
+        }
+        self.search
+            .draw_groups_for(s, chance, &[], true, classes, true, thinning, Some(&tracked))
     }
 
     /// A draw's key for the table of draw values (M6a 11): the reference search's key of the
@@ -2024,6 +2134,11 @@ impl Rules<'_, '_> {
     /// kept for the shuffle, whose cost can be paid from cards the shuffle can spare
     /// (`spare_before_shuffle`).
     fn search_before_shuffle(&self, s: &Session, kept: &[Id]) -> Option<Command> {
+        // Not built for In play pieces yet: their draw groups don't count the cards a search
+        // played before the shuffle would play.
+        if self.board.is_some() {
+            return None;
+        }
         let state = s.state();
         let spare = self.spare_before_shuffle(s);
         let mut searches = self.searches(s);
@@ -2073,6 +2188,11 @@ impl Rules<'_, '_> {
     /// (`Thin::harmless_play`, its coupling argument and Bench room condition in `thin.rs`).
     /// None when the decklist reads the hand's or the deck's size.
     fn harmless_play(&self, s: &Session) -> Option<Command> {
+        if self.board.is_some() {
+            // In play pieces: `attack.rs`'s thin (a harmless Item, the Energy onto the Active
+            // when no way reads the attachment).
+            return super::attack::thinning_play(self.search, s, None).filter(|c| self.legal(s).contains(c));
+        }
         let thin = self.search.thin.as_ref()?;
         let state = s.state();
         let required = self.search.required(s);
