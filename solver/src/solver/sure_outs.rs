@@ -80,6 +80,12 @@
 //!
 //! **Falling back**: a group's hands, enumerated from its vectors by class, each checked by
 //! line reuse or searched (`Search::add_by_line_reuse`).
+//!
+//! **Two users.** The two "Why" arguments above and the falling back are the reference search's
+//! (`Search::by_sure_out_groups`), which values a group under best play. The line rules
+//! (`rules.rs`) build the same groups and value each by the line from its example hand, with
+//! neither `harmless_cant_matter` nor `line_reads_counts`: their argument is
+//! `docs/solver.md`, "One model", "Exactness".
 
 use std::collections::HashMap;
 

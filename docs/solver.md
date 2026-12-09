@@ -1181,18 +1181,29 @@ player's first deck search, the deck and the unknown prizes together) is **track
   search, a print seen going back into the deck (its prize weights aren't even); in the
   `Prizes` chance of a thin, each print the thin's search can take.
 
-Everything else is harmless, and the harmless cards are counted **together**, as one number. A
-harmless card does nothing when played but leave the hand, no way left needs it, no out not
-spent requires it, and a discard takes it only as "any card".
+Everything else is harmless, and the harmless cards are counted **together**, as one number. No
+way left needs a harmless card, no out not spent requires it, its play moves no other card, and
+a discard takes it only as "any card". Its play can still take one of the turn's limits (Boss's
+Orders the Supporter, a Psychic Energy the attachment), so what the argument uses is that **no
+rule plays a harmless card**, except right before a shuffle-and-draw Supporter, where it is
+tracked by its limit (above).
+
+A **class** is the prints the engine's chance merges: one print, or alike cards (`key.rs`), or,
+for a goal that reads only the hand, inert cards the decklist's filters can't tell apart
+(`inert.rs`). A class with a tracked print is tracked, and a card the In hand piece wants or a
+sure search is always a class of its own. That merged prints are worth the same is those files' own
+argument, not repeated here ("What the argument rests on", below); where a class would split
+an earlier draw's harmless cards, the draw is built without classes.
 
 Node 44 of the Lucario sample, "Solrock and Riolu in hand", at Lillie's Determination's draw:
 Riolu and Solrock (needed), Ultra Ball, Poké Pad, Fighting Gong (searches), the Basic Fighting
 Energy (Lunar Cycle requires it) are tracked; Boss's Orders, the Psychic Energy and the rest
 are harmless. A group is "1 Riolu, 1 Poké Pad, 1 Basic Fighting Energy and 5 harmless cards".
 
-**The view.** What the rules can read of a position: each tracked class's count in the hand
-and in the pool, the number of harmless cards in the hand and in the pool, the board (the
-Pokémon in play and what is attached, the Stadium, the discard pile, the Bench room), the
+**The view.** What the rules can read of a position: each tracked class's count in the hand,
+in the pool and in the discard pile, the number of harmless cards in each of the three (never
+which ones), the deck's known top and bottom cards (a harmless card there as any harmless
+card), the board (the Pokémon in play and what is attached, the Stadium, the Bench room), the
 turn's facts (the Supporter, the attachment, the retreat, each Ability used, the Stadium
 played) and, before the first deck search, the prize weights of the prints seen going back.
 
@@ -1211,8 +1222,9 @@ from it is a draw from the pool; with prints seen going back, the split's weight
 have the same key, so they have the same view: they differ only in *which* harmless cards
 they drew. Claim: **two positions of the turn with the same view are worth the same to the
 rules**, and the line from one is the line from the other with harmless cards swapped for
-harmless cards. By induction on the cards left in the pool (each draw takes at least one, and
-the `Prizes` chance happens once, so a line ends):
+harmless cards. By induction on the chance steps the line still has ahead (a line is finite:
+the rules build it whole; the cards left in the pool are no measure, since a shuffle puts the
+hand back):
 
 - *The rules decide from the view.* The getting rules read which cards the ways left still
   need and how many (the needs against the tracked counts in the hand), the searches and draws
@@ -1226,11 +1238,14 @@ the `Prizes` chance happens once, so a line ends):
   and its ceiling where the needed cards are. A board rule reads its piece's ways: the board,
   the turn's facts and the cards those ways need, all in the view. Where a rule compares
   options it compares their values, equal in both positions by the induction.
-- *The engine answers alike.* Whether a play is legal reads the hand's tracked cards, enough
-  other cards by count, the board and the turn's facts. A search offers the pool's prints its
-  filter passes, and the rules take tracked ones: a card a way needs, an out, or before a
-  shuffle a Basic to bench, tracked there by its limit (the one exception is the known gap
-  below). A discard is offered every card, and the rules take spare ones by count: where the
+- *The engine answers alike.* The rules play tracked cards only (a harmless play before a
+  shuffle is tracked by its limit), and whether a play is legal reads the hand's tracked cards,
+  enough other cards by count, the board and the turn's facts. A search offers the pool's
+  prints its filter passes, and the rules take tracked ones: a card a way needs, an out, or
+  before a shuffle a Basic to bench, tracked there by its limit (the one exception is the
+  known gap below). A card that takes cards back from the discard pile is the same: the rules
+  take tracked ones. A discard is offered every card, and the rules take spare ones by count:
+  where the
   example discards a harmless card, the other hand discards one of its own. So each step of
   the line plays from both positions, and leaves two positions with the same view again.
 - *A later chance step is the same step.* Its pool has the same count of every tracked class
@@ -1328,10 +1343,15 @@ comparisons with the reference search:
   against "The rules decide from the view" when it is written;
 - the facts are right about which cards move cards (`facts.rs`, `inert::harmless_script`): a
   card wrongly called harmless would be counted together with cards it differs from;
+- the classes the engine's chance merges (alike and inert cards) are worth the same, by their
+  own older argument (`key.rs`; `inert.rs`, "Why it's exact");
+- a covered group's matching is right (`Draw::covered`). The line rules give a covered group
+  its example's line and odds; the check that the sure line reads only the group's counts
+  (`Draw::line_reads_counts`) runs in the reference search's use of the groups, not here;
 - M6a 25's caveat: a draw before the first deck search counts together harmless prints that a
   later shuffle shows going back, which is right while no line acts on what that says about
   the prizes;
-- **Known gap, found writing this (M6b 14), not fixed yet: a thin after a draw.** Rule 5's
+- **Known gap, found writing this (M6b 14), not fixed yet (#81): a thin after a draw.** Rule 5's
   thin plays a search to take a card that helps nothing out of the deck, so it reads which
   *harmless* cards the deck still holds: a harmless card its filter passes must be left. Two
   hands of a group can differ in exactly that (one drew the last such card, the other didn't),
