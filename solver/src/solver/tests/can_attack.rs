@@ -12,7 +12,7 @@
 //! your Benched Fighting Pokémon; Enriching Energy provides {C} and draws 4 when attached from
 //! the hand. Hariyama (a Stage 1 with no Makuhita in play) can't be played.
 
-use super::inert::{MEOWTH_EX, PSYCHIC, SWITCH, contents, play_first};
+use super::inert::{MEOWTH_EX, PSYCHIC, SOLROCK, SWITCH, contents, play_first};
 use super::line_rules::answer;
 use super::*;
 use crate::engine::{Command, Pick, Session};
@@ -71,6 +71,19 @@ pub(super) fn attach(s: &mut Session, print: &str, onto: Id) {
 /// commands after a Poké Pad that found nothing (the prizes known), this turn's attachment
 /// unused. In hand: a Fighting Energy, `hand` and Hariyama; the deck also holds `deck`.
 fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+    let mut s = lucario_before_a_search(on_lucario, hand, deck, &[HARIYAMA; 6]);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+/// `lucario`'s board before any deck search: the Poké Pad still in hand, the prizes
+/// (`prizes`) unknown to the player.
+fn lucario_before_a_search(
+    on_lucario: u32,
+    hand: &[&'static str],
+    deck: &[(&'static str, u32)],
+    prizes: &[&str],
+) -> Session<'static> {
     let mut list = deck.to_vec();
     add(
         &mut list,
@@ -89,7 +102,7 @@ fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)])
     }
     add(&mut list, hand);
     let opening = [RIOLU, RIOLU, PSYCHIC, POKE_PAD, FIGHTING, HARIYAMA, HARIYAMA];
-    let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, &[HARIYAMA; 6], HARIYAMA);
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, prizes, HARIYAMA);
     let riolu = active(&s);
     attach(&mut s, PSYCHIC, riolu);
     next_turn(&mut s, MEGA_LUCARIO_EX);
@@ -105,7 +118,6 @@ fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)])
         next_turn(&mut s, print);
     }
     next_turn(&mut s, FIGHTING);
-    play_first(&mut s, POKE_PAD);
     s
 }
 
@@ -265,6 +277,55 @@ fn the_outs_are_switching_cards_and_the_searches_that_find_them() {
         outs.iter()
             .all(|(p, _, _)| [SWITCH, KIERAN, MEOWTH_EX, FIGHTING].contains(&p.as_str()))
     );
+}
+
+// Before the first deck search (M6b 18): the search's `Prizes` chance makes the line, as for
+// In hand. The cards not seen are 60 less the 7 dealt, the turn-1 draw and the later draws, 6
+// of them prizes the player doesn't know.
+
+#[test]
+fn before_the_first_search_kieran_behind_meowth_exs_search_reaches_unless_both_are_prized() {
+    // Meowth ex's search for a Supporter is the first look at the deck: Kieran's switch reaches
+    // unless both Kieran are among the 6 prizes of the 49 unseen, C(47, 4) of C(49, 6).
+    let s = lucario_before_a_search(
+        1,
+        &[MEOWTH_EX],
+        &[(KIERAN, 2)],
+        &[KIERAN, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA],
+    );
+    let (odds, answer) = checked(&s, &mega_brave());
+    let closed_form = 1.0 - (6.0 * 5.0) / (49.0 * 48.0);
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+    let outs = outs_of(&answer);
+    for out in [
+        (KIERAN.into(), OutPlace::Deck, OutKind::Named),
+        (MEOWTH_EX.into(), OutPlace::Hand, OutKind::Search),
+    ] {
+        assert!(outs.contains(&out), "{out:?} not in {outs:?}");
+    }
+}
+
+#[test]
+fn before_the_first_search_poke_pad_benches_a_solrock_unless_both_are_prized() {
+    // "Solrock in play": Poké Pad finds one of the 2 Solrock among the 50 unseen cards, C(48, 4)
+    // of C(50, 6) both prized.
+    let s = lucario_before_a_search(
+        1,
+        &[],
+        &[(SOLROCK, 2)],
+        &[SOLROCK, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA, HARIYAMA],
+    );
+    let goal = Goal::InPlay {
+        cards: CardGroup {
+            names: Vec::new(),
+            prints: vec![SOLROCK.into()],
+        },
+        at_least: 1,
+        place: crate::solver::Place::InPlay,
+    };
+    let (odds, _) = checked(&s, &goal);
+    let closed_form = 1.0 - (6.0 * 5.0) / (50.0 * 49.0);
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }
 
 #[test]

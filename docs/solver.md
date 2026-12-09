@@ -1358,7 +1358,8 @@ simplifying them is the speed-up session's (#60).
    and M6b 15 (below).**
 2. The pieces' board rules move on: every M6b test still equals the reference search. **In
    play and Active built in M6b 16, Can attack in M6b 17 (below).**
-3. The gaps: searches before the first deck search for pieces, `and` with In hand parts, the
+3. The gaps: searches before the first deck search for pieces (**built in M6b 18**, below),
+   `and` with In hand parts, the
    discard choice, attach-trigger draws; taking nothing at a search (#52); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
    tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
@@ -1459,6 +1460,14 @@ is never held back); each candidate for X is an alternative, so the line is the 
 not an options step naming each; an attach trigger's draw (Enriching Energy) is split into its
 groups (each reaching) rather than one summed step. Still not built: a draw that comes when
 the goal already holds is shown ("Draws" above).
+
+**Built (M6b 18, `attack.rs`): pieces before the first deck search.** In play and Can attack
+goals answer before the player's first deck search too: the pieces' outs and piece with no way
+read the pool (the deck and the unknown prizes together, `rules::known_deck`) as In hand's do,
+and a search's `Prizes` chance makes the line as for In hand ("Built (M6a 09)"); they were
+not answered yet before. Tests (`can_attack.rs`): Kieran found by Meowth ex's search for Mega
+Brave, one Kieran prized unseen (1 − C(47, 4)/C(49, 6)), and Poké Pad finding a Solrock for
+"Solrock in play", each equal to the reference search and the closed form.
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

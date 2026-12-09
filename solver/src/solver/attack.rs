@@ -159,9 +159,6 @@ fn rules_for<'r, 'c>(search: &'r Search<'c>, keep: Vec<Id>) -> Rules<'r, 'c> {
 
 fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<PieceAnswer, SolveError> {
     let player = search.player;
-    if s.state().players[player as usize].deck.contents.is_none() {
-        return Err(SolveError::NotAnsweredYet);
-    }
     // An In play part counts Pokémon only (a Stadium is not answered yet).
     let cards = search.cards;
     let pokemon_only = |group: &CardGroup| {
