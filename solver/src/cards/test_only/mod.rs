@@ -6,6 +6,7 @@ pub mod ace_spec_switch_item;
 pub mod any_energy_attach_item;
 pub mod basic_fighting_energy;
 pub mod bench_draw_supporter;
+pub mod card_search_item;
 pub mod clinging_test_pokemon;
 pub mod damage_item;
 pub mod devolve_item;
@@ -39,6 +40,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     any_energy_attach_item::def,
     basic_fighting_energy::def,
     bench_draw_supporter::def,
+    card_search_item::def,
     clinging_test_pokemon::def,
     damage_item::def,
     devolve_item::def,

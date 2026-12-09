@@ -668,7 +668,7 @@ impl Rules<'_, '_> {
                     }
                     let mut options: Vec<Step> =
                         options.into_iter().map(|pick| Step::Choice(vec![pick])).collect();
-                    if self.deck_short(&s, &choice, &picks) {
+                    if self.takes_nothing(&s, &choice, &picks, needs) {
                         if options.len() <= 1 {
                             rule = LineRule::TakeNothing;
                         }
@@ -709,14 +709,30 @@ impl Rules<'_, '_> {
         Ok(chain(steps, end))
     }
 
-    /// Whether taking nothing in this part of a deck search is one more option: the deck holds
-    /// fewer cards than this part's picks and the later searches of the same deck could take,
-    /// so what this part takes, a later one can't (`docs/solver.md`, "Searches sharing a
-    /// deck"; owner, 2026-12-07).
-    fn deck_short(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick]) -> bool {
+    /// Whether taking nothing at this search is one more option (`OptionPlay::TakeNothing`,
+    /// `docs/solver.md`, "Taking nothing"), a getting rule for every piece: the search is for a
+    /// kind of card (it may take none; a search for "any card" must take one while the deck has
+    /// cards, owner 2026-12-07), the rules' answer takes some, and nothing it can find is needed
+    /// by the ways left or usable this turn (`useful_finds`), or the deck is short (`deck_short`).
+    /// By what the search finds, never by card name.
+    fn takes_nothing(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick], needs: &[Need]) -> bool {
         if choice.kind != ChoiceKind::Search || choice.min > 0 || picks.is_empty() {
             return false;
         }
+        if self.deck_short(s, picks) {
+            return true;
+        }
+        let useful = self.useful_finds(s, needs);
+        !choice.options.iter().any(|option| match option {
+            Pick::Print(print) => self.search.cards.of_print(print).is_none_or(|card| useful(print, card)),
+            _ => true,
+        })
+    }
+
+    /// Whether the deck holds fewer cards than this part's picks and the later searches of the
+    /// same deck could take, so what this part takes, a later one can't (`docs/solver.md`,
+    /// "Searches sharing a deck"; owner, 2026-12-07).
+    fn deck_short(&self, s: &Session, picks: &[Pick]) -> bool {
         let player = self.search.player;
         let left = s.state().players[player as usize].deck.count;
         // The first effect ahead is this part's own search.
@@ -929,6 +945,10 @@ impl Rules<'_, '_> {
         if let Some(command) = self.harmless_play(s) {
             return Ok(self.by(LineRule::HarmlessPlay, Decision::Play(command)));
         }
+        if let Some(command) = self.search_finding_nothing(s, needs, kept) {
+            self.before_shuffle.set(true);
+            return Ok(self.by(LineRule::HarmlessPlay, Decision::Play(command)));
+        }
         let Some(search) = self.search_before_shuffle(s, kept) else {
             let options = supporters.into_iter().map(Step::Command);
             return Ok(self.by(
@@ -989,10 +1009,20 @@ impl Rules<'_, '_> {
                 choice @ Step::Choice(_) => Decision::Line(self.after(s, needs, kept, playing, choice)?),
             });
         }
+        // Each option's line starts from the same rules' state: an earlier option's line may
+        // have changed it before a later option's choices are answered.
         let target = self.target.borrow().clone();
+        let flags = (
+            self.before_shuffle.get(),
+            self.paying_for_a_draw.get(),
+            self.thinning.get(),
+        );
         let mut lines = Vec::new();
         for option in options {
             *self.target.borrow_mut() = target.clone();
+            self.before_shuffle.set(flags.0);
+            self.paying_for_a_draw.set(flags.1);
+            self.thinning.set(flags.2);
             let (play, print) = self.option_of(s, &option);
             let line = self.after(s, needs, kept, playing, option);
             lines.push((play, print, line));
@@ -1551,6 +1581,7 @@ impl Rules<'_, '_> {
                         && drawn.contains(card)
                         && let Some(print) = state.print_of(*card)
                         && !named.iter().any(|p| p == print)
+                        && !takes_nothing(next)
                     {
                         plays.push((*card, print.to_string()));
                     }
@@ -1913,16 +1944,8 @@ impl Rules<'_, '_> {
     /// out, or a requirement card the hand doesn't cover), but some other card it can take out (rule
     /// 5's thin), its cost paid from spare cards: the first by the fixed preference.
     fn thinning_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
-        let missing = self.missing(s, needs);
         let deck = self.deck_prints(s);
-        let (outs, _) = self.outs_and_kinds(s);
-        let useful = |print: &str, card: &Card| {
-            missing.iter().any(|g| names(g, print, card))
-                || match outs.kind_of(print) {
-                    Some(OutKind::Requirement) => !self.hand_covers(s, &outs, print, card),
-                    kind => kind.is_some(),
-                }
-        };
+        let useful = self.useful_finds(s, needs);
         self.searches(s)
             .into_iter()
             .filter(|h| !deck.iter().any(|(p, c)| useful(p, c) && h.filter_passes(c)))
@@ -1930,6 +1953,20 @@ impl Rules<'_, '_> {
             .filter(|h| self.has_room(s, needs, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command)
+    }
+
+    /// Whether a card a search could find is useful: a card the ways left are still short of,
+    /// an out, or a requirement card the hand doesn't cover for every use left this turn.
+    fn useful_finds<'s>(&'s self, s: &'s Session, needs: &'s [Need]) -> impl Fn(&str, &Card) -> bool + 's {
+        let missing = self.missing(s, needs);
+        let (outs, _) = self.outs_and_kinds(s);
+        move |print: &str, card: &Card| {
+            missing.iter().any(|g| names(g, print, card))
+                || match outs.kind_of(print) {
+                    Some(OutKind::Requirement) => !self.hand_covers(s, &outs, print, card),
+                    kind => kind.is_some(),
+                }
+        }
     }
 
     /// The answer to a thinning search's choice (rule 5): its discard takes spare cards, its
@@ -2157,6 +2194,60 @@ impl Rules<'_, '_> {
                 costs_paid(h.script, &spare)
             })
             .map(|h| h.command)
+    }
+
+    /// Before the shuffle, a harmless play by taking nothing (`docs/solver.md`, "Taking
+    /// nothing"): an Item in the hand with no cost whose effect only searches the deck for a
+    /// kind of card (and shuffles it), when nothing it can find is useful (`useful_finds`) and
+    /// it is no card a way needs. Played, it leaves the hand rather than going back into the
+    /// deck with it, and its search takes nothing (or a card it can then play harmlessly,
+    /// `answer_before_shuffle`, taking nothing one more option): Buddy-Buddy Poffin keeping the
+    /// Bench room a card from the draw needs. By what the card does, never by its name.
+    fn search_finding_nothing(&self, s: &Session, needs: &[Need], kept: &[Id]) -> Option<Command> {
+        let state = s.state();
+        let legal = self.legal(s);
+        let deck = self.deck_prints(s);
+        let useful = self.useful_finds(s, needs);
+        let required = self.search.required(s);
+        state.players[self.search.player as usize]
+            .hand
+            .iter()
+            .copied()
+            .filter(|id| !kept.contains(id))
+            .find_map(|id| {
+                let print = state.print_of(id)?;
+                let card = self.search.cards.of_print(print)?;
+                let CardEffect::Item(script) = &cards::of(&card.id)?.effect else {
+                    return None;
+                };
+                let command = Command::PlayCard { card: id };
+                let only_searches = script.steps.iter().all(|e| {
+                    matches!(
+                        e,
+                        Effect::Search {
+                            from: Zone::Deck,
+                            count,
+                            ..
+                        } if count.up_to
+                    ) || matches!(e, Effect::ShuffleDeck)
+                });
+                let finds = |filter: &crate::engine::Filter| {
+                    deck.iter().any(|(p, c)| filter.passes(c) && useful(p, c))
+                };
+                let finds_useful = script.steps.iter().any(|e| match e {
+                    Effect::Search { filter, .. } => finds(filter),
+                    _ => false,
+                });
+                (script.costs.is_empty()
+                    && only_searches
+                    && script.steps.iter().any(|e| matches!(e, Effect::Search { .. }))
+                    && !finds_useful
+                    && !useful(print, card)
+                    && !self.search.needs.names(print, card)
+                    && !required.card(card)
+                    && legal.contains(&command))
+                .then_some(command)
+            })
     }
 
     /// The cards in the hand a discard before the shuffle may take: none the goal names, no
@@ -2934,6 +3025,24 @@ fn one_goal_card_apart(
 }
 
 /// A draw answered from the table of draw values: its odds, no outcomes (`reaches_unexpanded`).
+/// Whether a play's own choices, up to its line's next command or draw, take nothing at a
+/// search (`OptionPlay::TakeNothing`): a search card played that way thins nothing.
+fn takes_nothing(mut step: &LineStep) -> bool {
+    loop {
+        match step {
+            LineStep::Choice { picks, .. } if picks.is_empty() => return true,
+            LineStep::Choice { next, .. } => step = next,
+            LineStep::Options { options, .. } => {
+                if options[0].play == OptionPlay::TakeNothing {
+                    return true;
+                }
+                step = &options[0].line;
+            }
+            LineStep::Command { .. } | LineStep::Chance { .. } | LineStep::End { .. } => return false,
+        }
+    }
+}
+
 fn unexpanded(odds: f64) -> LineStep {
     LineStep::Chance {
         odds,
@@ -3109,6 +3218,14 @@ fn options_step(lines: Vec<(OptionPlay, Print, LineStep, Option<OptionTarget>)>)
         })
         .collect();
     options.sort_by(|a, b| b.odds.total_cmp(&a.odds));
+    // On a tie, taking nothing comes first: the player picks what helps later in the game,
+    // outside the goal (`docs/solver.md`, "Taking nothing"). Equal within float noise.
+    if let Some(i) = options.iter().position(|o| o.play == OptionPlay::TakeNothing)
+        && options[0].odds - options[i].odds <= 1e-12
+    {
+        let nothing = options.remove(i);
+        options.insert(0, nothing);
+    }
     LineStep::Options {
         odds: options[0].odds,
         options,

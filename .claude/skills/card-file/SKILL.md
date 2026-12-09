@@ -221,6 +221,7 @@ card that added it. Read the doc comment before using a word.
 
 | Word | Text it means | Added by |
 |---|---|---|
+| `any_card()` | a card (any card; its count `exactly(n)`: it must take one while the deck has cards) | Card Search Item (test-only) |
 | `pokemon()` | a Pokémon | Ultra Ball |
 | `basic_pokemon()` | a Basic Pokémon | Buddy-Buddy Poffin |
 | `evolution_pokemon()` | an Evolution Pokémon (Stage 1 or 2) | Hilda |

@@ -18,9 +18,9 @@ use crate::cards::testing::{DRAW_4_SUPPORTER, next_turn};
 use crate::engine::Session;
 use crate::solver::{GoalAnswer, LineStep, Place};
 
-const DREEPY: &str = "ASC-158";
+pub(super) const DREEPY: &str = "ASC-158";
 
-fn in_play(print: &str, place: Place) -> Goal {
+pub(super) fn in_play(print: &str, place: Place) -> Goal {
     Goal::InPlay {
         cards: CardGroup {
             names: Vec::new(),
@@ -38,7 +38,7 @@ fn c(n: u32, k: u32) -> f64 {
 /// Going second, the prizes 6 Hariyama: Solrock Active (no Energy in the decklist: it can't
 /// retreat) and `bench` on the Bench; on your second turn, after a Poké Pad that found nothing,
 /// in hand the Draw 4 Supporter, Hariyama and `hand`. The deck also holds `deck`.
-fn board(bench: &[&'static str], hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn board(bench: &[&'static str], hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
     let mut opening = vec![SOLROCK];
     opening.extend_from_slice(bench);
     opening.push(POKE_PAD);
@@ -58,7 +58,7 @@ fn board(bench: &[&'static str], hand: &[&'static str], deck: &[(&'static str, u
 
 /// The cards the Supporter's draw comes from once `played` cards of the hand are played (the
 /// Supporter among them): the deck and the rest of the hand.
-fn pool(s: &Session, played: u32) -> u32 {
+pub(super) fn pool(s: &Session, played: u32) -> u32 {
     let me = &s.state().players[0];
     me.deck.size() + me.hand.len() as u32 - played
 }

@@ -307,7 +307,9 @@ than this part's picks plus what the later searches of the same deck could take,
 nothing** in this part is one more option (`OptionPlay::TakeNothing`, "Take nothing"), valued
 like the others: with 1 card left and that card counting as any unseen card (owner,
 2026-11-29), Hilda takes the Evolution or the Energy, whichever does better for the goal.
-By what the effect does, never by card name (`Rules::deck_short`).
+By what the effect does, never by card name (`Rules::deck_short`). Since M6b 26 this is one case
+of the getting rule "Taking nothing" ("One model"), which also offers taking nothing when
+nothing a search can find is needed or usable this turn.
 
 Built (M6a 03, `solver/src/solver/rules.rs`): rules 1, 2 and 6 with the prizes known, as one
 line with no chance step (with the deck known and no draw, a search finds its card for sure,
@@ -1132,6 +1134,32 @@ kept:
 - A draw that comes when the goal already holds (Enriching Energy attached last) isn't shown:
   the line ends at the play, the goal reached. The summed "N others" step goes away.
 
+### Taking nothing
+
+A getting rule, written once for every piece (#52; owner, 2026-12-07, `docs/rulings.md`
+"Playing a card"): a search for a kind of card ("a Pokémon") may find nothing; a search for
+"any card" must take one while the deck has cards. At a search for a kind of card whose
+answer takes a card, **taking nothing** (`OptionPlay::TakeNothing`, "Take nothing") is one
+more option, valued like the others, when nothing the search can find is needed by the ways
+left or usable this turn (a card a way is still short of, an out, a requirement card the hand
+doesn't cover), or when the deck is short ("Searches sharing a deck"). It goes by what the
+search finds, never by card name.
+- **A tie** is taking nothing and taking a card giving the line the same odds of reaching the
+  goal by the end of the turn, equal within float noise (1e-12). On a tie taking nothing comes
+  first among the options (the player picks what helps later in the game, outside the goal);
+  the others stay listed. A goal already at 100% ties every option.
+- Taking a card still wins when it helps: a thin before a draw (rule 5's thinning search, a
+  Basic benched harmlessly before a shuffle).
+- **Before a shuffle-and-draw Supporter**, an Item with no cost that only searches the deck
+  for a kind of card (and shuffles it), when nothing it can find is useful and it is no card a
+  way needs, is a harmless play: played, it leaves the hand rather than going back into the
+  deck with it, and its search takes nothing (or a card it can then play harmlessly, taking
+  nothing one more option). Buddy-Buddy Poffin is played benching nothing, keeping the Bench
+  room a card from the draw needs. Kept, it would only go back into the deck as a card that
+  doesn't help, so it isn't offered kept.
+
+**Built in M6b 26** (below).
+
 ### No way, for In hand
 
 A 0% In hand goal names its piece like the others ("No way to get Solrock into your hand this
@@ -1385,7 +1413,7 @@ simplifying them is the speed-up session's (#60).
    play and Active built in M6b 16, Can attack in M6b 17 (below).**
 3. The gaps: searches before the first deck search for pieces (**built in M6b 18**, below),
    `and` with In hand parts (**built in M6b 19**, below), the
-   discard choice (**built in M6b 20**, below), attach-trigger draws; taking nothing at a search (#52); a
+   discard choice (**built in M6b 20**, below), attach-trigger draws; taking nothing at a search (**built in M6b 26**, below); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
    tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
    it" no-way line (#64). Real nodes may answer Too big meanwhile.
@@ -1532,6 +1560,28 @@ discarding the second Switch and then the Fighting Energy that Hilda finds again
 Lucario ex, 0% with no other Energy in the deck; and "Can attack Mega Lucario ex and Riolu in
 hand", where Ultra Ball has only Hariyama spare and takes the Energy too, Hilda finding the
 other with Mega Lucario ex (100%), and isn't played when no Energy is left in the deck (0%).
+
+**Built (M6b 26, `rules.rs`, `Rules::takes_nothing`): taking nothing at a search.** The
+deck-short case of M6a 20 (`Rules::deck_short`, its tests unchanged) is one case of the rule
+("Taking nothing"); the other is a search whose finds are none of them useful
+(`Rules::useful_finds`, the same test rule 5's thinning search uses). Taking nothing comes first
+among options within 1e-12 of the best (`options_step`). Before a shuffle, a search that finds
+nothing useful is played as a harmless play, taking nothing (`Rules::search_finding_nothing`),
+for In hand and every piece. Each option at a decision now starts from the same rules' state
+(the part a search is for and the modes before a shuffle, while paying for a draw and while
+thinning): an earlier option's line no longer changes how a later option's choices are answered.
+A search card a draw group's line plays taking nothing isn't one of its thinning cards (it takes
+nothing out of the deck): at real node 67, Poké Pad taking nothing ties Poké Pad taking the last
+Hariyama when Ultra Ball takes it instead, and the line now shows the first, its odds the same.
+Tests (`take_nothing.rs`, each equal to the reference search): Poké Pad finding only Makuhita
+before Lunar Cycle, taking it (1/3) over taking nothing (3/10), and with 3 cards left, both
+100%, taking nothing first; Buddy-Buddy Poffin before the Draw 4 Supporter with one Bench spot
+left, played benching nothing (4/n, n the cards the draw comes from), where Makuhita needs the
+spot; and the test-only Card Search Item ("Search your deck for a card"), which takes Makuhita
+and never offers taking nothing. No kept odds moved and no node became Too big; the 812 real
+nodes visit slightly fewer positions (a search played before a shuffle with nothing useful to
+find is no longer valued kept too), the report fixture of node 67 more (6,013 to 30,628: each of
+its thinning searches now values taking nothing too). The positions baseline is recorded again.
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

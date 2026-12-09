@@ -34,6 +34,7 @@ mod report;
 mod setup;
 mod small_boards;
 mod spent_outs;
+mod take_nothing;
 mod sure_out_groups;
 mod thin;
 #[cfg(feature = "trace")]

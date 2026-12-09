@@ -707,6 +707,15 @@ pub fn supporter() -> Filter {
     }
 }
 
+/// "a card": any card. A search for any card must take one when the deck has cards (owner,
+/// 2026-12-07, `docs/rulings.md` "Playing a card"), so its count is `exactly`, never `up_to`.
+pub fn any_card() -> Filter {
+    Filter {
+        all: Vec::new(),
+        or: None,
+    }
+}
+
 /// "an Item card".
 pub fn item() -> Filter {
     Filter {
