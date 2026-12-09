@@ -1836,7 +1836,7 @@ now, the ten biggest rises and any odds that rose (`cargo test -- --nocapture`),
 step shows where the positions go. It needs no reference search, so it also covers the stale
 games of the wide run. The default run takes the real nodes that answered within 5,000
 positions at the baseline (743 of them, a few seconds); all 812 are
-`cargo test --test solver_missed_lines -- --ignored --nocapture` (about 45 minutes since #81, 8 before), run at the
+`cargo test --test solver_missed_lines -- --ignored --nocapture` (about 17 minutes on 20 cores since #81: its nodes run on every core and it prints the slowest; all but 90 seconds is two goals at alakazam-mirror node 14, #99), run at the
 end of each step of the build. The baseline stays as recorded;
 `PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
 a fall the owner accepts).

@@ -8,6 +8,11 @@
 //! The same nodes, of stale games too, are run against the positions baseline
 //! (`solver::positions`): it needs no reference search.
 
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+
+use porytools_solver::card_data::Cards;
 use porytools_solver::solver::missed_lines::{self, MissedLine, Source};
 use porytools_solver::solver::positions::{self, Positions};
 use porytools_solver::solver::{Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, rules_attempt};
@@ -86,50 +91,95 @@ fn on_the_kept_real_nodes_the_line_rules_are_never_above_and_each_one_below_is_a
 }
 
 /// The line rules' runs on the kept nodes `wanted` picks, of every game of the wide run, stale
-/// ones too, each within the page's cap.
+/// ones too, each within the page's cap. The nodes are independent, so they run on every core,
+/// handed out one at a time, each thread with its own `Cards` (its cache isn't shared between
+/// threads); the result keeps the kept nodes' order.
 fn runs_on_the_kept_nodes(wanted: impl Fn(&Source, &[String]) -> bool) -> Vec<Positions> {
     let cards = cards();
     let kept = kept();
-    let mut visited = Vec::new();
-    for game in GAMES {
-        let record = import_log(&cards, game);
-        for k in kept.iter().filter(|k| k.game == game) {
+    let records: Vec<_> = GAMES
+        .iter()
+        .map(|game| (*game, import_log(&cards, game)))
+        .collect();
+    let mut jobs = Vec::new();
+    for (game, record) in &records {
+        for k in kept.iter().filter(|k| k.game == *game) {
             let source = Source::RealNode {
                 game: game.to_string(),
                 node: k.node,
             };
-            if !wanted(&source, &k.goal) {
-                continue;
+            if wanted(&source, &k.goal) {
+                jobs.push((*game, record, k, source));
             }
-            let names: Vec<&str> = k.goal.iter().map(String::as_str).collect();
-            let goal = in_hand_all(&names);
-            let question = Question {
-                cards: &cards,
-                record: &record,
-                node: Some(k.node),
-                goal: &goal,
-                horizon: Horizon::ThisTurn,
-                going: None,
-                speed_ups: SpeedUps::ALL,
-                expand: Expand::SHOWN,
-            };
-            visited.push(match rules_attempt(&question, POSITION_CAP) {
-                Ok(Attempt::Answer {
-                    answer: GoalAnswer::Odds { odds, .. },
-                    positions,
-                }) => Positions::answered(source, k.goal.clone(), positions, odds),
-                Ok(Attempt::Answer {
-                    answer: GoalAnswer::AlreadyTrue,
-                    positions,
-                }) => Positions::answered(source, k.goal.clone(), positions, 1.0),
-                other => {
-                    println!("no answer: {game} node {} {names:?}: {other:?}", k.node);
-                    Positions::unanswered(source, k.goal.clone())
+        }
+    }
+    let run = |cards: &Cards, i: usize| {
+        let (game, record, k, source) = &jobs[i];
+        let names: Vec<&str> = k.goal.iter().map(String::as_str).collect();
+        let goal = in_hand_all(&names);
+        let question = Question {
+            cards,
+            record,
+            node: Some(k.node),
+            goal: &goal,
+            horizon: Horizon::ThisTurn,
+            going: None,
+            speed_ups: SpeedUps::ALL,
+            expand: Expand::SHOWN,
+        };
+        match rules_attempt(&question, POSITION_CAP) {
+            Ok(Attempt::Answer {
+                answer: GoalAnswer::Odds { odds, .. },
+                positions,
+            }) => Positions::answered(source.clone(), k.goal.clone(), positions, odds),
+            Ok(Attempt::Answer {
+                answer: GoalAnswer::AlreadyTrue,
+                positions,
+            }) => Positions::answered(source.clone(), k.goal.clone(), positions, 1.0),
+            other => {
+                println!("no answer: {game} node {} {names:?}: {other:?}", k.node);
+                Positions::unanswered(source.clone(), k.goal.clone())
+            }
+        }
+    };
+    let next = AtomicUsize::new(0);
+    let visited = Mutex::new(Vec::new());
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(jobs.len()) {
+            scope.spawn(|| {
+                let cards = common::cards();
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    if i >= jobs.len() {
+                        break;
+                    }
+                    let started = Instant::now();
+                    let positions = run(&cards, i);
+                    visited.lock().unwrap().push((i, positions, started.elapsed()));
                 }
             });
         }
+    });
+    let mut visited = visited.into_inner().unwrap();
+    // The slowest nodes: they set how long the run takes, whatever the number of cores.
+    visited.sort_by_key(|(_, _, took)| std::cmp::Reverse(*took));
+    for (i, positions, took) in visited
+        .iter()
+        .take(10)
+        .filter(|(_, _, took)| took.as_secs() >= 10)
+    {
+        let (game, _, k, _) = &jobs[*i];
+        println!(
+            "slow: {:.0} s, {game} node {} {:?}: {:?} positions",
+            took.as_secs_f64(),
+            k.node,
+            k.goal,
+            positions.positions
+        );
     }
-    visited
+    visited.sort_by_key(|(i, _, _)| *i);
+    visited.into_iter().map(|(_, positions, _)| positions).collect()
 }
 
 /// The default run takes the kept nodes that answered within this many positions at the
@@ -157,7 +207,7 @@ fn no_small_kept_real_node_answers_worse_than_at_the_positions_baseline() {
 }
 
 #[test]
-#[ignore = "slow (about 45 minutes since #81; 8 before): every kept real node within the page's cap; run it at the end of each step of the one model's build"]
+#[ignore = "slow (about 17 minutes on 20 cores, 45 on one; all but 90 seconds is alakazam-mirror node 14, #99): every kept real node within the page's cap; run it at the end of each step of the one model's build"]
 fn no_kept_real_node_answers_worse_than_at_the_positions_baseline() {
     // `cargo test --test solver_missed_lines -- --ignored --nocapture`; with
     // `PORYTOOLS_REWRITE_POSITIONS=1` it records the real nodes' baseline again.
