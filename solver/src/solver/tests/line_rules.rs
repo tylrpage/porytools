@@ -302,20 +302,30 @@ fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is
     // Soundness: a line's odds are never above best play (`docs/solver.md`, "Missed lines").
     // Below is a missed line, listed in `missed-lines.json` for the owner's review.
     use crate::solver::missed_lines::{self, MissedLine, Source};
+    use crate::solver::positions::{self, Positions};
     let mut found = Vec::new();
+    let mut visited = Vec::new();
     for kept in super::small_boards::kept_list() {
         let b = super::small_boards::board(&kept.board);
         let s = (b.build)();
         let names: Vec<&str> = kept.goal.iter().map(String::as_str).collect();
         let goal = all_in_hand(&names);
         let record = s.record().clone();
-        let odds = match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
+        let (odds, positions) = match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
             Attempt::Answer {
                 answer: GoalAnswer::Odds { odds, .. },
-                ..
-            } => odds,
+                positions,
+            } => (odds, positions),
             other => panic!("{} {names:?}: {other:?}", kept.board),
         };
+        visited.push(Positions::answered(
+            Source::SmallBoard {
+                board: kept.board.clone(),
+            },
+            kept.goal.clone(),
+            positions,
+            odds,
+        ));
         assert!(
             odds <= kept.odds + 1e-9,
             "{} {names:?}: {odds} above the kept {}",
@@ -338,6 +348,9 @@ fn on_the_kept_small_boards_the_line_rules_are_never_above_and_each_one_below_is
     }
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), missed_lines::PATH);
     missed_lines::check_file(&path, |s| matches!(s, Source::SmallBoard { .. }), &found);
+    // The same runs against the positions baseline (`positions.rs`).
+    let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), positions::PATH);
+    positions::check_file(&path, |p| matches!(p.source, Source::SmallBoard { .. }), &visited);
 }
 
 #[test]
@@ -1005,4 +1018,46 @@ fn the_web_fixtures_of_a_search_picking_between_supporters_are_current() {
         "solver-meowth-answer.json",
         serde_json::to_string(&answer).unwrap(),
     );
+}
+
+#[test]
+fn an_in_hand_or_goal_is_answered_through_a_draw() {
+    // "Riolu or Solrock in hand" (M6b 14: the draw groups read the needs of the alternative's
+    // ways, so an `or` no longer leaves a draw unvalued). After a Poké Pad that found nothing
+    // (a Riolu and 5 Psychic Energy prized) and the turn's Energy attached: Lillie's
+    // Determination and 4 Psychic Energy in hand, no search. Lillie's shuffles the 4 Energy in
+    // and draws 8 of 50 with 2 Riolu and 2 Solrock: any of the four reaches the goal,
+    // 1 − C(46,8)/C(50,8) = 1 − (42·41·40·39)/(50·49·48·47).
+    let closed_form = 1.0 - (42.0 * 41.0 * 40.0 * 39.0) / (50.0 * 49.0 * 48.0 * 47.0);
+    let deck = contents(&[
+        (MAKUHITA, 1),
+        (POKE_PAD, 1),
+        (LILLIES_DETERMINATION, 1),
+        (RIOLU, 3),
+        (SOLROCK, 2),
+        (PSYCHIC, 52),
+    ]);
+    let hand = [
+        MAKUHITA,
+        POKE_PAD,
+        LILLIES_DETERMINATION,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
+    let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+    s.submit(Command::AttachEnergy { card: energy, onto }).unwrap();
+    assert_eq!(s.state().players[0].deck.size(), 46);
+    let goal = Goal::Or {
+        parts: vec![in_hand(RIOLU, 1), in_hand(SOLROCK, 1)],
+    };
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }

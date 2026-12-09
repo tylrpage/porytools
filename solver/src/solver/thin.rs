@@ -54,10 +54,10 @@ use crate::game::queries::{bench_limit, prizes_remaining};
 use crate::game::record::Contents;
 use crate::game::{Player, State};
 
-use super::Goal;
 use super::inert::harmless_script;
 use super::outs::{Required, given_in_play};
-use super::reach::{Returns, reads_only_the_hand, scripts_of};
+use super::pieces::Needs;
+use super::reach::{Returns, scripts_of};
 
 /// What the rules before a draw need from the decklist.
 pub(super) struct Thin {
@@ -69,8 +69,8 @@ pub(super) struct Thin {
 impl Thin {
     /// For this goal and decklist; `None` when the rules can't apply: the goal reads more than
     /// the hand, the decklist isn't known, or a card in it reads the hand's or deck's size.
-    pub(super) fn new(cards: &Cards, goal: &Goal, decklist: Option<&Contents>) -> Option<Thin> {
-        if !reads_only_the_hand(goal) {
+    pub(super) fn new(cards: &Cards, needs: &Needs, decklist: Option<&Contents>) -> Option<Thin> {
+        if !needs.only_the_hand() {
             return None;
         }
         let list = decklist?;
@@ -112,13 +112,13 @@ impl Thin {
     pub(super) fn draws(
         &self,
         cards: &Cards,
-        goal: &Goal,
+        needs: &Needs,
         state: &State,
         player: Player,
         print: &str,
     ) -> Option<(u32, u32)> {
         let data = cards.of_print(print)?;
-        if goal.may_tell_apart(print, data) {
+        if needs.names(print, data) {
             return None;
         }
         draw_range(cards, state, player, print)
@@ -128,17 +128,17 @@ impl Thin {
     pub(super) fn draws_fewer<'p>(
         &self,
         cards: &Cards,
-        goal: &Goal,
+        needs: &Needs,
         state: &State,
         player: Player,
         print: &str,
         mut others: impl Iterator<Item = &'p str>,
     ) -> bool {
-        let Some((_, most)) = self.draws(cards, goal, state, player, print) else {
+        let Some((_, most)) = self.draws(cards, needs, state, player, print) else {
             return false;
         };
         others.any(|other| {
-            self.draws(cards, goal, state, player, other)
+            self.draws(cards, needs, state, player, other)
                 .is_some_and(|(fewest, _)| fewest > most)
         })
     }
@@ -147,8 +147,8 @@ impl Thin {
     /// kind and its plays: the goal doesn't name it, and no out not spent requires it (a
     /// discard filter that isn't "any card", a name read in play; `outs::required`, ticket
     /// M6a 15).
-    pub(super) fn unread(&self, goal: &Goal, print: &str, card: &Card, required: &Required) -> bool {
-        !goal.may_tell_apart(print, card) && !required.card(card)
+    pub(super) fn unread(&self, needs: &Needs, print: &str, card: &Card, required: &Required) -> bool {
+        !needs.names(print, card) && !required.card(card)
     }
 
     /// Whether a Tool's or Stadium's card file plays to no effect for a goal in the hand: its
@@ -184,7 +184,7 @@ impl Thin {
     pub(super) fn harmless_play(
         &self,
         cards: &Cards,
-        goal: &Goal,
+        needs: &Needs,
         state: &State,
         player: Player,
         command: &Command,
@@ -202,7 +202,7 @@ impl Thin {
         let Some(data) = cards.of_print(print) else {
             return false;
         };
-        if !self.unread(goal, print, data, required) {
+        if !self.unread(needs, print, data, required) {
             return false;
         }
         let effect = cards::of(&data.id).map(|def| &def.effect);

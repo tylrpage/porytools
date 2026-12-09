@@ -184,9 +184,9 @@ groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is s
   shuffled back into the deck comes from the hand, or from play, which counts while the
   decklist can take a Pokémon out of play), the Bench only fills, and a name in play stays
   there while nothing can take it out. So the outs not spent only shrink as the turn goes on,
-  and a card once harmless stays harmless. The argument of "Why a draw group's value is exact
-  for the line" (a later draw counts the earlier draws' harmless cards all together) holds as
-  before, and `SolveError::NotExact` still checks it at every draw; the coupling argument of
+  and a card once harmless stays harmless. So a later draw counts the earlier draws' harmless
+  cards all together ("One model", "Exactness"), and `SolveError::NotExact` still checks it at
+  every draw; the coupling argument of
   thin before the shuffle (`thin.rs`) needs its card harmless for the rest of the turn, which
   this gives.
 - **Covered**: the hand already meets a requirement for every use left (each unspent
@@ -417,50 +417,10 @@ search, a draw's groups named with their closed-form chances), `drawing_abilitie
 Abilities' orders, both closed forms), `solver_line_rules.rs` (node 44's options as the owner
 reviewed them, every chance step's groups summing to 1 with different names).
 
-**Why a draw group's value is exact for the line** (M6a 05: with any number of draws after
-the group). The step's chance is the sum of its groups' chances (the multivariate
-hypergeometric over the classes' counts, `sure_outs.rs`). Each group's value is its example
-hand's, played by the rules. That holds for every hand of the group:
-- *Covered group* (the count check's matching, `sure_outs.rs`, "Why a covered group is worth
-  1"): every hand reaches the goal by playing its matched sure searches, taking the goal
-  cards still short and discarding spare cards by count. Its value is at most 1, and 1 when
-  the example's line reaches. The rules take the searches' line whenever it reaches, so no
-  covered group draws again.
-- *Group not covered*: call a position's **view** what the rules can read of it: the count
-  of every tracked class in the hand and in the deck, the deck's count of harmless cards, the
-  board (in play, the discard pile's tracked cards, the Bench room) and what the turn has
-  used (the Supporter, the Energy, each Ability). The hands of a group have the same view
-  (they differ only by which harmless cards they drew). Claim: two positions of the turn with
-  the same view get the same line from the rules, up to which harmless cards it discards,
-  and the same value. By induction on the cards left in the deck (each draw takes at least
-  one, so the line ends):
-  - *Decisions read only the view.* Rule 2 as before: the goal's parts and the searches are
-    tracked; spare cards are taken by count, and a harmless card passes every discard filter
-    that takes it (it passes no filter that isn't "any card"); legality reads the Bench and
-    the deck's tracked cards; the fixed preference reads the decklist and the search's
-    print, never the deck or the hand's order. Rule 5: a drawing Ability's use reads the
-    board (in play, its conditions), the turn (once per turn, the name's limit), the deck's
-    size, and its cost's filter, which takes a tracked card (the needed Basic Fighting
-    Energy) or any card by count; a Basic benched to use one is an out, tracked. Where rule 5
-    compares options, it compares values, the same in both positions by the induction.
-  - *A later draw is the same chance step.* Its pool has the same count of every tracked
-    class and of harmless cards in both positions, so it splits into the same groups with
-    the same chances (the closed form reads only counts; the later draw keys its groups by
-    exact counts, "Draw groups"). Each group's example, played from either position, gives
-    positions with the same view, of the same value by the induction. For this the later
-    draw must count the cards the earlier one counted as harmless all together: all harmless
-    again, or all in one tracked class (once the turn's Supporter is spent, the inert classes
-    put a Basic Psychic Energy with the Basic Fighting Energy), so the hands' differences fall
-    in no count it reads. What makes a card tracked (the goal naming it, an out, a card an out
-    still needs, an effect that reads it in play, a discard filter) only goes away as the
-    turn goes on, so this holds; the rules check it at every later draw, and a draw that
-    splits them is an error (`SolveError::NotExact`), never a value. The check counts a
-    harmless print tracked only as seen going back into the deck with the harmless cards
-    (M6a 25, "Unknown prizes").
-  So every hand of the group gets the same line (but for which spare cards it discards),
-  with the same chances at every later draw, and the same value.
-Options compared before the draw (played or kept, which Supporter) only choose a line, so
-they need no argument: each option's value is exact by its own groups.
+**Why a draw group's value is exact** is one argument for every goal now: "One model",
+"Exactness" below (M6b 14). It replaced the argument written here with M6a 05; the notes
+further down on unknown prizes, the limits before a shuffle and the table of draw values are
+its details as they were built.
 
 Built (M6a 09, `sure_outs.rs`, `rules.rs`): **unknown prizes**. Every node of the turn
 answers, before the player's first deck search too; the setup horizons (By your turn 1 / 2)
@@ -489,8 +449,8 @@ which P of the pool are prized. Both split into groups the same way (`Search::dr
   pool less a random set of P prizes, so a draw from it is a draw from the pool.
 - *The name* of a `Prizes` group: each goal part's copies it leaves in the deck, up to what
   the part is short ("Riolu"); the page reads "If your deck still has Riolu".
-- *Why its value is exact.* The argument above, with the view reading the pool for the deck
-  and the prize weights too. Two hands of a draw group differ only by which harmless cards
+- *Why its value is exact.* The argument ("One model", "Exactness"), with the view reading the
+  pool for the deck and the prize weights too. Two hands of a draw group differ only by which harmless cards
   they drew, all of even weight: the listed prints' weights after the draw are the same (a
   draw reweighs them by the listed prints drawn, the same counts), and the harmless cards left
   weigh C(their count, k) whichever they are. So every later chance, a draw or the `Prizes`
@@ -561,8 +521,8 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   (`Rules::expand`), so every entry of the tree has its line, with the entry's odds. Rule 2's
   line alone is kept by position too (`Rules::searches`): a line worth 0 isn't worked out
   again. Both tables are on with `SpeedUps::transpositions`.
-- *Why it stays exact.* The argument above, with the view reading each playable class's count
-  up to its limit. Two hands of a group before a shuffle differ only by which harmless cards
+- *Why it stays exact.* The argument ("One model", "Exactness"), with the view reading each
+  playable class's count up to its limit. Two hands of a group before a shuffle differ only by which harmless cards
   they drew, with the same count of each playable class up to its limit: the line plays the
   same number of each before the Supporter (a harmless play only moves a card out of the
   hand, so its order against the draw never changes the odds), and the rest go back with the
@@ -934,8 +894,8 @@ same kind of fact as spent (no later play undoes it). Lucario on the Bench short
 the Active needing one more Energy to retreat, and no acceleration in the decklist: both need
 the one attachment, so retreat is dead and the Active piece's only way is a switching card.
 The tracked cards are those of the ways left, so the draw groups keep Switch apart and stop
-tracking a second Fighting Energy beyond the one needed. Exact by "Why spent is exact",
-extended to ways. When some piece has no way left, the answer is 0% at once, and the page says
+tracking a second Fighting Energy beyond the one needed. Exact by "One model", "Exactness"
+(ways are pruned only by facts no later play undoes). When some piece has no way left, the answer is 0% at once, and the page says
 which in one line ("No way to get 2 more Energy onto Mega Lucario ex this turn").
 
 ### Line rules
@@ -1059,21 +1019,10 @@ on the pieces, with the same draw groups (`Search::draw_groups_for`):
   when the hand holds one of its print already; a card past the cap counts with the harmless
   cards in the group's key (`Class::way_cap`). While an out not spent requires it (Lunar
   Cycle's discard), it is counted exactly instead.
-- **The exactness argument** is M6a's ("Why a draw group's value is exact for the line"),
-  with the view reading the ways left. *Ways are pruned by facts no later play undoes*, as
-  spent outs are ("Why spent is exact"): the attachment used stays used, the retreat made
-  stays made, the Supporter played stays played, an acceleration card can only leave the
-  places it could be used from, X once Active stays there (nothing in a plan moves it back),
-  and the units X is short of only fall (attached Energy stays: nothing in the scope removes
-  it this turn). So the cards the ways left read only shrink as the turn goes on: a card
-  harmless at one draw stays harmless at every later one, and the check at each draw
-  (`SolveError::NotExact`) holds. The cap: two hands of a group with the cap reached differ
-  only in how many copies past it they hold, which no way reads (one attachment takes one
-  card, and a discard takes cards by count, the plan's kept card never), and a later draw
-  then counts that print with the harmless cards (`Draw::harmless_prints_in`), since the hand
-  holds one already or the attachment is used. A card kept back for the shuffle with its
-  copies past the cap would break that, which is why the attachment before the shuffle
-  leaves no "nothing first" option.
+- **The exactness argument** is the one argument ("One model", "Exactness": "Ways" for the
+  facts that prune these ways, "Coarser keys" for the Energy's cap). A card kept back for the
+  shuffle with its copies past the cap would break the cap's argument, which is why the
+  attachment before the shuffle leaves no "nothing first" option.
 - **Scope left**: the prizes known for searches (a draw before the first search groups by the
   pool, M6a 09, but a search's `Prizes` chance makes no plan yet); no Basic with a drawing
   Ability benched to use it; In hand parts must hold already (no search for them, no
@@ -1151,7 +1100,7 @@ declare them.
 **The page** is In hand's: one outs list, the line tree, Not considered; plus the 0% piece
 line above.
 
-## One model: goal parts declare pieces (decided, to build)
+## One model: goal parts declare pieces (decided, being built)
 
 Owner grill, 2026-12-08 (#66, [ADR 0008](adr/0008-goal-parts-declare-pieces.md)). Today the
 In hand rules ("The line rules (In hand, this turn)") and the pieces' rules ("Can attack goal
@@ -1178,7 +1127,7 @@ sections above reads "a card a way needs".
 - **Each draw group chooses again** among the goal's `or` alternatives, the candidates for X
   and the ways (retreat or Switch), for In hand goals too: "Riolu or Makuhita in hand" goes
   for whichever the draw made easier. Today an In hand `or` picks its alternative before the
-  first draw.
+  first draw (and until M6b 14 it valued no draw at all, "Order of the build").
 
 ### `and`
 
@@ -1233,18 +1182,208 @@ all, never when the line rules found nothing.
 
 ### Exactness
 
-One argument replaces "Why a draw group's value is exact for the line" and M6b 10's extension
-to ways (its full text comes with the build's first step, for the owner to check):
-- the draw groups keep apart the cards the ways left read, of every alternative together (so
-  choosing again in a group reads nothing new), the outs not spent, and what legality and
-  knowledge read;
-- ways are pruned only by facts no later play undoes, so what is tracked only shrinks as the
-  turn goes on;
-- a card a way needs that is discarded or shuffled back stays tracked throughout, so `and`'s
-  shuffle and the discard with a way back change nothing in the argument;
-- `SolveError::NotExact` still checks it at every draw.
+One argument for every draw group, whatever the goal (M6b 14; **for the owner to check**). It
+replaces "Why a draw group's value is exact for the line" (M6a 05) and M6b 10's extension to
+ways. The notes further up on unknown prizes (M6a 09, 19, 25), the limits before a shuffle
+(M6a 11, 24, 26) and the Energy's cap (M6b 10) are its details as they were built; each is
+named below where it enters.
 
-The harmless-play limits and the caps (`Playable`, `Class::way_cap`) move over unchanged;
+**What is claimed.** A line is something the player could really follow: its plays before a
+chance step are fixed before it, and after it the line goes on by what the player then holds
+(no clairvoyance). The solver doesn't play the line on every hand a draw can give. It splits
+the draw into **draw groups**, plays the line on one **example hand** of each, and gives the
+step the odds
+
+> Σ over the groups of (the group's chance × the odds of the line from its example hand).
+
+The claim is that this sum is exactly the chance the line reaches the goal. Two things make it
+so:
+
+1. **The chances are right**: each outcome of the draw is in exactly one group, and a group's
+   chance is the sum of its outcomes' chances.
+2. **A group's hands are worth the same**: from every hand of a group the same line can be
+   played as from the example hand, card for card but for one harmless card standing in for
+   another, with the same chances at every later chance step.
+
+What needs no argument: anything that only **proposes**. An option (Ultra Ball played or kept,
+which Supporter, a search or a drawing Ability first), the fixed preference between searches,
+which cards a discard takes, which alternative of an `or` the line goes for: each proposed
+line is valued exactly by its own groups, and the answer is the best of them. A line's exact
+odds are never above best play, so a bad proposal only misses a line. A skipped line
+(ADR 0007) only lowers the answer, and a group whose ceiling is 0 really is worth 0.
+
+**Tracked and harmless.** At a chance step every print of the pool (the deck; before the
+player's first deck search, the deck and the unknown prizes together) is **tracked** or
+**harmless**. Tracked, each class counted on its own:
+
+- *the cards the ways left need*, of every alternative of the goal, every candidate and every
+  way together (`pieces::Needs`; for the In hand piece, the cards it wants in the hand);
+- *the outs not spent*: a search, a draw, a recovery, and a requirement card while an out not
+  spent requires it (`outs::required`);
+- *any card whose own use this turn moves a card between zones* (its script isn't an
+  `inert::harmless_script`), out or not, and a Tool or Stadium whose play changes something;
+- *what legality and knowledge read*: while a shuffle-and-draw Supporter is still to come, the
+  cards the line plays before it, by kind, each up to its limit (`Playable`: the attachment,
+  Bench room, a Tool per Pokémon, the Stadium; Items with no limit); before the first deck
+  search, a print seen going back into the deck (its prize weights aren't even); in the
+  `Prizes` chance of a thin, each print the thin's search can take.
+
+Everything else is harmless, and the harmless cards are counted **together**, as one number. A
+harmless card does nothing when played but leave the hand, no way left needs it, no out not
+spent requires it, and a discard takes it only as "any card".
+
+Node 44 of the Lucario sample, "Solrock and Riolu in hand", at Lillie's Determination's draw:
+Riolu and Solrock (needed), Ultra Ball, Poké Pad, Fighting Gong (searches), the Basic Fighting
+Energy (Lunar Cycle requires it) are tracked; Boss's Orders, the Psychic Energy and the rest
+are harmless. A group is "1 Riolu, 1 Poké Pad, 1 Basic Fighting Energy and 5 harmless cards".
+
+**The view.** What the rules can read of a position: each tracked class's count in the hand
+and in the pool, the number of harmless cards in the hand and in the pool, the board (the
+Pokémon in play and what is attached, the Stadium, the discard pile, the Bench room), the
+turn's facts (the Supporter, the attachment, the retreat, each Ability used, the Stadium
+played) and, before the first deck search, the prize weights of the prints seen going back.
+
+**1. The chances are right.** A group's key is what the draw adds to the view: how many of
+each tracked class were drawn (the harmless count is what is left of the draw). Different keys
+share no outcome, and every outcome has a key. The chance of a key is the multivariate
+hypergeometric: the ways to take those counts from each class's copies, over the ways to draw
+that many cards from the pool; it reads only the classes' sizes, and it is the sum over the
+hands with those counts because the copies of a class are alike to the player. Before the
+first deck search the pool is the deck and the unknown prizes, weighed as the engine weighs
+them (M6a 09: with even weights the deck is the pool less a random set of prizes, so a draw
+from it is a draw from the pool; with prints seen going back, the split's weights). The
+`Prizes` chance groups the same way, by what is prized.
+
+**2. A group's hands are worth the same.** The hands of a group come from one position and
+have the same key, so they have the same view: they differ only in *which* harmless cards
+they drew. Claim: **two positions of the turn with the same view are worth the same to the
+rules**, and the line from one is the line from the other with harmless cards swapped for
+harmless cards. By induction on the cards left in the pool (each draw takes at least one, and
+the `Prizes` chance happens once, so a line ends):
+
+- *The rules decide from the view.* The getting rules read which cards the ways left still
+  need and how many (the needs against the tracked counts in the hand), the searches and draws
+  that can be used (tracked: outs, or cards that move cards) and what each can find in the
+  pool (tracked counts), the requirement cards (tracked while required), the board and the
+  turn's facts. Costs by count take spare cards: every card but what the line still needs,
+  which is read from tracked counts, so the same number is spare in both, and a harmless card
+  passes every discard filter that takes it (it passes none but "any card", or an out not
+  spent would require it). The fixed preference reads the decklist and the search's print,
+  never the order of the hand or the deck. The goal's check reads the needed cards in the hand,
+  and its ceiling where the needed cards are. A board rule reads its piece's ways: the board,
+  the turn's facts and the cards those ways need, all in the view. Where a rule compares
+  options it compares their values, equal in both positions by the induction.
+- *The engine answers alike.* Whether a play is legal reads the hand's tracked cards, enough
+  other cards by count, the board and the turn's facts. A search offers the pool's prints its
+  filter passes, and the rules take tracked ones: a card a way needs, an out, or before a
+  shuffle a Basic to bench, tracked there by its limit (the one exception is the known gap
+  below). A discard is offered every card, and the rules take spare ones by count: where the
+  example discards a harmless card, the other hand discards one of its own. So each step of
+  the line plays from both positions, and leaves two positions with the same view again.
+- *A later chance step is the same step.* Its pool has the same count of every tracked class
+  and of harmless cards in both positions, so it has the same groups with the same chances
+  (part 1 reads only counts), and each of its groups leads to positions with the same view
+  from both, worth the same by the induction. This needs the later step to count **together**
+  everything the earlier one did: a card harmless at one draw must be harmless at every later
+  one (or sit with all the others in one class). "What is tracked only shrinks" below says why
+  it holds, and the check enforces it.
+
+So every hand of a group gets the example's line and the example's odds.
+
+**What is tracked only shrinks.** Each reason a card is tracked can end during the turn and
+never comes back:
+
+- *An out is spent* by a fact no later play undoes ("Outs", "Why spent is exact"): an Ability
+  used stays used, the Supporter played stays played, a Pokémon in play only gives more names,
+  copies only leave the places they could be used from, the Bench only fills, a name in play
+  stays there while nothing in the decklist takes a Pokémon out of play. A requirement card is
+  tracked only while an out not spent requires it.
+- *A way is pruned* only by such a fact too, so the cards the ways left need only shrink. The
+  In hand piece's one way, holding the cards, is never pruned: its need is the same all turn.
+  The other pieces' facts are M6b 10's as built (the attachment used stays used, the retreat
+  made stays made, the Supporter played stays played, a card that attaches Energy can only
+  leave the places it could be used from, the units X is short of only fall since nothing in
+  scope removes attached Energy this turn); each is checked again when its board rules move
+  onto the loop.
+- *A limit before a shuffle* only falls as the line plays (the attachment made, the Bench
+  filling), or ends when the Supporter is played; the one known way a limit rises is caught
+  by the check (below).
+- The needs read every alternative, candidate and way **together**, so when a draw group
+  chooses again among them (the next step of the build) it reads nothing the groups didn't
+  keep apart. Until then an In hand `or` picks its alternative before the first draw, and
+  the cards of the other alternatives are tracked all the same.
+
+**A needed card that leaves the hand stays tracked.** Tracking goes by print, from the
+decklist, wherever the copies are. A card a way needs that is discarded or shuffled back with
+the hand is counted apart by the next draw exactly as before, so `and`'s shuffle with In hand
+cards in the hand and a discard with a way back change nothing above.
+
+**Coarser keys.** In three places a key holds less than the exact counts, each with its own
+reason:
+
+- *Covered groups* (`sure_outs.rs`, "Why a covered group is worth 1"): from a deck the player
+  knows, when the sure searches in the hand can be matched to the needed cards still short
+  and their costs fit by count, the key caps each count at what the matching can use. Every
+  hand of such a group reaches the goal by playing its matched searches, so each is worth 1,
+  and the group draws no more. The example's line shows it; the argument for the other hands
+  is the matching.
+- *Limits before a shuffle* (M6a 11 and 24, `Playable`): a playable class counts up to its
+  limit. Hands at the limit play the same number of that kind before the Supporter and the
+  rest go back with the hand like any harmless card, so the Supporter's pool differs only in
+  harmless cards. Every limit errs high (more groups, never fewer hands told apart than
+  needed). A later draw must count a class at its limit together with the harmless cards, and
+  may count one below it apart (`Draw::harmless_prints_in`).
+- *A way's cap* (M6b 10, `Class::way_cap`): with one attachment left and nothing that
+  accelerates, an Energy card that fills a short unit counts up to 1; copies past the cap are
+  read by no way left and count with the harmless cards.
+
+**Unknown prizes** (M6a 09, 19, 25). The view holds the prize weights. Hands of a draw group
+differ only in harmless cards of even weight, so the weights after the draw are the same and
+every later chance, a draw or the `Prizes` chance, has the same groups with the same chances.
+The members of a `Prizes` group differ only by which harmless cards are prized; after it the
+deck is known with the same counts, and nothing reads the weights again.
+
+**The table of draw values** (M6a 11, `Rules::draws`). A draw inside a group, not in the
+middle of an effect, is stored by a key that holds its view: the position with the draw's
+harmless prints as one class wherever they are, the chance, what is left of the action, the
+alternative, and each earlier draw's harmless prints. Two positions with the same key have the
+same view, so the line the value was worked out for plays from both, with those odds.
+
+**The check.** At every draw the rules look at each earlier draw the line is inside (the
+**harmless stack**) and fail with `SolveError::NotExact` if this draw would count apart two
+cards an earlier one counted together. So "what is tracked only shrinks" isn't trusted: where
+it fails the answer is an error naming the card and the draw, never a number. Known cases it
+rightly catches: a limit that rises between two draws (a Pokémon benched after the first makes
+room for one more Tool); and the case it once caught wrongly, fixed by counting a harmless
+print tracked only as seen going back with the harmless cards (M6a 25).
+
+**What the argument rests on, and the check doesn't cover.** The check compares what draws
+count; it can't see a rule reading more than the view. These are held by review and by the
+comparisons with the reference search:
+
+- every line rule decides from the view only. A new rule, a board rule above all, is checked
+  against "The rules decide from the view" when it is written;
+- the facts are right about which cards move cards (`facts.rs`, `inert::harmless_script`): a
+  card wrongly called harmless would be counted together with cards it differs from;
+- M6a 25's caveat: a draw before the first deck search counts together harmless prints that a
+  later shuffle shows going back, which is right while no line acts on what that says about
+  the prizes;
+- **Known gap, found writing this (M6b 14), not fixed yet: a thin after a draw.** Rule 5's
+  thin plays a search to take a card that helps nothing out of the deck, so it reads which
+  *harmless* cards the deck still holds: a harmless card its filter passes must be left. Two
+  hands of a group can differ in exactly that (one drew the last such card, the other didn't),
+  and the group is valued by its example hand. When the example can thin and another hand
+  can't, the group's odds are **too high**: the Draw 4 Supporter, then Poké Pad taking the one
+  Hariyama before Lunar Cycle, 81.23% to the reference search's 80.97% on a 9-card deck
+  (`drawing_abilities.rs`, `a_thin_after_a_draw_is_never_above_the_reference_search`, ignored
+  until fixed). It needs a small deck: the draw must be able to take every card the thin's
+  search could. The check doesn't see it (both cards are harmless at every draw). The thin's
+  own `Prizes` chance already keeps those prints apart (M6a 12); a draw doesn't. The fix is
+  the same idea for draws: while a search that could thin is still usable, a harmless card
+  its filter passes is counted apart from the ones it doesn't. No kept comparison is above
+  its reference, so none shows it.
+
+The harmless-play limits and the caps (`Playable`, `Class::way_cap`) moved over unchanged;
 simplifying them is the speed-up session's (#60).
 
 ### Order of the build
@@ -1252,7 +1391,8 @@ simplifying them is the speed-up session's (#60).
 1. In hand moves onto the model with no rule changed: every kept odds equal (the small
    boards, the 812 real nodes, the report fixtures), the missed-lines list unchanged except
    where choosing again raises an `or` goal. Positions are recorded for the kept nodes from
-   here on, and no node that answers today becomes Too big.
+   here on, and no node that answers today becomes Too big. **Built in two tickets: M6b 14
+   (below), then choosing again.**
 2. The pieces' board rules move on: every M6b test still equals the reference search.
 3. The gaps: searches before the first deck search for pieces, a Basic benched for its
    drawing Ability, `and` with In hand parts, the report and the table of draw values for
@@ -1265,6 +1405,44 @@ simplifying them is the speed-up session's (#60).
 
 Throughout: nothing above the reference search, and no kept odds fall without the owner's
 say.
+
+**Built (M6b 14, `pieces.rs`, `rules.rs`): In hand as a piece.** A goal part declares its
+pieces in one place (`pieces::alternatives`: the goal's `or`s spread out, each alternative its
+pieces; so far the In hand piece, a goal with any other part still goes to `attack.rs`). The
+line rules get, for the alternative they work toward, what its ways left need
+(`pieces::Need`: which cards and how many; the In hand piece's one way is holding them, never
+pruned, so its need is the same all turn). Everything else that read the goal reads
+`pieces::Needs`, what the ways need of every alternative together: the outs (`outs.rs`), the
+harmless test and the rules before a shuffle (`thin.rs`), the classes (`key.rs`, `inert.rs`)
+and the draw groups (`sure_outs.rs`, which take the alternative's needs for their sure outs
+and names). The goal itself is read only where it is checked (`Search::holds`: rule 1 and a
+line's end), bounded (`ceiling.rs`) and by the reference search's own speed-ups. For a goal
+not on the model yet `Needs` reads the goal's parts as before, until its pieces move on.
+No rule changed: against the code before this step, the kept small boards, the 812 real
+nodes and the report fixtures give the same odds in the same number of positions, and the
+missed-lines list is unchanged.
+
+One thing did change. An In hand `or` whose line needed a draw answered 0%: the draw groups
+took their sure outs from the whole goal and valued no draw for a goal with an `or`. They
+take the alternative's needs now, so an `or` is answered through draws, its searches aimed at
+the alternative picked before the first draw and the goal checked whole (a card of another
+alternative drawn still reaches it). No kept comparison has an `or`. Test: `line_rules.rs`
+("Riolu or Solrock in hand" through Lillie's Determination, the closed form).
+
+**The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
+line rules' odds on every kept node and the positions they visited, recorded from the code
+before this step (each kept small board, each of the 812 real nodes within the page's cap,
+each report fixture's job; 14 real nodes were Too big then and are recorded so). The tests
+that run those nodes compare with it and **fail** when a node that answered at the baseline
+no longer answers, or answers with lower odds. Otherwise they print the positions then and
+now, the ten biggest rises and any odds that rose (`cargo test -- --nocapture`), so each later
+step shows where the positions go. It needs no reference search, so it also covers the stale
+games of the wide run. The default run takes the real nodes that answered within 5,000
+positions at the baseline (743 of them, a few seconds); all 812 are
+`cargo test --test solver_missed_lines -- --ignored --nocapture` (about 8 minutes), run at the
+end of each step of the build. The baseline stays as recorded;
+`PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
+a fall the owner accepts).
 
 ## The line tree
 

@@ -375,6 +375,13 @@ The most positions the solver may visit before it gives up with "Too big for now
 in positions, so the same goal gives up or not on any machine.
 _Avoid_: timeout, limit (that's the engine's)
 
+**Positions baseline**:
+The line rules' odds on each kept node (the small boards, the real nodes, the report
+fixtures) and the positions they visited, when the one model's build started. The tests
+compare with it: a node that answered then must still answer, with odds no lower, and the
+rises show where the positions go.
+_Avoid_: benchmark, timing (it counts positions, not seconds)
+
 **Goldfish**:
 Playing a deck with no opponent interaction, to see how it sets up. From a decklist alone the
 opponent is a passive opponent.

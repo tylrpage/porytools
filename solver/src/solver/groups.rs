@@ -184,7 +184,7 @@ impl Search<'_> {
             .as_ref();
         let outs = outs_at(
             self.cards,
-            self.goal,
+            &self.needs,
             s.state(),
             self.player,
             decklist,

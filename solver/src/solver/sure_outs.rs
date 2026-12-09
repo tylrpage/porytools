@@ -93,8 +93,9 @@ use super::facts;
 use super::groups::Step;
 use super::inert::{harmless_script, supporter_spent_or_playing};
 use super::outs::{OutKind, given_in_play, outs_at, usable_in_play, usable_script};
+use super::pieces::Need;
 use super::reach::names;
-use super::{CardGroup, Goal, GroupCards, Search, SolveError, Sum, choose};
+use super::{Goal, GroupCards, Search, SolveError, Sum, choose};
 
 /// A goal part in the hand.
 struct Part {
@@ -232,10 +233,12 @@ pub(super) struct Group {
 impl Search<'_> {
     /// The draw, when sure-out groups value it.
     pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
-        self.draw_groups(s, chance, false, true, false, false)
+        let needs = hand_parts(self.goal)?;
+        self.draw_groups(s, chance, &needs, false, true, false, false)
     }
 
     /// A chance step of the player's in the horizon's turn split into groups by counts, for
+    /// `needs` (what the ways left of the line's alternative need in the hand), for
     /// the line rules: their draws, and with `unknown_prizes` also those before the first deck
     /// search and that search's `Prizes` chance, whose cards go to the prizes (M6a 09). Before
     /// the first search no group is covered: a search after it opens the `Prizes` chance.
@@ -245,26 +248,38 @@ impl Search<'_> {
     /// when a class merges different cards that would need it (build without classes).
     /// `thinning`: the `Prizes` chance of rule 5's thin, whose search takes a card its filter
     /// passes by print (M6a 12): each such print keeps its own identity.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_groups(
         &self,
         s: &Session,
         chance: &Chance,
+        needs: &[Need],
         unknown_prizes: bool,
         classes: bool,
         playable: bool,
         thinning: bool,
     ) -> Option<Draw> {
-        self.draw_groups_for(s, chance, unknown_prizes, classes, playable, thinning, None)
+        self.draw_groups_for(
+            s,
+            chance,
+            needs,
+            unknown_prizes,
+            classes,
+            playable,
+            thinning,
+            None,
+        )
     }
 
     /// As `draw_groups`, for the pieces line rules when `pieces` is given (M6b 10,
-    /// `attack.rs`): the goal's parts are none (an `and`'s In hand cards come in `pieces`), the
+    /// `attack.rs`): `needs` is empty (an `and`'s In hand cards come in `pieces`), the
     /// cards the ways left read are tracked, each up to its cap, and no group is covered.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_groups_for(
         &self,
         s: &Session,
         chance: &Chance,
+        needs: &[Need],
         unknown_prizes: bool,
         classes: bool,
         playable: bool,
@@ -300,10 +315,6 @@ impl Search<'_> {
                 })
             })
             .flatten();
-        let goal_parts = match pieces {
-            Some(_) => Vec::new(),
-            None => hand_parts(self.goal)?,
-        };
         let state = s.state();
         let me = &state.players[self.player as usize];
         let pool: Vec<&(Print, u32)> = chance.pool.iter().filter(|(_, n)| *n > 0).collect();
@@ -324,7 +335,7 @@ impl Search<'_> {
             .as_ref()?;
         let outs = outs_at(
             self.cards,
-            self.goal,
+            &self.needs,
             state,
             self.player,
             Some(decklist),
@@ -347,7 +358,7 @@ impl Search<'_> {
             }
             self.thin
                 .as_ref()
-                .is_some_and(|thin| thin.unread(self.goal, print, card, &required))
+                .is_some_and(|thin| thin.unread(&self.needs, print, card, &required))
                 && usable(card).is_none_or(harmless_script)
                 // A Tool's or Stadium's card file only when its play changes nothing here.
                 && match cards::of(&card.id).map(|def| &def.effect) {
@@ -368,8 +379,8 @@ impl Search<'_> {
 
         // Each print's goal part, and its sure search's cost and filter.
         let part_of_print =
-            |print: &str, card: &Card| goal_parts.iter().position(|(g, _)| names(g, print, card));
-        let mut parts_prints: Vec<Vec<usize>> = vec![Vec::new(); goal_parts.len()];
+            |print: &str, card: &Card| needs.iter().position(|need| names(need.cards, print, card));
+        let mut parts_prints: Vec<Vec<usize>> = vec![Vec::new(); needs.len()];
         let mut sure_prints: Vec<(Vec<usize>, u32, Vec<usize>)> = Vec::new();
         let mut tracked_print = vec![false; pool.len()];
         let mut listed_harmless = vec![false; pool.len()];
@@ -377,7 +388,11 @@ impl Search<'_> {
         for (i, (print, _)) in pool.iter().enumerate() {
             let card = card_of(print)?;
             if let Some(k) = part_of_print(print, card) {
-                if goal_parts.iter().skip(k + 1).any(|(g, _)| names(g, print, card)) {
+                if needs
+                    .iter()
+                    .skip(k + 1)
+                    .any(|need| names(need.cards, print, card))
+                {
                     // Parts that share a print would need one card counted twice.
                     return None;
                 }
@@ -419,7 +434,7 @@ impl Search<'_> {
                         None => self
                             .thin
                             .as_ref()
-                            .is_some_and(|thin| thin.unread(self.goal, print, card, &required)),
+                            .is_some_and(|thin| thin.unread(&self.needs, print, card, &required)),
                     };
             // A print seen going back into the deck is tracked in a draw: its hands' later
             // chances differ by which copies they drew. In the `Prizes` chance a harmless one
@@ -588,17 +603,17 @@ impl Search<'_> {
                 harmless.push(class);
             }
         }
-        let parts: Vec<Part> = goal_parts
+        let parts: Vec<Part> = needs
             .iter()
             .zip(&parts_prints)
-            .map(|((group, at_least), prints)| Part {
+            .map(|(need, prints)| Part {
                 classes: prints.iter().map(|&i| class_of_print[i]).collect(),
-                at_least: *at_least,
+                at_least: need.count,
                 in_hand: me
                     .hand
                     .iter()
                     .filter_map(|&id| state.print_of(id))
-                    .filter(|p| card_of(p).is_some_and(|c| names(group, p, c)))
+                    .filter(|p| card_of(p).is_some_and(|c| names(need.cards, p, c)))
                     .count() as u32,
                 pool: prints.iter().map(|&i| pool[i].1).sum(),
             })
@@ -738,7 +753,7 @@ impl Search<'_> {
     /// goal, and the passive opponent's hand is never read), so rule 7 never needs it.
     fn drawing_no_more(&self, state: &crate::game::State, print: &str, card: &Card) -> bool {
         use super::thin::draw_range;
-        if self.goal.may_tell_apart(print, card) {
+        if self.needs.names(print, card) {
             return false;
         }
         // A Supporter that also shuffles the opponent's hand (Judge) does what the one in the
@@ -1532,10 +1547,13 @@ fn augment(
 
 /// The goal's parts, for a goal that reads only the hand by "at least" counts: an In hand
 /// part, or an And of them.
-fn hand_parts(goal: &Goal) -> Option<Vec<(&CardGroup, u32)>> {
+fn hand_parts(goal: &Goal) -> Option<Vec<Need<'_>>> {
     #[allow(unreachable_patterns)]
     match goal {
-        Goal::InHand { cards, at_least } => Some(vec![(cards, *at_least)]),
+        Goal::InHand { cards, at_least } => Some(vec![Need {
+            cards,
+            count: *at_least,
+        }]),
         Goal::And { parts } => {
             let mut out = Vec::new();
             for part in parts {

@@ -6,6 +6,8 @@
 
 mod common;
 use common::report::{POSITION_CAP, Report, dump, hand, solver_section};
+use porytools_solver::solver::missed_lines::Source;
+use porytools_solver::solver::positions::{self, Positions};
 use porytools_solver::solver::{Attempt, GoalAnswer};
 
 #[test]
@@ -120,4 +122,38 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     assert!((odds - 0.6252).abs() < 5e-5, "{odds}");
     // No line skipped (M6a 18: the source fix, not a skip).
     assert!(skipped.is_empty(), "{skipped:?}");
+}
+
+#[test]
+fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
+    // Every fixed report's job, run as the page runs it, against the positions baseline
+    // (`solver::positions`).
+    let folder = format!("{}/tests/fixtures/reports", env!("CARGO_MANIFEST_DIR"));
+    let mut jobs: Vec<String> = std::fs::read_dir(&folder)
+        .unwrap()
+        .flatten()
+        .filter_map(|file| file.file_name().into_string().ok())
+        .filter(|name| name.ends_with(".job.json"))
+        .collect();
+    jobs.sort();
+    let mut visited = Vec::new();
+    for job in jobs {
+        let report = Report::load(&format!("tests/fixtures/reports/{job}"));
+        let source = Source::Report { report: job.clone() };
+        let goal = vec![report.said.goal_text.clone()];
+        visited.push(match report.attempt() {
+            Ok(Attempt::Answer {
+                answer: GoalAnswer::Odds { odds, .. },
+                positions,
+            }) => Positions::answered(source, goal, positions, odds),
+            Ok(Attempt::Answer {
+                answer: GoalAnswer::AlreadyTrue,
+                positions,
+            }) => Positions::answered(source, goal, positions, 1.0),
+            Ok(Attempt::TooBig) => Positions::unanswered(source, goal),
+            other => panic!("{job}: {other:?}"),
+        });
+    }
+    let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), positions::PATH);
+    positions::check_file(&path, |p| matches!(p.source, Source::Report { .. }), &visited);
 }

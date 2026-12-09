@@ -82,10 +82,20 @@ fn a_tool_or_stadium_that_changes_only_costs_plays_to_no_effect_unless_cards_com
             (FIGHTING.into(), 52),
         ]
     };
-    let thin = Thin::new(cards(), &goal, Some(&list(RIOLU))).unwrap();
+    let thin = Thin::new(
+        cards(),
+        &crate::solver::pieces::Needs::of(&goal),
+        Some(&list(RIOLU)),
+    )
+    .unwrap();
     assert!(thin.plays_to_no_effect(def(AIR_BALLOON)));
     assert!(thin.plays_to_no_effect(def(NIGHTTIME_MINE)));
-    let thin = Thin::new(cards(), &goal, Some(&list(NIGHT_STRETCHER))).unwrap();
+    let thin = Thin::new(
+        cards(),
+        &crate::solver::pieces::Needs::of(&goal),
+        Some(&list(NIGHT_STRETCHER)),
+    )
+    .unwrap();
     assert!(!thin.plays_to_no_effect(def(AIR_BALLOON)));
     assert!(!thin.plays_to_no_effect(def(NIGHTTIME_MINE)));
 }

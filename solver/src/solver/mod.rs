@@ -35,6 +35,8 @@ mod key;
 mod line;
 pub mod missed_lines;
 mod outs;
+mod pieces;
+pub mod positions;
 mod reach;
 mod report;
 pub(crate) mod rules;
@@ -230,8 +232,8 @@ pub enum SolveError {
     /// The line rules don't answer this goal or horizon yet (M6a: In hand, this turn).
     NotAnsweredYet,
     /// A draw after a draw group counts apart cards the group counted together as harmless,
-    /// so the group's value wouldn't be exact (`docs/solver.md`, "Why a draw group's value is exact for the
-    /// line"): the card and the draw. A bug or a missing rule, never a value.
+    /// so the group's value wouldn't be exact (`docs/solver.md`, "One model", "Exactness"): the
+    /// card and the draw. A bug or a missing rule, never a value.
     NotExact {
         card: String,
         draw: String,
@@ -709,7 +711,11 @@ fn open_setup<'a>(
 
 struct Search<'a> {
     cards: &'a Cards,
+    /// Read only where the goal is checked (`holds`), bounded (`ceiling.rs`) and by the
+    /// reference search's own speed-ups; everything else reads `needs`.
     goal: &'a Goal,
+    /// What the ways of the goal's pieces need (`pieces.rs`).
+    needs: pieces::Needs<'a>,
     player: Player,
     /// The horizon's turn, at whose end the goal is checked.
     last_turn: u32,
@@ -742,13 +748,21 @@ impl<'a> Search<'a> {
         setup: bool,
     ) -> Search<'a> {
         let decklist = s.record().start.players[player as usize].deck.contents.clone();
+        let needs = pieces::Needs::of(goal);
         let reacher = Reacher::new(cards, player, decklist.clone());
         let mut keys = if speed_ups.alike_cards || speed_ups.inert_cards {
             let inert = speed_ups
                 .inert_cards
-                .then(|| inert::Inert::new(cards, goal, decklist.as_ref(), speed_ups.out_classes))
+                .then(|| inert::Inert::new(cards, &needs, decklist.as_ref(), speed_ups.out_classes))
                 .flatten();
-            Keys::classes(cards, goal, player, last_turn, speed_ups.alike_cards, inert)
+            Keys::classes(
+                cards,
+                needs.clone(),
+                player,
+                last_turn,
+                speed_ups.alike_cards,
+                inert,
+            )
         } else {
             Keys::new(cards)
         };
@@ -757,11 +771,12 @@ impl<'a> Search<'a> {
             keys = keys.in_the_setup(reach::reads_only_the_hand(goal) && reacher.blank_deck());
         }
         let thin = (speed_ups.thin_before_shuffle || speed_ups.more_draws || speed_ups.sure_out_groups)
-            .then(|| thin::Thin::new(cards, goal, decklist.as_ref()))
+            .then(|| thin::Thin::new(cards, &needs, decklist.as_ref()))
             .flatten();
         Search {
             cards,
             goal,
+            needs,
             player,
             last_turn,
             speed_ups,
@@ -1351,7 +1366,7 @@ impl<'a> Search<'a> {
             legal.iter().any(|(command, verdict)| {
                 verdict.is_ok()
                     && !tried.contains(&class(command))
-                    && thin.harmless_play(self.cards, self.goal, state, self.player, command, &required)
+                    && thin.harmless_play(self.cards, &self.needs, state, self.player, command, &required)
             })
         });
         // More draws dominate (`thin.rs`): the cards played by the commands still to try here.
@@ -1381,7 +1396,7 @@ impl<'a> Search<'a> {
                 && ((thin_first && thin.shuffles_and_draws(self.cards, state, &command))
                     || thin.draws_fewer(
                         self.cards,
-                        self.goal,
+                        &self.needs,
                         state,
                         self.player,
                         print,
@@ -1504,7 +1519,7 @@ impl<'a> Search<'a> {
                     .filter(|o| !picks.contains(o))
                     .filter_map(|o| print_of(state, o));
                 let fewer = picks.iter().filter_map(|p| print_of(state, p)).any(|print| {
-                    thin.draws_fewer(self.cards, self.goal, state, self.player, print, left.clone())
+                    thin.draws_fewer(self.cards, &self.needs, state, self.player, print, left.clone())
                 });
                 if fewer {
                     continue;

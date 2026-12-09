@@ -283,7 +283,15 @@ fn a_kind_of_effect_no_reader_knows_is_read_conservatively() {
     // is inert, its effect isn't harmless, and no line rule classifies it.
     let list = contents(&[(RIOLU, 4), (testing::UNCLASSIFIED_ITEM, 4), (FIGHTING, 52)]);
     let goal = in_hand(RIOLU, 1);
-    assert!(crate::solver::inert::Inert::new(cards(), &goal, Some(&list), true).is_none());
+    assert!(
+        crate::solver::inert::Inert::new(
+            cards(),
+            &crate::solver::pieces::Needs::of(&goal),
+            Some(&list),
+            true
+        )
+        .is_none()
+    );
     let facts = crate::engine::Effect::Unclassified.facts();
     assert!(!facts.known && !facts.harmless && !facts.classified);
     assert!(facts.shuffles_hand && facts.fills_deck && facts.takes_from_play && facts.reads_sizes);

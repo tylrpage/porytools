@@ -1,10 +1,11 @@
 //! The line rules (M6a, `docs/solver.md`, "Line rules and draw groups"): the solver proposes
-//! the plays toward the goal, and the engine plays and checks each step. In hand, this turn,
-//! with the prizes known and no draw yet (ticket M6a 03): rule 1, the goal already holds;
-//! rule 2, search for what's missing; rule 6, costs by count.
+//! the plays toward the goal, and the engine plays and checks each step. This turn, for the
+//! goals whose pieces are on the one model (`pieces.rs`; so far the In hand piece).
 //!
-//! With the prizes known the deck's contents are known, so with no draw a search finds its
-//! card for sure: the line has no chance step, and reaches the goal or doesn't.
+//! These are the **getting rules** (`docs/solver.md`, "One model: goal parts declare
+//! pieces"): they get the cards the ways left need into the hand, and read only those needs
+//! (`Need`: which cards and how many), never the goal's parts. The goal itself is read only
+//! where it is checked (`Search::holds`, rule 1 and a line's end) and bounded (`ceiling.rs`).
 
 use crate::card_data::Card;
 use crate::cards::Script;
@@ -17,7 +18,8 @@ use super::line::{
     ChanceBranch, ChanceStep, GroupCards, LineOption, OptionPlay, OptionTarget, Others, Skip, Slot,
 };
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
-use super::reach::{names, reads_only_the_hand};
+use super::pieces::{self, Need};
+use super::reach::names;
 use super::report::{Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport};
 use super::thin::{draw_range, shuffle_then_draw};
 use super::trace::{Scope, trace, trace_at, trace_step};
@@ -83,7 +85,7 @@ fn attempt_reporting<'a>(
     let attempt = |a: Attempt| Ok((a, None));
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
     let of_pieces = super::attack::covers(q.goal);
-    if q.horizon != Horizon::ThisTurn || !(reads_only_the_hand(q.goal) || of_pieces) {
+    if q.horizon != Horizon::ThisTurn || !(pieces::alternatives(q.goal).is_some() || of_pieces) {
         return Err(SolveError::NotAnsweredYet.into());
     }
     let (search, s) = match open(
@@ -171,9 +173,6 @@ fn pieces_answer<'a>(
     };
     Ok((attempt, Some(s)))
 }
-
-/// A part of a conjunction: at least `n` cards of `group` in hand.
-type Part<'g> = (&'g CardGroup, u32);
 
 struct Rules<'r, 'c> {
     search: &'r Search<'c>,
@@ -445,12 +444,12 @@ impl Rules<'_, '_> {
         let alternatives = alternatives(self.search.goal);
         let mut best: Option<(usize, LineStep)> = None;
         let mut refused = None;
-        for (i, parts) in alternatives.iter().enumerate() {
+        for (i, needs) in alternatives.iter().enumerate() {
             self.alternative.set(i);
             let _scope = Scope::new();
             trace_step!("alternative {i}");
             trace!("alternative {i}");
-            let line = match self.line(s, parts, Mode::Any, &[]) {
+            let line = match self.line(s, needs, Mode::Any, &[]) {
                 Ok(line) => line,
                 Err(e) => {
                     self.drop_refused(e, &mut refused)?;
@@ -478,22 +477,22 @@ impl Rules<'_, '_> {
     /// of draw values, `groups_of`), `s` being the session the step starts from. Each is the
     /// rules' line from the branch's position, as `groups_of` works it out: the table is only
     /// read where the rules' choices don't depend on the play that led there (`draw`).
-    fn expand(&self, s: &Session, parts: &[Part], step: &mut LineStep) -> Result<(), SolveError> {
+    fn expand(&self, s: &Session, needs: &[Need], step: &mut LineStep) -> Result<(), SolveError> {
         let refused = |_| SolveError::NotALine;
         match step {
             LineStep::Command { command, next, .. } => {
                 let mut after = s.clone();
                 after.submit(command.clone()).map_err(refused)?;
-                self.expand(&after, parts, next)
+                self.expand(&after, needs, next)
             }
             LineStep::Choice { picks, next, .. } => {
                 let mut after = s.clone();
                 after.answer(picks).map_err(refused)?;
-                self.expand(&after, parts, next)
+                self.expand(&after, needs, next)
             }
             LineStep::Options { options, .. } => {
                 for option in options {
-                    self.expand(s, parts, &mut option.line)?;
+                    self.expand(s, needs, &mut option.line)?;
                 }
                 Ok(())
             }
@@ -502,15 +501,15 @@ impl Rules<'_, '_> {
                     let mut after = s.clone();
                     after.call(branch.outcome.clone()).map_err(refused)?;
                     if let Some(next) = &mut branch.next {
-                        self.expand(&after, parts, next)?;
+                        self.expand(&after, needs, next)?;
                         continue;
                     }
                     *self.target.borrow_mut() = None;
                     self.before_shuffle.set(false);
                     self.paying_for_a_draw.set(false);
                     self.thinning.set(false);
-                    let mut line = self.line(&after, parts, Mode::Any, &[])?;
-                    self.expand(&after, parts, &mut line)?;
+                    let mut line = self.line(&after, needs, Mode::Any, &[])?;
+                    self.expand(&after, needs, &mut line)?;
                     branch.next = Some(Box::new(line));
                 }
                 Ok(())
@@ -519,10 +518,11 @@ impl Rules<'_, '_> {
         }
     }
 
-    /// The line toward one alternative from `start`: its steps up to the goal's check, or up
-    /// to a draw, which splits into its draw groups with the rules applied again in each.
+    /// The line toward one alternative from `start`, `needs` being what its ways left need:
+    /// its steps up to the goal's check, or up to a draw, which splits into its draw groups
+    /// with the rules applied again in each.
     /// `kept`: searches the line keeps for the shuffle (rule 3).
-    fn line(&self, start: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<LineStep, SolveError> {
+    fn line(&self, start: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<LineStep, SolveError> {
         let _scope = Scope::new();
         let _deeper = Deeper::new(&self.depth);
         let player = self.search.player;
@@ -541,7 +541,7 @@ impl Rules<'_, '_> {
                     }
                     self.before_shuffle.set(false);
                     self.thinning.set(false);
-                    let decision = self.keeping(&s, || self.decide(&s, parts, mode, kept))?;
+                    let decision = self.keeping(&s, || self.decide(&s, needs, mode, kept))?;
                     self.note(match decision {
                         Decision::End => LineRule::NoPlay,
                         _ => self.rule.get(),
@@ -556,7 +556,7 @@ impl Rules<'_, '_> {
                     Step::Command(command)
                 }
                 Pause::Choice(choice) if choice.player == player => {
-                    let picks = self.keeping(&s, || self.answer(&s, &choice, parts));
+                    let picks = self.keeping(&s, || self.answer(&s, &choice, needs));
                     let mut options = self.supporter_options(&s, &choice, &picks);
                     let mut rule = LineRule::SupporterPick;
                     if options.len() <= 1 && mode == Mode::Any {
@@ -576,14 +576,14 @@ impl Rules<'_, '_> {
                     }
                     if options.len() > 1 {
                         self.note(rule);
-                        match self.best_option(&s, parts, kept, &playing, options.into_iter())? {
+                        match self.best_option(&s, needs, kept, &playing, options.into_iter())? {
                             Decision::Line(line) => break line,
                             _ => break LineStep::End { reached: false },
                         }
                     }
                     Step::Choice(picks)
                 }
-                Pause::Chance(chance) => break self.draw(&s, &chance, parts, &playing)?,
+                Pause::Chance(chance) => break self.draw(&s, &chance, needs, &playing)?,
                 // An engine stop in the middle of a line (an effect reaching into an empty
                 // unknown deck) drops the line as a refusal does (ADR 0007).
                 Pause::Stopped(e) => {
@@ -643,8 +643,8 @@ impl Rules<'_, '_> {
     /// shuffle-and-draw Supporter to play: the searches' line when it reaches the goal (rule
     /// 2), else every harmless play first, then each search in the hand played first or kept,
     /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
-    fn decide(&self, s: &Session, parts: &[Part], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
-        let rule_2 = |s: &Session| match self.next_play(s, parts) {
+    fn decide(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
+        let rule_2 = |s: &Session| match self.next_play(s, needs) {
             Some((rule, command)) => self.by(rule, Decision::Play(command)),
             None => Decision::End,
         };
@@ -653,7 +653,7 @@ impl Rules<'_, '_> {
         }
         let supporters = self.shuffle_and_draw(s);
         // A refused searches' line is dropped: as one reaching nothing, it's never taken.
-        let searches = match self.searches_line(s, parts) {
+        let searches = match self.searches_line(s, needs) {
             Ok(line) => line,
             Err(e) => {
                 self.drop_refused(e, &mut None)?;
@@ -668,24 +668,24 @@ impl Rules<'_, '_> {
             return Ok(self.by(LineRule::SearchesLine, Decision::Line(searches)));
         }
         if supporters.is_empty() {
-            if let Some(command) = self.search_for_a_draw(s, parts) {
+            if let Some(command) = self.search_for_a_draw(s, needs) {
                 return Ok(self.by(LineRule::SearchForADraw, Decision::Play(command)));
             }
             // Rule 5: each drawing Ability usable now is an option; rule 2's search before it
             // by the order rules (`search_or_draw`), else as one more option.
-            let abilities = self.drawing_abilities(s, parts);
+            let abilities = self.drawing_abilities(s, needs);
             if abilities.is_empty() {
                 // Rule 2: a missing goal card first, else each search for a kind of out.
-                if let Some(command) = self.goal_search(s, parts) {
+                if let Some(command) = self.goal_search(s, needs) {
                     return Ok(self.by(LineRule::GoalSearch, Decision::Play(command)));
                 }
-                let options = self.out_searches(s, parts).into_iter().map(Step::Command);
+                let options = self.out_searches(s, needs).into_iter().map(Step::Command);
                 return Ok(self.by(
                     LineRule::OutSearch,
-                    self.best_option(s, parts, kept, "", options)?,
+                    self.best_option(s, needs, kept, "", options)?,
                 ));
             }
-            let first = match self.search_or_draw(s, parts) {
+            let first = match self.search_or_draw(s, needs) {
                 Order::SearchFirst(command) => {
                     return Ok(self.by(LineRule::SearchBeforeTheDraw, Decision::Play(command)));
                 }
@@ -695,10 +695,10 @@ impl Rules<'_, '_> {
             let options = first.into_iter().chain(abilities).map(Step::Command);
             return Ok(self.by(
                 LineRule::DrawingAbility,
-                self.best_option(s, parts, kept, "", options)?,
+                self.best_option(s, needs, kept, "", options)?,
             ));
         }
-        let shuffle = self.before_the_shuffle(s, parts, kept, supporters)?;
+        let shuffle = self.before_the_shuffle(s, needs, kept, supporters)?;
         // Before the first deck search the searches' line can reach only sometimes (all the
         // goal's copies may be prized): then it is one more option.
         if searches.odds() == 0.0 {
@@ -706,7 +706,7 @@ impl Rules<'_, '_> {
         }
         // A refused Supporter's line is dropped: the searches' line stays.
         let shuffle = match shuffle {
-            Decision::Play(command) => match self.after(s, parts, kept, "", Step::Command(command)) {
+            Decision::Play(command) => match self.after(s, needs, kept, "", Step::Command(command)) {
                 Ok(line) => line,
                 Err(e) => {
                     self.drop_refused(e, &mut None)?;
@@ -742,14 +742,14 @@ impl Rules<'_, '_> {
     /// by which copy of a print is which, so rule 2 plays the same line in both. A position
     /// whose searches' line is known to reach nothing skips working it out again; any other
     /// works it out, for its commands.
-    fn searches_line(&self, s: &Session, parts: &[Part]) -> Result<LineStep, SolveError> {
+    fn searches_line(&self, s: &Session, needs: &[Need]) -> Result<LineStep, SolveError> {
         if let Some(key) = self.searches_key(s)
             && self.searches.borrow().get(&key) == Some(&0.0)
         {
             return Ok(LineStep::End { reached: false });
         }
         let key = self.searches_key(s);
-        let line = self.line(s, parts, Mode::Searches, &[])?;
+        let line = self.line(s, needs, Mode::Searches, &[])?;
         if let Some(key) = key {
             self.searches.borrow_mut().insert(key, line.odds());
         }
@@ -782,7 +782,7 @@ impl Rules<'_, '_> {
     fn before_the_shuffle(
         &self,
         s: &Session,
-        parts: &[Part],
+        needs: &[Need],
         kept: &[Id],
         supporters: Vec<Command>,
     ) -> Result<Decision, SolveError> {
@@ -791,15 +791,15 @@ impl Rules<'_, '_> {
         // the rules apply again in each of its groups: harmless plays and searches come after
         // it, right before the Supporter.
         let drawing: Vec<Command> = self
-            .drawing_abilities(s, parts)
+            .drawing_abilities(s, needs)
             .into_iter()
             .filter(|c| command_card(c).is_none_or(|card| !kept.contains(&card)))
             .collect();
         if !drawing.is_empty() {
             let mut keeping = kept.to_vec();
             keeping.extend(drawing.iter().filter_map(command_card));
-            let kept_line = match self.before_the_shuffle(s, parts, &keeping, supporters) {
-                Ok(Decision::Play(command)) => self.after(s, parts, &keeping, "", Step::Command(command)),
+            let kept_line = match self.before_the_shuffle(s, needs, &keeping, supporters) {
+                Ok(Decision::Play(command)) => self.after(s, needs, &keeping, "", Step::Command(command)),
                 Ok(Decision::End) => Ok(LineStep::End { reached: false }),
                 Ok(Decision::Line(line)) => Ok(line),
                 Err(e) => Err(e),
@@ -813,7 +813,7 @@ impl Rules<'_, '_> {
             let mut lines = vec![(keep, print, kept_line)];
             for command in drawing {
                 let (play, print) = self.option_of(s, &Step::Command(command.clone()));
-                let line = self.after(s, parts, kept, "", Step::Command(command));
+                let line = self.after(s, needs, kept, "", Step::Command(command));
                 lines.push((play, print, line));
             }
             let line = one_or_options(s, self.not_refused(lines)?);
@@ -826,7 +826,7 @@ impl Rules<'_, '_> {
             let options = supporters.into_iter().map(Step::Command);
             return Ok(self.by(
                 LineRule::Supporter,
-                self.best_option(s, parts, kept, "", options)?,
+                self.best_option(s, needs, kept, "", options)?,
             ));
         };
         // Played first: it and its cost leave the deck, what it finds goes back.
@@ -840,7 +840,7 @@ impl Rules<'_, '_> {
                 .map_err(|e| self.raised(e))
                 .and_then(|nodes| {
                     *self.played.borrow_mut() = name;
-                    let rest = self.line(&after, parts, Mode::Any, kept)?;
+                    let rest = self.line(&after, needs, Mode::Any, kept)?;
                     Ok(LineStep::Command {
                         odds: rest.odds(),
                         command: search,
@@ -852,7 +852,7 @@ impl Rules<'_, '_> {
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
         keeping.push(card);
-        let kept = self.line(s, parts, Mode::Any, &keeping);
+        let kept = self.line(s, needs, Mode::Any, &keeping);
         let print = s.state().print_of(card).expect("a card in the hand").to_string();
         // Kept first, so it stays first when they're equal.
         let line = one_or_options(
@@ -870,7 +870,7 @@ impl Rules<'_, '_> {
     fn best_option(
         &self,
         s: &Session,
-        parts: &[Part],
+        needs: &[Need],
         kept: &[Id],
         playing: &str,
         options: impl Iterator<Item = Step>,
@@ -879,7 +879,7 @@ impl Rules<'_, '_> {
         if options.len() == 1 {
             return Ok(match options.remove(0) {
                 Step::Command(command) => Decision::Play(command),
-                choice @ Step::Choice(_) => Decision::Line(self.after(s, parts, kept, playing, choice)?),
+                choice @ Step::Choice(_) => Decision::Line(self.after(s, needs, kept, playing, choice)?),
             });
         }
         let target = self.target.borrow().clone();
@@ -887,7 +887,7 @@ impl Rules<'_, '_> {
         for option in options {
             *self.target.borrow_mut() = target.clone();
             let (play, print) = self.option_of(s, &option);
-            let line = self.after(s, parts, kept, playing, option);
+            let line = self.after(s, needs, kept, playing, option);
             lines.push((play, print, line));
         }
         let lines = self.not_refused(lines)?;
@@ -977,7 +977,7 @@ impl Rules<'_, '_> {
     fn after(
         &self,
         s: &Session,
-        parts: &[Part],
+        needs: &[Need],
         kept: &[Id],
         playing: &str,
         step: Step,
@@ -993,7 +993,7 @@ impl Rules<'_, '_> {
         };
         let nodes = play_step(&mut next, &step, &card).map_err(|e| self.raised(e))?;
         *self.played.borrow_mut() = card;
-        let rest = self.line(&next, parts, Mode::Any, kept)?;
+        let rest = self.line(&next, needs, Mode::Any, kept)?;
         let odds = rest.odds();
         Ok(match step {
             Step::Command(command) => LineStep::Command {
@@ -1018,12 +1018,12 @@ impl Rules<'_, '_> {
         &self,
         s: &Session,
         chance: &crate::engine::Chance,
-        parts: &[Part],
+        needs: &[Need],
         playing: &str,
     ) -> Result<LineStep, SolveError> {
         // The earlier draws' groups are exact only if this draw counts the cards each of them
         // counted as harmless all together: all harmless here, or all in one tracked class
-        // (`docs/solver.md`, "Why a draw group's value is exact for the line"). Classes (alike
+        // (`docs/solver.md`, "One model", "Exactness"). Classes (alike
         // or inert cards) only merge prints: when they would split them (an earlier draw before
         // the first deck search, with classes off), this one is built without.
         let split_by = |draw: &super::sure_outs::Draw| {
@@ -1045,15 +1045,20 @@ impl Rules<'_, '_> {
         trace!("draw ({playing}): harmless stack {}", self.trace_stack());
         let Some(mut draw) = self
             .search
-            .draw_groups(s, chance, true, true, true, thinning)
-            .or_else(|| self.search.draw_groups(s, chance, true, false, true, thinning))
+            .draw_groups(s, chance, needs, true, true, true, thinning)
+            .or_else(|| {
+                self.search
+                    .draw_groups(s, chance, needs, true, false, true, thinning)
+            })
         else {
             trace!("draw ({playing}): no draw groups value it, unreached");
             return Ok(LineStep::End { reached: false });
         };
         let mut split = split_by(&draw);
         if split.is_some()
-            && let Some(plain) = self.search.draw_groups(s, chance, true, false, true, thinning)
+            && let Some(plain) = self
+                .search
+                .draw_groups(s, chance, needs, true, false, true, thinning)
         {
             trace!(
                 "draw ({playing}): with classes it splits {}, built again without classes",
@@ -1105,7 +1110,7 @@ impl Rules<'_, '_> {
             });
         }
         self.harmless.borrow_mut().push(draw.harmless_prints());
-        let line = self.groups_of(s, &draw, parts, playing);
+        let line = self.groups_of(s, &draw, needs, playing);
         self.harmless.borrow_mut().pop();
         if let (Some(key), Ok(line)) = (key, &line) {
             self.draws.borrow_mut().insert(key, line.odds());
@@ -1119,7 +1124,7 @@ impl Rules<'_, '_> {
     /// goal's alternative, and the prints each earlier draw counted as harmless, which the
     /// check at this draw and every later one reads. Two positions with the same key differ
     /// only by which of the draw's harmless cards are where, so they have the same view and
-    /// the same value (`docs/solver.md`, "Why a draw group's value is exact for the line"): a
+    /// the same value (`docs/solver.md`, "One model", "Exactness"): a
     /// stored value is the one valuing again would give. Groups that thinned and discarded
     /// the same cards before a Supporter's shuffle reach the same deck and share it. `None`
     /// without transpositions.
@@ -1148,7 +1153,7 @@ impl Rules<'_, '_> {
         &self,
         s: &Session,
         draw: &super::sure_outs::Draw,
-        parts: &[Part],
+        needs: &[Need],
         playing: &str,
     ) -> Result<LineStep, SolveError> {
         let mut outcomes = Vec::new();
@@ -1268,7 +1273,7 @@ impl Rules<'_, '_> {
             self.group_rules
                 .borrow_mut()
                 .push((self.depth.get() + 1, Vec::new()));
-            let line = self.line(&next, parts, Mode::Any, &[]);
+            let line = self.line(&next, needs, Mode::Any, &[]);
             let rules = self
                 .group_rules
                 .borrow_mut()
@@ -1336,7 +1341,7 @@ impl Rules<'_, '_> {
             return Err(e);
         }
         outcomes.sort_by(|a, b| b.chance.total_cmp(&a.chance));
-        let outcomes = self.shown_as_one(outcomes, parts);
+        let outcomes = self.shown_as_one(outcomes, needs);
         Ok(LineStep::Chance {
             odds,
             kind: if draw.prizes {
@@ -1396,13 +1401,13 @@ impl Rules<'_, '_> {
     /// another drawn as often ("Riolu or Solrock"). An entry's chance is its groups' sum, its
     /// odds theirs; its example hand and line are its likeliest group's with a line. Valuing is done: this
     /// only changes what the tree lists. `outcomes` likeliest first.
-    fn shown_as_one(&self, outcomes: Vec<ChanceBranch>, parts: &[Part]) -> Vec<ChanceBranch> {
+    fn shown_as_one(&self, outcomes: Vec<ChanceBranch>, needs: &[Need]) -> Vec<ChanceBranch> {
         let same_odds = |a: f64, b: f64| (a - b).abs() <= 1e-9;
         let goal_card = |print: &Print| {
             self.search
                 .cards
                 .of_print(print)
-                .is_some_and(|card| parts.iter().any(|(group, _)| names(group, print, card)))
+                .is_some_and(|card| needs.iter().any(|need| names(need.cards, print, card)))
         };
         let mut shown: Vec<ChanceBranch> = Vec::new();
         // The entry's example hand and line are its likeliest group's with a line (one answered
@@ -1464,8 +1469,8 @@ impl Rules<'_, '_> {
     /// several could, no cost before a cost, then the narrowest filter; the part with the
     /// fewest searches that can find it goes first. When none can, a search that finds an out
     /// that searches (Ultra Ball for Meowth ex, whose Ability finds a Supporter).
-    fn next_play(&self, s: &Session, parts: &[Part]) -> Option<(LineRule, Command)> {
-        if let Some(command) = self.goal_search(s, parts) {
+    fn next_play(&self, s: &Session, needs: &[Need]) -> Option<(LineRule, Command)> {
+        if let Some(command) = self.goal_search(s, needs) {
             return Some((LineRule::GoalSearch, command));
         }
         let searches = self.searches(s);
@@ -1477,15 +1482,15 @@ impl Rules<'_, '_> {
                 deck.iter()
                     .any(|(print, card)| searching_outs.contains(print) && h.filter_passes(card))
             })
-            .filter(|h| self.has_room(s, parts, h, None))
+            .filter(|h| self.has_room(s, needs, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| (LineRule::OutSearch, h.command.clone()))
     }
 
     /// Rule 2's search for a missing goal card (`next_play`), its part kept as the target;
     /// none: the target cleared.
-    fn goal_search(&self, s: &Session, parts: &[Part]) -> Option<Command> {
-        let missing = self.missing(s, parts);
+    fn goal_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
+        let missing = self.missing(s, needs);
         let searches = self.searches(s);
         let deck = self.deck_prints(s);
         let finds = |search: &HandSearch, wanted: &dyn Fn(&str, &Card) -> bool| {
@@ -1497,7 +1502,7 @@ impl Rules<'_, '_> {
             let able: Vec<&HandSearch> = searches
                 .iter()
                 .filter(|h| finds(h, &|print, card| names(group, print, card)))
-                .filter(|h| self.has_room(s, parts, h, Some(group)))
+                .filter(|h| self.has_room(s, needs, h, Some(group)))
                 .collect();
             let Some(pick) = able.iter().min_by(|a, b| a.preference.cmp(&b.preference)) else {
                 continue;
@@ -1518,7 +1523,7 @@ impl Rules<'_, '_> {
     /// out a search can take from the deck (`wanted_outs`), the preferred search that finds
     /// one, its cost paid from spare cards. Each is an option, valued by its own line; the
     /// search's choice offers each kind again (`out_options`).
-    fn out_searches(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
+    fn out_searches(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
         *self.target.borrow_mut() = None;
         let searches = self.searches(s);
         let deck = self.deck_prints(s);
@@ -1530,7 +1535,7 @@ impl Rules<'_, '_> {
                     deck.iter()
                         .any(|(print, card)| prints.contains(print) && h.filter_passes(card))
                 })
-                .filter(|h| self.has_room(s, parts, h, None))
+                .filter(|h| self.has_room(s, needs, h, None))
                 .min_by(|a, b| a.preference.cmp(&b.preference));
             if let Some(h) = pick
                 && !commands.contains(&h.command)
@@ -1659,7 +1664,7 @@ impl Rules<'_, '_> {
     /// Rule 2's search for a draw: with no shuffle-and-draw Supporter in the hand and the
     /// turn's Supporter not played, the preferred search that can find one in the deck
     /// (Meowth ex's Last-Ditch Catch). Its search takes the one that draws the most (rule 7).
-    fn search_for_a_draw(&self, s: &Session, parts: &[Part]) -> Option<Command> {
+    fn search_for_a_draw(&self, s: &Session, needs: &[Need]) -> Option<Command> {
         let state = s.state();
         if supporter_played_this_turn(state, self.search.cards, self.search.player) {
             return None;
@@ -1671,7 +1676,7 @@ impl Rules<'_, '_> {
                 deck.iter()
                     .any(|(print, card)| h.filter_passes(card) && self.draws_of(s, print).is_some())
             })
-            .filter(|h| self.has_room(s, parts, h, None))
+            .filter(|h| self.has_room(s, needs, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command)
     }
@@ -1689,15 +1694,15 @@ impl Rules<'_, '_> {
     /// - no search finds a goal card or an out: a search whose filter passes a card in the deck
     ///   that is none of those is played first, taking it out of the deck (a thin): a smaller
     ///   deck with the same outs never lowers the draw's odds.
-    fn search_or_draw(&self, s: &Session, parts: &[Part]) -> Order {
-        let Some(command) = self.goal_search(s, parts) else {
+    fn search_or_draw(&self, s: &Session, needs: &[Need]) -> Order {
+        let Some(command) = self.goal_search(s, needs) else {
             // Searches for other kinds of out (a searching out such as Meowth ex, a requirement
             // card the hand doesn't cover for every use left): each valued beside the draws.
-            let outs = self.out_searches(s, parts);
+            let outs = self.out_searches(s, needs);
             if !outs.is_empty() {
                 return Order::Both(outs);
             }
-            return self.thinning_search(s, parts).map_or(Order::DrawFirst, |c| {
+            return self.thinning_search(s, needs).map_or(Order::DrawFirst, |c| {
                 self.thinning.set(true);
                 Order::SearchFirst(c)
             });
@@ -1705,7 +1710,7 @@ impl Rules<'_, '_> {
         let Some(target) = self.target.borrow().clone() else {
             return Order::Both(vec![command]);
         };
-        let missing = self.missing(s, parts);
+        let missing = self.missing(s, needs);
         let deck = self.deck_prints(s);
         let searches = self.searches(s);
         let Some(search) = searches.iter().find(|h| h.command == command) else {
@@ -1740,8 +1745,8 @@ impl Rules<'_, '_> {
     /// A search in the hand that finds no useful card in the deck (a goal card still short, an
     /// out, or a requirement card the hand doesn't cover), but some other card it can take out (rule
     /// 5's thin), its cost paid from spare cards: the first by the fixed preference.
-    fn thinning_search(&self, s: &Session, parts: &[Part]) -> Option<Command> {
-        let missing = self.missing(s, parts);
+    fn thinning_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
+        let missing = self.missing(s, needs);
         let deck = self.deck_prints(s);
         let (outs, _) = self.outs_and_kinds(s);
         let useful = |print: &str, card: &Card| {
@@ -1755,7 +1760,7 @@ impl Rules<'_, '_> {
             .into_iter()
             .filter(|h| !deck.iter().any(|(p, c)| useful(p, c) && h.filter_passes(c)))
             .filter(|h| deck.iter().any(|(p, c)| !useful(p, c) && h.filter_passes(c)))
-            .filter(|h| self.has_room(s, parts, h, None))
+            .filter(|h| self.has_room(s, needs, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command)
     }
@@ -1763,14 +1768,13 @@ impl Rules<'_, '_> {
     /// The answer to a thinning search's choice (rule 5): its discard takes spare cards, its
     /// search one card that is no goal card or out, else a requirement card the hand already
     /// covers.
-    fn answer_thinning(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
+    fn answer_thinning(&self, s: &Session, choice: &crate::engine::Choice, needs: &[Need]) -> Vec<Pick> {
         if choice.kind == ChoiceKind::Search {
             let (outs, _) = self.outs_and_kinds(s);
-            let all: Vec<Part> = alternatives(self.search.goal).into_iter().flatten().collect();
             let takes = |o: &&Pick, covered: bool| {
                 let Pick::Print(print) = o else { return false };
                 self.search.cards.of_print(print).is_some_and(|card| {
-                    !all.iter().any(|(g, _)| names(g, print, card))
+                    !self.search.needs.names(print, card)
                         && match outs.kind_of(print) {
                             None => true,
                             Some(OutKind::Requirement) => covered && self.hand_covers(s, &outs, print, card),
@@ -1787,7 +1791,7 @@ impl Rules<'_, '_> {
                 .into_iter()
                 .collect();
         }
-        let spare = self.spare(s, parts, None);
+        let spare = self.spare(s, needs, None);
         choice
             .options
             .iter()
@@ -1835,11 +1839,11 @@ impl Rules<'_, '_> {
     /// nothing else), legal now, whose costs (discards from the hand) are paid from spare
     /// cards; and the Basic Pokémon in the hand with such an Ability that could use it once
     /// benched. One per print. Read by effect, never by card name.
-    fn drawing_abilities(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
-        if self.missing(s, parts).is_empty() {
+    fn drawing_abilities(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
+        if self.missing(s, needs).is_empty() {
             return Vec::new();
         }
-        let mut found = self.drawing_abilities_in_play(s, parts);
+        let mut found = self.drawing_abilities_in_play(s, needs);
         let state = s.state();
         let legal = self.legal(s);
         let mut benched: Vec<&str> = Vec::new();
@@ -1859,7 +1863,7 @@ impl Rules<'_, '_> {
                 continue;
             }
             let usable = self
-                .drawing_abilities_in_play(&after, parts)
+                .drawing_abilities_in_play(&after, needs)
                 .contains(&Command::UseAbility { pokemon: card });
             if usable {
                 benched.push(print);
@@ -1899,12 +1903,12 @@ impl Rules<'_, '_> {
     }
 
     /// Rule 5's uses of an Ability in play (`drawing_abilities`).
-    fn drawing_abilities_in_play(&self, s: &Session, parts: &[Part]) -> Vec<Command> {
+    fn drawing_abilities_in_play(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
         let state = s.state();
         let me = &state.players[self.search.player as usize];
         let legal = self.legal(s);
         let spare: Vec<&Card> = self
-            .spare_with_requirements(s, parts, None)
+            .spare_with_requirements(s, needs, None)
             .into_iter()
             .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
             .collect();
@@ -1978,7 +1982,6 @@ impl Rules<'_, '_> {
     fn spare_before_shuffle(&self, s: &Session) -> Vec<Id> {
         let state = s.state();
         let (outs, _) = self.outs_and_kinds(s);
-        let parts: Vec<Part> = alternatives(self.search.goal).into_iter().flatten().collect();
         state.players[self.search.player as usize]
             .hand
             .iter()
@@ -1994,7 +1997,7 @@ impl Rules<'_, '_> {
                     matches!(&def.effect, CardEffect::Supporter(script) if shuffle_then_draw(script).is_some())
                 });
                 !shuffles
-                    && !parts.iter().any(|(g, _)| names(g, print, card))
+                    && !self.search.needs.names(print, card)
                     && outs.kind_of(print).is_none()
             })
             .collect()
@@ -2010,7 +2013,7 @@ impl Rules<'_, '_> {
         self.legal(s).into_iter().find(|command| {
             thin.harmless_play(
                 self.search.cards,
-                self.search.goal,
+                &self.search.needs,
                 state,
                 self.search.player,
                 command,
@@ -2091,7 +2094,7 @@ impl Rules<'_, '_> {
         let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
         outs_and_kinds(
             self.search.cards,
-            self.search.goal,
+            &self.search.needs,
             s.state(),
             player,
             decklist,
@@ -2099,20 +2102,20 @@ impl Rules<'_, '_> {
         )
     }
 
-    /// The groups of the parts still short in the hand.
-    fn missing<'g>(&self, s: &Session, parts: &[Part<'g>]) -> Vec<&'g CardGroup> {
+    /// The cards of the needs still short in the hand.
+    fn missing<'g>(&self, s: &Session, needs: &[Need<'g>]) -> Vec<&'g CardGroup> {
         let state = s.state();
         let hand = &state.players[self.search.player as usize].hand;
-        parts
+        needs
             .iter()
-            .filter(|(group, n)| {
+            .filter(|need| {
                 let have = hand
                     .iter()
-                    .filter(|&&id| self.search.in_group(group, state, id))
+                    .filter(|&&id| self.search.in_group(need.cards, state, id))
                     .count();
-                (have as u32) < *n
+                (have as u32) < need.count
             })
-            .map(|(group, _)| *group)
+            .map(|need| need.cards)
             .collect()
     }
 
@@ -2211,10 +2214,10 @@ impl Rules<'_, '_> {
     /// missing part (or for a searching out, when another part has no search of its own), and
     /// what an out or an Ability still to use needs. Discarding a card the line never uses
     /// changes nothing it does, so its odds stand.
-    fn spare(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
+    fn spare(&self, s: &Session, needs: &[Need], target: Option<&CardGroup>) -> Vec<Id> {
         let state = s.state();
         let (outs, _) = self.outs_and_kinds(s);
-        self.spare_with_requirements(s, parts, target)
+        self.spare_with_requirements(s, needs, target)
             .into_iter()
             .filter(|&id| {
                 state
@@ -2226,19 +2229,19 @@ impl Rules<'_, '_> {
 
     /// `spare`, with requirement cards counted spare too: what a drawing Ability's cost
     /// may take (the Basic Fighting Energy Lunar Cycle discards).
-    fn spare_with_requirements(&self, s: &Session, parts: &[Part], target: Option<&CardGroup>) -> Vec<Id> {
+    fn spare_with_requirements(&self, s: &Session, needs: &[Need], target: Option<&CardGroup>) -> Vec<Id> {
         let state = s.state();
         let hand = &state.players[self.search.player as usize].hand;
         let mut kept: Vec<Id> = Vec::new();
-        for (group, n) in parts {
+        for need in needs {
             let counted = hand
                 .iter()
-                .filter(|&&id| self.search.in_group(group, state, id))
-                .take(*n as usize);
+                .filter(|&&id| self.search.in_group(need.cards, state, id))
+                .take(need.count as usize);
             kept.extend(counted);
         }
         let others: Vec<&CardGroup> = self
-            .missing(s, parts)
+            .missing(s, needs)
             .into_iter()
             .filter(|g| Some(*g) != target)
             .collect();
@@ -2300,10 +2303,10 @@ impl Rules<'_, '_> {
 
     /// Whether the search's costs can be paid from spare cards (`spare`, for `target`): only
     /// discards from the hand are paid by the rules.
-    fn has_room(&self, s: &Session, parts: &[Part], search: &HandSearch, target: Option<&CardGroup>) -> bool {
+    fn has_room(&self, s: &Session, needs: &[Need], search: &HandSearch, target: Option<&CardGroup>) -> bool {
         let state = s.state();
         let spare: Vec<&Card> = self
-            .spare(s, parts, target)
+            .spare(s, needs, target)
             .into_iter()
             .filter(|&id| id != search.card)
             .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
@@ -2313,7 +2316,7 @@ impl Rules<'_, '_> {
 
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
     /// a discard takes spare cards.
-    fn answer(&self, s: &Session, choice: &crate::engine::Choice, parts: &[Part]) -> Vec<Pick> {
+    fn answer(&self, s: &Session, choice: &crate::engine::Choice, needs: &[Need]) -> Vec<Pick> {
         // Which Pokémon a Tool goes onto (or Rare Candy evolves), which Benched Pokémon
         // Switch brings in, or which mode of a "Choose 1" card runs (Kieran's: a switch or
         // more damage), doesn't change an In hand goal: the first that may. A card whose modes
@@ -2325,7 +2328,7 @@ impl Rules<'_, '_> {
             return choice.options.iter().take(choice.min as usize).cloned().collect();
         }
         if self.thinning.get() {
-            return self.answer_thinning(s, choice, parts);
+            return self.answer_thinning(s, choice, needs);
         }
         if self.before_shuffle.get() {
             return self.answer_before_shuffle(s, choice);
@@ -2333,9 +2336,9 @@ impl Rules<'_, '_> {
         if choice.kind == ChoiceKind::Discard {
             let target = self.target.borrow();
             let spare = if self.paying_for_a_draw.get() {
-                self.spare_with_requirements(s, parts, None)
+                self.spare_with_requirements(s, needs, None)
             } else {
-                self.spare(s, parts, target.as_ref())
+                self.spare(s, needs, target.as_ref())
             };
             return choice
                 .options
@@ -2349,7 +2352,7 @@ impl Rules<'_, '_> {
             return choice.options.clone();
         }
         // The part the search was chosen for first, then the other missing ones.
-        let mut missing = self.missing(s, parts);
+        let mut missing = self.missing(s, needs);
         if let Some(target) = self.target.borrow().as_ref()
             && let Some(i) = missing.iter().position(|g| *g == target)
         {
@@ -2362,7 +2365,10 @@ impl Rules<'_, '_> {
         let mut taken = vec![false; choice.options.len()];
         let mut picks = Vec::new();
         for group in &missing {
-            let at_least = parts.iter().find(|(g, _)| g == group).map_or(0, |(_, n)| *n);
+            let at_least = needs
+                .iter()
+                .find(|need| need.cards == *group)
+                .map_or(0, |need| need.count);
             let have = hand
                 .iter()
                 .filter(|&&id| self.search.in_group(group, state, id))
@@ -2441,7 +2447,7 @@ impl Rules<'_, '_> {
                         self.search.thin.as_ref().is_some_and(|thin| {
                             thin.harmless_play(
                                 self.search.cards,
-                                self.search.goal,
+                                &self.search.needs,
                                 after.state(),
                                 self.search.player,
                                 &bench,
@@ -2541,25 +2547,15 @@ pub(super) fn known_deck(s: &Session, player: crate::game::Player) -> crate::gam
         .unwrap_or_default()
 }
 
-/// The goal as alternatives (its `or`s spread out), each a list of In hand parts.
-fn alternatives(goal: &Goal) -> Vec<Vec<Part<'_>>> {
-    match goal {
-        Goal::InHand { cards, at_least } => vec![vec![(cards, *at_least)]],
-        Goal::Or { parts } => parts.iter().flat_map(alternatives).collect(),
-        Goal::And { parts } => parts.iter().fold(vec![Vec::new()], |acc, part| {
-            let alts = alternatives(part);
-            acc.iter()
-                .flat_map(|a| {
-                    alts.iter().map(move |b| {
-                        let mut both = a.clone();
-                        both.extend(b.iter().copied());
-                        both
-                    })
-                })
-                .collect()
-        }),
-        Goal::InPlay { .. } | Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => vec![],
-    }
+/// What the ways left need for each of the goal's alternatives (`pieces.rs`): the goal's parts
+/// declare the pieces, and the rules read only these. None when a part's pieces aren't on the
+/// model yet.
+fn alternatives(goal: &Goal) -> Vec<Vec<Need<'_>>> {
+    pieces::alternatives(goal)
+        .unwrap_or_default()
+        .iter()
+        .map(|alternative| pieces::needs(alternative))
+        .collect()
 }
 
 /// The line tree of a line's steps, ending in `end`: each step at the odds after it.

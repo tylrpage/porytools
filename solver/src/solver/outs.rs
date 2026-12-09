@@ -48,7 +48,7 @@ use crate::game::record::Contents;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 
 use super::facts::{self, EffectFacts};
-use super::reach::{names, reads_only_the_hand};
+use super::pieces::Needs;
 use super::{Goal, Search, SolveError};
 use crate::engine::Session;
 
@@ -131,7 +131,14 @@ pub fn outs(cards: &Cards, record: &Record, node: Option<usize>, goal: &Goal) ->
     let known = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
     let state = game::fold(&known, node).map_err(SolveError::Record)?;
     let decklist = known.start.players[player as usize].deck.contents.clone();
-    Ok(listed_outs(cards, goal, &state, player, decklist.as_ref(), true))
+    Ok(listed_outs(
+        cards,
+        &Needs::of(goal),
+        &state,
+        player,
+        decklist.as_ref(),
+        true,
+    ))
 }
 
 impl Search<'_> {
@@ -143,7 +150,7 @@ impl Search<'_> {
             .as_ref();
         listed_outs(
             self.cards,
-            self.goal,
+            &self.needs,
             s.state(),
             self.player,
             decklist,
@@ -161,7 +168,7 @@ impl Search<'_> {
             .as_ref();
         required(
             self.cards,
-            self.goal,
+            &self.needs,
             s.state(),
             self.player,
             decklist,
@@ -175,20 +182,20 @@ impl Search<'_> {
 /// with `ability_copies`, a second copy of an Ability isn't an out.
 pub(super) fn outs_at(
     cards: &Cards,
-    goal: &Goal,
+    needs: &Needs,
     state: &State,
     player: Player,
     decklist: Option<&Contents>,
     ability_copies: bool,
 ) -> Outs {
-    outs_and_kinds(cards, goal, state, player, decklist, ability_copies).0
+    outs_and_kinds(cards, needs, state, player, decklist, ability_copies).0
 }
 
 /// As `outs_at`, with what kind of out each print of the decklist would be wherever its
 /// copies are (an out in the hand with no copy left in the deck included).
 pub(super) fn outs_and_kinds(
     cards: &Cards,
-    goal: &Goal,
+    needs: &Needs,
     state: &State,
     player: Player,
     decklist: Option<&Contents>,
@@ -217,7 +224,7 @@ pub(super) fn outs_and_kinds(
         .iter()
         .filter_map(|(print, copies)| Some((print, cards.of_print(print)?, in_deck(print, *copies))))
         .collect();
-    let to_play = !reads_only_the_hand(goal);
+    let to_play = !needs.only_the_hand();
     let supporter_played = super::inert::supporter_spent_or_playing(state, cards, player);
     let given = if ability_copies {
         given_in_play(cards, state, player, list)
@@ -234,7 +241,7 @@ pub(super) fn outs_and_kinds(
     // find a goal card or an out.
     let mut kinds: Vec<Option<OutKind>> = all
         .iter()
-        .map(|(print, card, _)| names_card(goal, print, card).then_some(OutKind::Named))
+        .map(|(print, card, _)| needs.out(print, card).then_some(OutKind::Named))
         .collect();
     // The Abilities of the player's Pokémon in play still to use this turn that can bring a
     // goal card or an out (Lunar Cycle draws): what they require is an out too.
@@ -252,7 +259,7 @@ pub(super) fn outs_and_kinds(
                 let print = state.print_of(id)?;
                 let i = all.iter().position(|(p, _, _)| p.as_str() == print);
                 let card = cards.of_print(print)?;
-                (names_card(goal, print, card) || i.is_some_and(|i| kinds[i].is_some())).then_some(card)
+                (needs.out(print, card) || i.is_some_and(|i| kinds[i].is_some())).then_some(card)
             })
             .collect();
         let finds = Finds {
@@ -347,13 +354,13 @@ fn supported(card: &Card) -> bool {
 /// card in the hand is listed too (owner, 2026-12-04).
 pub(super) fn listed_outs(
     cards: &Cards,
-    goal: &Goal,
+    needs: &Needs,
     state: &State,
     player: Player,
     decklist: Option<&Contents>,
     ability_copies: bool,
 ) -> Outs {
-    let (mut outs, every) = outs_and_kinds(cards, goal, state, player, decklist, ability_copies);
+    let (mut outs, every) = outs_and_kinds(cards, needs, state, player, decklist, ability_copies);
     let Some(list) = decklist else {
         return outs;
     };
@@ -388,7 +395,7 @@ pub(super) fn listed_outs(
     let finds = Finds {
         in_deck: &in_deck,
         in_discard: &in_discard,
-        to_play: !reads_only_the_hand(goal),
+        to_play: !needs.only_the_hand(),
     };
     let usable = usable_in_play(cards, state, player);
     let mut abilities: Vec<(Out, &Script)> = Vec::new();
@@ -584,7 +591,7 @@ impl Required<'_> {
 /// only shrinks, and a card once untracked stays untracked ("Why spent is exact").
 pub(super) fn required<'c>(
     cards: &'c Cards,
-    goal: &Goal,
+    needs: &Needs,
     state: &State,
     player: Player,
     decklist: Option<&Contents>,
@@ -620,14 +627,14 @@ pub(super) fn required<'c>(
 
     // What kind of out each print is wherever its copies are, a search or recovery finding any
     // card of the decklist that is a goal card or an out.
-    let to_play = !reads_only_the_hand(goal);
+    let to_play = !needs.only_the_hand();
     let any_use: Vec<Option<&Script>> = all
         .iter()
         .map(|(_, card, _)| usable_script(card, false, &[]))
         .collect();
     let mut kinds: Vec<Option<OutKind>> = all
         .iter()
-        .map(|(print, card, _)| names_card(goal, print, card).then_some(OutKind::Named))
+        .map(|(print, card, _)| needs.out(print, card).then_some(OutKind::Named))
         .collect();
     let finds_of = |kinds: &[Option<OutKind>]| -> Vec<&Card> {
         all.iter()
@@ -801,25 +808,6 @@ pub(super) fn hand_covers(
         .filter(|&&id| state.print_of(id) == Some(print))
         .count();
     held >= uses
-}
-
-/// Whether the goal names the card: a card of an In hand or In play part's group, the Pokémon
-/// of a Can attack or Energy attached part, the Energy an Energy attached part counts.
-fn names_card(goal: &Goal, print: &str, card: &Card) -> bool {
-    match goal {
-        Goal::InHand { cards, .. } | Goal::InPlay { cards, .. } => names(cards, print, card),
-        Goal::CanAttack { pokemon, .. } => card.name == *pokemon,
-        Goal::EnergyAttached { pokemon, energy, .. } => {
-            card.name == *pokemon
-                || match energy {
-                    Some(energy) => cards::energy_may_provide(card)
-                        .iter()
-                        .any(|u| u.counts_for(energy)),
-                    None => card.kind == Kind::Energy,
-                }
-        }
-        Goal::And { parts } | Goal::Or { parts } => parts.iter().any(|g| names_card(g, print, card)),
-    }
 }
 
 /// The script the player could use with the card drawn: an Item's, a Supporter's while the

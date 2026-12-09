@@ -73,11 +73,9 @@ use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn}
 use crate::game::record::Contents;
 use crate::game::{Player, Print, State};
 
-use super::Goal;
 use super::facts::EffectFacts;
-use super::reach::{
-    Shufflers, hand_shufflers, names_read_in_play, reads_only_the_hand, shuffles_hand_effect,
-};
+use super::pieces::Needs;
+use super::reach::{Shufflers, hand_shufflers, names_read_in_play, shuffles_hand_effect};
 
 /// More distinct search filters than this in a decklist: no inert cards.
 const MAX_FILTERS: usize = 16;
@@ -141,11 +139,11 @@ impl Inert {
     /// With `live_filters`, only filters a usable card carries split classes ("Live filters").
     pub(super) fn new(
         cards: &Cards,
-        goal: &Goal,
+        needs: &Needs,
         decklist: Option<&Contents>,
         live_filters: bool,
     ) -> Option<Inert> {
-        if !reads_only_the_hand(goal) {
+        if !needs.only_the_hand() {
             return None;
         }
         let list = decklist?;
@@ -288,8 +286,8 @@ impl Inert {
     }
 
     /// What a card of the player's can be inert as, for the goal.
-    pub(super) fn of(&self, goal: &Goal, print: &str, card: &Card) -> InertAs {
-        if goal.may_tell_apart(print, card) {
+    pub(super) fn of(&self, needs: &Needs, print: &str, card: &Card) -> InertAs {
+        if needs.names(print, card) {
             return InertAs::Never;
         }
         let signature = self

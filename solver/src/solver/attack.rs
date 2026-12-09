@@ -256,8 +256,7 @@ struct Rules<'r, 'c> {
     skipped: RefCell<Vec<Skip>>,
     positions: Cell<u64>,
     /// The prints each draw the line is inside counted as harmless, outermost first: a later
-    /// draw must count them together (`docs/solver.md`, "Why a draw group's value is exact for
-    /// the line").
+    /// draw must count them together (`docs/solver.md`, "One model", "Exactness").
     harmless: RefCell<Vec<Vec<Print>>>,
 }
 
@@ -2441,7 +2440,7 @@ impl<'c> Rules<'_, 'c> {
         let tracked = self.tracked(s);
         let groups_of = |classes: bool| {
             self.search
-                .draw_groups_for(s, chance, true, classes, true, false, Some(&tracked))
+                .draw_groups_for(s, chance, &[], true, classes, true, false, Some(&tracked))
         };
         let split_by = |draw: &Draw| {
             self.harmless.borrow().iter().find_map(|earlier| {

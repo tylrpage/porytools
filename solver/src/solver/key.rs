@@ -66,7 +66,7 @@ use crate::game::queries::{
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
 
-use super::Goal;
+use super::pieces::Needs;
 
 /// A position's key, or a card's or command's class: plain numbers, prints interned.
 pub(super) type Key = Vec<u32>;
@@ -131,7 +131,7 @@ pub(super) struct Keys<'a> {
     cards: &'a Cards,
     prints: RefCell<HashMap<String, u32>>,
     /// Alike cards: the goal and the turn player, when their classes merge.
-    alike: Option<(&'a Goal, Player)>,
+    alike: Option<(Needs<'a>, Player)>,
     /// Whether alike cards (M6 11) are on: with only inert cards, they're their own class.
     alike_on: bool,
     /// Inert cards, when they can be.
@@ -195,14 +195,14 @@ impl<'a> Keys<'a> {
     /// `inert` is given.
     pub(super) fn classes(
         cards: &'a Cards,
-        goal: &'a Goal,
+        needs: Needs<'a>,
         player: Player,
         last_turn: u32,
         alike_on: bool,
         inert: Option<Inert>,
     ) -> Keys<'a> {
         Keys {
-            alike: Some((goal, player)),
+            alike: Some((needs, player)),
             alike_on,
             inert,
             last_turn,
@@ -264,7 +264,7 @@ impl<'a> Keys<'a> {
         if self.merged.borrow().contains(&print) {
             return MERGED;
         }
-        let Some((goal, _)) = self.alike else {
+        let Some((needs, _)) = &self.alike else {
             return print;
         };
         let Mode::On {
@@ -289,15 +289,15 @@ impl<'a> Keys<'a> {
             let inert_as = self
                 .inert
                 .as_ref()
-                .map_or(InertAs::Never, |inert| inert.of(goal, name, card));
-            if self.irrelevant && !goal.may_tell_apart(name, card) {
+                .map_or(InertAs::Never, |inert| inert.of(needs, name, card));
+            if self.irrelevant && !needs.names(name, card) {
                 let kind = match card.is_basic_pokemon() {
                     true => Alike::IrrelevantBasic,
                     false => Alike::IrrelevantOther,
                 };
                 return (kind, inert_as);
             }
-            if !self.alike_on || card.kind != Kind::Trainer || goal.may_tell_apart(name, card) {
+            if !self.alike_on || card.kind != Kind::Trainer || needs.names(name, card) {
                 return (Alike::Itself, inert_as);
             }
             let blank = crate::cards::of(&card.id).is_none();
@@ -482,7 +482,7 @@ impl<'a> Keys<'a> {
         let mode = table.mode;
         for p in 0..2u8 {
             let me = &state.players[p as usize];
-            let mine = self.alike.is_some_and(|(_, player)| player == p);
+            let mine = self.alike.as_ref().is_some_and(|(_, player)| *player == p);
             let class = |id: Id| {
                 let print = self.print(state, id);
                 if mine { self.class(print, mode) } else { print }
@@ -573,7 +573,10 @@ impl<'a> Keys<'a> {
                 continue;
             };
             let print = self.print(state, id);
-            let mine = self.alike.is_some_and(|(_, player)| player as usize == p);
+            let mine = self
+                .alike
+                .as_ref()
+                .is_some_and(|(_, player)| *player as usize == p);
             let class = if mine {
                 self.class(print, table.mode)
             } else {

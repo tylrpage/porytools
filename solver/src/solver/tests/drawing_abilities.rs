@@ -760,3 +760,48 @@ fn enriching_energy_in_hand_is_a_draw_out_and_attaching_it_matches_the_reference
         assert_eq!(enriching[0].place, crate::solver::OutPlace::Hand);
     }
 }
+
+#[test]
+#[ignore = "known gap (docs/solver.md, \"One model\", \"Exactness\"): a thin after a draw reads the deck's harmless cards"]
+fn a_thin_after_a_draw_is_never_above_the_reference_search() {
+    // "Mega Lucario ex in hand" (Poké Pad can't find it: a Rule Box). Lunatone Active, Solrock
+    // on the Bench; the Draw 4 Supporter and 4 Psychic Energy in hand; the deck holds a Poké
+    // Pad, 2 Mega Lucario ex, 3 Basic Fighting Energy, 2 Psychic Energy and 1 Hariyama, the
+    // only card Poké Pad can take. After the Supporter's draw, a hand with Poké Pad and a
+    // Basic Fighting Energy thins Hariyama out before Lunar Cycle, unless it drew the Hariyama.
+    // Both hands are in one draw group (Hariyama and Psychic Energy are harmless, counted
+    // together), valued by the example hand that can thin: 81.23% to the reference's 80.97%.
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 2),
+        (DRAW_4_SUPPORTER, 1),
+        (MEGA_LUCARIO_EX, 2),
+        (FIGHTING, 3),
+        (PSYCHIC, 12),
+        (HARIYAMA, 1),
+    ]);
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 9);
+    let goal = in_hand(MEGA_LUCARIO_EX, 1);
+    let record = s.record().clone();
+    let reference = number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(
+        odds <= reference + 1e-9,
+        "{odds} above the reference's {reference}"
+    );
+}
