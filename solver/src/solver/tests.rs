@@ -20,6 +20,7 @@ mod discard_choice;
 mod draw_before_shuffle;
 mod drawing_abilities;
 mod draws_on_pieces;
+mod energy_attached;
 mod goals;
 mod in_hand_no_way;
 mod in_play_loop;
@@ -35,8 +36,8 @@ mod report;
 mod setup;
 mod small_boards;
 mod spent_outs;
-mod take_nothing;
 mod sure_out_groups;
+mod take_nothing;
 mod thin;
 #[cfg(feature = "trace")]
 mod trace;

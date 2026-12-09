@@ -12,8 +12,8 @@
 //! only the outs and the piece with no way (`outs_and_no_way`), the draw groups' classes
 //! (`tracked`) and the thin before a shuffle (`thinning_play`).
 //!
-//! Scope: Can attack and In play (of 1 Pokémon card or group) parts, alone, in an `or`, or in
-//! an `and` with In hand parts (their cards in the hand kept, M6b 19).
+//! Scope: Can attack, Energy attached and In play (of 1 Pokémon card or group) parts, alone, in
+//! an `or`, or in an `and` with In hand parts (their cards in the hand kept, M6b 19).
 
 use std::cell::Cell;
 
@@ -21,8 +21,7 @@ use crate::card_data::{Card, Kind};
 use crate::cards::{self, CardEffect, Script, Status, Unit};
 use crate::engine::continuous;
 use crate::engine::{
-    Choice, ChoiceKind, Command, Effect, Filter, Pause, Pick, Reason, Session,
-    Type, skips_stage_1,
+    Choice, ChoiceKind, Command, Effect, Filter, Pause, Pick, Reason, Session, Type, skips_stage_1,
 };
 use crate::game::action::{ConditionKind, Zone};
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
@@ -52,10 +51,11 @@ pub(super) fn covers(goal: &Goal) -> bool {
     }
 }
 
-/// A goal the pieces answer: a Can attack part, an In play part of 1, or an `or` of them.
+/// A goal the pieces answer: a Can attack part, an Energy attached part, an In play part of 1,
+/// or an `or` of them.
 fn of_pieces(goal: &Goal) -> bool {
     match goal {
-        Goal::CanAttack { .. } | Goal::InPlay { at_least: 1, .. } => true,
+        Goal::CanAttack { .. } | Goal::EnergyAttached { .. } | Goal::InPlay { at_least: 1, .. } => true,
         Goal::Or { parts } => !parts.is_empty() && parts.iter().all(of_pieces),
         _ => false,
     }
@@ -68,22 +68,37 @@ enum Want<'g> {
     Attack { pokemon: &'g str, attack: &'g str },
     /// X in play at the place (pieces a, and b for the Active Spot).
     InPlay { group: &'g CardGroup, place: Place },
+    /// X in play with `at_least` Energy of the type (or Energy cards) attached: the Energy
+    /// piece (an Energy attached part, M6b 23).
+    Energy {
+        pokemon: &'g str,
+        ty: Option<Type>,
+        at_least: u32,
+    },
 }
 
 impl Want<'_> {
-    /// Whether the card (of this print) can be X, and its attack's position (an In play part:
-    /// 0).
-    fn fits(&self, card: &Card, print: &str) -> Option<u8> {
+    /// Whether the card (of this print) can be X, and what its Energy piece asks of it (an In
+    /// play part: nothing, `Cost::Attack(0)` unread).
+    fn fits(&self, card: &Card, print: &str) -> Option<Cost> {
         match self {
             Want::Attack { pokemon, attack } if card.name == *pokemon => card
                 .attacks
                 .iter()
                 .position(|a| a.name == *attack)
-                .map(|i| i as u8),
+                .map(|i| Cost::Attack(i as u8)),
             Want::Attack { .. } => None,
             Want::InPlay { group, .. } => (card.kind == Kind::Pokemon
                 && (group.prints.iter().any(|p| p == print) || group.names.contains(&card.name)))
-            .then_some(0),
+            .then_some(Cost::Attack(0)),
+            Want::Energy {
+                pokemon,
+                ty,
+                at_least,
+            } => (card.kind == Kind::Pokemon && card.name == *pokemon).then_some(Cost::Units {
+                ty: *ty,
+                at_least: *at_least,
+            }),
         }
     }
 
@@ -91,13 +106,101 @@ impl Want<'_> {
         match self {
             Want::Attack { .. } => Place::Active,
             Want::InPlay { place, .. } => *place,
+            Want::Energy { .. } => Place::InPlay,
         }
     }
 
     fn attack(&self) -> Option<&str> {
         match self {
             Want::Attack { attack, .. } => Some(attack),
-            Want::InPlay { .. } => None,
+            Want::InPlay { .. } | Want::Energy { .. } => None,
+        }
+    }
+
+    /// Whether the part has the Energy piece (Can attack, Energy attached).
+    fn energy(&self) -> bool {
+        !matches!(self, Want::InPlay { .. })
+    }
+}
+
+/// What the Energy piece asks of X: the cost of its attack (by its position on X's top card),
+/// or at least `at_least` units of Energy that count as `ty` (with none, Energy cards), as an
+/// Energy attached part counts them (`Search::holds_part`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Cost {
+    Attack(u8),
+    Units { ty: Option<Type>, at_least: u32 },
+}
+
+impl Default for Cost {
+    fn default() -> Self {
+        Cost::Attack(0)
+    }
+}
+
+/// The type an Energy attached part names (`cards.json`'s name), none for Any.
+pub(super) fn energy_type(energy: &Option<String>) -> Option<Type> {
+    energy.as_deref().and_then(cards::type_named)
+}
+
+impl Cost {
+    /// The units the player's Pokémon `x` (by its bottom card) is short of, with `more`
+    /// attached too: `u32::MAX` when it isn't in play or has no such attack.
+    pub(super) fn short(self, s: &Session, player: Player, x: Id, more: &[&Card]) -> u32 {
+        let me = &s.state().players[player as usize];
+        let Some(pk) = me.active.iter().chain(&me.bench).find(|pk| pk.stack[0] == x) else {
+            return u32::MAX;
+        };
+        let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
+            return u32::MAX;
+        };
+        let attached: Vec<&Card> = pk
+            .attached
+            .iter()
+            .filter_map(|&id| s.card(id))
+            .chain(more.iter().copied())
+            .collect();
+        match self {
+            Cost::Attack(position) => {
+                let Some(cost) = continuous::attack_cost_of(s, player, x, position) else {
+                    return u32::MAX;
+                };
+                let units: Vec<Unit> = attached
+                    .iter()
+                    .flat_map(|card| cards::energy_provided(card, holder))
+                    .collect();
+                shortage(&units, &cost)
+            }
+            Cost::Units { .. } => self.short_printed(holder, &attached),
+        }
+    }
+
+    /// The units a card that can be X, out of play, would be short of with only `attached` on
+    /// it: its printed cost for an attack.
+    pub(super) fn short_printed(self, holder: &Card, attached: &[&Card]) -> u32 {
+        match self {
+            Cost::Attack(position) => {
+                let Some(cost) = holder.attacks.get(position as usize).map(|a| &a.cost) else {
+                    return u32::MAX;
+                };
+                let units: Vec<Unit> = attached
+                    .iter()
+                    .flat_map(|card| cards::energy_provided(card, holder))
+                    .collect();
+                shortage(&units, cost)
+            }
+            Cost::Units { ty, at_least } => {
+                let counted = match ty {
+                    // Energy cards, for Any.
+                    None => attached.iter().filter(|c| c.kind == Kind::Energy).count(),
+                    Some(ty) => attached
+                        .iter()
+                        .flat_map(|card| cards::energy_provided(card, holder))
+                        .filter(|u| u.counts_for(ty.name()))
+                        .count(),
+                };
+                at_least.saturating_sub(counted as u32)
+            }
         }
     }
 }
@@ -106,6 +209,15 @@ impl Want<'_> {
 fn alternatives(goal: &Goal) -> Vec<Want<'_>> {
     match goal {
         Goal::CanAttack { pokemon, attack } => vec![Want::Attack { pokemon, attack }],
+        Goal::EnergyAttached {
+            pokemon,
+            energy,
+            at_least,
+        } => vec![Want::Energy {
+            pokemon,
+            ty: energy_type(energy),
+            at_least: *at_least,
+        }],
         Goal::InPlay { cards, place, .. } => vec![Want::InPlay {
             group: cards,
             place: *place,
@@ -293,8 +405,8 @@ struct Candidate<'c> {
     searched: bool,
     /// Its bottom card.
     x: Id,
-    /// The attack's position on its top card.
-    position: u8,
+    /// What its Energy piece asks of it.
+    cost: Cost,
     /// A play that turned something off made it (M6b 11): its pieces with no way left name
     /// none, since the candidate it came from is named.
     variant: bool,
@@ -328,7 +440,7 @@ struct Turn {
 #[derive(Clone, Default)]
 struct Ctx {
     x: Id,
-    position: u8,
+    cost: Cost,
     /// The card a search being answered is for.
     find: Option<Print>,
     /// The card being played (a "Choose 1" takes its switching mode).
@@ -364,7 +476,7 @@ impl<'c> Rules<'_, 'c> {
             let more = self.off_variants(c, want)?;
             if more
                 .iter()
-                .any(|v| !self.pieces(&v.at, v.x, v.position, want).stopped)
+                .any(|v| !self.pieces(&v.at, v.x, v.cost, want).stopped)
             {
                 cleared.push(i);
             }
@@ -390,7 +502,7 @@ impl<'c> Rules<'_, 'c> {
         }
         let mut alive: Vec<&Print> = Vec::new();
         for (i, c) in candidates.iter().enumerate() {
-            let pieces = self.pieces(&c.at, c.x, c.position, want);
+            let pieces = self.pieces(&c.at, c.x, c.cost, want);
             if pieces.stopped {
                 if i < base && !cleared.contains(&i) {
                     // Nothing in the hand clears it: a draw may still find a way's card.
@@ -400,7 +512,7 @@ impl<'c> Rules<'_, 'c> {
                 continue;
             }
             let turn = self.turn(&c.at);
-            let ways = self.ways(&c.at, &pieces, &turn, c.x, c.position);
+            let ways = self.ways(&c.at, &pieces, &turn, c.x, c.cost);
             if let Some(piece) = ways.no_way.clone() {
                 if c.variant || self.stadium_in_deck_may_help(s) {
                     // The candidate it came from is named, or has a way of its own; or a
@@ -446,7 +558,7 @@ impl<'c> Rules<'_, 'c> {
     /// an In play part's first card's.
     fn pokemon_name(&self, want: Want) -> String {
         match want {
-            Want::Attack { pokemon, .. } => pokemon.to_string(),
+            Want::Attack { pokemon, .. } | Want::Energy { pokemon, .. } => pokemon.to_string(),
             Want::InPlay { group, .. } => group
                 .prints
                 .iter()
@@ -502,14 +614,14 @@ impl<'c> Rules<'_, 'c> {
                 .print_of(*pk.stack.last().unwrap_or(&pk.stack[0]))
                 .unwrap_or_default();
             let active = i == 0 && me.active.is_some();
-            if let Some(position) = want.fits(top, print).filter(|_| fits_place(active)) {
+            if let Some(cost) = want.fits(top, print).filter(|_| fits_place(active)) {
                 out.push(Candidate {
                     at: s.clone(),
                     prefix: Vec::new(),
                     put: None,
                     searched: false,
                     x: pk.stack[0],
-                    position,
+                    cost,
                     variant: false,
                     off: None,
                 });
@@ -562,7 +674,7 @@ impl<'c> Rules<'_, 'c> {
             let Some(card) = cards.of_print(print) else {
                 continue;
             };
-            let Some(position) = want.fits(card, print) else {
+            let Some(cost) = want.fits(card, print) else {
                 continue;
             };
             let mut ways: Vec<(Id, Vec<Put>)> = Vec::new();
@@ -592,7 +704,7 @@ impl<'c> Rules<'_, 'c> {
                 }
             }
             for (bottom, steps) in ways {
-                if let Some(c) = self.put_into_play(s, print, position, bottom, &steps)? {
+                if let Some(c) = self.put_into_play(s, print, cost, bottom, &steps)? {
                     out.push(c);
                 }
             }
@@ -606,7 +718,7 @@ impl<'c> Rules<'_, 'c> {
         &self,
         s: &Session<'c>,
         print: &str,
-        position: u8,
+        cost: Cost,
         bottom: Id,
         steps: &[Put],
     ) -> Result<Option<Candidate<'c>>, SolveError> {
@@ -623,7 +735,7 @@ impl<'c> Rules<'_, 'c> {
         }
         let ctx = Ctx {
             x: bottom,
-            position,
+            cost,
             evolve_to: Some(print.to_string()),
             keep,
             ..Ctx::default()
@@ -684,7 +796,7 @@ impl<'c> Rules<'_, 'c> {
             put: Some(print.to_string()),
             searched: steps.iter().any(|(search, _)| search.is_some()),
             x,
-            position,
+            cost,
             variant: false,
             off: None,
         }))
@@ -789,14 +901,23 @@ impl<'c> Rules<'_, 'c> {
         }
     }
 
-    fn pieces(&self, s: &Session, x: Id, position: u8, want: Want) -> Pieces {
+    fn pieces(&self, s: &Session, x: Id, cost: Cost, want: Want) -> Pieces {
         let me = &s.state().players[self.player as usize];
         let active = me.active.as_ref().filter(|pk| pk.stack[0] == x);
-        let Some(attack) = want.attack() else {
+        if !want.energy() {
             // An In play part: X Active only for the Active Spot.
             return Pieces {
                 active: active.is_some() || want.place() != Place::Active,
                 short: 0,
+                stopped: false,
+                condition: false,
+            };
+        }
+        let Some(attack) = want.attack() else {
+            // An Energy attached part: the Energy piece alone.
+            return Pieces {
+                active: true,
+                short: self.short(s, x, cost, &[]),
                 stopped: false,
                 condition: false,
             };
@@ -809,22 +930,15 @@ impl<'c> Rules<'_, 'c> {
         });
         Pieces {
             active: active.is_some(),
-            short: self.short(s, x, position, &[]),
+            short: self.short(s, x, cost, &[]),
             stopped: condition || s.lockouts(self.player).attack_locked(x, attack),
             condition,
         }
     }
 
-    /// The units of Energy X is short of for the attack's cost, with `more` attached too.
-    fn short(&self, s: &Session, x: Id, position: u8, more: &[&Card]) -> u32 {
-        let Some(cost) = continuous::attack_cost_of(s, self.player, x, position) else {
-            return u32::MAX;
-        };
-        let Some((holder, mut units)) = self.units_on(s, x) else {
-            return u32::MAX;
-        };
-        units.extend(more.iter().flat_map(|card| cards::energy_provided(card, holder)));
-        shortage(&units, &cost)
+    /// The units of Energy X is short of for the Energy piece, with `more` attached too.
+    fn short(&self, s: &Session, x: Id, cost: Cost, more: &[&Card]) -> u32 {
+        cost.short(s, self.player, x, more)
     }
 
     /// The top card of the player's Pokémon `bottom` and the units its attached Energy provides.
@@ -875,7 +989,7 @@ impl<'c> Rules<'_, 'c> {
     }
 
     /// The candidate's ways left, after pruning, and their outs.
-    fn ways(&self, s: &Session, pieces: &Pieces, turn: &Turn, x: Id, position: u8) -> Ways {
+    fn ways(&self, s: &Session, pieces: &Pieces, turn: &Turn, x: Id, cost: Cost) -> Ways {
         let cards = self.search.cards;
         let available = self.available(s);
         let card_of = |print: &str| cards.of_print(print);
@@ -887,11 +1001,7 @@ impl<'c> Rules<'_, 'c> {
         let x_top = self.units_on(s, x).map(|(holder, _)| holder);
 
         // Energy: what one manual attachment can fill, and whether acceleration can.
-        let fills = |card: &Card| {
-            pieces
-                .short
-                .saturating_sub(self.short(s, x, position, &[card]))
-        };
+        let fills = |card: &Card| pieces.short.saturating_sub(self.short(s, x, cost, &[card]));
         let energy: Vec<&(Print, OutPlace)> = available
             .iter()
             .filter(|(p, _)| card_of(p).is_some_and(|card| card.kind == Kind::Energy))
@@ -942,10 +1052,7 @@ impl<'c> Rules<'_, 'c> {
         };
         let mut outs = Vec::new();
         if no_way.is_some() {
-            return Ways {
-                no_way,
-                outs,
-            };
+            return Ways { no_way, outs };
         }
         let mut out = |print: &str, place: OutPlace, kind: OutKind| {
             let Some(card) = card_of(print) else {
@@ -1019,10 +1126,7 @@ impl<'c> Rules<'_, 'c> {
                 }
             }
         }
-        Ways {
-            no_way: None,
-            outs,
-        }
+        Ways { no_way: None, outs }
     }
 
     /// The top card of the player's Pokémon `bottom`.
@@ -1125,8 +1229,8 @@ impl<'c> Rules<'_, 'c> {
                     choice.options.iter().find(|o| match o {
                         Pick::Card(id) => s.card(*id).is_some_and(|card| {
                             card.kind == Kind::Energy
-                                && self.short(s, ctx.x, ctx.position, &[card])
-                                    < self.short(s, ctx.x, ctx.position, &[])
+                                && self.short(s, ctx.x, ctx.cost, &[card])
+                                    < self.short(s, ctx.x, ctx.cost, &[])
                         }),
                         _ => false,
                     })
@@ -1230,12 +1334,12 @@ impl<'c> Rules<'_, 'c> {
         let s = &c.at;
         let state = s.state();
         let me = &state.players[self.player as usize];
-        let before = self.pieces(s, c.x, c.position, want);
+        let before = self.pieces(s, c.x, c.cost, want);
         let legal = s.legal_commands();
         let allowed = |command: &Command| legal.iter().any(|(c, v)| c == command && v.is_ok());
         let ctx = Ctx {
             x: c.x,
-            position: c.position,
+            cost: c.cost,
             keep: self.keep.clone(),
             ..Ctx::default()
         };
@@ -1295,7 +1399,7 @@ impl<'c> Rules<'_, 'c> {
             }
         }
         let cure_by_attaching = |at: &Session| {
-            self.pieces(at, c.x, c.position, want).condition
+            self.pieces(at, c.x, c.cost, want).condition
                 && !energy_attached_this_turn(at.state(), self.player)
                 && self.units_on(at, c.x).is_some_and(|(_, units)| units.is_empty())
         };
@@ -1349,7 +1453,7 @@ impl<'c> Rules<'_, 'c> {
                 }
             }
             for (at, prefix) in tries {
-                let after = self.pieces(&at, c.x, c.position, want);
+                let after = self.pieces(&at, c.x, c.cost, want);
                 let unblocked = self.unblocked(s, &at);
                 let cleared = before.stopped && !after.stopped;
                 let gains = if switch_out {
@@ -1372,7 +1476,7 @@ impl<'c> Rules<'_, 'c> {
                         put: c.put.clone(),
                         searched: c.searched,
                         x: c.x,
-                        position: c.position,
+                        cost: c.cost,
                         variant: true,
                         off: off.clone(),
                     });
@@ -1589,7 +1693,7 @@ impl<'c> Rules<'_, 'c> {
             .filter_map(|(pk, active)| Some((pk.stack[0], s.card(*pk.stack.last()?)?, active)))
             .collect();
         for want in alternatives(self.search.goal) {
-            let fitting: Vec<(&Print, &Card, u8)> = decklist
+            let fitting: Vec<(&Print, &Card, Cost)> = decklist
                 .iter()
                 .filter_map(|(p, c)| Some((p, *c, want.fits(c, p)?)))
                 .collect();
@@ -1603,7 +1707,7 @@ impl<'c> Rules<'_, 'c> {
                     }
                 }
             }
-            let xs: Vec<(Id, u8, bool)> = in_play
+            let xs: Vec<(Id, Cost, bool)> = in_play
                 .iter()
                 .filter_map(|&(bottom, top, active)| {
                     let print = state.print_of(self.top_of(s, bottom)?)?;
@@ -1627,36 +1731,32 @@ impl<'c> Rules<'_, 'c> {
             // The units each X (in play, or a card that can be X left in the hand or the
             // deck, with nothing attached) is short of, and the Energy cards that fill one.
             let mut short_any = false;
-            let mut all_short = want.attack().is_some();
+            let mut all_short = want.energy();
             let mut fills: Vec<&Print> = Vec::new();
-            if want.attack().is_some() {
-                for &(x, position, _) in &xs {
-                    let short = self.short(s, x, position, &[]);
+            if want.energy() {
+                for &(x, cost, _) in &xs {
+                    let short = self.short(s, x, cost, &[]);
                     short_any |= short > 0;
                     all_short &= short > 0;
                     for (print, card) in &decklist {
-                        if card.kind == Kind::Energy
-                            && short > 0
-                            && self.short(s, x, position, &[card]) < short
-                        {
+                        if card.kind == Kind::Energy && short > 0 && self.short(s, x, cost, &[card]) < short {
                             fills.push(print);
                         }
                     }
                 }
-                for (print, card, position) in &fitting {
+                for (print, card, cost) in &fitting {
                     let left = in_hand(print) || deck.iter().any(|(q, n)| q == *print && *n > 0);
-                    let Some(cost) = card.attacks.get(*position as usize).map(|a| &a.cost) else {
-                        continue;
-                    };
-                    if !left {
+                    let short = cost.short_printed(card, &[]);
+                    if !left || short == u32::MAX {
                         continue;
                     }
-                    let short = shortage(&[], cost);
                     short_any |= short > 0;
                     all_short = false;
                     for (print, energy) in &decklist {
-                        let units = cards::energy_provided(energy, card);
-                        if energy.kind == Kind::Energy && short > 0 && shortage(&units, cost) < short {
+                        if energy.kind == Kind::Energy
+                            && short > 0
+                            && cost.short_printed(card, &[energy]) < short
+                        {
                             fills.push(print);
                         }
                     }
@@ -1705,7 +1805,7 @@ impl<'c> Rules<'_, 'c> {
             let stopped = want.attack().is_some()
                 && xs
                     .iter()
-                    .any(|&(x, position, _)| self.pieces(s, x, position, want).stopped);
+                    .any(|&(x, cost, _)| self.pieces(s, x, cost, want).stopped);
             if stopped || self.active_ability_removed(s) {
                 tracked.attachment_read |= attach_unused;
                 for (print, card) in &decklist {
@@ -1754,7 +1854,6 @@ impl<'c> Rules<'_, 'c> {
         }
         tracked
     }
-
 }
 
 /// The script of the card's activated Ability when it is a plain draw (Lunar Cycle).

@@ -32,7 +32,7 @@ pub(super) fn c(n: u32, k: u32) -> f64 {
 /// evolved into Mega Lucario ex (one Fighting Energy short for Mega Brave), after a Poké Pad
 /// that found nothing, the attachment unused. In hand: the rest of `opening` (less the Energy
 /// attached and Poké Pad) and Hariyama. The deck also holds `deck`.
-fn board(
+pub(super) fn board(
     active: &'static str,
     bench: &[&'static str],
     opening_rest: &[&'static str],

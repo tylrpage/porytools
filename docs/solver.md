@@ -102,6 +102,8 @@ end; a goal about using it names what it gets into play instead.
   attack. Energy attached of a type counts the units that can pay it (Provides,
   `docs/engine.md`; a Colorless unit counts for no type, M6b 01); **Any** counts every
   Energy card attached.
+- Built (M6b 23): Energy attached goals are answered by the one loop ("One model", "Energy
+  attached").
 - `and` / `or` combine parts (as the odds page: `(A or B) and C`). Sets of names ("Dreepy or
   Drakloak") are allowed but rare.
 - **Order of work** (owner, 2026-11-30): in hand, in play (with Stadium), can attack, Energy
@@ -1072,7 +1074,7 @@ sections above reads "a card a way needs".
 - **A goal part only declares its pieces.** In hand: the In hand piece (N of a card or group
   in the hand at the end; its way is holding them). In play: the In play piece, and Active for
   the Active Spot. Can attack: In play, Active, Energy, Nothing stops it. Energy attached: the
-  Energy piece. No line rule belongs to a goal part.
+  Energy piece (on an X in play, put there first by the In play piece's ways when none is). No line rule belongs to a goal part.
 - **Getting rules** get the cards the ways left need into the hand: rules 2 to 7 of "The line
   rules (In hand, this turn)", searches sharing a deck, taking nothing, the `Prizes` chance
   before the first deck search, the report's solver section and the table of draw values.
@@ -1180,6 +1182,30 @@ every part has none. The line isn't built then, as for the other pieces. Tests:
 Stretcher in the hand is a way, and a 0% from one search for two Rare Candy names nothing).
 The rules don't play a recovery yet (Night Stretcher in the hand taking Solrock back answers
 0%, the reference 100%): a missed line, not a claim of no way.
+
+### Energy attached
+
+An Energy attached part ("at least 2 Fighting Energy on Mega Lucario ex") declares the Energy
+piece on X, the Pokémon it names. **Built in M6b 23** (`attack.rs`, `rules/board.rs`): its ways
+are spread like an In play part's, at the place "in play" (a put: from the hand or Rare Candy,
+when no X is in play), each with the Energy piece; nothing else is new. The piece asks for
+units that count as the type (Provides, `docs/engine.md`; a Colorless unit counts for no type),
+or for Any, Energy cards, as the goal checks them (`Cost::Units`, beside an attack's cost,
+`Cost::Attack`). Its X is the one in play short of the fewest (the first of equals); its need
+is the decklist's Energy cards that may count (`counted_energy`); attach (each Energy card in
+the hand that counts, one per units and trigger) and accelerate are Can attack's rules, and so
+are the pruning (short of more than the attachment and acceleration can still give, a Stadium
+not counted since it changes no count), the outs, the draw groups' classes (the Energy that
+fills up to the one card the attachment can use) and the piece with no way ("No way to get 1
+more Energy onto Mega Lucario ex this turn"). Nothing stops it and the Active piece aren't its
+pieces.
+
+Scope: one part of pieces per `and`, as for Can attack, so two Energy attached parts ("Fire +
+Psychic" on one Pokémon) are not answered yet. Tests, each equal to the reference search:
+`tests/energy_attached.rs` (one attachment short, Any counting a Psychic Energy, an Energy that
+doesn't count leaving no way, two short with nothing accelerating, the Energy Attach Item giving
+the second, Fighting Gong finding the Energy, the Draw 4 Supporter drawing for it, Any attached
+before the Supporter, Makuhita benched first); the page: `Replay.energy-attached-wasm.test.tsx`.
 
 ### Exactness
 
@@ -1431,7 +1457,8 @@ simplifying them is the speed-up session's (#60).
    discard choice (**built in M6b 20**, below), attach-trigger draws (**built in M6b 21**,
    below); taking nothing at a search (**built in M6b 26**, below); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
-   tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
+   tests). Then In play counts above 1 (#68), Energy attached goals (**built in M6b 23**,
+   below), and the "Nothing stops
    it" no-way line (#64). Real nodes may answer Too big meanwhile.
 4. The speed-up session (#60), with a search classed by the pieces it finds (#47) brought in.
 5. The M6b review (#32).
