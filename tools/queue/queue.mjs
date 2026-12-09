@@ -16,6 +16,7 @@
 //   node tools/queue/queue.mjs requeue <issue>      (needs-owner -> queued)
 //   node tools/queue/queue.mjs create --title T --file body.md [--milestone M] [--label L]...
 //   node tools/queue/queue.mjs edit <issue> --file body.md [--title T]   (rewrite the body, e.g. an idea into a ticket)
+//   node tools/queue/queue.mjs close <issue> [--not-planned]   (an idea only: covered by tickets, or dropped)
 
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -552,6 +553,7 @@ function parseFlags(argv) {
     else if (a === '--file') flags.file = argv[++i]
     else if (a === '--milestone') flags.milestone = argv[++i]
     else if (a === '--label') flags.add.push(argv[++i])
+    else if (a === '--not-planned') flags.notPlanned = true
     else flags.rest.push(a)
   }
   return flags
@@ -651,8 +653,20 @@ ${r.detail}`)
     console.log(`queue: rewrote #${n}.`)
     break
   }
+  case 'close': {
+    // Only an idea is closed by hand: once tickets cover it, or as not planned. A ticket stays
+    // open until the push of its `Fixes #N` commit closes it.
+    const [n] = flags.rest
+    if (!n) die('usage: close <issue> [--not-planned]')
+    if (!hasLabel(viewIssue(n), L.idea)) {
+      die(`#${n} isn't an idea: a ticket is closed by the push of its Fixes commit.`)
+    }
+    gh(['issue', 'close', String(n), '--reason', flags.notPlanned ? 'not planned' : 'completed'])
+    console.log(`queue: closed idea #${n}.`)
+    break
+  }
   default:
     die(
-      'commands: run [--max N] [--dry-run], status, land, running, setup, create, edit, view, tick, comment, label, requeue',
+      'commands: run [--max N] [--dry-run], status, land, running, setup, create, edit, close, view, tick, comment, label, requeue',
     )
 }
