@@ -1061,3 +1061,118 @@ fn an_in_hand_or_goal_is_answered_through_a_draw() {
     };
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }
+
+#[test]
+fn a_draw_group_chooses_again_among_the_or_alternatives() {
+    // "Hariyama or Basic Fighting Energy in hand" (M6b 15: each draw group chooses again among
+    // the goal's `or` alternatives). After a Poké Pad that found nothing, Solrock Active, the
+    // Draw 4 Supporter and 5 Psychic Energy in hand; the deck holds a Poké Pad (it finds
+    // Hariyama, not the Energy), a Fighting Gong (the Energy, not Hariyama: a Stage 1), the
+    // Hariyama, the Energy and a Psychic Energy. The turn's Energy attached, the Supporter
+    // shuffles 4 Psychic Energy in and draws 4 of 9: any of the four cards reaches the goal
+    // when the line goes for whichever alternative the hand can get, 1 − C(5,4)/C(9,4) =
+    // 121/126. A line that went for one alternative before the draw misses the hands with
+    // only the other's search: 1 − C(6,4)/C(9,4) = 111/126.
+    let deck = contents(&[
+        (SOLROCK, 1),
+        (POKE_PAD, 2),
+        (DRAW_4_SUPPORTER, 1),
+        (HARIYAMA, 1),
+        (FIGHTING, 1),
+        (FIGHTING_GONG, 1),
+        (PSYCHIC, 12),
+    ]);
+    let hand = [
+        SOLROCK,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [PSYCHIC; 6];
+    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 5);
+    let goal = Goal::Or {
+        parts: vec![in_hand(HARIYAMA, 1), in_hand(FIGHTING, 1)],
+    };
+    let closed_form = 121.0 / 126.0;
+    let reference = super::draw_before_shuffle::reference(&s, &goal);
+    assert!(
+        close(reference, closed_form),
+        "reference {reference} vs {closed_form}"
+    );
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+#[test]
+fn on_the_kept_small_boards_an_or_of_the_goal_cards_is_never_above_the_reference_search() {
+    // Soundness of choosing again (M6b 15): for each kept goal of two or more names, "any of
+    // them in hand". A line's odds are never above best play, so the line rules are never
+    // above the reference search, whichever alternative each draw group goes for.
+    let mut below = Vec::new();
+    for kept in super::small_boards::kept_list() {
+        if kept.goal.len() < 2 {
+            continue;
+        }
+        let b = super::small_boards::board(&kept.board);
+        let s = (b.build)();
+        let goal = Goal::Or {
+            parts: kept
+                .goal
+                .iter()
+                .map(|n| Goal::InHand {
+                    cards: CardGroup {
+                        names: vec![n.clone()],
+                        prints: Vec::new(),
+                    },
+                    at_least: 1,
+                })
+                .collect(),
+        };
+        let record = s.record().clone();
+        let (reference, _) = crate::solver::odds_within(
+            cards(),
+            &record,
+            record.main_line_end(),
+            &goal,
+            Horizon::ThisTurn,
+            SpeedUps::ALL,
+            200_000,
+        )
+        .unwrap_or_else(|e| panic!("{} {:?}: {e:?}", kept.board, kept.goal));
+        let crate::solver::GoalOdds::Odds { odds: reference } = reference else {
+            continue;
+        };
+        let odds = match rules_attempt(&question(&record, &goal), u64::MAX).unwrap() {
+            Attempt::Answer {
+                answer: GoalAnswer::Odds { odds, .. },
+                ..
+            } => odds,
+            Attempt::Answer {
+                answer: GoalAnswer::AlreadyTrue,
+                ..
+            } => continue,
+            other => panic!("{} {:?}: {other:?}", kept.board, kept.goal),
+        };
+        println!(
+            "{} {:?} (or): line rules {odds}, reference {reference}",
+            kept.board, kept.goal
+        );
+        assert!(
+            odds <= reference + 1e-9,
+            "{} {:?} (or): {odds} above the reference's {reference}",
+            kept.board,
+            kept.goal
+        );
+        if odds < reference - 1e-9 {
+            below.push((kept.board.clone(), kept.goal.clone()));
+        }
+    }
+    println!("below the reference: {below:?}");
+}

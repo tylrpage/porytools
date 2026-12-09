@@ -1126,8 +1126,8 @@ sections above reads "a card a way needs".
   whole-plan builder of M6b 08 goes away.
 - **Each draw group chooses again** among the goal's `or` alternatives, the candidates for X
   and the ways (retreat or Switch), for In hand goals too: "Riolu or Makuhita in hand" goes
-  for whichever the draw made easier. Today an In hand `or` picks its alternative before the
-  first draw (and until M6b 14 it valued no draw at all, "Order of the build").
+  for whichever the draw made easier. Built for the goal's `or` alternatives (M6b 15, "Order
+  of the build"); the candidates for X and the ways come with the pieces' board rules.
 
 ### `and`
 
@@ -1309,9 +1309,9 @@ never comes back:
   filling), or ends when the Supporter is played; the one known way a limit rises is caught
   by the check (below).
 - The needs read every alternative, candidate and way **together**, so when a draw group
-  chooses again among them (the next step of the build) it reads nothing the groups didn't
-  keep apart. Until then an In hand `or` picks its alternative before the first draw, and
-  the cards of the other alternatives are tracked all the same.
+  chooses again among them (M6b 15) it reads nothing the groups didn't keep apart: which
+  alternative a group's line goes for is decided from the view, by comparing the values of
+  the lines toward each, equal in two positions with the same view by the induction.
 
 **A needed card that leaves the hand stays tracked.** Tracking goes by print, from the
 decklist, wherever the copies are. A card a way needs that is discarded or shuffled back with
@@ -1392,7 +1392,7 @@ simplifying them is the speed-up session's (#60).
    boards, the 812 real nodes, the report fixtures), the missed-lines list unchanged except
    where choosing again raises an `or` goal. Positions are recorded for the kept nodes from
    here on, and no node that answers today becomes Too big. **Built in two tickets: M6b 14
-   (below), then choosing again.**
+   and M6b 15 (below).**
 2. The pieces' board rules move on: every M6b test still equals the reference search.
 3. The gaps: searches before the first deck search for pieces, a Basic benched for its
    drawing Ability, `and` with In hand parts, the report and the table of draw values for
@@ -1428,6 +1428,24 @@ take the alternative's needs now, so an `or` is answered through draws, its sear
 the alternative picked before the first draw and the goal checked whole (a card of another
 alternative drawn still reaches it). No kept comparison has an `or`. Test: `line_rules.rs`
 ("Riolu or Solrock in hand" through Lillie's Determination, the closed form).
+
+**Built (M6b 15, `rules.rs`, `Rules::chosen_again`): each draw group chooses again.** With an
+`or` goal, the line from a draw group's example hand is worked out toward every alternative
+and the best kept (the first of equals, in the goal's order, so a branch answered from the
+table of draw values chooses the same when it is opened). The line before the first draw
+still goes for one alternative, each tried at the root as before; the draw's groups are built
+from that alternative's needs (its sure outs and names) and it stays in the draw's key. A goal
+with one alternative (every `and`) takes the line as before, so no kept odds moved. Odds can
+only rise: the line toward the earlier alternative is one of those compared. Tests:
+`line_rules.rs`, "Hariyama or Basic Fighting Energy in hand" (Poké Pad finds only Hariyama,
+Fighting Gong only the Energy; 121/126, the reference search and the closed form, where
+committing gave 111/126), and the `or` of each kept small board's goal cards, never above the
+reference search. On those, against committing: "tiny deck after the draw", Riolu or Mega
+Lucario ex rose from 46.43% to 78.57%, the reference's; "blank Items before Lillie's" and
+"Lillie's with Pad, Gong and Ultra Ball" were already at the reference; "kit cards", Riolu or
+Makuhita, is unchanged at 60.23% to the reference's 72.80%, a missed line (the same board's
+`and` goals are listed missed lines; `missed-lines.json` holds `and` goals only, so it isn't
+listed there).
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

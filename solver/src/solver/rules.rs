@@ -473,6 +473,54 @@ impl Rules<'_, '_> {
         Ok(line)
     }
 
+    /// A draw group's line (`run`, toward the alternative whose needs it is given): with an
+    /// `or` goal the group chooses again among every alternative, whichever the draw made
+    /// easier, the best kept (the first of equals, in the goal's order, so a branch stored
+    /// without its line chooses the same when `expand` works it out). The draw groups keep
+    /// apart what every alternative reads (`pieces::Needs`), so this reads nothing they
+    /// didn't (`docs/solver.md`, "One model", "Exactness"). Otherwise the line toward `needs`.
+    fn chosen_again<T>(
+        &self,
+        needs: &[Need],
+        run: impl Fn(&[Need]) -> Result<T, SolveError>,
+        odds: impl Fn(&T) -> f64,
+    ) -> Result<T, SolveError> {
+        let alternatives = alternatives(self.search.goal);
+        if alternatives.len() <= 1 {
+            return run(needs);
+        }
+        let outer = self.alternative.get();
+        let mut best: Option<T> = None;
+        let mut refused = None;
+        let mut failed = None;
+        for (i, needs) in alternatives.iter().enumerate() {
+            self.alternative.set(i);
+            trace!("group: alternative {i}");
+            match run(needs) {
+                Ok(line) => {
+                    if best.as_ref().is_none_or(|b| odds(&line) > odds(b)) {
+                        best = Some(line);
+                    }
+                }
+                Err(e) => {
+                    if let Err(e) = self.drop_refused(e, &mut refused) {
+                        failed = Some(e);
+                        break;
+                    }
+                }
+            }
+        }
+        self.alternative.set(outer);
+        if let Some(e) = failed {
+            return Err(e);
+        }
+        match (best, refused) {
+            (Some(line), _) => Ok(line),
+            (None, Some(e)) => Err(e),
+            (None, None) => Err(SolveError::NotALine),
+        }
+    }
+
     /// Works out the lines of the branches stored without one (a draw answered from the table
     /// of draw values, `groups_of`), `s` being the session the step starts from. Each is the
     /// rules' line from the branch's position, as `groups_of` works it out: the table is only
@@ -504,12 +552,19 @@ impl Rules<'_, '_> {
                         self.expand(&after, needs, next)?;
                         continue;
                     }
-                    *self.target.borrow_mut() = None;
-                    self.before_shuffle.set(false);
-                    self.paying_for_a_draw.set(false);
-                    self.thinning.set(false);
-                    let mut line = self.line(&after, needs, Mode::Any, &[])?;
-                    self.expand(&after, needs, &mut line)?;
+                    let line = self.chosen_again(
+                        needs,
+                        |needs| {
+                            *self.target.borrow_mut() = None;
+                            self.before_shuffle.set(false);
+                            self.paying_for_a_draw.set(false);
+                            self.thinning.set(false);
+                            let mut line = self.line(&after, needs, Mode::Any, &[])?;
+                            self.expand(&after, needs, &mut line)?;
+                            Ok(line)
+                        },
+                        LineStep::odds,
+                    )?;
                     branch.next = Some(Box::new(line));
                 }
                 Ok(())
@@ -1270,18 +1325,29 @@ impl Rules<'_, '_> {
                 *top = draw.harmless_prints_in(&group);
             }
             self.draws_deep.set(self.draws_deep.get() + 1);
-            self.group_rules
-                .borrow_mut()
-                .push((self.depth.get() + 1, Vec::new()));
-            let line = self.line(&next, needs, Mode::Any, &[]);
-            let rules = self
-                .group_rules
-                .borrow_mut()
-                .pop()
-                .map(|(_, rules)| rules)
-                .unwrap_or_default();
+            let line = self.chosen_again(
+                needs,
+                |needs| {
+                    *self.target.borrow_mut() = playing_as.0.clone();
+                    self.before_shuffle.set(playing_as.1);
+                    self.paying_for_a_draw.set(playing_as.2);
+                    self.thinning.set(playing_as.3);
+                    self.group_rules
+                        .borrow_mut()
+                        .push((self.depth.get() + 1, Vec::new()));
+                    let line = self.line(&next, needs, Mode::Any, &[]);
+                    let rules = self
+                        .group_rules
+                        .borrow_mut()
+                        .pop()
+                        .map(|(_, rules)| rules)
+                        .unwrap_or_default();
+                    line.map(|line| (line, rules))
+                },
+                |(line, _)| line.odds(),
+            );
             self.draws_deep.set(self.draws_deep.get() - 1);
-            let line = match line {
+            let (line, rules) = match line {
                 Ok(line) => line,
                 Err(e) => {
                     if let Some(source) = refusal(&e) {
