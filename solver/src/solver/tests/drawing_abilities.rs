@@ -805,3 +805,49 @@ fn a_thin_after_a_draw_is_never_above_the_reference_search() {
         "{odds} above the reference's {reference}"
     );
 }
+
+#[test]
+#[ignore = "known gap (docs/solver.md, \"One model\", \"Exactness\"): a thin after a draw reads the deck's harmless cards"]
+fn two_searches_that_could_each_thin_after_a_draw_are_never_above_the_reference_search() {
+    // As above, with Fighting Gong and Makuhita in the deck too: after the Draw 4 Supporter,
+    // Poké Pad can thin Hariyama or Makuhita, and Fighting Gong (a Basic Fighting Energy or
+    // Basic Fighting Pokémon) Makuhita, or a Basic Fighting Energy once the hand covers Lunar
+    // Cycle's. The two filters pass different harmless cards; counted together,
+    // 74.71% to the reference's 74.69%. Tracking each print the filters pass apart (#81's
+    // first try) gave 74.67%, below the reference: a missed line, not an over-claim.
+    let deck = contents(&[
+        (LUNATONE, 1),
+        (SOLROCK, 1),
+        (POKE_PAD, 2),
+        (FIGHTING_GONG, 1),
+        (DRAW_4_SUPPORTER, 1),
+        (MEGA_LUCARIO_EX, 2),
+        (FIGHTING, 3),
+        (PSYCHIC, 12),
+        (HARIYAMA, 1),
+        (MAKUHITA, 1),
+    ]);
+    let hand = [
+        LUNATONE,
+        SOLROCK,
+        POKE_PAD,
+        DRAW_4_SUPPORTER,
+        PSYCHIC,
+        PSYCHIC,
+        PSYCHIC,
+    ];
+    let prizes = [PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
+    let mut s = your_turn_1_going_second(deck, &hand, 1, &prizes, PSYCHIC);
+    play_first(&mut s, POKE_PAD);
+    assert_eq!(s.state().players[0].deck.size(), 11);
+    let goal = in_hand(MEGA_LUCARIO_EX, 1);
+    let record = s.record().clone();
+    let reference = number(odds(cards(), &record, record.main_line_end(), &goal, Horizon::ThisTurn).unwrap());
+    let GoalAnswer::Odds { odds, .. } = answer(&s, &goal) else {
+        panic!("already true");
+    };
+    assert!(
+        odds <= reference + 1e-9,
+        "{odds} above the reference's {reference}"
+    );
+}
