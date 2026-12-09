@@ -96,7 +96,7 @@ Before its review, the two sets of line rules (In hand's and the pieces') become
 ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md); `docs/solver.md`, "One model"; owner,
 2026-12-08): In hand moves onto it, then the pieces' board rules, then the goals the pieces
 still miss (before the first deck search, `and` with In hand, In play counts above 1, Energy
-attached), then the speed-up session, then the review.
+attached, two board parts in one `and`), then the speed-up session, then the review.
 
 ## Work queue (tooling) ◐
 The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
