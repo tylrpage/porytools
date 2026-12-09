@@ -245,6 +245,28 @@ struct InPlay<'s> {
 }
 
 impl Rules<'_, '_> {
+    /// Whether a way of any of the goal's alternatives may read the card (its X, Rare Candy for
+    /// a Rare Candy put, a switching card or the retreat's Energy for a move, the Energy its
+    /// attack needs, its In hand needs): for the discard choice's order.
+    pub(super) fn board_ways_name(&self, print: &str, card: &Card) -> bool {
+        let Some(board) = self.board.as_ref() else {
+            return false;
+        };
+        let named = |group: &CardGroup| super::super::reach::names(group, print, card);
+        board.alternatives.iter().any(|(hand, way)| {
+            hand.iter().any(|need| named(need.cards))
+                || way.as_ref().is_some_and(|way| {
+                    named(&way.x)
+                        || (way.put == Put::Candy && named(&board.cards.candy))
+                        || ((way.moved == Move::Switch
+                            || (way.attack.is_some() && way.moved == Move::Retreat))
+                            && named(&board.cards.switch))
+                        || (way.moved == Move::Retreat && named(&board.cards.energy))
+                        || way.energy.iter().any(named)
+                })
+        })
+    }
+
     /// The way the line being worked out goes for, if the goal has pieces on the board.
     pub(super) fn way(&self) -> Option<&Way> {
         self.board
@@ -302,6 +324,19 @@ impl Rules<'_, '_> {
                 });
             }
             if let Some(group) = self.energy_need(s, way) {
+                out.push(Need {
+                    cards: group,
+                    count: 1,
+                });
+            } else if !self
+                .in_play(s)
+                .iter()
+                .any(|pk| self.is_x(way, pk.top_print, pk.top))
+                && !energy_attached_this_turn(s.state(), self.search.player)
+                && let Some(group) = way.energy.first()
+            {
+                // No X in play yet: the Energy the attachment will put onto it, its first symbol's,
+                // so a card held for it is kept and one discarded is found again.
                 out.push(Need {
                     cards: group,
                     count: 1,

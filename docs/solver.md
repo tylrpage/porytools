@@ -289,6 +289,8 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    out or an Ability still to use this turn needs (owner, 2026-12-03). Discarding a card the
    line never uses changes nothing it does, so its odds stand. Ultra Ball has room when
    n − (goal cards kept) − (searches played) ≥ 2u for its group (n drawn, u Ultra Balls used).
+   Since M6b 20 the spare cards go in the discard choice's order, and a needed card with a
+   way back pays the last discard ("One model", "Discards by count").
 7. **Each shuffle-and-draw Supporter is an option** (owner, 2026-12-03; was "more draws
    dominate"): each one in the hand, and each a search can pick (Meowth ex), is played and
    valued by its own draw groups; the best is the answer, the one that draws more first among
@@ -1107,7 +1109,8 @@ One choice for every cost that discards by count (Ultra Ball), in this order:
    pile): one fixed pick, the card with the most ways back, never an option per card. An In
    hand piece's cards count the same way.
 
-With no such card, the play isn't proposed. A wrong pick only misses a line.
+With no such card, the play isn't proposed. A wrong pick only misses a line. **Built in M6b
+20** (below).
 
 ### Board plays before a shuffle
 
@@ -1382,7 +1385,7 @@ simplifying them is the speed-up session's (#60).
    play and Active built in M6b 16, Can attack in M6b 17 (below).**
 3. The gaps: searches before the first deck search for pieces (**built in M6b 18**, below),
    `and` with In hand parts (**built in M6b 19**, below), the
-   discard choice, attach-trigger draws; taking nothing at a search (#52); a
+   discard choice (**built in M6b 20**, below), attach-trigger draws; taking nothing at a search (#52); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
    tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
    it" no-way line (#64). Real nodes may answer Too big meanwhile.
@@ -1509,6 +1512,26 @@ for both when every Rare Candy is in the deck. Still not built: the piece with n
 yet see that a kept card can't serve a way too (Dragapult ex with the one Rare Candy kept
 answers 0% with no piece named, rather than the In play piece), and an In hand part with no way
 isn't named ("No way, for In hand").
+
+**Built (M6b 20, `rules.rs`, `Rules::discard_choice`): one discard choice.** Every cost
+that discards by count goes through one choice, for In hand and every piece: a search's cost
+(Ultra Ball), a drawing Ability's (Lunar Cycle, which may take requirement cards as before),
+and a discard while thinning. It decides both whether the play is proposed (`Rules::pays`)
+and what the discard takes. The spare cards (rule 6's) go in the section's order: cards no
+way of any alternative reads, copies past what the line's ways can use, cards only another
+alternative's ways read (`Rules::board_ways_name` for the pieces). When they run out, one
+fixed pick: the card the line needs with the most ways back this turn (a card in the hand
+whose search finds another copy in the deck, or that takes it back from the discard pile:
+`Rules::ways_back`), its ways back never discarded with it. With none, the play isn't
+proposed. Discards before a shuffle keep their own rule (`spare_before_shuffle`: everything
+goes back into the deck). One gap the boards showed is closed with it: with no X in play yet,
+the Energy piece's need (one card of the first symbol's group, while the attachment is
+unused) is read already, so an Energy held for X is never spare and one discarded is found
+again. Tests (`discard_choice.rs`, each equal to the reference search): Ultra Ball for Riolu
+discarding the second Switch and then the Fighting Energy that Hilda finds again beside Mega
+Lucario ex, 0% with no other Energy in the deck; and "Can attack Mega Lucario ex and Riolu in
+hand", where Ultra Ball has only Hariyama spare and takes the Energy too, Hilda finding the
+other with Mega Lucario ex (100%), and isn't played when no Energy is left in the deck (0%).
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

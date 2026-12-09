@@ -235,7 +235,8 @@ impl<'r, 'c> Rules<'r, 'c> {
             .clone()
             .unwrap_or_default();
         let cards = board::WayCards::of(self.search.cards, &decklist);
-        if let Some(alternatives) = board::alternatives(self.search.goal, &cards, self.search.cards, &decklist)
+        if let Some(alternatives) =
+            board::alternatives(self.search.goal, &cards, self.search.cards, &decklist)
             && alternatives.iter().any(|(_, way)| way.is_some())
         {
             self.board = Some(Board { cards, alternatives });
@@ -247,7 +248,11 @@ impl<'r, 'c> Rules<'r, 'c> {
     /// with pieces on the board each of their ways (`board.rs`).
     fn alternatives(&self) -> Vec<Vec<Need<'c>>> {
         match &self.board {
-            Some(board) => board.alternatives.iter().map(|(needs, _)| needs.clone()).collect(),
+            Some(board) => board
+                .alternatives
+                .iter()
+                .map(|(needs, _)| needs.clone())
+                .collect(),
             None => alternatives(self.search.goal),
         }
     }
@@ -1953,13 +1958,29 @@ impl Rules<'_, '_> {
                 .into_iter()
                 .collect();
         }
-        let spare = self.spare(s, needs, None);
-        choice
-            .options
-            .iter()
-            .filter(|o| matches!(o, Pick::Card(id) if spare.contains(id)))
-            .take(choice.min as usize)
-            .cloned()
+        self.discard_picks(s, choice, needs, None, false)
+    }
+
+    /// The discard choice's picks for a discard by count (`discard_choice`), its least number
+    /// of the cards offered; none when it can't be paid.
+    fn discard_picks(
+        &self,
+        s: &Session,
+        choice: &crate::engine::Choice,
+        needs: &[Need],
+        target: Option<&CardGroup>,
+        requirements: bool,
+    ) -> Vec<Pick> {
+        let offered = |id: Id| choice.options.contains(&Pick::Card(id));
+        let cost = Cost {
+            target,
+            requirements,
+            played: None,
+        };
+        self.discard_choice(s, needs, &cost, choice.min as usize, &offered)
+            .unwrap_or_default()
+            .into_iter()
+            .map(Pick::Card)
             .collect()
     }
 
@@ -2069,11 +2090,6 @@ impl Rules<'_, '_> {
         let state = s.state();
         let me = &state.players[self.search.player as usize];
         let legal = self.legal(s);
-        let spare: Vec<&Card> = self
-            .spare_with_requirements(s, needs, None)
-            .into_iter()
-            .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
-            .collect();
         let mut found: Vec<(Command, &str)> = Vec::new();
         for pk in me.active.iter().chain(&me.bench) {
             let command = Command::UseAbility { pokemon: pk.stack[0] };
@@ -2083,7 +2099,7 @@ impl Rules<'_, '_> {
             let Some(script) = self.plain_draw_ability(print) else {
                 continue;
             };
-            let paid = costs_paid(script, &spare);
+            let paid = self.pays(s, needs, None, true, Some(pk.stack[0]), script);
             if paid && legal.contains(&command) && !found.iter().any(|(_, p)| *p == print) {
                 found.push((command, print));
             }
@@ -2473,17 +2489,168 @@ impl Rules<'_, '_> {
             .collect()
     }
 
-    /// Whether the search's costs can be paid from spare cards (`spare`, for `target`): only
-    /// discards from the hand are paid by the rules.
+    /// Whether the search's costs can be paid by the discard choice (`discard_choice`, for
+    /// `target`): only discards from the hand are paid by the rules.
     fn has_room(&self, s: &Session, needs: &[Need], search: &HandSearch, target: Option<&CardGroup>) -> bool {
+        self.pays(s, needs, target, false, Some(search.card), search.script)
+    }
+
+    /// Whether the discard choice pays every cost of the script, `played` being the card
+    /// played (or the Pokémon whose Ability it is): only discards from the hand are paid by
+    /// the rules.
+    fn pays(
+        &self,
+        s: &Session,
+        needs: &[Need],
+        target: Option<&CardGroup>,
+        requirements: bool,
+        played: Option<Id>,
+        script: &Script,
+    ) -> bool {
         let state = s.state();
-        let spare: Vec<&Card> = self
-            .spare(s, needs, target)
-            .into_iter()
-            .filter(|&id| id != search.card)
-            .filter_map(|id| self.search.cards.of_print(state.print_of(id)?))
+        script.costs.iter().all(|cost| match cost.facts().discard {
+            Some(d) if d.from == Zone::Hand => {
+                let passes = |id: Id| {
+                    Some(id) != played
+                        && state
+                            .print_of(id)
+                            .and_then(|print| self.search.cards.of_print(print))
+                            .is_some_and(|card| d.filter.passes(card))
+                };
+                let count = d.count.least(false) as usize;
+                let cost = Cost {
+                    target,
+                    requirements,
+                    played,
+                };
+                self.discard_choice(s, needs, &cost, count, &passes).is_some()
+            }
+            _ => false,
+        })
+    }
+
+    /// The one discard choice for a cost that discards `count` cards by count (`docs/solver.md`,
+    /// "One model", "Discards by count"), from the cards in the hand `eligible` passes (`cost`
+    /// says what for): spare
+    /// cards first (`spare`, or `spare_with_requirements` for a drawing Ability's cost), cards
+    /// no way left reads, then copies past what the ways left can use, then cards only another
+    /// alternative's ways need; when those run out, one fixed pick of a card the line needs
+    /// with a way back this turn (`ways_back`), the one with the most, its ways back kept.
+    /// None: the cost can't be paid without losing what the line needs, so the play isn't
+    /// proposed. A wrong pick only misses a line: the line's odds are played out either way.
+    fn discard_choice(
+        &self,
+        s: &Session,
+        needs: &[Need],
+        cost: &Cost,
+        count: usize,
+        eligible: &dyn Fn(Id) -> bool,
+    ) -> Option<Vec<Id>> {
+        let Cost {
+            target,
+            requirements,
+            played,
+        } = *cost;
+        let state = s.state();
+        let hand = &state.players[self.search.player as usize].hand;
+        let spare = if requirements {
+            self.spare_with_requirements(s, needs, target)
+        } else {
+            self.spare(s, needs, target)
+        };
+        let mut ranked: Vec<Id> = spare.iter().copied().filter(|&id| eligible(id)).collect();
+        ranked.sort_by_key(|&id| self.discard_rank(s, needs, id));
+        if ranked.len() >= count {
+            ranked.truncate(count);
+            return Some(ranked);
+        }
+        let deck = self.deck_prints(s);
+        let searches = self.searches_in_hand(s);
+        let (pick, back) = hand
+            .iter()
+            .copied()
+            .filter(|&id| !spare.contains(&id) && Some(id) != played && eligible(id))
+            .map(|id| (id, self.ways_back(s, id, played, &deck, &searches)))
+            .filter(|(_, back)| !back.is_empty())
+            .fold(None::<(Id, Vec<Id>)>, |best, (id, back)| match &best {
+                Some((_, most)) if most.len() >= back.len() => best,
+                _ => Some((id, back)),
+            })?;
+        ranked.retain(|id| !back.contains(id));
+        if ranked.len() + 1 < count {
+            return None;
+        }
+        ranked.truncate(count - 1);
+        ranked.push(pick);
+        Some(ranked)
+    }
+
+    /// A spare card's place in the discard choice: 0, no way of any alternative reads it; 1, a
+    /// copy past what the line's ways can use; 2, a card only another alternative's ways need.
+    fn discard_rank(&self, s: &Session, needs: &[Need], id: Id) -> u8 {
+        let state = s.state();
+        if needs
+            .iter()
+            .any(|need| self.search.in_group(need.cards, state, id))
+        {
+            return 1;
+        }
+        let Some(print) = state.print_of(id) else { return 0 };
+        let Some(card) = self.search.cards.of_print(print) else {
+            return 0;
+        };
+        if self.search.needs.names(print, card) || self.board_ways_name(print, card) {
+            2
+        } else {
+            0
+        }
+    }
+
+    /// The card's ways back this turn, if it is discarded: the cards in the hand but `played`
+    /// (the card being played still sits there when its cost is checked) with a search
+    /// that finds another copy in the deck, and those that take it back from the discard pile.
+    fn ways_back(
+        &self,
+        s: &Session,
+        id: Id,
+        played: Option<Id>,
+        deck: &[(Print, &Card)],
+        searches: &[(Id, Vec<&'static Effect>)],
+    ) -> Vec<Id> {
+        let state = s.state();
+        let Some(print) = state.print_of(id) else {
+            return Vec::new();
+        };
+        let Some(card) = self.search.cards.of_print(print) else {
+            return Vec::new();
+        };
+        let in_deck = deck.iter().any(|(p, _)| p == print);
+        let supporter_played = supporter_played_this_turn(state, self.search.cards, self.search.player);
+        let mut back: Vec<Id> = searches
+            .iter()
+            .filter(|(w, effects)| *w != id && Some(*w) != played && in_deck && effects_pass(effects, card))
+            .map(|(w, _)| *w)
             .collect();
-        costs_paid(search.script, &spare)
+        for &w in &state.players[self.search.player as usize].hand {
+            if w == id || Some(w) == played || back.contains(&w) {
+                continue;
+            }
+            let recovers = state
+                .print_of(w)
+                .and_then(|p| self.search.cards.of_print(p))
+                .and_then(|other| usable_script(other, supporter_played, &[]))
+                .is_some_and(|script| {
+                    script.steps.iter().any(|e| {
+                        e.facts().search.is_some_and(|f| {
+                            f.from == Zone::Discard && f.to == Zone::Hand && f.filter.passes(card)
+                        })
+                    })
+                });
+            if recovers {
+                back.push(w);
+            }
+        }
+        back
     }
 
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
@@ -2507,18 +2674,9 @@ impl Rules<'_, '_> {
         }
         if choice.kind == ChoiceKind::Discard {
             let target = self.target.borrow();
-            let spare = if self.paying_for_a_draw.get() {
-                self.spare_with_requirements(s, needs, None)
-            } else {
-                self.spare(s, needs, target.as_ref())
-            };
-            return choice
-                .options
-                .iter()
-                .filter(|o| matches!(o, Pick::Card(id) if spare.contains(id)))
-                .take(choice.min as usize)
-                .cloned()
-                .collect();
+            let requirements = self.paying_for_a_draw.get();
+            let target = if requirements { None } else { target.as_ref() };
+            return self.discard_picks(s, choice, needs, target, requirements);
         }
         if choice.kind == ChoiceKind::May {
             return choice.options.clone();
@@ -2637,6 +2795,16 @@ impl Rules<'_, '_> {
         }
         choice.options.iter().take(min).cloned().collect()
     }
+}
+
+/// What a discard by count pays for (`Rules::discard_choice`): the part the search is played
+/// for, whether requirement cards count spare (a drawing Ability's cost), and the card played
+/// (or the Pokémon whose Ability it is).
+#[derive(Clone, Copy)]
+struct Cost<'a> {
+    target: Option<&'a CardGroup>,
+    requirements: bool,
+    played: Option<Id>,
 }
 
 /// Rule 5's order between rule 2's next search and a drawing Ability (`search_or_draw`).
