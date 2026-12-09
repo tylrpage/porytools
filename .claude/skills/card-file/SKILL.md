@@ -225,6 +225,7 @@ card that added it. Read the doc comment before using a word.
 | `basic_pokemon()` | a Basic Pokémon | Buddy-Buddy Poffin |
 | `evolution_pokemon()` | an Evolution Pokémon (Stage 1 or 2) | Hilda |
 | `supporter()` | a Supporter | Meowth ex |
+| `item()` | an Item card | Item Search Item (test-only) |
 | `basic_energy()` | a Basic Energy card | Night Stretcher |
 | `energy()` | an Energy card (Basic or Special) | Hilda |
 | `.of_stage(Stage1)` (or `Stage2`) | a Stage 1 Pokémon | Dawn |

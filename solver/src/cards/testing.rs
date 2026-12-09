@@ -113,6 +113,11 @@ pub const ACE_SPEC_SWITCH_ITEM: &str = "TEST-30";
 /// an attack's "up to" may take 0.
 pub const GATHERING_POKEMON: &str = "TEST-31";
 
+/// A test-only Item that searches the deck for an Item: "Search your deck for an Item card,
+/// reveal it, and put it into your hand. Then, shuffle your deck." (`test_only/item_search_item.rs`):
+/// no real card file searches for an Item yet.
+pub const ITEM_SEARCH_ITEM: &str = "TEST-32";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -205,7 +210,9 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Gathering Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
      "abilities": [], "attacks": [
         {"name": "Gather", "cost": [], "damage": "", "text": "Put up to 2 Pokémon from your discard pile into your hand."}],
-     "retreat": 1, "rules": [], "id": "TEST-31"}
+     "retreat": 1, "rules": [], "id": "TEST-31"},
+    {"kind": "trainer", "name": "Item Search Item", "trainer": "Item", "id": "TEST-32",
+     "rules": ["Search your deck for an Item card, reveal it, and put it into your hand. Then, shuffle your deck."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

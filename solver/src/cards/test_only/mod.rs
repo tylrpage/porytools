@@ -23,6 +23,7 @@ pub mod evolve_draw_stage_2;
 pub mod gathering_test_pokemon;
 pub mod hand_bottom_item;
 pub mod hand_size_supporter;
+pub mod item_search_item;
 pub mod heavy_test_stadium;
 pub mod knock_out_draw_pokemon;
 pub mod recycle_item;
@@ -56,6 +57,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     hand_bottom_item::def,
     heavy_test_stadium::def,
     hand_size_supporter::def,
+    item_search_item::def,
     knock_out_draw_pokemon::def,
     recycle_item::def,
     remover_test_pokemon::def,

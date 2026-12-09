@@ -70,7 +70,7 @@ pub(super) fn attach(s: &mut Session, print: &str, onto: Id) {
 /// Lucario ex on the Bench with `on_lucario` Fighting Energy (Mega Brave {F}{F}), at your
 /// commands after a Poké Pad that found nothing (the prizes known), this turn's attachment
 /// unused. In hand: a Fighting Energy, `hand` and Hariyama; the deck also holds `deck`.
-fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn lucario(on_lucario: u32, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
     let mut s = lucario_before_a_search(on_lucario, hand, deck, &[HARIYAMA; 6]);
     play_first(&mut s, POKE_PAD);
     s

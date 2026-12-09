@@ -18,9 +18,9 @@ use super::*;
 use crate::engine::{Command, Session};
 use crate::solver::{GoalAnswer, LineStep, NoWay, OutKind, OutPlace, Piece, Place};
 
-const RARE_CANDY: &str = "MEG-125";
-const DREEPY: &str = "ASC-158";
-const DRAGAPULT_EX: &str = "ASC-160";
+pub(super) const RARE_CANDY: &str = "MEG-125";
+pub(super) const DREEPY: &str = "ASC-158";
+pub(super) const DRAGAPULT_EX: &str = "ASC-160";
 
 fn aura_jab() -> Goal {
     can_attack(MEGA_LUCARIO_EX, "Aura Jab")
@@ -40,7 +40,7 @@ fn in_play(print: &str, place: Place) -> Goal {
 /// Going second: `basic` Active with a Fighting Energy attached last turn, at your commands
 /// after a Poké Pad that found nothing (the prizes known), this turn's attachment unused. In
 /// hand: `hand`; the deck also holds `deck`.
-fn board(basic: &'static str, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn board(basic: &'static str, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
     let mut list = deck.to_vec();
     add(&mut list, &[basic, FIGHTING, POKE_PAD]);
     // Hariyama fills the decklist.
@@ -149,7 +149,7 @@ fn with_a_riolu_from_last_turn_too_that_one_evolves() {
 
 // Rare Candy for a Stage 2.
 
-fn jet_headbutt() -> Goal {
+pub(super) fn jet_headbutt() -> Goal {
     can_attack(DRAGAPULT_EX, "Jet Headbutt")
 }
 
@@ -215,7 +215,7 @@ fn a_dreepy_benched_this_turn_cant_take_rare_candy() {
 
 // In play goals.
 
-fn in_hand_of(print: &str, at_least: u32) -> Goal {
+pub(super) fn in_hand_of(print: &str, at_least: u32) -> Goal {
     Goal::InHand {
         cards: CardGroup {
             names: Vec::new(),
@@ -226,7 +226,7 @@ fn in_hand_of(print: &str, at_least: u32) -> Goal {
 }
 
 /// The session at the end of the answer's line (its first option at each options step).
-fn line_end(s: &Session<'static>, answer: &GoalAnswer) -> Session<'static> {
+pub(super) fn line_end(s: &Session<'static>, answer: &GoalAnswer) -> Session<'static> {
     let GoalAnswer::Odds { tree, .. } = answer else {
         panic!("already true");
     };

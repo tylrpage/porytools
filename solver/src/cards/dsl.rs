@@ -707,6 +707,14 @@ pub fn supporter() -> Filter {
     }
 }
 
+/// "an Item card".
+pub fn item() -> Filter {
+    Filter {
+        all: vec![Property::Item],
+        or: None,
+    }
+}
+
 /// "a Basic Pokémon": a Pokémon card of the Basic stage.
 pub fn basic_pokemon() -> Filter {
     Filter {

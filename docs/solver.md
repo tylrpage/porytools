@@ -1092,7 +1092,7 @@ ex and Rare Candy in hand" needs two, or another way into play). Missing In hand
 searched for like any card a way needs. A shuffle-and-draw Supporter is offered with In hand
 cards in the hand: they go back with it and must be found again, and the odds decide (as rule
 3 values a search played or kept). This replaces M6b 09's stopgap (In hand parts already met,
-no Supporter offered).
+no Supporter offered). **Built in M6b 19** (below).
 
 ### Discards by count
 
@@ -1381,7 +1381,7 @@ simplifying them is the speed-up session's (#60).
 2. The pieces' board rules move on: every M6b test still equals the reference search. **In
    play and Active built in M6b 16, Can attack in M6b 17 (below).**
 3. The gaps: searches before the first deck search for pieces (**built in M6b 18**, below),
-   `and` with In hand parts, the
+   `and` with In hand parts (**built in M6b 19**, below), the
    discard choice, attach-trigger draws; taking nothing at a search (#52); a
    search for a card that clears a block (#65, which falls out of the getting rules: its
    tests). Then In play counts above 1 (#68), Energy attached goals, and the "Nothing stops
@@ -1433,7 +1433,7 @@ Makuhita, is unchanged at 60.23% to the reference's 72.80%, a missed line, liste
 `missed-lines.json` (`"or": true`).
 
 **Built (M6b 16, `rules/board.rs`): In play and Active on the loop.** In play goals (In play
-parts of 1, alone, in an `or`, or in an `and` with In hand parts already met, the scope M6b 09
+parts of 1, alone, in an `or`, or in an `and` with In hand parts already met (any In hand parts since M6b 19), the scope M6b 09
 had) are answered by the one loop; Can attack stayed on the whole-plan builder (`attack.rs`)
 until M6b 17. The In play piece's ways and the Active piece's are spread out as the
 goal's alternatives beside its `or`s, each a **put** (X from the hand, benched or evolving a
@@ -1489,6 +1489,26 @@ and a search's `Prizes` chance makes the line as for In hand ("Built (M6a 09)");
 not answered yet before. Tests (`can_attack.rs`): Kieran found by Meowth ex's search for Mega
 Brave, one Kieran prized unseen (1 − C(47, 4)/C(49, 6)), and Poké Pad finding a Solrock for
 "Solrock in play", each equal to the reference search and the closed form.
+
+**Built (M6b 19, `attack.rs`): an `and` adds its parts' pieces up.** An `and` of a part of
+pieces (In play, Can attack) and In hand parts answers when the In hand parts don't hold yet:
+the loop's needs were already the In hand needs beside the way's (`Rules::needs_now`), each
+counted on its own, so the getting rules search for a missing In hand card like any card a way
+needs, and a card can't serve twice (the goal is checked at the line's end: the Rare Candy
+played to evolve isn't in the hand). Only the pieces' outs refused such a goal (M6b 09's
+stopgap); now an In hand part not met adds its own outs (its cards, the searches that find
+them) beside the pieces'. A shuffle-and-draw Supporter with In hand cards in the hand is offered
+and valued like any other line: the cards go back with the hand and the draw groups count them
+exactly. Tests (`and_in_hand.rs`, each equal to the reference search, the draws to their closed
+forms too): "Can attack Mega Lucario ex and Rare Candy in hand" with the Rare Candy behind a
+search (the test-only Item Search Item, with the `item()` filter) beside Switch, and one search
+for two missing cards (0%); "Can attack Dragapult ex and Rare Candy in hand" with one Rare Candy
+(0%: it can't serve twice) and a second behind the search (100%, one held); and the Draw 4
+Supporter shuffling a kept Rare Candy back to draw for it and Switch, the best line, and drawing
+for both when every Rare Candy is in the deck. Still not built: the piece with no way doesn't
+yet see that a kept card can't serve a way too (Dragapult ex with the one Rare Candy kept
+answers 0% with no piece named, rather than the In play piece), and an In hand part with no way
+isn't named ("No way, for In hand").
 
 **The positions baseline** (`solver::positions`, `solver/tests/fixtures/positions.json`): the
 line rules' odds on every kept node and the positions they visited, recorded from the code

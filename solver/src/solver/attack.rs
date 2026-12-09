@@ -13,7 +13,7 @@
 //! (`tracked`) and the thin before a shuffle (`thinning_play`).
 //!
 //! Scope: Can attack and In play (of 1 Pokémon card or group) parts, alone, in an `or`, or in
-//! an `and` with In hand parts already met (their cards kept).
+//! an `and` with In hand parts (their cards in the hand kept, M6b 19).
 
 use std::cell::Cell;
 
@@ -31,7 +31,8 @@ use crate::game::{Id, Player, Print};
 use super::facts;
 use super::inert::{harmless_script, supporter_spent_or_playing};
 use super::line::{NoWay, Piece};
-use super::outs::{Out, OutKind, OutPlace, Outs};
+use super::outs::{Out, OutKind, OutPlace, Outs, listed_outs};
+use super::pieces::{Need, Needs};
 use super::reach::scripts_of;
 use super::rules::{Played, Step, known_deck, plain_draw, play_step};
 use super::sure_outs::PiecesTracked;
@@ -178,9 +179,11 @@ fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<PieceAnswer, 
     {
         return Err(SolveError::NotAnsweredYet);
     }
-    // An `and`'s In hand parts: met already, as many of their cards as each counts kept (no
-    // search for them yet).
+    // An `and`'s In hand parts: as many of their cards in the hand as each counts kept; a
+    // part not met yet adds its own outs (its cards, the searches that find them), since the
+    // getting rules find its missing cards like any card a way needs.
     let mut keep = Vec::new();
+    let mut in_hand_outs: Vec<Out> = Vec::new();
     if let Goal::And { parts } = search.goal {
         let state = s.state();
         for part in parts {
@@ -189,9 +192,6 @@ fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<PieceAnswer, 
                 at_least,
             } = part
             {
-                if !search.holds_part(part, s) {
-                    return Err(SolveError::NotAnsweredYet);
-                }
                 let kept: Vec<Id> = state.players[player as usize]
                     .hand
                     .iter()
@@ -200,11 +200,34 @@ fn answer_with<'c>(search: &Search<'c>, s: &Session<'c>) -> Result<PieceAnswer, 
                     .take(*at_least as usize)
                     .collect();
                 keep.extend(kept);
+                if !search.holds_part(part, s) {
+                    let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+                    let needs = Needs::Cards(vec![Need {
+                        cards: group,
+                        count: *at_least,
+                    }]);
+                    in_hand_outs.extend(
+                        listed_outs(
+                            search.cards,
+                            &needs,
+                            state,
+                            player,
+                            decklist,
+                            search.speed_ups.ability_copies,
+                        )
+                        .outs,
+                    );
+                }
             }
         }
     }
     let rules = rules_for(search, keep);
     let mut outs: Vec<Out> = Vec::new();
+    for out in in_hand_outs {
+        if !outs.iter().any(|o| o.print == out.print && o.place == out.place) {
+            outs.push(out);
+        }
+    }
     let mut no_way = None;
     let mut stopped = false;
     let mut any_way = false;
