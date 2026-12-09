@@ -12,7 +12,6 @@
 use super::can_attack::{add, checked, decklist, lucario, no_way_of};
 use super::in_play_piece::{RARE_CANDY, board, in_hand_of};
 use super::inert::{SOLROCK, SWITCH, play_first};
-use super::line_rules::answer;
 use super::*;
 use crate::cards::testing::in_hand as hand_ids;
 use crate::cards::testing::{ITEM_SEARCH_ITEM, with_in_discard};
@@ -60,14 +59,12 @@ fn every_solrock_prized_names_the_piece() {
 
 #[test]
 fn a_card_that_takes_solrock_back_is_a_way() {
-    // Night Stretcher, in the hand, takes the Solrock back: 100% by the reference search.
-    // The line rules don't play a recovery yet (a missed line, 0%), but a way is left, so the
-    // piece isn't named.
+    // Night Stretcher, in the hand, takes the Solrock back: 100%, the reference search's (the
+    // getting rules play it since M6b 28), and the piece isn't named.
     let s = solrock_discarded(&[NIGHT_STRETCHER], &[]);
-    let goal = in_hand_of(SOLROCK, 1);
-    let record = s.record();
-    assert_eq!(odds_at(record, record.main_line_end(), &goal), 1.0);
-    assert_eq!(no_way_of(&answer(&s, &goal)), None);
+    let (odds, answer) = checked(&s, &in_hand_of(SOLROCK, 1));
+    assert_eq!(odds, 1.0);
+    assert_eq!(no_way_of(&answer), None);
 }
 
 #[test]

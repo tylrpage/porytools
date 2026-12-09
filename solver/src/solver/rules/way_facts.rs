@@ -11,8 +11,8 @@ use crate::engine::{Filter, Session, Type};
 use crate::game::action::Zone;
 use crate::game::{Id, Player};
 
-use super::super::facts;
 use super::super::Goal;
+use super::super::facts;
 use super::plain_draw;
 
 /// Whether these rules answer the goal: a part of pieces (Can attack, In play of 1), an `or`
@@ -164,8 +164,23 @@ pub(super) fn deck_searches(card: &Card) -> Vec<&'static Filter> {
         .collect()
 }
 
+/// The filters of the card's searches of the discard pile into the hand (a recovery: Night
+/// Stretcher).
+pub(super) fn discard_searches(card: &Card) -> Vec<&'static Filter> {
+    if card.kind == Kind::Energy {
+        return Vec::new();
+    }
+    turn_scripts(card)
+        .into_iter()
+        .flat_map(facts::of_script)
+        .filter_map(|f| f.search)
+        .filter(|search| search.from == Zone::Discard && search.to == Zone::Hand)
+        .map(|search| search.filter)
+        .collect()
+}
+
 /// Whether the card can take part in a way of some piece: an Energy card, a Pokémon, a
-/// Trainer that switches, searches, attaches Energy or is Rare Candy, a Stadium, a card that
+/// Trainer that switches, searches (the deck or the discard pile), attaches Energy or is Rare Candy, a Stadium, a card that
 /// discards Tools.
 pub(super) fn has_a_way(card: &Card) -> bool {
     match card.kind {
@@ -173,6 +188,7 @@ pub(super) fn has_a_way(card: &Card) -> bool {
         Kind::Trainer => {
             switching(card)
                 || !deck_searches(card).is_empty()
+                || !discard_searches(card).is_empty()
                 || attaches(card).is_some()
                 || rare_candy(card)
                 || card.is_stadium()

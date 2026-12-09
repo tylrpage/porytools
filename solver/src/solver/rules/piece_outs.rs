@@ -4,7 +4,8 @@
 //! outs are ways with requirements). Each way of the board (`board.rs`, `Way`: a put, a move, the
 //! Energy piece) is read at the position: a requirement with a card left that meets it (in the
 //! deck as the player knows it, or in the hand and not kept for an In hand part) makes outs (the
-//! card, the searches that find it in the deck); a piece whose ways left have no such card, or
+//! card, the searches that find it in the deck; a card in the discard pile that a recovery left
+//! takes back, the recovery: ticket M6b 28); a piece whose ways left have no such card, or
 //! that a fact of the turn rules out, is the way's piece with no way. When every way has one,
 //! the answer is 0% at once and names the piece.
 
@@ -23,7 +24,9 @@ use super::super::reach::scripts_of;
 use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::board::{InPlay, Move, Put, Way};
-use super::way_facts::{Cost, attaches, deck_searches, discards_tools, rare_candy, switching};
+use super::way_facts::{
+    Cost, attaches, deck_searches, discard_searches, discards_tools, rare_candy, switching,
+};
 use super::{Rules, command_card, known_deck};
 
 /// The pieces' outs and piece with no way.
@@ -181,15 +184,24 @@ impl<'c> Rules<'_, 'c> {
 
     /// The way's verdict at `s` and, with a way left, its outs: the cards that meet a
     /// requirement of a piece not met yet and the searches that find them in the deck.
-    fn way_answer(&self, s: &Session, way: &Way, available: &[(Print, OutPlace)]) -> (Verdict, Vec<Out>) {
+    fn way_answer(
+        &self,
+        s: &Session,
+        way: &Way,
+        available: &[(Print, Option<OutPlace>)],
+    ) -> (Verdict, Vec<Out>) {
         let cards = self.search.cards;
         let state = s.state();
         let player = self.search.player;
         let supporter_played = supporter_played_this_turn(state, cards, player);
         let usable = |card: &Card| !card.is_supporter() || !supporter_played;
         let mut outs: Vec<Out> = Vec::new();
-        let out = |outs: &mut Vec<Out>, print: &str, place: OutPlace, kind: OutKind| {
-            add_out(outs, new_out(cards, print, place, kind));
+        // A card in the discard pile (`None`) isn't an out itself: the recoveries that take it
+        // back are (`recoveries_for`).
+        let out = |outs: &mut Vec<Out>, print: &str, place: Option<OutPlace>, kind: OutKind| {
+            if let Some(place) = place {
+                add_out(outs, new_out(cards, print, place, kind));
+            }
         };
         // The searches for one of `wanted` (cards with a copy in the deck).
         let searches_for = |outs: &mut Vec<Out>, wanted: &[&Card]| {
@@ -204,7 +216,21 @@ impl<'c> Rules<'_, 'c> {
                             .any(|f| wanted.iter().any(|w| f.passes(w)))
                 });
                 if finds {
-                    add_out(outs, new_out(cards, print, *place, OutKind::Search));
+                    out(outs, print, *place, OutKind::Search);
+                }
+            }
+        };
+        // The recoveries for one of `wanted` (cards in the discard pile).
+        let recoveries_for = |outs: &mut Vec<Out>, wanted: &[&Card]| {
+            for (print, place) in available {
+                let finds = cards.of_print(print).is_some_and(|card| {
+                    usable(card)
+                        && discard_searches(card)
+                            .iter()
+                            .any(|f| wanted.iter().any(|w| f.passes(w)))
+                });
+                if finds {
+                    out(outs, print, *place, OutKind::Recovery);
                 }
             }
         };
@@ -214,7 +240,7 @@ impl<'c> Rules<'_, 'c> {
         // that can evolve now, or Rare Candy (one left) onto a Basic.
         let mut coming: Vec<(&Card, Vec<&Card>)> = Vec::new();
         if self.x_placed(s, way).is_none() {
-            let candies: Vec<&(Print, OutPlace)> = match way.put {
+            let candies: Vec<&(Print, Option<OutPlace>)> = match way.put {
                 Put::Candy => available
                     .iter()
                     .filter(|(p, _)| cards.of_print(p).is_some_and(|c| usable(c) && rare_candy(c)))
@@ -222,6 +248,7 @@ impl<'c> Rules<'_, 'c> {
                 Put::Plain => Vec::new(),
             };
             let mut in_deck: Vec<&Card> = Vec::new();
+            let mut in_discard: Vec<&Card> = Vec::new();
             for (print, place) in available {
                 let Some(card) = cards.of_print(print).filter(|c| self.is_x(way, print, c)) else {
                     continue;
@@ -249,8 +276,10 @@ impl<'c> Rules<'_, 'c> {
                     coming.push((card, self.attached(s, pk.bottom)));
                 }
                 out(&mut outs, print, *place, OutKind::Named);
-                if *place == OutPlace::Deck {
-                    in_deck.push(card);
+                match place {
+                    Some(OutPlace::Deck) => in_deck.push(card),
+                    None => in_discard.push(card),
+                    _ => {}
                 }
             }
             if coming.is_empty() {
@@ -263,15 +292,18 @@ impl<'c> Rules<'_, 'c> {
                 };
                 return (Verdict::NoWay(piece), Vec::new());
             }
-            for (print, place) in &candies {
+            for &(print, place) in &candies {
                 out(&mut outs, print, *place, OutKind::Named);
-                if *place == OutPlace::Deck
-                    && let Some(card) = cards.of_print(print)
-                {
-                    in_deck.push(card);
+                if let Some(card) = cards.of_print(print) {
+                    match place {
+                        Some(OutPlace::Deck) => in_deck.push(card),
+                        None => in_discard.push(card),
+                        _ => {}
+                    }
                 }
             }
             searches_for(&mut outs, &in_deck);
+            recoveries_for(&mut outs, &in_discard);
         }
 
         // Nothing stops it: X stopped in the Active Spot needs a play from the hand that clears
@@ -292,7 +324,7 @@ impl<'c> Rules<'_, 'c> {
         }
         for command in &off {
             if let Some(print) = command_card(command).and_then(|id| state.print_of(id)) {
-                out(&mut outs, print, OutPlace::Hand, OutKind::Named);
+                out(&mut outs, print, Some(OutPlace::Hand), OutKind::Named);
             }
         }
 
@@ -300,7 +332,7 @@ impl<'c> Rules<'_, 'c> {
         // whether the decklist accelerates.
         let accelerates = self.accelerates(s);
         let attach_unused = !energy_attached_this_turn(state, player);
-        let energy: Vec<(&Print, OutPlace, &Card)> = available
+        let energy: Vec<(&Print, Option<OutPlace>, &Card)> = available
             .iter()
             .filter_map(|(p, place)| Some((p, *place, cards.of_print(p).filter(|c| c.kind == Kind::Energy)?)))
             .collect();
@@ -328,7 +360,7 @@ impl<'c> Rules<'_, 'c> {
         // The Active piece: a switching card left, or the retreat (paid by what is attached, by
         // acceleration, or by the turn's attachment when the Energy piece doesn't need it).
         let mut active_dead = false;
-        let mut switches: Vec<(&Print, OutPlace)> = Vec::new();
+        let mut switches: Vec<(&Print, Option<OutPlace>)> = Vec::new();
         if way.place == Place::Active && !self.x_active(s, way) {
             match way.moved {
                 Move::Switch => {
@@ -371,12 +403,15 @@ impl<'c> Rules<'_, 'c> {
         }
 
         let mut in_deck: Vec<&Card> = Vec::new();
+        let mut in_discard: Vec<&Card> = Vec::new();
         for (print, place) in &switches {
             out(&mut outs, print, *place, OutKind::Named);
-            if *place == OutPlace::Deck
-                && let Some(card) = cards.of_print(print)
-            {
-                in_deck.push(card);
+            if let Some(card) = cards.of_print(print) {
+                match place {
+                    Some(OutPlace::Deck) => in_deck.push(card),
+                    None => in_discard.push(card),
+                    _ => {}
+                }
             }
         }
         if short > 0 {
@@ -384,8 +419,10 @@ impl<'c> Rules<'_, 'c> {
                 for (print, place, card) in &energy {
                     if fills(card) > 0 {
                         out(&mut outs, print, *place, OutKind::Named);
-                        if *place == OutPlace::Deck {
-                            in_deck.push(card);
+                        match place {
+                            Some(OutPlace::Deck) => in_deck.push(card),
+                            None => in_discard.push(card),
+                            _ => {}
                         }
                     }
                 }
@@ -402,6 +439,7 @@ impl<'c> Rules<'_, 'c> {
             }
         }
         searches_for(&mut outs, &in_deck);
+        recoveries_for(&mut outs, &in_discard);
         (Verdict::Way, outs)
     }
 
@@ -467,31 +505,51 @@ impl<'c> Rules<'_, 'c> {
 
     /// The prints with a copy the player could still use this turn: the deck as they know it,
     /// and the hand less the cards kept for an In hand part.
-    fn available(&self, s: &Session, keep: &[Id]) -> Vec<(Print, OutPlace)> {
+    fn available(&self, s: &Session, keep: &[Id]) -> Vec<(Print, Option<OutPlace>)> {
         let state = s.state();
         let player = self.search.player;
         let me = &state.players[player as usize];
-        let mut out: Vec<(Print, OutPlace)> = Vec::new();
-        let mut add = |print: &str, place: OutPlace| {
+        let mut out: Vec<(Print, Option<OutPlace>)> = Vec::new();
+        let mut add = |print: &str, place: Option<OutPlace>| {
             if !out.iter().any(|(p, at)| p == print && *at == place) {
                 out.push((print.to_string(), place));
             }
         };
         for (print, n) in known_deck(s, player) {
             if n > 0 {
-                add(&print, OutPlace::Deck);
+                add(&print, Some(OutPlace::Deck));
             }
         }
         for &id in me.deck.top.iter().chain(&me.deck.bottom) {
             if let Some(print) = state.print_of(id) {
-                add(print, OutPlace::Deck);
+                add(print, Some(OutPlace::Deck));
             }
         }
         for &id in me.hand.iter().filter(|id| !keep.contains(id)) {
             if let Some(print) = state.print_of(id) {
-                add(print, OutPlace::Hand);
+                add(print, Some(OutPlace::Hand));
             }
         }
+        // A card in the discard pile that a recovery in the deck or the hand takes back (the
+        // discard pile is public: it is there or not).
+        let recoveries: Vec<&Card> = out
+            .iter()
+            .filter_map(|(print, _)| self.search.cards.of_print(print))
+            .filter(|card| !discard_searches(card).is_empty())
+            .collect();
+        let mut discarded: Vec<(Print, Option<OutPlace>)> = Vec::new();
+        for &id in &me.discard {
+            let (Some(print), Some(card)) = (state.print_of(id), s.card(id)) else {
+                continue;
+            };
+            let taken = recoveries
+                .iter()
+                .any(|r| discard_searches(r).iter().any(|f| f.passes(card)));
+            if taken && !discarded.iter().any(|(p, _)| p == print) {
+                discarded.push((print.to_string(), None));
+            }
+        }
+        out.extend(discarded);
         out
     }
 

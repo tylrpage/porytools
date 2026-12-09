@@ -1744,14 +1744,11 @@ impl Rules<'_, '_> {
             return Some((LineRule::GoalSearch, command));
         }
         let searches = self.searches(s);
-        let deck = self.deck_prints(s);
+        let pools = self.pools(s);
         let searching_outs = self.searching_outs(s);
         searches
             .iter()
-            .filter(|h| {
-                deck.iter()
-                    .any(|(print, card)| searching_outs.contains(print) && h.filter_passes(card))
-            })
+            .filter(|h| pools.finds(&h.effects, &|print, _| searching_outs.iter().any(|p| p == print)))
             .filter(|h| self.has_room(s, needs, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| (LineRule::OutSearch, h.command.clone()))
@@ -1762,11 +1759,9 @@ impl Rules<'_, '_> {
     fn goal_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
         let missing = self.missing(s, needs);
         let searches = self.searches(s);
-        let deck = self.deck_prints(s);
-        let finds = |search: &HandSearch, wanted: &dyn Fn(&str, &Card) -> bool| {
-            deck.iter()
-                .any(|(print, card)| wanted(print, card) && search.filter_passes(card))
-        };
+        let pools = self.pools(s);
+        let finds =
+            |search: &HandSearch, wanted: &dyn Fn(&str, &Card) -> bool| pools.finds(&search.effects, wanted);
         let mut best: Option<(usize, &HandSearch, &CardGroup)> = None;
         for group in &missing {
             let able: Vec<&HandSearch> = searches
@@ -1796,15 +1791,12 @@ impl Rules<'_, '_> {
     fn out_searches(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
         *self.target.borrow_mut() = None;
         let searches = self.searches(s);
-        let deck = self.deck_prints(s);
+        let pools = self.pools(s);
         let mut commands: Vec<Command> = Vec::new();
         for (_, prints) in self.wanted_outs(s) {
             let pick = searches
                 .iter()
-                .filter(|h| {
-                    deck.iter()
-                        .any(|(print, card)| prints.contains(print) && h.filter_passes(card))
-                })
+                .filter(|h| pools.finds(&h.effects, &|print, _| prints.iter().any(|p| p == print)))
                 .filter(|h| self.has_room(s, needs, h, None))
                 .min_by(|a, b| a.preference.cmp(&b.preference));
             if let Some(h) = pick
@@ -1864,10 +1856,10 @@ impl Rules<'_, '_> {
         }
         let mut picks: Vec<Pick> = Vec::new();
         for (_, prints) in self.wanted_outs(s) {
-            let found = choice
-                .options
-                .iter()
-                .find(|o| matches!(o, Pick::Print(p) if prints.contains(p)));
+            let found = choice.options.iter().find(|o| {
+                self.option_card(s, o)
+                    .is_some_and(|(p, _)| prints.iter().any(|q| q == p))
+            });
             if let Some(pick) = found
                 && !picks.contains(pick)
             {
@@ -1875,6 +1867,17 @@ impl Rules<'_, '_> {
             }
         }
         picks
+    }
+
+    /// A search's option as a print and its card: a print from the deck, a card from the
+    /// discard pile (public, so the options are cards).
+    fn option_card<'s>(&'s self, s: &'s Session, option: &'s Pick) -> Option<(&'s str, &'s Card)> {
+        let print = match option {
+            Pick::Print(print) => print.as_str(),
+            Pick::Card(id) => s.state().print_of(*id)?,
+            _ => return None,
+        };
+        Some((print, self.search.cards.of_print(print)?))
     }
 
     /// The legal plays of a Supporter in the hand whose effect is "shuffle your hand into your
@@ -1939,13 +1942,10 @@ impl Rules<'_, '_> {
         if supporter_played_this_turn(state, self.search.cards, self.search.player) {
             return None;
         }
-        let deck = self.deck_prints(s);
+        let pools = self.pools(s);
         self.searches(s)
             .into_iter()
-            .filter(|h| {
-                deck.iter()
-                    .any(|(print, card)| h.filter_passes(card) && self.draws_of(s, print).is_some())
-            })
+            .filter(|h| pools.finds(&h.effects, &|print, _| self.draws_of(s, print).is_some()))
             .filter(|h| self.has_room(s, needs, h, None))
             .min_by(|a, b| a.preference.cmp(&b.preference))
             .map(|h| h.command)
@@ -1981,13 +1981,13 @@ impl Rules<'_, '_> {
             return Order::Both(vec![command]);
         };
         let missing = self.missing(s, needs);
-        let deck = self.deck_prints(s);
+        let pools = self.pools(s);
+        let deck = &pools.deck;
         let searches = self.searches(s);
         let Some(search) = searches.iter().find(|h| h.command == command) else {
             return Order::Both(vec![command]);
         };
-        let finds =
-            |h: &HandSearch, g: &CardGroup| deck.iter().any(|(p, c)| names(g, p, c) && h.filter_passes(c));
+        let finds = |h: &HandSearch, g: &CardGroup| pools.finds(&h.effects, &|p, c| names(g, p, c));
         let found = missing.iter().filter(|g| finds(search, g)).count();
         let unsearched = missing.iter().any(|g| !searches.iter().any(|h| finds(h, g)));
         if unsearched && found == 1 {
@@ -2002,7 +2002,7 @@ impl Rules<'_, '_> {
             let covered = deck
                 .iter()
                 .filter(|(print, _)| matters(print))
-                .all(|(_, card)| search.filter_passes(card));
+                .all(|(print, _)| pools.finds(&search.effects, &|p, _| p == print));
             if covered {
                 *self.target.borrow_mut() = None;
                 return Order::DrawFirst;
@@ -2018,8 +2018,10 @@ impl Rules<'_, '_> {
     fn thinning_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
         let deck = self.deck_prints(s);
         let useful = self.useful_finds(s, needs);
+        // A thin takes a card out of the deck: only a search of the deck.
         self.searches(s)
             .into_iter()
+            .filter(|h| deck_only(&h.effects))
             .filter(|h| !deck.iter().any(|(p, c)| useful(p, c) && h.filter_passes(c)))
             .filter(|h| deck.iter().any(|(p, c)| !useful(p, c) && h.filter_passes(c)))
             .filter(|h| self.has_room(s, needs, h, None))
@@ -2257,6 +2259,8 @@ impl Rules<'_, '_> {
         searches
             .into_iter()
             .filter(|h| matches!(h.command, Command::PlayCard { .. }) && !kept.contains(&h.card))
+            // What a recovery takes would go into the deck with the hand: not built.
+            .filter(|h| deck_only(&h.effects))
             .find(|h| {
                 let spare: Vec<&Card> = spare
                     .iter()
@@ -2479,6 +2483,25 @@ impl Rules<'_, '_> {
             .collect()
     }
 
+    /// The deck's and the discard pile's cards, for the searches into the hand (`Pools`).
+    fn pools(&self, s: &Session) -> Pools<'_> {
+        let state = s.state();
+        let mut discard: Vec<(Print, &Card)> = Vec::new();
+        for &id in &state.players[self.search.player as usize].discard {
+            let Some(print) = state.print_of(id) else { continue };
+            if discard.iter().any(|(p, _)| p == print) {
+                continue;
+            }
+            if let Some(card) = self.search.cards.of_print(print) {
+                discard.push((print.to_string(), card));
+            }
+        }
+        Pools {
+            deck: self.deck_prints(s),
+            discard,
+        }
+    }
+
     /// The searches into the hand the player can make now: an Item or Supporter in the hand,
     /// a Basic Pokémon in the hand whose Ability searches when it's benched, a Pokémon in play
     /// whose Ability searches.
@@ -2596,12 +2619,9 @@ impl Rules<'_, '_> {
             .into_iter()
             .filter(|g| Some(*g) != target)
             .collect();
-        let deck = self.deck_prints(s);
+        let pools = self.pools(s);
         let searches = self.searches_in_hand(s);
-        let finds = |effects: &[&Effect], wanted: &dyn Fn(&str, &Card) -> bool| {
-            deck.iter()
-                .any(|(print, card)| wanted(print, card) && effects_pass(effects, card))
-        };
+        let finds = |effects: &[&Effect], wanted: &dyn Fn(&str, &Card) -> bool| pools.finds(effects, wanted);
         let unfound = others.iter().any(|g| {
             !searches
                 .iter()
@@ -2791,7 +2811,12 @@ impl Rules<'_, '_> {
         let supporter_played = supporter_played_this_turn(state, self.search.cards, self.search.player);
         let mut back: Vec<Id> = searches
             .iter()
-            .filter(|(w, effects)| *w != id && Some(*w) != played && in_deck && effects_pass(effects, card))
+            .filter(|(w, effects)| {
+                *w != id
+                    && Some(*w) != played
+                    && in_deck
+                    && effects.iter().any(|e| deck_only(&[*e]) && effect_passes(e, card))
+            })
             .map(|(w, _)| *w)
             .collect();
         for &w in &state.players[self.search.player as usize].hand {
@@ -2871,8 +2896,7 @@ impl Rules<'_, '_> {
                 if short == 0 || picks.len() as u32 >= choice.max {
                     break;
                 }
-                let Pick::Print(print) = option else { continue };
-                let Some(card) = self.search.cards.of_print(print) else {
+                let Some((print, card)) = self.option_card(s, option) else {
                     continue;
                 };
                 if !taken[i] && names(group, print, card) {
@@ -2986,7 +3010,8 @@ struct HandSearch {
     /// The card played, or the Pokémon whose Ability it is.
     card: Id,
     script: &'static Script,
-    /// Its searches of the deck into the hand (Hilda's two, Dawn's three).
+    /// Its searches into the hand (Hilda's two, Dawn's three; Night Stretcher's of the
+    /// discard pile).
     effects: Vec<&'static Effect>,
     preference: (bool, u32, String, usize),
 }
@@ -3020,17 +3045,49 @@ fn costs_paid(script: &Script, spare: &[&Card]) -> bool {
     })
 }
 
-/// The script's searches of the deck into the hand, in order.
+/// The script's searches into the hand, in order: of the deck, and of the discard pile (a
+/// recovery: Night Stretcher, ticket M6b 28).
 fn searches_into_hand(script: &'static Script) -> Vec<&'static Effect> {
     script
         .steps
         .iter()
         .filter(|e| {
-            e.facts()
-                .search
-                .is_some_and(|search| search.from == Zone::Deck && search.to == Zone::Hand)
+            e.facts().search.is_some_and(|search| {
+                matches!(search.from, Zone::Deck | Zone::Discard) && search.to == Zone::Hand
+            })
         })
         .collect()
+}
+
+/// Whether every one of the searches is of the deck.
+fn deck_only(effects: &[&Effect]) -> bool {
+    effects
+        .iter()
+        .all(|e| e.facts().search.is_some_and(|search| search.from == Zone::Deck))
+}
+
+/// The cards a search into the hand can find, by where it searches: the deck as the player knew
+/// it, and the discard pile, which is public (no chance step: the card is there or not).
+struct Pools<'a> {
+    deck: Vec<(Print, &'a Card)>,
+    discard: Vec<(Print, &'a Card)>,
+}
+
+impl Pools<'_> {
+    /// Whether one of the searches finds a card `wanted` passes where it searches.
+    fn finds(&self, effects: &[&Effect], wanted: &dyn Fn(&str, &Card) -> bool) -> bool {
+        effects.iter().any(|e| {
+            e.facts().search.is_some_and(|search| {
+                let pool = match search.from {
+                    Zone::Deck => &self.deck,
+                    Zone::Discard => &self.discard,
+                    _ => return false,
+                };
+                pool.iter()
+                    .any(|(print, card)| search.filter.passes(card) && wanted(print, card))
+            })
+        })
+    }
 }
 
 /// The deck's pool as the player knew it, from their first deck search: its contents, or,

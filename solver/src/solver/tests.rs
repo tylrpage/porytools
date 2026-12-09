@@ -32,6 +32,7 @@ mod line_tree;
 mod next_turn;
 mod out_classes;
 mod outs;
+mod recovery;
 mod report;
 mod setup;
 mod small_boards;

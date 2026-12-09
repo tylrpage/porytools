@@ -324,8 +324,8 @@ _Avoid_: guaranteed out, hit
 A rule that proposes plays toward a goal the way a player thinks of them, by what cards do,
 never by their names: "search for what's missing", "thin before the shuffle". The solver
 tries only the lines its line rules propose. A **getting rule** gets the cards the ways left
-need into the hand (search, draw, thin), the same for every goal; a **board rule** uses them
-for one piece (bench, evolve, attach, retreat, switch).
+need into the hand (search the deck or the discard pile, draw, thin), the same for every goal;
+a **board rule** uses them for one piece (bench, evolve, attach, retreat, switch).
 _Avoid_: heuristic, macro move, strategy
 
 **Draw group**:

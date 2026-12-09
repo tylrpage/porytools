@@ -1196,8 +1196,33 @@ first In hand part with no way when its pieces name none; an `or` names its firs
 every part has none. The line isn't built then, as for the other pieces. Tests:
 `in_hand_no_way.rs` (discarded, prized, two with one left, the part of an `and`; Night
 Stretcher in the hand is a way, and a 0% from one search for two Rare Candy names nothing).
-The rules don't play a recovery yet (Night Stretcher in the hand taking Solrock back answers
-0%, the reference 100%): a missed line, not a claim of no way.
+Night Stretcher in the hand taking Solrock back was a missed line (0%, the reference 100%)
+until M6b 28 ("Recoveries", below) made the recovery a getting rule.
+
+### Recoveries
+
+A search from the discard pile into the hand (Night Stretcher: `search(Discard, pokemon().or(
+basic_energy()), exactly(1), Hand)`) is a getting rule like a deck search into the hand, for
+In hand and every piece: the goal search takes a missing card from the discard pile (Solrock
+for In hand, a Basic to bench, the Stage 1 to evolve, a Basic Energy to attach), the out
+searches a kind of out there. The discard pile is public, so there is no chance step: the
+card is there or not, and a recovery with nothing its filter finds isn't proposed.
+
+**Built in M6b 28** (`rules.rs`, `Pools`; `rules/piece_outs.rs`). Each search into the hand
+finds in its own pool: the deck as the player knew it, or the discard pile. A recovery never
+thins (it takes nothing out of the deck) and isn't played before a shuffle (what it took would
+go into the deck with the hand: not built). Its choice's options are cards (the discard pile
+is public); the rules read their prints. The pieces read a card in the discard pile that a
+recovery in the hand or the deck takes back as a card left for the way, so the piece isn't
+named with no way, and the recovery, not the card, is the out (`OutKind::Recovery`, as the
+draw groups class it). The discard choice already counts a recovery as a way back (M6b 20).
+Recoveries to the deck (Sacred Ash) and attaching from the discard pile (Wondrous Patch) are
+not getting rules. Tests: `recovery.rs` (In hand, benching a Basic, evolving into the Stage 1,
+attaching a Basic Energy, each equal to the reference; nothing found, not played).
+On the 812 real nodes, 21 answers rose, none above the reference's kept odds: Night Stretcher
+taking back an Abra, a Kadabra or an Alakazam now reaches the reference's 100% (alakazam-hydrapple
+nodes 47, 51, 52; alakazam-mirror 67; alakazam-mlucario 117). Those games are stale, so their
+missed-lines entries stay listed until they are rerun.
 
 ### Energy attached
 
