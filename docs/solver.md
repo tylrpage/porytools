@@ -1293,6 +1293,18 @@ board rules there are (bench, evolve, Rare Candy, switch, retreat, attach, accel
 an effect off) run for each wanted Pokémon instead of for the one X. The getting rules don't
 change: they read the cards the ways left need.
 
+**Built as a list (#92), still of one:** an alternative is `board::Alternative`, its In hand
+needs and its `wanted` (`board::Wanted`: X, place, the Energy asked, the put and move its way
+takes). An `and` with two board parts still has no alternatives (not answered yet), and
+same-name parts are not folded yet. The readers go over the list: the board rules
+(`board_play`: any wanted Pokémon dead ends the line, each one's plays together, a play
+toward two only once), a way's needs (`needs_now`), the discard choice's order
+(`board_ways_name`), the piece with no way and the outs (`piece_answer`: an alternative has a
+way when each wanted Pokémon has one, its outs are theirs), what the draw groups keep apart
+(`pieces_tracked`), and the In hand needs the draw groups read. The table of draw values'
+key holds the alternative's index, the whole list. One reader still takes the first entry:
+`board_answer`, which wanted Pokémon a choice of a play serves.
+
 **Shared limits**, the rule of "Board plays before a shuffle", over every wanted Pokémon's
 pieces together:
 - a play toward any piece that takes no contested limit is made at once;

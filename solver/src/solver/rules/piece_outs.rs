@@ -1,8 +1,8 @@
 //! The pieces' outs, their piece with no way, the draw groups' classes and the thin before a
 //! shuffle, all read from the one loop's ways (ticket M6b 25, `docs/solver.md`, "Outs and no
 //! way from the ways"; [ADR 0005](../../../../docs/adr/0005-outs-are-ways-with-requirements.md):
-//! outs are ways with requirements). Each way of the board (`board.rs`, `Way`: a put, a move, the
-//! Energy piece) is read at the position: a requirement with a card left that meets it (in the
+//! outs are ways with requirements). Each wanted Pokémon of the board (`board.rs`, `Wanted`:
+//! its way's put, move, the Energy piece) is read at the position: a requirement with a card left that meets it (in the
 //! deck as the player knows it, or in the hand and not kept for an In hand part) makes outs (the
 //! card, the searches that find it in the deck; a card in the discard pile that a recovery left
 //! takes back, the recovery: ticket M6b 28); a piece whose ways left have no such card, or
@@ -23,7 +23,7 @@ use super::super::pieces::{Need, Needs};
 use super::super::reach::scripts_of;
 use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
-use super::board::{InPlay, Move, Put, Way};
+use super::board::{InPlay, Move, Put, Wanted};
 use super::way_facts::{
     Cost, attaches, deck_searches, discard_searches, discards_tools, rare_candy, switching,
 };
@@ -76,7 +76,8 @@ impl<'c> Rules<'_, 'c> {
         if board
             .alternatives
             .iter()
-            .any(|(_, way)| way.as_ref().is_some_and(|w| !pokemon_only(&w.x)))
+            .flat_map(|a| &a.wanted)
+            .any(|w| !pokemon_only(&w.x))
         {
             return Err(SolveError::NotAnsweredYet);
         }
@@ -127,33 +128,41 @@ impl<'c> Rules<'_, 'c> {
         }
         let available = self.available(s, &keep);
         // Each goal part's ways, in the goal's order: whether one has a way, and the piece the
-        // way that got furthest has none for.
-        let mut parts: Vec<(&Way, bool, Option<Piece>)> = Vec::new();
+        // way that got furthest has none for. An alternative has a way when each of its wanted
+        // Pokémon has one; its outs are theirs.
+        let mut parts: Vec<(&Wanted, bool, Option<Piece>)> = Vec::new();
         let mut stopped = false;
-        for way in board.alternatives.iter().filter_map(|(_, way)| way.as_ref()) {
-            let (verdict, found) = self.way_answer(s, way, &available);
-            let i = match parts.iter().position(|(w, _, _)| same_part(w, way)) {
-                Some(i) => i,
-                None => {
-                    parts.push((way, false, None));
-                    parts.len() - 1
-                }
-            };
-            match verdict {
-                Verdict::Way => {
-                    parts[i].1 = true;
-                    for out in found {
-                        add_out(&mut outs, out);
+        for alternative in board.alternatives.iter().filter(|a| !a.wanted.is_empty()) {
+            let mut has_way = true;
+            let mut of_parts: Vec<usize> = Vec::new();
+            let mut found_all: Vec<Out> = Vec::new();
+            for way in &alternative.wanted {
+                let (verdict, found) = self.way_answer(s, way, &available);
+                let i = match parts.iter().position(|(w, _, _)| same_part(w, way)) {
+                    Some(i) => i,
+                    None => {
+                        parts.push((way, false, None));
+                        parts.len() - 1
+                    }
+                };
+                of_parts.push(i);
+                match verdict {
+                    Verdict::Way => found_all.extend(found),
+                    Verdict::Stopped => stopped = true,
+                    Verdict::NoWay(piece) => {
+                        has_way = false;
+                        if parts[i].2.as_ref().is_none_or(|old| rank(&piece) > rank(old)) {
+                            parts[i].2 = Some(piece);
+                        }
                     }
                 }
-                Verdict::Stopped => {
-                    stopped = true;
+            }
+            if has_way {
+                for i in of_parts {
                     parts[i].1 = true;
                 }
-                Verdict::NoWay(piece) => {
-                    if parts[i].2.as_ref().is_none_or(|old| rank(&piece) > rank(old)) {
-                        parts[i].2 = Some(piece);
-                    }
+                for out in found_all {
+                    add_out(&mut outs, out);
                 }
             }
         }
@@ -187,7 +196,7 @@ impl<'c> Rules<'_, 'c> {
     fn way_answer(
         &self,
         s: &Session,
-        way: &Way,
+        way: &Wanted,
         available: &[(Print, Option<OutPlace>)],
     ) -> (Verdict, Vec<Out>) {
         let cards = self.search.cards;
@@ -450,7 +459,7 @@ impl<'c> Rules<'_, 'c> {
     fn energy_target<'s>(
         &self,
         s: &'s Session,
-        way: &Way,
+        way: &Wanted,
         coming: &[(&'s Card, Vec<&'s Card>)],
     ) -> Option<Target<'s>> {
         if let Some((x, cost)) = self.target_x(s, way) {
@@ -568,7 +577,7 @@ impl<'c> Rules<'_, 'c> {
 
     /// The Pokémon the way's part names, for the piece with no way: a Can attack or Energy
     /// attached part's, an In play part's first card's.
-    fn pokemon_name(&self, way: &Way) -> String {
+    fn pokemon_name(&self, way: &Wanted) -> String {
         way.x
             .prints
             .iter()
@@ -600,7 +609,7 @@ impl<'c> Rules<'_, 'c> {
 
     /// What the way's part asks of a card that can be X: none when it can't be X; the Energy
     /// piece's cost (an In play part: `Cost::Attack(0)`, unread).
-    fn x_cost(&self, way: &Way, print: &str, card: &Card) -> Option<Cost> {
+    fn x_cost(&self, way: &Wanted, print: &str, card: &Card) -> Option<Cost> {
         if !self.is_x(way, print, card) {
             return None;
         }
@@ -739,12 +748,12 @@ impl<'c> Rules<'_, 'c> {
         let deck = known_deck(s, player);
         let left = |print: &str| in_hand(print) || deck.iter().any(|(q, n)| q == print && *n > 0);
         // One part's ways read alike: each part once.
-        let mut parts: Vec<&Way> = Vec::new();
+        let mut parts: Vec<&Wanted> = Vec::new();
         for way in self
             .board
             .iter()
             .flat_map(|b| &b.alternatives)
-            .filter_map(|(_, way)| way.as_ref())
+            .flat_map(|a| &a.wanted)
         {
             if !parts.iter().any(|w| same_part(w, way)) {
                 parts.push(way);
@@ -912,7 +921,7 @@ impl<'c> Rules<'_, 'c> {
 }
 
 /// Whether two ways are of the same goal part (they differ only in their put and move).
-fn same_part(a: &Way, b: &Way) -> bool {
+fn same_part(a: &Wanted, b: &Wanted) -> bool {
     a.x == b.x && a.attack == b.attack && a.units == b.units && a.place == b.place
 }
 

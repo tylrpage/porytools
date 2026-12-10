@@ -268,7 +268,7 @@ struct Rules<'r, 'c> {
 /// A goal with pieces on the board, on the loop (`board.rs`).
 struct Board<'c> {
     cards: board::WayCards,
-    alternatives: Vec<(Vec<Need<'c>>, Option<board::Way>)>,
+    alternatives: Vec<board::Alternative<'c>>,
 }
 
 impl<'r, 'c> Rules<'r, 'c> {
@@ -283,7 +283,7 @@ impl<'r, 'c> Rules<'r, 'c> {
         let cards = board::WayCards::of(self.search.cards, &decklist);
         if let Some(alternatives) =
             board::alternatives(self.search.goal, &cards, self.search.cards, &decklist)
-            && alternatives.iter().any(|(_, way)| way.is_some())
+            && alternatives.iter().any(|a| !a.wanted.is_empty())
         {
             self.board = Some(Board { cards, alternatives });
         }
@@ -294,11 +294,7 @@ impl<'r, 'c> Rules<'r, 'c> {
     /// with pieces on the board each of their ways (`board.rs`).
     fn alternatives(&self) -> Vec<Vec<Need<'c>>> {
         match &self.board {
-            Some(board) => board
-                .alternatives
-                .iter()
-                .map(|(needs, _)| needs.clone())
-                .collect(),
+            Some(board) => board.alternatives.iter().map(|a| a.hand.clone()).collect(),
             None => alternatives(self.search.goal),
         }
     }
@@ -1355,8 +1351,8 @@ impl Rules<'_, '_> {
             .contents
             .clone()
             .unwrap_or_default();
-        for (needs, _) in &board.alternatives {
-            for need in needs {
+        for alternative in &board.alternatives {
+            for need in &alternative.hand {
                 for (print, _) in &decklist {
                     let named = self
                         .search

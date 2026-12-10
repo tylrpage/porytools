@@ -33,9 +33,19 @@ use super::way_facts::{
 };
 use super::{Decision, Rules, Step, one_or_options};
 
-/// A way of an In play piece: how X gets into play and, for the Active Spot, there.
+/// One of the goal's alternatives (its `or`s and the pieces' ways spread out): its In hand
+/// needs and its list of wanted Pokémon (`docs/solver.md`, "The list").
 #[derive(Clone, Debug)]
-pub(super) struct Way {
+pub(super) struct Alternative<'g> {
+    pub(super) hand: Vec<Need<'g>>,
+    pub(super) wanted: Vec<Wanted>,
+}
+
+/// A wanted Pokémon (`GLOSSARY.md`): the cards that can be it (X), where, the Energy asked of
+/// it, and the way the alternative takes for it (how X gets into play and, for the Active Spot,
+/// there).
+#[derive(Clone, Debug)]
+pub(super) struct Wanted {
     pub(super) x: CardGroup,
     /// A Can attack part's attack: X must be able to use it (the Energy piece and Nothing stops
     /// it).
@@ -51,7 +61,7 @@ pub(super) struct Way {
     pub(super) energy: Vec<CardGroup>,
 }
 
-impl Way {
+impl Wanted {
     /// Whether the way has the Energy piece (Can attack, Energy attached).
     pub(super) fn has_energy(&self) -> bool {
         self.attack.is_some() || self.units.is_some()
@@ -181,15 +191,16 @@ fn counted_energy(
     }]
 }
 
-/// The goal's alternatives with the pieces' ways spread out: each the In hand needs and at
-/// most one way (an `and` holds one part of pieces, `way_facts::covers`). `None` for a goal with
-/// another part.
+/// The goal's alternatives with the pieces' ways spread out: each the In hand needs and a list
+/// of wanted Pokémon, one per board part of an `and`. The list holds at most one so far: `None`
+/// for an `and` with two board parts (`docs/solver.md`, "Several board parts in one `and`"), or
+/// for a goal with another part.
 pub(super) fn alternatives<'g>(
     goal: &'g Goal,
     ways: &WayCards,
     cards: &Cards,
     decklist: &[(Print, u32)],
-) -> Option<Vec<(Vec<Need<'g>>, Option<Way>)>> {
+) -> Option<Vec<Alternative<'g>>> {
     let spread =
         |x: CardGroup, attack: Option<String>, units: Option<Cost>, place: Place, energy: Vec<CardGroup>| {
             let mut puts = vec![Put::Plain];
@@ -210,9 +221,9 @@ pub(super) fn alternatives<'g>(
             let mut out = Vec::new();
             for &put in &puts {
                 for &moved in &moves {
-                    out.push((
-                        Vec::new(),
-                        Some(Way {
+                    out.push(Alternative {
+                        hand: Vec::new(),
+                        wanted: vec![Wanted {
                             x: x.clone(),
                             attack: attack.clone(),
                             units,
@@ -220,8 +231,8 @@ pub(super) fn alternatives<'g>(
                             put,
                             moved,
                             energy: energy.clone(),
-                        }),
-                    ));
+                        }],
+                    });
                 }
             }
             out
@@ -229,7 +240,13 @@ pub(super) fn alternatives<'g>(
     Some(match goal {
         Goal::InHand { .. } => {
             let needs = pieces::alternatives(goal)?;
-            needs.iter().map(|p| (pieces::needs(p), None)).collect()
+            needs
+                .iter()
+                .map(|p| Alternative {
+                    hand: pieces::needs(p),
+                    wanted: Vec::new(),
+                })
+                .collect()
         }
         Goal::InPlay {
             cards: x,
@@ -275,18 +292,22 @@ pub(super) fn alternatives<'g>(
             all
         }
         Goal::And { parts } => {
-            let mut all: Vec<(Vec<Need<'g>>, Option<Way>)> = vec![(Vec::new(), None)];
+            let mut all = vec![Alternative {
+                hand: Vec::new(),
+                wanted: Vec::new(),
+            }];
             for part in parts {
                 let alts = alternatives(part, ways, cards, decklist)?;
                 let mut next = Vec::new();
-                for (needs, way) in &all {
-                    for (more, other) in &alts {
-                        if way.is_some() && other.is_some() {
+                for a in &all {
+                    for b in &alts {
+                        let mut both = a.clone();
+                        both.hand.extend(b.hand.iter().copied());
+                        both.wanted.extend(b.wanted.iter().cloned());
+                        if both.wanted.len() > 1 {
                             return None;
                         }
-                        let mut both = needs.clone();
-                        both.extend(more.iter().copied());
-                        next.push((both, way.clone().or_else(|| other.clone())));
+                        next.push(both);
                     }
                 }
                 all = next;
@@ -314,9 +335,9 @@ impl Rules<'_, '_> {
             return false;
         };
         let named = |group: &CardGroup| super::super::reach::names(group, print, card);
-        board.alternatives.iter().any(|(hand, way)| {
-            hand.iter().any(|need| named(need.cards))
-                || way.as_ref().is_some_and(|way| {
+        board.alternatives.iter().any(|alternative| {
+            alternative.hand.iter().any(|need| named(need.cards))
+                || alternative.wanted.iter().any(|way| {
                     named(&way.x)
                         || (way.put == Put::Candy && named(&board.cards.candy))
                         || ((way.moved == Move::Switch
@@ -328,14 +349,13 @@ impl Rules<'_, '_> {
         })
     }
 
-    /// The way the line being worked out goes for, if the goal has pieces on the board.
-    pub(super) fn way(&self) -> Option<&Way> {
+    /// The wanted Pokémon of the alternative the line being worked out goes for, each with its
+    /// way; none when the goal has no piece on the board.
+    pub(super) fn wanted(&self) -> &[Wanted] {
         self.board
-            .as_ref()?
-            .alternatives
-            .get(self.alternative.get())?
-            .1
             .as_ref()
+            .and_then(|board| board.alternatives.get(self.alternative.get()))
+            .map_or(&[], |alternative| &alternative.wanted)
     }
 
     /// What the line's alternative needs now: its In hand needs, and its way's cards still
@@ -344,12 +364,20 @@ impl Rules<'_, '_> {
         let Some(board) = self.board.as_ref() else {
             return needs.to_vec();
         };
-        let Some((hand, way)) = board.alternatives.get(self.alternative.get()) else {
+        let Some(alternative) = board.alternatives.get(self.alternative.get()) else {
             return needs.to_vec();
         };
-        let mut out = hand.clone();
-        let Some(way) = way else {
-            return out;
+        let mut out = alternative.hand.clone();
+        for way in &alternative.wanted {
+            self.wanted_needs(s, way, &mut out);
+        }
+        out
+    }
+
+    /// What one wanted Pokémon's way still wants in the hand, read from the board.
+    fn wanted_needs<'a>(&'a self, s: &Session, way: &'a Wanted, out: &mut Vec<Need<'a>>) {
+        let Some(board) = self.board.as_ref() else {
+            return;
         };
         if self.x_placed(s, way).is_none() {
             out.push(Need {
@@ -408,12 +436,11 @@ impl Rules<'_, '_> {
                 });
             }
         }
-        out
     }
 
     /// The Energy piece's need: while the attachment is unused and X is short, the group of the
     /// first symbol an Energy card of the decklist would pay, one in the hand first.
-    fn energy_need<'a>(&self, s: &Session, way: &'a Way) -> Option<&'a CardGroup> {
+    fn energy_need<'a>(&self, s: &Session, way: &'a Wanted) -> Option<&'a CardGroup> {
         if energy_attached_this_turn(s.state(), self.search.player) {
             return None;
         }
@@ -468,7 +495,7 @@ impl Rules<'_, '_> {
     }
 
     /// Whether the card can be X (with the attack, for a Can attack part).
-    pub(super) fn is_x(&self, way: &Way, print: &str, card: &Card) -> bool {
+    pub(super) fn is_x(&self, way: &Wanted, print: &str, card: &Card) -> bool {
         card.kind == Kind::Pokemon
             && super::names(&way.x, print, card)
             && way
@@ -478,7 +505,7 @@ impl Rules<'_, '_> {
     }
 
     /// Whether X may be here: a Bench part's X on the Bench, a Stay way's in the Active Spot.
-    pub(super) fn place_allows(way: &Way, active: bool) -> bool {
+    pub(super) fn place_allows(way: &Wanted, active: bool) -> bool {
         match (way.place, way.moved) {
             (Place::Bench, _) => !active,
             (_, Move::Stay) => active,
@@ -487,7 +514,7 @@ impl Rules<'_, '_> {
     }
 
     /// An X in play where the way wants it (the In play piece met): its bottom card.
-    pub(super) fn x_placed(&self, s: &Session, way: &Way) -> Option<Id> {
+    pub(super) fn x_placed(&self, s: &Session, way: &Wanted) -> Option<Id> {
         self.in_play(s)
             .into_iter()
             .find(|pk| self.is_x(way, pk.top_print, pk.top) && Self::place_allows(way, pk.active))
@@ -496,7 +523,7 @@ impl Rules<'_, '_> {
 
     /// Whether the way's X is the Active Pokémon. For a Can attack part's switch and retreat
     /// ways, the copy the way takes (`target_x`): another X Active doesn't count.
-    pub(super) fn x_active(&self, s: &Session, way: &Way) -> bool {
+    pub(super) fn x_active(&self, s: &Session, way: &Wanted) -> bool {
         if way.attack.is_some() && matches!(way.moved, Move::Switch | Move::Retreat) {
             let active = s.state().players[self.search.player as usize]
                 .active
@@ -515,7 +542,7 @@ impl Rules<'_, '_> {
     /// when another is Active, until the Active is switched this turn (then the X moved in), or
     /// the Active one when no X is on the Bench. For an Energy attached part the one short of
     /// the fewest units.
-    pub(super) fn target_x(&self, s: &Session, way: &Way) -> Option<(Id, Cost)> {
+    pub(super) fn target_x(&self, s: &Session, way: &Wanted) -> Option<(Id, Cost)> {
         if let Some(units) = way.units {
             return self
                 .in_play(s)
@@ -559,7 +586,7 @@ impl Rules<'_, '_> {
 
     /// Whether something stops X's attack: Asleep or Paralyzed in the Active Spot, or a
     /// lockout on the attack.
-    pub(super) fn stopped(&self, s: &Session, way: &Way, x: Id) -> bool {
+    pub(super) fn stopped(&self, s: &Session, way: &Wanted, x: Id) -> bool {
         let Some(attack) = &way.attack else {
             return false;
         };
@@ -581,7 +608,7 @@ impl Rules<'_, '_> {
     }
 
     /// Whether X is the Active Pokémon and something stops its attack.
-    pub(super) fn x_stopped_active(&self, s: &Session, way: &Way) -> bool {
+    pub(super) fn x_stopped_active(&self, s: &Session, way: &Wanted) -> bool {
         self.in_play(s)
             .iter()
             .find(|pk| pk.active && self.is_x(way, pk.top_print, pk.top))
@@ -653,22 +680,31 @@ impl Rules<'_, '_> {
         needs: &[Need],
         kept: &[Id],
     ) -> Result<Option<Decision>, SolveError> {
-        let Some(way) = self.way() else {
-            return Ok(None);
-        };
-        if self.dead(s, way) {
+        let wanted = self.wanted();
+        if wanted.iter().any(|way| self.dead(s, way)) {
             return Ok(Some(Decision::End));
         }
-        if way.attack.is_some()
-            && way.moved != Move::Stay
-            && self.x_placed(s, way).is_some()
-            && self.x_active(s, way)
-            && self.x_stopped_active(s, way)
-            && let Some(decision) = self.switch_outs(s, needs, kept, way)?
-        {
-            return Ok(Some(decision));
+        for way in wanted {
+            if way.attack.is_some()
+                && way.moved != Move::Stay
+                && self.x_placed(s, way).is_some()
+                && self.x_active(s, way)
+                && self.x_stopped_active(s, way)
+                && let Some(decision) = self.switch_outs(s, needs, kept, way)?
+            {
+                return Ok(Some(decision));
+            }
         }
-        let commands = self.board_commands(s, way, needs);
+        let mut commands: Vec<Command> = Vec::new();
+        for way in wanted {
+            // A play toward two wanted Pokémon once.
+            let before = commands.len();
+            for command in self.board_commands(s, way, needs) {
+                if !commands[..before].contains(&command) {
+                    commands.push(command);
+                }
+            }
+        }
         Ok(match commands.len() {
             0 => None,
             1 => Some(Decision::Play(commands[0].clone())),
@@ -683,7 +719,7 @@ impl Rules<'_, '_> {
     /// it (the attachment used or one card too few, nothing that accelerates, no Stadium in
     /// play that another could replace). Read from the board, the turn's facts and the
     /// decklist: each a fact no later play undoes.
-    fn dead(&self, s: &Session, way: &Way) -> bool {
+    fn dead(&self, s: &Session, way: &Wanted) -> bool {
         let state = s.state();
         let player = self.search.player;
         let cards = self.search.cards;
@@ -782,7 +818,7 @@ impl Rules<'_, '_> {
     /// The plays toward the way's pieces, in order: X into play; a play that turns off what
     /// blocks a piece (Can attack); an effect that attaches Energy onto X; X into the Active
     /// Spot; the uses of the turn's attachment.
-    fn board_commands(&self, s: &Session, way: &Way, needs: &[Need]) -> Vec<Command> {
+    fn board_commands(&self, s: &Session, way: &Wanted, needs: &[Need]) -> Vec<Command> {
         let state = s.state();
         let legal = self.legal(s);
         let hand = &state.players[self.search.player as usize].hand;
@@ -916,7 +952,7 @@ impl Rules<'_, '_> {
     /// through a shuffle, `docs/solver.md`, "Board plays before a shuffle").
     /// Each drawing Ability whose cost only that Energy can pay (Lunar Cycle's discard) is one
     /// more option.
-    fn attachment_uses(&self, s: &Session, way: &Way, needs: &[Need]) -> Vec<Command> {
+    fn attachment_uses(&self, s: &Session, way: &Wanted, needs: &[Need]) -> Vec<Command> {
         let state = s.state();
         let player = self.search.player;
         if energy_attached_this_turn(state, player) {
@@ -1013,7 +1049,7 @@ impl Rules<'_, '_> {
     /// An effect usable now that attaches Energy onto X while it is short (a Trainer in the
     /// hand or an Ability, `attaches`): the first the engine allows whose target filter passes
     /// X.
-    fn acceleration(&self, s: &Session, way: &Way) -> Option<Command> {
+    fn acceleration(&self, s: &Session, way: &Wanted) -> Option<Command> {
         let (x, cost) = self.target_x(s, way)?;
         if self.short(s, x, cost, &[]) == 0 {
             return None;
@@ -1044,7 +1080,7 @@ impl Rules<'_, '_> {
     /// With a Basic X in the hand and the Bench full, the plays the engine allows now that can
     /// make room (`makes_bench_room`): a card from the hand, or the Ability of a Benched
     /// Pokémon (an Active leaving play makes none). Each is an option, valued.
-    fn room_plays(&self, s: &Session, way: &Way) -> Vec<Command> {
+    fn room_plays(&self, s: &Session, way: &Wanted) -> Vec<Command> {
         let state = s.state();
         let player = self.search.player;
         let me = &state.players[player as usize];
@@ -1083,7 +1119,7 @@ impl Rules<'_, '_> {
     /// attachment onto an Asleep or Paralyzed X after it: Festival Grounds), a card that
     /// discards Tools taking the opponent's (Tool Scrapper on their Genesect), and the
     /// attachment onto an Asleep or Paralyzed X with nothing attached.
-    pub(super) fn off_plays(&self, s: &Session, way: &Way) -> Vec<Command> {
+    pub(super) fn off_plays(&self, s: &Session, way: &Wanted) -> Vec<Command> {
         let Some((x, cost)) = self.target_x(s, way) else {
             return Vec::new();
         };
@@ -1162,7 +1198,7 @@ impl Rules<'_, '_> {
     /// stopped, a unit less short, a cheaper retreat while X isn't Active, or a play of a
     /// way's card (or an Ability that draws, searches or attaches Energy) the engine refused
     /// before and allows after.
-    fn gains(&self, before: &Session, after: &Session, way: &Way, x: Id, cost: Cost) -> bool {
+    fn gains(&self, before: &Session, after: &Session, way: &Wanted, x: Id, cost: Cost) -> bool {
         let (was, is) = (self.stopped(before, way, x), self.stopped(after, way, x));
         let (short_was, short_is) = (self.short(before, x, cost, &[]), self.short(after, x, cost, &[]));
         if (is && !was) || short_is > short_was {
@@ -1265,7 +1301,7 @@ impl Rules<'_, '_> {
         s: &Session,
         needs: &[Need],
         kept: &[Id],
-        way: &Way,
+        way: &Wanted,
     ) -> Result<Option<Decision>, SolveError> {
         let state = s.state();
         let player = self.search.player;
@@ -1377,7 +1413,8 @@ impl Rules<'_, '_> {
         if choice.kind == ChoiceKind::RetreatCost {
             return Some(first());
         }
-        let way = self.way()?.clone();
+        // One entry still: which wanted Pokémon a choice serves is for several (#87).
+        let way = self.wanted().first()?.clone();
         let state = s.state();
         let in_play = self.in_play(s);
         let played: Vec<&Card> = self.search.cards.named(playing);
