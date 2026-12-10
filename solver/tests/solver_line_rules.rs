@@ -90,15 +90,15 @@ fn node_44_answers_within_the_cap_with_the_owners_line() {
     let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
     let (plays, at, draw) = line_to_the_draw(&s, &tree.root);
     // Bench Meowth ex and take Lillie's Determination; the harmless plays and Ultra Ball (played
-    // or kept); then Lillie's.
+    // or kept); then Lillie's. Premium Power Pro, played to thin until #119, has no card file:
+    // it goes back with the shuffle (owner, 2026-12-10).
     assert_eq!(
         plays.first().map(String::as_str),
         Some("bench Meowth ex"),
         "{plays:?}"
     );
-    for play in ["bench Lunatone", "play Premium Power Pro"] {
-        assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
-    }
+    assert!(plays.iter().any(|p| p == "bench Lunatone"), "{plays:?}");
+    assert!(!plays.iter().any(|p| p == "play Premium Power Pro"), "{plays:?}");
     assert_eq!(
         plays.last().map(String::as_str),
         Some("play Lillie's Determination"),
@@ -177,9 +177,10 @@ fn percent(p: f64) -> String {
 
 #[test]
 fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
-    // The table the owner reviewed (ticket 06): Meowth ex takes Lillie's Determination
-    // (88.55%) or Judge (52.17%); under each, Ultra Ball played before the shuffle or kept
-    // (88.55% / 87.16% under Lillie's, 52.17% / 49.69% under Judge).
+    // The table the owner reviewed (ticket 06): Meowth ex takes Lillie's Determination or
+    // Judge; under each, Ultra Ball played before the shuffle or kept. Since #119 Premium Power
+    // Pro (no card file) isn't played to thin: 88.55% → 87.18% (Ultra Ball kept 87.16% →
+    // 85.86%) under Lillie's, 52.17% → 50.09% (49.69% → 47.86%) under Judge.
     let cards = cards();
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
@@ -191,7 +192,7 @@ fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
     else {
         panic!("{attempt:?}");
     };
-    assert_eq!(percent(odds), "88.55%");
+    assert_eq!(percent(odds), "87.18%");
     let name = |print: &str| cards.of_print(print).unwrap().name.clone();
     let words = |options: &[LineOption]| -> Vec<(OptionPlay, String, String)> {
         options
@@ -203,23 +204,23 @@ fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
     assert_eq!(
         words(supporters),
         [
-            (OptionPlay::Take, "Lillie's Determination".into(), "88.55%".into()),
-            (OptionPlay::Take, "Judge".into(), "52.17%".into()),
+            (OptionPlay::Take, "Lillie's Determination".into(), "87.18%".into()),
+            (OptionPlay::Take, "Judge".into(), "50.09%".into()),
         ]
     );
     let under = |i: usize| words(first_options(&supporters[i].line));
     assert_eq!(
         under(0),
         [
-            (OptionPlay::Play, "Ultra Ball".into(), "88.55%".into()),
-            (OptionPlay::Keep, "Ultra Ball".into(), "87.16%".into()),
+            (OptionPlay::Play, "Ultra Ball".into(), "87.18%".into()),
+            (OptionPlay::Keep, "Ultra Ball".into(), "85.86%".into()),
         ]
     );
     assert_eq!(
         under(1),
         [
-            (OptionPlay::Play, "Ultra Ball".into(), "52.17%".into()),
-            (OptionPlay::Keep, "Ultra Ball".into(), "49.69%".into()),
+            (OptionPlay::Play, "Ultra Ball".into(), "50.09%".into()),
+            (OptionPlay::Keep, "Ultra Ball".into(), "47.86%".into()),
         ]
     );
     assert!(chance_steps_summing_to_1(&tree.root) > 4);
@@ -338,7 +339,8 @@ fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
     // The owner's call (2026-12-04): entries named by their outs only (goal cards, searches by
     // the goal cards they find, other outs, a needed card drawn or not), merged when the outs
     // and the odds match, and two that differ only by one goal card for another read "Riolu or
-    // Solrock". Lillie's draw at node 44 has only four odds: 100%, 70.41%, 28.14% and 0.
+    // Solrock". Lillie's draw at node 44 has only four odds: 100%, 68.95%, 26.61% and 0 (70.41%
+    // and 28.14% until #119, with Premium Power Pro played to thin).
     let cards = cards();
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
@@ -366,14 +368,15 @@ fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
         })
         .collect();
     shown.sort_by(|a, b| a.2.cmp(&b.2));
-    // The odds of each, and the covered entries' chance (73.78%), as in the reviewed table.
+    // The odds of each, and the covered entries' chance (72.10%; 73.78% in the reviewed table,
+    // a deck one card bigger now).
     let mut expected: Vec<(f64, &str)> = vec![
         (100.0, "2 searches for Riolu or Solrock"),
         (100.0, "Riolu or Solrock, a search for Riolu or Solrock"),
-        (70.41, "Basic Fighting Energy, a search for Riolu or Solrock"),
-        (28.14, "Basic Fighting Energy"),
+        (68.95, "Basic Fighting Energy, a search for Riolu or Solrock"),
+        (26.61, "Basic Fighting Energy"),
         (100.0, "Riolu, Solrock"),
-        (70.41, "Basic Fighting Energy, Riolu or Solrock"),
+        (68.95, "Basic Fighting Energy, Riolu or Solrock"),
     ];
     expected.sort_by(|a, b| a.1.cmp(b.1));
     assert_eq!(shown.len(), expected.len(), "{shown:#?}");
@@ -382,10 +385,10 @@ fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
         assert!((odds - o).abs() < 0.01, "{words}: {odds}");
     }
     let covered: f64 = shown.iter().filter(|s| s.1 == 100.0).map(|s| s.0).sum();
-    assert!((covered - 73.78).abs() < 0.01, "{covered}");
+    assert!((covered - 72.10).abs() < 0.01, "{covered}");
     let all: f64 = shown.iter().map(|s| s.0).sum::<f64>() + no_way.unwrap().chance * 100.0;
     assert!((all - 100.0).abs() < 1e-9, "{all}");
-    assert!((no_way.unwrap().chance * 100.0 - 2.41).abs() < 0.01);
+    assert!((no_way.unwrap().chance * 100.0 - 2.86).abs() < 0.01);
 }
 
 /// A test-only copy of the Lucario sample with a Basic Fighting Energy in the hand at node 44
@@ -490,7 +493,7 @@ fn print_node_44s_table() {
 }
 
 #[test]
-fn node_67_thins_with_air_balloon_and_gravity_mountain_on_the_way_to_unfair_stamp() {
+fn node_67_thins_with_air_balloon_and_not_gravity_mountain_on_the_way_to_unfair_stamp() {
     // Your turn 3 with Air Balloon in the hand and two Pokémon in play: playing it asks
     // which one it goes onto, which doesn't change an In hand goal (owner's report,
     // 2026-12-04: the engine refused an empty answer).
@@ -512,11 +515,10 @@ fn node_67_thins_with_air_balloon_and_gravity_mountain_on_the_way_to_unfair_stam
     eprintln!("node 67: {odds}, {positions} positions");
     let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
     let (plays, _, _) = line_to_the_draw(&s, &tree.root);
-    // Gravity Mountain, a Stadium with no card file, thins the hand before Lillie's too
-    // (owner, 2026-12-04).
-    for play in ["play Air Balloon", "play Gravity Mountain"] {
-        assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
-    }
+    // Gravity Mountain, a Stadium with no card file, thinned the hand before Lillie's too until
+    // #119 (owner, 2026-12-10: "better that it doesn't thin when we don't know what it does").
+    assert!(plays.iter().any(|p| p == "play Air Balloon"), "{plays:?}");
+    assert!(!plays.iter().any(|p| p == "play Gravity Mountain"), "{plays:?}");
 }
 
 #[test]
@@ -609,13 +611,14 @@ fn node_67_at_each_thinning_level_never_above_the_level_before() {
     // The thinning option (#103): the speed-up session's by-hand switches gave 35.97% with
     // every thinning line, 35.21% with rule 5's thinning search and the thinnable classes off,
     // and 31.95% with the harmless plays before a shuffle off too. A level only drops lines.
+    // Since #119 Gravity Mountain (no card file) isn't played to thin: 34.74% and 34.06%.
     let cards = cards();
     let record = import_log(&cards, GAME);
     let mut before = 1.0;
     let mut groups_before = u32::MAX;
     for (thinning, expected) in [
-        (Thinning::All, 0.3597),
-        (Thinning::NoSearches, 0.3521),
+        (Thinning::All, 0.3474),
+        (Thinning::NoSearches, 0.3406),
         (Thinning::None, 0.3195),
     ] {
         let (odds, tree) = node_67_at(&cards, &record, thinning);
@@ -648,7 +651,7 @@ fn node_67_at_each_thinning_level_never_above_the_level_before() {
         );
         groups_before = count;
         // At "No thinning" no harmless play before the Supporter.
-        let harmless = ["play Air Balloon", "play Gravity Mountain"];
+        let harmless = ["play Air Balloon"];
         let thinned = plays.iter().any(|p| harmless.contains(&p.as_str()));
         assert_eq!(thinned, thinning != Thinning::None, "{thinning:?}: {plays:?}");
     }

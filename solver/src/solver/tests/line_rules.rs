@@ -592,50 +592,112 @@ fn every_harmless_play_comes_before_the_shuffle() {
     );
 }
 
-#[test]
-fn a_stadium_with_no_card_file_is_played_before_the_shuffle() {
-    // "Riolu in hand", the turn's Energy attached, Gravity Mountain and 3 Energy in the hand:
-    // played first, it leaves the deck Lillie's Determination shuffles into, so the draw of 8
-    // is from 49 with 4 outs (2 Riolu, 2 searches): 1 − C(45,8)/C(49,8), above
-    // 1 − C(46,8)/C(50,8) with it shuffled in.
-    let closed_form = 1.0 - (41.0 * 40.0 * 39.0 * 38.0) / (49.0 * 48.0 * 47.0 * 46.0);
-    let deck = contents(&[
+/// "Riolu in hand" before Lillie's Determination: Makuhita Active, Poké Pad played (taking
+/// nothing), the turn's Energy attached, and `four` in the hand with Lillie's. The deck: 2
+/// Riolu (one prized), Poké Pad and Fighting Gong (searches that find one), Psychic Energy.
+fn lillies_with_four(four: [&str; 4]) -> Session<'static> {
+    let mut list = vec![
         (MAKUHITA, 1),
         (POKE_PAD, 2),
         (FIGHTING_GONG, 1),
         (LILLIES_DETERMINATION, 1),
         (RIOLU, 3),
-        (GRAVITY_MOUNTAIN, 1),
-        (PSYCHIC, 51),
-    ]);
-    let hand = [
-        MAKUHITA,
-        POKE_PAD,
-        LILLIES_DETERMINATION,
-        GRAVITY_MOUNTAIN,
-        PSYCHIC,
-        PSYCHIC,
-        PSYCHIC,
+        (PSYCHIC, 48),
     ];
+    for print in four {
+        match list.iter_mut().find(|(p, _)| *p == print) {
+            Some((_, n)) => *n += 1,
+            None => list.push((print, 1)),
+        }
+    }
+    let mut hand = vec![MAKUHITA, POKE_PAD, LILLIES_DETERMINATION];
+    hand.extend(four);
     let prizes = [RIOLU, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
-    let mut s = your_turn_1_going_second(deck, &hand, 0, &prizes, PSYCHIC);
+    let mut s = your_turn_1_going_second(contents(&list), &hand, 0, &prizes, PSYCHIC);
     play_first(&mut s, POKE_PAD);
     let energy = crate::cards::testing::in_hand(&s, PSYCHIC)[0];
     let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
     s.submit(Command::AttachEnergy { card: energy, onto }).unwrap();
-    let goal = in_hand(RIOLU, 1);
-    let GoalAnswer::Odds { odds, tree, .. } = answer(&s, &goal) else {
+    s
+}
+
+/// The answer's plays before Lillie's Determination, its odds, and the closed form of a draw
+/// of 8 with 4 outs (2 Riolu, 2 searches) from the deck and the hand's cards not played.
+fn plays_before_lillies(s: &Session<'static>) -> (Vec<String>, f64, f64) {
+    let GoalAnswer::Odds { odds, tree, .. } = answer(s, &in_hand(RIOLU, 1)) else {
         panic!("already true");
     };
+    let mut before = Vec::new();
+    let mut step = &tree.root;
+    let mut at = s.clone();
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                if let Command::PlayCard { card } | Command::PlayBasic { card } = command {
+                    let print = at.state().print_of(*card).unwrap().to_string();
+                    if print == LILLIES_DETERMINATION {
+                        break;
+                    }
+                    before.push(print);
+                }
+                at.submit(command.clone()).unwrap();
+                step = next;
+            }
+            LineStep::Choice { picks, next, .. } => {
+                at.answer(picks).unwrap();
+                step = next;
+            }
+            LineStep::Options { options, .. } => step = &options[0].line,
+            other => panic!("Lillie's Determination isn't played: {other:?}"),
+        }
+    }
+    let me = &s.state().players[0];
+    let n = (me.deck.size() as usize + me.hand.len() - 1 - before.len()) as f64;
+    let none = (0..4)
+        .map(|i| (n - 8.0 - i as f64) / (n - i as f64))
+        .product::<f64>();
+    (before, odds, 1.0 - none)
+}
+
+#[test]
+fn a_card_with_no_card_file_is_never_played_as_a_thin() {
+    // #119 (owner, 2026-12-10: "better that it doesn't thin when we don't know what it
+    // does"): a Blank Item, Heavy Baton (Tool), Gravity Mountain (Stadium) and Iron Thorns
+    // (Basic), none with a card file, all go back into the deck with Lillie's shuffle: the
+    // draw of 8 is from 50 cards, 1 − C(46,8)/C(50,8).
+    const HEAVY_BATON: &str = "TEF-151";
+    const IRON_THORNS: &str = "TEF-62";
+    let four = [BLANK_ITEM, HEAVY_BATON, GRAVITY_MOUNTAIN, IRON_THORNS];
+    for print in four {
+        let card = cards().of_print(print).unwrap();
+        assert!(crate::cards::of(&card.id).is_none(), "{print} has a card file");
+    }
+    let s = lillies_with_four(four);
+    let (before, odds, closed_form) = plays_before_lillies(&s);
+    assert!(before.is_empty(), "{before:?}");
+    let fifty = 1.0 - (42.0 * 41.0 * 40.0 * 39.0) / (50.0 * 49.0 * 48.0 * 47.0);
+    assert!(close(closed_form, fifty), "{closed_form} vs {fifty}");
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
-    let LineStep::Command {
-        command: Command::PlayCard { card },
-        ..
-    } = &tree.root
-    else {
-        panic!("{:?}", tree.root);
-    };
-    assert_eq!(s.state().print_of(*card), Some(GRAVITY_MOUNTAIN));
+}
+
+#[test]
+fn harmless_cards_with_card_files_are_played_as_thins_and_a_stadium_is_not() {
+    // Damage Item (only damage), Air Balloon (a Tool changing only Retreat Costs) and a second
+    // Makuhita (a Basic with no Ability) are played before Lillie's; Nighttime Mine (a Stadium whose
+    // card file changes only costs) waits for its effect to be classified, as before #119,
+    // and goes back with the shuffle: the draw is from 47, 1 − C(43,8)/C(47,8).
+    use crate::cards::testing::DAMAGE_ITEM;
+    const AIR_BALLOON: &str = "ASC-181";
+    const NIGHTTIME_MINE: &str = "ASC-197";
+    let s = lillies_with_four([DAMAGE_ITEM, AIR_BALLOON, NIGHTTIME_MINE, MAKUHITA]);
+    let (mut before, odds, closed_form) = plays_before_lillies(&s);
+    before.sort();
+    let mut expected = vec![DAMAGE_ITEM, AIR_BALLOON, MAKUHITA];
+    expected.sort();
+    assert_eq!(before, expected);
+    let forty_seven = 1.0 - (39.0 * 38.0 * 37.0 * 36.0) / (47.0 * 46.0 * 45.0 * 44.0);
+    assert!(close(closed_form, forty_seven), "{closed_form} vs {forty_seven}");
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }
 
 /// Going second, after a Poké Pad that found nothing (the prizes 6 Psychic Energy) and the
@@ -760,13 +822,13 @@ fn on_the_kept_boards_with_a_shuffle_and_draw_supporter_the_line_rules_give_the_
     // The kept small boards after a first search whose best line plays Lillie's Determination
     // or the test-only Draw 4 Supporter (rules 3 and 4). "kit cards" is left out: its best line
     // plays the Supporter that draws until 6, a shape no line rule covers yet (a missed line).
-    let boards: [(&str, &[&str]); 9] = [
+    // "blank Items before Lillie's" is left out since #119: its Blank Items have no card file,
+    // so they go back with the shuffle where the reference plays them (accepted missed lines).
+    let boards: [(&str, &[&str]); 7] = [
         ("Lillie's draw", &["Riolu"]),
         ("Lillie's draw", &["Meowth ex"]),
         ("Lillie's draw with Ultra Ball", &["Riolu"]),
         ("Lillie's draw with Ultra Ball", &["Meowth ex"]),
-        ("blank Items before Lillie's", &["Makuhita"]),
-        ("blank Items before Lillie's", &["Riolu", "Makuhita"]),
         ("Lillie's or Draw 4 in hand", &["Makuhita"]),
         ("Lillie's with Pad, Gong and Ultra Ball", &["Riolu", "Solrock"]),
         ("Draw 4 near an empty deck", &["Riolu", "Solrock", "Makuhita"]),

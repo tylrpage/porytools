@@ -836,15 +836,16 @@ impl Search<'_> {
 
 /// While a shuffle-and-draw Supporter is still to come (M6a 11): how many more harmless cards
 /// of each kind the turn could still let the line play before it. The rules make every
-/// harmless play right before the Supporter (`Thin::harmless_play`), so a group's hands must
+/// harmless play right before the Supporter (`Thin::thin_play`), so a group's hands must
 /// hold as many of each kind, up to its limit, for the Supporter's deck to be the same up to
 /// harmless cards. A limit set too high only splits groups more; one too low would merge hands
 /// that thin differently, so every limit errs high: it is what the rest of the turn could
 /// still allow, read from facts no play raises (the attachment unused, the Bench room, the
-/// Pokémon with room for a Tool, the Stadium play unused), never less the cards of the kind
+/// Pokémon with room for a Tool), never less the cards of the kind
 /// the hand holds (#104, `docs/solver.md`, "One model", "Exactness", "Coarser keys"). Each
 /// play of a kind lowers its limit by one, so a hand that held a kind's limit at one draw
-/// holds the limit at the next unless a cost discarded some.
+/// holds the limit at the next unless a cost discarded some. A card the line never plays as a
+/// thin (a Stadium, an unsupported card, #119) has no limit: counted with the rest.
 pub(super) struct Playable {
     /// 1 while the turn's Energy attachment is unused.
     energy: u32,
@@ -853,13 +854,9 @@ pub(super) struct Playable {
     /// The room for a Tool on the Pokémon in play, and one for each Pokémon the Bench room
     /// could still take.
     tools: u32,
-    /// 1 while no Stadium was played this turn.
-    stadium: u32,
-    /// The name of the Stadium in play: a Stadium of that name can't be played this turn (one
-    /// of another name would take the turn's Stadium play first, #54).
-    in_play: Option<String>,
-    /// How many harmless cards of each kind the hand holds (Energy, Basics, Tools, Stadiums).
-    held: [u32; 4],
+    /// How many harmless cards of each kind the hand holds that the line can play (Energy,
+    /// Basics, Tools).
+    held: [u32; 3],
     /// The prints an earlier draw the line is inside counts together (the harmless stack).
     together: Vec<Print>,
 }
@@ -872,17 +869,15 @@ impl Playable {
     /// group reached the limit, and no play raises a limit); a hand below it counts the kind
     /// apart and the check (`SolveError::NotExact`) says so.
     fn cap(&self, print: &str, card: &Card) -> Option<Option<u32>> {
+        if !super::thin::known(card) {
+            return None;
+        }
         let (cap, kind) = if card.kind == crate::card_data::Kind::Energy {
             (self.energy, 0)
         } else if card.is_basic_pokemon() {
             (self.basics, 1)
         } else if card.is_tool() {
             (self.tools, 2)
-        } else if card.is_stadium() {
-            if self.in_play.as_deref() == Some(card.name.as_str()) {
-                return None;
-            }
-            (self.stadium, 3)
         } else if card.trainer.as_deref() == Some("Item") {
             return Some(None);
         } else {
@@ -935,9 +930,7 @@ impl Search<'_> {
         pieces: bool,
         together: &[Print],
     ) -> Option<Playable> {
-        use crate::game::queries::{
-            bench_limit, energy_attached_this_turn, stadium_played_this_turn, tool_limit,
-        };
+        use crate::game::queries::{bench_limit, energy_attached_this_turn, tool_limit};
         if self.thin.is_none() && !pieces {
             return None;
         }
@@ -961,7 +954,7 @@ impl Search<'_> {
         let held = |kind: &dyn Fn(&Card) -> bool| {
             in_hand
                 .iter()
-                .filter(|(p, c)| harmless_card(p, c) && kind(c))
+                .filter(|(p, c)| harmless_card(p, c) && super::thin::known(c) && kind(c))
                 .count() as u32
         };
         // The harmless plays bench only Basics with no Ability.
@@ -989,23 +982,15 @@ impl Search<'_> {
                 tool_limit(state, pk.stack[0]).saturating_sub(tools) as u32
             })
             .sum();
-        let in_play = state
-            .stadium
-            .iter()
-            .find_map(|&id| self.cards.of_print(state.print_of(id)?))
-            .map(|c| c.name.clone());
         Some(Playable {
             energy,
             basics: room,
             tools: tool_room + room,
-            stadium: u32::from(!stadium_played_this_turn(state, self.cards, self.player)),
             held: [
                 held(&|c| c.kind == crate::card_data::Kind::Energy),
                 held(&|c| c.is_basic_pokemon() && no_ability(c)),
                 held(&|c| c.is_tool()),
-                held(&|c| c.is_stadium() && in_play.as_deref() != Some(c.name.as_str())),
             ],
-            in_play,
             together: together.to_vec(),
         })
     }

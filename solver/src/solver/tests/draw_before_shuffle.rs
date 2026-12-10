@@ -7,6 +7,7 @@ use super::inert::{LUNATONE, SOLROCK, SWITCH, contents, play_first};
 use super::line_rules::answer;
 use super::line_rules::{first_options, option_words};
 use super::*;
+use crate::cards::testing::DAMAGE_ITEM;
 use crate::engine::Session;
 use crate::solver::{GoalAnswer, LineStep, OptionPlay, SpeedUps};
 
@@ -185,9 +186,8 @@ pub(super) fn lunar_cycle_draw_4_and(
 }
 
 /// The Lunar Cycle board with 2 Gravity Mountain and Draw 2 Pokémon in the deck (after the
-/// first search, Poké Pad): a group of Lunar Cycle's draw that reached the Stadium's limit of 1
-/// holds one, and Draw 2 Pokémon's draw before the shuffle then counts Stadiums with the
-/// harmless cards (the hand holds the limit of a kind the earlier draw counted together, #104).
+/// first search, Poké Pad). Gravity Mountain has no card file, so no draw keeps it apart
+/// (#119).
 pub(super) fn lunar_cycle_and_a_stadium() -> Session<'static> {
     use crate::cards::testing::{BLANK_SUPPORTER, DRAW_2_POKEMON};
     const GRAVITY_MOUNTAIN: &str = "SSP-177"; // Stadium, no card file
@@ -229,16 +229,17 @@ pub(super) fn lunar_cycle_and_a_tool() -> Session<'static> {
 pub(super) const AIR_BALLOON: &str = "ASC-181";
 
 #[test]
-fn a_harmless_stadium_in_hand_leaves_a_later_draw_before_the_shuffle_exact_and_matches_the_reference_search()
-{
-    // Lunar Cycle may draw a Gravity Mountain, played before the Supporter. Draw 2 Pokémon's
-    // draw then counts the second as harmless: the hand already holds the turn's one Stadium
-    // play (it was NotExact before M6a 26).
+fn an_unsupported_stadium_drawn_before_the_shuffle_is_not_played_and_the_odds_stay_exact() {
+    // Lunar Cycle may draw a Gravity Mountain (no card file). Until #119 it was played before
+    // the Supporter (it was NotExact before M6a 26, with the later draw counting the second);
+    // now no Stadium is played as a thin, so both draws count it with the rest: exact, and
+    // below the reference search, which plays it.
     let s = lunar_cycle_and_a_stadium();
     let goal = in_hand(RIOLU, 1);
     let reference = reference(&s, &goal);
     let odds = rules_odds(&s, &goal);
-    assert!(close(odds, reference), "{odds} vs the reference's {reference}");
+    eprintln!("{odds} vs the reference's {reference}");
+    assert!(odds < reference, "{odds} vs the reference's {reference}");
 }
 
 fn add<'a>(list: &mut Vec<(&'a str, u32)>, print: &'a str, n: u32) {
@@ -270,13 +271,13 @@ pub(super) fn equal_to_the_reference_with_lunar_cycle_first(s: &Session<'static>
 
 #[test]
 fn a_harmless_item_drawn_before_the_shuffle_is_played_and_its_group_matches_the_reference_search() {
-    // Lunar Cycle's 3 cards may hold Blank Items, each played before the Supporter (one card
+    // Lunar Cycle's 3 cards may hold Damage Items, each played before the Supporter (one card
     // fewer shuffled back), or Psychic Energy, of which the hand already holds one to attach.
     let s = lunar_cycle_draw_4_and(
         [FIGHTING, PSYCHIC, PSYCHIC],
         1,
         PSYCHIC,
-        &[(FIGHTING, 3), (BLANK_ITEM, 3), (PSYCHIC, 3)],
+        &[(FIGHTING, 3), (DAMAGE_ITEM, 3), (PSYCHIC, 3)],
     );
     equal_to_the_reference_with_lunar_cycle_first(&s);
 }
@@ -314,13 +315,13 @@ fn more_basics_drawn_than_the_bench_holds_bench_what_fits_and_the_group_matches_
 
 #[test]
 fn a_group_that_reaches_the_goal_from_lunar_cycles_draw_plays_no_harmless_card() {
-    // The Blank Item board: where Lunar Cycle draws a Riolu, the line ends there, with no
-    // Blank Item played and no Energy attached.
+    // The Damage Item board: where Lunar Cycle draws a Riolu, the line ends there, with no
+    // Damage Item played and no Energy attached.
     let s = lunar_cycle_draw_4_and(
         [FIGHTING, PSYCHIC, PSYCHIC],
         1,
         PSYCHIC,
-        &[(FIGHTING, 3), (BLANK_ITEM, 3), (PSYCHIC, 3)],
+        &[(FIGHTING, 3), (DAMAGE_ITEM, 3), (PSYCHIC, 3)],
     );
     let GoalAnswer::Odds { tree, .. } = answer(&s, &in_hand(RIOLU, 1)) else {
         panic!("already true");
@@ -388,7 +389,7 @@ fn the_tables_give_the_same_answers_as_without_them_and_save_positions_with_the_
             [FIGHTING, PSYCHIC, PSYCHIC],
             1,
             PSYCHIC,
-            &[(FIGHTING, 3), (BLANK_ITEM, 3), (PSYCHIC, 3)],
+            &[(FIGHTING, 3), (DAMAGE_ITEM, 3), (PSYCHIC, 3)],
         ),
         lunar_cycle_draw_4_and(
             [FIGHTING, BLANK_SUPPORTER, BLANK_SUPPORTER],
@@ -433,7 +434,7 @@ pub(super) fn answer_at(s: &Session<'static>, goal: &Goal, thinning: crate::solv
 }
 
 /// Lunar Cycle used first: its draw's groups (with the no-way ones), and whether a line after
-/// it plays a Blank Item.
+/// it plays a Damage Item.
 fn lunar_cycles_draw(answer: &GoalAnswer) -> (u32, bool) {
     let GoalAnswer::Odds { tree, .. } = answer else {
         panic!("already true");
@@ -452,8 +453,8 @@ fn lunar_cycles_draw(answer: &GoalAnswer) -> (u32, bool) {
         }
     };
     let groups = outcomes.iter().map(|o| o.groups.unwrap_or(1)).sum::<u32>() + no_way.map_or(0, |n| n.count);
-    // A line after the draw plays a Blank Item the draw brought.
-    let plays_blank = outcomes.iter().any(|o| {
+    // A line after the draw plays a Damage Item the draw brought.
+    let plays_damage_item = outcomes.iter().any(|o| {
         let drawn: Vec<u32> = o
             .nodes
             .iter()
@@ -461,7 +462,7 @@ fn lunar_cycles_draw(answer: &GoalAnswer) -> (u32, bool) {
             .flat_map(|c| match &c.kind {
                 crate::game::action::ChangeKind::Draw { cards, .. } => cards
                     .iter()
-                    .filter(|nc| nc.card.as_deref() == Some(BLANK_ITEM))
+                    .filter(|nc| nc.card.as_deref() == Some(DAMAGE_ITEM))
                     .map(|nc| nc.id)
                     .collect(),
                 _ => Vec::new(),
@@ -485,22 +486,22 @@ fn lunar_cycles_draw(answer: &GoalAnswer) -> (u32, bool) {
         }
         false
     });
-    (groups, plays_blank)
+    (groups, plays_damage_item)
 }
 
 #[test]
-fn at_no_thinning_lunar_cycles_draw_keeps_no_blank_item_apart_and_plays_none() {
-    // The Blank Item board (#103): at "All thinning" Lunar Cycle's draw keeps apart how many
-    // Blank Items it drew, each played before the Supporter (a smaller deck to draw from); at
-    // "No thinning" no harmless play is made, so the Blank Items are counted with the rest:
-    // fewer groups, none plays a Blank Item, and odds no higher. "No thinning searches" has no
+fn at_no_thinning_lunar_cycles_draw_keeps_no_damage_item_apart_and_plays_none() {
+    // The Damage Item board (#103): at "All thinning" Lunar Cycle's draw keeps apart how many
+    // Damage Items it drew, each played before the Supporter (a smaller deck to draw from); at
+    // "No thinning" no harmless play is made, so the Damage Items are counted with the rest:
+    // fewer groups, none plays a Damage Item, and odds no higher. "No thinning searches" has no
     // thinning search to drop here: the same as "All thinning".
     use crate::solver::Thinning;
     let s = lunar_cycle_draw_4_and(
         [FIGHTING, PSYCHIC, PSYCHIC],
         1,
         PSYCHIC,
-        &[(FIGHTING, 3), (BLANK_ITEM, 3), (PSYCHIC, 3)],
+        &[(FIGHTING, 3), (DAMAGE_ITEM, 3), (PSYCHIC, 3)],
     );
     let goal = in_hand(RIOLU, 1);
     let all = answer_at(&s, &goal, Thinning::All);
@@ -520,8 +521,8 @@ fn at_no_thinning_lunar_cycles_draw_keeps_no_blank_item_apart_and_plays_none() {
     );
     assert!(close(odds(&searches), odds(&all)));
     assert!(odds(&none) <= odds(&searches) + 1e-12);
-    assert!(all_plays, "a Blank Item drawn is played at All thinning");
-    assert!(!none_plays, "no Blank Item is played at No thinning");
+    assert!(all_plays, "a Damage Item drawn is played at All thinning");
+    assert!(!none_plays, "no Damage Item is played at No thinning");
     assert!(
         none_groups < all_groups,
         "{none_groups} groups, {all_groups} at All thinning"

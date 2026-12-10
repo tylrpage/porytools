@@ -86,19 +86,17 @@ fn plays_to_the_draw(report: &Report) -> Vec<String> {
 }
 
 #[test]
-fn lucario_node_67_plays_air_balloon_and_gravity_mountain_before_lillies() {
-    // "Copy error" (owner, 2026-12-04): the engine refused Air Balloon's choice of Pokémon.
-    // Both it and Gravity Mountain (a Stadium with no card file) thin the hand before the
-    // Supporter's shuffle.
+fn lucario_node_67_plays_air_balloon_and_not_gravity_mountain_before_lillies() {
+    // "Copy error" (owner, 2026-12-04): the engine refused Air Balloon's choice of Pokémon. Air
+    // Balloon (its card file changes only Retreat Costs) thins the hand before the Supporter's
+    // shuffle; Gravity Mountain has no card file, so it isn't played as a thin (#119; owner,
+    // 2026-12-10: "better that it doesn't thin when we don't know what it does").
     let report = Report::load("tests/fixtures/reports/lucario-node-67-air-balloon.job.json");
     let plays = plays_to_the_draw(&report);
-    for play in [
-        "play Air Balloon",
-        "play Gravity Mountain",
-        "play Lillie's Determination",
-    ] {
+    for play in ["play Air Balloon", "play Lillie's Determination"] {
         assert!(plays.iter().any(|p| p == play), "{play}: {plays:?}");
     }
+    assert!(!plays.iter().any(|p| p == "play Gravity Mountain"), "{plays:?}");
 }
 
 #[test]

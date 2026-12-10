@@ -2748,7 +2748,7 @@ impl Rules<'_, '_> {
     }
 
     /// Rule 3, thin before the shuffle: a legal harmless play of a card in the hand
-    /// (`Thin::harmless_play`, its coupling argument and Bench room condition in `thin.rs`).
+    /// (`Thin::thin_play`, its coupling argument and Bench room condition in `thin.rs`).
     /// None when the decklist reads the hand's or the deck's size.
     fn harmless_play(&self, s: &Session) -> Option<Command> {
         profile!("rules: harmless_play");
@@ -2764,7 +2764,7 @@ impl Rules<'_, '_> {
         let state = s.state();
         let required = self.search.required(s);
         self.legal(s).into_iter().find(|command| {
-            thin.harmless_play(
+            thin.thin_play(
                 self.search.cards,
                 &self.search.needs,
                 state,
@@ -3386,7 +3386,7 @@ impl Rules<'_, '_> {
                     && new.is_some_and(|card| {
                         let bench = Command::PlayBasic { card };
                         self.search.thin.as_ref().is_some_and(|thin| {
-                            thin.harmless_play(
+                            thin.thin_play(
                                 self.search.cards,
                                 &self.search.needs,
                                 after.state(),

@@ -2,9 +2,10 @@
 //! keys"): while a shuffle-and-draw Supporter is still to come, a draw counts each playable
 //! kind up to what the rest of the turn could still allow (the attachment unused, the Bench
 //! room, the room for a Tool on the Pokémon in play and on those the Bench could still take,
-//! the Stadium play unused), never less the cards of the kind the hand holds. No play between
-//! two draws raises a limit, so a later draw never counts apart what an earlier one counted
-//! together. Each board is small and its odds are the reference search's.
+//! never less the cards of the kind the hand holds. No play between two draws raises a limit,
+//! so a later draw never counts apart what an earlier one counted together. No Stadium is
+//! played as a thin (#119), so none has a limit. Each board is small and its odds are the
+//! reference search's, but where an unsupported card the reference plays goes back unplayed.
 //!
 //! The cards, from their text: Lunatone's Lunar Cycle discards a Basic Fighting Energy from the
 //! hand to draw 3 (Solrock in play); Air Balloon is a Tool that only changes the Retreat Cost;
@@ -229,15 +230,15 @@ fn gravity_mountain_in_play(in_play: bool) -> Session<'static> {
 }
 
 #[test]
-fn a_stadium_of_the_name_in_play_counts_with_the_rest_and_matches_the_reference_search() {
-    // #54: with Gravity Mountain in play, a Gravity Mountain drawn can't be played this turn
-    // (playing a Stadium of another name first would take the turn's Stadium play), so Lunar
-    // Cycle's draw counts it with the rest. With none in play it is kept apart, up to the
-    // turn's one Stadium play: groups with and without one drawn.
+fn a_stadium_drawn_counts_with_the_rest_whether_or_not_one_is_in_play() {
+    // #54 kept a Gravity Mountain drawn apart, up to the turn's one Stadium play, while none
+    // was in play. Since #119 no Stadium is played as a thin (and Gravity Mountain has no card
+    // file), so Lunar Cycle's draw counts it with the rest either way: the same groups, none
+    // with a Gravity Mountain apart, and never above the reference search, which plays it.
     let goal = in_hand(RIOLU, 1);
     let groups = |in_play: bool| {
         let s = gravity_mountain_in_play(in_play);
-        never_above_the_reference(&s, &[1]);
+        never_above_the_reference(&s, &[]);
         let draws = draws(&s, &goal);
         let lunar_cycle = draws
             .iter()
@@ -252,8 +253,8 @@ fn a_stadium_of_the_name_in_play_counts_with_the_rest_and_matches_the_reference_
     };
     let (in_play, apart_in_play) = groups(true);
     let (none, apart) = groups(false);
-    assert!(in_play < none, "{in_play} groups with it in play, {none} without");
-    assert!(!apart_in_play && apart);
+    assert_eq!(in_play, none);
+    assert!(!apart_in_play && !apart);
 }
 
 /// `ultra_ball_after_lunar_cycle` with a Psychic Energy held and a Blank Item drawn for the

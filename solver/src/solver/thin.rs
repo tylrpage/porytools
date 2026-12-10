@@ -20,9 +20,6 @@
 //!   zones (`inert::harmless_effect`).
 //! - A Tool whose card file changes only costs plays to no effect while nothing in the
 //!   decklist takes a card back from the discard pile or from play (`plays_to_no_effect`).
-//! - A Stadium with no card file plays to no effect while every Stadium of the decklist and
-//!   the one in play has none: the turn's one Stadium play and the Stadium it discards could
-//!   only have gone to a blank one (`stadiums_blank`).
 //! - A search that would take x from the deck into the hand only trades the search card for
 //!   x, a card that only counts: keeping the search card in the hand does as much.
 //! - A later draw from the deck with x in it is the same coupling again.
@@ -35,6 +32,12 @@
 //! So every hand without the play is matched by a hand with it worth at least as much, with
 //! the same chance. A harmless play put to sleep by order pruning was tried before this
 //! position, so only one still to try here holds the Supporter back.
+//!
+//! No Stadium is a harmless play, and the line rules play no unsupported card as a thin
+//! (`Thin::thin_play`, #119; owner, 2026-12-10: "better that it doesn't thin when we don't
+//! know what it does"): a card with no card file, unless `cards.json` alone gives all it does
+//! (a vanilla Basic, a Basic Energy). The reference search still holds the Supporter back for
+//! one (`Thin::harmless_play`): treated as blank, the coupling holds.
 //!
 //! **More draws dominate** (`SpeedUps::more_draws`). Between two Supporters of that shape,
 //! neither named by the goal, the one that draws fewer (its count worked out now: Lillie's
@@ -207,9 +210,7 @@ impl Thin {
         }
         let effect = cards::of(&data.id).map(|def| &def.effect);
         match command {
-            Command::PlayCard { .. } if data.is_stadium() => {
-                effect.is_none() && self.stadiums_blank(cards, state)
-            }
+            Command::PlayCard { .. } if data.is_stadium() => false,
             Command::PlayCard { .. } => {
                 (data.trainer.as_deref() == Some("Item") || data.is_tool())
                     && match effect {
@@ -235,20 +236,29 @@ impl Thin {
         }
     }
 
-    /// Whether every Stadium of the decklist and the one in play has no card file: playing a
-    /// blank Stadium then neither takes the turn's Stadium play from one with an effect nor
-    /// discards one.
-    fn stadiums_blank(&self, cards: &Cards, state: &State) -> bool {
-        let blank = |card: &Card| !card.is_stadium() || cards::of(&card.id).is_none();
-        self.list
-            .iter()
-            .all(|(print, _)| cards.of_print(print).is_none_or(blank))
-            && state.stadium.iter().all(|&id| {
-                state
-                    .print_of(id)
-                    .and_then(|p| cards.of_print(p))
-                    .is_none_or(blank)
-            })
+    /// Whether the line rules play the command as a thin before the shuffle: a harmless play
+    /// (`harmless_play`) of a card whose play is known (`known`).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn thin_play(
+        &self,
+        cards: &Cards,
+        needs: &Needs,
+        state: &State,
+        player: Player,
+        command: &Command,
+        required: &Required,
+    ) -> bool {
+        let card = match *command {
+            Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
+                card
+            }
+            _ => return false,
+        };
+        state
+            .print_of(card)
+            .and_then(|p| cards.of_print(p))
+            .is_some_and(known)
+            && self.harmless_play(cards, needs, state, player, command, required)
     }
 
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
@@ -307,6 +317,13 @@ impl Thin {
         }
         me.bench.len() + 1 + wanted <= bench_limit(state, player)
     }
+}
+
+/// Whether the card's play is known: the card is supported (`cards::status`: its card file,
+/// or what `cards.json` alone gives, a vanilla Pokémon or a Basic Energy). The line rules play
+/// no unsupported card as a thin (#119), the status the player sees.
+pub(super) fn known(card: &Card) -> bool {
+    cards::status(card) != cards::Status::Unsupported
 }
 
 /// The fewest and most cards the print draws, worked out now, if it is a Supporter whose

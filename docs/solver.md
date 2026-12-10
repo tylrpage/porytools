@@ -258,7 +258,14 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    or searches, another search. Meowth ex is "a search that finds an out (Lillie's)".
 3. **Before a shuffle-and-draw Supporter**:
    - make every harmless play first (rule 2 of the draw rules, "Thin before the shuffle", in
-     the reference part, with its coupling argument and the Bench room condition);
+     the reference part, with its coupling argument and the Bench room condition), only of a
+     supported card, and never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
+     thin when we don't know what it does, and the user will see the stadium is unsupported so
+     it makes sense to them"). Supported is the status the player sees (`cards::status`): a
+     card file, or all the card does read from `cards.json` (a vanilla Basic such as Makuhita,
+     a Basic Energy). An unsupported Item, Tool or Basic goes back into the deck with the hand; the line only goes away, so the odds stay exact for the
+     lines proposed and never rise, and the draw groups count such a card with the rest
+     (`Playable`: a kind is kept apart only for a line that plays it);
    - offer each search in the hand **played first or kept**. Played, it and its cost leave
      the deck and it stops being a sure out there; what it finds goes back into the deck with
      the hand, unless it can be played harmlessly first (Ultra Ball → the second Lunatone,
@@ -2315,9 +2322,10 @@ ran. The kept comparisons, the report fixtures and the positions baseline run at
 thinning".
 
 Tests: Lucario node 67, "Unfair Stamp in hand", at each level (35.97%, 35.21%, 31.95%, as the
-speed-up session measured; no thinnable card kept apart below "All thinning", no harmless play
-at "No thinning", Lillie's draw no wider at each level); the Blank Item board before a Draw 4
-Supporter (Lunar Cycle's draw keeps the Blank Items apart and plays them at "All thinning", not
+speed-up session measured; 34.74%, 34.06%, 31.95% since #119, with Gravity Mountain no longer
+played to thin; no thinnable card kept apart below "All thinning", no harmless play
+at "No thinning", Lillie's draw no wider at each level); the Damage Item board before a Draw 4
+Supporter (the Blank Item board until #119; Lunar Cycle's draw keeps the Damage Items apart and plays them at "All thinning", not
 at "No thinning"). The measuring test takes `MEASURE_THINNING`.
 
 The speed-up session's ten goals at each level (cap 1,000,000, all ten at once, times on one
@@ -2965,17 +2973,22 @@ the 8 cards cover what's missing.
      Effects on damage, switching an Active, Special Conditions and a deck shuffle alone
      are harmless; a new kind of effect isn't until it is classified. So Premium Power Pro
      stays harmless when it gets a card file. Inert cards use the same rule.
-   - A **Stadium** with no card file is a harmless play (owner, 2026-12-04: Gravity Mountain
-     before Lillie's) while every Stadium of the decklist and the one in play has none: it
-     then takes the turn's Stadium play from no card with an effect and discards none. A
-     Stadium with a card file waits for its effect to be classified (Gravity Mountain's
+   - No **Stadium** is a harmless play. The blank-Stadium rule (owner, 2026-12-04: Gravity
+     Mountain, no card file, before Lillie's while every Stadium of the decklist and the one
+     in play has none) is gone (#119; owner, 2026-12-10: "it sounds very niche"). A Stadium
+     with a card file waits for its effect to be classified, as before (Gravity Mountain's
      −30 HP: harmless only while it Knocks Out no Stage 2, since a Knock Out takes a Prize).
+   - The line rules play no unsupported card as a thin (#119, `Thin::thin_play`, `thin::known`):
+     an Item, a Tool or a Basic with no card file (unless `cards.json` gives all it does: a
+     vanilla Basic, a Basic Energy) goes back into the deck with the hand. The reference
+     search, which tries every line, still holds the Supporter back for one (treated as blank,
+     the coupling holds), so its answer can be above the line rules' there.
    - A **Tool** whose card file changes only costs (Air Balloon, M6b 02) is a harmless play
      while nothing in the decklist takes a card back from the discard pile or from play
      (`Thin::plays_to_no_effect`): attacks aren't made before the goal is checked, and a
      cheaper retreat only changes the Active and which Energy go from play to the discard
      pile, where they stay. The same test counts such a Tool or Stadium with the harmless
-     cards in the sure-out groups; a Stadium play still needs every Stadium blank (above).
+     cards in the sure-out groups; no Stadium is played (above).
    - Holds only while nothing the player may still use this turn reads the hand's or the
      deck's size (a "draw until you have n cards", a deck-size count); none is in the
      decklists today, and a test card that reads it keeps the rule off.
