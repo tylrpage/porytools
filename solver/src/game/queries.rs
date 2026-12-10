@@ -2,6 +2,7 @@
 //! query registry"). Nothing here is stored; each function reads the table and the history.
 
 use crate::card_data::{Card, Cards};
+use crate::profile::profile;
 
 use super::action::{ActionKind, ChangeKind, ConditionKind, Zone};
 use super::record::{Contents, Id, Player};
@@ -10,6 +11,7 @@ use super::state::{Pokemon, State};
 /// Whether `player` has looked at their whole deck by the end of global turn `turn` (any
 /// `lookAtDeck` of theirs so far). From then on they know which cards are prized.
 pub fn has_seen_deck(state: &State, player: Player, turn: u32) -> bool {
+    profile!("query: has_seen_deck");
     state
         .history
         .iter()
@@ -21,6 +23,7 @@ pub fn has_seen_deck(state: &State, player: Player, turn: u32) -> bool {
 /// The Pokémon in play (by their bottom card) that used their Ability this turn. A Pokémon
 /// that evolved or left play since is a new Pokémon, which may use its Ability again.
 pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
+    profile!("query: abilities_used_this_turn");
     let turn: Vec<_> = state
         .history
         .iter()
@@ -61,6 +64,7 @@ pub fn abilities_used_this_turn(state: &State) -> Vec<Id> {
 /// turn"): those go by the Ability's name, whatever happened to the Pokémon after (owner,
 /// 2026-11-29).
 pub fn ability_uses_this_turn(state: &State) -> Vec<(Player, Id)> {
+    profile!("query: ability_uses_this_turn");
     // The cards of each Pokémon in play, bottom first, kept up to date through every card put
     // onto a stack (an `evolve`, or Rare Candy inside a `playCard`) and every card that
     // leaves play. A card played again after leaving play starts a new stack.
@@ -176,6 +180,7 @@ pub fn prizes_remaining(state: &State, player: Player) -> u32 {
 /// instance of theirs whose card is known, wherever it is. Unknown prizes, the deck's pool
 /// and any other unknown card of theirs are among these.
 pub fn unseen(state: &State, deck: &Contents, player: Player) -> Contents {
+    profile!("query: unseen");
     let mut left = deck.clone();
     for info in state.cards.values().filter(|c| c.owner == player) {
         if let Some(entry) = info
@@ -233,6 +238,7 @@ fn pokemon_of(state: &State, card: Id) -> Option<&Pokemon> {
 /// anywhere outside play starts it; moving within play (a switch, a retreat) doesn't.
 /// `entered_play_turn` and `last_evolved_turn` in one pass.
 pub fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
+    profile!("query: play_turns");
     let pk = pokemon_of(state, card)?;
     let bottom = pk.stack[0];
     let ours = |id: &Id| pk.stack.contains(id);
@@ -279,10 +285,14 @@ pub fn play_turns(state: &State, card: Id) -> Option<(u32, Option<u32>)> {
 /// evolve this turn", Strange Timepiece). Stacks are followed through the whole history, as in
 /// `ability_uses_this_turn`.
 pub fn devolved_this_turn(state: &State, card: Id) -> bool {
+    profile!("query: devolved_this_turn");
     let Some(pk) = pokemon_of(state, card) else {
         return false;
     };
     let bottom = pk.stack[0];
+    if !could_have_devolved(state) {
+        return false;
+    }
     let mut stacks: Vec<Vec<Id>> = Vec::new();
     let mut devolved = false;
     for step in &state.history {
@@ -330,6 +340,50 @@ pub fn devolved_this_turn(state: &State, card: Id) -> bool {
     devolved
 }
 
+/// Whether any Pokémon could have devolved this turn (`devolved_this_turn`, a quick check
+/// first): a card left play this turn while others of its stack stayed only if it was ever in
+/// a stack of two or more, and every such card was moved onto a stack, or had one put onto it.
+fn could_have_devolved(state: &State) -> bool {
+    fn moved_out_of_play(kind: &ChangeKind) -> Option<&Vec<Id>> {
+        match kind {
+            ChangeKind::Move { cards, to } => match to.zone {
+                Zone::Stack { .. } | Zone::Active | Zone::Bench | Zone::Attached { .. } => None,
+                _ => Some(cards),
+            },
+            ChangeKind::ToDeck { cards, .. } => Some(cards),
+            _ => None,
+        }
+    }
+    let this_turn = || {
+        state
+            .history
+            .iter()
+            .rev()
+            .take_while(|step| step.turn == state.turn)
+            .flat_map(|step| &step.action.changes)
+            .filter_map(|change| moved_out_of_play(&change.kind))
+            .flatten()
+    };
+    if this_turn().next().is_none() {
+        return false;
+    }
+    state
+        .history
+        .iter()
+        .flat_map(|step| &step.action.changes)
+        .any(|change| match &change.kind {
+            ChangeKind::Move {
+                cards,
+                to:
+                    super::action::Loc {
+                        zone: Zone::Stack { on },
+                        ..
+                    },
+            } => this_turn().any(|id| id == on || cards.contains(id)),
+            _ => false,
+        })
+}
+
 /// The global turn the Pokémon that `card` is part of came into play (0: placed during the
 /// setup). Evolving and moving within play don't change it. `None` if it isn't in play.
 pub fn entered_play_turn(state: &State, card: Id) -> Option<u32> {
@@ -346,33 +400,29 @@ pub fn last_evolved_turn(state: &State, card: Id) -> Option<u32> {
 /// the history's action at `index`: followed from the changes that moved cards into, onto and
 /// out of play. Empty if it wasn't in play then.
 pub fn stack_before(state: &State, bottom: Id, index: usize) -> Vec<Id> {
+    profile!("query: stack_before");
     let mut stack: Vec<Id> = Vec::new();
     for step in &state.history[..index.min(state.history.len())] {
         for change in &step.action.changes {
-            let (cards, zone): (Vec<Id>, Option<Zone>) = match &change.kind {
-                ChangeKind::Move { cards, to } => (cards.clone(), Some(to.zone)),
-                ChangeKind::FromDeck { cards, to, .. } => {
-                    (cards.iter().map(|c| c.id).collect(), Some(to.zone))
-                }
-                ChangeKind::ToDeck { cards, .. } => (cards.clone(), None),
-                _ => continue,
+            let Some((zone, moved)) = moved_cards(&change.kind) else {
+                continue;
             };
             match zone {
                 Some(Zone::Stack { on }) if stack.contains(&on) => {
-                    stack.retain(|c| !cards.contains(c));
-                    stack.extend(cards);
+                    stack.retain(|c| !moved.contains(*c));
+                    stack.extend(moved.ids());
                 }
                 Some(Zone::Active | Zone::Bench) => {
-                    if cards.contains(&bottom) && stack.is_empty() {
+                    if moved.contains(bottom) && stack.is_empty() {
                         stack.push(bottom);
                     }
                 }
                 Some(Zone::Attached { .. }) => {}
                 _ => {
-                    if cards.contains(&bottom) {
+                    if moved.contains(bottom) {
                         stack.clear();
                     } else {
-                        stack.retain(|c| !cards.contains(c));
+                        stack.retain(|c| !moved.contains(*c));
                     }
                 }
             }
@@ -381,11 +431,48 @@ pub fn stack_before(state: &State, bottom: Id, index: usize) -> Vec<Id> {
     stack
 }
 
+/// The cards a change moves, read in place: those of a `move` or `toDeck`, or the new cards
+/// of a `fromDeck`.
+#[derive(Clone, Copy)]
+enum Moved<'a> {
+    Ids(&'a [Id]),
+    New(&'a [super::action::NewCard]),
+}
+
+impl Moved<'_> {
+    fn contains(self, id: Id) -> bool {
+        match self {
+            Moved::Ids(ids) => ids.contains(&id),
+            Moved::New(cards) => cards.iter().any(|c| c.id == id),
+        }
+    }
+
+    fn ids(self) -> impl Iterator<Item = Id> {
+        let (ids, new) = match self {
+            Moved::Ids(ids) => (ids, &[][..]),
+            Moved::New(cards) => (&[][..], cards),
+        };
+        ids.iter().copied().chain(new.iter().map(|c| c.id))
+    }
+}
+
+/// The zone a change moves cards to (`None`: into the deck) and the cards, for a `move`,
+/// `fromDeck` or `toDeck`.
+fn moved_cards(kind: &ChangeKind) -> Option<(Option<Zone>, Moved<'_>)> {
+    match kind {
+        ChangeKind::Move { cards, to } => Some((Some(to.zone), Moved::Ids(cards))),
+        ChangeKind::FromDeck { cards, to, .. } => Some((Some(to.zone), Moved::New(cards))),
+        ChangeKind::ToDeck { cards, .. } => Some((None, Moved::Ids(cards))),
+        _ => None,
+    }
+}
+
 /// Whether the Pokémon that `card` is part of is its owner's Active and has stayed there,
 /// neither evolving nor devolving, since the history's action at `index` (the boundary of a
 /// lockout, `docs/engine.md`, "Lockouts"): after that action, no switch of its owner's Active,
 /// no card put onto it, and no card it had then moved anywhere.
 pub fn stayed_active_since(state: &State, card: Id, index: usize) -> bool {
+    profile!("query: stayed_active_since");
     let Some(owner) = state
         .players
         .iter()
@@ -477,7 +564,7 @@ mod tests {
     }
 
     #[test]
-    fn a_basic_played_again_after_its_pokemon_left_play_is_the_card_that_used_the_ability() {
+    fn a_basic_played_again_after_its_pokemon_moved_out_of_play_is_the_card_that_used_the_ability() {
         // A benched Abra becomes Alakazam (Rare Candy); Alakazam goes to the discard pile
         // (as a Knock Out would put it), Abra comes back to the hand (as Night Stretcher
         // would) and is played again. It's a new Pokémon: its Ability use is Abra's.

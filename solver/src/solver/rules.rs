@@ -18,6 +18,7 @@ use crate::engine::{ChanceKind, ChoiceKind, Command, Effect, Outcome, Pause, Pic
 use crate::game::action::Zone;
 use crate::game::record::Node;
 use crate::game::{Id, Print};
+use crate::profile::profile;
 
 use super::line::{
     ChanceBranch, ChanceStep, GroupCards, LineOption, NoWay, OptionPlay, OptionTarget, Others, Piece, Skip,
@@ -173,6 +174,7 @@ fn attempt_reporting<'a>(
         return Err(SolveError::NotAnsweredYet.into());
     }
     rules.progress.finish();
+    profile!(all "after the line (outs, report)");
     let outs = piece_outs.unwrap_or_else(|| search.outs(&s));
     let draws = super::report::take_draws(q.cards, &s, &mut root);
     let tree = LineTree {
@@ -612,6 +614,7 @@ impl Rules<'_, '_> {
             return Ok(LineStep::End { reached: false });
         };
         self.alternative.set(i);
+        profile!(all "the kept line's stored branches (expand)");
         self.expand(s, &alternatives[i], &mut line)?;
         Ok(line)
     }
@@ -723,6 +726,7 @@ impl Rules<'_, '_> {
     /// with the rules applied again in each.
     /// `kept`: searches the line keeps for the shuffle (rule 3).
     fn line(&self, start: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<LineStep, SolveError> {
+        profile!("rules: line loop");
         let _scope = Scope::new();
         let _deeper = Deeper::new(&self.depth);
         let player = self.search.player;
@@ -859,6 +863,7 @@ impl Rules<'_, '_> {
         picks: &[Pick],
         needs: &[Need],
     ) -> bool {
+        profile!("rules: takes_nothing");
         if choice.kind != ChoiceKind::Search || choice.min > 0 || picks.is_empty() {
             return false;
         }
@@ -900,6 +905,7 @@ impl Rules<'_, '_> {
 
     /// The name of the card a command plays or uses, for errors.
     fn name_of(&self, s: &Session, command: &Command) -> String {
+        profile!("rules: name_of");
         command_card(command)
             .and_then(|id| s.card(id))
             .map_or_else(String::new, |card| card.name.clone())
@@ -910,6 +916,7 @@ impl Rules<'_, '_> {
     /// 2), else every harmless play first, then each search in the hand played first or kept,
     /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
     fn decide(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
+        profile!("rules: decide (board rules)");
         // The board rules first: a play toward a piece is never held back, but for one that
         // takes away what another part counts.
         match self.board_play(s, needs, kept)? {
@@ -990,6 +997,7 @@ impl Rules<'_, '_> {
     /// The getting rules at one of the player's decisions, after the board rules: `decide`'s
     /// rest.
     fn getting(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
+        profile!("rules: getting rules");
         let rule_2 = |s: &Session| match self.next_play(s, needs) {
             Some((rule, command)) => self.by(rule, Decision::Play(command)),
             None => Decision::End,
@@ -998,6 +1006,9 @@ impl Rules<'_, '_> {
             return Ok(rule_2(s));
         }
         let supporters = self.shuffle_and_draw(s);
+        // Two things tried in turn, for the share finished: the searches' line in the first
+        // half of the part, the rest of the decision (and the plays after it) in the second.
+        let searches_half = self.progress.first_half();
         // A refused searches' line is dropped: as one reaching nothing, it's never taken.
         let searches = match self.searches_line(s, needs) {
             Ok(line) => line,
@@ -1006,6 +1017,7 @@ impl Rules<'_, '_> {
                 LineStep::End { reached: false }
             }
         };
+        drop(searches_half);
         // The searches' line taken when no line can do better: it reaches the goal for sure,
         // or as often as the ceiling (`ceiling.rs`), above every line, says it can be met at
         // all (before the first deck search: Fighting Gong when not every Riolu is prized).
@@ -1089,12 +1101,12 @@ impl Rules<'_, '_> {
     /// whose searches' line is known to reach nothing skips working it out again; any other
     /// works it out, for its commands.
     fn searches_line(&self, s: &Session, needs: &[Need]) -> Result<LineStep, SolveError> {
-        if let Some(key) = self.searches_key(s)
-            && self.searches.borrow().get(&key) == Some(&0.0)
+        let key = self.searches_key(s);
+        if let Some(key) = &key
+            && self.searches.borrow().get(key) == Some(&0.0)
         {
             return Ok(LineStep::End { reached: false });
         }
-        let key = self.searches_key(s);
         let line = self.line(s, needs, Mode::Searches, &[])?;
         if let Some(key) = key {
             self.searches.borrow_mut().insert(key, line.odds());
@@ -1104,6 +1116,7 @@ impl Rules<'_, '_> {
 
     /// A position's key for `searches_line`; `None` without transpositions.
     fn searches_key(&self, s: &Session) -> Option<super::key::Key> {
+        profile!("rules: searches_key");
         if !self.search.speed_ups.transpositions {
             return None;
         }
@@ -1114,6 +1127,7 @@ impl Rules<'_, '_> {
 
     /// What a line plays first, for its picker (`option_of`).
     fn first_play(&self, s: &Session, line: &LineStep) -> (OptionPlay, Print) {
+        profile!("rules: first_play");
         match line {
             LineStep::Command { command, .. } => self.option_of(s, &Step::Command(command.clone())),
             LineStep::Choice { picks, .. } => self.option_of(s, &Step::Choice(picks.clone())),
@@ -1132,6 +1146,7 @@ impl Rules<'_, '_> {
         kept: &[Id],
         supporters: Vec<Command>,
     ) -> Result<Decision, SolveError> {
+        profile!("rules: before_the_shuffle");
         // Each drawing effect usable now (rule 5's) is used now or kept for after the
         // Supporter's draw, all valued by their draw groups, the best kept (M6a 11). Used now,
         // the rules apply again in each of its groups: harmless plays and searches come after
@@ -1235,6 +1250,7 @@ impl Rules<'_, '_> {
         playing: &str,
         options: impl Iterator<Item = Step>,
     ) -> Result<Decision, SolveError> {
+        profile!("rules: best option");
         let mut options: Vec<Step> = options.collect();
         if options.len() == 1 {
             return Ok(match options.remove(0) {
@@ -1314,6 +1330,7 @@ impl Rules<'_, '_> {
 
     /// What an option plays, for its picker: the play and the card.
     fn option_of(&self, s: &Session, step: &Step) -> (OptionPlay, Print) {
+        profile!("rules: option_of");
         let state = s.state();
         let print = |id: Id| state.print_of(id).unwrap_or_default().to_string();
         match step {
@@ -1518,6 +1535,7 @@ impl Rules<'_, '_> {
         needs: &[Need],
         classes: bool,
     ) -> Option<super::sure_outs::Draw> {
+        profile!("rules: draw groups built");
         // What the earlier draws count together (the harmless stack): a playable kind among
         // them is counted with the rest while the hand holds its limit (`Playable`).
         let together: Vec<_> = self.harmless.borrow().iter().flatten().cloned().collect();
@@ -1581,6 +1599,7 @@ impl Rules<'_, '_> {
         chance: &crate::engine::Chance,
         draw: &super::sure_outs::Draw,
     ) -> Option<super::key::Key> {
+        profile!("rules: draw key");
         let mut key = self.search.chance_key_merging(s, chance, &draw.together())?;
         key.push(self.alternative.get() as u32);
         for earlier in self.harmless.borrow().iter() {
@@ -1604,6 +1623,7 @@ impl Rules<'_, '_> {
         needs: &[Need],
         playing: &str,
     ) -> Result<LineStep, SolveError> {
+        profile!("rules: draw groups played");
         let mut outcomes = Vec::new();
         let mut no_way = Others {
             count: 0,
@@ -1823,6 +1843,7 @@ impl Rules<'_, '_> {
         line: &LineStep,
         named: &[Print],
     ) -> Vec<(Id, Print)> {
+        profile!("rules: thinning plays");
         let player = self.search.player as usize;
         let held = &before.state().players[player].hand;
         let state = after.state();
@@ -2000,6 +2021,7 @@ impl Rules<'_, '_> {
     /// fewest searches that can find it goes first. When none can, a search that finds an out
     /// that searches (Ultra Ball for Meowth ex, whose Ability finds a Supporter).
     fn next_play(&self, s: &Session, needs: &[Need]) -> Option<(LineRule, Command)> {
+        profile!("rules: next_play");
         if let Some(command) = self.goal_search(s, needs) {
             return Some((LineRule::GoalSearch, command));
         }
@@ -2017,6 +2039,7 @@ impl Rules<'_, '_> {
     /// Rule 2's search for a missing goal card (`next_play`), its part kept as the target;
     /// none: the target cleared.
     fn goal_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
+        profile!("rules: goal_search");
         let missing = self.missing(s, needs);
         let searches = self.searches(s);
         let pools = self.pools(s);
@@ -2049,6 +2072,7 @@ impl Rules<'_, '_> {
     /// one, its cost paid from spare cards. Each is an option, valued by its own line; the
     /// search's choice offers each kind again (`out_options`).
     fn out_searches(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
+        profile!("rules: out_searches");
         *self.target.borrow_mut() = None;
         let searches = self.searches(s);
         let pools = self.pools(s);
@@ -2072,6 +2096,7 @@ impl Rules<'_, '_> {
     /// searches, a recovery, a draw, a requirement card the hand doesn't cover for every use
     /// left: ticket M6a 12's `hand_covers`), in `OutKind`'s order.
     fn wanted_outs(&self, s: &Session) -> Vec<(OutKind, Vec<Print>)> {
+        profile!("rules: wanted_outs");
         let (outs, _) = self.outs_and_kinds(s);
         let mut found: Vec<(OutKind, Vec<Print>)> = Vec::new();
         for out in &outs.outs {
@@ -2099,6 +2124,7 @@ impl Rules<'_, '_> {
     /// A search's choice answered past the goal cards (`answer` took one out, the first kind
     /// of `wanted_outs`): one pick per kind of out it offers, each an option. Empty otherwise.
     fn out_options(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick]) -> Vec<Pick> {
+        profile!("rules: out_options");
         if choice.kind != ChoiceKind::Search || self.thinning.get() || self.before_shuffle.get() {
             return Vec::new();
         }
@@ -2111,6 +2137,7 @@ impl Rules<'_, '_> {
 
     /// One pick of the choice's options per kind of `wanted_outs`, in its order.
     fn out_picks(&self, s: &Session, choice: &crate::engine::Choice) -> Vec<Pick> {
+        profile!("rules: out_picks");
         if choice.max == 0 {
             return Vec::new();
         }
@@ -2144,6 +2171,7 @@ impl Rules<'_, '_> {
     /// deck, then draw n", one per print, the one that draws the most first (rule 7: each is
     /// an option, valued by its own draw groups).
     fn shuffle_and_draw(&self, s: &Session) -> Vec<Command> {
+        profile!("rules: shuffle_and_draw");
         let state = s.state();
         let legal = self.legal(s);
         let mut found: Vec<(Command, (u32, u32), &str)> = Vec::new();
@@ -2164,6 +2192,7 @@ impl Rules<'_, '_> {
     /// When the rules' answer to a search takes a shuffle-and-draw Supporter: every such
     /// Supporter the search offers, the one that draws the most first (rule 7's options).
     fn supporter_options(&self, s: &Session, choice: &crate::engine::Choice, picks: &[Pick]) -> Vec<Pick> {
+        profile!("rules: supporter_options");
         let [Pick::Print(taken)] = picks else {
             return Vec::new();
         };
@@ -2198,6 +2227,7 @@ impl Rules<'_, '_> {
     /// turn's Supporter not played, the preferred search that can find one in the deck
     /// (Meowth ex's Last-Ditch Catch). Its search takes the one that draws the most (rule 7).
     fn search_for_a_draw(&self, s: &Session, needs: &[Need]) -> Option<Command> {
+        profile!("rules: search_for_a_draw");
         let state = s.state();
         if supporter_played_this_turn(state, self.search.cards, self.search.player) {
             return None;
@@ -2225,6 +2255,7 @@ impl Rules<'_, '_> {
     ///   that is none of those is played first, taking it out of the deck (a thin): a smaller
     ///   deck with the same outs never lowers the draw's odds.
     fn search_or_draw(&self, s: &Session, needs: &[Need]) -> Order {
+        profile!("rules: search_or_draw");
         let Some(command) = self.goal_search(s, needs) else {
             // Searches for other kinds of out (a searching out such as Meowth ex, a requirement
             // card the hand doesn't cover for every use left): each valued beside the draws.
@@ -2279,6 +2310,7 @@ impl Rules<'_, '_> {
     /// out, or a requirement card the hand doesn't cover), but some other card it can take out (rule
     /// 5's thin), its cost paid from spare cards: the first by the fixed preference.
     fn thinning_search(&self, s: &Session, needs: &[Need]) -> Option<Command> {
+        profile!("rules: thinning_search");
         let deck = self.deck_prints(s);
         let useful = self.useful_finds(s, needs);
         // A thin takes a card out of the deck: only a search of the deck.
@@ -2295,6 +2327,7 @@ impl Rules<'_, '_> {
     /// Whether a card a search could find is useful: a card the ways left are still short of,
     /// an out, or a requirement card the hand doesn't cover for every use left this turn.
     fn useful_finds<'s>(&'s self, s: &'s Session, needs: &'s [Need]) -> impl Fn(&str, &Card) -> bool + 's {
+        profile!("rules: useful_finds");
         let missing = self.missing(s, needs);
         let (outs, _) = self.outs_and_kinds(s);
         move |print: &str, card: &Card| {
@@ -2397,6 +2430,7 @@ impl Rules<'_, '_> {
     /// cards; and the Basic Pokémon in the hand with such an Ability that could use it once
     /// benched. One per print. Read by effect, never by card name.
     fn drawing_abilities(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
+        profile!("rules: drawing_abilities");
         if self.missing(s, needs).is_empty() {
             return Vec::new();
         }
@@ -2464,6 +2498,7 @@ impl Rules<'_, '_> {
 
     /// Rule 5's uses of an Ability in play (`drawing_abilities`).
     fn drawing_abilities_in_play(&self, s: &Session, needs: &[Need]) -> Vec<Command> {
+        profile!("rules: drawing_abilities_in_play");
         let state = s.state();
         let me = &state.players[self.search.player as usize];
         let legal = self.legal(s);
@@ -2522,6 +2557,7 @@ impl Rules<'_, '_> {
 
     /// Whether the command uses a drawing Ability (rule 5).
     fn draws_by_ability(&self, s: &Session, command: &Command) -> bool {
+        profile!("rules: draws_by_ability");
         let Command::UseAbility { pokemon } = command else {
             return false;
         };
@@ -2539,6 +2575,7 @@ impl Rules<'_, '_> {
     /// kept for the shuffle, whose cost can be paid from cards the shuffle can spare
     /// (`spare_before_shuffle`).
     fn search_before_shuffle(&self, s: &Session, kept: &[Id]) -> Option<Command> {
+        profile!("rules: search_before_shuffle");
         // Not built for pieces on the board yet: their draw groups don't count the cards a search
         // played before the shuffle would play.
         if self.board.is_some() {
@@ -2572,6 +2609,7 @@ impl Rules<'_, '_> {
     /// `answer_before_shuffle`, taking nothing one more option): Buddy-Buddy Poffin keeping the
     /// Bench room a card from the draw needs. By what the card does, never by its name.
     fn search_finding_nothing(&self, s: &Session, needs: &[Need], kept: &[Id]) -> Option<Command> {
+        profile!("rules: search_finding_nothing");
         let state = s.state();
         let legal = self.legal(s);
         let deck = self.deck_prints(s);
@@ -2622,6 +2660,7 @@ impl Rules<'_, '_> {
     /// out, nothing an out needs, no shuffle-and-draw Supporter. Every other card would only
     /// go back into the deck as a card that doesn't help.
     fn spare_before_shuffle(&self, s: &Session) -> Vec<Id> {
+        profile!("rules: spare_before_shuffle");
         let state = s.state();
         let (outs, _) = self.outs_and_kinds(s);
         state.players[self.search.player as usize]
@@ -2649,6 +2688,7 @@ impl Rules<'_, '_> {
     /// (`Thin::harmless_play`, its coupling argument and Bench room condition in `thin.rs`).
     /// None when the decklist reads the hand's or the deck's size.
     fn harmless_play(&self, s: &Session) -> Option<Command> {
+        profile!("rules: harmless_play");
         if !self.search.thinning.harmless_plays() {
             return None;
         }
@@ -2674,6 +2714,7 @@ impl Rules<'_, '_> {
 
     /// The prints of the decklist that are outs by searching (`OutKind::Search`).
     fn searching_outs(&self, s: &Session) -> Vec<Print> {
+        profile!("rules: searching_outs");
         let (_, kinds) = self.outs_and_kinds(s);
         kinds
             .into_iter()
@@ -2703,6 +2744,7 @@ impl Rules<'_, '_> {
 
     /// The commands the engine allows now (`Session::legal_commands`, the allowed ones).
     fn legal(&self, s: &Session) -> Vec<Command> {
+        profile!("rules: legal commands");
         let at = s as *const Session as usize;
         if let Some(found) = self
             .kept_at
@@ -2714,6 +2756,7 @@ impl Rules<'_, '_> {
         {
             return found;
         }
+        profile!("rules: legal commands, worked out");
         let found: Vec<Command> = s
             .legal_commands()
             .into_iter()
@@ -2740,6 +2783,7 @@ impl Rules<'_, '_> {
     }
 
     fn work_out_outs(&self, s: &Session) -> (Outs, Vec<(Print, OutKind)>) {
+        profile!("rules: outs worked out");
         let player = self.search.player;
         let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
         outs_and_kinds(
@@ -2754,6 +2798,7 @@ impl Rules<'_, '_> {
 
     /// The cards of the needs still short in the hand.
     fn missing<'g>(&self, s: &Session, needs: &[Need<'g>]) -> Vec<&'g CardGroup> {
+        profile!("rules: missing");
         let state = s.state();
         let hand = &state.players[self.search.player as usize].hand;
         needs
@@ -2771,15 +2816,24 @@ impl Rules<'_, '_> {
 
     /// The prints in the deck, with their cards (`known_deck`).
     fn deck_prints(&self, s: &Session) -> Vec<(Print, &Card)> {
-        known_deck(s, self.search.player)
-            .iter()
-            .filter(|(_, n)| *n > 0)
-            .filter_map(|(print, _)| Some((print.clone(), self.search.cards.of_print(print)?)))
-            .collect()
+        profile!("rules: deck_prints");
+        let of = |contents: &crate::game::record::Contents| {
+            contents
+                .iter()
+                .filter(|(_, n)| *n > 0)
+                .filter_map(|(print, _)| Some((print.clone(), self.search.cards.of_print(print)?)))
+                .collect()
+        };
+        let player = self.search.player;
+        match &s.state().players[player as usize].deck.contents {
+            Some(contents) => of(contents),
+            None => of(&known_deck(s, player)),
+        }
     }
 
     /// The deck's and the discard pile's cards, for the searches into the hand (`Pools`).
     fn pools(&self, s: &Session) -> Pools<'_> {
+        profile!("rules: pools");
         let state = s.state();
         let mut discard: Vec<(Print, &Card)> = Vec::new();
         for &id in &state.players[self.search.player as usize].discard {
@@ -2801,6 +2855,7 @@ impl Rules<'_, '_> {
     /// a Basic Pokémon in the hand whose Ability searches when it's benched, a Pokémon in play
     /// whose Ability searches.
     fn searches(&self, s: &Session) -> Vec<HandSearch> {
+        profile!("rules: searches");
         let state = s.state();
         let player = self.search.player;
         let me = &state.players[player as usize];
@@ -2884,6 +2939,7 @@ impl Rules<'_, '_> {
     /// what an out or an Ability still to use needs. Discarding a card the line never uses
     /// changes nothing it does, so its odds stand.
     fn spare(&self, s: &Session, needs: &[Need], target: Option<&CardGroup>) -> Vec<Id> {
+        profile!("rules: spare");
         let state = s.state();
         let (outs, _) = self.outs_and_kinds(s);
         self.spare_with_requirements(s, needs, target)
@@ -2899,6 +2955,7 @@ impl Rules<'_, '_> {
     /// `spare`, with requirement cards counted spare too: what a drawing Ability's cost
     /// may take (the Basic Fighting Energy Lunar Cycle discards).
     fn spare_with_requirements(&self, s: &Session, needs: &[Need], target: Option<&CardGroup>) -> Vec<Id> {
+        profile!("rules: spare_with_requirements");
         let state = s.state();
         let hand = &state.players[self.search.player as usize].hand;
         let mut kept: Vec<Id> = Vec::new();
@@ -2942,6 +2999,7 @@ impl Rules<'_, '_> {
     /// The cards in the hand with a search into the hand the rules could use (a Trainer's, or
     /// a Pokémon's Ability that searches when it's benched), and that search.
     fn searches_in_hand(&self, s: &Session) -> Vec<(Id, Vec<&'static Effect>)> {
+        profile!("rules: searches_in_hand");
         let state = s.state();
         let player = self.search.player;
         let supporter_played = supporter_played_this_turn(state, self.search.cards, player);
@@ -2985,6 +3043,7 @@ impl Rules<'_, '_> {
         played: Option<Id>,
         script: &Script,
     ) -> bool {
+        profile!("rules: pays");
         let state = s.state();
         script.costs.iter().all(|cost| match cost.facts().discard {
             Some(d) if d.from == Zone::Hand => {
@@ -3024,6 +3083,7 @@ impl Rules<'_, '_> {
         count: usize,
         eligible: &dyn Fn(Id) -> bool,
     ) -> Option<Vec<Id>> {
+        profile!("rules: discard_choice");
         let Cost {
             target,
             requirements,
@@ -3095,6 +3155,7 @@ impl Rules<'_, '_> {
         deck: &[(Print, &Card)],
         searches: &[(Id, Vec<&'static Effect>)],
     ) -> Vec<Id> {
+        profile!("rules: ways_back");
         let state = s.state();
         let Some(print) = state.print_of(id) else {
             return Vec::new();
@@ -3139,6 +3200,7 @@ impl Rules<'_, '_> {
     /// The player's answer to a choice, by the rules: a search takes the missing goal cards,
     /// a discard takes spare cards.
     fn answer(&self, s: &Session, choice: &crate::engine::Choice, needs: &[Need]) -> Vec<Pick> {
+        profile!("rules: answer a choice");
         // Which Pokémon a Tool goes onto (or Rare Candy evolves), which Benched Pokémon
         // Switch brings in or is promoted (after Run Away Draw takes the Active), or which
         // mode of a "Choose 1" card runs (Kieran's: a switch or more damage), doesn't change an
@@ -3231,6 +3293,7 @@ impl Rules<'_, '_> {
     /// shuffle can spare; its search takes a card it can then play harmlessly (thinned), else
     /// as few as it may, since what it finds goes back into the deck.
     fn answer_before_shuffle(&self, s: &Session, choice: &crate::engine::Choice) -> Vec<Pick> {
+        profile!("rules: answer_before_shuffle");
         let min = choice.min as usize;
         if choice.kind == ChoiceKind::Discard {
             let spare = self.spare_before_shuffle(s);
@@ -3372,6 +3435,7 @@ struct Pools<'a> {
 impl Pools<'_> {
     /// Whether one of the searches finds a card `wanted` passes where it searches.
     fn finds(&self, effects: &[&Effect], wanted: &dyn Fn(&str, &Card) -> bool) -> bool {
+        profile!("rules: finds");
         effects.iter().any(|e| {
             e.facts().search.is_some_and(|search| {
                 let pool = match search.from {
@@ -3391,6 +3455,7 @@ impl Pools<'_> {
 /// counted as in the deck (`docs/engine.md`, "Draws from an unknown deck"), as the engine's
 /// draws and searches count them.
 pub(super) fn known_deck(s: &Session, player: crate::game::Player) -> crate::game::record::Contents {
+    profile!("rules: known_deck");
     let state = s.state();
     if let Some(contents) = &state.players[player as usize].deck.contents {
         return contents.clone();

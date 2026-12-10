@@ -15,8 +15,8 @@ use std::cmp::Ordering;
 use crate::cards::{self, Script};
 use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, EndReason, Loc, Zone};
 use crate::game::queries::{
-    bench_limit, devolved_this_turn, energy_attached_this_turn, entered_play_turn, last_evolved_turn,
-    paralysis_ends, retreated_this_turn,
+    bench_limit, devolved_this_turn, energy_attached_this_turn, paralysis_ends, play_turns,
+    retreated_this_turn,
 };
 use crate::game::state::Conditions;
 use crate::game::{Id, Player, Viewer};
@@ -626,10 +626,12 @@ pub(super) fn can_evolve_now(s: &Session, onto: Id) -> Result<(), Reason> {
     if s.state.turn <= 2 {
         return Err(Reason::FirstTurn);
     }
-    if entered_play_turn(&s.state, onto) == Some(s.state.turn) {
+    // `entered_play_turn` and `last_evolved_turn`, read in one pass.
+    let turns = play_turns(&s.state, onto);
+    if turns.map(|(entered, _)| entered) == Some(s.state.turn) {
         return Err(Reason::PutIntoPlayThisTurn);
     }
-    if last_evolved_turn(&s.state, onto) == Some(s.state.turn) {
+    if turns.and_then(|(_, evolved)| evolved) == Some(s.state.turn) {
         return Err(Reason::EvolvedThisTurn);
     }
     if devolved_this_turn(&s.state, onto) {

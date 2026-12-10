@@ -2,7 +2,9 @@
 //! left. The solver can't count its positions up front, but at each place it tries several
 //! things (a draw's groups, a decision's options, the goal's alternatives) it knows how many
 //! there are: the part of the run it is in is split evenly among them, and a finished one is
-//! its share done. Nested draws and options split their part the same way. The share only
+//! its share done. Nested draws and options split their part the same way, and a decision's
+//! searches' line takes the first half of its part when it finished something (`first_half`,
+//! M6b 44). The share only
 //! ever rises and is 1 at the end; it is reported every so many positions. It changes no
 //! answer and isn't in reports.
 
@@ -46,6 +48,22 @@ impl<'a> Progress<'a> {
             start: self.start.get(),
             width: self.width.get(),
             n: n.max(1) as f64,
+        }
+    }
+
+    /// The part being worked as two things tried in turn, the first worked while the guard
+    /// lives in the part's first half. When it goes, the first half is done and the part being
+    /// worked is the second half, for everything after it in the same part (the rest of a
+    /// decision, and the plays that follow it).
+    pub fn first_half(&self) -> Half<'_, 'a> {
+        let start = self.start.get();
+        let width = self.width.get();
+        self.width.set(width / 2.0);
+        Half {
+            progress: self,
+            start,
+            width,
+            done: self.done.get(),
         }
     }
 
@@ -115,5 +133,79 @@ impl Drop for Part<'_, '_, '_> {
         progress.start.set(self.split.start);
         progress.width.set(self.split.width);
         progress.reach(self.end);
+    }
+}
+
+/// The first of two things tried in turn (`Progress::first_half`).
+pub struct Half<'p, 'a> {
+    progress: &'p Progress<'a>,
+    start: f64,
+    width: f64,
+    /// The share finished when the first thing started.
+    done: f64,
+}
+
+impl Drop for Half<'_, '_> {
+    fn drop(&mut self) {
+        // Nothing finished inside the first (no draw, no options): it counts for nothing, and
+        // the part is the second's whole.
+        if self.progress.done.get() == self.done {
+            self.progress.start.set(self.start);
+            self.progress.width.set(self.width);
+            return;
+        }
+        let middle = self.start + self.width / 2.0;
+        self.progress.start.set(middle);
+        self.progress.width.set(self.width / 2.0);
+        self.progress.reach(middle);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Progress;
+
+    #[test]
+    fn a_first_half_that_finished_something_is_half_the_part_and_the_rest_works_in_the_second() {
+        let progress = Progress::new(None);
+        {
+            let half = progress.first_half();
+            // The searches' line had a draw of two groups.
+            let split = progress.split(2);
+            drop(split.part(0));
+            assert_eq!(progress.done.get(), 0.25);
+            drop(split);
+            drop(half);
+        }
+        assert_eq!(progress.done.get(), 0.5);
+        // The rest of the decision: two options, in the second half.
+        let split = progress.split(2);
+        drop(split.part(0));
+        assert_eq!(progress.done.get(), 0.75);
+    }
+
+    #[test]
+    fn a_first_half_that_finished_nothing_counts_for_nothing() {
+        let progress = Progress::new(None);
+        drop(progress.first_half());
+        assert_eq!(progress.done.get(), 0.0);
+        let split = progress.split(2);
+        drop(split.part(0));
+        assert_eq!(progress.done.get(), 0.5);
+    }
+
+    #[test]
+    fn inside_a_part_the_halves_are_of_that_part() {
+        let progress = Progress::new(None);
+        let split = progress.split(2);
+        {
+            let _part = split.part(1);
+            let half = progress.first_half();
+            let inner = progress.split(1);
+            drop(inner);
+            drop(half);
+            assert_eq!(progress.done.get(), 0.75);
+        }
+        assert_eq!(progress.done.get(), 1.0);
     }
 }

@@ -352,6 +352,31 @@ pub(crate) fn of_script(script: &Script) -> impl Iterator<Item = EffectFacts<'_>
     script.costs.iter().chain(&script.steps).flat_map(Effect::walk)
 }
 
+/// `of_script` of a card's script, each fact with the index of its effect among the costs
+/// then steps, worked out once on this thread and kept: a card's script is static, so its
+/// address names it, and its facts never change.
+pub(crate) fn of_card_script(script: &'static Script) -> std::rc::Rc<[(usize, EffectFacts<'static>)]> {
+    type Kept = std::collections::HashMap<usize, std::rc::Rc<[(usize, EffectFacts<'static>)]>>;
+    thread_local! {
+        static KEPT: std::cell::RefCell<Kept> = std::cell::RefCell::new(Kept::new());
+    }
+    let at = script as *const Script as usize;
+    KEPT.with(|kept| {
+        if let Some(facts) = kept.borrow().get(&at) {
+            return facts.clone();
+        }
+        let facts: std::rc::Rc<[_]> = script
+            .costs
+            .iter()
+            .chain(&script.steps)
+            .enumerate()
+            .flat_map(|(i, effect)| effect.walk().map(move |f| (i, f)))
+            .collect();
+        kept.borrow_mut().insert(at, facts.clone());
+        facts
+    })
+}
+
 impl Condition {
     /// The name of the player's Pokémon in play the condition reads, if it reads one.
     pub(crate) fn named_in_play(self) -> Option<&'static str> {

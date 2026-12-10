@@ -94,6 +94,7 @@ use crate::cards::{self, CardEffect, Script};
 use crate::engine::{Chance, ChanceKind, ChoiceKind, Command, Effect, Filter, Outcome, Pause, Pick, Session};
 use crate::game::Print;
 use crate::game::action::Zone;
+use crate::profile::profile;
 
 use super::facts;
 use super::groups::Step;
@@ -338,6 +339,7 @@ impl Search<'_> {
         rest: bool,
         pieces: Option<&PiecesTracked>,
     ) -> Option<Draw> {
+        profile!("sure outs: draw groups");
         let (player, count, prizes) = match chance.kind {
             ChanceKind::Cards { player, count } => (player, count, false),
             ChanceKind::Prizes { player, count } if unknown_prizes => (player, count, true),

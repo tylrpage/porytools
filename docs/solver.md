@@ -817,7 +817,11 @@ it tries several things, the part of the run it is in is split evenly among them
 finished is its share done. The places are a draw's groups that can happen, a decision's
 options (and the board plays beside holding them, rule 5's Abilities used now or kept, a search
 played or kept), and the goal's alternatives at the root and chosen again in a group. Nested
-draws and options split their part the same way. The share never falls (work after a split
+draws and options split their part the same way. At a decision the getting rules work out the
+searches' line first and the rest of the decision after it (M6b 44): the searches' line has the
+first half of the part when it finished something inside (a draw's groups, options), and the
+rest of the decision, with the plays after it, works in the second half; a searches' line that
+finished nothing counts for nothing. The share never falls (work after a split
 in the same part, such as the plays after a decision played, moves it no further), and it is 1
 at the end. Every 1,000 positions, when it has risen, `wasm::line_tree` calls its `on_share`
 with it; the worker posts it to the page, which divides the time taken by it for the whole
@@ -835,9 +839,25 @@ for 4.6 s; Lucario 26 14 s for 29.5 s; Lucario 67 23 s for 18 s; Alakazam-Dragap
 for 6.7 s and 15 s for 5.0 s; Alakazam-Mlucario 119 16 s for 5.4 s; Alakazam mirror 14 28 s
 for 64 s; Alakazam-Gengar 30 28 s for 23 s. It was within a quarter of the real time from
 about two thirds of the run on (4 to 6 s of 5 to 7 s; 14 s of 64 s; 4.3 s of 23 s). Early on it
-tends high, since later groups find more draws in the table of draw values. One known gap:
-the share reaches 1 before `expand` works out the stored branches of the line kept, and that
-isn't counted; on Lucario 26 that is 18 s of 29.5 s, shown as "a few seconds left".
+tends high, since later groups find more draws in the table of draw values. The gap M6b 43
+saw (the share reaching 1 at 9 s of Lucario 26's 21 s, "a few seconds left" through the rest)
+wasn't `expand`, which takes under 0.3 s on every goal (M6b 44 measured it): the getting rules
+work out the searches' line before the rest of a decision, and only the rest split the share.
+Since M6b 44 the searches' line has its half (above). On the ten goals at once, before → after,
+the share reaching 1 and the run's end: Lucario 26 9.0 s of 21.3 s → 14.0 s of 14.0 s, its
+estimate within a quarter from 0.9 s instead of never; Lucario 23 Riolu, whose one big draw is
+in the searches' line, is within a quarter only at the end now (first estimate 6.7 s for 3.2 s,
+from 5.8 s for 5.4 s); every other goal reached 1 within 0.3 s of its end, before and after.
+
+### Profiling
+
+Built (M6b 44). The solver's Cargo feature `profile` times the parts of the work by name
+(`solver/src/profile.rs`: `profile!("part")` at the top of a function times the rest of its
+block, less the parts timed inside it; `profile!(all "stretch")` times a stretch whole). Off by
+default: without it the macro expands to nothing. The measuring test lists each goal's parts,
+the costliest first, with their share of its time and how often each ran:
+`MEASURE_CAP=1000000 cargo test --release --features profile --test measure -- --ignored --nocapture`.
+The timers add a third to a half to a run's time; compare shares, not seconds.
 
 ### Tracing a line
 
@@ -2023,7 +2043,7 @@ comparisons with the reference search:
 The way's caps (`Class::way_cap`) moved over unchanged; the harmless-play limits (`Playable`)
 err high from M6b 41 (the speed-up session's decision 3, below).
 
-### The speed-up session (#60; decided, not built)
+### The speed-up session (#60; decided, built in M6b 39 to 44)
 
 Owner grill, 2026-12-09, on measurements from a throwaway branch with by-hand off-switches.
 Nothing here changes ADR 0004: odds stay exact, and no estimate of the odds is shown in any
@@ -2169,6 +2189,31 @@ What it showed:
    ("Running it").
 5. **Profiling** the cost per position on the slowest answered goals, with times before and
    after.
+
+   **Built in M6b 44** ("Profiling"; no rule, group or odds changed). The costs found, as
+   shares of each goal's time (timers on): working out the outs at each position (`requires`
+   walking every script's effects once per print of the decklist, per-print counts across the
+   zones, `Finds::kind` walking the effects again) 38 to 46% on Lucario 26, the mirror's node 14
+   and Alakazam-Gengar 30; scans of the whole history (`stack_before` for the lockouts, each
+   change's cards copied; `devolved_this_turn`, `play_turns`) 45% on Lucario 67 and the
+   deepest nodes, which is why a position there cost four times as much; the position key of
+   rule 2's searches' line, worked out twice at each decision, 9 to 30%; the engine's legal
+   commands 6 to 27% (the same history scans inside). All fixed, exactly: each script's facts
+   read once per thread (card scripts are static), the decklist's counts in one pass, the key
+   worked out once, the history scans without copies, `devolved_this_turn` answered at once when
+   no card that ever sat in a stack left play this turn, `play_turns` read once for evolving.
+
+   The ten goals at a cap of 1,000,000 (all ten at once, times on one machine), the same
+   positions and odds: Lucario 23 Riolu 5.4 → 3.2 s; Lucario 26 21.3 → 14.0 s; Lucario 67
+   13.6 → 7.6 s; Alakazam-Dragapult 37 5.5 → 3.2 s and 4.4 → 2.5 s; Alakazam-Mlucario 119 4.7 →
+   2.8 s; the mirror's node 14 42.7 → 28.0 s; Alakazam-Gengar 30 16.4 → 10.3 s (the nine answered
+   goals 114 → 72 s); Lucario 23's Riolu and Makuhita, Too big, 58.5 → 39.4 s. A position now
+   costs 0.03 to 0.10 ms (0.05 to 0.19 before); alone, 0.03 ms (Lucario 26, the mirror) to
+   0.09 ms (Lucario 67), so the page's 250,000 cap is about 8 to 23 s natively. Every kept
+   comparison and the positions baseline record the same positions and odds to the last digit.
+   What is left is flat (each part under about 8% of a goal): the rules' own work at each
+   decision, the outs' requirements per print, cloning the session (the record about 3% of
+   it), the draw groups, and `devolved_this_turn` on Alakazam-Mlucario 119 (16% of 3 s).
 
 **Deferred**: one round on what is kept apart before the first deck search (#55's prints
 seen going back, and the `Prizes` chance's depth), measured again after 1 and 2; the thinning

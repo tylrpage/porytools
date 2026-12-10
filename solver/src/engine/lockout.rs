@@ -7,6 +7,7 @@ use crate::cards;
 use crate::game::action::ActionKind;
 use crate::game::queries::{stack_before, stayed_active_since};
 use crate::game::{Id, Player};
+use crate::profile::profile;
 
 use super::{Effect, Session};
 
@@ -67,6 +68,7 @@ impl Lockouts {
 /// attack whose card file states the lockout as a step it always runs counts (not under a
 /// condition or a coin flip). Empty for the player whose turn it isn't.
 pub fn lockouts(s: &Session, player: Player) -> Lockouts {
+    profile!("engine: lockouts");
     let state = &s.state;
     let mut out = Lockouts::default();
     let back = |n: u32| state.turn.checked_sub(n);

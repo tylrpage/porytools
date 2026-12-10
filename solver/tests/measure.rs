@@ -11,6 +11,8 @@
 //! `MEASURE_THINNING=all|noSearches|none` sets the thinning option (default `all`, as the kept
 //! comparisons run).
 //!
+//! With `--features profile` each goal also lists where its time went (`src/profile.rs`).
+//!
 //! Each answered goal also says how the page's estimated time left (M6b 43, "Running it")
 //! would have behaved: the estimate of the whole run's time (time taken / share finished) when
 //! the page first shows it, and from when on it stays within a quarter of the real time.
@@ -104,6 +106,38 @@ fn estimate(shares: &[(f64, f64)], took: f64) -> String {
     )
 }
 
+/// With the `profile` feature, where this thread's run of `took` seconds went
+/// (`src/profile.rs`): each part's own time and share, the costliest first, then the
+/// stretches timed whole. Nothing without it.
+fn profile(took: f64) -> String {
+    #[cfg(feature = "profile")]
+    {
+        let (parts, wholes) = porytools_solver::profile::take();
+        let timed: f64 = parts.iter().map(|p| p.1).sum();
+        let mut out = String::new();
+        let mut row = |part: &str, time: f64, n: Option<u64>| {
+            let n = n.map_or(String::new(), |n| format!(", {n} times"));
+            out.push_str(&format!(
+                "\n    {part}: {time:.2} s ({:.0}%{n})",
+                100.0 * time / took
+            ));
+        };
+        for (part, time, n) in parts {
+            row(part, time, Some(n));
+        }
+        row("(outside the parts)", took - timed, None);
+        for (part, time, n) in wholes {
+            row(&format!("whole: {part}"), time, Some(n));
+        }
+        out
+    }
+    #[cfg(not(feature = "profile"))]
+    {
+        let _ = took;
+        String::new()
+    }
+}
+
 /// One goal's run within `cap`: positions and odds (or what came back instead), and the time.
 fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
     let run = |question: &Question| {
@@ -120,6 +154,7 @@ fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
                 .push((started.elapsed().as_secs_f64(), share));
         });
         let took = started.elapsed().as_secs_f64();
+        let profile = profile(took);
         let result = match attempt {
             Attempt::Answer {
                 answer: GoalAnswer::Odds { odds, .. },
@@ -139,7 +174,7 @@ fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
             },
             other => format!("{other:?}").chars().take(120).collect(),
         };
-        (result, took)
+        (format!("{result}{profile}"), took)
     };
     match kept {
         Kept::Report(job) => {

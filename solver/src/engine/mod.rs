@@ -45,6 +45,7 @@ use crate::game::record::{
 };
 use crate::game::state::Phase;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
+use crate::profile::profile;
 
 pub use continuous::{
     Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, ModifierKind, Prevented, Restriction, Role,
@@ -936,7 +937,7 @@ struct Building {
     action: Action,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Session<'c> {
     cards: &'c Cards,
     placeholder: Card,
@@ -960,6 +961,53 @@ pub struct Session<'c> {
     next_id: Id,
     steps: u32,
     rng: Rng,
+}
+
+// By hand, so the profile (`crate::profile`) can time the record apart from the rest.
+impl Clone for Session<'_> {
+    fn clone(&self) -> Self {
+        profile!("engine: clone the rest");
+        let Session {
+            cards,
+            placeholder,
+            passive,
+            record,
+            at,
+            state,
+            queue,
+            building,
+            waiting,
+            pause,
+            called,
+            declined,
+            declined_triggers,
+            next_id,
+            steps,
+            rng,
+        } = self;
+        let record = {
+            profile!("engine: clone the record");
+            record.clone()
+        };
+        Session {
+            cards,
+            placeholder: placeholder.clone(),
+            passive: *passive,
+            record,
+            at: *at,
+            state: state.clone(),
+            queue: queue.clone(),
+            building: building.clone(),
+            waiting: waiting.clone(),
+            pause: pause.clone(),
+            called: *called,
+            declined: *declined,
+            declined_triggers: declined_triggers.clone(),
+            next_id: *next_id,
+            steps: *steps,
+            rng: rng.clone(),
+        }
+    }
 }
 
 impl<'c> Session<'c> {
@@ -1160,6 +1208,7 @@ impl<'c> Session<'c> {
 
     /// Runs a command, or rejects it with the reason (writing nothing).
     pub fn submit(&mut self, command: Command) -> Result<(), Reason> {
+        profile!("engine: submit");
         self.check(&command)?;
         let Pause::Commands(player) = self.pause else {
             return Err(Reason::NotNow);
@@ -1204,6 +1253,7 @@ impl<'c> Session<'c> {
 
     /// Answers the pending choice.
     pub fn answer(&mut self, picks: &[Pick]) -> Result<(), Reason> {
+        profile!("engine: answer");
         let Pause::Choice(choice) = &self.pause else {
             return Err(Reason::NotNow);
         };
@@ -1232,6 +1282,7 @@ impl<'c> Session<'c> {
     /// Names the pending chance's outcome. Only an outcome that's still possible can be
     /// called; the node gets the `called` mark.
     pub fn call(&mut self, outcome: Outcome) -> Result<(), Reason> {
+        profile!("engine: call");
         let Pause::Chance(chance) = &self.pause else {
             return Err(Reason::NotNow);
         };

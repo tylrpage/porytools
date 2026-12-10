@@ -65,6 +65,7 @@ use crate::game::queries::{
 };
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
+use crate::profile::profile;
 
 use super::pieces::Needs;
 
@@ -163,6 +164,8 @@ pub(super) struct Table {
     pokemon: [Vec<(Place, Described)>; 2],
     /// The turn player's alike cards now (`Keys::mode`).
     mode: Mode,
+    /// Per player: whether a lockout stops them playing Items (`Lockouts::items`).
+    items_locked: [bool; 2],
 }
 
 impl<'a> Keys<'a> {
@@ -367,11 +370,7 @@ impl<'a> Keys<'a> {
     fn print(&self, state: &State, id: Id) -> u32 {
         match state.print_of(id) {
             None => UNKNOWN,
-            Some(print) => {
-                let mut prints = self.prints.borrow_mut();
-                let next = prints.len() as u32;
-                *prints.entry(print.to_string()).or_insert(next)
-            }
+            Some(print) => self.named(print),
         }
     }
 
@@ -382,6 +381,9 @@ impl<'a> Keys<'a> {
     }
 
     fn named(&self, print: &str) -> u32 {
+        if let Some(&n) = self.prints.borrow().get(print) {
+            return n;
+        }
         let mut prints = self.prints.borrow_mut();
         let next = prints.len() as u32;
         *prints.entry(print.to_string()).or_insert(next)
@@ -452,13 +454,18 @@ impl<'a> Keys<'a> {
         Table {
             pokemon: [side(0), side(1)],
             mode: self.mode(s),
+            items_locked: [locks[0].items, locks[1].items],
         }
     }
 
     /// The key of a position where `player` has a command to give. `None` if it can't be keyed.
     pub(super) fn position(&self, s: &Session, player: Player) -> Option<Key> {
+        profile!("key: position");
         let state = s.state();
-        let table = self.table(s);
+        let table = {
+            profile!("key: table");
+            self.table(s)
+        };
         let mut key: Key = vec![
             match state.phase {
                 Phase::Setup => 0,
@@ -508,6 +515,7 @@ impl<'a> Keys<'a> {
             }
             key.extend(me.pending.iter().map(|&id| class(id)));
             key.push(END);
+            profile!("key: this turn's facts");
             key.extend([
                 me.mulligans,
                 has_seen_deck(state, p, state.turn) as u32,
@@ -515,7 +523,7 @@ impl<'a> Keys<'a> {
                 supporter_played_this_turn(state, self.cards, p) as u32,
                 stadium_played_this_turn(state, self.cards, p) as u32,
                 retreated_this_turn(state, p) as u32,
-                s.lockouts(p).items as u32,
+                table.items_locked[p as usize] as u32,
             ]);
             for (place, d) in &table.pokemon[p as usize] {
                 key.push(*place as u32);
@@ -526,6 +534,7 @@ impl<'a> Keys<'a> {
         // Before their first deck search, what the player knew of their deck isn't all on the
         // table: which cards they saw go into it.
         if !has_seen_deck(state, player, state.turn) {
+            profile!("key: own deck before the first search");
             let node = state.history.last().map(|step| step.node);
             if let Some((own, weights)) = own_deck_with_weights(s.record(), node, player).ok()? {
                 let mine = self.alike.is_some();

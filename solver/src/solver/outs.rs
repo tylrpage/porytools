@@ -46,6 +46,7 @@ use crate::game::action::Zone;
 use crate::game::queries::{abilities_used_this_turn, supporter_played_this_turn};
 use crate::game::record::Contents;
 use crate::game::{self, Id, Player, Print, Record, State, Viewer};
+use crate::profile::profile;
 
 use super::facts::{self, EffectFacts};
 use super::pieces::Needs;
@@ -201,31 +202,47 @@ pub(super) fn outs_and_kinds(
     decklist: Option<&Contents>,
     ability_copies: bool,
 ) -> (Outs, Vec<(Print, OutKind)>) {
+    profile!("outs: outs_and_kinds");
     let Some(list) = decklist else {
         return (Outs::default(), Vec::new());
     };
     let me = &state.players[player as usize];
-    let print_count = |ids: &[Id], print: &str| {
-        ids.iter()
-            .filter(|&&id| state.print_of(id) == Some(print))
-            .count()
-    };
-    let in_deck = |print: &str, copies: u32| {
-        let mut gone = print_count(&me.hand, print)
-            + print_count(&me.discard, print)
-            + print_count(&me.lost_zone, print)
-            + print_count(&me.prizes, print);
-        for pk in me.active.iter().chain(&me.bench) {
-            gone += print_count(&pk.stack, print) + print_count(&pk.attached, print);
+    // The copies of each print out of the deck: in the hand, the discard pile, the Lost Zone,
+    // the prizes and in play.
+    let gone = {
+        profile!("outs: in_deck counts");
+        let mut gone: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        let in_play = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .flat_map(|pk| pk.stack.iter().chain(&pk.attached));
+        for &id in me
+            .hand
+            .iter()
+            .chain(&me.discard)
+            .chain(&me.lost_zone)
+            .chain(&me.prizes)
+            .chain(in_play)
+        {
+            if let Some(print) = state.print_of(id) {
+                *gone.entry(print).or_default() += 1;
+            }
         }
-        copies as usize > gone
+        gone
     };
-    let all: Vec<(&Print, &Card, bool)> = list
-        .iter()
-        .filter_map(|(print, copies)| Some((print, cards.of_print(print)?, in_deck(print, *copies))))
-        .collect();
+    let in_deck = |print: &str, copies: u32| copies as usize > gone.get(print).copied().unwrap_or(0);
+    let all: Vec<(&Print, &Card, bool)> = {
+        profile!("outs: decklist read");
+        list.iter()
+            .filter_map(|(print, copies)| Some((print, cards.of_print(print)?, in_deck(print, *copies))))
+            .collect()
+    };
     let to_play = !needs.only_the_hand();
-    let supporter_played = super::inert::supporter_spent_or_playing(state, cards, player);
+    let supporter_played = {
+        profile!("outs: supporter_spent_or_playing");
+        super::inert::supporter_spent_or_playing(state, cards, player)
+    };
     let given = if ability_copies {
         given_in_play(cards, state, player, list)
     } else {
@@ -239,10 +256,12 @@ pub(super) fn outs_and_kinds(
     // What kind of out each print of the decklist would be, wherever its copies are: the
     // least fixpoint from the goal's cards, a search or recovery becoming an out once it can
     // find a goal card or an out.
-    let mut kinds: Vec<Option<OutKind>> = all
-        .iter()
-        .map(|(print, card, _)| needs.out(print, card).then_some(OutKind::Named))
-        .collect();
+    let mut kinds: Vec<Option<OutKind>> = {
+        profile!("outs: needs.out");
+        all.iter()
+            .map(|(print, card, _)| needs.out(print, card).then_some(OutKind::Named))
+            .collect()
+    };
     // The Abilities of the player's Pokémon in play still to use this turn that can bring a
     // goal card or an out (Lunar Cycle draws): what they require is an out too.
     let in_play_scripts: Vec<&Script> = loop {
@@ -306,16 +325,23 @@ pub(super) fn outs_and_kinds(
         .iter()
         .filter_map(|(_, script)| *script)
         .chain(in_play_scripts);
+    // Whether each print of the decklist is an out already, at its first place in `all`.
+    let first: Vec<usize> = all
+        .iter()
+        .enumerate()
+        .map(|(i, (print, _, _))| all[..i].iter().position(|(p, _, _)| p == print).unwrap_or(i))
+        .collect();
+    let mut is_out: Vec<bool> = all
+        .iter()
+        .map(|(print, _, _)| found.iter().any(|(out, _)| out.print == **print))
+        .collect();
     for script in scripts {
-        for (print, card) in list
-            .iter()
-            .filter_map(|(print, _)| Some((print, cards.of_print(print)?)))
-        {
-            let is_out = found.iter().any(|(out, _)| out.print == *print)
-                || required.iter().any(|out| out.print == *print);
-            if !is_out && requires(script, card, &in_play) {
+        let requirements = Requirements::of(script);
+        for (i, (print, card, _)) in all.iter().enumerate() {
+            if !is_out[first[i]] && requirements.require(card, &in_play) {
+                is_out[first[i]] = true;
                 required.push(Out {
-                    print: print.clone(),
+                    print: (*print).clone(),
                     kind: OutKind::Requirement,
                     supported: supported(card),
                     place: OutPlace::Deck,
@@ -365,7 +391,10 @@ pub(super) fn listed_outs(
         return outs;
     };
     let me = &state.players[player as usize];
-    let supporter_played = super::inert::supporter_spent_or_playing(state, cards, player);
+    let supporter_played = {
+        profile!("outs: supporter_spent_or_playing");
+        super::inert::supporter_spent_or_playing(state, cards, player)
+    };
     let given = if ability_copies {
         given_in_play(cards, state, player, list)
     } else {
@@ -472,7 +501,8 @@ pub(super) fn listed_outs(
         .filter_map(|o| usable_script(cards.of_print(&o.print)?, supporter_played, &given))
         .collect();
     let hand_scripts: Vec<&Script> = hand.iter().filter_map(|(_, s)| *s).collect();
-    let required_by = |scripts: &[&Script], card: &Card| scripts.iter().any(|s| requires(s, card, &in_play));
+    let required_by =
+        |scripts: &[&'static Script], card: &Card| scripts.iter().any(|s| requires(s, card, &in_play));
     let ability_scripts: Vec<&Script> = abilities.iter().map(|(_, s)| *s).collect();
     let is_out = |print: &str, listed: &[(Out, Option<&Script>)]| {
         kind_of(print).is_some_and(|k| k != OutKind::Requirement)
@@ -632,10 +662,12 @@ pub(super) fn required<'c>(
         .iter()
         .map(|(_, card, _)| usable_script(card, false, &[]))
         .collect();
-    let mut kinds: Vec<Option<OutKind>> = all
-        .iter()
-        .map(|(print, card, _)| needs.out(print, card).then_some(OutKind::Named))
-        .collect();
+    let mut kinds: Vec<Option<OutKind>> = {
+        profile!("outs: needs.out");
+        all.iter()
+            .map(|(print, card, _)| needs.out(print, card).then_some(OutKind::Named))
+            .collect()
+    };
     let finds_of = |kinds: &[Option<OutKind>]| -> Vec<&Card> {
         all.iter()
             .zip(kinds)
@@ -743,6 +775,7 @@ fn takes_back(effect: &Effect, card: &Card) -> bool {
 
 /// The names of the player's Pokémon in play.
 fn names_in_play<'c>(cards: &'c Cards, state: &State, player: Player) -> Vec<&'c str> {
+    profile!("outs: names_in_play");
     let me = &state.players[player as usize];
     me.active
         .iter()
@@ -766,7 +799,7 @@ pub(super) fn hand_covers(
     ability_copies: bool,
     outs: &Outs,
     (print, card): (&str, &Card),
-    more: &[(&Script, Option<&'static str>)],
+    more: &[(&'static Script, Option<&'static str>)],
 ) -> bool {
     let in_play = names_in_play(cards, state, player);
     let supporter_played = supporter_played_this_turn(state, cards, player);
@@ -817,6 +850,7 @@ pub(super) fn hand_covers(
 /// listed even once the turn's attachment is used, or when no Pokémon its `onto` needs is in
 /// play: an out that can't help only costs speed.
 pub(super) fn usable_script(card: &Card, supporter_played: bool, given: &[&str]) -> Option<&'static Script> {
+    profile!("outs: usable_script");
     match &cards::of(&card.id)?.effect {
         CardEffect::Item(script) => Some(script),
         CardEffect::Supporter(script) => (!supporter_played).then_some(script),
@@ -839,6 +873,7 @@ pub(super) fn given_in_play(
     player: Player,
     list: &Contents,
 ) -> Vec<&'static str> {
+    profile!("outs: given_in_play");
     let me = &state.players[player as usize];
     let evolves = |name: &str| {
         list.iter()
@@ -882,17 +917,21 @@ struct Finds<'a> {
 
 impl Finds<'_> {
     /// What kind of out a script makes, if any (the first kind when it is several).
-    fn kind(&self, script: &Script) -> Option<OutKind> {
-        script
-            .costs
-            .iter()
-            .chain(&script.steps)
-            .filter_map(|e| self.effect(e))
-            .min()
-    }
-
-    fn effect(&self, effect: &Effect) -> Option<OutKind> {
-        effect.walk().find_map(|f| self.facts(&f))
+    fn kind(&self, script: &'static Script) -> Option<OutKind> {
+        profile!("outs: Finds::kind");
+        // Each effect's first kind in its walk, the least of them.
+        let mut least = None;
+        let mut decided = None;
+        for (i, f) in facts::of_card_script(script).iter() {
+            if decided == Some(*i) {
+                continue;
+            }
+            if let Some(kind) = self.facts(f) {
+                decided = Some(*i);
+                least = Some(least.map_or(kind, |least: OutKind| least.min(kind)));
+            }
+        }
+        least
     }
 
     fn facts(&self, f: &EffectFacts) -> Option<OutKind> {
@@ -923,17 +962,45 @@ impl Finds<'_> {
 /// step that discards one of its kind (a discard with a filter; a discard by count, any card,
 /// requires none), or a condition that reads its name in play while none of that name is
 /// (`in_play`).
-fn requires(script: &Script, card: &Card, in_play: &[&str]) -> bool {
-    let condition = |c: &Condition| {
-        c.named_in_play()
-            .is_some_and(|name| card.name == name && !in_play.contains(&name))
-    };
-    script.conditions.iter().any(condition)
-        || facts::of_script(script).any(|f| {
-            f.condition.as_ref().is_some_and(condition)
-                || f.discard
-                    .is_some_and(|d| !d.filter.is_any() && d.filter.passes(card))
-        })
+fn requires(script: &'static Script, card: &Card, in_play: &[&str]) -> bool {
+    Requirements::of(script).require(card, in_play)
+}
+
+/// What a script requires (`requires`), read from its DSL words once: the names its
+/// conditions read in play, and the filters of its discards of a kind.
+struct Requirements<'s> {
+    named: Vec<&'static str>,
+    discards: Vec<&'s crate::engine::Filter>,
+}
+
+impl Requirements<'static> {
+    fn of(script: &'static Script) -> Self {
+        profile!("outs: requirements read");
+        let mut named: Vec<&'static str> = script
+            .conditions
+            .iter()
+            .filter_map(|c| c.named_in_play())
+            .collect();
+        let mut discards = Vec::new();
+        for (_, f) in facts::of_card_script(script).iter() {
+            named.extend(f.condition.and_then(Condition::named_in_play));
+            if let Some(d) = f.discard
+                && !d.filter.is_any()
+            {
+                discards.push(d.filter);
+            }
+        }
+        Requirements { named, discards }
+    }
+
+    /// Whether the script requires this card (`requires`).
+    fn require(&self, card: &Card, in_play: &[&str]) -> bool {
+        profile!("outs: requires");
+        self.named
+            .iter()
+            .any(|&name| card.name == name && !in_play.contains(&name))
+            || self.discards.iter().any(|filter| filter.passes(card))
+    }
 }
 
 /// The scripts of the activated Abilities of the player's Pokémon in play that can still be
@@ -953,6 +1020,7 @@ pub(super) fn usable_in_play_named(
     player: Player,
     in_use: Option<Id>,
 ) -> Vec<(&'static Script, Option<&'static str>)> {
+    profile!("outs: usable_in_play");
     let me = &state.players[player as usize];
     let mut used = abilities_used_this_turn(state);
     if let Some(pk) = in_use.and_then(|id| {

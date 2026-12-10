@@ -25,6 +25,7 @@ use crate::game::knowledge::PrizeWeights;
 use crate::game::queries::bench_limit;
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{self, Player, Print, Record, RecordError, State, Viewer};
+use crate::profile::profile;
 
 mod ceiling;
 mod facts;
@@ -800,6 +801,7 @@ impl<'a> Search<'a> {
     }
 
     fn holds(&self, s: &Session) -> bool {
+        profile!("search: goal holds");
         self.spread
             .iter()
             .any(|alternative| self.alternative_holds(alternative, s))
@@ -948,6 +950,7 @@ impl<'a> Search<'a> {
 
     /// As `ceiling`, `only_prizes` as `Reacher::ceiling`'s.
     fn ceiling_of(&self, s: &Session, only_prizes: bool) -> Option<f64> {
+        profile!("search: ceiling");
         self.ceiling_for(self.goal, s, only_prizes)
     }
 
@@ -1222,6 +1225,7 @@ impl<'a> Search<'a> {
 
     /// `chance_key`, with the player's `merged` prints one class (`Keys::merging`).
     fn chance_key_merging(&self, s: &Session, chance: &Chance, merged: &[Print]) -> Option<Key> {
+        profile!("search: chance key");
         if !self.speed_ups.transpositions {
             return None;
         }

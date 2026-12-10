@@ -16,6 +16,8 @@ wasm-bindgen = "0.2.130"
 [features]
 # The solver trace (`src/solver/trace.rs`): off by default, compiled out without it.
 trace = []
+# The cost by part of the work (`src/profile.rs`): off by default, compiled out without it.
+profile = []
 
 [lib]
 # cdylib: the .wasm for the site; rlib: a normal Rust library for tests and native tools.
