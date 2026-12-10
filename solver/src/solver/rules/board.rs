@@ -21,7 +21,7 @@ use crate::card_data::{Card, Cards, Kind};
 use crate::cards;
 use crate::engine::continuous;
 use crate::engine::{ChoiceKind, Command, Effect, Pause, Pick, Session};
-use crate::game::action::ConditionKind;
+use crate::game::action::{ChangeKind, ConditionKind};
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
 use crate::game::{Id, Print};
 
@@ -378,7 +378,11 @@ impl Rules<'_, '_> {
         }
         if way.has_energy() {
             // X stopped in the Active Spot, to be switched out and retreated back.
-            if way.attack.is_some() && way.moved == Move::Retreat && self.x_stopped_active(s, way) {
+            if way.attack.is_some()
+                && way.moved == Move::Retreat
+                && self.x_active(s, way)
+                && self.x_stopped_active(s, way)
+            {
                 out.push(Need {
                     cards: &board.cards.switch,
                     count: 1,
@@ -490,15 +494,29 @@ impl Rules<'_, '_> {
             .map(|pk| pk.bottom)
     }
 
+    /// Whether the way's X is the Active Pokémon. For a Can attack part's switch and retreat
+    /// ways, the copy the way takes (`target_x`): another X Active doesn't count.
     pub(super) fn x_active(&self, s: &Session, way: &Way) -> bool {
+        if way.attack.is_some() && matches!(way.moved, Move::Switch | Move::Retreat) {
+            let active = s.state().players[self.search.player as usize]
+                .active
+                .as_ref()
+                .map(|pk| pk.stack[0]);
+            return self
+                .target_x(s, way)
+                .is_some_and(|(x, _)| Some(x) == active);
+        }
         self.in_play(s)
             .iter()
             .any(|pk| pk.active && self.is_x(way, pk.top_print, pk.top))
     }
 
-    /// The X the Energy piece is for, with what the piece asks of it: for an attack the Active
-    /// one, else the one on the Bench short of the fewest units (the first of equals); for an
-    /// Energy attached part the one short of the fewest units.
+    /// The X the Energy piece is for, with what the piece asks of it (`docs/solver.md`, "Which
+    /// copy"). For an attack, the way decides: the stay way takes the Active one; the switch and
+    /// retreat ways the one on the Bench short of the fewest units (the first of equals), even
+    /// when another is Active, until the Active is switched this turn (then the X moved in), or
+    /// the Active one when no X is on the Bench. For an Energy attached part the one short of
+    /// the fewest units.
     pub(super) fn target_x(&self, s: &Session, way: &Way) -> Option<(Id, Cost)> {
         if let Some(units) = way.units {
             return self
@@ -521,15 +539,19 @@ impl Rules<'_, '_> {
             .filter(|pk| self.is_x(way, pk.top_print, pk.top))
             .filter_map(|pk| Some((pk.bottom, position(pk.top)?, pk.active)))
             .collect();
-        if let Some(&(x, p, _)) = xs.iter().find(|(_, _, active)| *active) {
-            return Some((x, p));
-        }
-        if way.moved == Move::Stay {
-            return None;
-        }
-        xs.iter()
+        let active = xs.iter().find(|(_, _, active)| *active).map(|&(x, p, _)| (x, p));
+        let benched = xs
+            .iter()
+            .filter(|(_, _, active)| !*active)
             .min_by_key(|(x, p, _)| self.short(s, *x, *p, &[]))
-            .map(|&(x, p, _)| (x, p))
+            .map(|&(x, p, _)| (x, p));
+        match way.moved {
+            Move::Stay => active,
+            Move::Switch | Move::Retreat if !active_switched_this_turn(s.state(), self.search.player) => {
+                benched.or(active)
+            }
+            _ => active.or(benched),
+        }
     }
 
     /// The units of Energy X is short of for its Energy piece, with `more` attached too.
@@ -642,6 +664,7 @@ impl Rules<'_, '_> {
         if way.attack.is_some()
             && way.moved != Move::Stay
             && self.x_placed(s, way).is_some()
+            && self.x_active(s, way)
             && self.x_stopped_active(s, way)
             && let Some(decision) = self.switch_outs(s, needs, kept, way)?
         {
@@ -1465,4 +1488,15 @@ impl Rules<'_, '_> {
             _ => first(),
         })
     }
+}
+
+/// Whether the player's Active Pokémon was switched this turn (a switching card, a retreat).
+fn active_switched_this_turn(state: &crate::game::State, player: crate::game::Player) -> bool {
+    state
+        .history
+        .iter()
+        .rev()
+        .take_while(|step| step.turn == state.turn)
+        .flat_map(|step| &step.action.changes)
+        .any(|change| matches!(change.kind, ChangeKind::Switch { player: p, .. } if p == player))
 }

@@ -933,9 +933,12 @@ each piece's board rules play its ways; the whole-plan builder of M6b 08 to 11 i
 attack part's ways are spread out as the goal's alternatives like an In play part's (M6b 16,
 "One model"): how X gets into play (a put: from the hand, or Rare Candy) and into the Active
 Spot (stay, a switching card, the retreat), so each draw group chooses again among them.
-Which Pokémon is X is a way too: each candidate is valued as its alternative, and the Energy
-rules and a switch take the Active X, else the X on the Bench short of the fewest units (the
-first of equals).
+Which Pokémon is X is a way too: each candidate is valued as its alternative, and the way
+picks the copy ("Which copy", built in #90): the stay way's Energy rules take the Active X;
+the switch and retreat ways' Energy rules and their switch take the X on the Bench short of
+the fewest units (the first of equals), even when another X is Active, and the X moved in once
+the Active has been switched this turn; with no X on the Bench, the Active one. X stopped in
+the Active Spot is switched out and back only when it is the way's copy.
 
 At each of the player's decisions the board rules come first, in this order:
 
@@ -1312,10 +1315,13 @@ are tracked from the decklist all turn, which is what the argument should rest o
 way takes the Active copy; the switch and retreat ways take the Benched copy short of the
 fewest units, even when another copy is Active; each draw group chooses again among the ways,
 so the odds pick the copy. Active X short 2, Benched X short 1 and Switch in the hand: attach
-to the Benched X, then Switch (owner, 2026-12-09). Today the Energy rules take the Active copy
-whenever one is Active, whatever the way: a known missed line for a single Can attack part
-too, fixed first. An Energy attached part alone keeps "short of the fewest"; folded with a Can
-attack part it follows the attack's copy.
+to the Benched X, then Switch (owner, 2026-12-09). **Built for a single Can attack part (#90,
+`Rules::target_x`):** until the Active is switched this turn the switch and retreat ways take
+the Benched copy (the Active one when no X is on the Bench), after it the X moved in; the stay
+way takes the Active copy. The line plays the switch first and attaches to the copy it moved
+in (the board rules' order: get X Active, then attach), the same copy and odds as attaching
+to it on the Bench first. An Energy attached part alone keeps "short of the fewest"; folded
+with a Can attack part it follows the attack's copy.
 
 **How the choices multiply.** Each wanted Pokémon's put (from the hand, or Rare Candy) and the
 Active one's move (stay, switch, retreat) are spread as alternatives, so they multiply: "2

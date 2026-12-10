@@ -751,3 +751,88 @@ fn alike_options_with_different_odds_keep_the_best_naming_its_target() {
     assert_eq!(*options[0].line, retreat(benched(&s, 1), true));
     assert_eq!(options[0].target, None);
 }
+
+// Which copy (#90, `docs/solver.md`, "Which copy"): the switch and retreat ways take the
+// Benched X short of the fewest units, even when another X is Active.
+
+/// Going second: Mega Lucario ex Active with no Fighting Energy (Mega Brave {F}{F}: short 2),
+/// a second Mega Lucario ex on the Bench with one (short 1), a Fighting Energy in hand, after a
+/// Poké Pad that found nothing. With `retreat`, the Active also has 2 Psychic Energy (its
+/// Retreat Cost of 2 paid) and there is no Switch; else Switch is in the hand.
+fn active_short_2_benched_short_1(retreat: bool) -> Session<'static> {
+    let third = if retreat { PSYCHIC } else { SWITCH };
+    let list = [
+        (RIOLU, 2),
+        (FIGHTING, 2),
+        (POKE_PAD, 1),
+        (MEGA_LUCARIO_EX, 2),
+        (third, if retreat { 2 } else { 1 }),
+    ];
+    let opening = [RIOLU, RIOLU, FIGHTING, POKE_PAD, third, HARIYAMA, HARIYAMA];
+    let draw = if retreat { PSYCHIC } else { HARIYAMA };
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 1, &[HARIYAMA; 6], draw);
+    let first = active(&s);
+    let second = benched(&s, 0);
+    if retreat {
+        attach(&mut s, PSYCHIC, first);
+    }
+    next_turn(&mut s, MEGA_LUCARIO_EX);
+    let card = crate::cards::testing::in_hand(&s, MEGA_LUCARIO_EX)[0];
+    s.submit(Command::Evolve { card, onto: first }).unwrap();
+    if retreat {
+        attach(&mut s, PSYCHIC, first);
+    }
+    next_turn(&mut s, MEGA_LUCARIO_EX);
+    let card = crate::cards::testing::in_hand(&s, MEGA_LUCARIO_EX)[0];
+    s.submit(Command::Evolve { card, onto: second }).unwrap();
+    attach(&mut s, FIGHTING, second);
+    next_turn(&mut s, FIGHTING);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+/// The best line's Energy attachments: where each goes.
+fn attached_onto(answer: &GoalAnswer) -> Vec<Id> {
+    let GoalAnswer::Odds { tree, .. } = answer else {
+        panic!("already true");
+    };
+    let mut out = Vec::new();
+    let mut step = &tree.root;
+    loop {
+        match step {
+            LineStep::Command { command, next, .. } => {
+                if let Command::AttachEnergy { onto, .. } = command {
+                    out.push(*onto);
+                }
+                step = next;
+            }
+            LineStep::Choice { next, .. } => step = next,
+            LineStep::Options { options, .. } => step = &options[0].line,
+            _ => return out,
+        }
+    }
+}
+
+#[test]
+fn the_switch_way_takes_the_benched_copy_short_of_one_though_another_is_active() {
+    // The owner's board: the stay way can't reach (one attachment, short 2). Switch brings in
+    // the Benched Mega Lucario ex and the Fighting Energy goes onto it: 100%.
+    let s = active_short_2_benched_short_1(false);
+    let second = benched(&s, 0);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    assert_eq!(best_line(&s, &answer), ["Switch", "attach Basic Fighting Energy"]);
+    assert_eq!(attached_onto(&answer), [second]);
+}
+
+#[test]
+fn the_retreat_way_takes_the_benched_copy_too() {
+    // The Active's 2 Psychic Energy pay its retreat into the Benched Mega Lucario ex, which
+    // takes the Fighting Energy: 100%.
+    let s = active_short_2_benched_short_1(true);
+    let second = benched(&s, 0);
+    let (odds, answer) = checked(&s, &mega_brave());
+    assert_eq!(odds, 1.0);
+    assert_eq!(best_line(&s, &answer), ["retreat", "attach Basic Fighting Energy"]);
+    assert_eq!(attached_onto(&answer), [second]);
+}
