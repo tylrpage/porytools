@@ -2341,6 +2341,15 @@ page's cap at the default. Lucario 23's Riolu and Makuhita was still `NotExact` 
 levels (the Tools limit, decision 3) and Too big at "No thinning" (the `Prizes` chance's depth);
 since M6b 41 it is Too big at every level (decision 3, above).
 
+**M6b 49** made rule 3's search played first a thinning search. Tests: a Poké Pad and Draw 4
+board, "Riolu and Mega Lucario ex in hand" (the Pad played for Makuhita and benched at "All
+thinning" only: 3/5, 31/70, 46/126 by level), "Riolu in hand" (the Pad takes Riolu at every
+level) and "Mega Lucario ex in hand" (the Pad taking nothing is a harmless play at "No thinning
+searches" and is kept at "No thinning": 4/6, 4/7, 4/9). The ten goals, measured before and
+after at each level: positions and odds unchanged everywhere, times within noise (Lucario 23's
+Riolu and Makuhita still Too big at every level). None of them plays a search before a shuffle
+only to thin below "All thinning".
+
 ### Order of the build
 
 1. In hand moves onto the model with no rule changed: every kept odds equal (the small
