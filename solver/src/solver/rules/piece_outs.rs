@@ -25,7 +25,7 @@ use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::board::{InPlay, Move, Put, Wanted};
 use super::way_facts::{
-    Cost, attaches, deck_searches, discard_searches, discards_tools, rare_candy, switching,
+    Cost, attaches, deck_searches, decklist_energy, discard_searches, discards_tools, rare_candy, switching,
 };
 use super::{Rules, command_card, known_deck};
 
@@ -319,12 +319,12 @@ impl<'c> Rules<'_, 'c> {
 
         // Nothing stops it: X stopped in the Active Spot needs a play from the hand that clears
         // it (a turning-off play, a switching card, the retreat).
-        let off: Vec<Command> = if way.attack.is_some() {
+        let off: Vec<Command> = if way.can_attack() {
             self.off_plays(s, way)
         } else {
             Vec::new()
         };
-        if way.attack.is_some() && self.x_stopped_active(s, way) {
+        if way.can_attack() && self.x_stopped_active(s, way) {
             let hand = &state.players[player as usize].hand;
             let switch_in_hand = hand
                 .iter()
@@ -365,7 +365,7 @@ impl<'c> Rules<'_, 'c> {
             0
         };
         // Another Stadium may lower an attack's cost (Nighttime Mine replaced).
-        let stadium_may = way.attack.is_some() && (self.stadium_in_deck_may_help(s) || !off.is_empty());
+        let stadium_may = way.can_attack() && (self.stadium_in_deck_may_help(s) || !off.is_empty());
         let energy_dead = short > manual_most && !accelerates && !stadium_may;
 
         // The Active piece: a switching card left, or the retreat (paid by what is attached, by
@@ -468,14 +468,10 @@ impl<'c> Rules<'_, 'c> {
         coming
             .iter()
             .filter_map(|(card, attached)| {
-                let cost = match (way.units, &way.attack) {
-                    (Some(units), _) => units,
-                    (None, Some(attack)) => {
-                        Cost::Attack(card.attacks.iter().position(|a| a.name == *attack)? as u8)
-                    }
-                    (None, None) => return None,
-                };
-                Some(Target::Coming(card, attached.clone(), cost))
+                if !way.has_energy() {
+                    return None;
+                }
+                Some(Target::Coming(card, attached.clone(), Self::cost_of(way, card)?))
             })
             .min_by_key(|t| self.short_on(s, t, &[]))
     }
@@ -483,10 +479,10 @@ impl<'c> Rules<'_, 'c> {
     /// The units the target is short of, with `more` attached too.
     fn short_on(&self, s: &Session, target: &Target, more: &[&Card]) -> u32 {
         match target {
-            Target::InPlay(x, cost) => self.short(s, *x, *cost, more),
+            Target::InPlay(x, cost) => self.short(s, *x, cost, more),
             Target::Coming(card, attached, cost) => {
                 let all: Vec<&Card> = attached.iter().chain(more).copied().collect();
-                cost.short_printed(card, &all)
+                cost.short_printed(card, &all, &decklist_energy(s, self.search.player))
             }
         }
     }
@@ -608,16 +604,15 @@ impl<'c> Rules<'_, 'c> {
     }
 
     /// What the way's part asks of a card that can be X: none when it can't be X; the Energy
-    /// piece's cost (an In play part: `Cost::Attack(0)`, unread).
+    /// piece's cost (an In play part: `Cost::default()`, unread).
     fn x_cost(&self, way: &Wanted, print: &str, card: &Card) -> Option<Cost> {
         if !self.is_x(way, print, card) {
             return None;
         }
-        Some(match (way.units, &way.attack) {
-            (Some(units), _) => units,
-            (None, Some(attack)) => Cost::Attack(card.attacks.iter().position(|a| a.name == *attack)? as u8),
-            (None, None) => Cost::Attack(0),
-        })
+        if !way.has_energy() {
+            return Some(Cost::default());
+        }
+        Self::cost_of(way, card)
     }
 
     /// Whether an Ability of the player's Active is removed (Flutter Mane's Midnight
@@ -760,6 +755,7 @@ impl<'c> Rules<'_, 'c> {
             }
         }
         for way in parts {
+            let deck_energy = decklist_energy(s, player);
             let fitting: Vec<(&Print, &Card, Cost)> = decklist
                 .iter()
                 .filter_map(|(p, c)| Some((p, *c, self.x_cost(way, p, c)?)))
@@ -795,7 +791,8 @@ impl<'c> Rules<'_, 'c> {
             let mut all_short = way.has_energy();
             let mut fills: Vec<&Print> = Vec::new();
             if way.has_energy() {
-                for &(x, cost, _) in &xs {
+                for (x, cost, _) in &xs {
+                    let (x, cost) = (*x, cost);
                     let short = self.short(s, x, cost, &[]);
                     short_any |= short > 0;
                     all_short &= short > 0;
@@ -806,7 +803,7 @@ impl<'c> Rules<'_, 'c> {
                     }
                 }
                 for (print, card, cost) in &fitting {
-                    let short = cost.short_printed(card, &[]);
+                    let short = cost.short_printed(card, &[], &deck_energy);
                     if !left(print) || short == u32::MAX {
                         continue;
                     }
@@ -815,7 +812,7 @@ impl<'c> Rules<'_, 'c> {
                     for (print, energy) in &decklist {
                         if energy.kind == Kind::Energy
                             && short > 0
-                            && cost.short_printed(card, &[energy]) < short
+                            && cost.short_printed(card, &[energy], &deck_energy) < short
                         {
                             fills.push(print);
                         }
@@ -869,7 +866,7 @@ impl<'c> Rules<'_, 'c> {
             // Turning effects off (M6b 11): an X something stops, or an Ability of the Active
             // removed, reads the switching cards, the Stadiums (Festival Grounds) and every
             // Energy card (the attachment that cures, the retreat back).
-            let stopped = way.attack.is_some() && xs.iter().any(|&(x, _, _)| self.stopped(s, way, x));
+            let stopped = way.can_attack() && xs.iter().any(|&(x, _, _)| self.stopped(s, way, x));
             if stopped || self.active_ability_removed(s) {
                 tracked.attachment_read |= attach_unused;
                 for (print, card) in &decklist {
@@ -922,7 +919,7 @@ impl<'c> Rules<'_, 'c> {
 
 /// Whether two ways are of the same goal part (they differ only in their put and move).
 fn same_part(a: &Wanted, b: &Wanted) -> bool {
-    a.x == b.x && a.attack == b.attack && a.units == b.units && a.place == b.place
+    a.x == b.x && a.attacks == b.attacks && a.units == b.units && a.place == b.place
 }
 
 /// How far a way got before the piece with no way: In play, Active, Energy.

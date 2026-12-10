@@ -21,6 +21,7 @@ mod draw_before_shuffle;
 mod drawing_abilities;
 mod draws_on_pieces;
 mod energy_attached;
+mod folded_parts;
 mod full_bench;
 mod goals;
 mod in_hand_no_way;

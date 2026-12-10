@@ -115,7 +115,8 @@ end; a goal about using it names what it gets into play instead.
   engine's cost payment). In play parts stay plain counts: "Riolu in play and Basic Pokémon in
   play" holds with one Riolu, and a Pokémon an In play part counts may be the copy of a Can
   attack part too. Built in the goal check and so the reference search (M6b 30: `spread` and
-  `Search::alternative_holds`); the line rules don't answer such goals yet.
+  `Search::alternative_holds`); the line rules answer the same-name parts folded into one wanted
+  Pokémon (#93, "The list").
 - `and` / `or` combine parts (as the odds page: `(A or B) and C`). Sets of names ("Dreepy or
   Drakloak") are allowed but rare.
 - **Order of work** (owner, 2026-11-30): in hand, in play (with Stadium), can attack, Energy
@@ -1259,8 +1260,10 @@ fills up to the one card the attachment can use) and the piece with no way ("No 
 more Energy onto Mega Lucario ex this turn"). Nothing stops it and the Active piece aren't its
 pieces.
 
-Scope: one part of pieces per `and`, as for Can attack, so two Energy attached parts ("Fire +
-Psychic" on one Pokémon) are not answered yet ("Several board parts in one `and`", below). Tests, each equal to the reference search:
+Scope: one wanted Pokémon per `and`. Since #93 Energy attached and Can attack parts on the same
+Pokémon fold into it ("Fire + Psychic" on one Pokémon is answered); board parts on two
+Pokémon are not answered yet ("Several board parts in one `and`", below). Tests, each equal to
+the reference search:
 `tests/energy_attached.rs` (one attachment short, Any counting a Psychic Energy, an Energy that
 doesn't count leaving no way, two short with nothing accelerating, the Energy Attach Item giving
 the second, Fighting Gong finding the Energy, the Draw 4 Supporter drawing for it, Any attached
@@ -1295,8 +1298,8 @@ change: they read the cards the ways left need.
 
 **Built as a list (#92), still of one:** an alternative is `board::Alternative`, its In hand
 needs and its `wanted` (`board::Wanted`: X, place, the Energy asked, the put and move its way
-takes). An `and` with two board parts still has no alternatives (not answered yet), and
-same-name parts are not folded yet. The readers go over the list: the board rules
+takes). An `and` with board parts on two Pokémon still has no alternatives (not answered
+yet); same-name parts fold (#93, below). The readers go over the list: the board rules
 (`board_play`: any wanted Pokémon dead ends the line, each one's plays together, a play
 toward two only once), a way's needs (`needs_now`), the discard choice's order
 (`board_ways_name`), the piece with no way and the outs (`piece_answer`: an alternative has a
@@ -1304,6 +1307,30 @@ way when each wanted Pokémon has one, its outs are theirs), what the draw group
 (`pieces_tracked`), and the In hand needs the draw groups read. The table of draw values'
 key holds the alternative's index, the whole list. One reader still takes the first entry:
 `board_answer`, which wanted Pokémon a choice of a play serves.
+
+**Built: same-name parts folded (#93, `board::alternatives`, `Wanted::fold`).** Can attack and
+Energy attached parts of one `and` that name the same Pokémon fold into one wanted Pokémon: its
+`attacks` (each must be usable, each paid on its own from the same attached Energy: two
+attacks' costs aren't added) and its `units` (each Energy attached part's). The Energy piece
+asks all of them of one copy (`way_facts::Cost`, a list of asks); X must have every attack.
+The copy follows the attack's way: the folded wanted Pokémon takes the Can attack part's put
+and move, and two Can attack parts fold only where their put and move are the same (the other
+combinations are other alternatives). How short a folded X is: with one ask, its units as
+before; with several, the fewest Energy cards of the decklist (any number of each print) that
+meet every ask once attached (`folded_short`), 0 when they are met. One card lowers that by at
+most one, so the pruning, the piece with no way ("No way to get 2 more Energy onto Mega Lucario
+ex this turn"), the outs, the draw groups' classes and the attachment's uses (a card fills when
+it lowers it) read it unchanged; a goal with one ask reads exactly what it read before.
+Answered now: "Fire Energy on X and Psychic Energy on X", "Can attack with X and at least N
+Energy on X", two attacks on one X. **Still not answered** (`way_facts::covers`): an `and`
+whose board parts name two Pokémon, an In play part beside another board part, and an `or` of
+board parts beside another board part. Tests (`tests/folded_parts.rs`), each equal to the
+reference search: two types one attachment short with the Energy Attach Item; two types with
+nothing accelerating (0%, the Energy piece 2 short); Mega Brave and at least 3 Energy (Switch,
+then the third; 0% when the retreat needs the attachment); Aura Jab and Mega Brave on one Mega
+Lucario ex; Corkscrew Punch and Confront on a Makuhita benched this turn; a Psychic and at
+least 2 Energy found by the Draw 4 Supporter (the Fighting Energy no out). The page:
+`Replay.energy-attached-wasm.test.tsx`.
 
 **Shared limits**, the rule of "Board plays before a shuffle", over every wanted Pokémon's
 pieces together:

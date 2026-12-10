@@ -16,16 +16,36 @@ use super::super::facts;
 use super::plain_draw;
 
 /// Whether these rules answer the goal: a part of pieces (Can attack, In play of 1), an `or`
-/// of them, or an `and` of one of those with In hand parts.
+/// of them, or an `and` of one of those with In hand parts. An `and` may hold several Can
+/// attack and Energy attached parts when they all name the same Pokémon: they fold into one
+/// wanted Pokémon (`docs/solver.md`, "The list"). Parts on different Pokémon are not answered
+/// yet.
 pub(super) fn covers(goal: &Goal) -> bool {
     match goal {
         Goal::And { parts } => {
-            parts.iter().filter(|p| of_pieces(p)).count() == 1
-                && parts
-                    .iter()
-                    .all(|p| of_pieces(p) || matches!(p, Goal::InHand { .. }))
+            let board: Vec<&Goal> = parts.iter().filter(|p| of_pieces(p)).collect();
+            parts
+                .iter()
+                .all(|p| of_pieces(p) || matches!(p, Goal::InHand { .. }))
+                && match board[..] {
+                    [] => false,
+                    [_] => true,
+                    [first, ..] => {
+                        let name = folded_name(first);
+                        name.is_some() && board.iter().all(|p| folded_name(p) == name)
+                    }
+                }
         }
         goal => of_pieces(goal),
+    }
+}
+
+/// The Pokémon a Can attack or Energy attached part names: the parts that fold into one wanted
+/// Pokémon by it.
+pub(super) fn folded_name(goal: &Goal) -> Option<&str> {
+    match goal {
+        Goal::CanAttack { pokemon, .. } | Goal::EnergyAttached { pokemon, .. } => Some(pokemon),
+        _ => None,
     }
 }
 
@@ -39,18 +59,23 @@ fn of_pieces(goal: &Goal) -> bool {
     }
 }
 
-/// What the Energy piece asks of X: the cost of its attack (by its position on X's top card),
-/// or at least `at_least` units of Energy that count as `ty` (with none, Energy cards), as an
-/// Energy attached part counts them (`Search::holds_on`).
+/// One ask of the Energy piece: the cost of an attack (by its position on X's top card), or at
+/// least `at_least` units of Energy that count as `ty` (with none, Energy cards), as an Energy
+/// attached part counts them (`Search::holds_on`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Cost {
+pub(super) enum Ask {
     Attack(u8),
     Units { ty: Option<Type>, at_least: u32 },
 }
 
+/// What the Energy piece asks of X: its asks, one per Can attack and Energy attached part folded
+/// into the wanted Pokémon (`docs/solver.md`, "The list"), each counted on its own on X.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Cost(pub(super) Vec<Ask>);
+
 impl Default for Cost {
     fn default() -> Self {
-        Cost::Attack(0)
+        Cost(vec![Ask::Attack(0)])
     }
 }
 
@@ -59,25 +84,12 @@ pub(super) fn energy_type(energy: &Option<String>) -> Option<Type> {
     energy.as_deref().and_then(cards::type_named)
 }
 
-impl Cost {
+impl Ask {
     /// The units the player's Pokémon `x` (by its bottom card) is short of, with `more`
     /// attached too: `u32::MAX` when it isn't in play or has no such attack.
-    pub(super) fn short(self, s: &Session, player: Player, x: Id, more: &[&Card]) -> u32 {
-        let me = &s.state().players[player as usize];
-        let Some(pk) = me.active.iter().chain(&me.bench).find(|pk| pk.stack[0] == x) else {
-            return u32::MAX;
-        };
-        let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
-            return u32::MAX;
-        };
-        let attached: Vec<&Card> = pk
-            .attached
-            .iter()
-            .filter_map(|&id| s.card(id))
-            .chain(more.iter().copied())
-            .collect();
+    fn short(self, s: &Session, player: Player, x: Id, holder: &Card, attached: &[&Card]) -> u32 {
         match self {
-            Cost::Attack(position) => {
+            Ask::Attack(position) => {
                 let Some(cost) = continuous::attack_cost_of(s, player, x, position) else {
                     return u32::MAX;
                 };
@@ -87,15 +99,15 @@ impl Cost {
                     .collect();
                 shortage(&units, &cost)
             }
-            Cost::Units { .. } => self.short_printed(holder, &attached),
+            Ask::Units { .. } => self.short_printed(holder, attached),
         }
     }
 
     /// The units a card that can be X, out of play, would be short of with only `attached` on
     /// it: its printed cost for an attack.
-    pub(super) fn short_printed(self, holder: &Card, attached: &[&Card]) -> u32 {
+    fn short_printed(self, holder: &Card, attached: &[&Card]) -> u32 {
         match self {
-            Cost::Attack(position) => {
+            Ask::Attack(position) => {
                 let Some(cost) = holder.attacks.get(position as usize).map(|a| &a.cost) else {
                     return u32::MAX;
                 };
@@ -105,7 +117,7 @@ impl Cost {
                     .collect();
                 shortage(&units, cost)
             }
-            Cost::Units { ty, at_least } => {
+            Ask::Units { ty, at_least } => {
                 let counted = match ty {
                     // Energy cards, for Any.
                     None => attached.iter().filter(|c| c.kind == Kind::Energy).count(),
@@ -119,6 +131,117 @@ impl Cost {
             }
         }
     }
+}
+
+impl Cost {
+    /// How short the player's Pokémon `x` (by its bottom card) is, with `more` attached too:
+    /// `u32::MAX` when it isn't in play or has no such attack. One ask: its units. Several: the
+    /// fewest Energy cards of the decklist that meet them all (`folded_short`).
+    pub(super) fn short(&self, s: &Session, player: Player, x: Id, more: &[&Card]) -> u32 {
+        let me = &s.state().players[player as usize];
+        let Some(pk) = me.active.iter().chain(&me.bench).find(|pk| pk.stack[0] == x) else {
+            return u32::MAX;
+        };
+        let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
+            return u32::MAX;
+        };
+        let attached: Vec<&Card> = pk
+            .attached
+            .iter()
+            .filter_map(|&id| s.card(id))
+            .chain(more.iter().copied())
+            .collect();
+        if let [ask] = self.0[..] {
+            return ask.short(s, player, x, holder, &attached);
+        }
+        let energy = decklist_energy(s, player);
+        folded_short(&energy, holder, &attached, |on| {
+            self.0
+                .iter()
+                .map(|ask| ask.short(s, player, x, holder, on))
+                .collect()
+        })
+    }
+
+    /// How short a card that can be X, out of play, would be with only `attached` on it (its
+    /// printed costs), as `short` counts it; `energy` is the decklist's Energy cards.
+    pub(super) fn short_printed(&self, holder: &Card, attached: &[&Card], energy: &[&Card]) -> u32 {
+        if let [ask] = self.0[..] {
+            return ask.short_printed(holder, attached);
+        }
+        folded_short(energy, holder, attached, |on| {
+            self.0.iter().map(|ask| ask.short_printed(holder, on)).collect()
+        })
+    }
+}
+
+/// The Energy cards of the player's decklist, one per print.
+pub(super) fn decklist_energy<'c>(s: &Session<'c>, player: Player) -> Vec<&'c Card> {
+    let cards = s.card_data();
+    s.record().start.players[player as usize]
+        .deck
+        .contents
+        .iter()
+        .flatten()
+        .filter_map(|(print, _)| cards.of_print(print))
+        .filter(|card| card.kind == Kind::Energy)
+        .collect()
+}
+
+/// How short X is of several asks: 0 when each is met; else the fewest Energy cards of the
+/// decklist (`energy`, any number of each) that meet them all once attached, at least 1 and at
+/// most the sum of each ask's shortage (the most one card fills is one, so the turn's attachment
+/// alone meets them only at 1). `shorts` gives each ask's shortage with the cards attached.
+fn folded_short<'a>(
+    energy: &[&'a Card],
+    holder: &Card,
+    attached: &[&'a Card],
+    shorts: impl Fn(&[&'a Card]) -> Vec<u32>,
+) -> u32 {
+    let each = shorts(attached);
+    if each.contains(&u32::MAX) {
+        return u32::MAX;
+    }
+    if each.iter().all(|&s| s == 0) {
+        return 0;
+    }
+    let sum: u32 = each.iter().sum();
+    // One card of each kind of units it provides.
+    let mut kinds: Vec<(&Card, Vec<Unit>)> = Vec::new();
+    for &card in energy {
+        let units = cards::energy_provided(card, holder);
+        if !kinds.iter().any(|(_, u)| *u == units) {
+            kinds.push((card, units));
+        }
+    }
+    let kinds: Vec<&Card> = kinds.into_iter().map(|(c, _)| c).collect();
+    fn meets<'a>(
+        kinds: &[&'a Card],
+        from: usize,
+        left: u32,
+        on: &mut Vec<&'a Card>,
+        shorts: &impl Fn(&[&'a Card]) -> Vec<u32>,
+    ) -> bool {
+        if left == 0 {
+            return shorts(on).iter().all(|&s| s == 0);
+        }
+        for i in from..kinds.len() {
+            on.push(kinds[i]);
+            let met = meets(kinds, i, left - 1, on, shorts);
+            on.pop();
+            if met {
+                return true;
+            }
+        }
+        false
+    }
+    for k in 1..sum {
+        let mut on = attached.to_vec();
+        if meets(&kinds, 0, k, &mut on, &shorts) {
+            return k;
+        }
+    }
+    sum
 }
 
 /// The script of the card's activated Ability when it is a plain draw (Lunar Cycle).
