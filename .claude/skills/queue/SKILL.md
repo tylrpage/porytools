@@ -84,8 +84,8 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    - default confirmed: `label <n> --remove confirm-default`; post a note only for new
      information (a default changed, a follow-up fix or issue), never restating defaults
      confirmed as written
-   - default overturned: post the note, `label <n> --remove confirm-default`, and either
-     fix it now (small) or open a follow-up issue the owner queues
+   - default overturned: post the note, `label <n> --remove confirm-default`, and open a
+     follow-up issue the owner queues; fix it in this session only when the owner says so
    - ticket wrong: edit the issue body with the owner, then requeue
 4. A new owner ruling also gets a row in `docs/rulings.md`; a design decision goes where
    the project keeps them (glossary, ADR, spec), committed.

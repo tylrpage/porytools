@@ -141,6 +141,12 @@ How the unblock session works with the owner:
 - An example states the goal with its parts, then the board and hand, then what the line
   does ("Goal: Riolu in play and Mega Lucario ex in play. One Riolu in play, ..."). Without
   the goal the owner can't judge whether a play helps.
+- A follow-up (an overturned default, a fix, a new rule) becomes a new issue for the queue,
+  written with the owner's OK, and the session goes on to the next waiting issue. Build it in
+  the unblock session only when the owner says so: they would rather keep unblocking while
+  the queue gets to it.
+- When the owner asks for a change to how the queue or the unblock session works, write it
+  here (and in the `queue` skill when its steps change), not to memory.
 - Show every default the built comment lists, word for word; don't filter or paraphrase
   them. (Leaving out settled points is the queue session's job: `queue-session-rules.md`.)
 - Confirm only what the owner explicitly confirmed. When they answer some defaults (overturn
