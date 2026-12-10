@@ -265,7 +265,10 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      benched: one more card thinned). Kept, it goes back as one more sure out among more
      cards. Both are valued exactly by their draw groups and the better kept: decided by
      the numbers, never a shortcut formula (a later draw such as Lunar Cycle depends on what
-     the first draw left);
+     the first draw left). Played first, the search takes no card a way needs (what it
+     takes goes back with the hand unless it is played harmlessly), so it is a **thinning
+     search**: offered only at "All thinning", kept below it (owner, 2026-12-10; "The
+     thinning option"). A search that takes a card a way needs is rule 2's, at every level;
    - offer each drawing Ability usable now (rule 5's, by effect) **used now or kept** for
      after the Supporter's draw (M6a 11). Used now, its draw comes first and in each of its
      groups the rules apply again: the goal holds or the searches reach it and the line
@@ -1319,8 +1322,9 @@ search finds, never by card name.
 - **Before a shuffle-and-draw Supporter**, an Item with no cost that only searches the deck
   for a kind of card (and shuffles it), when nothing it can find is useful and it is no card a
   way needs, is a harmless play: played, it leaves the hand rather than going back into the
-  deck with it, and its search takes nothing (or a card it can then play harmlessly, taking
-  nothing one more option). Buddy-Buddy Poffin is played benching nothing, keeping the Bench
+  deck with it, and its search takes nothing (or, at "All thinning" only, a card it can then
+  play harmlessly, taking nothing one more option; not made at "No thinning", M6b 49).
+  Buddy-Buddy Poffin is played benching nothing, keeping the Bench
   room a card from the draw needs. Kept, it would only go back into the deck as a card that
   doesn't help, so it isn't offered kept.
 
@@ -2277,21 +2281,27 @@ set, and never changed during the turn (`Thinning`, on the `Question`; the goal'
 in the Study). Three levels, a dropdown in the goal builder and on each goal card on the Replay
 page (owner, 2026-12-10):
 
-| Level | Rule 5's thinning search | Thinnable classes | Harmless plays before a shuffle | Playable kinds |
+| Level | Thinning searches (rule 5's thin, rule 3's search played first) | Thinnable classes | Harmless plays before a shuffle | Playable kinds |
 |---|---|---|---|---|
 | **All thinning** (`all`) | proposed | kept apart | made | kept apart |
 | **No thinning searches** (`noSearches`, the default) | not proposed | counted with the rest | made | kept apart |
 | **No thinning** (`none`) | not proposed | counted with the rest | not made | counted with the rest |
 
-A search played or kept before a shuffle (rule 3, including one that finds nothing useful)
-stays at every level: it is a choice toward the goal, not a thin. The goal builder starts at
+A **thinning search** is any search played only to thin (owner, 2026-12-10, M6b 49): rule 5's
+thin, and rule 3's search played first before a shuffle, which takes no card a way needs (what
+it takes goes back into the deck with the hand unless it is played harmlessly). Below "All
+thinning" rule 3's search is only kept; a search that takes a card a way needs is rule 2's and
+stays at every level. A no-cost search that finds nothing useful ("Taking nothing") takes no
+card out of the deck, so it is a harmless play, made at "All thinning" and "No thinning
+searches", not at "No thinning"; below "All thinning" it takes nothing, with no option (taking
+a card it can then bench is a thin), so it is one line and reads no class of the deck. The goal builder starts at
 "No thinning" and the goal it adds is stored with the level picked; a goal stored without a
 level reads as "No thinning searches" (the default while the owner explores; a cutoff by the
 cards left in the deck may replace it later, "Deferred", above).
 
 *Why every level is exact.* A level only drops lines, so its answer is the best of fewer exact
 lines: never above the level before it, and exact for the lines it proposes. A class is kept
-apart only for a line that reads it: the thinnable classes only for rule 5's thin, the
+apart only for a line that reads it: the thinnable classes only for the thinning searches, the
 playable kinds only for the harmless plays (`Playable`). With the line gone, the class is read
 by no rule, so its cards are the rest, counted together ("Tracked and the rest"). The reference
 search tries every line and has no option.

@@ -2624,9 +2624,17 @@ impl Rules<'_, '_> {
 
     /// Rule 3: the first search Item in the hand, by the fixed preference, the line hasn't
     /// kept for the shuffle, whose cost can be paid from cards the shuffle can spare
-    /// (`spare_before_shuffle`).
+    /// (`spare_before_shuffle`), to be played first or kept.
+    ///
+    /// Played first, what it takes goes back into the deck with the hand unless it is played
+    /// harmlessly (`answer_before_shuffle`), so it takes no card a way needs: a thinning search,
+    /// proposed only at "All thinning" (`Thinning::searches`). Below it the search is kept. A
+    /// search that takes a card a way needs is rule 2's (the searches' line), at every level.
     fn search_before_shuffle(&self, s: &Session, kept: &[Id]) -> Option<Command> {
         profile!("rules: search_before_shuffle");
+        if !self.search.thinning.searches() {
+            return None;
+        }
         // Not built for pieces on the board yet: their draw groups don't count the cards a search
         // played before the shuffle would play.
         if self.board.is_some() {
@@ -2659,8 +2667,12 @@ impl Rules<'_, '_> {
     /// deck with it, and its search takes nothing (or a card it can then play harmlessly,
     /// `answer_before_shuffle`, taking nothing one more option): Buddy-Buddy Poffin keeping the
     /// Bench room a card from the draw needs. By what the card does, never by its name.
+    /// A harmless play: none at "No thinning" (`Thinning::harmless_plays`).
     fn search_finding_nothing(&self, s: &Session, needs: &[Need], kept: &[Id]) -> Option<Command> {
         profile!("rules: search_finding_nothing");
+        if !self.search.thinning.harmless_plays() {
+            return None;
+        }
         let state = s.state();
         let legal = self.legal(s);
         let deck = self.deck_prints(s);
@@ -3342,7 +3354,9 @@ impl Rules<'_, '_> {
 impl Rules<'_, '_> {
     /// A choice of a search played before the shuffle (rule 3): its discard takes cards the
     /// shuffle can spare; its search takes a card it can then play harmlessly (thinned), else
-    /// as few as it may, since what it finds goes back into the deck.
+    /// as few as it may, since what it finds goes back into the deck. Taking a card to thin is
+    /// a thinning search: below "All thinning" it takes as few as it may, reading no class of
+    /// the deck.
     fn answer_before_shuffle(&self, s: &Session, choice: &crate::engine::Choice) -> Vec<Pick> {
         profile!("rules: answer_before_shuffle");
         let min = choice.min as usize;
@@ -3356,7 +3370,7 @@ impl Rules<'_, '_> {
                 .cloned()
                 .collect();
         }
-        if choice.kind == ChoiceKind::Search && choice.max > 0 {
+        if choice.kind == ChoiceKind::Search && choice.max > 0 && self.search.thinning.searches() {
             let thinned = choice.options.iter().find(|option| {
                 let mut after = s.clone();
                 if after.answer(std::slice::from_ref(*option)).is_err() {

@@ -420,7 +420,7 @@ fn the_tables_give_the_same_answers_as_without_them_and_save_positions_with_the_
 }
 
 /// The answer at a thinning level (#103).
-fn answer_at(s: &Session<'static>, goal: &Goal, thinning: crate::solver::Thinning) -> GoalAnswer {
+pub(super) fn answer_at(s: &Session<'static>, goal: &Goal, thinning: crate::solver::Thinning) -> GoalAnswer {
     let record = s.record().clone();
     let q = crate::solver::Question {
         thinning,
