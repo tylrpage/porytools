@@ -75,8 +75,10 @@ async function open() {
   return screen.getByRole('dialog', { name: 'Analysis' })
 }
 
-const SEARCHES_NOTE = "Searches only for thinning weren't tried: the odds may be low"
-const NONE_NOTE = "Thinning wasn't tried: the odds may be low"
+const SEARCHES_NOTE = 'No thinning searches'
+const NONE_NOTE = 'No thinning'
+/** The note under the odds (the dropdown's options hold the same words). */
+const note = (sheet: HTMLElement) => sheet.querySelector('.thinning-note')?.textContent ?? null
 
 describe('The thinning option', () => {
   it('defaults to "No thinning searches", runs at it and says so under the odds', async () => {
@@ -86,7 +88,7 @@ describe('The thinning option', () => {
     expect(level).toHaveValue('noSearches')
     expect(running().map((r) => r.job.thinning)).toEqual(['noSearches'])
     answer({ kind: 'odds', odds: 0.5 } as GoalOdds)
-    expect(sheet).toHaveTextContent(SEARCHES_NOTE)
+    expect(note(sheet)).toBe(SEARCHES_NOTE)
   })
 
   it('the dropdown reruns the goal at the level picked, with a note that fits it', async () => {
@@ -99,15 +101,13 @@ describe('The thinning option', () => {
     expect(running().map((r) => r.job.thinning)).toEqual(['all'])
     answer({ kind: 'odds', odds: 0.6 } as GoalOdds)
     expect(sheet).toHaveTextContent('60%')
-    expect(sheet).not.toHaveTextContent(SEARCHES_NOTE)
-    expect(sheet).not.toHaveTextContent(NONE_NOTE)
+    expect(note(sheet)).toBeNull()
 
     fireEvent.change(level, { target: { value: 'none' } })
     expect(running().map((r) => r.job.thinning)).toEqual(['none'])
     answer({ kind: 'odds', odds: 0.4 } as GoalOdds)
     expect(sheet).toHaveTextContent('40%')
-    expect(sheet).toHaveTextContent(NONE_NOTE)
-    expect(sheet).not.toHaveTextContent(SEARCHES_NOTE)
+    expect(note(sheet)).toBe(NONE_NOTE)
   })
 
   it('a goal stored with a level runs at it', async () => {

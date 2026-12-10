@@ -2148,9 +2148,8 @@ by no rule, so its cards are the rest, counted together ("Tracked and the rest")
 search tries every line and has no option.
 
 The page says under the odds when thinning wasn't fully checked, so a lower number is never
-silent: "Searches only for thinning weren't tried: the odds may be low" at "No thinning
-searches", "Thinning wasn't tried: the odds may be low" at "No thinning", nothing at "All
-thinning". Changing the dropdown reruns the goal. The Analysis report carries the level in
+silent: the level's own name, "No thinning searches" or "No thinning" (owner, 2026-12-10),
+nothing at "All thinning". Changing the dropdown reruns the goal. The Analysis report carries the level in
 its goal; a report from before the option has none and reproduces at "All thinning", as it
 ran. The kept comparisons, the report fixtures and the positions baseline run at "All
 thinning".

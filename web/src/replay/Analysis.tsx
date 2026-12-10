@@ -577,9 +577,7 @@ function GoalCard({
             </p>
           )}
           <ThinningLine thinning={thinningOf(goal)} />
-          {status.answer.odds === 0 && (
-            <NoWayLine noWay={status.answer.noWay} />
-          )}
+          {status.answer.odds === 0 && <NoWayLine noWay={status.answer.noWay} />}
           <SkippedLine count={status.answer.skipped?.length ?? 0} />
           <OutsLine outs={status.answer.outs} cards={run.cards} />
           <NotConsideredLine prints={status.answer.notConsidered} cards={run.cards} />
@@ -867,10 +865,8 @@ function SkippedLine({ count }: { count: number }) {
 function ThinningLine({ thinning }: { thinning: Thinning }) {
   if (thinning === 'all') return null
   return (
-    <p className="muted small">
-      {thinning === 'noSearches'
-        ? "Searches only for thinning weren't tried: the odds may be low"
-        : "Thinning wasn't tried: the odds may be low"}
+    <p className="muted small thinning-note">
+      {thinning === 'noSearches' ? 'No thinning searches' : 'No thinning'}
     </p>
   )
 }

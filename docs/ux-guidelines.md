@@ -211,9 +211,8 @@ Studies and notes".
   goal, line, odds; never solver, rule, sample(d) or called.
 - **A number from fewer lines says so** (#103): the thinning option ("All thinning", "No
   thinning searches", "No thinning") is a dropdown on each goal, under its horizon, and
-  changing it reruns the goal. Below "All thinning" a muted line under the odds says what
-  wasn't tried, in words that fit the level ("Thinning wasn't tried: the odds may be low"), so
-  a lower number is never silent; "All thinning" shows no line.
+  changing it reruns the goal. Below "All thinning" a muted line under the odds names the level
+  ("No thinning searches", "No thinning"), so a lower number is never silent; "All thinning" shows no line.
 - **A 0% the analysis can explain says why, in one line** (M6b 12): when a piece of the goal
   has no way left this turn, a plain line under the number names it in the player's terms
   ("No way to get 2 more Energy onto Mega Lucario ex this turn"). Only for that reason: a 0%
