@@ -1,5 +1,6 @@
-// Stop hook: when this session edited TypeScript in web/ (still uncommitted), run the typecheck
-// and lint; when it edited Rust in solver/, run clippy (which also type-checks) with warnings as errors.
+// Stop hook: when TypeScript in web/ has uncommitted changes, run the typecheck and lint;
+// when Rust in solver/ does, run the format check and clippy (which also type-checks) with
+// warnings as errors, as CI does.
 // On failure, block the stop and hand the errors back so Claude fixes them.
 // Costs nothing (no tokens, ~0s) when nothing relevant changed, a few seconds when it did.
 import { execFileSync } from "node:child_process";
@@ -28,10 +29,9 @@ try {
 const web = path.join(root, "web");
 const solver = path.join(root, "solver");
 
-// Only areas this session edited with Write/Edit (recorded by format.mjs) and that are still
-// uncommitted; the checks themselves cover the whole project. Edits made only through Bash
-// aren't recorded, so they don't trigger a check. No session_id or record: nothing runs.
-const planned = plannedChecks({ root, sessionId: input.session_id });
+// The checkout's uncommitted files decide which checks run; the checks themselves cover the
+// whole project.
+const planned = plannedChecks({ root });
 
 const checks = [];
 if (planned.web) {
@@ -45,12 +45,17 @@ if (planned.web) {
 if (existsSync(solver) && planned.solver) {
   // rustup installs into ~/.cargo/bin, which the hook's shell may not have on its PATH.
   const cargo = path.join(os.homedir(), ".cargo", "bin", process.platform === "win32" ? "cargo.exe" : "cargo");
-  checks.push([
-    "clippy (cargo clippy --all-targets)",
-    existsSync(cargo) ? cargo : "cargo",
-    ["clippy", "--all-targets", "--quiet", "--color", "never", "--", "-D", "warnings"],
-    solver,
-  ]);
+  const cargoBin = existsSync(cargo) ? cargo : "cargo";
+  checks.push(
+    // Files changed through Bash miss the format hook; CI fails on them.
+    ["format (cargo fmt --check): run `cargo fmt` in solver/", cargoBin, ["fmt", "--check", "--", "--color", "never"], solver],
+    [
+      "clippy (cargo clippy --all-targets)",
+      cargoBin,
+      ["clippy", "--all-targets", "--quiet", "--color", "never", "--", "-D", "warnings"],
+      solver,
+    ],
+  );
 }
 if (checks.length === 0) process.exit(0);
 

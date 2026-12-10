@@ -5,23 +5,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { recordEdit } from "./plan.mjs";
 
 let file;
-let sessionId;
 try {
   const input = JSON.parse(readFileSync(0, "utf8"));
   file = input.tool_input?.file_path ?? input.tool_response?.filePath;
-  sessionId = input.session_id;
 } catch {
   process.exit(0);
 }
 if (!file) process.exit(0);
 const abs = path.resolve(file);
-// Record the edit for this session so the Stop hook checks only what the session touched.
-try {
-  recordEdit(sessionId, abs);
-} catch {}
 
 // The repo root is the checkout holding the edited file (a worktree or the main folder), not
 // the one this script lives in, so worktree edits are formatted with that worktree's Prettier.
