@@ -16,7 +16,7 @@
 //! can't evolve (the engine's timing rule).
 
 use super::can_attack::{
-    active, add, attach, benched, best_line, can_attack, competing_of, decklist, no_way_of,
+    active, add, attach, benched, best_line, can_attack, competing_of, decklist, no_way_of, outs_of,
 };
 use super::draws_on_pieces::{c, deck_size};
 use super::in_play_piece::in_play;
@@ -212,6 +212,9 @@ fn x_and_y_each_short_1_with_nothing_accelerating_is_0_at_once() {
             },
         ]
     );
+    // The Fighting Energy is still listed with the outs: it is what each piece alone would use.
+    let outs = outs_of(&answer);
+    assert!(outs.iter().any(|(print, _, _)| print == FIGHTING), "{outs:?}");
     for part in [
         energy_on(RIOLU, Some("Fighting"), 1),
         energy_on(MAKUHITA, Some("Fighting"), 1),

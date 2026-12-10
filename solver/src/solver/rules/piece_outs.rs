@@ -33,9 +33,9 @@ use super::{Rules, command_card, known_deck};
 /// The pieces' outs and piece with no way.
 pub(super) struct PieceAnswer {
     pub outs: Outs,
-    pub no_way: Option<Box<NoWay>>,
-    /// The pieces that compete when each has a way alone and together none.
-    pub competing: Vec<NoWay>,
+    /// The pieces to name when the goal has no way left: one with no way by itself, or the
+    /// several that compete when each has a way alone and together none.
+    pub no_way: Vec<NoWay>,
     /// Something stops X (Asleep, Paralyzed, a lockout on the attack) and nothing in the hand
     /// clears it: a 0% answer is not answered yet rather than a claim of no way.
     pub stopped: bool,
@@ -161,7 +161,9 @@ impl<'c> Rules<'_, 'c> {
         // Each goal part's ways, in the goal's order: whether one has a way, whether one has a
         // way by itself, and the piece the way that got furthest has none for. An alternative
         // has a way when each of its wanted Pokémon has one and they don't compete for what the
-        // turn can give (`competing`); its outs are theirs.
+        // turn can give (`competing`). Its outs are theirs, also when they compete: each piece
+        // alone still has its way, and the page lists what it would use beside the line that
+        // names the pieces.
         let mut parts: Vec<PartWays> = Vec::new();
         let mut together: Option<Vec<NoWay>> = None;
         let mut stopped = false;
@@ -215,6 +217,9 @@ impl<'c> Rules<'_, 'c> {
                 }
             }
             if has_way {
+                for out in std::mem::take(&mut found_all) {
+                    add_out(&mut outs, out);
+                }
                 let competing = self.competing(s, &alternative.wanted);
                 if !competing.is_empty() {
                     has_way = false;
@@ -238,32 +243,28 @@ impl<'c> Rules<'_, 'c> {
                 for i in of_parts {
                     parts[i].has_way = true;
                 }
-                for out in found_all {
-                    add_out(&mut outs, out);
-                }
             }
         }
         // No way left: a piece with no way by itself is named; else the pieces that compete.
         let named = |part: &PartWays| {
-            Some(Box::new(NoWay {
+            Some(NoWay {
                 name: match part.part {
                     Part::Wanted(way) => self.pokemon_name(way),
                     Part::Stadium(group) => super::group_name(self.search, group),
                 },
                 piece: part.piece.clone()?,
-            }))
+            })
         };
-        let (no_way, competing) = if parts.iter().any(|p| p.has_way) {
-            (None, Vec::new())
-        } else if let Some(mut together) = together {
+        let no_way: Vec<NoWay> = if parts.iter().any(|p| p.has_way) {
+            Vec::new()
+        } else if let Some(together) = together {
+            // One named (an In play part of N short of Bench places) has no way itself.
             match parts.iter().find(|p| !p.alone && p.piece.is_some()) {
-                Some(lone) => (named(lone), Vec::new()),
-                // One piece left (an In play part of N short of Bench places) has no way itself.
-                None if together.len() == 1 => (together.pop().map(Box::new), Vec::new()),
-                None => (None, together),
+                Some(lone) => named(lone).into_iter().collect(),
+                None => together,
             }
         } else {
-            (parts.iter().find_map(named), Vec::new())
+            parts.iter().find_map(named).into_iter().collect()
         };
         let order = |place: OutPlace| match place {
             OutPlace::Deck => 0,
@@ -276,7 +277,6 @@ impl<'c> Rules<'_, 'c> {
         Ok(PieceAnswer {
             outs: Outs { outs },
             no_way,
-            competing,
             stopped,
         })
     }

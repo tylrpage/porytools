@@ -259,7 +259,7 @@ describe('a 0% answer', () => {
     seed(canAttack)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'energy', units: 2 } } }))
+    answer(zero({ noWay: [{ name: 'Mega Lucario ex', piece: { piece: 'energy', units: 2 } }] }))
     expect(goalCards(sheet)[0]).toHaveTextContent(
       'No way to get 2 more Energy onto Mega Lucario ex this turn',
     )
@@ -269,8 +269,8 @@ describe('a 0% answer', () => {
     seed(canAttack, canAttack)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'active' } } }))
-    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'inPlay', count: 1 } } }))
+    answer(zero({ noWay: [{ name: 'Mega Lucario ex', piece: { piece: 'active' } }] }))
+    answer(zero({ noWay: [{ name: 'Mega Lucario ex', piece: { piece: 'inPlay', count: 1 } }] }))
     expect(goalCards(sheet)[0]).toHaveTextContent(
       'No way to get Mega Lucario ex into the Active Spot this turn',
     )
@@ -283,7 +283,7 @@ describe('a 0% answer', () => {
     seed(canAttack)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { name: 'Riolu', piece: { piece: 'inPlay', count: 6 } } }))
+    answer(zero({ noWay: [{ name: 'Riolu', piece: { piece: 'inPlay', count: 6 } }] }))
     expect(goalCards(sheet)[0]).toHaveTextContent('No way to get 6 Riolu into play this turn')
   })
 
@@ -295,8 +295,8 @@ describe('a 0% answer', () => {
     seed(inHand, inHand)
     await renderReplay()
     const sheet = openAnalysis()
-    answer(zero({ noWay: { name: 'Solrock', piece: { piece: 'inHand', count: 1 } } }))
-    answer(zero({ noWay: { name: 'Solrock', piece: { piece: 'inHand', count: 2 } } }))
+    answer(zero({ noWay: [{ name: 'Solrock', piece: { piece: 'inHand', count: 1 } }] }))
+    answer(zero({ noWay: [{ name: 'Solrock', piece: { piece: 'inHand', count: 2 } }] }))
     expect(goalCards(sheet)[0]).toHaveTextContent('No way to get Solrock into your hand this turn')
     expect(goalCards(sheet)[1]).toHaveTextContent(
       'No way to get 2 Solrock into your hand this turn',
@@ -309,7 +309,7 @@ describe('a 0% answer', () => {
     const sheet = openAnalysis()
     answer(
       zero({
-        competing: [
+        noWay: [
           { name: 'Mega Lucario ex', piece: { piece: 'energy', units: 1 } },
           { name: 'Riolu', piece: { piece: 'energy', units: 1 } },
           { name: 'Solrock', piece: { piece: 'inPlay', count: 1 } },

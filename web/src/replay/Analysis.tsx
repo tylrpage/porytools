@@ -428,12 +428,13 @@ function pieceWords({ name, piece }: NoWay): string {
  *  Mega Lucario ex this turn"), or the pieces that compete, each with a way alone ("No way to
  *  get all of these this turn: 1 more Energy onto Mega Lucario ex, 1 more Energy onto Riolu.").
  *  None for a 0% with a way left. */
-function NoWayLine({ noWay, competing }: { noWay?: NoWay; competing?: NoWay[] }) {
-  if (noWay) return <p className="goal-no-way">{`No way to get ${pieceWords(noWay)} this turn`}</p>
-  if (!competing?.length) return null
+function NoWayLine({ noWay }: { noWay?: NoWay[] }) {
+  if (!noWay?.length) return null
+  if (noWay.length === 1)
+    return <p className="goal-no-way">{`No way to get ${pieceWords(noWay[0])} this turn`}</p>
   return (
     <p className="goal-no-way">
-      {`No way to get all of these this turn: ${competing.map(pieceWords).join(', ')}.`}
+      {`No way to get all of these this turn: ${noWay.map(pieceWords).join(', ')}.`}
     </p>
   )
 }
@@ -549,7 +550,7 @@ function GoalCard({
             </p>
           )}
           {status.answer.odds === 0 && (
-            <NoWayLine noWay={status.answer.noWay} competing={status.answer.competing} />
+            <NoWayLine noWay={status.answer.noWay} />
           )}
           <SkippedLine count={status.answer.skipped?.length ?? 0} />
           <OutsLine outs={status.answer.outs} cards={run.cards} />

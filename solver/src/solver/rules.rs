@@ -135,8 +135,7 @@ fn attempt_reporting<'a>(
     // Goals of pieces (In play, Can attack, Energy attached): the line, the outs and the piece
     // with no way all from the loop's ways (`rules/piece_outs.rs`).
     let rules = Rules::new(&search, max_positions, on_share).with_board(&s);
-    let mut no_way = None;
-    let mut competing = Vec::new();
+    let mut no_way = Vec::new();
     let mut piece_outs = None;
     let mut stopped = false;
     if of_pieces {
@@ -144,7 +143,6 @@ fn attempt_reporting<'a>(
             Ok(found) => {
                 piece_outs = Some(found.outs);
                 no_way = found.no_way;
-                competing = found.competing;
                 stopped = found.stopped;
             }
             Err(SolveError::TooBig) => return attempt(rules.too_big()),
@@ -153,10 +151,10 @@ fn attempt_reporting<'a>(
     }
     // An In hand part with no way left at all (M6b 22): its ceiling is 0, so no line reaches
     // it. A 0% the rules merely find names nothing.
-    if no_way.is_none() && competing.is_empty() {
-        no_way = in_hand_no_way(&search, &s, q.goal).map(Box::new);
+    if no_way.is_empty() {
+        no_way.extend(in_hand_no_way(&search, &s, q.goal));
     }
-    let best = if no_way.is_some() || !competing.is_empty() {
+    let best = if !no_way.is_empty() {
         Ok(LineStep::End { reached: false })
     } else {
         rules.best_line(&s)
@@ -193,7 +191,6 @@ fn attempt_reporting<'a>(
                 ..SolverReport::default()
             },
             no_way,
-            competing,
         },
         positions: rules.positions.get(),
     };

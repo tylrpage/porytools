@@ -60,18 +60,14 @@ pub enum GoalAnswer {
         /// Empty from the reference search.
         #[serde(default)]
         solver: SolverReport,
-        /// For a 0% answer because a piece of the goal has no way left this turn (M6b 08,
-        /// `docs/solver.md`, "Pieces and ways"): which, for the page's line.
-        #[serde(default, rename = "noWay", skip_serializing_if = "Option::is_none")]
-        #[ts(optional)]
-        no_way: Option<Box<NoWay>>,
-        /// For a 0% answer because pieces that each have a way alone have none together (M6b 35,
-        /// `docs/solver.md`, "Several board parts in one `and`", "No way"): the pieces that
-        /// compete, in the goal's order ("No way to get all of these this turn: 1 more Energy
-        /// onto Mega Lucario ex, 1 more Energy onto Riolu"). Empty otherwise; never set with
-        /// `no_way`.
-        #[serde(default)]
-        competing: Vec<NoWay>,
+        /// For a 0% answer because the goal has no way left this turn, the pieces to name on the
+        /// page's line (`docs/solver.md`, "Pieces and ways" and "Several board parts in one
+        /// `and`", "No way"). One piece: it has no way by itself (M6b 08). Several, in the
+        /// goal's order: each has a way alone and together they have none (M6b 35: "No way to
+        /// get all of these this turn: 1 more Energy onto Mega Lucario ex, 1 more Energy onto
+        /// Riolu"). Empty for a 0% with a way left.
+        #[serde(default, rename = "noWay")]
+        no_way: Vec<NoWay>,
     },
 }
 
@@ -504,8 +500,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             not_considered: Vec::new(),
             skipped: Vec::new(),
             solver: SolverReport::default(),
-            no_way: None,
-            competing: Vec::new(),
+            no_way: Vec::new(),
         },
         search.stats(),
     ))

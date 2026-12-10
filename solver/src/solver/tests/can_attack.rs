@@ -147,19 +147,27 @@ pub(super) fn outs_of(answer: &GoalAnswer) -> Vec<(String, OutPlace, OutKind)> {
         .collect()
 }
 
+/// The one piece a 0% answer names as having no way by itself.
 pub(super) fn no_way_of(answer: &GoalAnswer) -> Option<NoWay> {
     let GoalAnswer::Odds { no_way, .. } = answer else {
         panic!("already true");
     };
-    no_way.as_deref().cloned()
+    match no_way.as_slice() {
+        [one] => Some(one.clone()),
+        _ => None,
+    }
 }
 
 /// The pieces a 0% answer names as competing: each has a way alone, together none.
 pub(super) fn competing_of(answer: &GoalAnswer) -> Vec<NoWay> {
-    let GoalAnswer::Odds { competing, .. } = answer else {
+    let GoalAnswer::Odds { no_way, .. } = answer else {
         panic!("already true");
     };
-    competing.clone()
+    if no_way.len() > 1 {
+        no_way.clone()
+    } else {
+        Vec::new()
+    }
 }
 
 /// The commands and choices of the best line, in words: each command's card ("Switch",

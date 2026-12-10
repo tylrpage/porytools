@@ -1454,10 +1454,12 @@ the odds stay exact and the positions baseline shows the cost (owner, 2026-12-09
 together, the page names the ones that compete: "No way to get all of these this turn: 1 more
 Energy onto Mega Lucario ex, 1 more Energy onto Riolu."
 
-**Built (#96, `Rules::competing`, `piece_answer`).** The answer's `competing` lists the pieces
-that compete, in the goal's order, each worded on the page as its own line is today ("1 more
-Energy onto Riolu", "Solrock into play", "Makuhita into the Active Spot"); `noWay` and
-`competing` are never both set. An alternative whose wanted Pokémon each have a way is dead
+**Built (#96, `Rules::competing`, `piece_answer`).** The answer's `noWay` is one list (owner,
+2026-12-10): empty for no claim, one piece with no way by itself, or the several pieces that
+compete, in the goal's order, each worded on the page as its own line is today ("1 more
+Energy onto Riolu", "Solrock into play", "Makuhita into the Active Spot"). Pieces that compete
+keep their outs (owner, 2026-12-10): each alone still has its way, and the page lists the cards
+it would use beside the line, so the player sees the solver knows them. An alternative whose wanted Pokémon each have a way is dead
 together when they compete for one of two limits, each a fact no later play undoes:
 - **the attachment** (`short_together`, below): each Pokémon short of Energy names its Energy
   piece with the units it is short; the Active short for a retreat way names that way's Active
@@ -1470,7 +1472,8 @@ together when they compete for one of two limits, each a fact no later play undo
 
 When every alternative is dead, a part with no way in any alternative by itself is named as
 before; else the first alternative dead together names its competing pieces; with no
-alternative dead together the naming is unchanged. An alternative dead together gives no outs.
+alternative dead together the naming is unchanged. An alternative dead together keeps its outs
+(above); one with a piece that has no way by itself gives none.
 A 0% the rules merely find names nothing. Tests: `several_energy.rs` (each short 1 with
 nothing accelerating, naming both Energy pieces; the retreat and Solrock, naming Makuhita's
 Active piece and Solrock's Energy; the Energy Attach Item in the deck and nothing drawing it,
