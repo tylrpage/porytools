@@ -60,7 +60,7 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    1. <default 1, word for word from the built comment>
       → **Recommend: confirm | change to <X>.** <Why, with a real card when one
       applies: name it and what it does, e.g. "Ultra Ball discards 2 then searches,
-      so ...". No card when the default isn't about card behaviour.>
+      so ...". An example gives the goal's parts, then the board and hand. No card when the default isn't about card behaviour.>
    2. <default 2, word for word>
       → **Recommend: ...** <why>
    ...

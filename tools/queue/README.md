@@ -138,6 +138,9 @@ How the unblock session works with the owner:
   link, its title, two or three lines on what the ticket does and why it exists, then the
   defaults as a numbered list, each with its recommendation and why right under it, using
   real cards where they apply.
+- An example states the goal with its parts, then the board and hand, then what the line
+  does ("Goal: Riolu in play and Mega Lucario ex in play. One Riolu in play, ..."). Without
+  the goal the owner can't judge whether a play helps.
 - Show every default the built comment lists, word for word; don't filter or paraphrase
   them. (Leaving out settled points is the queue session's job: `queue-session-rules.md`.)
 - Confirm only what the owner explicitly confirmed. When they answer some defaults (overturn
