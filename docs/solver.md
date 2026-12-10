@@ -754,7 +754,9 @@ by key.
 One Web Worker per goal, with Cancel, and no split across workers. A **position cap** sized to
 about 10 s a goal on the owner's desktop (the aim is much faster); reaching it reads **"Too
 big for now"** with the feedback button, and counts as a bug or a missing rule, never a guess.
-The seeded, repeatable answer stays: the same inputs give the same answer.
+The seeded, repeatable answer stays: the same inputs give the same answer. Decided, not built
+(#60, "The speed-up session" under "One model"): an estimated time left while a goal runs, the
+cap kept as a high safety limit, and a Too big that names the draw that was too wide.
 
 ### Tracing a line
 
@@ -1727,7 +1729,97 @@ comparisons with the reference search:
   check sees that only where a later step counts the class apart again.
 
 The harmless-play limits and the caps (`Playable`, `Class::way_cap`) moved over unchanged;
-simplifying them is the speed-up session's (#60).
+the speed-up session (below) decided what replaces them.
+
+### The speed-up session (#60; decided, not built)
+
+Owner grill, 2026-12-09, on measurements from a throwaway branch with by-hand off-switches.
+Nothing here changes ADR 0004: odds stay exact, and no estimate of the odds is shown in any
+form.
+
+**What was measured.** Ten goals the owner hits as Too big or slow (the Lucario sample's nodes
+23, 26 and 67, the Festival Lead sample's node 25, Alakazam nodes 37, 119, 14 and 30), each
+within 1,000,000 positions, all ten at once (times are for comparing columns only).
+
+| Goal (deck) | Today | No thinning (searches and harmless plays off) | No thinning, the rest lumped |
+|---|---|---|---|
+| Lucario 23, Riolu and Makuhita (46) | `NotExact` | Too big | Too big |
+| Lucario 23, Riolu (46) | 77,535 / 5.6 s | 4,185 / 0.3 s | 4,185 / 0.2 s |
+| Lucario 26, 2 Riolu and Makuhita (42) | 398,961 / 33 s | 160,273 / 10 s | 160,273 / 11 s |
+| Lucario 67, Unfair Stamp (26) | 72,915 / 22 s | 3,698 / 0.9 s | (switch too crude) |
+| Festival Lead 25, 2 Applin (43) | Too big | Too big | Too big (not reached) |
+| Alakazam-Dragapult 37, Kadabra and Dudunsparce (38) | 310,207 / 44 s | 95,039 / 9 s | 1,206 / 0.1 s |
+| Alakazam-Dragapult 37, Abra and Alakazam (38) | 216,132 / 36 s | 97,519 / 12 s | 1,937 / 0.2 s |
+| Alakazam-Mlucario 119, Dunsparce and Alakazam (28) | 190,258 / 48 s | 105,580 / 18 s | 3,488 / 0.5 s |
+| Alakazam mirror 14, Abra (45) | Too big | Too big | 2,943 / 0.2 s |
+| Alakazam-Gengar 30, Abra (40) | Too big | 415,609 / 33 s | 1,536 / 0.1 s |
+
+What it showed:
+
+- **Effect cards that are no outs are each tracked apart.** A card is harmless only if nothing
+  reads it *and* its own effect moves no card (so it may be played as a thin); any other card
+  that is no out is tracked as a class of its own, though no rule plays it. An Enriching Energy
+  draw of 4 in the Alakazam deck has about 2,000 groups from some 14 such classes (Night
+  Stretcher, Nighttime Mine, Rare Candy, Sacred Ash...), and 49 at most with them lumped, the
+  odds equal to six decimals.
+- **A decklist with a card that reads the hand's or deck's size has no harmless cards at all.**
+  `Thin::new` gives none for it (right for the rules before a shuffle), and the harmless test
+  at a draw goes through `Thin`, so every print is tracked: Festival Lead 25's one Lillie's
+  Determination draw of 8 has 835,778 groups. The hands of a draw group have the same size, so
+  counting cards together doesn't need that condition; only harmless plays do.
+- **Thinning costs by its tracking, not its lines.** With rule 5's thinning search and the
+  thinnable classes off, the answered goals took 2 to 20 times fewer positions. Rule 5 proposed
+  no thin at all at five of the six goals that answered both ways, and their odds are equal to
+  six decimals; Lucario 67 (3,445 thins) fell from 35.97% to 35.21%. The harmless plays before
+  a shuffle cost little and are worth more there (off as well: 31.95%).
+- **Lucario 23, Riolu and Makuhita, is two problems.** With thinning on it fails `NotExact` on
+  Air Balloon at Lunatone's draw (the Tools limit rising after a Basic is benched). With it
+  off the cost is depth: Fighting Gong's `Prizes` chance has 3,689 groups, each reaching its
+  own positions (31,304 Lunatone draws two draws deep, 13 groups each at most).
+- The unknown prizes in "enough" changed nothing; prints seen going back (#55) about halved
+  Lucario 26 on top of the rest (160,273 to 87,827).
+- Time per position ran from 0.07 to 0.3 ms, so the 250,000 cap is well over the 10 s it was
+  sized for.
+
+**Decided**, in build order:
+
+1. **The rest at a draw.** A card is tracked only if it is a card the ways left need, an out
+   not spent, a requirement card of one, or a card a line rule can play or read this turn.
+   Everything else is **the rest** (`GLOSSARY.md`), counted as one number whatever its own
+   effect and whatever the decklist. Outs are identified from the decklist at the start, so a
+   card of the rest can't become an out later. "Harmless" narrows to the cards of the rest
+   that may be played as a thin; thinning adds its classes on top only when it is on (the
+   playable kinds before a shuffle, the thinnable classes). It replaces "any card whose own
+   use this turn moves a card between zones" under "Tracked and harmless", with the argument
+   rewritten. Acceptance: every kept odds equal to the last digit, no new `NotExact`, and
+   these ten goals added to the positions baseline with their positions before and after.
+   (The measuring switch lumped searches the rules do play at Lucario 67 and lowered its odds:
+   "a rule can play it" has to be exact.)
+2. **A thinning option** on the analysis (solver, WASM, page), a dropdown: "All thinning",
+   "No thinning searches" (rule 5's thinning search and the thinnable classes off), "No
+   thinning" (the harmless plays before a shuffle off too). Set for a whole analysis at the
+   node where the goal is set (#81's grill). The default is "No thinning searches" while the
+   owner explores; the page says under the odds when thinning wasn't fully checked. A cutoff by
+   the cards left in the deck replaces the default later, from what the owner sees. This
+   replaces "No setting turns thinning off" (2026-12-02, under "Sure-out groups and the rules
+   before a draw").
+3. **The harmless-play limits err high** (Tools up to the Pokémon in play and the Bench room,
+   and so on) and the per-case patches go. With "No thinning" there are no limits at all, so
+   the cost falls only on the levels with thinning on.
+4. **Waiting and Too big.** The page shows an estimated time left while a goal runs, with
+   Cancel: the share of the line's draw groups finished, kept internally, against the time
+   taken. No progress bar and no partial odds. The position cap stays as a high safety limit.
+   A draw with more groups than the cap has left answers Too big at once, and Too big names
+   the draw and its group count.
+5. **Profiling** the cost per position on the slowest answered goals, with times before and
+   after.
+
+**Deferred**: one round on what is kept apart before the first deck search (#55's prints
+seen going back, and the `Prizes` chance's depth), measured again after 1 and 2; the thinning
+cutoff; widening the positions baseline to goals like the ones asked on the page (two and
+three names, counts above 1); re-sizing the cap to about 10 s after these.
+
+The main measure is time; positions are reported beside it, since they don't always track it.
 
 ### Order of the build
 
@@ -1746,7 +1838,8 @@ simplifying them is the speed-up session's (#60).
    tests). Then In play counts above 1 (#68), Energy attached goals (**built in M6b 23**,
    below), and the "Nothing stops
    it" no-way line (#64). Real nodes may answer Too big meanwhile.
-4. The speed-up session (#60), with a search classed by the pieces it finds (#47) brought in.
+4. The speed-up session (#60; held 2026-12-09, "The speed-up session" above), with a search
+   classed by the pieces it finds (#47) brought in.
 5. The M6b review (#32).
 
 Throughout: nothing above the reference search, and no kept odds fall without the owner's
@@ -2270,7 +2363,8 @@ disagree with the line tree). The closed form becomes how a chance step is count
   whatever searches can take is not exact. Taking a goal card isn't always better than taking
   a non-out: with Ultra Ball, Fighting Gong and Lunar Cycle for "Riolu and Lillie's", Ultra
   Ball on a Mega Lucario ex and Fighting Gong on Riolu thin two cards before the draw. No
-  setting turns thinning off: every thinning line stays, and non-outs are grouped by what
+  setting turns thinning off (replaced 2026-12-09: a thinning option, "The speed-up session"
+  under "One model"): every thinning line stays, and non-outs are grouped by what
   thinning reads, "how many can still leave the deck", each grouping with its written
   argument (as `inert.rs`) and on/off tests:
   1. **By zone**: a search reads only the deck, a discard cost only the hand, a recovery only
