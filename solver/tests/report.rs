@@ -128,6 +128,29 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
 }
 
 #[test]
+fn lucario_node_23_riolu_answers_with_tens_of_thousands_of_prizes_groups() {
+    // Owner, 2026-12-09: "finding odds" kept ticking past 100 s on the page. Fighting Gong's
+    // Prizes chance has 39,397 groups here (the thinnable cards kept apart, #81), valued in a
+    // few seconds; putting them together for the tree then compared every group with every
+    // other. Riolu is found unless all 3 are among the 6 Prizes, of the 52 cards unseen.
+    let report = Report::load("tests/fixtures/reports/lucario-node-23-riolu-many-groups.job.json");
+    let started = std::time::Instant::now();
+    let attempt = report.attempt();
+    let took = started.elapsed();
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, .. },
+        positions,
+    }) = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    println!("{odds} in {positions} positions, {took:?}");
+    let all_prized = 120.0 / (52.0 * 51.0 * 50.0);
+    assert!((odds - (1.0 - all_prized)).abs() < 1e-9, "{odds}");
+    assert!(took.as_secs() < 60, "{took:?}");
+}
+
+#[test]
 fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
     // Every fixed report's job, run as the page runs it, against the positions baseline
     // (`solver::positions`).

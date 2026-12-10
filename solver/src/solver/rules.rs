@@ -1700,13 +1700,41 @@ impl Rules<'_, '_> {
                 .as_ref()
                 .map(|g| g.iter().filter(|c| !c.thinnable).cloned().collect::<Vec<_>>())
         };
-        let one_odds = |branch: &ChanceBranch| {
-            outcomes
-                .iter()
-                .filter(|o| outs_only(&o.group) == outs_only(&branch.group) && o.thinning == branch.thinning)
-                .all(|o| same_odds(o.odds, branch.odds))
-        };
-        let alike: Vec<bool> = outcomes.iter().map(one_odds).collect();
+        // One pass over the entries, by their outs and thinning count: a draw can have tens of
+        // thousands of groups (a Prizes chance with many thinnable classes), far too many to
+        // compare each with every other.
+        struct Kind {
+            outs: Option<Vec<GroupCards>>,
+            thinning: Option<u32>,
+            odds: f64,
+            one_odds: bool,
+        }
+        let mut by_outs: Vec<Kind> = Vec::new();
+        let kinds: Vec<usize> = outcomes
+            .iter()
+            .map(|o| {
+                let outs = outs_only(&o.group);
+                match by_outs
+                    .iter()
+                    .position(|k| k.outs == outs && k.thinning == o.thinning)
+                {
+                    Some(i) => {
+                        by_outs[i].one_odds &= same_odds(by_outs[i].odds, o.odds);
+                        i
+                    }
+                    None => {
+                        by_outs.push(Kind {
+                            outs,
+                            thinning: o.thinning,
+                            odds: o.odds,
+                            one_odds: true,
+                        });
+                        by_outs.len() - 1
+                    }
+                }
+            })
+            .collect();
+        let alike: Vec<bool> = kinds.iter().map(|&i| by_outs[i].one_odds).collect();
         for (branch, alike) in outcomes.into_iter().zip(alike) {
             let name = |b: &ChanceBranch| {
                 if alike {
