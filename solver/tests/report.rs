@@ -152,6 +152,23 @@ fn lucario_node_23_riolu_answers_with_tens_of_thousands_of_prizes_groups() {
 }
 
 #[test]
+fn lucario_node_23_riolu_and_makuhita_is_no_longer_not_exact() {
+    // The speed-up session's goal (#60, #104): benching Lunatone between Fighting Gong's
+    // `Prizes` chance and Lunatone's draw raised the Tools limit, so Lunatone's draw counted
+    // Air Balloon apart: `NotExact`, within seconds at "No thinning searches". The limits err
+    // high now: at the page's cap it is Too big (Fighting Gong's `Prizes` chance has tens of
+    // thousands of groups), never `NotExact`.
+    use porytools_solver::solver::Thinning;
+    let mut report = Report::load("tests/fixtures/reports/lucario-node-23-riolu-and-makuhita.job.json");
+    report.thinning = Thinning::NoSearches;
+    let attempt = report.attempt();
+    assert!(
+        matches!(attempt, Ok(Attempt::TooBig { .. } | Attempt::Answer { .. })),
+        "{attempt:?}"
+    );
+}
+
+#[test]
 fn alakazam_node_170_plays_run_away_draw() {
     // A player's report (2026-12-09): Run Away Draw was legal but no rule proposed it, as its
     // script does more than draw (it shuffles Dudunsparce and its attached cards into the

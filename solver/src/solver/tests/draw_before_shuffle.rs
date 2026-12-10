@@ -187,7 +187,7 @@ pub(super) fn lunar_cycle_draw_4_and(
 /// The Lunar Cycle board with 2 Gravity Mountain and Draw 2 Pokémon in the deck (after the
 /// first search, Poké Pad): a group of Lunar Cycle's draw that reached the Stadium's limit of 1
 /// holds one, and Draw 2 Pokémon's draw before the shuffle then counts Stadiums with the
-/// harmless cards (a harmless Stadium in hand takes the turn's Stadium play, M6a 26).
+/// harmless cards (the hand holds the limit of a kind the earlier draw counted together, #104).
 pub(super) fn lunar_cycle_and_a_stadium() -> Session<'static> {
     use crate::cards::testing::{BLANK_SUPPORTER, DRAW_2_POKEMON};
     const GRAVITY_MOUNTAIN: &str = "SSP-177"; // Stadium, no card file
@@ -205,11 +205,10 @@ pub(super) fn lunar_cycle_and_a_stadium() -> Session<'static> {
 }
 
 /// The Lunar Cycle board with an Air Balloon in hand, 3 more and Energy Draw 2 Pokémon in the
-/// deck: a group of Lunar Cycle's draw that reached the Tools' limit of 1 (2 Pokémon in play,
-/// 1 Air Balloon in hand) holds one or more; Energy Draw 2 Pokémon then goes onto the Bench, so
-/// Energy Draw 2's draw before the shuffle has room for one more Tool and counts Air Balloon
-/// apart. That is `NotExact`, rightly: a hand of the group with 2 more Air Balloons plays one
-/// more before the shuffle than a hand with 1.
+/// deck. Until #104 Lunar Cycle's draw counted Air Balloons up to 1 (2 Pokémon in play less
+/// the one in hand), and Energy Draw 2 Pokémon benched before its own draw raised that to 2:
+/// `NotExact`. The Tools' limit is now the room the turn could still give a Tool
+/// (`harmless_limits.rs`).
 pub(super) fn lunar_cycle_and_a_tool() -> Session<'static> {
     use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
     lunar_cycle_draw_4_and(
@@ -233,8 +232,8 @@ pub(super) const AIR_BALLOON: &str = "ASC-181";
 fn a_harmless_stadium_in_hand_leaves_a_later_draw_before_the_shuffle_exact_and_matches_the_reference_search()
 {
     // Lunar Cycle may draw a Gravity Mountain, played before the Supporter. Draw 2 Pokémon's
-    // draw then counts the second as harmless: the hand's Gravity Mountain already takes the
-    // turn's Stadium play (it was NotExact).
+    // draw then counts the second as harmless: the hand already holds the turn's one Stadium
+    // play (it was NotExact before M6a 26).
     let s = lunar_cycle_and_a_stadium();
     let goal = in_hand(RIOLU, 1);
     let reference = reference(&s, &goal);

@@ -563,10 +563,11 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
 - *Groups before a shuffle count playable cards by their limits* (`Playable`,
   `Search::playable_before_a_shuffle`): while a shuffle-and-draw Supporter is still to play
   this turn (in the hand or the pool), the harmless cards split by what can be played before
-  it, each class's count capped: Basic Energy up to 1 (the turn's attachment unused and no
-  harmless Energy in hand), Basics without an Ability up to the Bench room less those in
-  hand, Tools up to the Pokémon in play less those in hand, a Stadium up to 1 (none played this
-  turn and no harmless Stadium in hand the line can play, M6a 26), Items
+  it, each class's count capped. As built here the limits left out the cards of the kind in
+  hand; since M6b 41 (#104) each is what the rest of the turn could still allow ("One model",
+  "Exactness", "Coarser keys"): Basic Energy up to 1 (the turn's attachment unused), Basics up
+  to the Bench room, Tools up to the room for a Tool on the Pokémon in play plus the Bench room,
+  a Stadium up to 1 (none played this turn; none of the name in play, #54), Items
   uncapped, the rest together. Each limit errs high: splitting more is safe, less is not. A
   card past its limit goes back with the shuffle like any harmless card, so hands of a group
   thin the same number of each class. Outs that no longer help are harmless: a Supporter once
@@ -619,10 +620,15 @@ before the shuffle is played onto the first Benched Pokémon allowed (harmless e
   played and leaves the limit at 1. A later draw still rightly raises `NotExact` when a
   limit rises between the draws: Energy Draw 2 Pokémon benched after Lunar Cycle's draw
   reached the Tools' limit makes room for one more Tool, so hands of that group with more
-  Tools would play more (the trace and report tests use that board,
-  `lunar_cycle_and_a_tool`). A `NotExact` names the card the
+  Tools would play more (the trace and report tests used that board,
+  `lunar_cycle_and_a_tool`, until M6b 41; now `ultra_ball_discards_the_energy`). A `NotExact` names the card the
   later draw counts apart (the one in a tracked class), not the first harmless card that
-  differs. Test: `unknown_prizes.rs`, the reference search's odds.
+  differs. Test: `unknown_prizes.rs`, the reference search's odds. **Replaced in M6b 41**
+  (#104): the limits no longer leave out the cards in hand, so no play raises one, and a later
+  draw counts a kind an earlier group reached together with the rest while the hand holds its
+  limit ("One model", "Exactness", "Coarser keys"). The Tools board answers (below the
+  reference search, a missed line); a cost that discards a kind at its limit before a later
+  draw is the case the check still catches.
 - *A draw, a shuffle, then another draw, before the first search* (M6a 25). q-dialogs node 18
   was `NotExact`: Lunar Cycle draws before the first deck search and counts the harmless cards
   together (Boss's Orders, Basic Fighting Energy, Mega Lucario ex for a Solrock goal);
@@ -1852,9 +1858,13 @@ never comes back:
   Active. A way ruled dead is not undone by another part's play: a dead way ends the line, and
   the alternatives that differ from it are valued on their own. The In hand piece's one way,
   holding the cards, is never pruned: its need is the same all turn.
-- *A limit before a shuffle* only falls as the line plays (the attachment made, the Bench
-  filling), or ends when the Supporter is played; the one known way a limit rises is caught
-  by the check (below).
+- *A limit before a shuffle* (M6b 41, #104) is what the rest of the turn could still allow,
+  read from facts no play raises: the attachment unused, the Bench room, the room for a Tool
+  (on the Pokémon in play, a Tool per Pokémon less the Tools attached, and on each the Bench
+  could still take), the Stadium play unused. It never leaves out the cards of the kind the
+  hand holds, so discarding one raises nothing. Each play of the kind lowers it by one (the
+  attachment, a Basic benched, a Tool attached, the Stadium played); benching a Pokémon moves a
+  Tool's room from the Bench to the Pokémon. It ends when the Supporter is played.
 - The needs read every alternative, candidate and way **together**, so when a draw group
   chooses again among them (M6b 15) it reads nothing the groups didn't keep apart: which
   alternative a group's line goes for is decided from the view, by comparing the values of
@@ -1874,12 +1884,24 @@ reason:
   hand of such a group reaches the goal by playing its matched searches, so each is worth 1,
   and the group draws no more. The example's line shows it; the argument for the other hands
   is the matching.
-- *Limits before a shuffle* (M6a 11 and 24, `Playable`): a playable class counts up to its
-  limit. Hands at the limit play the same number of that kind before the Supporter and the
-  rest go back with the hand like any harmless card, so the Supporter's pool differs only in
-  harmless cards. Every limit errs high (more groups, never fewer hands told apart than
-  needed). A later draw must count a class at its limit together with the harmless cards, and
-  may count one below it apart (`Draw::harmless_prints_in`).
+- *Limits before a shuffle* (M6a 11 and 24, M6b 41, `Playable`): a playable class counts up
+  to its limit, what the rest of the turn could still allow of its kind (above, "What is
+  tracked only shrinks"): Basic Energy 1 while the attachment is unused, Basics the Bench room,
+  Tools the room for a Tool on the Pokémon in play plus the Bench room, a Stadium 1 while none
+  was played this turn, and 0 for a Stadium of the name in play (it can't be played this turn:
+  one of another name would take the turn's Stadium play first, #54), so it counts with the
+  rest. The cards of the kind the hand holds are never left out (until #104 they were, and a
+  discard or a Pokémon benched between two draws raised a limit: `NotExact`). Hands at the
+  limit drew at least as many as the rest of the turn can play of the kind, so they play the
+  same number before the Supporter and the rest go back with the hand like any harmless card:
+  the Supporter's pool differs only in harmless cards. Every limit errs high (more groups,
+  never fewer hands told apart than needed). A later draw must count a class an earlier group
+  reached together with the harmless cards (`Draw::harmless_prints_in`), and may count one
+  below it apart. It does when the hand holds at least the kind's limit then (`Playable::cap`,
+  reading the harmless stack): every hand of the later draw then holds what the rest of the
+  turn can play, since no play raises a limit and each play lowers it as it lowers the hand. A
+  hand below it (a cost discarded cards of the kind) counts the kind apart, and the check says
+  `NotExact`, rightly: another hand of the earlier group kept more of them.
 - *A way's cap* (M6b 10, `Class::way_cap`): with one attachment left and nothing that
   accelerates, an Energy card that fills a short unit counts up to 1; copies past the cap are
   read by no way left and count with the harmless cards. With several wanted Pokémon asking
@@ -1953,10 +1975,14 @@ same view, so the line the value was worked out for plays from both, with those 
 **The check.** At every draw the rules look at each earlier draw the line is inside (the
 **harmless stack**) and fail with `SolveError::NotExact` if this draw would count apart two
 cards an earlier one counted together. So "what is tracked only shrinks" isn't trusted: where
-it fails the answer is an error naming the card and the draw, never a number. Known cases it
-rightly catches: a limit that rises between two draws (a Pokémon benched after the first makes
-room for one more Tool); and the case it once caught wrongly, fixed by counting a harmless
-print tracked only as seen going back with the harmless cards (M6a 25).
+it fails the answer is an error naming the card and the draw, never a number. Known cases:
+a cost that discards cards of a kind an earlier draw counted at its limit, before a later draw
+(Ultra Ball's discard taking both Psychic Energy after Lunar Cycle's draw reached the
+attachment's limit, `harmless_limits.rs`): another hand of that group kept one, so the
+later draw rightly counts them apart. Two it caught are gone: a limit that rose between two
+draws (a Pokémon benched making room for one more Tool, a held card discarded), since no play
+raises a limit from M6b 41; and one it caught wrongly, fixed by counting a harmless print
+tracked only as seen going back with the harmless cards (M6a 25).
 
 **What the argument rests on, and the check doesn't cover.** The check compares what draws
 count; it can't see a rule reading more than the view. These are held by review and by the
@@ -1985,12 +2011,17 @@ comparisons with the reference search:
   board rule that reads a card the pieces don't track, or tracking that reads whether a need is
   open now, would break it where a play takes away what another part counts. The check sees it
   only where a later draw counts the card apart;
+- the harmless-play limits read facts no play raises today: the Bench's size and a Tool per
+  Pokémon are fixed (`bench_limit`, `tool_limit`), nothing in a decklist takes a Pokémon out of
+  play or a Tool off one during the line, and a Stadium of the name in play stays unplayable.
+  A card that changes one would raise a limit between two draws; the check catches that, as a
+  later draw then counts the kind apart;
 - the thinnable classes' "enough" counts every search into the hand and every draw still
   possible this turn (`sure_outs::Thinners`): one it missed would make enough too low, and the
   check sees that only where a later step counts the class apart again.
 
-The harmless-play limits and the caps (`Playable`, `Class::way_cap`) moved over unchanged;
-the speed-up session (below) decided what replaces them.
+The way's caps (`Class::way_cap`) moved over unchanged; the harmless-play limits (`Playable`)
+err high from M6b 41 (the speed-up session's decision 3, below).
 
 ### The speed-up session (#60; decided, not built)
 
@@ -2107,6 +2138,29 @@ What it showed:
 3. **The harmless-play limits err high** (Tools up to the Pokémon in play and the Bench room,
    and so on) and the per-case patches go. With "No thinning" there are no limits at all, so
    the cost falls only on the levels with thinning on.
+
+   **Built in M6b 41** (#104; `Playable`, "Exactness", "Coarser keys", "The check"). Each limit
+   is what the rest of the turn could still allow, never less the cards in hand; a later draw
+   counts a kind an earlier group reached together with the rest while the hand holds its
+   limit; a Stadium of the name in play counts with the rest (#54). Tests:
+   `harmless_limits.rs` (the Tools board that was `NotExact`, a held Psychic Energy discarded
+   to Ultra Ball's cost between two draws, a Stadium of the name in play with the rest, each
+   never above the reference search; and a cost that discards a kind at its limit before a
+   later draw, rightly `NotExact`, now the trace's and the report's board); `tests/report.rs`
+   (Lucario 23's Riolu and Makuhita at "No thinning searches", the page's cap: Too big, no
+   longer `NotExact`). The ten goals at a
+   cap of 1,000,000 (times on one machine, all ten at once), before → after, positions:
+
+   | Goal | All thinning | No thinning searches (default) | No thinning |
+   |---|---|---|---|
+   | Lucario 23, Riolu and Makuhita | `NotExact` → Too big (Fighting Gong's draw of 6, 51,154 groups) | `NotExact` → Too big (24,485 groups) | Too big (2,091 groups), unchanged |
+   | Lucario 23, Riolu | 77,535 → 100,817 (4.3 → 5.5 s) | 23,185 → 35,167 (1.3 → 1.8 s) | 2,227, unchanged |
+   | the other eight | unchanged | unchanged | unchanged |
+
+   Every odds that answered before is equal to six decimals; none stops answering. Lucario 23's
+   Riolu and Makuhita now fails on size, not exactness: Fighting Gong's `Prizes` chance keeps
+   the playable kinds apart by their exact counts (a prized card is never drawn), 51,154 groups
+   at "All thinning" against 2,091 at "No thinning", where no kind is kept apart.
 4. **Waiting and Too big.** The page shows an estimated time left while a goal runs, with
    Cancel: the share of the line's draw groups finished, kept internally, against the time
    taken. No progress bar and no partial odds. The position cap stays as a high safety limit.
@@ -2177,8 +2231,9 @@ machine): positions / odds / time. "All thinning" is M6b 39's "after", unchanged
 | Alakazam-Gengar 30, Abra | 216,532 / 78.886520% / 16 s | 23,318 / 78.886520% / 1.5 s | the same |
 
 Only Lucario 67 loses odds below "All thinning"; the mirror's node 14 now answers within the
-page's cap at the default. Lucario 23's Riolu and Makuhita is still `NotExact` at the two upper
-levels (the Tools limit, decision 3) and Too big at "No thinning" (the `Prizes` chance's depth).
+page's cap at the default. Lucario 23's Riolu and Makuhita was still `NotExact` at the two upper
+levels (the Tools limit, decision 3) and Too big at "No thinning" (the `Prizes` chance's depth);
+since M6b 41 it is Too big at every level (decision 3, above).
 
 ### Order of the build
 

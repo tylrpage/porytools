@@ -374,7 +374,7 @@ fn a_harmless_print_seen_going_back_into_the_deck_is_counted_with_the_harmless_c
     let alternatives = crate::solver::pieces::alternatives(&goal).unwrap();
     let needs = crate::solver::pieces::needs(&alternatives[0]);
     let groups = search
-        .draw_groups(&s, &chance, &needs, true, true, true, false, true)
+        .draw_groups(&s, &chance, &needs, true, true, Some(&[]), false, true)
         .expect("the Prizes chance is grouped")
         .groups();
     let mut own_classes = 0;

@@ -3,7 +3,8 @@
 //! carries the harmless stack where its error was raised and, for `NotExact`, the card and
 //! the draw. Expected values from the card text and the closed forms.
 
-use super::draw_before_shuffle::{AIR_BALLOON, lunar_cycle_and_a_tool, lunar_cycle_draw_4_and};
+use super::draw_before_shuffle::lunar_cycle_draw_4_and;
+use super::harmless_limits::ultra_ball_discards_the_energy;
 use super::line_rules::{lillies_the_only_way, question};
 use super::*;
 use crate::cards::testing::{BLANK_SUPPORTER, ENERGY_DRAW_2_POKEMON};
@@ -158,21 +159,22 @@ fn a_draw_inside_a_group_has_the_earlier_draws_harmless_cards_on_its_stack() {
 
 #[test]
 fn a_not_exact_error_carries_the_card_the_draw_and_the_harmless_stack() {
-    // The trace's board (`trace.rs`): Lunar Cycle's draw counts Air Balloon past its limit as
-    // harmless, and Energy Draw 2 Pokémon's draw inside it counts it apart.
-    let s = lunar_cycle_and_a_tool();
-    let Attempt::Failed { message, solver } = reported(&s, &in_hand(RIOLU, 1)) else {
+    // The trace's board (`trace.rs`): Lunar Cycle's draw counts Psychic Energy at its limit
+    // with the harmless cards, and Draw 2 Pokémon's draw inside it, after Ultra Ball's cost
+    // discarded them, counts it apart.
+    let s = ultra_ball_discards_the_energy();
+    let Attempt::Failed { message, solver } = reported(&s, &in_hand(BLANK_ITEM, 4)) else {
         panic!("not failed");
     };
     let not_exact = solver.not_exact.expect("NotExact's card and draw");
-    assert_eq!(not_exact.card, "Air Balloon");
-    assert_eq!(not_exact.draw, "Energy Draw 2 Pokémon");
-    assert!(message.contains("Air Balloon"), "{message}");
-    // Raised inside Lunar Cycle's draw, which counted Air Balloon as harmless.
+    assert_eq!(not_exact.card, "Basic Psychic Energy");
+    assert_eq!(not_exact.draw, "Draw 2 Pokémon");
+    assert!(message.contains("Basic Psychic Energy"), "{message}");
+    // Raised inside Lunar Cycle's draw, which counted Psychic Energy with the harmless cards.
     let [earlier] = &solver.harmless[..] else {
         panic!("one earlier draw: {:?}", solver.harmless);
     };
-    assert!(earlier.iter().any(|p| p == AIR_BALLOON), "{earlier:?}");
+    assert!(earlier.iter().any(|p| p == PSYCHIC), "{earlier:?}");
     assert!(solver.draws.is_empty());
 }
 

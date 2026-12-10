@@ -24,6 +24,7 @@ mod energy_attached;
 mod folded_parts;
 mod full_bench;
 mod goals;
+mod harmless_limits;
 mod in_hand_no_way;
 mod in_play_counts;
 mod in_play_loop;

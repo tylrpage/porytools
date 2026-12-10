@@ -1,7 +1,7 @@
 //! The solver trace (ticket M6a 22, `docs/solver.md`, "Tracing a line"), with the `trace`
 //! feature on: `cargo test --features trace`.
 
-use super::draw_before_shuffle::lunar_cycle_and_a_tool;
+use super::harmless_limits::ultra_ball_discards_the_energy;
 use super::inert::MEOWTH_EX;
 use super::line_rules::{question, ultra_ball_to_play};
 use super::*;
@@ -19,18 +19,17 @@ fn lines_with<'t>(text: &'t str, words: &[&str]) -> Vec<&'t str> {
 
 #[test]
 fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_far() {
-    // The Lunar Cycle board with Air Balloons and Energy Draw 2 Pokémon in the deck: Lunar
-    // Cycle's draw counts an Air Balloon past the Tools' limit as harmless, and Energy Draw 2's
-    // draw before the shuffle, with Energy Draw 2 Pokémon on the Bench, counts it apart:
-    // `NotExact`.
-    let s = lunar_cycle_and_a_tool();
-    let goal = in_hand(RIOLU, 1);
+    // Lunar Cycle's draw counts Psychic Energy at its limit with the harmless cards; Ultra
+    // Ball's cost then discards both Psychic Energy, and Draw 2 Pokémon's draw before the
+    // shuffle counts it apart: `NotExact` (`harmless_limits.rs`).
+    let s = ultra_ball_discards_the_energy();
+    let goal = in_hand(BLANK_ITEM, 4);
     let record = s.record().clone();
     let (result, text) = capture(|| rules_attempt(&question(&record, &goal), u64::MAX));
     let Err(SolveError::NotExact { card, .. }) = result else {
         panic!("{result:?}");
     };
-    assert_eq!(card, "Air Balloon");
+    assert_eq!(card, "Basic Psychic Energy");
 
     // Each draw: its harmless stack, then its groups, harmless cards and what it splits.
     assert!(
@@ -39,8 +38,12 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
 {text}"
     );
     assert!(
-        !lines_with(&text, &["draw (", "harmless stack [", "Air Balloon (ASC-181)"]).is_empty(),
-        "a later draw's stack holds Air Balloon:
+        !lines_with(
+            &text,
+            &["draw (", "harmless stack [", "Basic Psychic Energy (MEE-5)"]
+        )
+        .is_empty(),
+        "a later draw's stack holds Psychic Energy:
 {text}"
     );
     assert!(
@@ -49,7 +52,7 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     );
     // The groups, named by their outs, with their chances.
     assert!(
-        !lines_with(&text, &["group 1 [Riolu (MEG-76)]: chance "]).is_empty(),
+        !lines_with(&text, &["group 1 [Blank Item (TEST-1)]: chance "]).is_empty(),
         "{text}"
     );
     assert!(
@@ -58,13 +61,13 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     );
     // The split card, where the error is raised, with the line that led there.
     assert!(
-        !lines_with(&text, &["draw (", "splits [Air Balloon (ASC-181)]"]).is_empty(),
+        !lines_with(&text, &["draw (", "splits [Basic Psychic Energy (MEE-5)]"]).is_empty(),
         "{text}"
     );
     let lines: Vec<&str> = text.lines().collect();
     let at = lines
         .iter()
-        .position(|l| l.contains("NotExact:") && l.contains("Air Balloon"))
+        .position(|l| l.contains("NotExact:") && l.contains("Basic Psychic Energy"))
         .unwrap_or_else(|| {
             panic!(
                 "no NotExact line:
@@ -75,13 +78,14 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
     assert!(line_so_far.contains("line so far:"), "{line_so_far}");
     for step in [
         "Lunatone: use its Ability",
-        "Energy Draw 2 Pokémon: bench it",
-        "Energy Draw 2 Pokémon: use its Ability",
+        "Ultra Ball: its discard",
+        "Draw 2 Pokémon: bench it",
+        "Draw 2 Pokémon: use its Ability",
     ] {
         assert!(line_so_far.contains(step), "{step} missing from {line_so_far}");
     }
     assert!(
-        line_so_far.find("Lunatone").unwrap() < line_so_far.find("Energy Draw 2 Pokémon: use").unwrap(),
+        line_so_far.find("Lunatone").unwrap() < line_so_far.find("Draw 2 Pokémon: use").unwrap(),
         "in the order played: {line_so_far}"
     );
 }

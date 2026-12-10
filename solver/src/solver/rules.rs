@@ -1518,10 +1518,13 @@ impl Rules<'_, '_> {
         needs: &[Need],
         classes: bool,
     ) -> Option<super::sure_outs::Draw> {
+        // What the earlier draws count together (the harmless stack): a playable kind among
+        // them is counted with the rest while the hand holds its limit (`Playable`).
+        let together: Vec<_> = self.harmless.borrow().iter().flatten().cloned().collect();
         let Some(board) = &self.board else {
             return self
                 .search
-                .draw_groups(s, chance, needs, true, classes, true, true, true);
+                .draw_groups(s, chance, needs, true, classes, Some(&together), true, true);
         };
         let mut tracked = self.pieces_tracked(s);
         tracked.board_plays = self.board_plays(s);
@@ -1549,8 +1552,17 @@ impl Rules<'_, '_> {
                 }
             }
         }
-        self.search
-            .draw_groups_for(s, chance, &[], true, classes, true, true, true, Some(&tracked))
+        self.search.draw_groups_for(
+            s,
+            chance,
+            &[],
+            true,
+            classes,
+            Some(&together),
+            true,
+            true,
+            Some(&tracked),
+        )
     }
 
     /// A draw's key for the table of draw values (M6a 11): the reference search's key of the

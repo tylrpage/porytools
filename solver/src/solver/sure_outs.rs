@@ -275,7 +275,7 @@ impl Search<'_> {
     /// The draw, when sure-out groups value it.
     pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
         let needs = hand_parts(self.goal)?;
-        self.draw_groups(s, chance, &needs, false, true, false, false, false)
+        self.draw_groups(s, chance, &needs, false, true, None, false, false)
     }
 
     /// A chance step of the player's in the horizon's turn split into groups by counts, for
@@ -286,7 +286,9 @@ impl Search<'_> {
     /// `classes`: prints merged as the chance's outcomes merge them (alike or inert cards).
     /// `playable`: while a shuffle-and-draw Supporter is still to come, harmless cards the line
     /// plays before it are counted by class, each up to its limit (`Playable`, M6a 11); `None`
-    /// when a class merges different cards that would need it (build without classes).
+    /// when a class merges different cards that would need it (build without classes). It
+    /// holds the prints an earlier draw the line is inside counts together (the harmless
+    /// stack): such a kind the hand already holds its limit of is counted with the rest.
     /// `thinning`: the harmless cards rule 5's thin could still take out of the deck are kept
     /// apart by class, as many left as the turn could still use (`Thinners`, #81), in draws
     /// and in the `Prizes` chance alike.
@@ -303,7 +305,7 @@ impl Search<'_> {
         needs: &[Need],
         unknown_prizes: bool,
         classes: bool,
-        playable: bool,
+        playable: Option<&[Print]>,
         thinning: bool,
         rest: bool,
     ) -> Option<Draw> {
@@ -331,7 +333,7 @@ impl Search<'_> {
         needs: &[Need],
         unknown_prizes: bool,
         classes: bool,
-        playable: bool,
+        playable: Option<&[Print]>,
         thinning: bool,
         rest: bool,
         pieces: Option<&PiecesTracked>,
@@ -433,9 +435,9 @@ impl Search<'_> {
         let harmless_card = |print: &str, card: &Card| in_rest(print, card) && thinning_play(print, card);
         // In the `Prizes` chance too (M6a 24): which playable cards are prized changes how
         // many a later draw can bring for the line to play before the shuffle.
-        let limits = playable
-            .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card, pieces.is_some()))
-            .flatten();
+        let limits = playable.and_then(|together| {
+            self.playable_before_a_shuffle(s, &pool, &harmless_card, pieces.is_some(), together)
+        });
 
         // The thinning option (`Thinning`): a level with no thinning search keeps no thinnable
         // class apart, and one with no harmless play no playable kind.
@@ -484,7 +486,7 @@ impl Search<'_> {
             // A Supporter can't be played once the turn's is played or being played, and while
             // a shuffle is still to come, a shuffle-and-draw Supporter that draws no more than
             // one in the hand no longer helps: rule 7 plays the larger draw.
-            let spent_out = playable
+            let spent_out = playable.is_some()
                 && (spent && card.is_supporter()
                     || limits.is_some() && self.drawing_no_more(state, print, card));
             // A requirement card only while an out not spent requires it (`outs::required`).
@@ -555,7 +557,7 @@ impl Search<'_> {
             limits
                 .as_ref()
                 .filter(|_| harmless_print[i] && self.thinning.harmless_plays())
-                .and_then(|l| card_of(&pool[i].0).and_then(|c| l.cap(c)))
+                .and_then(|l| card_of(&pool[i].0).and_then(|c| l.cap(&pool[i].0, c)))
         };
         let limited = |i: usize| pieces_capped[i] || playable_cap(i).is_some();
         let mut merged: Vec<(Vec<usize>, Option<Vec<usize>>)> = Vec::new();
@@ -831,42 +833,61 @@ impl Search<'_> {
 }
 
 /// While a shuffle-and-draw Supporter is still to come (M6a 11): how many more harmless cards
-/// of each kind the line can play before it. The rules make every harmless play right before
-/// the Supporter (`Thin::harmless_play`), so a group's hands must hold as many of each kind,
-/// up to its limit, for the Supporter's deck to be the same up to harmless cards. A limit set
-/// too high only splits groups more; one too low would merge hands that thin differently, so
-/// every limit errs high.
+/// of each kind the turn could still let the line play before it. The rules make every
+/// harmless play right before the Supporter (`Thin::harmless_play`), so a group's hands must
+/// hold as many of each kind, up to its limit, for the Supporter's deck to be the same up to
+/// harmless cards. A limit set too high only splits groups more; one too low would merge hands
+/// that thin differently, so every limit errs high: it is what the rest of the turn could
+/// still allow, read from facts no play raises (the attachment unused, the Bench room, the
+/// Pokémon with room for a Tool, the Stadium play unused), never less the cards of the kind
+/// the hand holds (#104, `docs/solver.md`, "One model", "Exactness", "Coarser keys"). Each
+/// play of a kind lowers its limit by one, so a hand that held a kind's limit at one draw
+/// holds the limit at the next unless a cost discarded some.
 pub(super) struct Playable {
-    /// 1 while the turn's Energy attachment is unused and the hand holds no harmless Energy.
+    /// 1 while the turn's Energy attachment is unused.
     energy: u32,
-    /// The Bench room less the harmless Basics with no Ability in the hand.
+    /// The Bench room.
     basics: u32,
-    /// The Pokémon in play (a Tool each, whether one is attached or not) less the harmless
-    /// Tools in the hand.
+    /// The room for a Tool on the Pokémon in play, and one for each Pokémon the Bench room
+    /// could still take.
     tools: u32,
-    /// 1 while no Stadium was played this turn and the hand holds no harmless Stadium the
-    /// line can play (one in hand takes the turn's Stadium play just as well, M6a 26).
+    /// 1 while no Stadium was played this turn.
     stadium: u32,
+    /// The name of the Stadium in play: a Stadium of that name can't be played this turn (one
+    /// of another name would take the turn's Stadium play first, #54).
+    in_play: Option<String>,
+    /// How many harmless cards of each kind the hand holds (Energy, Basics, Tools, Stadiums).
+    held: [u32; 4],
+    /// The prints an earlier draw the line is inside counts together (the harmless stack).
+    together: Vec<Print>,
 }
 
 impl Playable {
     /// A harmless card's limit: `Some(None)` for none (Items), `Some(Some(n))`, or `None` when
-    /// the line plays no more of its kind before the shuffle.
-    fn cap(&self, card: &Card) -> Option<Option<u32>> {
-        let cap = if card.kind == crate::card_data::Kind::Energy {
-            self.energy
+    /// the line plays no more of its kind before the shuffle. A kind an earlier draw counts
+    /// together whose limit the hand already holds is counted with the rest too: every hand
+    /// of this draw then holds at least what the rest of the turn can play of it (the earlier
+    /// group reached the limit, and no play raises a limit); a hand below it counts the kind
+    /// apart and the check (`SolveError::NotExact`) says so.
+    fn cap(&self, print: &str, card: &Card) -> Option<Option<u32>> {
+        let (cap, kind) = if card.kind == crate::card_data::Kind::Energy {
+            (self.energy, 0)
         } else if card.is_basic_pokemon() {
-            self.basics
+            (self.basics, 1)
         } else if card.is_tool() {
-            self.tools
+            (self.tools, 2)
         } else if card.is_stadium() {
-            self.stadium
+            if self.in_play.as_deref() == Some(card.name.as_str()) {
+                return None;
+            }
+            (self.stadium, 3)
         } else if card.trainer.as_deref() == Some("Item") {
             return Some(None);
         } else {
             return None;
         };
-        (cap > 0).then_some(Some(cap))
+        let held = self.together.iter().any(|p| p == print) && self.held[kind] >= cap;
+        (cap > 0 && !held).then_some(Some(cap))
     }
 }
 
@@ -903,15 +924,18 @@ impl Search<'_> {
 
     /// The limits of `Playable`, when a shuffle-and-draw Supporter is still to come: the
     /// turn's Supporter not played and one in the hand or the pool, and the rules before a
-    /// shuffle apply (`Thin`).
+    /// shuffle apply (`Thin`). `together`: what the earlier draws count together.
     fn playable_before_a_shuffle(
         &self,
         s: &Session,
         pool: &[&(Print, u32)],
         harmless_card: &dyn Fn(&str, &Card) -> bool,
         pieces: bool,
+        together: &[Print],
     ) -> Option<Playable> {
-        use crate::game::queries::{bench_limit, energy_attached_this_turn, stadium_played_this_turn};
+        use crate::game::queries::{
+            bench_limit, energy_attached_this_turn, stadium_played_this_turn, tool_limit,
+        };
         if self.thin.is_none() && !pieces {
             return None;
         }
@@ -938,35 +962,49 @@ impl Search<'_> {
                 .filter(|(p, c)| harmless_card(p, c) && kind(c))
                 .count() as u32
         };
+        // The harmless plays bench only Basics with no Ability.
         let no_ability = |card: &Card| match cards::of(&card.id).map(|def| &def.effect) {
             Some(CardEffect::Pokemon(pokemon)) => pokemon.ability.is_none(),
             _ => true,
         };
-        let energy = u32::from(
-            !energy_attached_this_turn(state, self.player)
-                && held(&|c| c.kind == crate::card_data::Kind::Energy) == 0,
-        );
+        let energy = u32::from(!energy_attached_this_turn(state, self.player));
         let room = bench_limit(state, self.player).saturating_sub(me.bench.len()) as u32;
-        let basics = room.saturating_sub(held(&|c| c.is_basic_pokemon() && no_ability(c)));
-        let tools =
-            (me.active.iter().count() as u32 + me.bench.len() as u32).saturating_sub(held(&|c| c.is_tool()));
-        // A held Stadium of the same name as the one in play can't be played: it leaves the
-        // limit at 1 (erring high).
-        let in_play: Vec<&str> = state
+        let tool_room: u32 = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .map(|pk| {
+                let tools = pk
+                    .attached
+                    .iter()
+                    .filter(|&&id| {
+                        state
+                            .print_of(id)
+                            .and_then(|p| self.cards.of_print(p))
+                            .is_some_and(Card::is_tool)
+                    })
+                    .count();
+                tool_limit(state, pk.stack[0]).saturating_sub(tools) as u32
+            })
+            .sum();
+        let in_play = state
             .stadium
             .iter()
-            .filter_map(|&id| self.cards.of_print(state.print_of(id)?))
-            .map(|c| c.name.as_str())
-            .collect();
-        let stadium = u32::from(
-            !stadium_played_this_turn(state, self.cards, self.player)
-                && held(&|c| c.is_stadium() && !in_play.contains(&c.name.as_str())) == 0,
-        );
+            .find_map(|&id| self.cards.of_print(state.print_of(id)?))
+            .map(|c| c.name.clone());
         Some(Playable {
             energy,
-            basics,
-            tools,
-            stadium,
+            basics: room,
+            tools: tool_room + room,
+            stadium: u32::from(!stadium_played_this_turn(state, self.cards, self.player)),
+            held: [
+                held(&|c| c.kind == crate::card_data::Kind::Energy),
+                held(&|c| c.is_basic_pokemon() && no_ability(c)),
+                held(&|c| c.is_tool()),
+                held(&|c| c.is_stadium() && in_play.as_deref() != Some(c.name.as_str())),
+            ],
+            in_play,
+            together: together.to_vec(),
         })
     }
 }
