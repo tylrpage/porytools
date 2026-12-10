@@ -83,7 +83,10 @@ fn measure(kept: &Kept, cap: u64) -> (String, f64) {
                 answer: GoalAnswer::AlreadyTrue,
                 positions,
             }) => format!("{positions} positions, already true"),
-            Ok(Attempt::TooBig) => "Too big".to_string(),
+            Ok(Attempt::TooBig { solver }) => match solver.too_big.and_then(|t| t.widest) {
+                Some(w) => format!("Too big ({}'s draw of {}, {} groups)", w.card, w.drawn, w.groups),
+                None => "Too big".to_string(),
+            },
             other => format!("{other:?}").chars().take(120).collect(),
         };
         (result, started.elapsed().as_secs_f64())

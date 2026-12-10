@@ -361,10 +361,10 @@ fn past_the_position_cap_it_is_too_big() {
     let s = after_a_first_search([ULTRA_BALL, FIGHTING_GONG, PSYCHIC, PSYCHIC, PSYCHIC]);
     let record = s.record().clone();
     let goal = in_hand(RIOLU, 1);
-    assert_eq!(
+    assert!(matches!(
         rules_attempt(&question(&record, &goal), 2).unwrap(),
-        Attempt::TooBig
-    );
+        Attempt::TooBig { .. }
+    ));
 }
 
 /// A committed fixture for the web's tests: checked against `json`, or written when

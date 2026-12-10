@@ -9,6 +9,7 @@ import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import type { Skip } from '../game/types/Skip'
 import type { SolverReport } from '../game/types/SolverReport'
+import type { TooBigReport } from '../game/types/TooBigReport'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
@@ -485,9 +486,12 @@ function GoalCard({
       )}
       {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
       {status.kind === 'tooBig' && (
-        <p className="goal-status">
-          <span className="muted">Too big for now</span>
-        </p>
+        <>
+          <p className="goal-status">
+            <span className="muted">Too big for now</span>
+          </p>
+          <TooBigLine report={status.solver?.tooBig} />
+        </>
       )}
       {status.kind === 'running' && <Running since={status.since} onCancel={onCancel} />}
       {status.kind === 'cancelled' && (
@@ -591,6 +595,21 @@ function GoalCard({
   )
 }
 
+/** Under "Too big for now" (docs/solver.md, "Running it"): the widest draw the line rules
+ *  built, and how many draws they worked out. */
+function TooBigLine({ report }: { report: TooBigReport | undefined }) {
+  if (!report?.widest) return null
+  const { card, drawn, groups } = report.widest
+  const count = (n: number) => n.toLocaleString('en-US')
+  return (
+    <p className="muted small">
+      Widest draw: {card}, {count(drawn)} {plural(drawn, 'card', 'cards')}, {count(groups)}{' '}
+      {plural(groups, 'draw group', 'draw groups')}; {count(report.draws)}{' '}
+      {plural(report.draws, 'draw', 'draws')} worked out
+    </p>
+  )
+}
+
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 /** **Report issue** (docs/solver.md, "Missed lines"): a box for the player's line and a
@@ -668,7 +687,7 @@ function goalFeedback({
   let notConsidered: string[] = []
   let skipped: Skip[] = []
   let solver: SolverReport | undefined
-  if (status?.kind === 'failed') solver = status.solver
+  if (status?.kind === 'failed' || status?.kind === 'tooBig') solver = status.solver
   if (status?.kind === 'done') {
     const a = status.answer
     if (a.kind === 'alreadyTrue') answer = { odds: 1, line: [] }

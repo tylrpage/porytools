@@ -282,7 +282,9 @@ a single point and the scrub buttons are disabled.
 - While it runs, its card says "Finding odds…" with the seconds so far and **Cancel**.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
   number misleads. Moving to another node doesn't cancel it.
-- Past the position cap, the card says **"Too big for now"**: no number, no estimate.
+- Past the position cap, the card says **"Too big for now"**: no number, no estimate. A line
+  under it names the widest draw the line rules built ("Widest draw: Lillie's Determination,
+  8 cards, 835,778 draw groups; 0 draws worked out", `docs/solver.md`, "Running it").
 - A goal of a horizon this version can't answer (a saved Next turn goal, and every setup
   goal: By your turn 1 / 2, owner 2026-12-04, until the line rules cover the opening hand and
   the opponent's turn) says **"Not available yet"** and runs nothing. The builder still offers

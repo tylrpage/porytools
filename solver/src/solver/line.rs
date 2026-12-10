@@ -447,16 +447,15 @@ pub enum Attempt {
         #[ts(type = "number")]
         positions: u64,
     },
-    TooBig,
+    /// Past the position cap: the solver section names the widest draw the line rules built
+    /// (`SolverReport::too_big`; empty from the reference search).
+    TooBig { solver: SolverReport },
     /// The line rules don't answer this goal or horizon yet (only from
     /// `rules::reported_attempt`, the site's call): the page says "Not available yet".
     NotAnsweredYet,
     /// The run failed (only from `rules::reported_attempt`, the site's call): the error's
     /// message and the solver section where it was raised.
-    Failed {
-        message: String,
-        solver: SolverReport,
-    },
+    Failed { message: String, solver: SolverReport },
 }
 
 /// The question's answer in one search, giving up past `max_positions` (what the site runs,
@@ -467,7 +466,9 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
             answer,
             positions: stats.positions,
         }),
-        Err(SolveError::TooBig) => Ok(Attempt::TooBig),
+        Err(SolveError::TooBig) => Ok(Attempt::TooBig {
+            solver: SolverReport::default(),
+        }),
         Err(e) => Err(e),
     }
 }

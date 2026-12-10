@@ -12,9 +12,9 @@ use crate::solver::{Attempt, DrawReport, GoalAnswer, reported_attempt};
 
 /// "Shuffle up to 2 Pokémon from your discard pile into your deck." Moves cards, but no rule
 /// plays it for a card in the hand.
-const RECYCLE: &str = RECYCLE_ITEM;
+pub(super) const RECYCLE: &str = RECYCLE_ITEM;
 /// "Devolve 1 of your evolved Fighting Pokémon ...": moves cards, no rule plays it.
-const DEVOLVE: &str = DEVOLVE_ITEM;
+pub(super) const DEVOLVE: &str = DEVOLVE_ITEM;
 
 /// Going second, Makuhita Active with a Psychic Energy attached after the test-only Item search
 /// (whatever it takes, it ends in the hand), Lillie's Determination and Psychic Energy in the
@@ -22,7 +22,7 @@ const DEVOLVE: &str = DEVOLVE_ITEM;
 /// effect Item above, `extra` and Psychic Energy to 60. Lillie's is the only play: it shuffles
 /// the hand in and draws 8 of 50 (60 less the prizes, Makuhita, the Item search, the Energy
 /// attached and Lillie's).
-fn lillies_with_effect_cards(extra: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn lillies_with_effect_cards(extra: &[(&'static str, u32)]) -> Session<'static> {
     let others: u32 = extra.iter().map(|(_, n)| n).sum();
     let mut list = vec![
         (MAKUHITA, 1),

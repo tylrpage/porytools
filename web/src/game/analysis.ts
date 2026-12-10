@@ -51,8 +51,9 @@ export interface RunEvents {
   /** The run's workers took it. */
   onStart(): void
   onDone(answer: GoalAnswer): void
-  /** The search passed the position cap ("Too big for now"). */
-  onTooBig(): void
+  /** The search passed the position cap ("Too big for now"): the solver section names the
+   *  widest draw the line rules built. */
+  onTooBig(solver?: SolverReport): void
   /** The line rules don't answer this goal yet ("Not available yet"). */
   onNotAnsweredYet(): void
   /** The run failed: its message, and the solver section where the line rules raised it (none
@@ -110,7 +111,7 @@ export function createAnalysisRunner(spawn: () => WorkerLike, cap = POSITION_CAP
       else if (attempt.kind === 'failed')
         end(() => run.events.onError(attempt.message, attempt.solver))
       else if (attempt.kind === 'notAnsweredYet') end(() => run.events.onNotAnsweredYet())
-      else end(() => run.events.onTooBig())
+      else end(() => run.events.onTooBig(attempt.solver))
     }
     worker.onerror = (e) => {
       if (current?.worker !== worker) return

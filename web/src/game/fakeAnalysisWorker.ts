@@ -4,6 +4,7 @@ import { act } from '@testing-library/react'
 import type { AnalysisMessage, AnalysisReply } from './analysis.ts'
 import type { GoalAnswer } from './types/GoalAnswer'
 import type { GoalOdds } from './types/GoalOdds'
+import type { SolverReport } from './types/SolverReport'
 
 export class FakeWorker {
   static all: FakeWorker[] = []
@@ -39,12 +40,13 @@ export function answer(odds: GoalOdds | GoalAnswer) {
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
 
-/** Answers the oldest run still going as past its position cap ("Too big for now"). */
-export function tooBig() {
+/** Answers the oldest run still going as past its position cap ("Too big for now"), with the
+ *  solver section naming the widest draw. */
+export function tooBig(solver?: SolverReport) {
   const [run] = running()
   if (!run) throw new Error('No run is going')
   run.worker.answered++
-  const json = JSON.stringify({ kind: 'tooBig' })
+  const json = JSON.stringify({ kind: 'tooBig', solver: solver ?? { draws: [], harmless: [] } })
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
 

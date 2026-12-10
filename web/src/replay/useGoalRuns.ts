@@ -11,8 +11,8 @@ export type RunStatus =
   | { kind: 'waiting' }
   | { kind: 'running'; since: number }
   | { kind: 'done'; answer: GoalAnswer }
-  /** The search passed its position cap. */
-  | { kind: 'tooBig' }
+  /** The search passed its position cap: the solver section names the widest draw. */
+  | { kind: 'tooBig'; solver?: SolverReport }
   /** The line rules don't answer this goal yet. */
   | { kind: 'notAnsweredYet' }
   | { kind: 'cancelled' }
@@ -57,7 +57,7 @@ export function useGoalRuns(runner: AnalysisRunner) {
         runner.run(spec.job, {
           onStart: () => set({ kind: 'running', since: Date.now() }),
           onDone: (answer) => done({ kind: 'done', answer }),
-          onTooBig: () => done({ kind: 'tooBig' }),
+          onTooBig: (solver) => done({ kind: 'tooBig', solver }),
           onNotAnsweredYet: () => done({ kind: 'notAnsweredYet' }),
           onError: (message, solver) => done({ kind: 'failed', message, solver }),
         }),

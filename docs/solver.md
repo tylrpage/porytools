@@ -792,9 +792,20 @@ by key.
 One Web Worker per goal, with Cancel, and no split across workers. A **position cap** sized to
 about 10 s a goal on the owner's desktop (the aim is much faster); reaching it reads **"Too
 big for now"** with the feedback button, and counts as a bug or a missing rule, never a guess.
-The seeded, repeatable answer stays: the same inputs give the same answer. Decided, not built
-(#60, "The speed-up session" under "One model"): an estimated time left while a goal runs, the
-cap kept as a high safety limit, and a Too big that names the draw that was too wide.
+The seeded, repeatable answer stays: the same inputs give the same answer.
+
+**Too big names the draw** (M6b 42). Each group of a draw played is at least a position, so a
+draw whose groups that can happen outnumber the positions the cap has left answers Too big at
+once, before any of its groups is played (the reference search does the same with a chance's
+outcomes). A Too big answer (`Attempt::TooBig`) carries a solver section whose `tooBig` names
+the widest draw the line rules built (`widest`: `card`, whose draw it is; `drawn`, how many
+cards it drew or put in the prizes; `groups`, its groups that can happen), `draws` (the draws
+whose groups were played; one answered from the table of draw values or too wide isn't) and
+`positions` (searched when it gave up). The page shows it in one line under "Too big for now"
+("Widest draw: Lillie's Determination, 8 cards, 835,778 draw groups; 0 draws worked out").
+Neither changes an answer within the cap: a goal that answered answers the same. Decided, not
+built (#60, "The speed-up session" under "One model"): an estimated time left while a goal
+runs, the cap kept as a high safety limit.
 
 ### Tracing a line
 
@@ -872,7 +883,7 @@ A run that fails ("Couldn't find the odds: …") has **Copy error** instead: the
 
 Built (M6a 23). Both carry a `"solver"` section with what debugging needs, so a report can be
 understood before it's reproduced (`solver/src/solver/report.rs`, `SolverReport`; the format
-version stays 1, and older reports simply lack it; "Too big for now" has none):
+version stays 1, and older reports simply lack it):
 
 - **An answer's** `draws`: each draw on the answer's line tree, in the tree's order (a draw
   before the draws inside its groups, the options in order), each with `line` (the steps
@@ -894,6 +905,9 @@ version stays 1, and older reports simply lack it; "Too big for now" has none):
 - **An error's** `harmless`: the harmless stack where the line rules raised it (empty before
   any draw, and for errors raised before the rules run), and for `NotExact`, `notExact`: the
   card the draw counts apart and the draw. `draws` is empty.
+- **"Too big for now"'s** `tooBig` (M6b 42, "Running it"): the widest draw the line rules
+  built (`widest`: `card`, `drawn`, `groups`), the draws whose groups were played (`draws`),
+  and the positions searched (`positions`). `draws` and `harmless` are empty.
 
 A big answer's full section runs to megabytes (Lucario node 26: 74 draws, 15,428 groups,
 3.6 MB), too much to paste, so the report carries the first 40 draws and each draw's 20
@@ -2068,7 +2082,7 @@ What it showed:
    Cancel: the share of the line's draw groups finished, kept internally, against the time
    taken. No progress bar and no partial odds. The position cap stays as a high safety limit.
    A draw with more groups than the cap has left answers Too big at once, and Too big names
-   the draw and its group count.
+   the draw and its group count. **That half built in M6b 42** ("Running it").
 5. **Profiling** the cost per position on the slowest answered goals, with times before and
    after.
 

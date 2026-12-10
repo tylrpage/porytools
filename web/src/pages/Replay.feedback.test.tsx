@@ -128,14 +128,21 @@ describe('Report issue', () => {
     expect(sheet).not.toHaveTextContent("couldn't be checked")
   })
 
-  it('shows on "Too big for now", with no answer', async () => {
+  it('shows on "Too big for now", with no answer and the widest draw in its solver section', async () => {
     seed([inHand])
     const sheet = await open()
-    tooBig()
+    const tooBigReport = {
+      widest: { card: "Lillie's Determination", drawn: 8, groups: 835778 },
+      draws: 0,
+      positions: 12,
+    }
+    tooBig({ draws: [], harmless: [], tooBig: tooBigReport })
     fireEvent.click(within(sheet).getByRole('button', { name: KNOW }))
     fireEvent.click(within(sheet).getByRole('button', { name: 'Copy' }))
     await waitFor(() => expect(written).toHaveLength(1))
-    expect(JSON.parse(written[0]).answer).toBeNull()
+    const json = JSON.parse(written[0])
+    expect(json.answer).toBeNull()
+    expect(json.solver.tooBig).toEqual(tooBigReport)
   })
 
   it('shows on "Already true here"', async () => {

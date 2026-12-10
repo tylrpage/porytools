@@ -26,7 +26,9 @@ use super::line::{
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::pieces::{self, Need};
 use super::reach::names;
-use super::report::{Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport};
+use super::report::{
+    Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
+};
 use super::thin::{draw_range, shuffle_then_draw};
 use super::trace::{Scope, trace, trace_at, trace_step};
 use super::{
@@ -127,7 +129,7 @@ fn attempt_reporting<'a>(
                 competing = found.competing;
                 stopped = found.stopped;
             }
-            Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
+            Err(SolveError::TooBig) => return attempt(rules.too_big()),
             Err(e) => return Err(e.into()),
         }
     }
@@ -143,7 +145,7 @@ fn attempt_reporting<'a>(
     };
     let mut root = match best {
         Ok(root) => root,
-        Err(SolveError::TooBig) => return attempt(Attempt::TooBig),
+        Err(SolveError::TooBig) => return attempt(rules.too_big()),
         Err(error) => {
             let solver = Box::new(rules.error_report(&error));
             return Err(Failure { error, solver });
@@ -266,6 +268,10 @@ struct Rules<'r, 'c> {
     played: std::cell::RefCell<String>,
     /// Each error raised in a line, once, with the harmless stack where it was raised.
     raised: std::cell::RefCell<Vec<(SolveError, Vec<Vec<Print>>)>>,
+    /// The widest draw built so far, for a Too big answer.
+    widest: std::cell::RefCell<Option<WidestDraw>>,
+    /// How many draws had their groups played.
+    draws_played: std::cell::Cell<u32>,
 }
 
 /// A goal with pieces on the board, on the loop (`board.rs`).
@@ -327,6 +333,8 @@ impl<'r, 'c> Rules<'r, 'c> {
             group_rules: std::cell::RefCell::new(Vec::new()),
             played: std::cell::RefCell::new(String::new()),
             raised: std::cell::RefCell::new(Vec::new()),
+            widest: std::cell::RefCell::new(None),
+            draws_played: std::cell::Cell::new(0),
         }
     }
 
@@ -360,6 +368,33 @@ impl<'r, 'c> Rules<'r, 'c> {
             draws: Vec::new(),
             harmless,
             not_exact,
+            too_big: None,
+        }
+    }
+
+    /// A Too big answer, naming the widest draw built and how far the rules got.
+    fn too_big(&self) -> Attempt {
+        Attempt::TooBig {
+            solver: SolverReport {
+                too_big: Some(TooBigReport {
+                    widest: self.widest.borrow().clone(),
+                    draws: self.draws_played.get(),
+                    positions: self.positions.get(),
+                }),
+                ..SolverReport::default()
+            },
+        }
+    }
+
+    /// Notes a draw built with `groups` groups that can happen, the widest so far if it is.
+    fn note_draw(&self, card: &str, drawn: u32, groups: u64) {
+        let mut widest = self.widest.borrow_mut();
+        if widest.as_ref().is_none_or(|w| groups > w.groups) {
+            *widest = Some(WidestDraw {
+                card: card.to_string(),
+                drawn,
+                groups,
+            });
         }
     }
 
@@ -1408,8 +1443,21 @@ impl Rules<'_, '_> {
                 unexpanded(odds)
             });
         }
+        // Each group played is at least a position: a draw with more groups than the cap has
+        // left is Too big before any is played.
+        let groups: Vec<_> = draw.groups().into_iter().filter(|g| g.chance != 0.0).collect();
+        self.note_draw(playing, draw.drawn(), groups.len() as u64);
+        let left = self.max_positions.saturating_sub(self.positions.get());
+        if groups.len() as u64 > left {
+            trace_at!(
+                "Too big: {playing}'s draw has {} groups, {left} positions left",
+                groups.len()
+            );
+            return Err(SolveError::TooBig);
+        }
+        self.draws_played.set(self.draws_played.get() + 1);
         self.harmless.borrow_mut().push(draw.harmless_prints());
-        let line = self.groups_of(s, &draw, needs, playing);
+        let line = self.groups_of(s, &draw, groups, needs, playing);
         self.harmless.borrow_mut().pop();
         if let (Some(key), Ok(line)) = (key, &line) {
             self.draws.borrow_mut().insert(key, line.odds());
@@ -1498,6 +1546,7 @@ impl Rules<'_, '_> {
         &self,
         s: &Session,
         draw: &super::sure_outs::Draw,
+        groups: Vec<super::sure_outs::Group>,
         needs: &[Need],
         playing: &str,
     ) -> Result<LineStep, SolveError> {
@@ -1552,11 +1601,8 @@ impl Rules<'_, '_> {
             }),
             _ => None,
         };
-        for group in draw.groups() {
-            // A group that can't happen adds nothing (`Draw::groups` already leaves them out).
-            if group.chance == 0.0 {
-                continue;
-            }
+        // Only groups that can happen (`draw`).
+        for group in groups {
             let _scope = Scope::new();
             *self.target.borrow_mut() = playing_as.0.clone();
             self.before_shuffle.set(playing_as.1);

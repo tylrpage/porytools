@@ -5,4 +5,4 @@ import type { SolverReport } from "./SolverReport.ts";
 /**
  * One try at a question within a position cap (`attempt`): the answer, or too big.
  */
-export type Attempt = { "kind": "answer", answer: GoalAnswer, positions: number, } | { "kind": "tooBig" } | { "kind": "notAnsweredYet" } | { "kind": "failed", message: string, solver: SolverReport, };
+export type Attempt = { "kind": "answer", answer: GoalAnswer, positions: number, } | { "kind": "tooBig", solver: SolverReport, } | { "kind": "notAnsweredYet" } | { "kind": "failed", message: string, solver: SolverReport, };

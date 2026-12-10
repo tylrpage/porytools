@@ -194,7 +194,7 @@ fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
                 answer: GoalAnswer::AlreadyTrue,
                 positions,
             }) => Positions::answered(source, goal, positions, 1.0),
-            Ok(Attempt::TooBig) => Positions::unanswered(source, goal),
+            Ok(Attempt::TooBig { .. }) => Positions::unanswered(source, goal),
             other => panic!("{job}: {other:?}"),
         }
     };

@@ -1187,6 +1187,11 @@ impl Draw {
         classes.iter().map(|&c| v[c]).sum()
     }
 
+    /// How many cards the draw takes (to the hand, or to the prizes).
+    pub(super) fn drawn(&self) -> u32 {
+        self.count
+    }
+
     /// The groups, from every count vector (the tracked classes', then the harmless cards')
     /// that can happen: with weighed prizes a vector can have chance 0 (more copies prized
     /// than the record allows), and a group of only those would have an example hand the

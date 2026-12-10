@@ -32,6 +32,40 @@ pub struct SolverReport {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub not_exact: Option<NotExact>,
+    /// On a Too big answer: the widest draw the line rules built and how far they got.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub too_big: Option<TooBigReport>,
+}
+
+/// What a Too big answer names (`docs/solver.md`, "Running it"): the widest draw the line rules
+/// built, how many draws they worked out, and the positions searched when they gave up.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TooBigReport {
+    /// None when the rules built no draw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub widest: Option<WidestDraw>,
+    /// The draws whose groups were played (a draw answered from the table of draw values, or
+    /// too wide for the positions left, isn't counted).
+    pub draws: u32,
+    #[ts(type = "number")]
+    pub positions: u64,
+}
+
+/// A draw by its width: whose draw it is, how many cards it drew (or put in the prizes), and how
+/// many draw groups it had that can happen.
+#[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WidestDraw {
+    /// The card whose draw it is, by name.
+    pub card: String,
+    pub drawn: u32,
+    #[ts(type = "number")]
+    pub groups: u64,
 }
 
 /// A `NotExact` error's card and draw (`SolveError::NotExact`): `draw`'s draw counts `card`
