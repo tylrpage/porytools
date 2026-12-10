@@ -437,7 +437,9 @@ impl Search<'_> {
             .then(|| self.playable_before_a_shuffle(s, &pool, &harmless_card, pieces.is_some()))
             .flatten();
 
-        let thinners = thinning
+        // The thinning option (`Thinning`): a level with no thinning search keeps no thinnable
+        // class apart, and one with no harmless play no playable kind.
+        let thinners = (thinning && self.thinning.searches())
             .then(|| self.thinners(s, chance, &pool, prizes, decklist, &usable, &in_hand))
             .flatten();
 
@@ -552,7 +554,7 @@ impl Search<'_> {
         let playable_cap = |i: usize| {
             limits
                 .as_ref()
-                .filter(|_| harmless_print[i])
+                .filter(|_| harmless_print[i] && self.thinning.harmless_plays())
                 .and_then(|l| card_of(&pool[i].0).and_then(|c| l.cap(c)))
         };
         let limited = |i: usize| pieces_capped[i] || playable_cap(i).is_some();

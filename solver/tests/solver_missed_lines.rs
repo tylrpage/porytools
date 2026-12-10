@@ -15,7 +15,9 @@ use std::time::Instant;
 use porytools_solver::card_data::Cards;
 use porytools_solver::solver::missed_lines::{self, MissedLine, Source};
 use porytools_solver::solver::positions::{self, Positions};
-use porytools_solver::solver::{Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, rules_attempt};
+use porytools_solver::solver::{
+    Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, Thinning, rules_attempt,
+};
 
 mod common;
 use common::cards;
@@ -49,6 +51,7 @@ fn on_the_kept_real_nodes_the_line_rules_are_never_above_and_each_one_below_is_a
                 going: None,
                 speed_ups: SpeedUps::ALL,
                 expand: Expand::SHOWN,
+                thinning: Thinning::All,
             };
             let odds = match rules_attempt(&question, POSITION_CAP) {
                 Ok(Attempt::Answer {
@@ -126,6 +129,7 @@ fn runs_on_the_kept_nodes(wanted: impl Fn(&Source, &[String]) -> bool) -> Vec<Po
             going: None,
             speed_ups: SpeedUps::ALL,
             expand: Expand::SHOWN,
+            thinning: Thinning::All,
         };
         match rules_attempt(&question, POSITION_CAP) {
             Ok(Attempt::Answer {

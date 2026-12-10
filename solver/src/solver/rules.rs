@@ -114,7 +114,7 @@ fn attempt_reporting<'a>(
     if q.horizon != Horizon::ThisTurn || !(pieces::alternatives(q.goal).is_some() || of_pieces) {
         return Err(SolveError::NotAnsweredYet.into());
     }
-    let (search, s) = match open(
+    let (mut search, s) = match open(
         q.cards,
         q.record,
         q.node,
@@ -132,6 +132,7 @@ fn attempt_reporting<'a>(
         }
         Opened::Search(search, s) => (search, s),
     };
+    search.thinning = q.thinning;
     // Goals of pieces (In play, Can attack, Energy attached): the line, the outs and the piece
     // with no way all from the loop's ways (`rules/piece_outs.rs`).
     let rules = Rules::new(&search, max_positions, on_share).with_board(&s);
@@ -2219,7 +2220,10 @@ impl Rules<'_, '_> {
             if !outs.is_empty() {
                 return Order::Both(outs);
             }
-            return self.thinning_search(s, needs).map_or(Order::DrawFirst, |c| {
+            let thin = self
+                .thinning_search(s, needs)
+                .filter(|_| self.search.thinning.searches());
+            return thin.map_or(Order::DrawFirst, |c| {
                 self.thinning.set(true);
                 Order::SearchFirst(c)
             });
@@ -2633,6 +2637,9 @@ impl Rules<'_, '_> {
     /// (`Thin::harmless_play`, its coupling argument and Bench room condition in `thin.rs`).
     /// None when the decklist reads the hand's or the deck's size.
     fn harmless_play(&self, s: &Session) -> Option<Command> {
+        if !self.search.thinning.harmless_plays() {
+            return None;
+        }
         if self.board.is_some() {
             // Pieces on the board: their thin (`piece_outs.rs`: a harmless Item, the Energy onto
             // the Active when no way reads the attachment).

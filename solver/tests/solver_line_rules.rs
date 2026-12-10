@@ -11,8 +11,8 @@ use porytools_solver::engine::{ChanceKind, Command, Pause, Session};
 use porytools_solver::game;
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
-    Attempt, ChanceStep, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, OptionPlay,
-    Question, SpeedUps, rules_attempt, rules_table,
+    Attempt, ChanceStep, Expand, Goal, GoalAnswer, GroupCards, Horizon, LineOption, LineStep, LineTree,
+    OptionPlay, Question, SpeedUps, Thinning, rules_attempt, rules_table,
 };
 
 mod common;
@@ -36,6 +36,7 @@ fn question<'a>(cards: &'a Cards, record: &'a Record, goal: &'a Goal) -> Questio
         going: None,
         speed_ups: SpeedUps::ALL,
         expand: Expand::SHOWN,
+        thinning: Thinning::All,
     }
 }
 
@@ -582,6 +583,77 @@ fn node_67_lillies_groups_with_the_same_outs_are_told_apart_by_their_thinning_ca
     }
 }
 
+/// Node 67's "Unfair Stamp in hand" at a thinning level: the odds, and the steps up to Lillie's
+/// Determination's draw and that draw.
+fn node_67_at(cards: &Cards, record: &Record, thinning: Thinning) -> (f64, LineTree) {
+    let goal = in_hand_all(&["Unfair Stamp"]);
+    let question = Question {
+        node: Some(67),
+        thinning,
+        ..question(cards, record, &goal)
+    };
+    let attempt = rules_attempt(&question, POSITION_CAP);
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, tree, .. },
+        positions,
+    }) = attempt
+    else {
+        panic!("{thinning:?}: {attempt:?}");
+    };
+    eprintln!("node 67 at {thinning:?}: {odds}, {positions} positions");
+    (odds, *tree)
+}
+
+#[test]
+fn node_67_at_each_thinning_level_never_above_the_level_before() {
+    // The thinning option (#103): the speed-up session's by-hand switches gave 35.97% with
+    // every thinning line, 35.21% with rule 5's thinning search and the thinnable classes off,
+    // and 31.95% with the harmless plays before a shuffle off too. A level only drops lines.
+    let cards = cards();
+    let record = import_log(&cards, GAME);
+    let mut before = 1.0;
+    let mut groups_before = u32::MAX;
+    for (thinning, expected) in [
+        (Thinning::All, 0.3597),
+        (Thinning::NoSearches, 0.3521),
+        (Thinning::None, 0.3195),
+    ] {
+        let (odds, tree) = node_67_at(&cards, &record, thinning);
+        assert!((odds - expected).abs() < 0.00005, "{thinning:?}: {odds}");
+        assert!(odds <= before, "{thinning:?}: {odds} above {before}");
+        before = odds;
+        let s = Session::at(&cards, tree.record.clone(), tree.node, Some(1), 1).unwrap();
+        let (plays, _, step) = line_to_the_draw(&s, &tree.root);
+        assert_eq!(
+            plays.last().map(String::as_str),
+            Some("play Lillie's Determination")
+        );
+        let LineStep::Chance { outcomes, no_way, .. } = step else {
+            panic!("{step:?}");
+        };
+        // Below "All thinning" no thinnable card is kept apart.
+        if thinning != Thinning::All {
+            for o in outcomes {
+                let thinnable = o.group.iter().flatten().any(|g| g.thinnable);
+                assert!(!thinnable, "{thinning:?}: {o:?}");
+            }
+        }
+        // Each level keeps fewer classes apart: the draw has no more groups than the level before.
+        let count =
+            outcomes.iter().map(|o| o.groups.unwrap_or(1)).sum::<u32>() + no_way.map_or(0, |n| n.count);
+        eprintln!("  Lillie's draw: {count} groups");
+        assert!(
+            count <= groups_before,
+            "{thinning:?}: {count} groups, {groups_before} before"
+        );
+        groups_before = count;
+        // At "No thinning" no harmless play before the Supporter.
+        let harmless = ["play Air Balloon", "play Gravity Mountain"];
+        let thinned = plays.iter().any(|p| harmless.contains(&p.as_str()));
+        assert_eq!(thinned, thinning != Thinning::None, "{thinning:?}: {plays:?}");
+    }
+}
+
 /// Node 26 as the replay counts them (from 1): your turn 1 going second, before Lillie's
 /// Determination, with Fighting Gong in hand and no deck search yet (ticket M6a 09).
 const NODE_26: usize = 25;
@@ -713,4 +785,33 @@ fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
         assert!(plays.iter().any(|p| p == "play Hilda"), "{plays:?}");
         assert_eq!(took, ["Enriching Energy"], "{names:?}");
     }
+}
+
+#[test]
+fn alakazam_mirror_node_14_answers_within_the_pages_cap_at_the_default_thinning_level() {
+    // "Abra in hand" at the Alakazam mirror's node 14 was Too big with every thinning line
+    // (695,415 positions, M6b 39); with the thinnable classes off, "No thinning searches"
+    // (the page's default, #103), it fits the page's cap.
+    let cards = cards();
+    let record = import_log(&cards, "alakazam-mirror");
+    let goal = in_hand_all(&["Abra"]);
+    let question = Question {
+        node: Some(14),
+        thinning: Thinning::NoSearches,
+        ..question(&cards, &record, &goal)
+    };
+    let started = Instant::now();
+    let attempt = rules_attempt(&question, POSITION_CAP);
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, .. },
+        positions,
+    }) = attempt
+    else {
+        panic!("{attempt:?}");
+    };
+    eprintln!(
+        "mirror 14: {odds}, {positions} positions, {:.1} s",
+        started.elapsed().as_secs_f64()
+    );
+    assert!(positions <= POSITION_CAP);
 }

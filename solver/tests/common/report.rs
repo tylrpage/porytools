@@ -10,7 +10,7 @@ use porytools_solver::engine::{Command, Outcome, Pick, Session};
 use porytools_solver::game::Record;
 use porytools_solver::solver::{
     Attempt, Expand, Goal, Going, GroupCards, GroupSource, Horizon, LineStep, LineTree, Question, SolveError,
-    SolverReport, SpeedUps, reported_attempt, rules_attempt,
+    SolverReport, SpeedUps, Thinning, reported_attempt, rules_attempt,
 };
 use serde::Deserialize;
 
@@ -33,6 +33,10 @@ struct Job {
     horizon: Horizon,
     cards: String,
     going: Option<Going>,
+    /// The thinning option the page ran at; a report from before the option ran at "All
+    /// thinning".
+    #[serde(default)]
+    thinning: Thinning,
 }
 
 /// What the player's report said.
@@ -60,6 +64,7 @@ pub struct Report {
     pub goal: Goal,
     pub horizon: Horizon,
     pub going: Option<Going>,
+    pub thinning: Thinning,
     pub said: Said,
 }
 
@@ -81,6 +86,7 @@ impl Report {
             goal: serde_json::from_str(&file.job.goal).unwrap(),
             horizon: file.job.horizon,
             going: file.job.going,
+            thinning: file.job.thinning,
             said: file.report,
         }
     }
@@ -95,6 +101,7 @@ impl Report {
             going: self.going,
             speed_ups: SpeedUps::ALL,
             expand: Expand::SHOWN,
+            thinning: self.thinning,
         }
     }
 

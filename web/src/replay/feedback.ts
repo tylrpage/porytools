@@ -2,7 +2,7 @@
 // and sends the owner. A database can store it as-is later.
 import type { Skip } from '../game/types/Skip.ts'
 import type { SolverReport } from '../game/types/SolverReport.ts'
-import type { StudyGoal } from './study.ts'
+import { thinningOf, type StudyGoal } from './study.ts'
 
 /** What the JSON is written from. */
 export interface FeedbackInput {
@@ -70,9 +70,11 @@ export type ReportedSolver = Omit<SolverReport, 'draws'> & {
 }
 
 /** The feedback as JSON text. The goal is kept as the Study stores it, without its id (a
- *  page-local number) and its note (the player's, not about the line). */
+ *  page-local number) and its note (the player's, not about the line), and with its thinning
+ *  level always written: the run was made at it. */
 export function feedbackJson(input: FeedbackInput): string {
-  const { id: _id, note: _note, ...goal } = input.goal
+  const { id: _id, note: _note, ...stored } = input.goal
+  const goal = { ...stored, thinning: thinningOf(stored) }
   return JSON.stringify(
     {
       format: 'porytools-feedback',

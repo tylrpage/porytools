@@ -222,7 +222,8 @@ unknown. The log has one entry, "New game from your decklist", under Setup; the 
 a single point and the scrub buttons are disabled.
 
 ### The Analysis tab
-- **This node's goals**, each a card: the goal in words, the horizon, the result and
+- **This node's goals**, each a card: the goal in words, the horizon, the thinning option
+  (a dropdown that reruns the goal, `docs/solver.md`, "The thinning option"), the result and
   its line tree (folded). Under them **Add a goal**. With no goals here, the tab
   says "Ask how likely you were to reach a goal from here, and how." and the builder is
   already open. At the bottom, "3 more goals in this Study": links that jump to their

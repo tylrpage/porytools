@@ -48,6 +48,8 @@ describe('the feedback JSON', () => {
         node: 44,
         rows: goal.rows,
         horizon: 'thisTurn',
+        // Always written, the default for a goal stored without one: the level it ran at.
+        thinning: 'noSearches',
       },
       goalText: 'Solrock and Riolu in hand, this turn',
       answer: { odds: 0.87, line: ['Bench Meowth ex', 'Play Ultra Ball'] },

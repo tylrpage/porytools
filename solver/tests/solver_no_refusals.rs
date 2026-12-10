@@ -14,7 +14,8 @@ use porytools_solver::engine::{Pause, Session};
 use porytools_solver::game::state::Phase;
 use porytools_solver::game::{self, Record};
 use porytools_solver::solver::{
-    Attempt, CardGroup, Expand, Goal, GoalAnswer, Horizon, Question, SolveError, SpeedUps, rules_attempt,
+    Attempt, CardGroup, Expand, Goal, GoalAnswer, Horizon, Question, SolveError, SpeedUps, Thinning,
+    rules_attempt,
 };
 
 mod common;
@@ -126,6 +127,7 @@ fn failures(cards: &Cards, game: &str, cap: u64) -> (Vec<String>, usize) {
                 going: None,
                 speed_ups: SpeedUps::ALL,
                 expand: Expand::SHOWN,
+                thinning: Thinning::All,
             };
             let start = Instant::now();
             let attempt = rules_attempt(&question, cap);

@@ -9,6 +9,7 @@ import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
 import type { Skip } from '../game/types/Skip'
 import type { SolverReport } from '../game/types/SolverReport'
+import type { Thinning } from '../game/types/Thinning'
 import type { TooBigReport } from '../game/types/TooBigReport'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
@@ -26,7 +27,14 @@ import {
 } from './goals.ts'
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
-import type { GoalGoing, GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './study.ts'
+import {
+  thinningOf,
+  type GoalGoing,
+  type GoalHorizon,
+  type GoalPart,
+  type StudyGoal,
+  type StudyGroup,
+} from './study.ts'
 import { timeLeft } from './timeLeft.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
@@ -104,6 +112,7 @@ export default function Analysis({
   onCancel,
   onRerun,
   onEdit,
+  onThinning,
   onDelete,
   onNote,
   onJump,
@@ -122,6 +131,8 @@ export default function Analysis({
   onRerun(id: number): void
   /** Find odds on an edited goal: replaces it in place and reruns. */
   onEdit(id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
+  /** Sets a goal's thinning level and reruns it. */
+  onThinning(id: number, thinning: Thinning): void
   onDelete(id: number): void
   onNote(id: number, text: string | null): void
   onJump(node: StudyGoal['node']): void
@@ -204,6 +215,7 @@ export default function Analysis({
               onEdit(id, parts, groups, when)
             }}
             onEditCancel={() => setEditing(null)}
+            onThinning={(thinning) => onThinning(id, thinning)}
             onDelete={() => (view.goal.note ? setDeleting(view) : onDelete(id))}
             onNoting={(on) => setNoting(on ? id : null)}
             onNote={(text) => {
@@ -453,6 +465,7 @@ function GoalCard({
   onEdit,
   onEdited,
   onEditCancel,
+  onThinning,
   onDelete,
   onNoting,
   onNote,
@@ -470,6 +483,7 @@ function GoalCard({
   onEdit(): void
   onEdited(parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen): void
   onEditCancel(): void
+  onThinning(thinning: Thinning): void
   onDelete(): void
   onNoting(on: boolean): void
   onNote(text: string | null): void
@@ -494,6 +508,19 @@ function GoalCard({
       <p className="goal-words">{words}</p>
       <p className="muted small">{horizonWords(when)}</p>
       <HorizonLine when={when} />
+      {available && (
+        <div className="condition">
+          <select
+            aria-label="Thinning"
+            value={thinningOf(goal)}
+            onChange={(e) => onThinning(e.target.value as Thinning)}
+          >
+            <option value="all">All thinning</option>
+            <option value="noSearches">No thinning searches</option>
+            <option value="none">No thinning</option>
+          </select>
+        </div>
+      )}
       {(!available || status.kind === 'notAnsweredYet') && (
         <p className="goal-status muted">Not available yet</p>
       )}
@@ -549,6 +576,7 @@ function GoalCard({
               {`With your choices: ${wholePercent(picksOdds(status.answer.tree.root, lines.picks(goal.id)))}`}
             </p>
           )}
+          <ThinningLine thinning={thinningOf(goal)} />
           {status.answer.odds === 0 && (
             <NoWayLine noWay={status.answer.noWay} />
           )}
@@ -830,6 +858,19 @@ function SkippedLine({ count }: { count: number }) {
   return (
     <p className="muted small">
       {count} {plural(count, "line couldn't", "lines couldn't")} be checked: the odds may be low
+    </p>
+  )
+}
+
+/** The quiet note under the odds when thinning wasn't fully checked (docs/solver.md, "The
+ *  thinning option"), so a lower number is never silent; none at "All thinning". */
+function ThinningLine({ thinning }: { thinning: Thinning }) {
+  if (thinning === 'all') return null
+  return (
+    <p className="muted small">
+      {thinning === 'noSearches'
+        ? "Searches only for thinning weren't tried: the odds may be low"
+        : "Thinning wasn't tried: the odds may be low"}
     </p>
   )
 }

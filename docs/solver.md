@@ -2103,7 +2103,7 @@ What it showed:
    owner explores; the page says under the odds when thinning wasn't fully checked. A cutoff by
    the cards left in the deck replaces the default later, from what the owner sees. This
    replaces "No setting turns thinning off" (2026-12-02, under "Sure-out groups and the rules
-   before a draw").
+   before a draw"). **Built in M6b 40** ("The thinning option", below).
 3. **The harmless-play limits err high** (Tools up to the Pokémon in play and the Bench room,
    and so on) and the per-case patches go. With "No thinning" there are no limits at all, so
    the cost falls only on the levels with thinning on.
@@ -2122,6 +2122,44 @@ cutoff; widening the positions baseline to goals like the ones asked on the page
 three names, counts above 1); re-sizing the cap to about 10 s after these.
 
 The main measure is time; positions are reported beside it, since they don't always track it.
+
+### The thinning option (M6b 40)
+
+How much thinning the line rules try, set for a whole analysis at the node where the goal is
+set, and never changed during the turn (`Thinning`, on the `Question`; the goal's `thinning`
+in the Study). Three levels, a dropdown on each goal on the Replay page:
+
+| Level | Rule 5's thinning search | Thinnable classes | Harmless plays before a shuffle | Playable kinds |
+|---|---|---|---|---|
+| **All thinning** (`all`) | proposed | kept apart | made | kept apart |
+| **No thinning searches** (`noSearches`, the default) | not proposed | counted with the rest | made | kept apart |
+| **No thinning** (`none`) | not proposed | counted with the rest | not made | counted with the rest |
+
+A search played or kept before a shuffle (rule 3, including one that finds nothing useful)
+stays at every level: it is a choice toward the goal, not a thin. The default is "No thinning
+searches" while the owner explores; a cutoff by the cards left in the deck may replace it later
+("Deferred", above).
+
+*Why every level is exact.* A level only drops lines, so its answer is the best of fewer exact
+lines: never above the level before it, and exact for the lines it proposes. A class is kept
+apart only for a line that reads it: the thinnable classes only for rule 5's thin, the
+playable kinds only for the harmless plays (`Playable`). With the line gone, the class is read
+by no rule, so its cards are the rest, counted together ("Tracked and the rest"). The reference
+search tries every line and has no option.
+
+The page says under the odds when thinning wasn't fully checked, so a lower number is never
+silent: "Searches only for thinning weren't tried: the odds may be low" at "No thinning
+searches", "Thinning wasn't tried: the odds may be low" at "No thinning", nothing at "All
+thinning". Changing the dropdown reruns the goal. The Analysis report carries the level in
+its goal; a report from before the option has none and reproduces at "All thinning", as it
+ran. The kept comparisons, the report fixtures and the positions baseline run at "All
+thinning".
+
+Tests: Lucario node 67, "Unfair Stamp in hand", at each level (35.97%, 35.21%, 31.95%, as the
+speed-up session measured; no thinnable card kept apart below "All thinning", no harmless play
+at "No thinning", Lillie's draw no wider at each level); the Blank Item board before a Draw 4
+Supporter (Lunar Cycle's draw keeps the Blank Items apart and plays them at "All thinning", not
+at "No thinning"). The measuring test takes `MEASURE_THINNING`.
 
 ### Order of the build
 
@@ -2666,8 +2704,8 @@ disagree with the line tree). The closed form becomes how a chance step is count
   whatever searches can take is not exact. Taking a goal card isn't always better than taking
   a non-out: with Ultra Ball, Fighting Gong and Lunar Cycle for "Riolu and Lillie's", Ultra
   Ball on a Mega Lucario ex and Fighting Gong on Riolu thin two cards before the draw. No
-  setting turns thinning off (replaced 2026-12-09: a thinning option, "The speed-up session"
-  under "One model"): every thinning line stays, and non-outs are grouped by what
+  setting turns thinning off (replaced 2026-12-09 by the thinning option, built in M6b 40,
+  "The thinning option" under "One model"): every thinning line stays, and non-outs are grouped by what
   thinning reads, "how many can still leave the deck", each grouping with its written
   argument (as `inert.rs`) and on/off tests:
   1. **By zone**: a search reads only the deck, a discard cost only the hand, a recovery only

@@ -376,6 +376,13 @@ Getting cards out of the deck the player will draw from, so a draw finds an out 
 playing cards from the hand before a Supporter shuffles the hand back, or searching cards out.
 _Avoid_: dumping, deck thinning (just "thinning")
 
+**Thinning option**:
+How much thinning an analysis tries, set with its goal: **All thinning**, **No thinning
+searches** (the default: no search played only to thin, no thinnable cards kept apart) or **No
+thinning** (no harmless plays before a shuffle either). A lower level only drops lines, so its
+odds can be lower, never higher; the page says so under the odds.
+_Avoid_: thinning mode, thinning setting, speed setting
+
 **Thinnable**:
 Of a card in the deck that helps nothing this turn: a search still usable this turn could
 take it out as thinning. A **thinning card** is one a line did thin. Draw groups keep apart

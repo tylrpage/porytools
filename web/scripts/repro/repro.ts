@@ -133,7 +133,8 @@ const line = lineThrough(record)
 const states: State[] = [solver.fold({ ...record, nodes: [] })]
 for (const node of line) states.push(solver.fold(record, node))
 
-const goal: StudyGoal = { ...report.goal, id: 0 }
+// A report from before the thinning option ran at "All thinning".
+const goal: StudyGoal = { ...report.goal, id: 0, thinning: report.goal.thinning ?? 'all' }
 const from = analysisFrom(record, line, states, goal.node)
 const entries = analysisEntries(db, record, from.state, from.analyst)
 const spec = goalRunSpec(db, solver, record, from, entries, goal, analysisCards(db, record))
@@ -159,7 +160,16 @@ let now: string
 let nowSolver: SolverReport | undefined
 try {
   const attempt = JSON.parse(
-    wasm.line_tree(job.record, job.node, job.goal, job.horizon, job.cards, job.going, undefined),
+    wasm.line_tree(
+      job.record,
+      job.node,
+      job.goal,
+      job.horizon,
+      job.cards,
+      job.going,
+      job.thinning,
+      undefined,
+    ),
   ) as Attempt
   if (attempt.kind === 'answer' && attempt.answer.kind === 'odds') nowSolver = attempt.answer.solver
   if (attempt.kind === 'failed') nowSolver = attempt.solver
@@ -182,7 +192,9 @@ const then =
       : 'too big for now'
 
 console.log(`Report: ${report.goalText} (${report.turn}, node ${goal.node})`)
-console.log(`Job:    node ${job.node ?? 'start'}, ${job.horizon}, goal ${job.goal}`)
+console.log(
+  `Job:    node ${job.node ?? 'start'}, ${job.horizon}, thinning ${job.thinning}, goal ${job.goal}`,
+)
 console.log(`Then:   ${then}`)
 console.log(`Now:    ${now}`)
 console.log(`Same:   ${then === now ? 'yes' : 'no'}`)

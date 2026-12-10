@@ -8,6 +8,8 @@
 //!
 //! The cap defaults to the page's (`POSITION_CAP`); a goal that is Too big there shows its real
 //! size at a higher one. `MEASURE_ONLY=<text>` runs only the goals whose label contains it.
+//! `MEASURE_THINNING=all|noSearches|none` sets the thinning option (default `all`, as the kept
+//! comparisons run).
 //!
 //! Each answered goal also says how the page's estimated time left (M6b 43, "Running it")
 //! would have behaved: the estimate of the whole run's time (time taken / share finished) when
@@ -17,7 +19,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use porytools_solver::solver::{
-    Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, reported_attempt_sharing,
+    Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, Thinning, reported_attempt_sharing,
 };
 
 mod common;
@@ -103,8 +105,12 @@ fn estimate(shares: &[(f64, f64)], took: f64) -> String {
 }
 
 /// One goal's run within `cap`: positions and odds (or what came back instead), and the time.
-fn measure(kept: &Kept, cap: u64) -> (String, f64) {
+fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
     let run = |question: &Question| {
+        let question = &Question {
+            thinning,
+            ..*question
+        };
         let started = Instant::now();
         let shares = Mutex::new(Vec::new());
         let attempt = reported_attempt_sharing(question, cap, 1000, &|share| {
@@ -153,6 +159,7 @@ fn measure(kept: &Kept, cap: u64) -> (String, f64) {
                 going: None,
                 speed_ups: SpeedUps::ALL,
                 expand: Expand::SHOWN,
+                thinning: Thinning::All,
             })
         }
     }
@@ -166,6 +173,10 @@ fn the_speed_up_sessions_ten_goals() {
         .map(|v| v.replace(['_', ','], "").parse().expect("MEASURE_CAP: a number"))
         .unwrap_or(POSITION_CAP);
     let only = std::env::var("MEASURE_ONLY").ok();
+    let thinning: Thinning = std::env::var("MEASURE_THINNING").ok().map_or(Thinning::All, |v| {
+        serde_json::from_value(serde_json::Value::String(v))
+            .expect("MEASURE_THINNING: all, noSearches or none")
+    });
     let rows = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for (i, (label, kept)) in GOALS.iter().enumerate() {
@@ -174,7 +185,7 @@ fn the_speed_up_sessions_ten_goals() {
             }
             let rows = &rows;
             scope.spawn(move || {
-                let (result, took) = measure(kept, cap);
+                let (result, took) = measure(kept, cap, thinning);
                 rows.lock()
                     .unwrap()
                     .push((i, format!("{label}: {result}, {took:.1} s")));
@@ -183,7 +194,7 @@ fn the_speed_up_sessions_ten_goals() {
     });
     let mut rows = rows.into_inner().unwrap();
     rows.sort();
-    println!("Cap {cap} positions");
+    println!("Cap {cap} positions, thinning {thinning:?}");
     for (_, row) in rows {
         println!("{row}");
     }

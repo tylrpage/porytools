@@ -8,6 +8,7 @@ import {
   MAX_NOTE,
   type Study,
   type StudyGoal,
+  thinningOf,
 } from './study.ts'
 
 const record = { format: 'porytools-game', version: 1, nodes: [] } as unknown as GameRecord
@@ -131,6 +132,17 @@ describe('Study code', () => {
     expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
   })
 
+  it("carries a goal's thinning level, and a goal without one reads as the default", () => {
+    const goals: StudyGoal[] = [
+      { ...goal(0, 4), thinning: 'all' },
+      { ...goal(1, 4), thinning: 'none' },
+      goal(2, 4),
+    ]
+    const withGoals: Study = { record, notes: [], goals }
+    expect(decodeStudy(encodeStudy(withGoals))).toEqual({ study: withGoals })
+    expect(goals.map(thinningOf)).toEqual(['all', 'none', 'noSearches'])
+  })
+
   it('carries Can attack and Energy attached rows, Pokémon by name', () => {
     const goals: StudyGoal[] = [
       {
@@ -210,7 +222,8 @@ describe('Study code', () => {
     const unknownHorizon = { ...goal(0, 1), horizon: 'turn3' }
     const noRows = { node: 1, horizon: 'thisTurn' }
     const oddGoing = { ...goal(0, null), horizon: 'yourTurn1', going: 'third' }
-    for (const bad of [unknownPart, unknownHorizon, noRows, oddGoing])
+    const oddThinning = { ...goal(0, 1), thinning: 'some' }
+    for (const bad of [unknownPart, unknownHorizon, noRows, oddGoing, oddThinning])
       expect(decodeStudy(codeOf({ goals: [goal(0, 1), bad] }))).toEqual({
         error: expect.stringMatching(/goals/),
       })

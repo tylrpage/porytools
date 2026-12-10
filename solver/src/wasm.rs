@@ -126,7 +126,8 @@ const SHARE_EVERY: u64 = 1000;
 /// tree, within `max_positions` positions (`undefined`: no cap): an `Attempt` as JSON, the
 /// answer, too big, or failed with the report's solver section (`solver/report.rs`). The site's one call a goal. Arguments as
 /// for `odds`; `on_share`, if given, is called with the share of the run finished as it goes
-/// (`solver/progress.rs`, for the page's estimated time left).
+/// (`solver/progress.rs`, for the page's estimated time left). `thinning`: a `Thinning`
+/// (`all`, `noSearches` or `none`; `undefined`: `all`).
 #[wasm_bindgen]
 #[allow(clippy::too_many_arguments)]
 pub fn line_tree(
@@ -136,10 +137,15 @@ pub fn line_tree(
     horizon: &str,
     cards: &str,
     going: Option<String>,
+    thinning: Option<String>,
     max_positions: Option<f64>,
     on_share: Option<ShareCallback>,
 ) -> Result<String, JsError> {
     let going = parse_going(going)?;
+    let thinning: crate::solver::Thinning = match thinning {
+        Some(t) => serde_json::from_value(serde_json::Value::String(t))?,
+        None => crate::solver::Thinning::All,
+    };
     let record = parse(record)?;
     let goal: crate::solver::Goal = serde_json::from_str(goal)?;
     let horizon: crate::solver::Horizon = serde_json::from_value(serde_json::Value::String(horizon.into()))?;
@@ -153,6 +159,7 @@ pub fn line_tree(
         going,
         speed_ups: crate::solver::SpeedUps::ALL,
         expand: crate::solver::Expand::SHOWN,
+        thinning,
     };
     let cap = max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64);
     let attempt = match on_share {

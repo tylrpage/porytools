@@ -10,6 +10,7 @@ import type { GoalAnswer } from './types/GoalAnswer'
 import type { Going } from './types/Going'
 import type { Horizon } from './types/Horizon'
 import type { SolverReport } from './types/SolverReport'
+import type { Thinning } from './types/Thinning'
 import * as wasm from './wasm/porytools_solver.js'
 
 /** One run's arguments, as the WASM `line_tree` takes them. */
@@ -26,6 +27,8 @@ export interface OddsJob {
   cards: string
   /** Going first or second, for a setup horizon on a record that doesn't say. */
   going?: Going
+  /** How much thinning the line rules try (none: all of it). */
+  thinning?: Thinning
 }
 
 /** A message sent to a worker: a run's job, and the most positions it may search (none: no
@@ -35,9 +38,7 @@ export type AnalysisMessage = OddsJob & { id: number; max?: number }
 /** A run's answer (`json`, an `Attempt`) or error, or, while it goes, the share of it finished
  *  (0 to 1, never falling; docs/solver.md, "Running it"). */
 export type AnalysisReply =
-  | { id: number; json: string }
-  | { id: number; error: string }
-  | { id: number; share: number }
+  { id: number; json: string } | { id: number; error: string } | { id: number; share: number }
 
 /** What the runner needs of a worker (a Web Worker, or a stand-in). */
 export interface WorkerLike {
@@ -50,7 +51,17 @@ export interface WorkerLike {
 /** A worker's answer to a message, with the WASM loaded: JSON, or it throws. `onShare` is
  *  called with the share of the run finished as it goes. */
 export function answerMessage(m: AnalysisMessage, onShare?: (share: number) => void): string {
-  return wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards, m.going, m.max, onShare)
+  return wasm.line_tree(
+    m.record,
+    m.node,
+    m.goal,
+    m.horizon,
+    m.cards,
+    m.going,
+    m.thinning,
+    m.max,
+    onShare,
+  )
 }
 
 export interface RunEvents {

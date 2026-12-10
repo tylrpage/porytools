@@ -3,6 +3,7 @@
 // record opens as a Study with nothing else.
 import LZString from 'lz-string'
 import type { GameRecord } from '../game/solver.ts'
+import type { Thinning } from '../game/types/Thinning'
 
 /** Where a note sits: a main-line node (the record's node number), or null for the start
  *  (node 0 of a new game). */
@@ -65,7 +66,20 @@ export interface StudyGoal {
   going?: GoalGoing
   /** The custom groups its rows can name; none when it has none. */
   groups?: StudyGroup[]
+  /** How much thinning the analysis tries (docs/solver.md, "The thinning option"); none:
+   *  `DEFAULT_THINNING`. */
+  thinning?: Thinning
   note?: string
+}
+
+const THINNINGS: readonly Thinning[] = ['all', 'noSearches', 'none']
+
+/** The thinning option's default while the owner explores (docs/solver.md). */
+export const DEFAULT_THINNING: Thinning = 'noSearches'
+
+/** A goal's thinning level. */
+export function thinningOf(goal: Pick<StudyGoal, 'thinning'>): Thinning {
+  return goal.thinning ?? DEFAULT_THINNING
 }
 
 export interface Study {
@@ -179,6 +193,10 @@ function readGoals(value: unknown): StudyGoal[] | null {
     }
     const goal: StudyGoal = { id: goals.length, node: at, rows, horizon }
     if (going !== undefined) goal.going = going
+    if (g.thinning !== undefined) {
+      if (!THINNINGS.includes(g.thinning)) return null
+      goal.thinning = g.thinning
+    }
     if (g.groups !== undefined) {
       const groups = readGroups(g.groups)
       if (groups === null) return null

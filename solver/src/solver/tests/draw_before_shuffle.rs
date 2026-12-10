@@ -419,3 +419,112 @@ fn the_tables_give_the_same_answers_as_without_them_and_save_positions_with_the_
         }
     }
 }
+
+/// The answer at a thinning level (#103).
+fn answer_at(s: &Session<'static>, goal: &Goal, thinning: crate::solver::Thinning) -> GoalAnswer {
+    let record = s.record().clone();
+    let q = crate::solver::Question {
+        thinning,
+        ..super::line_rules::question(&record, goal)
+    };
+    match crate::solver::rules_attempt(&q, u64::MAX).unwrap() {
+        crate::solver::Attempt::Answer { answer, .. } => answer,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Lunar Cycle used first: its draw's groups (with the no-way ones), and whether a line after
+/// it plays a Blank Item.
+fn lunar_cycles_draw(answer: &GoalAnswer) -> (u32, bool) {
+    let GoalAnswer::Odds { tree, .. } = answer else {
+        panic!("already true");
+    };
+    let used = first_options(&tree.root)
+        .iter()
+        .find(|o| o.play == OptionPlay::UseAbility)
+        .expect("Lunar Cycle used before the Supporter");
+    let mut step = &*used.line;
+    let (outcomes, no_way) = loop {
+        match step {
+            LineStep::Command { next, .. } | LineStep::Choice { next, .. } => step = next,
+            LineStep::Options { options, .. } => step = &options[0].line,
+            LineStep::Chance { outcomes, no_way, .. } => break (outcomes, no_way),
+            LineStep::End { .. } => panic!("no draw"),
+        }
+    };
+    let groups = outcomes.iter().map(|o| o.groups.unwrap_or(1)).sum::<u32>() + no_way.map_or(0, |n| n.count);
+    // A line after the draw plays a Blank Item the draw brought.
+    let plays_blank = outcomes.iter().any(|o| {
+        let drawn: Vec<u32> = o
+            .nodes
+            .iter()
+            .flat_map(|n| &n.action.changes)
+            .flat_map(|c| match &c.kind {
+                crate::game::action::ChangeKind::Draw { cards, .. } => cards
+                    .iter()
+                    .filter(|nc| nc.card.as_deref() == Some(BLANK_ITEM))
+                    .map(|nc| nc.id)
+                    .collect(),
+                _ => Vec::new(),
+            })
+            .collect();
+        let mut step = o.next.as_deref();
+        while let Some(st) = step {
+            step = match st {
+                LineStep::Command { command, next, .. } => {
+                    if let crate::engine::Command::PlayCard { card } = command
+                        && drawn.contains(card)
+                    {
+                        return true;
+                    }
+                    Some(&**next)
+                }
+                LineStep::Choice { next, .. } => Some(&**next),
+                LineStep::Options { options, .. } => Some(&*options[0].line),
+                LineStep::Chance { .. } | LineStep::End { .. } => None,
+            };
+        }
+        false
+    });
+    (groups, plays_blank)
+}
+
+#[test]
+fn at_no_thinning_lunar_cycles_draw_keeps_no_blank_item_apart_and_plays_none() {
+    // The Blank Item board (#103): at "All thinning" Lunar Cycle's draw keeps apart how many
+    // Blank Items it drew, each played before the Supporter (a smaller deck to draw from); at
+    // "No thinning" no harmless play is made, so the Blank Items are counted with the rest:
+    // fewer groups, none plays a Blank Item, and odds no higher. "No thinning searches" has no
+    // thinning search to drop here: the same as "All thinning".
+    use crate::solver::Thinning;
+    let s = lunar_cycle_draw_4_and(
+        [FIGHTING, PSYCHIC, PSYCHIC],
+        1,
+        PSYCHIC,
+        &[(FIGHTING, 3), (BLANK_ITEM, 3), (PSYCHIC, 3)],
+    );
+    let goal = in_hand(RIOLU, 1);
+    let all = answer_at(&s, &goal, Thinning::All);
+    let searches = answer_at(&s, &goal, Thinning::NoSearches);
+    let none = answer_at(&s, &goal, Thinning::None);
+    let odds = |a: &GoalAnswer| match a {
+        GoalAnswer::Odds { odds, .. } => *odds,
+        _ => panic!("already true"),
+    };
+    let ((all_groups, all_plays), (none_groups, none_plays)) =
+        (lunar_cycles_draw(&all), lunar_cycles_draw(&none));
+    eprintln!(
+        "all {} ({all_groups} groups), no searches {}, none {} ({none_groups} groups)",
+        odds(&all),
+        odds(&searches),
+        odds(&none)
+    );
+    assert!(close(odds(&searches), odds(&all)));
+    assert!(odds(&none) <= odds(&searches) + 1e-12);
+    assert!(all_plays, "a Blank Item drawn is played at All thinning");
+    assert!(!none_plays, "no Blank Item is played at No thinning");
+    assert!(
+        none_groups < all_groups,
+        "{none_groups} groups, {all_groups} at All thinning"
+    );
+}

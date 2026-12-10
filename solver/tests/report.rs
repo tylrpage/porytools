@@ -205,3 +205,30 @@ fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), positions::PATH);
     positions::check_file(&path, |p| matches!(p.source, Source::Report { .. }), &visited);
 }
+
+#[test]
+fn a_report_job_runs_at_its_thinning_level_and_one_from_before_the_option_at_all() {
+    // The thinning option (#103): the page's job carries its level, and the reproduced run uses
+    // it. The kept fixtures are from before the option, so they run at "All thinning".
+    use porytools_solver::solver::Thinning;
+    let path = "tests/fixtures/reports/lucario-node-67-air-balloon.job.json";
+    let old = Report::load(path);
+    assert_eq!(old.thinning, Thinning::All);
+    let full = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(path);
+    let mut file: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(full).unwrap()).unwrap();
+    file["job"]["thinning"] = "none".into();
+    let copy = std::env::temp_dir().join("porytools-report-thinning-none.job.json");
+    std::fs::write(&copy, file.to_string()).unwrap();
+    let report = Report::load(copy.to_str().unwrap());
+    assert_eq!(report.thinning, Thinning::None);
+    assert_eq!(report.question().thinning, Thinning::None);
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, .. },
+        ..
+    }) = report.attempt()
+    else {
+        panic!("no answer");
+    };
+    // Lucario node 67 at "No thinning", as the speed-up session measured it.
+    assert!((odds - 0.3195).abs() < 0.00005, "{odds}");
+}

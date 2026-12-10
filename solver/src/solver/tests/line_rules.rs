@@ -29,6 +29,7 @@ pub(super) fn question<'a>(record: &'a Record, goal: &'a Goal) -> Question<'a> {
         going: None,
         speed_ups: SpeedUps::ALL,
         expand: Expand::SHOWN,
+        thinning: crate::solver::Thinning::All,
     }
 }
 

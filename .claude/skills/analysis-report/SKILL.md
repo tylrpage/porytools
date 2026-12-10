@@ -31,8 +31,9 @@ before anything is run. A big section is trimmed (40 draws, each draw's 20 likel
    `node scripts/repro/repro.ts <report.json>`
    It decodes the Study, builds the job the Replay page sends the solver (the page's own code,
    `src/replay/goalJob.ts`), writes `<slug>.job.json` beside the report, and reruns it in
-   WASM. It prints the report's result ("Then") and today's ("Now"), then the report's solver
-   section and today's. "Same: no" on a fresh main means someone already fixed it: check the
+   WASM at the report's thinning level (its goal's `thinning`; a report from before the
+   option ran at "All thinning", `docs/solver.md`, "The thinning option"). It prints the
+   report's result ("Then") and today's ("Now"), then the report's solver section and today's. "Same: no" on a fresh main means someone already fixed it: check the
    line before working on it.
 3. **Read the tree.** From `solver/`:
    `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`

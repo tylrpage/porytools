@@ -416,8 +416,39 @@ pub fn line_tree_going_with(
         going,
         speed_ups,
         expand,
+        thinning: Thinning::All,
     };
     answer(&q, u64::MAX)
+}
+
+/// The thinning option (`docs/solver.md`, "The thinning option"): how much thinning the line
+/// rules try, set for a whole analysis. A level only drops lines, so its odds are exact for the
+/// lines it proposes and never above the level before it.
+#[derive(Serialize, Deserialize, TS, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Thinning {
+    /// Every thinning line: rule 5's thinning search, the harmless plays before a shuffle.
+    #[default]
+    All,
+    /// No thinning search: rule 5's thin is not proposed, and draws keep no thinnable class
+    /// apart. The site's default.
+    NoSearches,
+    /// As `NoSearches`, and no harmless play before a shuffle-and-draw Supporter, so draws keep
+    /// no playable kind apart either.
+    None,
+}
+
+impl Thinning {
+    /// Whether rule 5's thinning search is proposed and thinnable classes are kept apart.
+    pub fn searches(self) -> bool {
+        self == Thinning::All
+    }
+
+    /// Whether harmless plays are made before a shuffle and playable kinds kept apart.
+    pub fn harmless_plays(self) -> bool {
+        self != Thinning::None
+    }
 }
 
 /// What is asked: the goal from a node, as for `line_tree_going_with`.
@@ -431,6 +462,8 @@ pub struct Question<'a> {
     pub going: Option<Going>,
     pub speed_ups: SpeedUps,
     pub expand: Expand,
+    /// How much thinning the line rules try (the reference search tries every line).
+    pub thinning: Thinning,
 }
 
 /// One try at a question within a position cap (`attempt`): the answer, or too big.

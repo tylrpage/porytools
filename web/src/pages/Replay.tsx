@@ -38,6 +38,7 @@ import {
 import type { Answer } from '../game/types/Answer'
 import type { ChoiceKey } from '../game/types/ChoiceKey'
 import type { Pick } from '../game/types/Pick'
+import type { Thinning } from '../game/types/Thinning'
 import type { PlayedPrints } from '../game/types/PlayedPrints'
 import type { Viewer as Seen } from '../game/types/Viewer'
 import { analysisEntries, analysisFrom, goalRunSpec } from '../replay/goalJob.ts'
@@ -79,6 +80,7 @@ import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
+  DEFAULT_THINNING,
   encodeStudy,
   isAvailable,
   studyHasWork,
@@ -1191,7 +1193,12 @@ function Viewer({
   })
   const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
-    goalBook.onChange([...allGoals, { id, node: nodeShown, ...goalBody(parts, groups), ...when }])
+    // A new goal is set at the default thinning level, kept with it.
+    const thinning = DEFAULT_THINNING
+    goalBook.onChange([
+      ...allGoals,
+      { id, node: nodeShown, ...goalBody(parts, groups), ...when, thinning },
+    ])
   }
   const editGoal = (id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
     goalBook.onChange(
@@ -1201,6 +1208,11 @@ function Viewer({
         return { ...rest, ...goalBody(parts, groups), ...when }
       }),
     )
+    goals.forget(id)
+  }
+  /** A goal's thinning level, set at its node for the whole analysis: the goal reruns. */
+  const thinGoal = (id: number, thinning: Thinning) => {
+    goalBook.onChange(allGoals.map((g) => (g.id === id ? { ...g, thinning } : g)))
     goals.forget(id)
   }
   const deleteGoal = (id: number) => {
@@ -1477,6 +1489,7 @@ function Viewer({
       onCancel={goals.cancel}
       onRerun={goals.rerun}
       onEdit={editGoal}
+      onThinning={thinGoal}
       onDelete={deleteGoal}
       onNote={noteGoal}
       onJump={jumpToGoal}
