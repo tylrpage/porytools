@@ -5,7 +5,7 @@
 //! `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`
 
 mod common;
-use common::report::{POSITION_CAP, Report, dump, hand, solver_section};
+use common::report::{POSITION_CAP, Report, board, dump, hand, solver_section};
 use porytools_solver::solver::missed_lines::Source;
 use porytools_solver::solver::positions::{self, Positions};
 use porytools_solver::solver::{Attempt, GoalAnswer, rules_attempt};
@@ -23,6 +23,7 @@ fn reproduce_a_report() {
         (None, None) => println!("Then:   too big for now"),
     }
     println!("Hand:   {}", hand(&report));
+    println!("Board:  {}", board(&report));
     if !said.feedback.is_empty() {
         println!("Player: {}", said.feedback);
     }

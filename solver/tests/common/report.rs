@@ -131,6 +131,31 @@ pub fn hand(report: &Report) -> String {
     names.join(", ")
 }
 
+/// The turn player's Pokémon in play (Active first, each with what's attached), their deck's
+/// size, and the commands the engine offers at the node with whether each is legal.
+pub fn board(report: &Report) -> String {
+    let at = Session::at(&report.cards, report.record.clone(), report.node, None, 1).unwrap();
+    let Some(player) = at.state().turn_player() else {
+        return String::new();
+    };
+    let me = &at.state().players[player as usize];
+    let mut out = String::new();
+    for pk in me.active.iter().chain(&me.bench) {
+        let top = *pk.stack.last().unwrap();
+        let attached: Vec<String> = pk.attached.iter().map(|&id| name(&at, id)).collect();
+        let _ = write!(out, "{} [{}]; ", name(&at, top), attached.join(", "));
+    }
+    let _ = write!(out, "deck {}", me.deck.size());
+    for (command, verdict) in at.legal_commands() {
+        let _ = write!(
+            out,
+            "
+        {command:?}: {verdict:?}"
+        );
+    }
+    out
+}
+
 /// The line tree in words, one step a line, indented by depth: commands and choices by card
 /// name, each option with its odds, each draw group with its chance, odds, name, thinning
 /// count, example hand and the deck's size after it.
