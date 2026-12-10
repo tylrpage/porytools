@@ -48,11 +48,34 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
 1. Read it: `gh issue view <n> --repo <repo> --comments` (the last marked comment holds the
    question or the defaults). Read the code or specs it points at only as far as you need to
    give a recommendation.
-2. Put it to the owner in the `grilling` round format, headed by the issue's link
-   (`https://github.com/<repo>/issues/<n>`) so they can cross-reference it: the question in one or two lines,
-   the options, your recommendation and why. For rulings, quote what `docs/rulings.md`, the
-   rulebook and the compendium say. For a failure, say what failed and whether to retry,
-   fix the ticket, or drop it.
+2. Put it to the owner. A **confirm-default** issue always takes this shape:
+
+   ```
+   https://github.com/<repo>/issues/<n>
+   **#<n> <issue title>**
+
+   <Two or three lines: what the ticket built and why it exists (the problem or
+   milestone it serves), in the owner's terms, not the code's.>
+
+   1. <default 1, word for word from the built comment>
+      → **Recommend: confirm | change to <X>.** <Why, with a real card when one
+      applies: name it and what it does, e.g. "Ultra Ball discards 2 then searches,
+      so ...". No card when the default isn't about card behaviour.>
+   2. <default 2, word for word>
+      → **Recommend: ...** <why>
+   ...
+   ```
+
+   Every default the comment lists, numbered in its order, quoted exactly (no
+   paraphrase, no merging, no dropping). The recommendation sits under its own default,
+   never collected at the end. Close with one line on how to answer ("confirm all", or
+   numbers to change).
+
+   A **needs-owner** issue uses the same head (link, title, context), then the
+   `grilling` round format: the question in one or two lines, the options, your
+   recommendation and why, with real cards where they apply. For rulings, quote what
+   `docs/rulings.md`, the rulebook and the compendium say. For a failure, say what failed
+   and whether to retry, fix the ticket, or drop it.
 3. When the owner answers, write the decision note: one to three lines, the decision and
    anything the next session must know. Only the decision: not the owner's reasoning in
    their words, not side remarks, nothing they'd rather keep out of a public record. Post it

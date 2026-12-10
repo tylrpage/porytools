@@ -134,9 +134,12 @@ owner can also just comment on the issue and run `requeue`: the next session rea
 comment.
 
 How the unblock session works with the owner:
-- Head each issue with its link, so the owner can cross-reference it.
-- Show every default the built comment lists, as written; don't filter them. (Leaving out
-  settled points is the queue session's job: `queue-session-rules.md`.)
+- Every issue in one shape (the template is in the `queue` skill's Unblock step 2): its
+  link, its title, two or three lines on what the ticket does and why it exists, then the
+  defaults as a numbered list, each with its recommendation and why right under it, using
+  real cards where they apply.
+- Show every default the built comment lists, word for word; don't filter or paraphrase
+  them. (Leaving out settled points is the queue session's job: `queue-session-rules.md`.)
 - Confirm only what the owner explicitly confirmed. When they answer some defaults (overturn
   3 and 6, say), ask about the rest before posting "other defaults confirmed" or removing
   `confirm-default`.
