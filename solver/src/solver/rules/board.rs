@@ -25,6 +25,7 @@ use crate::game::action::{ChangeKind, ConditionKind};
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
 use crate::game::{Id, Print};
 
+use super::super::line::Piece;
 use super::super::pieces::{self, Need};
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::way_facts::{
@@ -796,7 +797,7 @@ impl Rules<'_, '_> {
         kept: &[Id],
     ) -> Result<Option<BoardPlay>, SolveError> {
         let wanted = self.wanted();
-        if wanted.iter().any(|way| self.dead(s, way)) || self.short_together(s) {
+        if wanted.iter().any(|way| self.dead(s, way)) || !self.competing(s, wanted).is_empty() {
             return Ok(Some(BoardPlay::Decided(Decision::End)));
         }
         for way in wanted {
@@ -900,32 +901,45 @@ impl Rules<'_, '_> {
         free < benching
     }
 
-    /// Whether the wanted Pokémon are short together of more than the turn can give
-    /// (`docs/solver.md`, "Shared limits"): with nothing that accelerates and no Stadium in play
-    /// that another could replace, the one attachment fills one Pokémon, so two Pokémon short of
-    /// Energy (a wanted Pokémon in play short for its Energy piece, or the Active short for the
-    /// retreat a Can attack part's retreat way takes) leave no way, though each alone has one.
-    /// Each shortage only falls by an attachment: a fact no later play undoes.
-    fn short_together(&self, s: &Session) -> bool {
-        let wanted = self.wanted();
+    /// The pieces that compete for what the turn can give (`docs/solver.md`, "Shared limits"),
+    /// when there aren't enough for all of them though each alone has a way: the wanted
+    /// Pokémon short of Energy with one attachment (`short_together`), or the ones needing a
+    /// Bench place each with too few places (`bench_together`). Empty when none compete so.
+    /// Each a fact no later play undoes.
+    pub(super) fn competing<'w>(&self, s: &Session, wanted: &'w [Wanted]) -> Vec<(&'w Wanted, Piece)> {
+        let short = self.short_together(s, wanted);
+        if !short.is_empty() {
+            return short;
+        }
+        self.bench_together(s, wanted)
+    }
+
+    /// The pieces short together of more Energy than the turn can give: with nothing that
+    /// accelerates and no Stadium in play that another could replace, the one attachment fills
+    /// one Pokémon, so two Pokémon short of Energy (a wanted Pokémon in play short for its
+    /// Energy piece, or the Active short for the retreat a Can attack part's retreat way takes,
+    /// that way's Active piece) leave no way, though each alone has one. Each shortage only
+    /// falls by an attachment: a fact no later play undoes.
+    fn short_together<'w>(&self, s: &Session, wanted: &'w [Wanted]) -> Vec<(&'w Wanted, Piece)> {
         if wanted.len() < 2 || energy_attached_this_turn(s.state(), self.search.player) {
-            return false;
+            return Vec::new();
         }
         let stadium_may = wanted.iter().any(Wanted::can_attack) && !s.state().stadium.is_empty();
         if stadium_may || self.accelerates(s) {
-            return false;
+            return Vec::new();
         }
-        let mut short: Vec<Id> = Vec::new();
-        let mut add = |id: Id| {
-            if !short.contains(&id) {
-                short.push(id);
+        let mut short: Vec<(Id, &Wanted, Piece)> = Vec::new();
+        let mut add = |id: Id, way: &'w Wanted, piece: Piece| {
+            if !short.iter().any(|(old, _, _)| *old == id) {
+                short.push((id, way, piece));
             }
         };
         for way in wanted {
-            if let Some((x, cost)) = self.target_x(s, way)
-                && self.short(s, x, &cost, &[]) > 0
-            {
-                add(x);
+            if let Some((x, cost)) = self.target_x(s, way) {
+                let units = self.short(s, x, &cost, &[]);
+                if units > 0 {
+                    add(x, way, Piece::Energy { units });
+                }
             }
             if way.can_attack()
                 && way.place == Place::Active
@@ -934,10 +948,83 @@ impl Rules<'_, '_> {
                 && let Some(1..) = self.retreat_short(s)
                 && let Some(active) = s.state().players[self.search.player as usize].active.as_ref()
             {
-                add(active.stack[0]);
+                add(active.stack[0], way, Piece::Active);
             }
         }
-        short.len() > 1
+        if short.len() < 2 {
+            return Vec::new();
+        }
+        short.into_iter().map(|(_, way, piece)| (way, piece)).collect()
+    }
+
+    /// The In play pieces that each need a Bench place of their own, when there are more of them
+    /// than free places and no card of the decklist makes room: a wanted Pokémon not in play
+    /// whose only way into play is benching a Basic X (nothing in play it can evolve from now).
+    /// Wanted Pokémon one card could be both are left out, as the goal may count one Pokémon for
+    /// both. The Bench only fills up this turn but by a card that makes room: a fact no later play
+    /// undoes.
+    fn bench_together<'w>(&self, s: &Session, wanted: &'w [Wanted]) -> Vec<(&'w Wanted, Piece)> {
+        if wanted.len() < 2 {
+            return Vec::new();
+        }
+        let state = s.state();
+        let player = self.search.player;
+        let cards = self.search.cards;
+        let decklist = s.record().start.players[player as usize]
+            .deck
+            .contents
+            .clone()
+            .unwrap_or_default();
+        if decklist
+            .iter()
+            .any(|(print, _)| cards.of_print(print).is_some_and(makes_bench_room))
+        {
+            return Vec::new();
+        }
+        let in_play = self.in_play(s);
+        let basics = |way: &Wanted| -> Vec<&str> {
+            decklist
+                .iter()
+                .filter(|(print, _)| {
+                    cards
+                        .of_print(print)
+                        .is_some_and(|card| card.is_basic_pokemon() && self.is_x(way, print, card))
+                })
+                .map(|(print, _)| print.as_str())
+                .collect()
+        };
+        let needing: Vec<&Wanted> = wanted
+            .iter()
+            .filter(|way| {
+                way.put == Put::Plain
+                    && way.moved != Move::Stay
+                    && self.x_placed(s, way).is_none()
+                    && !in_play.iter().any(|pk| {
+                        (pk.active && self.is_x(way, pk.top_print, pk.top))
+                            || (Self::place_allows(way, pk.active)
+                                && s.can_evolve_now(pk.bottom)
+                                && decklist.iter().any(|(print, _)| {
+                                    cards.of_print(print).is_some_and(|c| {
+                                        self.is_x(way, print, c)
+                                            && c.evolves_from.as_deref() == Some(pk.top.name.as_str())
+                                    })
+                                }))
+                    })
+                    && !basics(way).is_empty()
+            })
+            .collect();
+        let shared = needing.iter().enumerate().any(|(i, a)| {
+            let of_a = basics(a);
+            needing[i + 1..]
+                .iter()
+                .any(|b| basics(b).iter().any(|print| of_a.contains(print)))
+        });
+        let free = crate::game::queries::bench_limit(state, player)
+            .saturating_sub(state.players[player as usize].bench.len());
+        if shared || needing.len() <= free {
+            return Vec::new();
+        }
+        needing.into_iter().map(|way| (way, Piece::InPlay)).collect()
     }
 
     /// Whether the command takes away what a part counts (`docs/solver.md`, "A play that takes

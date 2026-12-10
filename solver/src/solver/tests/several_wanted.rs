@@ -16,7 +16,7 @@
 //! A Pokémon put into play this turn can't evolve (the engine's timing rule). Hariyama (a Stage 1
 //! with no Makuhita evolvable) can't be played.
 
-use super::can_attack::{add, best_line, can_attack, decklist, lucario, no_way_of};
+use super::can_attack::{add, best_line, can_attack, competing_of, decklist, lucario, no_way_of};
 use super::draws_on_pieces::{c, deck_size};
 use super::in_play_piece::in_play;
 use super::inert::{SOLROCK, SWITCH, play_first};
@@ -24,7 +24,7 @@ use super::line_rules::question;
 use super::*;
 use crate::cards::testing::{DRAW_4_SUPPORTER, in_hand as hand_ids};
 use crate::engine::{Command, Session};
-use crate::solver::{Attempt, GoalAnswer, LineStep, OptionPlay, Piece, Place, rules_attempt};
+use crate::solver::{Attempt, GoalAnswer, LineStep, NoWay, OptionPlay, Piece, Place, rules_attempt};
 
 fn and(parts: Vec<Goal>) -> Goal {
     Goal::And { parts }
@@ -97,8 +97,25 @@ fn two_basics_with_one_bench_place_is_0_though_each_alone_holds() {
     let s = two_basics(&[MAKUHITA, MAKUHITA, MAKUHITA, MAKUHITA]);
     let (odds, answer) = checked(&s, &riolu_and_solrock(), "two Basics, one place");
     assert_eq!(odds, 0.0);
-    // Each piece alone has a way: none is named.
+    // Each piece alone has a way: the two that compete for the one place are named.
     assert_eq!(no_way_of(&answer), None);
+    assert_eq!(
+        competing_of(&answer),
+        [
+            NoWay {
+                name: "Riolu".into(),
+                piece: Piece::InPlay,
+            },
+            NoWay {
+                name: "Solrock".into(),
+                piece: Piece::InPlay,
+            },
+        ]
+    );
+    let GoalAnswer::Odds { tree, .. } = &answer else {
+        panic!("already true");
+    };
+    assert_eq!(tree.root, LineStep::End { reached: false });
     for part in [in_play(RIOLU, Place::InPlay), in_play(SOLROCK, Place::InPlay)] {
         assert_eq!(checked(&s, &part, "one of two Basics, one place").0, 1.0);
     }
@@ -244,6 +261,7 @@ fn two_wanted_pokemon_that_must_both_be_active_are_0_naming_the_active_piece() {
         assert_eq!(odds, 0.0);
         let no_way = no_way_of(&answer).expect("a piece with no way");
         assert_eq!(no_way.piece, Piece::Active);
+        assert_eq!(competing_of(&answer), []);
         assert!(
             ["Riolu", "Mega Lucario ex"].contains(&no_way.name.as_str()),
             "{no_way:?}"

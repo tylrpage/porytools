@@ -11,7 +11,7 @@
 //! to 1 of your Benched Fighting Pokémon." The test-only Draw 4 Supporter: "Shuffle your hand
 //! into your deck. Then, draw 4 cards." Basic Energy provides its one type.
 
-use super::can_attack::{best_line, can_attack, checked, lucario, no_way_of, outs_of};
+use super::can_attack::{best_line, can_attack, checked, competing_of, lucario, no_way_of, outs_of};
 use super::draws_on_pieces::{board, c, deck_size};
 use super::inert::{PSYCHIC, SWITCH};
 use super::*;
@@ -70,6 +70,7 @@ fn two_types_with_nothing_accelerating_is_0_naming_the_energy_piece() {
             piece: Piece::Energy { units: 2 },
         })
     );
+    assert_eq!(competing_of(&answer), []);
     for part in [
         energy_on(MEGA_LUCARIO_EX, Some("Fighting"), 2),
         energy_on(MEGA_LUCARIO_EX, Some("Psychic"), 1),

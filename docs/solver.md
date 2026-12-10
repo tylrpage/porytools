@@ -1376,6 +1376,30 @@ the odds stay exact and the positions baseline shows the cost (owner, 2026-12-09
 together, the page names the ones that compete: "No way to get all of these this turn: 1 more
 Energy onto Mega Lucario ex, 1 more Energy onto Riolu."
 
+**Built (#96, `Rules::competing`, `piece_answer`).** The answer's `competing` lists the pieces
+that compete, in the goal's order, each worded on the page as its own line is today ("1 more
+Energy onto Riolu", "Solrock into play", "Makuhita into the Active Spot"); `noWay` and
+`competing` are never both set. An alternative whose wanted Pokémon each have a way is dead
+together when they compete for one of two limits, each a fact no later play undoes:
+- **the attachment** (`short_together`, below): each Pokémon short of Energy names its Energy
+  piece with the units it is short; the Active short for a retreat way names that way's Active
+  piece;
+- **Bench places** (`bench_together`): more wanted Pokémon than free places that can only get
+  into play by benching a Basic X (not in play, nothing in play they can evolve from now, not a
+  Bench part's X in the Active Spot), and no card of the decklist makes room. Each names its In
+  play piece. Wanted Pokémon one Basic of the decklist could be both are left out, since the
+  goal may count one Pokémon for both. The board rules end a line there too.
+
+When every alternative is dead, a part with no way in any alternative by itself is named as
+before; else the first alternative dead together names its competing pieces; with no
+alternative dead together the naming is unchanged. An alternative dead together gives no outs.
+A 0% the rules merely find names nothing. Tests: `several_energy.rs` (each short 1 with
+nothing accelerating, naming both Energy pieces; the retreat and Solrock, naming Makuhita's
+Active piece and Solrock's Energy; the Energy Attach Item in the deck and nothing drawing it,
+0% naming nothing), `several_wanted.rs` (two Basics and one place, naming both In play pieces;
+two that must be Active, the Active piece alone), `folded_parts.rs` (one piece alone, as
+before). The page: `Replay.goal-parts.test.tsx`.
+
 **Outs** stay one flat list, every wanted Pokémon's together: a search or a draw serves
 several parts, so sections per Pokémon would repeat them.
 
@@ -1417,12 +1441,12 @@ wanted Pokémon (`board_play`):
 The draw groups track the Active piece's switching cards and retreat Energy whether X is
 Active or not when the goal has several wanted Pokémon (`pieces_tracked`): a play toward one
 can take another out of the Active Spot. Pruning together (built in #95, below) and "No way to
-get all of these" (not built) came later: with the Bench short every use is an option and each
-line ends when a wanted Pokémon is dead, so the odds are exact; only the naming waits.
+get all of these" (#96, "No way" above) came later: with the Bench short every use is an option
+and each line ends when a wanted Pokémon is dead, so the odds are exact.
 
 Tests (`tests/several_wanted.rs`), each equal to the reference search, with the positions the
 rules visited: two Basics, two Bench places (benched at once; 3); one place (0%, each alone
-100%; 3); one place and Dudunsparce (each bench an option, then Run Away Draw makes room; 17);
+100%; 0 since #96, the pieces named at once); one place and Dudunsparce (each bench an option, then Run Away Draw makes room; 17);
 "Riolu in play and Mega Lucario ex in play", the old Riolu evolving and the new one benched
 (6); the same with the Draw 4 Supporter after the evolve, looking for the Riolu the evolve took
 away (30 and 42, with 1 and 2 Riolu in the deck); Can attack with Mega Lucario ex and Solrock
@@ -1446,7 +1470,7 @@ ask for Energy; `board::alternatives` no longer gives up. What is new for the En
   accelerating and no Stadium in play under a Can attack part, two Pokémon short (a wanted
   Pokémon in play short of its Energy, or the Active short of its Retreat Cost for a retreat
   way) leave no way: one attachment fills one Pokémon. It's 0% at once, though each part alone
-  has a way. No piece is named yet ("No way to get all of these" is the next ticket). Each
+  has a way. The pieces that compete are named (#96, "No way" above). Each
   shortage only falls by an attachment, so it is a fact no later play undoes; a wanted Pokémon
   not in play yet isn't counted (its shortage isn't known), and its line ends when it is put
   into play short.

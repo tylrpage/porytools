@@ -154,6 +154,14 @@ pub(super) fn no_way_of(answer: &GoalAnswer) -> Option<NoWay> {
     no_way.as_deref().cloned()
 }
 
+/// The pieces a 0% answer names as competing: each has a way alone, together none.
+pub(super) fn competing_of(answer: &GoalAnswer) -> Vec<NoWay> {
+    let GoalAnswer::Odds { competing, .. } = answer else {
+        panic!("already true");
+    };
+    competing.clone()
+}
+
 /// The commands and choices of the best line, in words: each command's card ("Switch",
 /// "attach Basic Fighting Energy", "retreat"), and each choice's picks.
 pub(super) fn best_line(s: &Session<'static>, answer: &GoalAnswer) -> Vec<String> {

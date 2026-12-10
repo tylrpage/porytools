@@ -6,7 +6,8 @@ import type { Skip } from "./Skip.ts";
 import type { SolverReport } from "./SolverReport.ts";
 
 /**
- * The answer from a node, with its line tree.
+ * The answer from a node, with its line tree. Made once per answer, so its size doesn't
+ * matter.
  */
 export type GoalAnswer = { "kind": "alreadyTrue" } | { "kind": "odds", odds: number, tree: LineTree, 
 /**
@@ -32,4 +33,12 @@ solver: SolverReport,
  * For a 0% answer because a piece of the goal has no way left this turn (M6b 08,
  * `docs/solver.md`, "Pieces and ways"): which, for the page's line.
  */
-noWay?: NoWay, };
+noWay?: NoWay, 
+/**
+ * For a 0% answer because pieces that each have a way alone have none together (M6b 35,
+ * `docs/solver.md`, "Several board parts in one `and`", "No way"): the pieces that
+ * compete, in the goal's order ("No way to get all of these this turn: 1 more Energy
+ * onto Mega Lucario ex, 1 more Energy onto Riolu"). Empty otherwise; never set with
+ * `no_way`.
+ */
+competing: Array<NoWay>, };

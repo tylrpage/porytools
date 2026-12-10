@@ -15,7 +15,9 @@
 //! an Energy attached part with no type counts Energy cards. A Pokémon put into play this turn
 //! can't evolve (the engine's timing rule).
 
-use super::can_attack::{active, add, attach, benched, best_line, can_attack, decklist, no_way_of};
+use super::can_attack::{
+    active, add, attach, benched, best_line, can_attack, competing_of, decklist, no_way_of,
+};
 use super::draws_on_pieces::{c, deck_size};
 use super::in_play_piece::in_play;
 use super::inert::{PSYCHIC, SOLROCK, SWITCH, play_first};
@@ -24,7 +26,7 @@ use super::*;
 use crate::cards::testing::{DRAW_4_SUPPORTER, ENERGY_ATTACH_ITEM, in_hand, with_in_discard};
 use crate::engine::{Command, Session};
 use crate::game::Id;
-use crate::solver::{Attempt, GoalAnswer, LineStep, Place, rules_attempt};
+use crate::solver::{Attempt, GoalAnswer, LineStep, NoWay, Piece, Place, rules_attempt};
 
 fn and(parts: Vec<Goal>) -> Goal {
     Goal::And { parts }
@@ -195,14 +197,45 @@ fn x_and_y_each_short_1_with_nothing_accelerating_is_0_at_once() {
         root(&answer)
     );
     assert!(positions <= 1, "{positions}");
-    // No line names a piece yet (the next ticket).
+    // No piece has no way alone: the two that compete are named, in the goal's order.
     assert_eq!(no_way_of(&answer), None);
+    assert_eq!(
+        competing_of(&answer),
+        [
+            NoWay {
+                name: "Riolu".into(),
+                piece: Piece::Energy { units: 1 },
+            },
+            NoWay {
+                name: "Makuhita".into(),
+                piece: Piece::Energy { units: 1 },
+            },
+        ]
+    );
     for part in [
         energy_on(RIOLU, Some("Fighting"), 1),
         energy_on(MAKUHITA, Some("Fighting"), 1),
     ] {
         assert_eq!(checked(&s, &part, "one of the two").0, 1.0);
     }
+}
+
+#[test]
+fn x_and_y_each_short_1_with_an_accelerator_out_of_reach_names_nothing() {
+    // The Energy Attach Item is in the deck and nothing draws it: 0%, but the deck still holds
+    // a way, so no piece is named.
+    let s = team(
+        MAKUHITA,
+        &[RIOLU],
+        &[],
+        &[FIGHTING, FIGHTING],
+        &[FIGHTING],
+        &[(ENERGY_ATTACH_ITEM, 1)],
+    );
+    let (odds, answer, _) = checked(&s, &riolu_and_makuhita(), "each short 1, the Item out of reach");
+    assert_eq!(odds, 0.0);
+    assert_eq!(no_way_of(&answer), None);
+    assert_eq!(competing_of(&answer), []);
 }
 
 #[test]
@@ -266,6 +299,21 @@ fn can_attack_needing_the_retreats_energy_and_y_short_1() {
         matches!(root(&answer), LineStep::End { reached: false }),
         "{:?}",
         root(&answer)
+    );
+    // The retreat's way gets Makuhita Active alone, and Solrock has its way alone.
+    assert_eq!(no_way_of(&answer), None);
+    assert_eq!(
+        competing_of(&answer),
+        [
+            NoWay {
+                name: "Makuhita".into(),
+                piece: Piece::Active,
+            },
+            NoWay {
+                name: "Solrock".into(),
+                piece: Piece::Energy { units: 1 },
+            },
+        ]
     );
     // Switch in the hand: Switch, the attachment onto Solrock.
     let s = retreat_and_solrock(&[SWITCH], &[]);

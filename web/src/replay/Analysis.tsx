@@ -396,19 +396,33 @@ function Running({ since, onCancel }: { since: number; onCancel(): void }) {
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
-/** The piece of the goal with no way left, for a 0% answer ("No way to get 2 more Energy onto
- *  Mega Lucario ex this turn", "No way to get Solrock into your hand this turn"). */
-function noWayWords({ name, piece }: NoWay): string {
+/** A piece of the goal, as a 0% answer's line names it ("2 more Energy onto Mega Lucario ex",
+ *  "Solrock into your hand"). */
+function pieceWords({ name, piece }: NoWay): string {
   switch (piece.piece) {
     case 'inPlay':
-      return `No way to get ${name} into play this turn`
+      return `${name} into play`
     case 'active':
-      return `No way to get ${name} into the Active Spot this turn`
+      return `${name} into the Active Spot`
     case 'energy':
-      return `No way to get ${piece.units} more Energy onto ${name} this turn`
+      return `${piece.units} more Energy onto ${name}`
     case 'inHand':
-      return `No way to get ${piece.count === 1 ? '' : `${piece.count} `}${name} into your hand this turn`
+      return `${piece.count === 1 ? '' : `${piece.count} `}${name} into your hand`
   }
+}
+
+/** Why a 0% answer has no way left: the piece with no way ("No way to get 2 more Energy onto
+ *  Mega Lucario ex this turn"), or the pieces that compete, each with a way alone ("No way to
+ *  get all of these this turn: 1 more Energy onto Mega Lucario ex, 1 more Energy onto Riolu.").
+ *  None for a 0% with a way left. */
+function NoWayLine({ noWay, competing }: { noWay?: NoWay; competing?: NoWay[] }) {
+  if (noWay) return <p className="goal-no-way">{`No way to get ${pieceWords(noWay)} this turn`}</p>
+  if (!competing?.length) return null
+  return (
+    <p className="goal-no-way">
+      {`No way to get all of these this turn: ${competing.map(pieceWords).join(', ')}.`}
+    </p>
+  )
 }
 
 function GoalCard({
@@ -518,8 +532,8 @@ function GoalCard({
               {`With your choices: ${wholePercent(picksOdds(status.answer.tree.root, lines.picks(goal.id)))}`}
             </p>
           )}
-          {status.answer.odds === 0 && status.answer.noWay && (
-            <p className="goal-no-way">{noWayWords(status.answer.noWay)}</p>
+          {status.answer.odds === 0 && (
+            <NoWayLine noWay={status.answer.noWay} competing={status.answer.competing} />
           )}
           <SkippedLine count={status.answer.skipped?.length ?? 0} />
           <OutsLine outs={status.answer.outs} cards={run.cards} />

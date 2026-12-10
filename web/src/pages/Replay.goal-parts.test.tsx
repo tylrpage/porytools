@@ -295,6 +295,25 @@ describe('a 0% answer', () => {
     )
   })
 
+  it('names the pieces that compete, each in its own words', async () => {
+    seed(canAttack)
+    await renderReplay()
+    const sheet = openAnalysis()
+    answer(
+      zero({
+        competing: [
+          { name: 'Mega Lucario ex', piece: { piece: 'energy', units: 1 } },
+          { name: 'Riolu', piece: { piece: 'energy', units: 1 } },
+          { name: 'Solrock', piece: { piece: 'inPlay' } },
+          { name: 'Makuhita', piece: { piece: 'active' } },
+        ],
+      }),
+    )
+    expect(goalCards(sheet)[0]).toHaveTextContent(
+      'No way to get all of these this turn: 1 more Energy onto Mega Lucario ex, 1 more Energy onto Riolu, Solrock into play, Makuhita into the Active Spot.',
+    )
+  })
+
   it('for another reason has no such line', async () => {
     seed(canAttack)
     await renderReplay()

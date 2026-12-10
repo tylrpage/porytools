@@ -32,10 +32,12 @@ use crate::engine::{ChanceKind, Command, Outcome, Pause, Pick, Session};
 use crate::game::record::Node;
 use crate::game::{Print, Record};
 
-/// The answer from a node, with its line tree.
+/// The answer from a node, with its line tree. Made once per answer, so its size doesn't
+/// matter.
 #[derive(Serialize, Deserialize, TS, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 #[ts(export)]
+#[allow(clippy::large_enum_variant)]
 pub enum GoalAnswer {
     /// The goal holds at the node: no search, no tree.
     AlreadyTrue,
@@ -63,6 +65,13 @@ pub enum GoalAnswer {
         #[serde(default, rename = "noWay", skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         no_way: Option<Box<NoWay>>,
+        /// For a 0% answer because pieces that each have a way alone have none together (M6b 35,
+        /// `docs/solver.md`, "Several board parts in one `and`", "No way"): the pieces that
+        /// compete, in the goal's order ("No way to get all of these this turn: 1 more Energy
+        /// onto Mega Lucario ex, 1 more Energy onto Riolu"). Empty otherwise; never set with
+        /// `no_way`.
+        #[serde(default)]
+        competing: Vec<NoWay>,
     },
 }
 
@@ -495,6 +504,7 @@ pub fn answer(q: &Question, max_positions: u64) -> Result<(GoalAnswer, SearchSta
             skipped: Vec::new(),
             solver: SolverReport::default(),
             no_way: None,
+            competing: Vec::new(),
         },
         search.stats(),
     ))

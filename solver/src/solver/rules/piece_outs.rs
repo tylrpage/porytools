@@ -33,9 +33,22 @@ use super::{Rules, command_card, known_deck};
 pub(super) struct PieceAnswer {
     pub outs: Outs,
     pub no_way: Option<Box<NoWay>>,
+    /// The pieces that compete when each has a way alone and together none.
+    pub competing: Vec<NoWay>,
     /// Something stops X (Asleep, Paralyzed, a lockout on the attack) and nothing in the hand
     /// clears it: a 0% answer is not answered yet rather than a claim of no way.
     pub stopped: bool,
+}
+
+/// A goal part's ways over the alternatives.
+struct PartWays<'w> {
+    way: &'w Wanted,
+    /// An alternative with the part has a way.
+    has_way: bool,
+    /// The part's own way has a way in some alternative, whatever the others' do.
+    alone: bool,
+    /// The piece the way that got furthest has none for.
+    piece: Option<Piece>,
 }
 
 /// What one way gives at the position.
@@ -127,10 +140,12 @@ impl<'c> Rules<'_, 'c> {
             }
         }
         let available = self.available(s, &keep);
-        // Each goal part's ways, in the goal's order: whether one has a way, and the piece the
-        // way that got furthest has none for. An alternative has a way when each of its wanted
-        // Pokémon has one; its outs are theirs.
-        let mut parts: Vec<(&Wanted, bool, Option<Piece>)> = Vec::new();
+        // Each goal part's ways, in the goal's order: whether one has a way, whether one has a
+        // way by itself, and the piece the way that got furthest has none for. An alternative
+        // has a way when each of its wanted Pokémon has one and they don't compete for what the
+        // turn can give (`competing`); its outs are theirs.
+        let mut parts: Vec<PartWays> = Vec::new();
+        let mut together: Option<Vec<NoWay>> = None;
         let mut stopped = false;
         for alternative in board.alternatives.iter().filter(|a| !a.wanted.is_empty()) {
             let mut has_way = true;
@@ -138,43 +153,76 @@ impl<'c> Rules<'_, 'c> {
             let mut found_all: Vec<Out> = Vec::new();
             for way in &alternative.wanted {
                 let (verdict, found) = self.way_answer(s, way, &available);
-                let i = match parts.iter().position(|(w, _, _)| same_part(w, way)) {
+                let i = match parts.iter().position(|p| same_part(p.way, way)) {
                     Some(i) => i,
                     None => {
-                        parts.push((way, false, None));
+                        parts.push(PartWays {
+                            way,
+                            has_way: false,
+                            alone: false,
+                            piece: None,
+                        });
                         parts.len() - 1
                     }
                 };
                 of_parts.push(i);
                 match verdict {
-                    Verdict::Way => found_all.extend(found),
-                    Verdict::Stopped => stopped = true,
+                    Verdict::Way => {
+                        parts[i].alone = true;
+                        found_all.extend(found);
+                    }
+                    Verdict::Stopped => {
+                        parts[i].alone = true;
+                        stopped = true;
+                    }
                     Verdict::NoWay(piece) => {
                         has_way = false;
-                        if parts[i].2.as_ref().is_none_or(|old| rank(&piece) > rank(old)) {
-                            parts[i].2 = Some(piece);
+                        if parts[i].piece.as_ref().is_none_or(|old| rank(&piece) > rank(old)) {
+                            parts[i].piece = Some(piece);
                         }
                     }
                 }
             }
             if has_way {
+                let competing = self.competing(s, &alternative.wanted);
+                if !competing.is_empty() {
+                    has_way = false;
+                    together.get_or_insert_with(|| {
+                        competing
+                            .into_iter()
+                            .map(|(way, piece)| NoWay {
+                                name: self.pokemon_name(way),
+                                piece,
+                            })
+                            .collect()
+                    });
+                }
+            }
+            if has_way {
                 for i in of_parts {
-                    parts[i].1 = true;
+                    parts[i].has_way = true;
                 }
                 for out in found_all {
                     add_out(&mut outs, out);
                 }
             }
         }
-        let no_way = if parts.iter().any(|(_, way, _)| *way) {
-            None
+        // No way left: a piece with no way by itself is named; else the pieces that compete.
+        let named = |part: &PartWays| {
+            Some(Box::new(NoWay {
+                name: self.pokemon_name(part.way),
+                piece: part.piece.clone()?,
+            }))
+        };
+        let (no_way, competing) = if parts.iter().any(|p| p.has_way) {
+            (None, Vec::new())
+        } else if let Some(together) = together {
+            match parts.iter().find(|p| !p.alone && p.piece.is_some()) {
+                Some(lone) => (named(lone), Vec::new()),
+                None => (None, together),
+            }
         } else {
-            parts.iter().find_map(|(way, _, piece)| {
-                Some(Box::new(NoWay {
-                    name: self.pokemon_name(way),
-                    piece: piece.clone()?,
-                }))
-            })
+            (parts.iter().find_map(named), Vec::new())
         };
         let order = |place: OutPlace| match place {
             OutPlace::Deck => 0,
@@ -187,6 +235,7 @@ impl<'c> Rules<'_, 'c> {
         Ok(PieceAnswer {
             outs: Outs { outs },
             no_way,
+            competing,
             stopped,
         })
     }
