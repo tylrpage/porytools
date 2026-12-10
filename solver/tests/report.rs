@@ -5,7 +5,7 @@
 //! `REPORT=<job.json> cargo test --release --test report -- --ignored --nocapture`
 
 mod common;
-use common::report::{POSITION_CAP, Report, board, dump, hand, solver_section};
+use common::report::{Report, TEST_CAP, board, dump, hand, solver_section};
 use porytools_solver::solver::missed_lines::Source;
 use porytools_solver::solver::positions::{self, Positions};
 use porytools_solver::solver::{Attempt, GoalAnswer, rules_attempt};
@@ -113,7 +113,7 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     // before the first deck search, up to enough with the 6 unknown prizes); the owner judges
     // that from the positions baseline. Run here with a raised cap.
     let report = Report::load("tests/fixtures/reports/lucario-node-26-ultra-ball-prizes.job.json");
-    let attempt = rules_attempt(&report.question(), 4 * POSITION_CAP);
+    let attempt = rules_attempt(&report.question(), 4 * TEST_CAP);
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, skipped, .. },
         positions,
@@ -122,7 +122,7 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
         panic!("{attempt:?}");
     };
     println!("{odds} in {positions} positions");
-    assert!(positions <= 4 * POSITION_CAP, "{positions}");
+    assert!(positions <= 4 * TEST_CAP, "{positions}");
     assert!((odds - 0.6252).abs() < 5e-5, "{odds}");
     // No line skipped (M6a 18: the source fix, not a skip).
     assert!(skipped.is_empty(), "{skipped:?}");
@@ -156,7 +156,7 @@ fn lucario_node_23_riolu_and_makuhita_is_no_longer_not_exact() {
     // The speed-up session's goal (#60, #104): benching Lunatone between Fighting Gong's
     // `Prizes` chance and Lunatone's draw raised the Tools limit, so Lunatone's draw counted
     // Air Balloon apart: `NotExact`, within seconds at "No thinning searches". The limits err
-    // high now: at the page's cap it is Too big (Fighting Gong's `Prizes` chance has tens of
+    // high now: at the tests' cap it is Too big (Fighting Gong's `Prizes` chance has tens of
     // thousands of groups), never `NotExact`.
     use porytools_solver::solver::Thinning;
     let mut report = Report::load("tests/fixtures/reports/lucario-node-23-riolu-and-makuhita.job.json");

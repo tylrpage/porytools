@@ -22,9 +22,9 @@ use common::solver::{import_log, in_hand_all};
 const GAME: &str = "mlucario-ceruledge";
 const NODE: usize = 44;
 
-/// The site's position cap (`POSITION_CAP` in `web/src/game/analysis.ts`): about 10 s a goal
-/// on the owner's desktop. Node 44 takes 30,782 positions in 1.3 s, native and WASM alike.
-const POSITION_CAP: u64 = 250_000;
+/// The tests' own position cap (`common::report::TEST_CAP`, the page's until M6b 47). Node 44
+/// takes 30,782 positions in 1.3 s, native and WASM alike.
+const TEST_CAP: u64 = 250_000;
 
 fn question<'a>(cards: &'a Cards, record: &'a Record, goal: &'a Goal) -> Question<'a> {
     Question {
@@ -78,7 +78,7 @@ fn node_44_answers_within_the_cap_with_the_owners_line() {
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
     let started = Instant::now();
-    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let attempt = rules_attempt(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     let Attempt::Answer {
         answer: GoalAnswer::Odds { tree, .. },
         positions,
@@ -183,7 +183,7 @@ fn node_44s_tree_has_its_options_and_groups_with_odds_the_best_first() {
     let cards = cards();
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
-    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let attempt = rules_attempt(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     let Attempt::Answer {
         answer: GoalAnswer::Odds { odds, tree, .. },
         ..
@@ -235,7 +235,7 @@ fn an_options_own_steps_are_the_plays_made_only_because_it_was_picked() {
     let cards = cards();
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
-    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let attempt = rules_attempt(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     let Attempt::Answer {
         answer: GoalAnswer::Odds { tree, .. },
         ..
@@ -342,7 +342,7 @@ fn node_44s_lillies_draw_shows_one_entry_per_outs_and_odds() {
     let cards = cards();
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
-    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let attempt = rules_attempt(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     let Attempt::Answer {
         answer: GoalAnswer::Odds { tree, .. },
         ..
@@ -413,7 +413,7 @@ fn node_44_with_a_basic_fighting_energy_in_hand_answers_within_the_cap() {
     let record = with_the_energy_in_hand(&import_log(&cards, GAME));
     let goal = in_hand_all(&["Solrock", "Riolu"]);
     let started = Instant::now();
-    let attempt = rules_attempt(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let attempt = rules_attempt(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     let Attempt::Answer {
         answer: GoalAnswer::Odds { odds, tree, .. },
         positions,
@@ -467,7 +467,7 @@ fn print_node_44s_table_with_the_energy_in_hand() {
     let record = with_the_energy_in_hand(&import_log(&cards, GAME));
     let goal = in_hand_all(&["Solrock", "Riolu"]);
     let started = Instant::now();
-    let table = rules_table(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let table = rules_table(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     eprintln!(
         "Node {NODE} with a Basic Fighting Energy for a Boss's Orders, \"Solrock and Riolu in hand\", this turn ({:?})
 {table}",
@@ -482,7 +482,7 @@ fn print_node_44s_table() {
     let record = import_log(&cards, GAME);
     let goal = in_hand_all(&["Solrock", "Riolu"]);
     let started = Instant::now();
-    let table = rules_table(&question(&cards, &record, &goal), POSITION_CAP).unwrap();
+    let table = rules_table(&question(&cards, &record, &goal), TEST_CAP).unwrap();
     eprintln!(
         "Node {NODE}, \"Solrock and Riolu in hand\", this turn ({:?})\n{table}",
         started.elapsed()
@@ -501,7 +501,7 @@ fn node_67_thins_with_air_balloon_and_gravity_mountain_on_the_way_to_unfair_stam
         node: Some(67),
         ..question(&cards, &record, &goal)
     };
-    let attempt = rules_attempt(&question, POSITION_CAP);
+    let attempt = rules_attempt(&question, TEST_CAP);
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, tree, .. },
         positions,
@@ -536,7 +536,7 @@ fn node_67_lillies_groups_with_the_same_outs_are_told_apart_by_their_thinning_ca
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { tree, .. },
         ..
-    }) = rules_attempt(&question, POSITION_CAP)
+    }) = rules_attempt(&question, TEST_CAP)
     else {
         panic!("no answer");
     };
@@ -592,7 +592,7 @@ fn node_67_at(cards: &Cards, record: &Record, thinning: Thinning) -> (f64, LineT
         thinning,
         ..question(cards, record, &goal)
     };
-    let attempt = rules_attempt(&question, POSITION_CAP);
+    let attempt = rules_attempt(&question, TEST_CAP);
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, tree, .. },
         positions,
@@ -711,7 +711,7 @@ fn node_26_before_the_first_deck_search_reaches_riolu_unless_all_3_are_prized() 
     let Attempt::Answer {
         answer: GoalAnswer::Odds { odds, tree, .. },
         positions,
-    } = rules_attempt(&q, POSITION_CAP).unwrap()
+    } = rules_attempt(&q, TEST_CAP).unwrap()
     else {
         panic!("no answer");
     };
@@ -752,7 +752,7 @@ fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
                 odds, skipped, tree, ..
             },
             ..
-        } = rules_attempt(&q, POSITION_CAP).unwrap()
+        } = rules_attempt(&q, TEST_CAP).unwrap()
         else {
             panic!("no answer");
         };
@@ -788,10 +788,10 @@ fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
 }
 
 #[test]
-fn alakazam_mirror_node_14_answers_within_the_pages_cap_at_the_default_thinning_level() {
+fn alakazam_mirror_node_14_answers_within_the_tests_cap_at_the_default_thinning_level() {
     // "Abra in hand" at the Alakazam mirror's node 14 was Too big with every thinning line
     // (695,415 positions, M6b 39); with the thinnable classes off, "No thinning searches"
-    // (the page's default, #103), it fits the page's cap.
+    // (the page's default, #103), it fits the tests' cap.
     let cards = cards();
     let record = import_log(&cards, "alakazam-mirror");
     let goal = in_hand_all(&["Abra"]);
@@ -801,7 +801,7 @@ fn alakazam_mirror_node_14_answers_within_the_pages_cap_at_the_default_thinning_
         ..question(&cards, &record, &goal)
     };
     let started = Instant::now();
-    let attempt = rules_attempt(&question, POSITION_CAP);
+    let attempt = rules_attempt(&question, TEST_CAP);
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, .. },
         positions,
@@ -813,5 +813,5 @@ fn alakazam_mirror_node_14_answers_within_the_pages_cap_at_the_default_thinning_
         "mirror 14: {odds}, {positions} positions, {:.1} s",
         started.elapsed().as_secs_f64()
     );
-    assert!(positions <= POSITION_CAP);
+    assert!(positions <= TEST_CAP);
 }

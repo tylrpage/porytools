@@ -7,6 +7,9 @@ import type { CardData } from '../cards/types.ts'
 import {
   answerMessage,
   createAnalysisRunner,
+  MEMORY_CAP,
+  POSITION_CAP,
+  tooBigIfOutOfMemory,
   type AnalysisMessage,
   type AnalysisReply,
   type OddsJob,
@@ -14,6 +17,7 @@ import {
   type WorkerLike,
 } from './analysis.ts'
 import { cardDataFor, loadSolver } from './solver.ts'
+import { ran_out_of_memory as wasmRanOut } from './wasm/porytools_solver.js'
 import type { GoalAnswer } from './types/GoalAnswer'
 import type { SolverReport } from './types/SolverReport'
 import wasmDataUrl from './wasm/porytools_solver_bg.wasm?inline'
@@ -57,13 +61,17 @@ class StandIn implements WorkerLike {
   }
 }
 
-function runner(cap?: number) {
+function runner(cap?: number, memory?: number) {
   const spawned: StandIn[] = []
-  const run = createAnalysisRunner(() => {
-    const w = new StandIn()
-    spawned.push(w)
-    return w
-  }, cap)
+  const run = createAnalysisRunner(
+    () => {
+      const w = new StandIn()
+      spawned.push(w)
+      return w
+    },
+    cap,
+    memory,
+  )
   const live = () => spawned.filter((w) => !w.terminated)
   /** The live worker answers until none has a message left. */
   const drain = () => {
@@ -91,7 +99,10 @@ function events() {
       seen.shares.push(share)
     },
     onDone: (a) => (seen.answer = a),
-    onTooBig: () => (seen.tooBig = true),
+    onTooBig: (solver) => {
+      seen.tooBig = true
+      seen.solver = solver
+    },
     onNotAnsweredYet: () => (seen.notAnsweredYet = true),
     onError: (e, solver) => {
       seen.error = e
@@ -182,6 +193,24 @@ describe('the analysis runner', () => {
     expect(spawned).toHaveLength(1)
   })
 
+  it("sends the page's position cap and memory cap with each run", () => {
+    const { runner: r, spawned } = runner()
+    r.run(job(1), events().events)
+    expect(spawned[0].inbox[0]).toMatchObject({ max: POSITION_CAP, maxMemory: MEMORY_CAP })
+    // A safety limit sized by memory (M6b 47): far above the tests' own 250,000.
+    expect(POSITION_CAP).toBeGreaterThan(250_000)
+  })
+
+  it('says too big past the memory cap, and names the limit in the solver section', () => {
+    const { runner: r, drain } = runner(undefined, 1)
+    const run = events()
+    r.run(job(1), run.events)
+    drain()
+    expect(run.seen.tooBig).toBe(true)
+    expect(run.seen.answer).toBeUndefined()
+    expect(run.seen.solver?.tooBig?.memory).toBe(true)
+  })
+
   it('makes a queued goal wait for the run before it', () => {
     const { runner: r, live, drain } = runner()
     const first = events()
@@ -211,5 +240,52 @@ describe('the analysis runner', () => {
     expect(cancelled.seen.answer).toBeUndefined()
     expect(next.seen.answer?.kind).toBe('odds')
     expect(spawned).toHaveLength(2)
+  })
+
+  it('stops a long run at once on Cancel, part way through: nothing it sends later counts', () => {
+    const { runner: r, spawned } = runner()
+    const run = events()
+    const cancel = r.run(job(1), run.events)
+    const busy = spawned[0]
+    const id = busy.inbox[0].id
+    busy.onmessage?.({ data: { id, share: 0.3 } })
+    expect(run.seen.shares).toEqual([0.3])
+    cancel()
+    expect(busy.terminated).toBe(true)
+    // A worker's last messages, already on their way, are dropped.
+    busy.onmessage?.({ data: { id, share: 0.4 } })
+    busy.onmessage?.({ data: { id, json: JSON.stringify({ kind: 'tooBig', solver: {} }) } })
+    expect(run.seen.shares).toEqual([0.3])
+    expect(run.seen.tooBig).toBe(false)
+  })
+})
+
+describe('running out of memory', () => {
+  it('reads as Too big when an allocation failed, never as an error', () => {
+    const json = tooBigIfOutOfMemory(
+      () => {
+        throw new Error('unreachable')
+      },
+      () => true,
+    )
+    expect(JSON.parse(json)).toMatchObject({ kind: 'tooBig', solver: { tooBig: { memory: true } } })
+  })
+
+  it('passes any other error on, and an answer through', () => {
+    const fail = () => {
+      throw new Error('a bug')
+    }
+    expect(() => tooBigIfOutOfMemory(fail, () => false)).toThrow('a bug')
+    expect(
+      tooBigIfOutOfMemory(
+        () => '{"kind":"notAnsweredYet"}',
+        () => false,
+      ),
+    ).toBe('{"kind":"notAnsweredYet"}')
+  })
+
+  it('is not flagged by a run that fits', () => {
+    expect(answerMessage({ ...job(1), id: 0, max: 1 })).toContain('tooBig')
+    expect(wasmRanOut()).toBe(false)
   })
 })

@@ -18,10 +18,25 @@ export function timeLeft(
   return `${roughly(left)} left`
 }
 
-/** Seconds left, rounded the way a wait is said. */
+/** Seconds left, rounded the way a wait is said: to 5 s under a minute, to minutes under an
+ *  hour, to hours above (a run may go on for hours: the position cap is only a safety limit,
+ *  M6b 47). */
 function roughly(seconds: number): string {
   if (seconds < 10) return 'a few seconds'
   if (seconds < 60) return `about ${Math.round(seconds / 5) * 5} s`
   const minutes = Math.round(seconds / 60)
-  return minutes === 1 ? 'about a minute' : `about ${minutes} min`
+  if (minutes < 60) return minutes === 1 ? 'about a minute' : `about ${minutes} min`
+  const hours = Math.round(minutes / 60)
+  return hours === 1 ? 'about an hour' : `about ${hours} h`
+}
+
+/** The time a run has taken so far, `ms`, as the running goal counts it: "12s", "12m 34s",
+ *  "2h 05m". */
+export function elapsed(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  const two = (n: number) => String(n).padStart(2, '0')
+  if (seconds < 60) return `${seconds}s`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ${two(seconds % 60)}s`
+  return `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`
 }

@@ -123,7 +123,8 @@ extern "C" {
 const SHARE_EVERY: u64 = 1000;
 
 /// The answer by the line rules (`docs/solver.md`, "Line rules and draw groups"), with its line
-/// tree, within `max_positions` positions (`undefined`: no cap): an `Attempt` as JSON, the
+/// tree, within `max_positions` positions (`undefined`: no cap) and `max_memory` bytes of WASM
+/// memory (`undefined`: no limit; `crate::memory`): an `Attempt` as JSON, the
 /// answer, too big, or failed with the report's solver section (`solver/report.rs`). The site's one call a goal. Arguments as
 /// for `odds`; `on_share`, if given, is called with the share of the run finished as it goes
 /// (`solver/progress.rs`, for the page's estimated time left). `thinning`: a `Thinning`
@@ -139,6 +140,7 @@ pub fn line_tree(
     going: Option<String>,
     thinning: Option<String>,
     max_positions: Option<f64>,
+    max_memory: Option<f64>,
     on_share: Option<ShareCallback>,
 ) -> Result<String, JsError> {
     let going = parse_going(going)?;
@@ -162,13 +164,21 @@ pub fn line_tree(
         thinning,
     };
     let cap = max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64);
-    let attempt = match on_share {
-        Some(f) => crate::solver::reported_attempt_sharing(&question, cap, SHARE_EVERY, &|share| {
+    let memory = max_memory.map_or(u64::MAX, |n| n.max(0.0) as u64);
+    let on_share = |share| {
+        if let Some(f) = &on_share {
             f.call(&JsValue::NULL, share)
-        }),
-        None => crate::solver::reported_attempt(&question, cap),
+        }
     };
+    let attempt = crate::solver::reported_attempt_within(&question, cap, memory, SHARE_EVERY, &on_share);
     Ok(serde_json::to_string(&attempt)?)
+}
+
+/// Whether an allocation failed in this module: the WASM ran out of memory, and the call that
+/// was running stopped (`crate::memory`). The page reads that run as Too big.
+#[wasm_bindgen]
+pub fn ran_out_of_memory() -> bool {
+    crate::memory::ran_out()
 }
 
 /// The line tree from where a line's moves (`Move[]` as JSON) reach, for a chance outcome the

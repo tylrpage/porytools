@@ -14,8 +14,11 @@ use porytools_solver::solver::{
 };
 use serde::Deserialize;
 
-/// The page's position cap (`POSITION_CAP` in `web/src/game/analysis.ts`).
-pub const POSITION_CAP: u64 = 250_000;
+/// The tests' own position cap: the page's until M6b 47 raised that to a safety limit
+/// (`POSITION_CAP` in `web/src/game/analysis.ts`; `docs/solver.md`, "Running it"). The
+/// positions baseline, the report fixtures and the kept comparisons are recorded at it, so
+/// the page's cap moves neither them nor the test run's time.
+pub const TEST_CAP: u64 = 250_000;
 
 #[derive(Deserialize)]
 struct JobFile {
@@ -107,13 +110,13 @@ impl Report {
 
     /// The run, as the page makes it (within its position cap).
     pub fn attempt(&self) -> Result<Attempt, SolveError> {
-        rules_attempt(&self.question(), POSITION_CAP)
+        rules_attempt(&self.question(), TEST_CAP)
     }
 
     /// The run as `wasm::line_tree` makes it: an error is `Attempt::Failed`, with the solver
     /// section where it was raised.
     pub fn reported(&self) -> Attempt {
-        reported_attempt(&self.question(), POSITION_CAP)
+        reported_attempt(&self.question(), TEST_CAP)
     }
 
     /// A session at the tree's node, the analyst's opponent passive, as the solver plays it.

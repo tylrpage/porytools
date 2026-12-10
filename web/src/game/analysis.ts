@@ -31,9 +31,9 @@ export interface OddsJob {
   thinning?: Thinning
 }
 
-/** A message sent to a worker: a run's job, and the most positions it may search (none: no
- *  cap). */
-export type AnalysisMessage = OddsJob & { id: number; max?: number }
+/** A message sent to a worker: a run's job, the most positions it may search (none: no cap)
+ *  and the most WASM memory it may hold, in bytes (none: no limit). */
+export type AnalysisMessage = OddsJob & { id: number; max?: number; maxMemory?: number }
 /** A worker's answer, an `Attempt` as JSON, or why it failed. */
 /** A run's answer (`json`, an `Attempt`) or error, or, while it goes, the share of it finished
  *  (0 to 1, never falling; docs/solver.md, "Running it"). */
@@ -49,19 +49,41 @@ export interface WorkerLike {
 }
 
 /** A worker's answer to a message, with the WASM loaded: JSON, or it throws. `onShare` is
- *  called with the share of the run finished as it goes. */
+ *  called with the share of the run finished as it goes. A run that ran the WASM out of memory
+ *  answers Too big. */
 export function answerMessage(m: AnalysisMessage, onShare?: (share: number) => void): string {
-  return wasm.line_tree(
-    m.record,
-    m.node,
-    m.goal,
-    m.horizon,
-    m.cards,
-    m.going,
-    m.thinning,
-    m.max,
-    onShare,
+  return tooBigIfOutOfMemory(
+    () =>
+      wasm.line_tree(
+        m.record,
+        m.node,
+        m.goal,
+        m.horizon,
+        m.cards,
+        m.going,
+        m.thinning,
+        m.max,
+        m.maxMemory,
+        onShare,
+      ),
+    () => wasm.ran_out_of_memory(),
   )
+}
+
+/** `run`'s answer, or, when it throws because an allocation failed (`ranOut`), a Too big
+ *  answer: running out of memory reads "Too big for now", never a crash (docs/solver.md,
+ *  "Running it"). Any other error is thrown on. */
+export function tooBigIfOutOfMemory(run: () => string, ranOut: () => boolean): string {
+  try {
+    return run()
+  } catch (e) {
+    if (!ranOut()) throw e
+    const tooBig: Attempt = {
+      kind: 'tooBig',
+      solver: { draws: [], harmless: [], tooBig: { draws: 0, positions: 0, memory: true } },
+    }
+    return JSON.stringify(tooBig)
+  }
 }
 
 export interface RunEvents {
@@ -70,8 +92,8 @@ export interface RunEvents {
   /** The share of the run finished so far (0 to 1, never falling), for the time left. */
   onShare?(share: number): void
   onDone(answer: GoalAnswer): void
-  /** The search passed the position cap ("Too big for now"): the solver section names the
-   *  widest draw the line rules built. */
+  /** The search passed the position cap or the memory cap ("Too big for now"), or ran the
+   *  WASM out of memory: the solver section names the widest draw the line rules built. */
   onTooBig(solver?: SolverReport): void
   /** The line rules don't answer this goal yet ("Not available yet"). */
   onNotAnsweredYet(): void
@@ -88,12 +110,20 @@ export interface AnalysisRunner {
   dispose(): void
 }
 
-/** The position cap of one search (docs/solver.md, "Running it"): a goal answers in about
- *  10 s on the owner's desktop. Counted in positions searched, not seconds, so a goal gets
- *  the same answer on every machine. The line rules run about 24,000 positions a second in
- *  WASM on the owner's desktop (node 44 of the Lucario sample: 30,782 in 1.3 s; M6a 05), so
- *  this is about 10 s. To retune after the owner's browser timings. */
-export const POSITION_CAP = 250_000
+/** The position cap of one search (docs/solver.md, "Running it"): a safety limit, sized by
+ *  memory, not time (M6b 47). With the estimated time left and Cancel the player decides how
+ *  long to wait; the cap only keeps a run from taking the tab down. A run's WASM memory grows
+ *  with its positions: 200 to 700 bytes a position on the long runs measured, 1,400 on one
+ *  with a wide stored tree. At 2,000,000 that is about 0.4 to 1.4 GB, 2.8 GB at worst, under
+ *  the 4 GiB a WASM module can hold. Counted in positions, not seconds, so a goal gets the same
+ *  answer on every machine. */
+export const POSITION_CAP = 2_000_000
+
+/** The WASM memory one run may hold, in bytes (docs/solver.md, "Running it"): past it the
+ *  run answers Too big, well before the browser runs out (half of WASM's 4 GiB). It stops a
+ *  run whose positions cost more memory than measured; the position cap stops the rest
+ *  first. */
+export const MEMORY_CAP = 2 ** 31
 
 interface Pending {
   job: OddsJob
@@ -101,8 +131,12 @@ interface Pending {
 }
 
 /** A runner over workers made by `spawn`: one run at a time, in one worker, searching at most
- *  `cap` positions. */
-export function createAnalysisRunner(spawn: () => WorkerLike, cap = POSITION_CAP): AnalysisRunner {
+ *  `cap` positions and holding at most `memory` bytes. */
+export function createAnalysisRunner(
+  spawn: () => WorkerLike,
+  cap = POSITION_CAP,
+  memory = MEMORY_CAP,
+): AnalysisRunner {
   let queue: Pending[] = []
   let current: { run: Pending; worker: WorkerLike; id: number } | undefined
   let nextId = 0
@@ -138,7 +172,7 @@ export function createAnalysisRunner(spawn: () => WorkerLike, cap = POSITION_CAP
       end(() => run.events.onError(e.message || 'The run failed'))
     }
     run.events.onStart()
-    worker.postMessage({ ...run.job, id, max: cap })
+    worker.postMessage({ ...run.job, id, max: cap, maxMemory: memory })
   }
 
   return {

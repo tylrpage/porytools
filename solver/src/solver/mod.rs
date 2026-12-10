@@ -60,7 +60,7 @@ pub use report::{
     DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
 };
 pub use rules::attempt as rules_attempt;
-pub use rules::{reported_attempt, reported_attempt_sharing};
+pub use rules::{reported_attempt, reported_attempt_sharing, reported_attempt_within};
 pub use table::rules_table;
 
 /// Cards counted together: every print of these names, and these prints.

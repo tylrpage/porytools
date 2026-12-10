@@ -280,11 +280,13 @@ a single point and the scrub buttons are disabled.
   workers, no estimates, no "About" anywhere. The worker runs the line rules (`docs/solver.md`,
   "Line rules and draw groups") within the position cap; the site never runs the reference
   search.
-- While it runs, its card says "Finding odds…" with the seconds so far, the **estimated time
-  left** once it means something ("about 20 s left", `docs/solver.md`, "Running it"), and **Cancel**.
+- While it runs, its card says "Finding odds…" with the time so far ("12s", "4m 05s", "1h 02m"),
+  the **estimated time left** once it means something ("about 20 s left", "about 12 min left",
+  "about 2 h left"; `docs/solver.md`, "Running it"), and **Cancel**, which stops it at once.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
   number misleads. Moving to another node doesn't cancel it.
-- Past the position cap, the card says **"Too big for now"**: no number, no estimate, and
+- Past the position cap or the memory cap (safety limits, M6b 47), or out of memory, the
+  card says **"Too big for now"**: no number, no estimate, and
   no other line: the widest draw the line rules built is in the Analysis report only
   (`docs/solver.md`, "Running it"; owner, 2026-12-10).
 - A goal of a horizon this version can't answer (a saved Next turn goal, and every setup

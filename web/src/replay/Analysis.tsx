@@ -36,7 +36,7 @@ import {
   type StudyGoal,
   type StudyGroup,
 } from './study.ts'
-import { timeLeft } from './timeLeft.ts'
+import { elapsed, timeLeft } from './timeLeft.ts'
 import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
@@ -407,11 +407,10 @@ function Running({
   onCancel(): void
 }) {
   const now = useNow()
-  const seconds = Math.max(0, Math.floor((now - status.since) / 1000))
   const left = timeLeft(status.since, status.share, now)
   return (
     <p className="goal-status">
-      Finding odds… <span className="muted">{seconds}s</span>{' '}
+      Finding odds… <span className="muted">{elapsed(now - status.since)}</span>{' '}
       {left && <span className="muted time-left">· {left}</span>}{' '}
       <button type="button" onClick={onCancel}>
         Cancel

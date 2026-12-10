@@ -6,6 +6,7 @@ pub mod cards;
 pub mod engine;
 pub mod game;
 pub mod import;
+pub mod memory;
 pub mod profile;
 pub mod solver;
 mod wasm;

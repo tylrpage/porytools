@@ -405,7 +405,9 @@ _Avoid_: plan, strategy, game tree
 
 **Position cap**:
 The most positions the solver may visit before it gives up with "Too big for now": the budget
-in positions, so the same goal gives up or not on any machine.
+in positions, so the same goal gives up or not on any machine. On the page a safety limit
+sized by the browser's memory, not by time (M6b 47), with a **memory cap** beside it (the WASM
+memory a run may hold); the tests keep their own, lower one.
 _Avoid_: timeout, limit (that's the engine's)
 
 **Positions baseline**:

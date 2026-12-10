@@ -51,7 +51,7 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
 /// as `Attempt::NotAnsweredYet`, another error as `Attempt::Failed` with the solver section where
 /// it was raised (`report.rs`).
 pub fn reported_attempt(q: &Question, max_positions: u64) -> Attempt {
-    reported_attempt_with(q, max_positions, None)
+    reported_attempt_with(q, max_positions, u64::MAX, None)
 }
 
 /// As `reported_attempt`, calling `on_share` with the share of the run finished (`progress.rs`)
@@ -63,11 +63,28 @@ pub fn reported_attempt_sharing(
     every: u64,
     on_share: &dyn Fn(f64),
 ) -> Attempt {
-    reported_attempt_with(q, max_positions, Some((on_share, every)))
+    reported_attempt_with(q, max_positions, u64::MAX, Some((on_share, every)))
 }
 
-fn reported_attempt_with(q: &Question, max_positions: u64, on_share: Option<(&dyn Fn(f64), u64)>) -> Attempt {
-    match attempt_reporting(q, max_positions, on_share) {
+/// As `reported_attempt_sharing`, also giving up (Too big) once the memory held passes
+/// `max_memory` bytes (`crate::memory::held`; only on WASM, where the page runs it).
+pub fn reported_attempt_within(
+    q: &Question,
+    max_positions: u64,
+    max_memory: u64,
+    every: u64,
+    on_share: &dyn Fn(f64),
+) -> Attempt {
+    reported_attempt_with(q, max_positions, max_memory, Some((on_share, every)))
+}
+
+fn reported_attempt_with(
+    q: &Question,
+    max_positions: u64,
+    max_memory: u64,
+    on_share: Option<(&dyn Fn(f64), u64)>,
+) -> Attempt {
+    match attempt_reporting(q, max_positions, max_memory, on_share) {
         Ok((attempt, _)) => attempt,
         Err(Failure {
             error: SolveError::NotAnsweredYet,
@@ -86,7 +103,7 @@ pub(super) fn attempt_traced<'a>(
     q: &Question<'a>,
     max_positions: u64,
 ) -> Result<(Attempt, Option<Session<'a>>), SolveError> {
-    attempt_reporting(q, max_positions, None).map_err(|f| f.error)
+    attempt_reporting(q, max_positions, u64::MAX, None).map_err(|f| f.error)
 }
 
 /// An error and the solver section where it was raised.
@@ -107,6 +124,7 @@ impl From<SolveError> for Failure {
 fn attempt_reporting<'a>(
     q: &Question<'a>,
     max_positions: u64,
+    max_memory: u64,
     on_share: Option<(&dyn Fn(f64), u64)>,
 ) -> Result<(Attempt, Option<Session<'a>>), Failure> {
     let attempt = |a: Attempt| Ok((a, None));
@@ -136,7 +154,8 @@ fn attempt_reporting<'a>(
     search.thinning = q.thinning;
     // Goals of pieces (In play, Can attack, Energy attached): the line, the outs and the piece
     // with no way all from the loop's ways (`rules/piece_outs.rs`).
-    let rules = Rules::new(&search, max_positions, on_share).with_board(&s);
+    let mut rules = Rules::new(&search, max_positions, on_share).with_board(&s);
+    rules.max_memory = max_memory;
     let mut no_way = Vec::new();
     let mut piece_outs = None;
     let mut stopped = false;
@@ -261,6 +280,11 @@ fn group_name(search: &Search, group: &CardGroup) -> String {
 struct Rules<'r, 'c> {
     search: &'r Search<'c>,
     max_positions: u64,
+    /// The memory the run may hold, in bytes (`crate::memory::held`; WASM only): past it the
+    /// run is Too big, before the browser runs out.
+    max_memory: u64,
+    /// The memory cap, not the positions, made it Too big.
+    over_memory: std::cell::Cell<bool>,
     /// The share of the run finished, for the page's estimated time left.
     progress: Progress<'r>,
     /// For a goal with pieces on the board (M6b 16, 17): its alternatives with the ways spread
@@ -355,6 +379,8 @@ impl<'r, 'c> Rules<'r, 'c> {
         Rules {
             search,
             max_positions,
+            max_memory: u64::MAX,
+            over_memory: std::cell::Cell::new(false),
             progress: Progress::new(on_share),
             board: None,
             switch_out_to: std::cell::Cell::new(None),
@@ -422,6 +448,7 @@ impl<'r, 'c> Rules<'r, 'c> {
                     widest: self.widest.borrow().clone(),
                     draws: self.draws_played.get(),
                     positions: self.positions.get(),
+                    memory: self.over_memory.get(),
                 }),
                 ..SolverReport::default()
             },
@@ -2031,6 +2058,10 @@ impl Rules<'_, '_> {
         self.positions.set(n);
         self.progress.at(n);
         if n > self.max_positions {
+            return Err(SolveError::TooBig);
+        }
+        if crate::memory::held().is_some_and(|held| held > self.max_memory) {
+            self.over_memory.set(true);
             return Err(SolveError::TooBig);
         }
         Ok(())

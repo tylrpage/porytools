@@ -795,10 +795,30 @@ by key.
 
 ### Running it
 
-One Web Worker per goal, with Cancel, and no split across workers. A **position cap** sized to
-about 10 s a goal on the owner's desktop (the aim is much faster); reaching it reads **"Too
-big for now"** with the feedback button, and counts as a bug or a missing rule, never a guess.
-The seeded, repeatable answer stays: the same inputs give the same answer.
+One Web Worker per goal, with Cancel, and no split across workers. Reaching the **position
+cap** reads **"Too big for now"** with the feedback button, and counts as a bug or a missing
+rule, never a guess. The seeded, repeatable answer stays: the same inputs give the same answer.
+
+**The cap is a safety limit** (M6b 47; the speed-up session's decision 4, owner 2026-12-10).
+With the estimated time left and Cancel the player decides how long to wait; the cap only keeps
+a run from taking the tab down, so it is sized by memory, not time (it was 250,000, about 10 s
+a goal, until then). A run's memory grows with its positions (the table of draw values, the
+stored branches of the line tree): measured on the speed-up session's goals with a counting
+allocator (`tests/measure.rs`) and in the WASM itself (`web/scripts/wasm/measure-memory.ts`,
+the module's memory after a run), the two agreeing within a fifth, a long run holds 200 to
+700 bytes a position (Lucario 23's Riolu and Makuhita: 318 MB at 1,000,000 positions, 1.37 GB
+at 4,000,000; the mirror's node 14: 473 MB at 695,415; Lucario 26: 125 MB at 398,961), and a
+run with a wide stored tree up to 1,400 (Lucario 23's Riolu at "All thinning": 141 MB at
+100,817). So `POSITION_CAP` (`web/src/game/analysis.ts`) is **2,000,000**: about 0.4 to 1.4 GB,
+2.8 GB at the worst seen, under the 4 GiB a WASM module can hold. Two guards make running out
+of memory read "Too big for now" too, never a crashed worker: the line rules give up as Too
+big once the module's memory passes **`MEMORY_CAP`, 2 GiB** (checked at each position,
+`solver/memory.rs`; WASM only, so native runs and the tests never see it), and an allocation
+that fails anyway is flagged before the WASM stops, so the worker answers Too big
+(`tooBigIfOutOfMemory`). A Too big from memory says so in the report (`tooBig.memory`). The
+**tests keep their own cap**, the old 250,000 (`TEST_CAP`, `tests/common/report.rs`): the
+positions baseline, the report fixtures and the kept comparisons are recorded at it, so the
+page's cap moves neither them nor the test run's time.
 
 **Too big names the draw** (M6b 42). Each group of a draw played is at least a position, so a
 draw whose groups that can happen outnumber the positions the cap has left answers Too big at
@@ -828,7 +848,8 @@ run's time and shows the time left beside Cancel ("about 20 s left"; `web/src/re
 nothing until the share is 5%, then rounded (a few seconds under 10 s, to 5 s under a minute,
 to minutes above), counting down between reports. The share is internal: it isn't shown,
 isn't in reports, and changes nothing else (the same odds and positions; tests in
-`solver/src/solver/tests/share.rs`). The position cap stays as the safety limit. No progress
+`solver/src/solver/tests/share.rs`). Above an hour the estimate is in hours ("about 2 h
+left"), and the time so far reads "4m 05s", "1h 02m" (M6b 47). The position cap stays as the safety limit. No progress
 bar and no partial odds, live or on cancel. The measuring test (`tests/measure.rs`) prints how
 the estimate behaved on the speed-up session's ten goals.
 

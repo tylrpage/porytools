@@ -14,4 +14,8 @@ widest?: WidestDraw,
  * The draws whose groups were played (a draw answered from the table of draw values, or
  * too wide for the positions left, isn't counted).
  */
-draws: number, positions: number, };
+draws: number, positions: number, 
+/**
+ * The memory the page allows ran out before the positions did (M6b 47).
+ */
+memory?: boolean, };

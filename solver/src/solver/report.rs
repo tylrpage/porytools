@@ -53,6 +53,10 @@ pub struct TooBigReport {
     pub draws: u32,
     #[ts(type = "number")]
     pub positions: u64,
+    /// The memory the page allows ran out before the positions did (M6b 47).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub memory: bool,
 }
 
 /// A draw by its width: whose draw it is, how many cards it drew (or put in the prizes), and how

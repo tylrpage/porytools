@@ -207,10 +207,10 @@ fn on_every_real_node_the_line_rules_answer_or_are_too_big() {
     check(5_000, true);
 }
 
-/// Within the page's cap (`POSITION_CAP`): the big positions too. By hand, in release:
+/// Within the tests' cap (`TEST_CAP`, the page's until M6b 47): the big positions too. By hand, in release:
 /// `cargo test --release --test solver_no_refusals -- --ignored --nocapture`.
 #[test]
-#[ignore = "slow: the page's cap on every node"]
-fn on_every_real_node_within_the_pages_cap_the_line_rules_answer_or_are_too_big() {
-    check(common::report::POSITION_CAP, false);
+#[ignore = "slow: the tests' cap on every node"]
+fn on_every_real_node_within_the_tests_cap_the_line_rules_answer_or_are_too_big() {
+    check(common::report::TEST_CAP, false);
 }

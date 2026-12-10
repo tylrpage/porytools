@@ -6,7 +6,7 @@
 //!
 //! `MEASURE_CAP=1000000 cargo test --release --test measure -- --ignored --nocapture`
 //!
-//! The cap defaults to the page's (`POSITION_CAP`); a goal that is Too big there shows its real
+//! The cap defaults to the tests' (`TEST_CAP`, the page's until M6b 47); a goal that is Too big there shows its real
 //! size at a higher one. `MEASURE_ONLY=<text>` runs only the goals whose label contains it.
 //! `MEASURE_THINNING=all|noSearches|none` sets the thinning option (default `all`, as the kept
 //! comparisons run).
@@ -17,6 +17,8 @@
 //! would have behaved: the estimate of the whole run's time (time taken / share finished) when
 //! the page first shows it, and from when on it stays within a quarter of the real time.
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -25,7 +27,7 @@ use porytools_solver::solver::{
 };
 
 mod common;
-use common::report::{POSITION_CAP, Report};
+use common::report::{Report, TEST_CAP};
 use common::solver::{import_log, in_hand_all};
 
 /// Where a goal is kept.
@@ -79,6 +81,43 @@ const GOALS: [(&str, Kept); 10] = [
         Kept::RealNode("alakazam-gengar", 30, &["Abra"]),
     ),
 ];
+
+/// Counts each thread's heap bytes, now and at most, so each goal (one thread each) says what
+/// its run held at its peak: the memory a position costs, which sizes the page's position cap
+/// (`docs/solver.md`, "Running it"). Native sizes, a little above WASM's (pointers are 8 bytes
+/// here, 4 there).
+struct Counting;
+
+thread_local! {
+    static HELD: Cell<usize> = const { Cell::new(0) };
+    static PEAK: Cell<usize> = const { Cell::new(0) };
+}
+
+fn held(change: isize) {
+    let _ = HELD.try_with(|h| {
+        let now = h.get().saturating_add_signed(change);
+        h.set(now);
+        let _ = PEAK.try_with(|p| p.set(p.get().max(now)));
+    });
+}
+
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        held(layout.size() as isize);
+        unsafe { System.alloc(layout) }
+    }
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        held(-(layout.size() as isize));
+        unsafe { System.dealloc(ptr, layout) }
+    }
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        held(new_size as isize - layout.size() as isize);
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
 
 /// The share the page waits for before it shows an estimate (`web/src/replay/timeLeft.ts`).
 const SHOWN_FROM: f64 = 0.05;
@@ -138,6 +177,15 @@ fn profile(took: f64) -> String {
     }
 }
 
+/// The positions a run searched (at the cap when it gave up).
+fn positions_of(attempt: &Attempt) -> u64 {
+    match attempt {
+        Attempt::Answer { positions, .. } => *positions,
+        Attempt::TooBig { solver } => solver.too_big.as_ref().map_or(0, |t| t.positions),
+        _ => 0,
+    }
+}
+
 /// One goal's run within `cap`: positions and odds (or what came back instead), and the time.
 fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
     let run = |question: &Question| {
@@ -145,6 +193,8 @@ fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
             thinning,
             ..*question
         };
+        let base = HELD.with(Cell::get);
+        PEAK.with(|p| p.set(base));
         let started = Instant::now();
         let shares = Mutex::new(Vec::new());
         let attempt = reported_attempt_sharing(question, cap, 1000, &|share| {
@@ -154,6 +204,10 @@ fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
                 .push((started.elapsed().as_secs_f64(), share));
         });
         let took = started.elapsed().as_secs_f64();
+        // The answer as the page gets it, a JSON string beside the tree.
+        let json = serde_json::to_string(&attempt).map_or(0, |j| j.len());
+        let peak = PEAK.with(Cell::get) - base;
+        let searched = positions_of(&attempt);
         let profile = profile(took);
         let result = match attempt {
             Attempt::Answer {
@@ -174,7 +228,13 @@ fn measure(kept: &Kept, cap: u64, thinning: Thinning) -> (String, f64) {
             },
             other => format!("{other:?}").chars().take(120).collect(),
         };
-        (format!("{result}{profile}"), took)
+        let memory = format!(
+            "; memory at peak {:.0} MB ({:.0} bytes a position), the answer's JSON {:.1} MB",
+            peak as f64 / 1e6,
+            peak as f64 / searched.max(1) as f64,
+            json as f64 / 1e6
+        );
+        (format!("{result}{memory}{profile}"), took)
     };
     match kept {
         Kept::Report(job) => {
@@ -206,7 +266,7 @@ fn the_speed_up_sessions_ten_goals() {
     let cap: u64 = std::env::var("MEASURE_CAP")
         .ok()
         .map(|v| v.replace(['_', ','], "").parse().expect("MEASURE_CAP: a number"))
-        .unwrap_or(POSITION_CAP);
+        .unwrap_or(TEST_CAP);
     let only = std::env::var("MEASURE_ONLY").ok();
     let thinning: Thinning = std::env::var("MEASURE_THINNING").ok().map_or(Thinning::All, |v| {
         serde_json::from_value(serde_json::Value::String(v))

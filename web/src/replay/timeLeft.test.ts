@@ -1,7 +1,7 @@
 // The estimated time left while a goal runs (timeLeft.ts): the time taken over the share
 // finished, nothing until the share means something, rounded.
 import { describe, expect, it } from 'vitest'
-import { timeLeft } from './timeLeft.ts'
+import { elapsed, timeLeft } from './timeLeft.ts'
 
 const at = (share: number, seconds: number) => ({ share, at: seconds * 1000 })
 
@@ -25,5 +25,27 @@ describe('timeLeft', () => {
     expect(timeLeft(0, at(0.1, 20), 20_000)).toBe('about 3 min left')
     // Past the estimate: still a few seconds, never a negative time.
     expect(timeLeft(0, at(0.5, 10), 30_000)).toBe('a few seconds left')
+  })
+
+  it('says long waits in minutes, then hours (M6b 47: the cap is only a safety limit)', () => {
+    // 5% in 3 min: an hour in all, 57 min left.
+    expect(timeLeft(0, at(0.05, 180), 180_000)).toBe('about 57 min left')
+    // 5% in 4 min: 80 min in all, 76 min left, an hour and more said in hours.
+    expect(timeLeft(0, at(0.05, 240), 240_000)).toBe('about an hour left')
+    // 10% in 12 min: 2 h in all, 108 min left.
+    expect(timeLeft(0, at(0.1, 720), 720_000)).toBe('about 2 h left')
+    // 5% in 30 min: 10 h in all.
+    expect(timeLeft(0, at(0.05, 1800), 1_800_000)).toBe('about 10 h left')
+  })
+})
+
+describe('elapsed', () => {
+  it('counts seconds, then minutes and seconds, then hours and minutes', () => {
+    expect(elapsed(0)).toBe('0s')
+    expect(elapsed(59_999)).toBe('59s')
+    expect(elapsed(60_000)).toBe('1m 00s')
+    expect(elapsed(754_000)).toBe('12m 34s')
+    expect(elapsed(3_600_000)).toBe('1h 00m')
+    expect(elapsed(7_530_000)).toBe('2h 05m')
   })
 })
