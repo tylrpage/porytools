@@ -21,8 +21,11 @@ before anything is run. A big section is trimmed (40 draws, each draw's 20 likel
 ## 1. Reproduce it
 
 1. **Save the report** as a file in the scratchpad (`<slug>.json`), unless the owner gave a
-   path. Copy the `study` string exactly: if the script says the Study doesn't decode, the
-   copy is off.
+   path. A pasted report is usually still on the clipboard: save it with PowerShell
+   (`Get-Clipboard -Raw | Out-File -Encoding utf8 -NoNewline <path>`) and check it's the same
+   report (its `node` and `feedback` match), rather than writing the long Study code back out.
+   Only when the clipboard holds something else, write the file yourself, copying the `study`
+   string exactly: if the script says the Study doesn't decode, the copy is off.
 2. **Make the job file.** From `web/`, with the WASM current (`npm run wasm` if Rust changed
    since it was built):
    `node scripts/repro/repro.ts <report.json>`

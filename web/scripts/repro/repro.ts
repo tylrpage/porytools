@@ -112,7 +112,8 @@ const [reportPath, outPath = reportPath?.replace(/\.json$/, '') + '.job.json'] =
   process.argv.slice(2)
 if (!reportPath) fail('Usage: node scripts/repro/repro.ts <report.json> [<job.json>]')
 
-const report = JSON.parse(readFileSync(reportPath, 'utf8')) as Report
+// A file PowerShell wrote starts with a byte order mark, which JSON.parse refuses.
+const report = JSON.parse(readFileSync(reportPath, 'utf8').replace(/^﻿/, '')) as Report
 if (report.format !== 'porytools-feedback')
   fail(`Not a porytools-feedback report: ${report.format}`)
 if (report.version !== 1) fail(`Report version ${report.version}: this script reads version 1`)
