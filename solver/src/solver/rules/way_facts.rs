@@ -16,47 +16,17 @@ use super::super::facts;
 use super::plain_draw;
 
 /// Whether these rules answer the goal: a part of pieces (Can attack, Energy attached, In play
-/// of 1), an `or` of them, or an `and` of those and In hand parts whose wanted Pokémon ask for
-/// Energy at most once (`docs/solver.md`, "Several board parts in one `and`"): one part asking
-/// for Energy, or several Can attack and Energy attached parts that name the same Pokémon and
-/// fold into one wanted Pokémon ("The list"). Two wanted Pokémon that both ask for Energy are
-/// not answered yet.
+/// of 1), an `or` of them, or an `and` of those and In hand parts (`docs/solver.md`, "Several
+/// board parts in one `and`"): its wanted Pokémon may each ask for Energy.
 pub(super) fn covers(goal: &Goal) -> bool {
     match goal {
         Goal::And { parts } => {
-            let energy: Vec<&Goal> = parts.iter().filter(|p| asks_energy(p)).collect();
             parts
                 .iter()
                 .all(|p| of_pieces(p) || matches!(p, Goal::InHand { .. }))
                 && parts.iter().any(of_pieces)
-                && match energy[..] {
-                    [] | [_] => true,
-                    [first, ..] => {
-                        let name = folded_name(first);
-                        name.is_some() && energy.iter().all(|p| folded_name(p) == name)
-                    }
-                }
         }
         goal => of_pieces(goal),
-    }
-}
-
-/// Whether a part asks Energy of a wanted Pokémon: a Can attack or Energy attached part, or an
-/// `or` holding one.
-fn asks_energy(goal: &Goal) -> bool {
-    match goal {
-        Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => true,
-        Goal::Or { parts } => parts.iter().any(asks_energy),
-        _ => false,
-    }
-}
-
-/// The Pokémon a Can attack or Energy attached part names: the parts that fold into one wanted
-/// Pokémon by it.
-pub(super) fn folded_name(goal: &Goal) -> Option<&str> {
-    match goal {
-        Goal::CanAttack { pokemon, .. } | Goal::EnergyAttached { pokemon, .. } => Some(pokemon),
-        _ => None,
     }
 }
 

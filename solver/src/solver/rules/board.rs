@@ -234,9 +234,8 @@ fn counted_energy(
 
 /// The goal's alternatives with the pieces' ways spread out: each the In hand needs and a list
 /// of wanted Pokémon, one per board part of an `and`, Can attack and Energy attached parts of
-/// the same name folded into one. The list holds at most one so far: `None` for an `and` with
-/// board parts on two Pokémon (`docs/solver.md`, "Several board parts in one `and`"), or for a
-/// goal with another part.
+/// the same name folded into one (`docs/solver.md`, "Several board parts in one `and`"). `None`
+/// for a goal with another part.
 pub(super) fn alternatives<'g>(
     goal: &'g Goal,
     ways: &WayCards,
@@ -358,10 +357,6 @@ pub(super) fn alternatives<'g>(
                                 },
                                 None => both.wanted.push(w.clone()),
                             }
-                        }
-                        // Two wanted Pokémon asking for Energy: not answered yet.
-                        if both.wanted.iter().filter(|w| w.has_energy()).count() > 1 {
-                            return None;
                         }
                         next.push(both);
                     }
@@ -801,7 +796,7 @@ impl Rules<'_, '_> {
         kept: &[Id],
     ) -> Result<Option<BoardPlay>, SolveError> {
         let wanted = self.wanted();
-        if wanted.iter().any(|way| self.dead(s, way)) {
+        if wanted.iter().any(|way| self.dead(s, way)) || self.short_together(s) {
             return Ok(Some(BoardPlay::Decided(Decision::End)));
         }
         for way in wanted {
@@ -821,10 +816,23 @@ impl Rules<'_, '_> {
             .collect();
         let several = wanted.len() > 1;
         if several {
+            // The turn's attachment is contested when the plays put it onto two Pokémon (two
+            // wanted Pokémon short of Energy, or one and the Active's retreat).
+            let mut onto: Vec<Id> = Vec::new();
+            for command in lists.iter().flatten() {
+                if let Command::AttachEnergy { onto: to, .. } = command
+                    && !onto.contains(to)
+                {
+                    onto.push(*to);
+                }
+            }
+            let attach_contested =
+                |command: &Command| matches!(command, Command::AttachEnergy { .. }) && onto.len() > 1;
             // Several wanted Pokémon (`docs/solver.md`, "Shared limits"): a wanted Pokémon's one
             // play that takes no contested limit and nothing another part counts is made at once.
             for list in &lists {
                 if let [command] = &list[..]
+                    && !attach_contested(command)
                     && !self.bench_contested(s, command)
                     && !self.takes_away(s, command)
                 {
@@ -890,6 +898,46 @@ impl Rules<'_, '_> {
             })
             .count();
         free < benching
+    }
+
+    /// Whether the wanted Pokémon are short together of more than the turn can give
+    /// (`docs/solver.md`, "Shared limits"): with nothing that accelerates and no Stadium in play
+    /// that another could replace, the one attachment fills one Pokémon, so two Pokémon short of
+    /// Energy (a wanted Pokémon in play short for its Energy piece, or the Active short for the
+    /// retreat a Can attack part's retreat way takes) leave no way, though each alone has one.
+    /// Each shortage only falls by an attachment: a fact no later play undoes.
+    fn short_together(&self, s: &Session) -> bool {
+        let wanted = self.wanted();
+        if wanted.len() < 2 || energy_attached_this_turn(s.state(), self.search.player) {
+            return false;
+        }
+        let stadium_may = wanted.iter().any(Wanted::can_attack) && !s.state().stadium.is_empty();
+        if stadium_may || self.accelerates(s) {
+            return false;
+        }
+        let mut short: Vec<Id> = Vec::new();
+        let mut add = |id: Id| {
+            if !short.contains(&id) {
+                short.push(id);
+            }
+        };
+        for way in wanted {
+            if let Some((x, cost)) = self.target_x(s, way)
+                && self.short(s, x, &cost, &[]) > 0
+            {
+                add(x);
+            }
+            if way.can_attack()
+                && way.place == Place::Active
+                && way.moved == Move::Retreat
+                && !self.x_active(s, way)
+                && let Some(1..) = self.retreat_short(s)
+                && let Some(active) = s.state().players[self.search.player as usize].active.as_ref()
+            {
+                add(active.stack[0]);
+            }
+        }
+        short.len() > 1
     }
 
     /// Whether the command takes away what a part counts (`docs/solver.md`, "A play that takes
@@ -1633,6 +1681,77 @@ impl Rules<'_, '_> {
         }))
     }
 
+    /// The choices of an effect that attaches Energy, with several wanted Pokémon short of
+    /// Energy (`docs/solver.md`, "Shared limits"): the Pokémon it attaches to, each wanted
+    /// Pokémon short whose X the choice offers, and the Energy it attaches, for each such
+    /// wanted Pokémon the first card that fills a unit of it (one per print). None with fewer
+    /// than two: `board_answer` answers it.
+    pub(super) fn accelerator_options(
+        &self,
+        s: &Session,
+        choice: &crate::engine::Choice,
+        playing: &str,
+    ) -> Option<Vec<Vec<Pick>>> {
+        let wanted = self.wanted();
+        if wanted.len() < 2
+            || choice.max < 1
+            || !self
+                .search
+                .cards
+                .named(playing)
+                .iter()
+                .any(|c| attaches(c).is_some())
+        {
+            return None;
+        }
+        let state = s.state();
+        let mut out: Vec<Vec<Pick>> = Vec::new();
+        let mut prints: Vec<Option<String>> = Vec::new();
+        for way in wanted.iter().filter(|w| w.has_energy()) {
+            let Some((x, cost)) = self.target_x(s, way) else {
+                continue;
+            };
+            let short = self.short(s, x, &cost, &[]);
+            if short == 0 || short == u32::MAX {
+                continue;
+            }
+            let pick = match choice.kind {
+                ChoiceKind::Benched | ChoiceKind::InPlay | ChoiceKind::Promote => {
+                    Some(Pick::Card(x)).filter(|p| choice.options.contains(p))
+                }
+                ChoiceKind::Search => choice
+                    .options
+                    .iter()
+                    .find(|o| {
+                        let card = match o {
+                            Pick::Card(id) => s.card(*id),
+                            Pick::Print(print) => self.search.cards.of_print(print),
+                            _ => None,
+                        };
+                        card.is_some_and(|card| self.short(s, x, &cost, &[card]) < short)
+                    })
+                    .cloned(),
+                _ => None,
+            };
+            let Some(pick) = pick.filter(|p| choice.allows(std::slice::from_ref(p))) else {
+                continue;
+            };
+            let print = match &pick {
+                Pick::Card(id) if choice.kind == ChoiceKind::Search => {
+                    state.print_of(*id).map(str::to_string)
+                }
+                Pick::Print(print) => Some(print.clone()),
+                _ => None,
+            };
+            let seen = out.contains(&vec![pick.clone()]) || (print.is_some() && prints.contains(&print));
+            if !seen {
+                prints.push(print);
+                out.push(vec![pick]);
+            }
+        }
+        (out.len() > 1).then_some(out)
+    }
+
     /// The board rules' answer to a choice of a play toward the way's pieces: X where a Benched
     /// Pokémon is asked (Switch; the Pokémon a switch out takes), the Basic Rare Candy evolves
     /// and the Stage 2 it takes, a switching mode, X and an Energy that fills a unit it is
@@ -1666,7 +1785,19 @@ impl Rules<'_, '_> {
             }
             _ => first_way.clone(),
         };
-        let energy_way = serves(&Wanted::has_energy);
+        // The one short of Energy whose X the choice can take, else the first asking for Energy.
+        let energy_way = serves(&|w| {
+            w.has_energy()
+                && self.target_x(s, w).is_some_and(|(x, cost)| {
+                    self.short(s, x, &cost, &[]) > 0
+                        && (choice.kind == ChoiceKind::Search || choice.options.contains(&Pick::Card(x)))
+                })
+        });
+        let energy_way = if energy_way.has_energy() {
+            energy_way
+        } else {
+            serves(&Wanted::has_energy)
+        };
         let state = s.state();
         let in_play = self.in_play(s);
         let played: Vec<&Card> = self.search.cards.named(playing);

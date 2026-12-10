@@ -1264,8 +1264,8 @@ pieces.
 
 Scope: since #93 Energy attached and Can attack parts on the same Pokémon fold into one wanted
 Pokémon ("Fire + Psychic" on one Pokémon is answered); since #94 an `and` may hold several
-wanted Pokémon when at most one asks for Energy; two that both ask for Energy are not answered
-yet ("Several board parts in one `and`", below). Tests, each equal to
+wanted Pokémon, and since #95 several of them may ask for Energy ("Several board parts in one
+`and`", below). Tests, each equal to
 the reference search:
 `tests/energy_attached.rs` (one attachment short, Any counting a Psychic Energy, an Energy that
 doesn't count leaving no way, two short with nothing accelerating, the Energy Attach Item giving
@@ -1409,16 +1409,16 @@ wanted Pokémon (`board_play`):
   alternative is dead and the answer 0% names the Active piece;
 - a choice of a play serves the wanted Pokémon it is for (`board_answer`): a switch the one
   that must be Active and isn't, Rare Candy the one it puts into play, an effect attaching
-  Energy the one asking for Energy;
+  Energy the one asking for Energy (since #95, an option per wanted Pokémon short, below);
 - an "on the Bench" part whose X is the Active has a way (a switch moves it out): no piece
   with no way is claimed, and the line goes on (found while building: before, a lone "X on the
   Bench" with X Active claimed no way).
 
 The draw groups track the Active piece's switching cards and retreat Energy whether X is
 Active or not when the goal has several wanted Pokémon (`pieces_tracked`): a play toward one
-can take another out of the Active Spot. Pruning together and "No way to get all of these" are
-not built: with the Bench short every use is an option and each line ends when a wanted Pokémon
-is dead, so the odds are exact; only the naming waits.
+can take another out of the Active Spot. Pruning together (built in #95, below) and "No way to
+get all of these" (not built) came later: with the Bench short every use is an option and each
+line ends when a wanted Pokémon is dead, so the odds are exact; only the naming waits.
 
 Tests (`tests/several_wanted.rs`), each equal to the reference search, with the positions the
 rules visited: two Basics, two Bench places (benched at once; 3); one place (0%, each alone
@@ -1429,6 +1429,46 @@ away (30 and 42, with 1 and 2 Riolu in the deck); Can attack with Mega Lucario e
 on the Bench found by Poké Pad (20); Mega Lucario ex Active and Riolu on the Bench by one Switch (8) or the retreat (6); two
 wanted Pokémon that must both be Active (0%, the Active piece with no way; 0). None was Too
 big. The page: `Replay.can-attack-wasm.test.tsx` (Can attack and Riolu on the Bench).
+
+**Built: several wanted Pokémon asking for Energy (#95).** `way_facts::covers` answers an `and`
+of In hand, In play (of 1), Can attack and Energy attached parts and `or`s of them, whichever
+ask for Energy; `board::alternatives` no longer gives up. What is new for the Energy pieces:
+- **the attachment** is contested when the board plays put it onto two Pokémon (each wanted
+  Pokémon short of Energy, and the Active for the retreat a Can attack part's retreat way
+  takes): each use is an option, valued, never made at once (`board_play`). A use onto one
+  Pokémon only is made at once, as before;
+- **an accelerator**: its play is made at once (it takes no limit), and its choices are options
+  (`Rules::accelerator_options`): the Pokémon it attaches to, each wanted Pokémon short whose X
+  the choice offers, and the Energy it takes, for each the first card that fills a unit of it
+  (one per print). With one, `board_answer` takes the wanted Pokémon short whose X the choice
+  offers (the first asking for Energy else);
+- **pruning together** (`short_together`): with the attachment unused, nothing in the decklist
+  accelerating and no Stadium in play under a Can attack part, two Pokémon short (a wanted
+  Pokémon in play short of its Energy, or the Active short of its Retreat Cost for a retreat
+  way) leave no way: one attachment fills one Pokémon. It's 0% at once, though each part alone
+  has a way. No piece is named yet ("No way to get all of these" is the next ticket). Each
+  shortage only falls by an attachment, so it is a fact no later play undoes; a wanted Pokémon
+  not in play yet isn't counted (its shortage isn't known), and its line ends when it is put
+  into play short.
+- **a play that takes away** the Energy another part counts (evolving the Riolu holding the
+  Fighting that "at least 1 Fighting on Riolu" counts) is an option beside holding it, as #94
+  built (`takes_away` reads the Energy piece as met or not).
+
+What the draw groups keep apart is each wanted Pokémon's Energy together (`pieces_tracked`, each
+goal part once): every Energy card that fills a unit any of them is short of, and the retreat's.
+The Energy's cap is unchanged: with nothing accelerating the turn attaches one Energy card,
+whichever Pokémon takes it, so one copy of each print that fills any of them is all a line can
+use ("Exactness", "Coarser keys").
+
+Tests (`tests/several_energy.rs`), each equal to the reference search, with the positions the
+rules visited: X and Y each short 1, a Fighting in the hand and the Energy Attach Item in the
+deck (the attachment onto the Active, which the Item can't reach, then the Draw 4 Supporter
+draws for the Item; 21); the same with nothing accelerating (0% at once, each alone 100%; 1);
+the Item's Energy onto either of two Benched Pokémon, an option (6); Can attack with Makuhita
+needing the retreat's Energy and Solrock short 1 (0% at once, 2; Switch in the hand, 6; the
+Draw 4 Supporter for Switch, the attachment onto Solrock, 21); two Energy cards and the Draw 4
+Supporter (54), and the Energy in the deck (119); the Riolu holding the Energy and Mega Lucario ex
+in play, or Energy on Mega Lucario ex (8 each). None was Too big.
 
 **Order of the build**, each on small boards equal to the reference search: which copy the
 ways take; the same copy in the goal check and the reference search; the list of wanted
@@ -1586,9 +1626,9 @@ never comes back:
     retreat while X isn't Active, or might stop being so: another copy of X, a card that can be
     X left, or (with several wanted Pokémon) all turn, since a play toward another can take X
     out of the Active Spot;
-  - the Energy piece's Energy, for the one wanted Pokémon that asks for Energy (two asking for
-    Energy are not answered yet): what fills X in play, and what fills a card that can be X
-    left in the hand or the deck with nothing attached. Taking an X away (evolving it into
+  - the Energy piece's Energy, for every wanted Pokémon that asks for Energy, together (#95):
+    what fills X in play, and what fills a card that can be X left in the hand or the deck
+    with nothing attached. Taking an X away (evolving it into
     another name) only ends what its copy in play read; a copy left still reads what it
     always did, and with none left the way is dead.
 
@@ -1599,7 +1639,9 @@ never comes back:
   can't evolve this turn (the engine's timing rule, `Session::can_evolve_now`: a card that
   lets it evolve would change this fact, and is not in any decklist yet), X's units short only
   fall (nothing in scope removes attached Energy; a Stadium in play that raises a cost is why
-  the prune waits), and a Stay way's X locked out of its attack stays locked while it stays
+  the prune waits), so two Pokémon short together with one attachment and nothing
+  accelerating stay so (#95; a play that takes a wanted Pokémon's Energy away only raises
+  what it is short of), and a Stay way's X locked out of its attack stays locked while it stays
   Active. A way ruled dead is not undone by another part's play: a dead way ends the line, and
   the alternatives that differ from it are valued on their own. The In hand piece's one way,
   holding the cards, is never pruned: its need is the same all turn.
@@ -1633,7 +1675,12 @@ reason:
   may count one below it apart (`Draw::harmless_prints_in`).
 - *A way's cap* (M6b 10, `Class::way_cap`): with one attachment left and nothing that
   accelerates, an Energy card that fills a short unit counts up to 1; copies past the cap are
-  read by no way left and count with the harmless cards.
+  read by no way left and count with the harmless cards. With several wanted Pokémon asking
+  for Energy (#95, **for the owner to check**) the cap counts what all of them can still use:
+  the one attachment goes onto one Pokémon, whichever wanted Pokémon (or the retreat) takes
+  it, so a line plays at most one Energy card from the hand this turn, and one copy of each
+  print that fills any of them is all it can read. The cap is the same number as before,
+  taken over the union of the prints that fill any of them.
 - *Thinnable cards, "enough left"* (#81, owner grill 2026-12-09, `sure_outs::Thinners`,
   `Class::enough`). Rule 5's thin plays a search to take a card that helps nothing out of the
   deck, so it reads which harmless cards the deck still holds: a harmless card in the deck is
