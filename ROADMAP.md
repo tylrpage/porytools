@@ -98,7 +98,11 @@ Before its review, the two sets of line rules (In hand's and the pieces') become
 still miss (before the first deck search, `and` with In hand, Energy attached; then several
 board parts in one `and` as a list of wanted Pokémon, with In play counts above 1 and a
 Stadium in play: `docs/solver.md`, "Several board parts in one `and`", owner, 2026-12-09),
-then the speed-up session, then the review.
+then the speed-up work, then the review. The speed-up session was held on 2026-12-09
+(`docs/solver.md`, "The speed-up session"): draws count the cards no line rule plays or reads
+as one number, a thinning option on the analysis, harmless-play limits that err high, an
+estimated time left and a Too big that says why, and profiling; a second round on what is
+kept apart before the first deck search follows those.
 
 ## Work queue (tooling) ◐
 The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
