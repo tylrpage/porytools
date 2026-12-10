@@ -2019,6 +2019,40 @@ What it showed:
    these ten goals added to the positions baseline with their positions before and after.
    (The measuring switch lumped searches the rules do play at Lucario 67 and lowered its odds:
    "a rule can play it" has to be exact.)
+
+   **Built in M6b 39** (`sure_outs::rule_plays`, `Rules::board_plays`; "Exactness", "Tracked
+   and the rest"). A card a rule can play is every search of the deck and every recovery into
+   the hand, whatever it finds, so Lucario 67's thinning searches stay tracked; the board rules'
+   Stadiums, Tool discarders and Bench-room cards are tracked for the pieces' goals. The
+   reference search's draws keep the old harmless test. Tests: `the_rest.rs` (two effect Items
+   no rule plays counted with the rest at Lillie's draw, two groups, equal to the closed form and
+   the reference; the same with a Supporter that reads the hand's size in the decklist). The
+   ten goals at a cap of 1,000,000 (times on one machine, all ten at once), before → after:
+
+   | Goal | Before | After |
+   |---|---|---|
+   | Lucario 23, Riolu and Makuhita | `NotExact` (Air Balloon), 68 s | `NotExact`, 64 s |
+   | Lucario 23, Riolu | 77,535 / 5.2 s | 77,535 / 4.8 s |
+   | Lucario 26, 2 Riolu and Makuhita | 398,961 / 32 s | 398,961 / 29 s |
+   | Lucario 67, Unfair Stamp | 72,915 / 20 s | 72,915 / 18 s |
+   | Festival Lead 25, 2 Applin | Too big | 314 / 0.0 s |
+   | Alakazam-Dragapult 37, Kadabra and Dudunsparce | 310,207 / 44 s | 61,122 / 7.0 s |
+   | Alakazam-Dragapult 37, Abra and Alakazam | 216,132 / 35 s | 40,070 / 5.0 s |
+   | Alakazam-Mlucario 119, Dunsparce and Alakazam | 190,258 / 48 s | 28,337 / 5.2 s |
+   | Alakazam mirror 14, Abra | Too big | 695,415 / 65 s |
+   | Alakazam-Gengar 30, Abra | Too big | 216,532 / 23 s |
+
+   Every odds that answered both ways is equal to six decimals. Alakazam mirror 14 is still
+   over the page's cap: with the thinnable classes off it takes 93,125 positions, so what is
+   left is thinning's (#81), for decision 2.
+
+   Over the whole positions baseline (837 entries), recorded again: no odds moved but in float
+   noise (at most 2.7e-14, groups summed in another order), 97 entries with fewer positions,
+   720 unchanged, none with more (4.11M to 0.80M over the entries that answer both ways), and
+   10 more answer within the page's cap (Festival Lead 25; Alakazam-Gengar 30's six goals;
+   Alakazam-Dragapult 37's Abra and Dudunsparce, Kadabra and Abra, Kadabra and Dudunsparce).
+   The full real-node run went from about 17 minutes to 44 seconds on 20 cores. No new
+   `NotExact` in the no-refusals sweep.
 2. **A thinning option** on the analysis (solver, WASM, page), a dropdown: "All thinning",
    "No thinning searches" (rule 5's thinning search and the thinnable classes off), "No
    thinning" (the harmless plays before a shuffle off too). Set for a whole analysis at the
@@ -2270,7 +2304,7 @@ now, the ten biggest rises and any odds that rose (`cargo test -- --nocapture`),
 step shows where the positions go. It needs no reference search, so it also covers the stale
 games of the wide run. The default run takes the real nodes that answered within 5,000
 positions at the baseline (743 of them, a few seconds); all 812 are
-`cargo test --test solver_missed_lines -- --ignored --nocapture` (about 17 minutes on 20 cores since #81: its nodes run on every core and it prints the slowest; all but 90 seconds is two goals at alakazam-mirror node 14, #99), run at the
+`cargo test --test solver_missed_lines -- --ignored --nocapture` (under a minute on 20 cores since M6b 39; its nodes run on every core and it prints the slowest), run at the
 end of each step of the build. The baseline stays as recorded;
 `PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
 a fall the owner accepts). The report fixtures run one per thread, so the slowest sets the

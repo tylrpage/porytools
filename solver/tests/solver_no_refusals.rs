@@ -198,7 +198,7 @@ fn check(cap: u64, stale: bool) {
     }
 }
 
-/// Within a small cap, so it stays quick (about 3 minutes in the test profile): the small and
+/// Within a small cap (about 20 minutes in the test profile, on one thread, 2026-12-10): the small and
 /// middle positions. Runs in CI (M6a 18).
 #[test]
 fn on_every_real_node_the_line_rules_answer_or_are_too_big() {

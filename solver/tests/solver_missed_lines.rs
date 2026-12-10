@@ -207,7 +207,7 @@ fn no_small_kept_real_node_answers_worse_than_at_the_positions_baseline() {
 }
 
 #[test]
-#[ignore = "slow (about 17 minutes on 20 cores, 45 on one; all but 90 seconds is alakazam-mirror node 14, #99): every kept real node within the page's cap; run it at the end of each step of the one model's build"]
+#[ignore = "slow (under a minute on 20 cores since M6b 39): every kept real node within the page's cap; run it at the end of each step of the one model's build"]
 fn no_kept_real_node_answers_worse_than_at_the_positions_baseline() {
     // `cargo test --test solver_missed_lines -- --ignored --nocapture`; with
     // `PORYTOOLS_REWRITE_POSITIONS=1` it records the real nodes' baseline again.

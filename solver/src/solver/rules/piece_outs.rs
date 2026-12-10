@@ -25,8 +25,8 @@ use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::board::{InPlay, Move, Put, Wanted, spot_taken};
 use super::way_facts::{
-    Cost, attaches, deck_searches, decklist_energy, discard_searches, discards_tools, makes_bench_room, rare_candy,
-    switching,
+    Cost, attaches, deck_searches, decklist_energy, discard_searches, discards_tools, makes_bench_room,
+    rare_candy, switching,
 };
 use super::{Rules, command_card, known_deck};
 
