@@ -1539,6 +1539,41 @@ With Makuhita Active and Hariyama in the hand, the reference search evolves Maku
 Draw 4 Supporter (one card fewer shuffled back) and the line rules don't (a missed line, for a
 count of 1 too).
 
+**Built: a Stadium in play (#98).** An In play part whose cards are all Stadiums, of 1, in
+play, is the Stadium piece (`Alternative::stadium`), alone, in an `or` and in an `and`; one of
+more, on the Active Spot or Bench, or mixing Stadiums and Pokémon stays not answered yet, as do
+two Stadium parts of different cards in one `and`. What is new:
+- **met** when a Stadium of the group is in play, whoever played it (`Rules::stadium_met`, as
+  the goal check counts). The opponent's copy counts, and the reference search's ceiling now
+  counts it too (before, its speed-ups gave 0% where the plain search didn't);
+- **its need** is a card of the group in the hand while none is in play (`needs_now`), found by
+  the getting rules like any card a way needs; its cards and the searches that find them are
+  tracked exactly by the draw groups;
+- **its play** is made at once (it takes the turn's Stadium play, which no other board play
+  wants, below);
+- **no turning-off Stadium** is ever played for a wanted Pokémon of an alternative with a
+  Stadium piece (`Rules::stadium_part`): with the goal's Stadium in play it would replace it,
+  and with it not in play yet it would take the turn's Stadium play, leaving the piece with no
+  way. A line that plays one is always 0%, so leaving it out is a certain cut rather than an
+  option valued (the ticket's "each use an option" gives the same odds). With the goal's
+  Stadium in play, no other Stadium may lower a cost (`keeps_stadium`), so the Energy piece is
+  pruned as with no Stadium in play; with it not played yet, it may (it can replace the one in
+  play);
+- **no way** (`stadium_answer`, `stadium_dead`): none in play and the turn's Stadium play made,
+  or no copy left that can come to the hand (the In hand part's ceiling of 0: every copy prized,
+  or discarded with nothing taking it back). It is named as an In play piece: "No way to get
+  Festival Grounds into play this turn".
+
+Tests (`tests/stadium_in_play.rs`), each equal to the reference search, with the positions the
+rules visited: Festival Grounds in the hand (2), behind the Card Search Item (5), behind the
+Draw 4 Supporter with 1 or 2 in the deck (7, 9); the only copy discarded (0%, named; 0); a
+Stadium played this turn (0%, named; 0); their Festival Grounds in play (already true; with
+Riolu in play behind the Draw 4 Supporter, 9); Festival Grounds and Can attack under Nighttime
+Mine (the goal's Stadium replaces the Mine; 4); Nighttime Mine wanted and Festival Grounds in the
+hand (0%, the Energy piece named; 0); Heavy Test Stadium wanted behind the Draw 4 Supporter with
+Festival Grounds in the hand (the draw, never Festival Grounds; 50). None was Too big. The page:
+`Replay.stadium-wasm.test.tsx`.
+
 **Order of the build**, each on small boards equal to the reference search: which copy the
 ways take; the same copy in the goal check and the reference search; the list of wanted
 Pokémon with same-name parts folded (every goal answered today keeps its odds and positions);

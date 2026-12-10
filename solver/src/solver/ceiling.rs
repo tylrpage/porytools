@@ -239,9 +239,19 @@ impl Reacher<'_> {
                 // Copies already in play count wherever they are: a looser ceiling (switching,
                 // a Basic to evolve) is still above every line.
                 let atom = Atom::Group(cards);
+                // The opponent's Stadium in play counts too, whoever played it.
+                let theirs: Vec<Id> = match place {
+                    Place::InPlay => state
+                        .stadium
+                        .iter()
+                        .copied()
+                        .filter(|id| state.cards.get(id).is_some_and(|c| c.owner != self.player))
+                        .collect(),
+                    _ => Vec::new(),
+                };
                 Need::AtLeast {
                     atom: plan.atom(atom),
-                    base: self.outside(atom, state, decklist, true),
+                    base: self.outside(atom, state, decklist, true) + self.count_atom(atom, state, &theirs),
                     n: *at_least,
                 }
             }

@@ -20,12 +20,12 @@ use crate::cards::testing::DRAW_4_SUPPORTER;
 use crate::engine::Session;
 use crate::solver::{Attempt, GoalAnswer, NoWay, Piece, Place, rules_attempt};
 
-fn and(parts: Vec<Goal>) -> Goal {
+pub(super) fn and(parts: Vec<Goal>) -> Goal {
     Goal::And { parts }
 }
 
 /// At least `at_least` of the prints at the place.
-fn count(prints: &[&str], at_least: u32, place: Place) -> Goal {
+pub(super) fn count(prints: &[&str], at_least: u32, place: Place) -> Goal {
     Goal::InPlay {
         cards: CardGroup {
             names: Vec::new(),
@@ -37,7 +37,7 @@ fn count(prints: &[&str], at_least: u32, place: Place) -> Goal {
 }
 
 /// The rules' answer and positions, after checking its odds equal the reference search's.
-fn checked(s: &Session<'static>, goal: &Goal, board: &str) -> (f64, GoalAnswer) {
+pub(super) fn checked(s: &Session<'static>, goal: &Goal, board: &str) -> (f64, GoalAnswer) {
     let record = s.record().clone();
     let (answer, positions) = match rules_attempt(&question(&record, goal), u64::MAX).unwrap() {
         Attempt::Answer { answer, positions } => (answer, positions),
@@ -58,7 +58,7 @@ fn checked(s: &Session<'static>, goal: &Goal, board: &str) -> (f64, GoalAnswer) 
 /// Going second, your turn 2: `active` Active, `bench` on the Bench since turn 1, `hand` in the
 /// hand (then Hariyama), `draw` drawn this turn, the deck also holding `deck`; at your commands
 /// after a Poké Pad that found nothing (the prizes known).
-fn board(
+pub(super) fn board(
     active: &'static str,
     bench: &[&'static str],
     hand: &[&'static str],

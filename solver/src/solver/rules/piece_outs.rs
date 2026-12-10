@@ -40,9 +40,26 @@ pub(super) struct PieceAnswer {
     pub stopped: bool,
 }
 
+/// A goal part: a wanted Pokémon's, or the Stadium in play.
+#[derive(Clone, Copy)]
+enum Part<'w> {
+    Wanted(&'w Wanted),
+    Stadium(&'w CardGroup),
+}
+
+impl Part<'_> {
+    fn same(&self, other: &Part) -> bool {
+        match (self, other) {
+            (Part::Wanted(a), Part::Wanted(b)) => same_part(a, b),
+            (Part::Stadium(a), Part::Stadium(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
 /// A goal part's ways over the alternatives.
 struct PartWays<'w> {
-    way: &'w Wanted,
+    part: Part<'w>,
     /// An alternative with the part has a way.
     has_way: bool,
     /// The part's own way has a way in some alternative, whatever the others' do.
@@ -147,19 +164,30 @@ impl<'c> Rules<'_, 'c> {
         let mut parts: Vec<PartWays> = Vec::new();
         let mut together: Option<Vec<NoWay>> = None;
         let mut stopped = false;
-        for alternative in board.alternatives.iter().filter(|a| !a.wanted.is_empty()) {
+        for alternative in board
+            .alternatives
+            .iter()
+            .filter(|a| !a.wanted.is_empty() || a.stadium.is_some())
+        {
             let mut has_way = true;
             let mut of_parts: Vec<usize> = Vec::new();
             // The parts this alternative has no way for (an In play part of N: any of its copies).
             let mut failed: Vec<usize> = Vec::new();
             let mut found_all: Vec<Out> = Vec::new();
-            for way in &alternative.wanted {
-                let (verdict, found) = self.way_answer(s, way, &available);
-                let i = match parts.iter().position(|p| same_part(p.way, way)) {
+            let stadium = alternative.stadium.map(Part::Stadium);
+            for part in stadium
+                .into_iter()
+                .chain(alternative.wanted.iter().map(Part::Wanted))
+            {
+                let (verdict, found) = match part {
+                    Part::Wanted(way) => self.way_answer(s, way, &available),
+                    Part::Stadium(group) => self.stadium_answer(s, group),
+                };
+                let i = match parts.iter().position(|p| p.part.same(&part)) {
                     Some(i) => i,
                     None => {
                         parts.push(PartWays {
-                            way,
+                            part,
                             has_way: false,
                             alone: false,
                             piece: None,
@@ -217,7 +245,10 @@ impl<'c> Rules<'_, 'c> {
         // No way left: a piece with no way by itself is named; else the pieces that compete.
         let named = |part: &PartWays| {
             Some(Box::new(NoWay {
-                name: self.pokemon_name(part.way),
+                name: match part.part {
+                    Part::Wanted(way) => self.pokemon_name(way),
+                    Part::Stadium(group) => super::group_name(self.search, group),
+                },
                 piece: part.piece.clone()?,
             }))
         };
@@ -247,6 +278,45 @@ impl<'c> Rules<'_, 'c> {
             competing,
             stopped,
         })
+    }
+
+    /// The Stadium piece's verdict at `s` and, with a way left, its outs (`docs/solver.md`, "A
+    /// Stadium in play"): met when one of the group is in play, whoever played it; no way once
+    /// the turn's Stadium play is made, or with no copy left that can come to the hand (the In
+    /// hand part's ceiling of 0); else the outs of a card of the group in the hand.
+    fn stadium_answer(&self, s: &Session, group: &CardGroup) -> (Verdict, Vec<Out>) {
+        if self.stadium_met(s, group) {
+            return (Verdict::Way, Vec::new());
+        }
+        let no_way = Verdict::NoWay(Piece::InPlay { count: 1 });
+        if self.stadium_dead(s, group) {
+            return (no_way, Vec::new());
+        }
+        let player = self.search.player;
+        let in_hand = Goal::InHand {
+            cards: group.clone(),
+            at_least: 1,
+        };
+        let mine = matches!(s.pause(), crate::engine::Pause::Commands(p) if *p == player);
+        if self.search.ceiling_for(&in_hand, s, !mine) == Some(0.0) {
+            return (no_way, Vec::new());
+        }
+        let state = s.state();
+        let decklist = s.record().start.players[player as usize].deck.contents.as_ref();
+        let needs = Needs::Cards(vec![Need {
+            cards: group,
+            count: 1,
+        }]);
+        let outs = listed_outs(
+            self.search.cards,
+            &needs,
+            state,
+            player,
+            decklist,
+            self.search.speed_ups.ability_copies,
+        )
+        .outs;
+        (Verdict::Way, outs)
     }
 
     /// The way's verdict at `s` and, with a way left, its outs: the cards that meet a
@@ -438,8 +508,15 @@ impl<'c> Rules<'_, 'c> {
         } else {
             0
         };
-        // Another Stadium may lower an attack's cost (Nighttime Mine replaced).
-        let stadium_may = way.can_attack() && (self.stadium_in_deck_may_help(s) || !off.is_empty());
+        // Another Stadium may lower an attack's cost (Nighttime Mine replaced): one in the deck
+        // unless the goal wants the one in play, a turning-off play, or the goal's Stadium not
+        // played yet (its piece has its own way).
+        let goals_unplayed =
+            !state.stadium.is_empty() && self.stadium_part(way).is_some_and(|g| !self.stadium_met(s, g));
+        let stadium_may = way.can_attack()
+            && ((self.stadium_in_deck_may_help(s) && !self.keeps_stadium(s, way))
+                || !off.is_empty()
+                || goals_unplayed);
         let energy_dead = short > manual_most && !accelerates && !stadium_may;
 
         // The Active piece: a switching card left, or the retreat (paid by what is attached, by
@@ -948,6 +1025,19 @@ impl<'c> Rules<'_, 'c> {
                     if (usable(card) && switching(card)) || card.is_stadium() || card.kind == Kind::Energy {
                         add(&mut tracked, print, None);
                     }
+                }
+            }
+        }
+        // The Stadium the goal wants in play: its cards, exactly.
+        for group in self
+            .board
+            .iter()
+            .flat_map(|b| &b.alternatives)
+            .filter_map(|a| a.stadium)
+        {
+            for (print, card) in &decklist {
+                if super::names(group, print, card) {
+                    add(&mut tracked, print, None);
                 }
             }
         }

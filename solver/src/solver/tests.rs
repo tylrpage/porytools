@@ -43,6 +43,7 @@ mod several_energy;
 mod several_wanted;
 mod small_boards;
 mod spent_outs;
+mod stadium_in_play;
 mod sure_out_groups;
 mod take_nothing;
 mod thin;

@@ -286,7 +286,9 @@ impl<'r, 'c> Rules<'r, 'c> {
         let cards = board::WayCards::of(self.search.cards, &decklist);
         if let Some(alternatives) =
             board::alternatives(self.search.goal, &cards, self.search.cards, &decklist)
-            && alternatives.iter().any(|a| !a.wanted.is_empty())
+            && alternatives
+                .iter()
+                .any(|a| !a.wanted.is_empty() || a.stadium.is_some())
         {
             self.board = Some(Board { cards, alternatives });
         }
@@ -1435,7 +1437,8 @@ impl Rules<'_, '_> {
             .clone()
             .unwrap_or_default();
         for alternative in &board.alternatives {
-            for need in &alternative.hand {
+            let stadium = alternative.stadium.map(|cards| Need { cards, count: 1 });
+            for need in alternative.hand.iter().chain(&stadium) {
                 for (print, _) in &decklist {
                     let named = self
                         .search

@@ -30,8 +30,8 @@ use crate::engine::{Command, Session};
 use crate::game::action::{ChangeKind, ConditionKind, Loc, Zone};
 use crate::solver::{GoalAnswer, LineStep, NoWay, Piece, SolveError, rules_attempt};
 
-const NIGHTTIME_MINE: &str = "ASC-197";
-const FESTIVAL_GROUNDS: &str = "PRE-108";
+pub(super) const NIGHTTIME_MINE: &str = "ASC-197";
+pub(super) const FESTIVAL_GROUNDS: &str = "PRE-108";
 const TOOL_SCRAPPER: &str = "ASC-212";
 const GENESECT: &str = "SFA-40";
 const AIR_BALLOON: &str = "ASC-181";
@@ -76,7 +76,7 @@ fn under_the_mine(hand: &[&'static str]) -> Session<'static> {
 }
 
 /// As `under_the_mine`, the deck also holding `deck`.
-fn under_the_mine_with(hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn under_the_mine_with(hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
     let mut list = vec![
         (TERA_POKEMON, 1),
         (NIGHTTIME_MINE, 1),

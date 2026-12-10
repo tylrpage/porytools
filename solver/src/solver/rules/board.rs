@@ -22,7 +22,9 @@ use crate::cards;
 use crate::engine::continuous;
 use crate::engine::{ChoiceKind, Command, Effect, Pause, Pick, Session};
 use crate::game::action::{ChangeKind, ConditionKind};
-use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
+use crate::game::queries::{
+    energy_attached_this_turn, retreated_this_turn, stadium_played_this_turn, supporter_played_this_turn,
+};
 use crate::game::{Id, Print};
 
 use super::super::line::Piece;
@@ -40,6 +42,9 @@ use super::{Decision, Rules, Step, one_or_options};
 pub(super) struct Alternative<'g> {
     pub(super) hand: Vec<Need<'g>>,
     pub(super) wanted: Vec<Wanted>,
+    /// The Stadium in play it wants (an In play part naming Stadiums, `docs/solver.md`, "A
+    /// Stadium in play"): a piece of its own, whoever played it.
+    pub(super) stadium: Option<&'g CardGroup>,
 }
 
 /// A wanted Pokémon (`GLOSSARY.md`): the cards that can be it (X), where, the Energy asked of
@@ -300,6 +305,7 @@ pub(super) fn alternatives<'g>(
                             count: 1,
                             copy: 0,
                         }],
+                        stadium: None,
                     });
                 }
             }
@@ -313,9 +319,20 @@ pub(super) fn alternatives<'g>(
                 .map(|p| Alternative {
                     hand: pieces::needs(p),
                     wanted: Vec::new(),
+                    stadium: None,
                 })
                 .collect()
         }
+        // A Stadium in play: a piece of its own, not a wanted Pokémon.
+        Goal::InPlay {
+            cards: x,
+            place: Place::InPlay,
+            at_least: 1,
+        } if stadiums_only(x, cards) => vec![Alternative {
+            hand: Vec::new(),
+            wanted: Vec::new(),
+            stadium: Some(x),
+        }],
         // N wanted Pokémon of the group at the place, each with its own way.
         Goal::InPlay {
             cards: x,
@@ -326,6 +343,7 @@ pub(super) fn alternatives<'g>(
             let mut all = vec![Alternative {
                 hand: Vec::new(),
                 wanted: Vec::new(),
+                stadium: None,
             }];
             for copy in 0..*n {
                 let mut next = Vec::new();
@@ -386,6 +404,7 @@ pub(super) fn alternatives<'g>(
             let mut all = vec![Alternative {
                 hand: Vec::new(),
                 wanted: Vec::new(),
+                stadium: None,
             }];
             for part in parts {
                 let alts = alternatives(part, ways, cards, decklist)?;
@@ -394,6 +413,13 @@ pub(super) fn alternatives<'g>(
                     'b: for b in &alts {
                         let mut both = a.clone();
                         both.hand.extend(b.hand.iter().copied());
+                        match (both.stadium, b.stadium) {
+                            (_, None) => {}
+                            (None, Some(g)) => both.stadium = Some(g),
+                            (Some(old), Some(g)) if old == g => {}
+                            // Two Stadium parts of different cards: not answered yet.
+                            _ => return None,
+                        }
                         for w in &b.wanted {
                             // Same-name Can attack and Energy attached parts fold.
                             match both
@@ -419,6 +445,19 @@ pub(super) fn alternatives<'g>(
         }
         _ => return None,
     })
+}
+
+/// Whether the group names Stadiums only: an In play part of it is a Stadium in play.
+fn stadiums_only(group: &CardGroup, cards: &Cards) -> bool {
+    (!group.prints.is_empty() || !group.names.is_empty())
+        && group
+            .prints
+            .iter()
+            .all(|p| cards.of_print(p).is_some_and(Card::is_stadium))
+        && group.names.iter().all(|n| {
+            let named = cards.named(n);
+            !named.is_empty() && named.iter().all(|c| c.is_stadium())
+        })
 }
 
 /// The Active Spot holds one Pokémon (`docs/solver.md`, "How the choices multiply"): of an
@@ -492,6 +531,7 @@ impl Rules<'_, '_> {
         let named = |group: &CardGroup| super::super::reach::names(group, print, card);
         board.alternatives.iter().any(|alternative| {
             alternative.hand.iter().any(|need| named(need.cards))
+                || alternative.stadium.is_some_and(named)
                 || alternative.wanted.iter().any(|way| {
                     named(&way.x)
                         || (way.put == Put::Candy && named(&board.cards.candy))
@@ -512,6 +552,66 @@ impl Rules<'_, '_> {
             .map_or(&[], |alternative| &alternative.wanted)
     }
 
+    /// The Stadium the line's alternative wants in play, if any (`docs/solver.md`, "A Stadium
+    /// in play").
+    pub(super) fn stadium_wanted(&self) -> Option<&CardGroup> {
+        self.board
+            .as_ref()
+            .and_then(|board| board.alternatives.get(self.alternative.get()))
+            .and_then(|alternative| alternative.stadium)
+    }
+
+    /// Whether a Stadium of the group is in play, whoever played it (as the goal check counts).
+    pub(super) fn stadium_met(&self, s: &Session, group: &CardGroup) -> bool {
+        let state = s.state();
+        state
+            .stadium
+            .iter()
+            .any(|&id| self.search.in_group(group, state, id))
+    }
+
+    /// Whether the Stadium piece has no way left: none of the group in play and the turn's
+    /// Stadium play made, a fact no later play undoes.
+    pub(super) fn stadium_dead(&self, s: &Session, group: &CardGroup) -> bool {
+        !self.stadium_met(s, group)
+            && stadium_played_this_turn(s.state(), self.search.cards, self.search.player)
+    }
+
+    /// The Stadium piece's way: playing a card of the group from the hand, when the engine
+    /// allows it.
+    fn stadium_play(&self, s: &Session, group: &CardGroup) -> Option<Command> {
+        if self.stadium_met(s, group) {
+            return None;
+        }
+        let state = s.state();
+        let legal = self.legal(s);
+        state.players[self.search.player as usize]
+            .hand
+            .iter()
+            .copied()
+            .find(|&id| {
+                self.search.in_group(group, state, id) && legal.contains(&Command::PlayCard { card: id })
+            })
+            .map(|card| Command::PlayCard { card })
+    }
+
+    /// The Stadium the way's alternative wants in play, if any. A turning-off Stadium is then
+    /// never played for the way: it would replace the goal's Stadium, or take the turn's
+    /// Stadium play the goal's needs (a line that plays it is 0%, a certain cut).
+    pub(super) fn stadium_part(&self, way: &Wanted) -> Option<&CardGroup> {
+        self.board
+            .iter()
+            .flat_map(|b| &b.alternatives)
+            .find(|a| a.wanted.iter().any(|w| std::ptr::eq(w, way)))
+            .and_then(|a| a.stadium)
+    }
+
+    /// Whether the way's alternative wants the Stadium in play: nothing replaces it, so no
+    /// other Stadium lowers a cost.
+    pub(super) fn keeps_stadium(&self, s: &Session, way: &Wanted) -> bool {
+        self.stadium_part(way).is_some_and(|g| self.stadium_met(s, g))
+    }
+
     /// What the line's alternative needs now: its In hand needs, and its way's cards still
     /// wanted in the hand, read from the board. With no piece on the board, `needs` as given.
     pub(super) fn needs_now<'a>(&'a self, s: &Session, needs: &[Need<'a>]) -> Vec<Need<'a>> {
@@ -522,6 +622,14 @@ impl Rules<'_, '_> {
             return needs.to_vec();
         };
         let mut out = alternative.hand.clone();
+        if let Some(group) = alternative.stadium
+            && !self.stadium_met(s, group)
+        {
+            out.push(Need {
+                cards: group,
+                count: 1,
+            });
+        }
         // The copies of an In play part of N each need a card of their own (X, and Rare Candy
         // for a Rare Candy put): one need of as many. Where in `out` each copy's need is.
         let mut of_copies: Vec<(&Wanted, usize)> = Vec::new();
@@ -869,7 +977,11 @@ impl Rules<'_, '_> {
         kept: &[Id],
     ) -> Result<Option<BoardPlay>, SolveError> {
         let wanted = self.wanted();
-        if wanted.iter().any(|way| self.dead(s, way)) || !self.competing(s, wanted).is_empty() {
+        let stadium = self.stadium_wanted();
+        if wanted.iter().any(|way| self.dead(s, way))
+            || stadium.is_some_and(|group| self.stadium_dead(s, group))
+            || !self.competing(s, wanted).is_empty()
+        {
             return Ok(Some(BoardPlay::Decided(Decision::End)));
         }
         for way in wanted {
@@ -887,6 +999,11 @@ impl Rules<'_, '_> {
             .iter()
             .map(|way| self.board_commands(s, way, needs))
             .collect();
+        // The Stadium piece's play takes the turn's Stadium play, which no other board play
+        // wants (`stadium_part`): made at once.
+        if let Some(play) = stadium.and_then(|group| self.stadium_play(s, group)) {
+            return Ok(Some(BoardPlay::Decided(Decision::Play(play))));
+        }
         let several = wanted.len() > 1;
         if several {
             // The turn's attachment is contested when the plays put it onto two Pokémon (two
@@ -996,7 +1113,10 @@ impl Rules<'_, '_> {
         if wanted.len() < 2 || energy_attached_this_turn(s.state(), self.search.player) {
             return Vec::new();
         }
-        let stadium_may = wanted.iter().any(Wanted::can_attack) && !s.state().stadium.is_empty();
+        let stadium_may = !s.state().stadium.is_empty()
+            && wanted
+                .iter()
+                .any(|way| way.can_attack() && !self.keeps_stadium(s, way));
         if stadium_may || self.accelerates(s) {
             return Vec::new();
         }
@@ -1228,8 +1348,10 @@ impl Rules<'_, '_> {
             }
             if let Some((x, cost)) = self.target_x(s, way) {
                 let short = self.short(s, x, &cost, &[]);
-                // Another Stadium may lower an attack's cost (Nighttime Mine replaced).
-                let stadium_may = way.can_attack() && !state.stadium.is_empty();
+                // Another Stadium may lower an attack's cost (Nighttime Mine replaced), unless
+                // the goal wants the one in play.
+                let stadium_may =
+                    way.can_attack() && !state.stadium.is_empty() && !self.keeps_stadium(s, way);
                 if short > 0 && !stadium_may && !self.accelerates(s) {
                     let most = if energy_attached_this_turn(state, player) {
                         0
@@ -1587,6 +1709,8 @@ impl Rules<'_, '_> {
         let hand = &state.players[player as usize].hand;
         let mut out = Vec::new();
         let mut seen: Vec<&str> = Vec::new();
+        // Never another Stadium than the goal's (`stadium_part`).
+        let keeps = self.stadium_part(way).is_some();
         let energy_in_hand = |at: &Session| -> Vec<Id> {
             let state = at.state();
             let mut found: Vec<Id> = Vec::new();
@@ -1619,6 +1743,7 @@ impl Rules<'_, '_> {
             if seen.contains(&print)
                 || !legal.contains(&command)
                 || !(card.is_stadium() || discards_tools(card))
+                || (card.is_stadium() && keeps)
             {
                 continue;
             }
