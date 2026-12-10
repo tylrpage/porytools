@@ -15,9 +15,9 @@ mod effect;
 #[cfg(test)]
 mod exact_draws;
 #[cfg(test)]
-mod known_cards_search;
-#[cfg(test)]
 mod known_bottom_group;
+#[cfg(test)]
+mod known_cards_search;
 #[cfg(test)]
 mod known_deck_order;
 pub mod lockout;

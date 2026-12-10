@@ -168,11 +168,7 @@ mod tests {
     #[test]
     fn with_bench_room_and_an_empty_deck_it_neither_searches_nor_shuffles() {
         // 14 cards: the hand, the prizes and the draw leave the deck empty.
-        let deck = vec![
-            (ABRA.into(), 1),
-            (TELEPATHIC.into(), 1),
-            (FIGHTING.into(), 12),
-        ];
+        let deck = vec![(ABRA.into(), 1), (TELEPATHIC.into(), 1), (FIGHTING.into(), 12)];
         let hand = [ABRA, TELEPATHIC, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
         let mut s = your_turn_1(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
         assert_eq!(s.state().players[0].deck.size(), 0);
@@ -183,11 +179,7 @@ mod tests {
     fn with_bench_room_and_cards_in_the_deck_it_searches_even_with_no_basic_psychic_left() {
         // Your only Abra is the Active: the search finds nothing, but the deck is hidden, so
         // it still runs and shuffles.
-        let deck = vec![
-            (ABRA.into(), 1),
-            (TELEPATHIC.into(), 1),
-            (FIGHTING.into(), 58),
-        ];
+        let deck = vec![(ABRA.into(), 1), (TELEPATHIC.into(), 1), (FIGHTING.into(), 58)];
         let hand = [ABRA, TELEPATHIC, FIGHTING, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
         let mut s = your_turn_1(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
         let card = in_hand(&s, TELEPATHIC)[0];

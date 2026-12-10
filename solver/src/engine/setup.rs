@@ -14,8 +14,8 @@
 
 use crate::game::action::{ActionKind, ChangeKind, Coin, DeckPos, Loc, NewCard, Zone};
 use crate::game::queries::bench_limit;
-use crate::game::record::PLACEHOLDER;
 use crate::game::record::Contents;
+use crate::game::record::PLACEHOLDER;
 use crate::game::state::Deck;
 use crate::game::{Id, Player, Viewer};
 
@@ -259,7 +259,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 // unknown instances.
                 _ => {
                     let new = (0..from_pool).map(|_| (None::<String>, s.new_id())).collect();
-                    s.queue.push_front(Step::DeckCards { player, count, to, new });
+                    s.queue.push_front(Step::DeckCards {
+                        player,
+                        count,
+                        to,
+                        new,
+                    });
                     Ok(None)
                 }
             }
@@ -321,7 +326,12 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         }
         (Step::Cards { player, count, to }, Input::Outcome(Outcome::Cards(prints))) => {
             let new = prints.into_iter().map(|p| (Some(p), s.new_id())).collect();
-            s.queue.push_front(Step::DeckCards { player, count, to, new });
+            s.queue.push_front(Step::DeckCards {
+                player,
+                count,
+                to,
+                new,
+            });
         }
         (
             Step::DeckCards {

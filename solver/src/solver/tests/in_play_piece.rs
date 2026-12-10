@@ -40,7 +40,11 @@ pub(super) fn in_play(print: &str, place: Place) -> Goal {
 /// Going second: `basic` Active with a Fighting Energy attached last turn, at your commands
 /// after a Poké Pad that found nothing (the prizes known), this turn's attachment unused. In
 /// hand: `hand`; the deck also holds `deck`.
-pub(super) fn board(basic: &'static str, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn board(
+    basic: &'static str,
+    hand: &[&'static str],
+    deck: &[(&'static str, u32)],
+) -> Session<'static> {
     let mut list = deck.to_vec();
     add(&mut list, &[basic, FIGHTING, POKE_PAD]);
     // Hariyama fills the decklist.
@@ -194,11 +198,7 @@ fn with_no_search_the_stage_2_in_the_deck_is_an_out_and_there_is_no_line_with_no
 fn a_dreepy_benched_this_turn_cant_take_rare_candy() {
     // Dreepy Active from last turn has a way; with Makuhita Active and Dreepy benched this
     // turn, none.
-    let s = board(
-        MAKUHITA,
-        &[DREEPY, RARE_CANDY, DRAGAPULT_EX, HARIYAMA],
-        &[],
-    );
+    let s = board(MAKUHITA, &[DREEPY, RARE_CANDY, DRAGAPULT_EX, HARIYAMA], &[]);
     let mut s = s;
     let dreepy = crate::cards::testing::in_hand(&s, DREEPY)[0];
     s.submit(Command::PlayBasic { card: dreepy }).unwrap();
@@ -255,7 +255,10 @@ fn mega_lucario_ex_active_alone_and_with_rare_candy_kept_in_hand() {
     let active = in_play(MEGA_LUCARIO_EX, Place::Active);
     let (odds, answer) = checked(&s, &active);
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer).last().unwrap(), "evolve into Mega Lucario ex");
+    assert_eq!(
+        best_line(&s, &answer).last().unwrap(),
+        "evolve into Mega Lucario ex"
+    );
 
     // Rare Candy in hand too: Ultra Ball discards two Hariyama.
     let both = Goal::And {

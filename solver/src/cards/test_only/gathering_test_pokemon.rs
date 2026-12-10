@@ -30,7 +30,15 @@ mod tests {
             (RIOLU.into(), 4),
             (FIGHTING.into(), 48),
         ];
-        let hand = [GATHERING_POKEMON, MAKUHITA, RIOLU, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+        let hand = [
+            GATHERING_POKEMON,
+            MAKUHITA,
+            RIOLU,
+            FIGHTING,
+            FIGHTING,
+            FIGHTING,
+            FIGHTING,
+        ];
         let s = your_turn_1_going_second(deck, &hand, 0, &[FIGHTING; 6], FIGHTING);
         let cards: Vec<Id> = discarded.iter().map(|p| in_hand(&s, p)[0]).collect();
         let mut s = with_in_discard(&s, &cards);

@@ -794,7 +794,9 @@ impl<'a> Search<'a> {
     }
 
     fn holds(&self, s: &Session) -> bool {
-        self.spread.iter().any(|alternative| self.alternative_holds(alternative, s))
+        self.spread
+            .iter()
+            .any(|alternative| self.alternative_holds(alternative, s))
     }
 
     /// Whether `goal`, the question's goal or a part of it, holds.

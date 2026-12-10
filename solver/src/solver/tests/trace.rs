@@ -39,11 +39,7 @@ fn a_draw_that_splits_an_earlier_draws_harmless_card_is_traced_with_the_line_so_
 {text}"
     );
     assert!(
-        !lines_with(
-            &text,
-            &["draw (", "harmless stack [", "Air Balloon (ASC-181)"]
-        )
-        .is_empty(),
+        !lines_with(&text, &["draw (", "harmless stack [", "Air Balloon (ASC-181)"]).is_empty(),
         "a later draw's stack holds Air Balloon:
 {text}"
     );

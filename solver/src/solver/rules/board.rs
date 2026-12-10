@@ -502,9 +502,7 @@ impl Rules<'_, '_> {
                 .active
                 .as_ref()
                 .map(|pk| pk.stack[0]);
-            return self
-                .target_x(s, way)
-                .is_some_and(|(x, _)| Some(x) == active);
+            return self.target_x(s, way).is_some_and(|(x, _)| Some(x) == active);
         }
         self.in_play(s)
             .iter()

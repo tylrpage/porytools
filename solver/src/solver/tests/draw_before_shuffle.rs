@@ -230,7 +230,8 @@ pub(super) fn lunar_cycle_and_a_tool() -> Session<'static> {
 pub(super) const AIR_BALLOON: &str = "ASC-181";
 
 #[test]
-fn a_harmless_stadium_in_hand_leaves_a_later_draw_before_the_shuffle_exact_and_matches_the_reference_search() {
+fn a_harmless_stadium_in_hand_leaves_a_later_draw_before_the_shuffle_exact_and_matches_the_reference_search()
+{
     // Lunar Cycle may draw a Gravity Mountain, played before the Supporter. Draw 2 Pokémon's
     // draw then counts the second as harmless: the hand's Gravity Mountain already takes the
     // turn's Stadium play (it was NotExact).
@@ -418,5 +419,3 @@ fn the_tables_give_the_same_answers_as_without_them_and_save_positions_with_the_
         }
     }
 }
-
-

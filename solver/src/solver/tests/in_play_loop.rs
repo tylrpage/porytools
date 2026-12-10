@@ -38,7 +38,11 @@ fn c(n: u32, k: u32) -> f64 {
 /// Going second, the prizes 6 Hariyama: Solrock Active (no Energy in the decklist: it can't
 /// retreat) and `bench` on the Bench; on your second turn, after a Poké Pad that found nothing,
 /// in hand the Draw 4 Supporter, Hariyama and `hand`. The deck also holds `deck`.
-pub(super) fn board(bench: &[&'static str], hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn board(
+    bench: &[&'static str],
+    hand: &[&'static str],
+    deck: &[(&'static str, u32)],
+) -> Session<'static> {
     let mut opening = vec![SOLROCK];
     opening.extend_from_slice(bench);
     opening.push(POKE_PAD);

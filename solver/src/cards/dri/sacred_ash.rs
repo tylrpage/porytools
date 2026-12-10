@@ -131,7 +131,10 @@ mod tests {
         assert_eq!(s.answer(&[]), Err(Reason::TooFew));
         s.answer(&[Pick::Card(discarded[0])]).unwrap();
         assert_eq!(s.pause(), &Pause::Commands(0));
-        assert_eq!(s.state().players[0].discard, vec![discarded[1], discarded[2], card]);
+        assert_eq!(
+            s.state().players[0].discard,
+            vec![discarded[1], discarded[2], card]
+        );
         assert_checks(&s);
     }
 

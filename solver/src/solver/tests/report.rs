@@ -251,7 +251,10 @@ fn a_can_attack_answer_carries_its_draws_groups_with_no_code_of_the_pieces_own()
     };
     assert_eq!(draw.card, "Draw 4 Supporter");
     assert_eq!(draw.kind, ChanceStep::Draw);
-    assert_eq!(draw.line.last().map(String::as_str), Some("play Draw 4 Supporter"));
+    assert_eq!(
+        draw.line.last().map(String::as_str),
+        Some("play Draw 4 Supporter")
+    );
     assert!(draw.stack.is_empty(), "{:?}", draw.stack);
     assert!(draw.harmless.iter().any(|p| p == PSYCHIC), "{:?}", draw.harmless);
     assert!(!draw.harmless.iter().any(|p| p == SWITCH), "{:?}", draw.harmless);
@@ -266,5 +269,8 @@ fn a_can_attack_answer_carries_its_draws_groups_with_no_code_of_the_pieces_own()
         .find(|g| drew(&g.example, &[SWITCH]))
         .expect("a group with Switch");
     assert_eq!(switch.odds, 1.0);
-    assert_eq!(rules_of(&switch.source), [LineRule::BoardPlay, LineRule::GoalHolds]);
+    assert_eq!(
+        rules_of(&switch.source),
+        [LineRule::BoardPlay, LineRule::GoalHolds]
+    );
 }

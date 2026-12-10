@@ -833,6 +833,9 @@ fn the_retreat_way_takes_the_benched_copy_too() {
     let second = benched(&s, 0);
     let (odds, answer) = checked(&s, &mega_brave());
     assert_eq!(odds, 1.0);
-    assert_eq!(best_line(&s, &answer), ["retreat", "attach Basic Fighting Energy"]);
+    assert_eq!(
+        best_line(&s, &answer),
+        ["retreat", "attach Basic Fighting Energy"]
+    );
     assert_eq!(attached_onto(&answer), [second]);
 }

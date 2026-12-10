@@ -3156,7 +3156,9 @@ impl<'a> Builder<'a> {
     /// card if any; else one the record doesn't know, which the draw names (or, unnamed,
     /// leaves the known ones on the bottom); else the first.
     fn take_from_group(&self, group: &mut Vec<Id>, drawn: Option<&str>) -> Option<Id> {
-        let name = drawn.and_then(|p| self.input.cards.of_print(p)).map(|c| c.name.as_str());
+        let name = drawn
+            .and_then(|p| self.input.cards.of_print(p))
+            .map(|c| c.name.as_str());
         let at = name
             .and_then(|n| group.iter().position(|&id| self.name_of(id) == Some(n)))
             .or_else(|| group.iter().position(|&id| self.state.print_of(id).is_none()))

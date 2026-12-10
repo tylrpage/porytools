@@ -124,7 +124,11 @@ fn buddy_buddy_poffin_benches_nothing_when_the_last_bench_spot_is_needed_later()
     let (odds, answer) = checked(&s, &in_play(MAKUHITA, Place::InPlay));
     assert!(close(odds, 4.0 / n as f64), "{odds} vs 4/{n}");
     let line = best_line(&s, &answer);
-    assert_eq!(line[..3], ["Buddy-Buddy Poffin", "()", "Draw 4 Supporter"], "{line:?}");
+    assert_eq!(
+        line[..3],
+        ["Buddy-Buddy Poffin", "()", "Draw 4 Supporter"],
+        "{line:?}"
+    );
 }
 
 #[test]

@@ -221,7 +221,10 @@ fn special_red_card_on_your_hand_puts_it_on_the_bottom_by_name() {
     assert_eq!(deck.bottom_groups, [6]);
     let mut names: Vec<&str> = deck.bottom.iter().map(|&id| a.print_of(id).unwrap()).collect();
     names.sort();
-    assert_eq!(names, ["MEE-13", "MEE-13", "MEE-13", "MEE-13", "SVI-196", "TWM-129"]);
+    assert_eq!(
+        names,
+        ["MEE-13", "MEE-13", "MEE-13", "MEE-13", "SVI-196", "TWM-129"]
+    );
 }
 
 #[test]
@@ -233,7 +236,11 @@ fn your_draw_past_the_pool_takes_the_named_card_from_the_group() {
     let deck = &s.players[0].deck;
     assert_eq!(deck.count, 0);
     assert_eq!(deck.bottom_groups, [5]);
-    let ultra_ball = red.players[0].deck.bottom.iter().find(|&&id| red.print_of(id) == Some("SVI-196"));
+    let ultra_ball = red.players[0]
+        .deck
+        .bottom
+        .iter()
+        .find(|&&id| red.print_of(id) == Some("SVI-196"));
     assert!(s.players[0].hand.contains(ultra_ball.unwrap()));
     assert!(deck.bottom.iter().all(|&id| s.print_of(id) != Some("SVI-196")));
 }
