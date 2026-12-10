@@ -41,7 +41,7 @@ fn of_pieces(goal: &Goal) -> bool {
 
 /// What the Energy piece asks of X: the cost of its attack (by its position on X's top card),
 /// or at least `at_least` units of Energy that count as `ty` (with none, Energy cards), as an
-/// Energy attached part counts them (`Search::holds_part`).
+/// Energy attached part counts them (`Search::holds_on`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Cost {
     Attack(u8),

@@ -713,6 +713,8 @@ struct Search<'a> {
     /// Read only where the goal is checked (`holds`), bounded (`ceiling.rs`) and by the
     /// reference search's own speed-ups; everything else reads `needs`.
     goal: &'a Goal,
+    /// The goal's alternatives for `holds` (`spread`).
+    spread: Vec<Vec<&'a Goal>>,
     /// What the ways of the goal's pieces need (`pieces.rs`).
     needs: pieces::Needs<'a>,
     player: Player,
@@ -775,6 +777,7 @@ impl<'a> Search<'a> {
         Search {
             cards,
             goal,
+            spread: spread(goal),
             needs,
             player,
             last_turn,
@@ -791,10 +794,48 @@ impl<'a> Search<'a> {
     }
 
     fn holds(&self, s: &Session) -> bool {
-        self.holds_part(self.goal, s)
+        self.spread.iter().any(|alternative| self.alternative_holds(alternative, s))
     }
 
+    /// Whether `goal`, the question's goal or a part of it, holds.
     fn holds_part(&self, goal: &Goal, s: &Session) -> bool {
+        spread(goal)
+            .iter()
+            .any(|alternative| self.alternative_holds(alternative, s))
+    }
+
+    /// Whether every part of one alternative (`spread`) holds, its Can attack and Energy
+    /// attached parts that name the same Pokémon all on one copy of it (`docs/solver.md`,
+    /// "Same copy").
+    fn alternative_holds(&self, parts: &[&Goal], s: &Session) -> bool {
+        let mut copies: Vec<(&str, Vec<&Goal>)> = Vec::new();
+        for &part in parts {
+            match part {
+                Goal::CanAttack { pokemon, .. } | Goal::EnergyAttached { pokemon, .. } => {
+                    match copies.iter_mut().find(|(name, _)| *name == pokemon.as_str()) {
+                        Some((_, on)) => on.push(part),
+                        None => copies.push((pokemon, vec![part])),
+                    }
+                }
+                _ => {
+                    if !self.plain_holds(part, s) {
+                        return false;
+                    }
+                }
+            }
+        }
+        let me = &s.state().players[self.player as usize];
+        copies.iter().all(|(_, on)| {
+            let active = me.active.iter().map(|pk| (pk, true));
+            let bench = me.bench.iter().map(|pk| (pk, false));
+            active
+                .chain(bench)
+                .any(|(pk, is_active)| on.iter().all(|part| self.holds_on(part, pk, is_active, s)))
+        })
+    }
+
+    /// Whether a part with no Can attack or Energy attached part in it holds.
+    fn plain_holds(&self, goal: &Goal, s: &Session) -> bool {
         let state = s.state();
         let me = &state.players[self.player as usize];
         match goal {
@@ -828,12 +869,23 @@ impl<'a> Search<'a> {
                     .count();
                 n as u32 >= *at_least
             }
+            Goal::And { parts } => parts.iter().all(|g| self.plain_holds(g, s)),
+            Goal::Or { parts } => parts.iter().any(|g| self.plain_holds(g, s)),
+            Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => self.holds_part(goal, s),
+        }
+    }
+
+    /// Whether a Can attack or Energy attached part holds on the Pokémon `pk` (Active or not):
+    /// each part counted on its own, so one unit may count for several parts.
+    fn holds_on(&self, part: &Goal, pk: &Pokemon, is_active: bool, s: &Session) -> bool {
+        let Some(holder) = pk.stack.last().and_then(|&id| s.card(id)) else {
+            return false;
+        };
+        match part {
             Goal::CanAttack { pokemon, attack } => {
-                let Some(card) = me.active.as_ref().and_then(|pk| s.card(*pk.stack.last()?)) else {
-                    return false;
-                };
-                card.name == *pokemon
-                    && card
+                is_active
+                    && holder.name == *pokemon
+                    && holder
                         .attacks
                         .iter()
                         .position(|a| a.name == *attack)
@@ -843,28 +895,20 @@ impl<'a> Search<'a> {
                 pokemon,
                 energy,
                 at_least,
-            } => me.active.iter().chain(&me.bench).any(|pk| {
-                let named = pk
-                    .stack
-                    .last()
-                    .and_then(|&id| s.card(id))
-                    .is_some_and(|c| c.name == *pokemon);
+            } => {
                 // Units that count as the type, or Energy cards for Any (`docs/engine.md`,
                 // "Provides").
-                let holder = pk.stack.last().and_then(|&id| s.card(id));
                 let attached = pk.attached.iter().filter_map(|&id| s.card(id));
-                let counted = match (energy, holder) {
-                    (None, _) => attached.filter(|c| c.kind == Kind::Energy).count(),
-                    (Some(t), Some(holder)) => attached
+                let counted = match energy {
+                    None => attached.filter(|c| c.kind == Kind::Energy).count(),
+                    Some(t) => attached
                         .flat_map(|c| cards::energy_provided(c, holder))
                         .filter(|u| u.counts_for(t))
                         .count(),
-                    (Some(_), None) => 0,
                 };
-                named && counted as u32 >= *at_least
-            }),
-            Goal::And { parts } => parts.iter().all(|g| self.holds_part(g, s)),
-            Goal::Or { parts } => parts.iter().any(|g| self.holds_part(g, s)),
+                holder.name == *pokemon && counted as u32 >= *at_least
+            }
+            _ => false,
         }
     }
 
@@ -1556,6 +1600,44 @@ const MOST_ENTRIES: usize = 1 << 17;
 
 /// The first number of a chance step's key: a position's key starts with its phase (0 to 2).
 const CHANCE_KEY: u32 = u32::MAX;
+
+/// The goal's alternatives for the goal check: its `or`s spread out, each alternative the parts
+/// that must all hold, those that name the same Pokémon on one copy of it (`docs/solver.md`,
+/// "Same copy"). A part with no Can attack or Energy attached part in it stays whole, so only
+/// the `or`s the copies need are spread.
+fn spread(goal: &Goal) -> Vec<Vec<&Goal>> {
+    fn names_a_copy(goal: &Goal) -> bool {
+        match goal {
+            Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => true,
+            Goal::And { parts } | Goal::Or { parts } => parts.iter().any(names_a_copy),
+            Goal::InHand { .. } | Goal::InPlay { .. } => false,
+        }
+    }
+    if !names_a_copy(goal) {
+        return vec![vec![goal]];
+    }
+    match goal {
+        Goal::Or { parts } => parts.iter().flat_map(spread).collect(),
+        Goal::And { parts } => {
+            let mut all: Vec<Vec<&Goal>> = vec![Vec::new()];
+            for part in parts {
+                let alternatives = spread(part);
+                all = all
+                    .iter()
+                    .flat_map(|a| {
+                        alternatives.iter().map(move |b| {
+                            let mut both = a.clone();
+                            both.extend(b.iter().copied());
+                            both
+                        })
+                    })
+                    .collect();
+            }
+            all
+        }
+        _ => vec![vec![goal]],
+    }
+}
 
 /// Whether no card the player saw went into their deck (before their first search). Before
 /// the prizes are set the whole deck is known, and only a mulligan shows cards going in.

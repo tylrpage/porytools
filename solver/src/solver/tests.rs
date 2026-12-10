@@ -35,6 +35,7 @@ mod out_classes;
 mod outs;
 mod recovery;
 mod report;
+mod same_copy;
 mod setup;
 mod small_boards;
 mod spent_outs;

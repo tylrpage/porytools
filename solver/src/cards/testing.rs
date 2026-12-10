@@ -122,6 +122,9 @@ pub const ITEM_SEARCH_ITEM: &str = "TEST-32";
 /// it into your hand. Then, shuffle your deck." (`test_only/card_search_item.rs`): a search
 /// for "any card", which must take one while the deck has cards.
 pub const CARD_SEARCH_ITEM: &str = "TEST-33";
+/// A test-only Special Energy whose one unit counts as every type
+/// (`test_only/every_type_energy.rs`), as Prism Energy (ASC-216) on a Basic.
+pub const EVERY_TYPE_ENERGY: &str = "TEST-34";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -219,7 +222,9 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Item Search Item", "trainer": "Item", "id": "TEST-32",
      "rules": ["Search your deck for an Item card, reveal it, and put it into your hand. Then, shuffle your deck."]},
     {"kind": "trainer", "name": "Card Search Item", "trainer": "Item", "id": "TEST-33",
-     "rules": ["Search your deck for a card and put it into your hand. Then, shuffle your deck."]}
+     "rules": ["Search your deck for a card and put it into your hand. Then, shuffle your deck."]},
+    {"kind": "energy", "name": "Every Type Test Energy", "basic": false, "id": "TEST-34",
+     "rules": ["As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

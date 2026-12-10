@@ -104,7 +104,7 @@ end; a goal about using it names what it gets into play instead.
   Energy card attached.
 - Built (M6b 23): Energy attached goals are answered by the one loop ("One model", "Energy
   attached").
-- **Same copy** (owner grill, 2026-12-09, #87; decided, not built): within one `and`, after
+- **Same copy** (owner grill, 2026-12-09, #87): within one `and`, after
   its `or`s are spread out, the Can attack and Energy attached parts that name the same
   Pokémon are about one copy of it, which must meet all of them. "Fire Energy on Dragapult ex
   and Psychic Energy on Dragapult ex" doesn't hold with two Dragapult ex holding one each: no
@@ -114,7 +114,8 @@ end; a goal about using it names what it gets into play instead.
   "1 Psychic" (whether an attack is paid is the Can attack part's question, which uses the
   engine's cost payment). In play parts stay plain counts: "Riolu in play and Basic Pokémon in
   play" holds with one Riolu, and a Pokémon an In play part counts may be the copy of a Can
-  attack part too.
+  attack part too. Built in the goal check and so the reference search (M6b 30: `spread` and
+  `Search::alternative_holds`); the line rules don't answer such goals yet.
 - `and` / `or` combine parts (as the odds page: `(A or B) and C`). Sets of names ("Dreepy or
   Drakloak") are allowed but rare.
 - **Order of work** (owner, 2026-11-30): in hand, in play (with Stadium), can attack, Energy

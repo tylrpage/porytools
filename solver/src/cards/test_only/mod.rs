@@ -21,6 +21,7 @@ pub mod energy_draw_2_pokemon;
 pub mod energy_draw_3_supporter;
 pub mod evolve_draw_pokemon;
 pub mod evolve_draw_stage_2;
+pub mod every_type_energy;
 pub mod gathering_test_pokemon;
 pub mod hand_bottom_item;
 pub mod hand_size_supporter;
@@ -55,6 +56,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     energy_draw_3_supporter::def,
     evolve_draw_pokemon::def,
     evolve_draw_stage_2::def,
+    every_type_energy::def,
     gathering_test_pokemon::def,
     hand_bottom_item::def,
     heavy_test_stadium::def,
