@@ -32,7 +32,12 @@ export interface OddsJob {
  *  cap). */
 export type AnalysisMessage = OddsJob & { id: number; max?: number }
 /** A worker's answer, an `Attempt` as JSON, or why it failed. */
-export type AnalysisReply = { id: number; json: string } | { id: number; error: string }
+/** A run's answer (`json`, an `Attempt`) or error, or, while it goes, the share of it finished
+ *  (0 to 1, never falling; docs/solver.md, "Running it"). */
+export type AnalysisReply =
+  | { id: number; json: string }
+  | { id: number; error: string }
+  | { id: number; share: number }
 
 /** What the runner needs of a worker (a Web Worker, or a stand-in). */
 export interface WorkerLike {
@@ -42,14 +47,17 @@ export interface WorkerLike {
   terminate(): void
 }
 
-/** A worker's answer to a message, with the WASM loaded: JSON, or it throws. */
-export function answerMessage(m: AnalysisMessage): string {
-  return wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards, m.going, m.max)
+/** A worker's answer to a message, with the WASM loaded: JSON, or it throws. `onShare` is
+ *  called with the share of the run finished as it goes. */
+export function answerMessage(m: AnalysisMessage, onShare?: (share: number) => void): string {
+  return wasm.line_tree(m.record, m.node, m.goal, m.horizon, m.cards, m.going, m.max, onShare)
 }
 
 export interface RunEvents {
   /** The run's workers took it. */
   onStart(): void
+  /** The share of the run finished so far (0 to 1, never falling), for the time left. */
+  onShare?(share: number): void
   onDone(answer: GoalAnswer): void
   /** The search passed the position cap ("Too big for now"): the solver section names the
    *  widest draw the line rules built. */
@@ -105,6 +113,7 @@ export function createAnalysisRunner(spawn: () => WorkerLike, cap = POSITION_CAP
     current = { run, worker, id }
     worker.onmessage = ({ data }) => {
       if (current?.worker !== worker || data.id !== id) return
+      if ('share' in data) return run.events.onShare?.(data.share)
       if ('error' in data) return end(() => run.events.onError(data.error))
       const attempt = JSON.parse(data.json) as Attempt
       if (attempt.kind === 'answer') end(() => run.events.onDone(attempt.answer))

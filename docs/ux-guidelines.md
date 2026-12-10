@@ -195,8 +195,10 @@ Studies and notes".
   not "By the end of this turn"; a passive opponent gets a small line ("If your opponent
   does nothing on their turn"), not a longer label.
 - **Numbers never claim more than they are.** Whole percents, with "<1%" and ">99%"; 0% and
-  100% only when exact. No partial number while a search runs: show the seconds so far and
-  Cancel instead.
+  100% only when exact. No partial number while a search runs: show the seconds so far, the
+  estimated time left and Cancel instead (M6b 43: "Finding odds… 12s · about 20 s left").
+  The estimate is rounded and appears only once it means something; never a progress bar or
+  a percent done, since the share behind it is rough.
 - **The answer is the best line found, said once** (owner, 2026-12-03, M6a; 2026-12-04: the
   label above the number, and "With your choices: n%" under it, the odds of playing the
   options picked in the line tree, every draw weighted by its chance; looking at another draw

@@ -42,6 +42,7 @@ mod same_copy;
 mod setup;
 mod several_energy;
 mod several_wanted;
+mod share;
 mod small_boards;
 mod spent_outs;
 mod stadium_in_play;

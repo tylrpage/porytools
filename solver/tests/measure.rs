@@ -8,11 +8,17 @@
 //!
 //! The cap defaults to the page's (`POSITION_CAP`); a goal that is Too big there shows its real
 //! size at a higher one. `MEASURE_ONLY=<text>` runs only the goals whose label contains it.
+//!
+//! Each answered goal also says how the page's estimated time left (M6b 43, "Running it")
+//! would have behaved: the estimate of the whole run's time (time taken / share finished) when
+//! the page first shows it, and from when on it stays within a quarter of the real time.
 
 use std::sync::Mutex;
 use std::time::Instant;
 
-use porytools_solver::solver::{Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, rules_attempt};
+use porytools_solver::solver::{
+    Attempt, Expand, GoalAnswer, Horizon, Question, SpeedUps, reported_attempt_sharing,
+};
 
 mod common;
 use common::report::{POSITION_CAP, Report};
@@ -70,26 +76,64 @@ const GOALS: [(&str, Kept); 10] = [
     ),
 ];
 
+/// The share the page waits for before it shows an estimate (`web/src/replay/timeLeft.ts`).
+const SHOWN_FROM: f64 = 0.05;
+
+/// How the estimate of the whole run's time behaved, from the shares reported at times.
+fn estimate(shares: &[(f64, f64)], took: f64) -> String {
+    let total = |&(at, share): &(f64, f64)| at / share;
+    let Some(first) = shares.iter().find(|(_, share)| *share >= SHOWN_FROM) else {
+        return "no estimate".into();
+    };
+    let near = |s: &(f64, f64)| (total(s) - took).abs() <= took / 4.0;
+    // From the first report after which every estimate stays near.
+    let settled = shares
+        .iter()
+        .rposition(|s| s.1 >= SHOWN_FROM && !near(s))
+        .map_or(first.0, |i| shares.get(i + 1).map_or(took, |s| s.0));
+    let at_one = shares.iter().find(|s| s.1 >= 1.0).map_or(took, |s| s.0);
+    format!(
+        "estimate first {:.1} s at {:.1} s (share {:.2}), within a quarter from {:.1} s, share 1 at {:.1} s",
+        total(first),
+        first.0,
+        first.1,
+        settled,
+        at_one
+    )
+}
+
 /// One goal's run within `cap`: positions and odds (or what came back instead), and the time.
 fn measure(kept: &Kept, cap: u64) -> (String, f64) {
     let run = |question: &Question| {
         let started = Instant::now();
-        let result = match rules_attempt(question, cap) {
-            Ok(Attempt::Answer {
+        let shares = Mutex::new(Vec::new());
+        let attempt = reported_attempt_sharing(question, cap, 1000, &|share| {
+            shares
+                .lock()
+                .unwrap()
+                .push((started.elapsed().as_secs_f64(), share));
+        });
+        let took = started.elapsed().as_secs_f64();
+        let result = match attempt {
+            Attempt::Answer {
                 answer: GoalAnswer::Odds { odds, .. },
                 positions,
-            }) => format!("{positions} positions, {:.6}%", odds * 100.0),
-            Ok(Attempt::Answer {
+            } => format!(
+                "{positions} positions, {:.6}%; {}",
+                odds * 100.0,
+                estimate(&shares.lock().unwrap(), took)
+            ),
+            Attempt::Answer {
                 answer: GoalAnswer::AlreadyTrue,
                 positions,
-            }) => format!("{positions} positions, already true"),
-            Ok(Attempt::TooBig { solver }) => match solver.too_big.and_then(|t| t.widest) {
+            } => format!("{positions} positions, already true"),
+            Attempt::TooBig { solver } => match solver.too_big.and_then(|t| t.widest) {
                 Some(w) => format!("Too big ({}'s draw of {}, {} groups)", w.card, w.drawn, w.groups),
                 None => "Too big".to_string(),
             },
             other => format!("{other:?}").chars().take(120).collect(),
         };
-        (result, started.elapsed().as_secs_f64())
+        (result, took)
     };
     match kept {
         Kept::Report(job) => {

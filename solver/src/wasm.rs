@@ -111,11 +111,24 @@ fn parse_going(going: Option<String>) -> Result<Option<crate::solver::Going>, Js
         .transpose()?)
 }
 
+#[wasm_bindgen]
+extern "C" {
+    /// A JS function called with the share of a run finished (`line_tree`'s `on_share`).
+    pub type ShareCallback;
+    #[wasm_bindgen(method, js_name = call)]
+    fn call(this: &ShareCallback, this_arg: &JsValue, share: f64);
+}
+
+/// How often `line_tree` reports the share finished, in positions (a few times a second).
+const SHARE_EVERY: u64 = 1000;
+
 /// The answer by the line rules (`docs/solver.md`, "Line rules and draw groups"), with its line
 /// tree, within `max_positions` positions (`undefined`: no cap): an `Attempt` as JSON, the
 /// answer, too big, or failed with the report's solver section (`solver/report.rs`). The site's one call a goal. Arguments as
-/// for `odds`.
+/// for `odds`; `on_share`, if given, is called with the share of the run finished as it goes
+/// (`solver/progress.rs`, for the page's estimated time left).
 #[wasm_bindgen]
+#[allow(clippy::too_many_arguments)]
 pub fn line_tree(
     record: &str,
     node: Option<u32>,
@@ -124,6 +137,7 @@ pub fn line_tree(
     cards: &str,
     going: Option<String>,
     max_positions: Option<f64>,
+    on_share: Option<ShareCallback>,
 ) -> Result<String, JsError> {
     let going = parse_going(going)?;
     let record = parse(record)?;
@@ -141,7 +155,12 @@ pub fn line_tree(
         expand: crate::solver::Expand::SHOWN,
     };
     let cap = max_positions.map_or(u64::MAX, |n| n.max(1.0) as u64);
-    let attempt = crate::solver::reported_attempt(&question, cap);
+    let attempt = match on_share {
+        Some(f) => crate::solver::reported_attempt_sharing(&question, cap, SHARE_EVERY, &|share| {
+            f.call(&JsValue::NULL, share)
+        }),
+        None => crate::solver::reported_attempt(&question, cap),
+    };
     Ok(serde_json::to_string(&attempt)?)
 }
 

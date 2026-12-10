@@ -47,7 +47,8 @@ class StandIn implements WorkerLike {
     if (!m || this.terminated) return false
     let reply: AnalysisReply
     try {
-      reply = { id: m.id, json: answerMessage(m) }
+      const json = answerMessage(m, (share) => this.onmessage?.({ data: { id: m.id, share } }))
+      reply = { id: m.id, json }
     } catch (e) {
       reply = { id: m.id, error: (e as Error).message }
     }
@@ -75,6 +76,7 @@ function runner(cap?: number) {
 function events() {
   const seen = {
     started: false,
+    shares: [] as number[],
     answer: undefined as GoalAnswer | undefined,
     tooBig: false,
     notAnsweredYet: false,
@@ -83,6 +85,11 @@ function events() {
   }
   const events: RunEvents = {
     onStart: () => (seen.started = true),
+    onShare: (share) => {
+      // Shares come before the answer.
+      expect(seen.answer).toBeUndefined()
+      seen.shares.push(share)
+    },
     onDone: (a) => (seen.answer = a),
     onTooBig: () => (seen.tooBig = true),
     onNotAnsweredYet: () => (seen.notAnsweredYet = true),
@@ -119,6 +126,17 @@ describe('the analysis runner', () => {
     expect(run.seen.answer?.kind).toBe('odds')
     expect(spawned).toHaveLength(1)
     expect(spawned[0].terminated).toBe(true)
+  })
+
+  it('passes on the share finished as the run goes, 1 by its answer', () => {
+    const { runner: r, live, drain } = runner()
+    const run = events()
+    r.run(job(1), run.events)
+    drain()
+    expect(run.seen.answer?.kind).toBe('odds')
+    expect(run.seen.shares.at(-1)).toBe(1)
+    expect(run.seen.shares).toEqual([...run.seen.shares].sort((a, b) => a - b))
+    expect(live()).toHaveLength(0)
   })
 
   it("carries the solver section: an answer's draws", () => {

@@ -25,6 +25,7 @@ use super::line::{
 };
 use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::pieces::{self, Need};
+use super::progress::Progress;
 use super::reach::names;
 use super::report::{
     Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
@@ -49,7 +50,23 @@ pub fn attempt(q: &Question, max_positions: u64) -> Result<Attempt, SolveError> 
 /// as `Attempt::NotAnsweredYet`, another error as `Attempt::Failed` with the solver section where
 /// it was raised (`report.rs`).
 pub fn reported_attempt(q: &Question, max_positions: u64) -> Attempt {
-    match attempt_reporting(q, max_positions) {
+    reported_attempt_with(q, max_positions, None)
+}
+
+/// As `reported_attempt`, calling `on_share` with the share of the run finished (`progress.rs`)
+/// every `every` positions when it has risen, and with 1 at the end of an answer. The share
+/// changes nothing else: the same odds and positions.
+pub fn reported_attempt_sharing(
+    q: &Question,
+    max_positions: u64,
+    every: u64,
+    on_share: &dyn Fn(f64),
+) -> Attempt {
+    reported_attempt_with(q, max_positions, Some((on_share, every)))
+}
+
+fn reported_attempt_with(q: &Question, max_positions: u64, on_share: Option<(&dyn Fn(f64), u64)>) -> Attempt {
+    match attempt_reporting(q, max_positions, on_share) {
         Ok((attempt, _)) => attempt,
         Err(Failure {
             error: SolveError::NotAnsweredYet,
@@ -68,7 +85,7 @@ pub(super) fn attempt_traced<'a>(
     q: &Question<'a>,
     max_positions: u64,
 ) -> Result<(Attempt, Option<Session<'a>>), SolveError> {
-    attempt_reporting(q, max_positions).map_err(|f| f.error)
+    attempt_reporting(q, max_positions, None).map_err(|f| f.error)
 }
 
 /// An error and the solver section where it was raised.
@@ -89,6 +106,7 @@ impl From<SolveError> for Failure {
 fn attempt_reporting<'a>(
     q: &Question<'a>,
     max_positions: u64,
+    on_share: Option<(&dyn Fn(f64), u64)>,
 ) -> Result<(Attempt, Option<Session<'a>>), Failure> {
     let attempt = |a: Attempt| Ok((a, None));
     // Not yet from the setup (the opening hand, the opponent's turn) or into the next turn.
@@ -116,7 +134,7 @@ fn attempt_reporting<'a>(
     };
     // Goals of pieces (In play, Can attack, Energy attached): the line, the outs and the piece
     // with no way all from the loop's ways (`rules/piece_outs.rs`).
-    let rules = Rules::new(&search, max_positions).with_board(&s);
+    let rules = Rules::new(&search, max_positions, on_share).with_board(&s);
     let mut no_way = None;
     let mut competing = Vec::new();
     let mut piece_outs = None;
@@ -155,6 +173,7 @@ fn attempt_reporting<'a>(
     if stopped && root.odds() == 0.0 {
         return Err(SolveError::NotAnsweredYet.into());
     }
+    rules.progress.finish();
     let outs = piece_outs.unwrap_or_else(|| search.outs(&s));
     let draws = super::report::take_draws(q.cards, &s, &mut root);
     let tree = LineTree {
@@ -222,6 +241,8 @@ fn group_name(search: &Search, group: &CardGroup) -> String {
 struct Rules<'r, 'c> {
     search: &'r Search<'c>,
     max_positions: u64,
+    /// The share of the run finished, for the page's estimated time left.
+    progress: Progress<'r>,
     /// For a goal with pieces on the board (M6b 16, 17): its alternatives with the ways spread
     /// out, and the cards the ways read (`board.rs`). `None`: the goal's alternatives are its
     /// `or`s.
@@ -310,10 +331,11 @@ impl<'r, 'c> Rules<'r, 'c> {
         }
     }
 
-    fn new(search: &'r Search<'c>, max_positions: u64) -> Self {
+    fn new(search: &'r Search<'c>, max_positions: u64, on_share: Option<(&'r dyn Fn(f64), u64)>) -> Self {
         Rules {
             search,
             max_positions,
+            progress: Progress::new(on_share),
             board: None,
             switch_out_to: std::cell::Cell::new(None),
             positions: std::cell::Cell::new(0),
@@ -455,7 +477,7 @@ pub(super) fn options_line(
         panic!("no search at the node");
     };
     s.submit(first).expect("the first command plays");
-    let rules = Rules::new(&search, u64::MAX).with_board(&s);
+    let rules = Rules::new(&search, u64::MAX, None).with_board(&s);
     let alternatives = rules.alternatives();
     let line = rules
         .best_option(&s, &alternatives[0], &[], playing, options.into_iter())
@@ -565,7 +587,9 @@ impl Rules<'_, '_> {
         let alternatives = self.alternatives();
         let mut best: Option<(usize, LineStep)> = None;
         let mut refused = None;
+        let split = self.progress.split(alternatives.len());
         for (i, needs) in alternatives.iter().enumerate() {
+            let _part = split.part(i);
             self.alternative.set(i);
             let _scope = Scope::new();
             trace_step!("alternative {i}");
@@ -614,7 +638,9 @@ impl Rules<'_, '_> {
         let mut best: Option<T> = None;
         let mut refused = None;
         let mut failed = None;
+        let split = self.progress.split(alternatives.len());
         for (i, needs) in alternatives.iter().enumerate() {
+            let _part = split.part(i);
             self.alternative.set(i);
             trace!("group: alternative {i}");
             match run(needs) {
@@ -924,7 +950,10 @@ impl Rules<'_, '_> {
             self.thinning.set(flags.2);
         };
         let mut lines = Vec::new();
-        for command in commands {
+        let split = self.progress.split(commands.len() + 1);
+        let n = commands.len();
+        for (i, command) in commands.into_iter().enumerate() {
+            let _part = split.part(i);
             restore();
             let step = Step::Command(command);
             let (play, print) = self.option_of(s, &step);
@@ -933,12 +962,15 @@ impl Rules<'_, '_> {
         }
         let mut lines = self.not_refused(lines)?;
         restore();
+        let held_part = split.part(n);
         let held = match self.getting(s, needs, mode, kept) {
             Ok(Decision::Play(command)) => self.after(s, needs, kept, "", Step::Command(command)).map(Some),
             Ok(Decision::Line(line)) => Ok(Some(line)),
             Ok(Decision::End) => Ok(None),
             Err(e) => Err(e),
         };
+        drop(held_part);
+        drop(split);
         match held {
             Ok(Some(LineStep::Options { options, .. })) => {
                 lines.extend(options.into_iter().map(|o| (o.play, o.print, *o.line)));
@@ -1112,8 +1144,10 @@ impl Rules<'_, '_> {
             .filter(|c| command_card(c).is_none_or(|card| !kept.contains(&card)))
             .collect();
         if !drawing.is_empty() {
+            let split = self.progress.split(drawing.len() + 1);
             let mut keeping = kept.to_vec();
             keeping.extend(drawing.iter().filter_map(command_card));
+            let kept_part = split.part(0);
             let kept_line = match self.before_the_shuffle(s, needs, &keeping, supporters) {
                 Ok(Decision::Play(command)) => self.after(s, needs, &keeping, "", Step::Command(command)),
                 Ok(Decision::End) => Ok(LineStep::End { reached: false }),
@@ -1125,9 +1159,11 @@ impl Rules<'_, '_> {
                 OptionPlay::Attach => OptionPlay::KeepAttach,
                 _ => OptionPlay::KeepAbility,
             };
+            drop(kept_part);
             // Kept first, so it stays first when they're equal.
             let mut lines = vec![(keep, print, kept_line)];
-            for command in drawing {
+            for (i, command) in drawing.into_iter().enumerate() {
+                let _part = split.part(i + 1);
                 let (play, print) = self.option_of(s, &Step::Command(command.clone()));
                 let line = self.after(s, needs, kept, "", Step::Command(command));
                 lines.push((play, print, line));
@@ -1153,7 +1189,9 @@ impl Rules<'_, '_> {
         let card = command_card(&search).expect("a search plays a card");
         let mut after = s.clone();
         self.before_shuffle.set(true);
+        let split = self.progress.split(2);
         let played = {
+            let _part = split.part(0);
             let _scope = Scope::new();
             let name = self.name_of(s, &search);
             play_step(&mut after, &Step::Command(search.clone()), &name)
@@ -1172,7 +1210,11 @@ impl Rules<'_, '_> {
         // Kept: it goes back into the deck as an out.
         let mut keeping = kept.to_vec();
         keeping.push(card);
-        let kept = self.line(s, needs, Mode::Any, &keeping);
+        let kept = {
+            let _part = split.part(1);
+            self.line(s, needs, Mode::Any, &keeping)
+        };
+        drop(split);
         let print = s.state().print_of(card).expect("a card in the hand").to_string();
         // Kept first, so it stays first when they're equal.
         let line = one_or_options(
@@ -1211,7 +1253,9 @@ impl Rules<'_, '_> {
             self.thinning.get(),
         );
         let mut lines = Vec::new();
-        for option in options {
+        let split = self.progress.split(options.len());
+        for (i, option) in options.into_iter().enumerate() {
+            let _part = split.part(i);
             *self.target.borrow_mut() = target.clone();
             self.before_shuffle.set(flags.0);
             self.paying_for_a_draw.set(flags.1);
@@ -1602,7 +1646,9 @@ impl Rules<'_, '_> {
             _ => None,
         };
         // Only groups that can happen (`draw`).
-        for group in groups {
+        let split = self.progress.split(groups.len());
+        for (i, group) in groups.into_iter().enumerate() {
+            let _part = split.part(i);
             let _scope = Scope::new();
             *self.target.borrow_mut() = playing_as.0.clone();
             self.before_shuffle.set(playing_as.1);
@@ -1932,6 +1978,7 @@ impl Rules<'_, '_> {
     fn count(&self) -> Result<(), SolveError> {
         let n = self.positions.get() + 1;
         self.positions.set(n);
+        self.progress.at(n);
         if n > self.max_positions {
             return Err(SolveError::TooBig);
         }

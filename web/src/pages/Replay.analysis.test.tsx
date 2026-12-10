@@ -6,7 +6,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.tsx'
-import { answer, FakeWorker, running } from '../game/fakeAnalysisWorker.ts'
+import { answer, FakeWorker, running, share } from '../game/fakeAnalysisWorker.ts'
 import { loadSolver } from '../game/solver.ts'
 import type { CardSupportData } from '../game/types/CardSupportData.ts'
 import wasmDataUrl from '../game/wasm/porytools_solver_bg.wasm?inline'
@@ -161,6 +161,38 @@ describe('the Analysis tab', () => {
       findOdds(sheet, 'Mega Lucario ex')
       act(() => vi.advanceTimersByTime(3000))
       expect(goalCards(sheet)[0]).toHaveTextContent(/Finding odds…\s*3s/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows the estimated time left once the share finished means something, until the answer', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      await renderReplay()
+      const sheet = openAnalysis()
+      findOdds(sheet, 'Mega Lucario ex')
+      const card = () => goalCards(sheet)[0]
+      // 2% done after 2 s: too little to say.
+      act(() => vi.advanceTimersByTime(2000))
+      share(0.02)
+      expect(card()).not.toHaveTextContent(/left/)
+      // 10% after 3 s: about 30 s in all, 27 s left, rounded.
+      act(() => vi.advanceTimersByTime(1000))
+      share(0.1)
+      expect(card()).toHaveTextContent('about 25 s left')
+      expect(within(card()).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+      // It counts down between reports, and sharpens with each.
+      act(() => vi.advanceTimersByTime(10_000))
+      expect(card()).toHaveTextContent('about 15 s left')
+      share(0.8)
+      expect(card()).toHaveTextContent('a few seconds left')
+      // No progress bar and no partial number.
+      expect(within(card()).queryByRole('progressbar')).toBeNull()
+      expect(card()).not.toHaveTextContent('%')
+      answer({ kind: 'odds', odds: 0.5 })
+      expect(card()).toHaveTextContent('50%')
+      expect(card()).not.toHaveTextContent(/left/)
     } finally {
       vi.useRealTimers()
     }

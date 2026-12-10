@@ -14,7 +14,8 @@ const ready = init()
 scope.onmessage = async ({ data: m }) => {
   try {
     await ready
-    scope.postMessage({ id: m.id, json: answerMessage(m) })
+    const json = answerMessage(m, (share) => scope.postMessage({ id: m.id, share }))
+    scope.postMessage({ id: m.id, json })
   } catch (e) {
     scope.postMessage({ id: m.id, error: (e as Error).message ?? String(e) })
   }

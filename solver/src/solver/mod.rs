@@ -36,6 +36,7 @@ pub mod missed_lines;
 mod outs;
 mod pieces;
 pub mod positions;
+mod progress;
 mod reach;
 mod report;
 pub(crate) mod rules;
@@ -58,7 +59,7 @@ pub use report::{
     DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
 };
 pub use rules::attempt as rules_attempt;
-pub use rules::reported_attempt;
+pub use rules::{reported_attempt, reported_attempt_sharing};
 pub use table::rules_table;
 
 /// Cards counted together: every print of these names, and these prints.

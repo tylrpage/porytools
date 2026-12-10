@@ -40,6 +40,13 @@ export function answer(odds: GoalOdds | GoalAnswer) {
   act(() => run.worker.onmessage!({ data: { id: run.job.id, json } }))
 }
 
+/** Reports the share finished of the oldest run still going (it keeps going). */
+export function share(value: number) {
+  const [run] = running()
+  if (!run) throw new Error('No run is going')
+  act(() => run.worker.onmessage!({ data: { id: run.job.id, share: value } }))
+}
+
 /** Answers the oldest run still going as past its position cap ("Too big for now"), with the
  *  solver section naming the widest draw. */
 export function tooBig(solver?: SolverReport) {

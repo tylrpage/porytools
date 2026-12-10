@@ -279,7 +279,8 @@ a single point and the scrub buttons are disabled.
   workers, no estimates, no "About" anywhere. The worker runs the line rules (`docs/solver.md`,
   "Line rules and draw groups") within the position cap; the site never runs the reference
   search.
-- While it runs, its card says "Finding odds…" with the seconds so far and **Cancel**.
+- While it runs, its card says "Finding odds…" with the seconds so far, the **estimated time
+  left** once it means something ("about 20 s left", `docs/solver.md`, "Running it"), and **Cancel**.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
   number misleads. Moving to another node doesn't cancel it.
 - Past the position cap, the card says **"Too big for now"**: no number, no estimate. A line

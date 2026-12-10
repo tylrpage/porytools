@@ -27,7 +27,8 @@ import {
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
 import type { GoalGoing, GoalHorizon, GoalPart, StudyGoal, StudyGroup } from './study.ts'
-import type { GoalRun } from './useGoalRuns.ts'
+import { timeLeft } from './timeLeft.ts'
+import type { GoalRun, RunStatus } from './useGoalRuns.ts'
 import type { Solver } from '../game/solver.ts'
 import type { LineShown } from './lineTree.ts'
 import LineTreeView, { type TreePicks } from './LineTreeView.tsx'
@@ -373,21 +374,32 @@ function horizonWords({ horizon, going }: GoalWhen): string {
   }
 }
 
-/** Seconds since `since`, ticking once a second. */
-function useSeconds(since: number): number {
+/** The time now, ticking once a second. */
+function useNow(): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  return Math.max(0, Math.floor((now - since) / 1000))
+  return now
 }
 
-function Running({ since, onCancel }: { since: number; onCancel(): void }) {
-  const seconds = useSeconds(since)
+/** A goal running: the seconds so far, the estimated time left once it means something
+ *  (`timeLeft.ts`), and Cancel. */
+function Running({
+  status,
+  onCancel,
+}: {
+  status: Extract<RunStatus, { kind: 'running' }>
+  onCancel(): void
+}) {
+  const now = useNow()
+  const seconds = Math.max(0, Math.floor((now - status.since) / 1000))
+  const left = timeLeft(status.since, status.share, now)
   return (
     <p className="goal-status">
       Finding odds… <span className="muted">{seconds}s</span>{' '}
+      {left && <span className="muted time-left">· {left}</span>}{' '}
       <button type="button" onClick={onCancel}>
         Cancel
       </button>
@@ -493,7 +505,7 @@ function GoalCard({
           <TooBigLine report={status.solver?.tooBig} />
         </>
       )}
-      {status.kind === 'running' && <Running since={status.since} onCancel={onCancel} />}
+      {status.kind === 'running' && <Running status={status} onCancel={onCancel} />}
       {status.kind === 'cancelled' && (
         <p className="goal-status">
           <span className="muted">Cancelled</span>{' '}

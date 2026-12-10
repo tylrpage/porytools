@@ -803,9 +803,35 @@ cards it drew or put in the prizes; `groups`, its groups that can happen), `draw
 whose groups were played; one answered from the table of draw values or too wide isn't) and
 `positions` (searched when it gave up). The page shows it in one line under "Too big for now"
 ("Widest draw: Lillie's Determination, 8 cards, 835,778 draw groups; 0 draws worked out").
-Neither changes an answer within the cap: a goal that answered answers the same. Decided, not
-built (#60, "The speed-up session" under "One model"): an estimated time left while a goal
-runs, the cap kept as a high safety limit.
+Neither changes an answer within the cap: a goal that answered answers the same.
+
+**Estimated time left** (M6b 43). The solver can't count its positions up front, but it knows
+how far through it is. It keeps the **share finished**, 0 to 1 (`solver/progress.rs`): wherever
+it tries several things, the part of the run it is in is split evenly among them, and each one
+finished is its share done. The places are a draw's groups that can happen, a decision's
+options (and the board plays beside holding them, rule 5's Abilities used now or kept, a search
+played or kept), and the goal's alternatives at the root and chosen again in a group. Nested
+draws and options split their part the same way. The share never falls (work after a split
+in the same part, such as the plays after a decision played, moves it no further), and it is 1
+at the end. Every 1,000 positions, when it has risen, `wasm::line_tree` calls its `on_share`
+with it; the worker posts it to the page, which divides the time taken by it for the whole
+run's time and shows the time left beside Cancel ("about 20 s left"; `web/src/replay/timeLeft.ts`):
+nothing until the share is 5%, then rounded (a few seconds under 10 s, to 5 s under a minute,
+to minutes above), counting down between reports. The share is internal: it isn't shown,
+isn't in reports, and changes nothing else (the same odds and positions; tests in
+`solver/src/solver/tests/share.rs`). The position cap stays as the safety limit. No progress
+bar and no partial odds, live or on cancel. The measuring test (`tests/measure.rs`) prints how
+the estimate behaved on the speed-up session's ten goals.
+
+On those goals (cap 1,000,000, all ten at once, native; odds and positions unchanged), the
+first estimate shown (at 5%, within about 1.5 s) was of the whole run: Lucario 23 Riolu 5.0 s
+for 4.6 s; Lucario 26 14 s for 29.5 s; Lucario 67 23 s for 18 s; Alakazam-Dragapult 37 19 s
+for 6.7 s and 15 s for 5.0 s; Alakazam-Mlucario 119 16 s for 5.4 s; Alakazam mirror 14 28 s
+for 64 s; Alakazam-Gengar 30 28 s for 23 s. It was within a quarter of the real time from
+about two thirds of the run on (4 to 6 s of 5 to 7 s; 14 s of 64 s; 4.3 s of 23 s). Early on it
+tends high, since later groups find more draws in the table of draw values. One known gap:
+the share reaches 1 before `expand` works out the stored branches of the line kept, and that
+isn't counted; on Lucario 26 that is 18 s of 29.5 s, shown as "a few seconds left".
 
 ### Tracing a line
 
@@ -2082,7 +2108,8 @@ What it showed:
    Cancel: the share of the line's draw groups finished, kept internally, against the time
    taken. No progress bar and no partial odds. The position cap stays as a high safety limit.
    A draw with more groups than the cap has left answers Too big at once, and Too big names
-   the draw and its group count. **That half built in M6b 42** ("Running it").
+   the draw and its group count. **That half built in M6b 42, the estimate in M6b 43**
+   ("Running it").
 5. **Profiling** the cost per position on the slowest answered goals, with times before and
    after.
 

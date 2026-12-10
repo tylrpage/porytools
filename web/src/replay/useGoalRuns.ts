@@ -9,7 +9,8 @@ import type { SolverReport } from '../game/types/SolverReport'
 
 export type RunStatus =
   | { kind: 'waiting' }
-  | { kind: 'running'; since: number }
+  /** Since when, and the share finished as last reported (at `at`), for the time left. */
+  | { kind: 'running'; since: number; share?: { share: number; at: number } }
   | { kind: 'done'; answer: GoalAnswer }
   /** The search passed its position cap: the solver section names the widest draw. */
   | { kind: 'tooBig'; solver?: SolverReport }
@@ -56,6 +57,12 @@ export function useGoalRuns(runner: AnalysisRunner) {
         id,
         runner.run(spec.job, {
           onStart: () => set({ kind: 'running', since: Date.now() }),
+          onShare: (share) =>
+            patch(id, (r) =>
+              r.status.kind === 'running'
+                ? { ...r, status: { ...r.status, share: { share, at: Date.now() } } }
+                : r,
+            ),
           onDone: (answer) => done({ kind: 'done', answer }),
           onTooBig: (solver) => done({ kind: 'tooBig', solver }),
           onNotAnsweredYet: () => done({ kind: 'notAnsweredYet' }),
