@@ -831,6 +831,8 @@
 {"source":{"kind":"realNode","game":"mlucario-ceruledge","node":149},"goal":["Mega Lucario ex","Poké Pad"],"positions":2,"odds":0.0},
 {"source":{"kind":"realNode","game":"mlucario-ceruledge","node":149},"goal":["Poké Pad","Gravity Mountain"],"positions":2,"odds":0.0},
 {"source":{"kind":"report","report":"alakazam-node-170-run-away-draw.job.json"},"goal":["At least 1 Alakazam in hand, this turn"],"positions":1794,"odds":0.6363636363636346},
+{"source":{"kind":"report","report":"flead-node-25-two-applin.job.json"},"goal":["At least 2 Applin in hand, this turn"],"positions":null,"odds":null},
+{"source":{"kind":"report","report":"lucario-node-23-riolu-and-makuhita.job.json"},"goal":["At least 1 Riolu in hand and at least 1 Makuhita in hand, this turn"],"positions":null,"odds":null},
 {"source":{"kind":"report","report":"lucario-node-23-riolu-many-groups.job.json"},"goal":["At least 1 Riolu in hand, this turn"],"positions":77535,"odds":0.9990950226245583},
 {"source":{"kind":"report","report":"lucario-node-26-ultra-ball-prizes.job.json"},"goal":["At least 2 Riolu in hand and at least 1 Makuhita in hand, this turn"],"positions":null,"odds":null},
 {"source":{"kind":"report","report":"lucario-node-67-air-balloon.job.json"},"goal":["At least 1 Unfair Stamp in hand, this turn"],"positions":72915,"odds":0.3597493297190693}

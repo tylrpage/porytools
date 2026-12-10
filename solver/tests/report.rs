@@ -172,7 +172,7 @@ fn alakazam_node_170_plays_run_away_draw() {
 #[test]
 fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
     // Every fixed report's job, run as the page runs it, against the positions baseline
-    // (`solver::positions`).
+    // (`solver::positions`). Each on its own thread: the slowest sets the time.
     let folder = format!("{}/tests/fixtures/reports", env!("CARGO_MANIFEST_DIR"));
     let mut jobs: Vec<String> = std::fs::read_dir(&folder)
         .unwrap()
@@ -181,12 +181,11 @@ fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
         .filter(|name| name.ends_with(".job.json"))
         .collect();
     jobs.sort();
-    let mut visited = Vec::new();
-    for job in jobs {
+    let run = |job: &String| {
         let report = Report::load(&format!("tests/fixtures/reports/{job}"));
         let source = Source::Report { report: job.clone() };
         let goal = vec![report.said.goal_text.clone()];
-        visited.push(match report.attempt() {
+        match report.attempt() {
             Ok(Attempt::Answer {
                 answer: GoalAnswer::Odds { odds, .. },
                 positions,
@@ -197,8 +196,12 @@ fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
             }) => Positions::answered(source, goal, positions, 1.0),
             Ok(Attempt::TooBig) => Positions::unanswered(source, goal),
             other => panic!("{job}: {other:?}"),
-        });
-    }
+        }
+    };
+    let visited: Vec<Positions> = std::thread::scope(|scope| {
+        let threads: Vec<_> = jobs.iter().map(|job| scope.spawn(move || run(job))).collect();
+        threads.into_iter().map(|t| t.join().unwrap()).collect()
+    });
     let path = format!("{}/{}", env!("CARGO_MANIFEST_DIR"), positions::PATH);
     positions::check_file(&path, |p| matches!(p.source, Source::Report { .. }), &visited);
 }

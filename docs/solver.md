@@ -1928,7 +1928,13 @@ form.
 
 **What was measured.** Ten goals the owner hits as Too big or slow (the Lucario sample's nodes
 23, 26 and 67, the Festival Lead sample's node 25, Alakazam nodes 37, 119, 14 and 30), each
-within 1,000,000 positions, all ten at once (times are for comparing columns only).
+within 1,000,000 positions, all ten at once (times are for comparing columns only). They are
+kept nodes of the positions baseline (M6b 38): the five Lucario and Festival Lead goals as
+report fixtures, the five Alakazam goals as the real-node entries they already were. The
+by-hand measuring test runs them the same way, printing each one's positions, odds to six
+decimals and time (`MEASURE_CAP=1000000 cargo test --release --test measure -- --ignored
+--nocapture`; the cap defaults to the page's), so every ticket of the session has a before and
+after.
 
 | Goal (deck) | Today | No thinning (searches and harmless plays off) | No thinning, the rest lumped |
 |---|---|---|---|
@@ -2238,7 +2244,8 @@ positions at the baseline (743 of them, a few seconds); all 812 are
 `cargo test --test solver_missed_lines -- --ignored --nocapture` (about 17 minutes on 20 cores since #81: its nodes run on every core and it prints the slowest; all but 90 seconds is two goals at alakazam-mirror node 14, #99), run at the
 end of each step of the build. The baseline stays as recorded;
 `PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
-a fall the owner accepts).
+a fall the owner accepts). The report fixtures run one per thread, so the slowest sets the
+time.
 
 ## The line tree
 
