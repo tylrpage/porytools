@@ -807,9 +807,8 @@ outcomes). A Too big answer (`Attempt::TooBig`) carries a solver section whose `
 the widest draw the line rules built (`widest`: `card`, whose draw it is; `drawn`, how many
 cards it drew or put in the prizes; `groups`, its groups that can happen), `draws` (the draws
 whose groups were played; one answered from the table of draw values or too wide isn't) and
-`positions` (searched when it gave up). The page shows it in one line under "Too big for now"
-("Widest draw: Lillie's Determination, 8 cards, 835,778 draw groups; 0 draws worked out").
-Neither changes an answer within the cap: a goal that answered answers the same.
+`positions` (searched when it gave up). The page shows none of it: "Too big for now" stands
+alone (owner, 2026-12-10); `tooBig` is in the Analysis report only. Neither changes an answer within the cap: a goal that answered answers the same.
 
 **Estimated time left** (M6b 43). The solver can't count its positions up front, but it knows
 how far through it is. It keeps the **share finished**, 0 to 1 (`solver/progress.rs`): wherever
@@ -959,7 +958,8 @@ version stays 1, and older reports simply lack it):
   card the draw counts apart and the draw. `draws` is empty.
 - **"Too big for now"'s** `tooBig` (M6b 42, "Running it"): the widest draw the line rules
   built (`widest`: `card`, `drawn`, `groups`), the draws whose groups were played (`draws`),
-  and the positions searched (`positions`). `draws` and `harmless` are empty.
+  and the positions searched (`positions`). `draws` and `harmless` are empty. Report only:
+  the page shows no widest-draw line.
 
 A big answer's full section runs to megabytes (Lucario node 26: 74 draws, 15,428 groups,
 3.6 MB), too much to paste, so the report carries the first 40 draws and each draw's 20
@@ -2211,7 +2211,8 @@ What it showed:
    Cancel: the share of the line's draw groups finished, kept internally, against the time
    taken. No progress bar and no partial odds. The position cap stays as a high safety limit.
    A draw with more groups than the cap has left answers Too big at once, and Too big names
-   the draw and its group count. **That half built in M6b 42, the estimate in M6b 43**
+   the draw and its group count, in the Analysis report only (the page says just "Too big
+   for now", owner 2026-12-10). **That half built in M6b 42, the estimate in M6b 43**
    ("Running it").
 5. **Profiling** the cost per position on the slowest answered goals, with times before and
    after.

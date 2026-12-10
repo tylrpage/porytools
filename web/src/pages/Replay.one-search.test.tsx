@@ -77,7 +77,7 @@ describe('one search a goal', () => {
     expect(sheet).not.toHaveTextContent(/about/i)
   })
 
-  it('names the widest draw under "Too big for now"', async () => {
+  it('shows no widest-draw line under "Too big for now" (report only)', async () => {
     seed([inHand])
     const sheet = await open()
     tooBig({
@@ -89,9 +89,10 @@ describe('one search a goal', () => {
         positions: 12,
       },
     })
-    expect(sheet).toHaveTextContent(
-      "Widest draw: Lillie's Determination, 8 cards, 835,778 draw groups; 3 draws worked out",
-    )
+    expect(sheet).toHaveTextContent('Too big for now')
+    expect(sheet).not.toHaveTextContent(/widest draw/i)
+    expect(sheet).not.toHaveTextContent(/Lillie's Determination/)
+    expect(sheet).not.toHaveTextContent(/draw groups/)
   })
 
   it('shows an exact answer as a whole percent', async () => {

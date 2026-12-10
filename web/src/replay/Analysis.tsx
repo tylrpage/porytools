@@ -11,7 +11,6 @@ import type { Outs } from '../game/types/Outs'
 import type { Skip } from '../game/types/Skip'
 import type { SolverReport } from '../game/types/SolverReport'
 import type { Thinning } from '../game/types/Thinning'
-import type { TooBigReport } from '../game/types/TooBigReport'
 import { isUnsupported } from '../cards/support.ts'
 import type { DeckEntry } from '../deck/parse.ts'
 import { wholePercent } from '../odds/format.ts'
@@ -550,12 +549,9 @@ function GoalCard({
       )}
       {available && status.kind === 'waiting' && <p className="goal-status muted">Waiting</p>}
       {status.kind === 'tooBig' && (
-        <>
-          <p className="goal-status">
-            <span className="muted">Too big for now</span>
-          </p>
-          <TooBigLine report={status.solver?.tooBig} />
-        </>
+        <p className="goal-status">
+          <span className="muted">Too big for now</span>
+        </p>
       )}
       {status.kind === 'running' && <Running status={status} onCancel={onCancel} />}
       {status.kind === 'cancelled' && (
@@ -655,21 +651,6 @@ function GoalCard({
         )}
       </div>
     </article>
-  )
-}
-
-/** Under "Too big for now" (docs/solver.md, "Running it"): the widest draw the line rules
- *  built, and how many draws they worked out. */
-function TooBigLine({ report }: { report: TooBigReport | undefined }) {
-  if (!report?.widest) return null
-  const { card, drawn, groups } = report.widest
-  const count = (n: number) => n.toLocaleString('en-US')
-  return (
-    <p className="muted small">
-      Widest draw: {card}, {count(drawn)} {plural(drawn, 'card', 'cards')}, {count(groups)}{' '}
-      {plural(groups, 'draw group', 'draw groups')}; {count(report.draws)}{' '}
-      {plural(report.draws, 'draw', 'draws')} worked out
-    </p>
   )
 }
 

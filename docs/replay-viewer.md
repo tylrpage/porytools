@@ -284,9 +284,9 @@ a single point and the scrub buttons are disabled.
   left** once it means something ("about 20 s left", `docs/solver.md`, "Running it"), and **Cancel**.
   Other goals wait behind it ("Waiting"). No partial number: a half-searched
   number misleads. Moving to another node doesn't cancel it.
-- Past the position cap, the card says **"Too big for now"**: no number, no estimate. A line
-  under it names the widest draw the line rules built ("Widest draw: Lillie's Determination,
-  8 cards, 835,778 draw groups; 0 draws worked out", `docs/solver.md`, "Running it").
+- Past the position cap, the card says **"Too big for now"**: no number, no estimate, and
+  no other line: the widest draw the line rules built is in the Analysis report only
+  (`docs/solver.md`, "Running it"; owner, 2026-12-10).
 - A goal of a horizon this version can't answer (a saved Next turn goal, and every setup
   goal: By your turn 1 / 2, owner 2026-12-04, until the line rules cover the opening hand and
   the opponent's turn) says **"Not available yet"** and runs nothing. The builder still offers

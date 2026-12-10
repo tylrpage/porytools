@@ -102,7 +102,7 @@ with the reason.
 - **Scrolling inside a scroll view never scrolls anything else** (owner, 2026-11-30): at
   its end the wheel or swipe stops there instead of moving the page. Every box that scrolls
   on its own (hand, log, question panel, dialogs, card strips) has `overscroll-behavior:
-  contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wide table
+contain` (`-x` for rows that only scroll sideways, so a vertical wheel over a wide table
   still scrolls the page), and the hand's wheel handler swallows the wheel at either end.
   A box whose content fits isn't a scroll view: the page scrolls as usual over it.
 - **No label rows on the board; cards get the height.** The hands have no "Hand 7" label
@@ -205,7 +205,8 @@ Studies and notes".
   group never changes it). A plain percentage labelled "Best line porytools found", never "At least" or "About"; then
   a muted "1 line couldn't be checked: the odds may be low" when lines were skipped (M6a 18:
   no details on the page, they go in the report), the outs and "Not considered" (cards no
-  rule plays). Every answer, and "Too big for now",
+  rule plays). "Too big for now" is that
+  alone: the widest draw is in the report only (owner, 2026-12-10). Every answer, and "Too big for now",
   has **Report issue** (owner, 2026-12-04; set apart by a rule and space): a box ("Please
   fill in what lines of play are missing, or what looks wrong") and text to copy and send. Words:
   goal, line, odds; never solver, rule, sample(d) or called.
