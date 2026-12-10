@@ -25,7 +25,8 @@ use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::board::{InPlay, Move, Put, Wanted, spot_taken};
 use super::way_facts::{
-    Cost, attaches, deck_searches, decklist_energy, discard_searches, discards_tools, rare_candy, switching,
+    Cost, attaches, deck_searches, decklist_energy, discard_searches, discards_tools, makes_bench_room, rare_candy,
+    switching,
 };
 use super::{Rules, command_card, known_deck};
 
@@ -834,6 +835,22 @@ impl<'c> Rules<'_, 'c> {
                     })
                 })
         })
+    }
+
+    /// The decklist's cards a board rule can play from the hand whatever the ways left read,
+    /// tracked by the pieces' draws on top of `pieces_tracked` (M6b 39, the rest): a Stadium
+    /// or a card that discards Tools turning an effect off (`off_plays`), and a card that makes
+    /// Bench room (`room_plays`).
+    pub(super) fn board_plays(&self, s: &Session) -> Vec<Print> {
+        self.decklist_prints(s)
+            .into_iter()
+            .filter(|print| {
+                self.search
+                    .cards
+                    .of_print(print)
+                    .is_some_and(|card| card.is_stadium() || discards_tools(card) || makes_bench_room(card))
+            })
+            .collect()
     }
 
     /// The cards the ways' requirements read at `s`, for a draw's groups (`docs/solver.md`,

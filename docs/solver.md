@@ -1651,43 +1651,64 @@ line is valued exactly by its own groups, and the answer is the best of them. A 
 odds are never above best play, so a bad proposal only misses a line. A skipped line
 (ADR 0007) only lowers the answer, and a group whose ceiling is 0 really is worth 0.
 
-**Tracked and harmless.** At a chance step every print of the pool (the deck; before the
-player's first deck search, the deck and the unknown prizes together) is **tracked** or
-**harmless**. Tracked, each class counted on its own:
+**Tracked and the rest** (M6b 39, the speed-up session's decision 1; **for the owner to
+check**). At a chance step every print of the pool (the deck; before the player's first deck
+search, the deck and the unknown prizes together) is **tracked** or in **the rest**
+(`GLOSSARY.md`). Tracked, each class counted on its own:
 
 - *the cards the ways left need*, of every alternative of the goal, every candidate and every
   way together (`pieces::Needs`; for the In hand piece, the cards it wants in the hand; for
   the board's pieces, the cards a way may need this turn, `Rules::pieces_tracked`, below);
 - *the outs not spent*: a search, a draw, a recovery, and a requirement card while an out not
   spent requires it (`outs::required`);
-- *any card whose own use this turn moves a card between zones* (its script isn't an
-  `inert::harmless_script`), out or not, and a Tool or Stadium whose play changes something;
-- *what legality and knowledge read*: while a shuffle-and-draw Supporter is still to come, the
-  cards the line plays before it, by kind, each up to its limit (`Playable`: the attachment,
-  Bench room, a Tool per Pokémon, the Stadium; Items with no limit); before the first deck
-  search, a print seen going back into the deck (its prize weights aren't even);
-- *what a thin reads* (#81): each **thinnable** class, the harmless cards a search still
-  usable this turn could take out of the deck, counted up to what the turn can still use
+- *a card a line rule can play or read this turn*, beside those (`sure_outs::rule_plays`,
+  `Rules::board_plays`): every card usable this turn whose effect searches the deck (rule 2's
+  searches, rule 3's played or kept, rule 5's thin, a search before a shuffle that finds
+  nothing useful, a search into play), whatever it could find now; every recovery into the
+  hand; and with pieces on the board, every Stadium and card that discards Tools (turning an
+  effect off) and every card that makes Bench room. Read from the card files, never from what
+  the deck or the discard pile holds now;
+- on top, what thinning keeps apart, unchanged: while a shuffle-and-draw Supporter is still
+  to come, the **harmless** cards the line plays before it, by kind, each up to its limit
+  (`Playable`: the attachment, Bench room, a Tool per Pokémon, the Stadium; Items with no
+  limit); before the first deck search, a print seen going back into the deck (its prize
+  weights aren't even); and each **thinnable** class (#81), the cards of the rest a search
+  still usable this turn could take out of the deck, counted up to what the turn can still use
   ("Coarser keys").
 
-Everything else is harmless, and the harmless cards are counted **together**, as one number. No
-way left needs a harmless card, no out not spent requires it, its play moves no other card, and
-a discard takes it only as "any card". Its play can still take one of the turn's limits (Boss's
-Orders the Supporter, a Psychic Energy the attachment), so what the argument uses is that **no
-rule plays a harmless card**, except right before a shuffle-and-draw Supporter, where it is
-tracked by its limit (above).
+Everything else is the rest, counted **together**, as one number, whatever a card's own
+effect and whatever the decklist. No way left needs a card of the rest, no out not spent
+requires it, no line rule plays or reads it, and a discard takes it only as "any card". A card
+of the rest is **harmless** when it may also be played as thinning before a shuffle: its play
+moves no other card (`inert::harmless_script`), and a Tool or Stadium only when its play
+changes nothing here. Only the harmless cards are played by a rule (right before a
+shuffle-and-draw Supporter, tracked there by their limit); the rest's other cards are never
+played. Until M6b 39 a card whose own use moves a card between zones was tracked whether a
+rule played it or not, and a decklist with a card that reads the hand's or the deck's size had
+no harmless cards at all (`Thin::new`); now the rules before a shuffle stay off for such a
+decklist (a harmless play would change the hand's size), but the counting doesn't depend on it:
+the hands of a draw group have the same size. The reference search's draws keep the old rule
+(its best play may play any card).
 
-A **class** is the prints the engine's chance merges: one print, or alike cards (`key.rs`), or,
-for a goal that reads only the hand, inert cards the decklist's filters can't tell apart
-(`inert.rs`). A class with a tracked print is tracked, and a card the In hand piece wants or a
-sure search is always a class of its own. That merged prints are worth the same is those files' own
-argument, not repeated here ("What the argument rests on", below); where a class would split
-an earlier draw's harmless cards, the draw is built without classes.
+*Why "can play or read" is exact.* Each card a line rule plays is tracked by one reason above:
+a card a way needs; an out (draws, the searches and recoveries that find a needed card or an
+out); a search or recovery that finds nothing useful (rule 5's thin, the searches played before
+a shuffle, the discard's "way back"); a board rule's own plays (`off_plays`, `room_plays`), or
+the harmless plays and thins, by their limits and thinnable classes. What a rule reads besides
+those is the board, the turn's facts and counts. A card of the rest can't become tracked later
+in the turn: what the rules can play is read from the card files and only ends (a Supporter
+once the turn's is spent, a once-a-turn Ability used); a needed card is read from the decklist
+and one-way facts; and an out is identified from the decklist: a draw is one whenever usable,
+and every search and recovery is tracked whatever it finds, so a **recovery** whose discard
+pile only later holds a card a way needs (a needed card discarded with a way back, M6b 20) was
+already tracked at every earlier draw. A requirement card can still start being required when
+a recovery becomes an out after a discard; the check (below) catches that.
 
 Node 44 of the Lucario sample, "Solrock and Riolu in hand", at Lillie's Determination's draw:
 Riolu and Solrock (needed), Ultra Ball, Poké Pad, Fighting Gong (searches), the Basic Fighting
-Energy (Lunar Cycle requires it) are tracked; Boss's Orders, the Psychic Energy and the rest
-are harmless. A group is "1 Riolu, 1 Poké Pad, 1 Basic Fighting Energy and 5 harmless cards".
+Energy (Lunar Cycle requires it) are tracked; Boss's Orders, the Psychic Energy and the other
+cards no rule plays are the rest. A group is "1 Riolu, 1 Poké Pad, 1 Basic Fighting Energy and
+5 cards of the rest".
 
 **The view.** What the rules can read of a position: each tracked class's count in the hand,
 in the pool and in the discard pile, the number of harmless cards in each of the three (never
@@ -1717,12 +1738,12 @@ hand back):
 
 - *The rules decide from the view.* The getting rules read which cards the ways left still
   need and how many (the needs against the tracked counts in the hand), the searches and draws
-  that can be used (tracked: outs, or cards that move cards) and what each can find in the
+  that can be used (tracked: outs, or a card a rule can play) and what each can find in the
   pool (tracked counts), the requirement cards (tracked while required), the board and the
   turn's facts. Costs by count take spare cards: every card but what the line still needs,
-  which is read from tracked counts, so the same number is spare in both, and a harmless card
-  passes every discard filter that takes it (it passes none but "any card", or an out not
-  spent would require it). The fixed preference reads the decklist and the search's print,
+  which is read from tracked counts, so the same number is spare in both, and a card of the
+  rest passes every discard filter that takes it (it passes none but "any card", or an out
+  not spent would require it). The fixed preference reads the decklist and the search's print,
   never the order of the hand or the deck. The goal's check reads the needed cards in the hand,
   and its ceiling where the needed cards are. A board rule reads its piece's ways: the board,
   the turn's facts and the cards those ways need, all in the view. Where a rule compares
@@ -1735,7 +1756,8 @@ hand back):
   of a thinnable class, kept apart while the deck may run short of it ("Coarser keys"). A
   card that takes cards back from the discard pile is the same: the rules take tracked ones.
   A discard is offered every card, and the rules take spare ones by count: where the
-  example discards a harmless card, the other hand discards one of its own. So each step of
+  example discards a card of the rest, the other hand discards one of its own; no rule plays
+  or reads it afterwards, in the discard pile or anywhere, so which one doesn't matter. So each step of
   the line plays from both positions, and leaves two positions with the same view again.
 - *A later chance step is the same step.* Its pool has the same count of every tracked class
   and of harmless cards in both positions, so it has the same groups with the same chances
@@ -1900,7 +1922,14 @@ comparisons with the reference search:
 - every line rule decides from the view only. A new rule, a board rule above all, is checked
   against "The rules decide from the view" when it is written;
 - the facts are right about which cards move cards (`facts.rs`, `inert::harmless_script`): a
-  card wrongly called harmless would be counted together with cards it differs from;
+  card wrongly called harmless could be played as a thin where it does something;
+- "a line rule can play or read it" (`sure_outs::rule_plays`, `Rules::board_plays`) covers
+  every card a rule plays: a new rule that plays a kind of card no reason above tracks (a Tool,
+  a card that switches for an In hand goal) must add it there, or the rest would hold cards a
+  line plays differently. The check sees that only where a later draw counts the card apart;
+- a requirement card that starts being required during the turn (a recovery becoming an out
+  after its card is discarded, when the recovery has a requirement of its own): the check
+  catches it as `NotExact`, never a number;
 - the classes the engine's chance merges (alike and inert cards) are worth the same, by their
   own older argument (`key.rs`; `inert.rs`, "Why it's exact");
 - a covered group's matching is right (`Draw::covered`). The line rules give a covered group

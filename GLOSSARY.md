@@ -341,7 +341,8 @@ At a draw, every card that is no card the ways left need, no out not spent, no r
 card of one, and that no line rule can play or read this turn. Draw groups count the rest as
 one number, whatever a card's own effect. A card of the rest is **harmless** when it may also
 be played as thinning before a shuffle (its play changes nothing). Decided in the speed-up
-session (#60), not built: until then every card with an effect of its own is tracked apart.
+session (#60), built in M6b 39; the reference search's draws still count only harmless cards
+together.
 _Avoid_: junk, dead cards, non-outs (an out that is spent is in the rest too)
 
 **Harmless stack**:

@@ -1431,9 +1431,10 @@ impl Rules<'_, '_> {
         let Some(board) = &self.board else {
             return self
                 .search
-                .draw_groups(s, chance, needs, true, classes, true, true);
+                .draw_groups(s, chance, needs, true, classes, true, true, true);
         };
         let mut tracked = self.pieces_tracked(s);
+        tracked.board_plays = self.board_plays(s);
         let decklist = s.record().start.players[self.search.player as usize]
             .deck
             .contents
@@ -1459,7 +1460,7 @@ impl Rules<'_, '_> {
             }
         }
         self.search
-            .draw_groups_for(s, chance, &[], true, classes, true, true, Some(&tracked))
+            .draw_groups_for(s, chance, &[], true, classes, true, true, true, Some(&tracked))
     }
 
     /// A draw's key for the table of draw values (M6a 11): the reference search's key of the

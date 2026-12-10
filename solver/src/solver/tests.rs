@@ -47,6 +47,7 @@ mod spent_outs;
 mod stadium_in_play;
 mod sure_out_groups;
 mod take_nothing;
+mod the_rest;
 mod thin;
 #[cfg(feature = "trace")]
 mod trace;

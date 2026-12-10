@@ -160,6 +160,21 @@ struct Class {
     enough: Option<u32>,
 }
 
+/// Whether a getting rule can play a card with this usable script this turn, beside the outs
+/// (`docs/solver.md`, "One model", "Exactness", "Tracked and the rest"): a search of the deck
+/// (rule 2's, rule 3's played or kept, rule 5's thin, a harmless search before a shuffle, a
+/// search into play) or a recovery into the hand (M6b 28), whatever it finds now. Read from the
+/// card file, never from what the deck or the discard pile holds, so it only ends when the
+/// card stops being usable (a Supporter once the turn's is spent).
+fn rule_plays(script: Option<&Script>) -> bool {
+    script.is_some_and(|script| {
+        facts::of_script(script).any(|f| {
+            f.search
+                .is_some_and(|x| x.from == Zone::Deck || x.from == Zone::Discard && x.to == Zone::Hand)
+        })
+    })
+}
+
 /// A thinnable class's key in a group whose deck keeps enough of it (`Class::enough`).
 const ENOUGH: u32 = u32::MAX;
 
@@ -235,6 +250,9 @@ pub(super) struct PiecesTracked {
     /// Whether a way left reads the turn's manual attachment: an Energy card is then never a
     /// harmless play.
     pub(super) attachment_read: bool,
+    /// The cards a board rule can play whatever the ways left read (`Rules::board_plays`):
+    /// tracked, never the rest, but no out.
+    pub(super) board_plays: Vec<Print>,
 }
 
 impl PiecesTracked {
@@ -257,7 +275,7 @@ impl Search<'_> {
     /// The draw, when sure-out groups value it.
     pub(super) fn sure_out_draw(&self, s: &Session, chance: &Chance) -> Option<Draw> {
         let needs = hand_parts(self.goal)?;
-        self.draw_groups(s, chance, &needs, false, true, false, false)
+        self.draw_groups(s, chance, &needs, false, true, false, false, false)
     }
 
     /// A chance step of the player's in the horizon's turn split into groups by counts, for
@@ -272,6 +290,11 @@ impl Search<'_> {
     /// `thinning`: the harmless cards rule 5's thin could still take out of the deck are kept
     /// apart by class, as many left as the turn could still use (`Thinners`, #81), in draws
     /// and in the `Prizes` chance alike.
+    /// `rest`: the line rules' draws, which count **the rest** together (`GLOSSARY.md`): every
+    /// card that is no card a way needs, no out not spent, no requirement card of one and no
+    /// card a line rule can play or read this turn (`Search::rule_plays`), whatever its own
+    /// effect and whatever the decklist. Without it (the reference search), only the harmless
+    /// cards are counted together: its best play may play any card.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_groups(
         &self,
@@ -282,6 +305,7 @@ impl Search<'_> {
         classes: bool,
         playable: bool,
         thinning: bool,
+        rest: bool,
     ) -> Option<Draw> {
         self.draw_groups_for(
             s,
@@ -291,6 +315,7 @@ impl Search<'_> {
             classes,
             playable,
             thinning,
+            rest,
             None,
         )
     }
@@ -308,6 +333,7 @@ impl Search<'_> {
         classes: bool,
         playable: bool,
         thinning: bool,
+        rest: bool,
         pieces: Option<&PiecesTracked>,
     ) -> Option<Draw> {
         let (player, count, prizes) = match chance.kind {
@@ -358,7 +384,9 @@ impl Search<'_> {
         let given = given_in_play(self.cards, state, self.player, decklist);
         let usable = |card: &Card| usable_script(card, spent, &given);
         let required = self.required(s);
-        let harmless_card = |print: &str, card: &Card| {
+        // Harmless: a card that may be played as thinning before a shuffle (its play changes
+        // nothing). Before the rest (M6b 39), the only cards counted together.
+        let thinning_play = |print: &str, card: &Card| {
             if let Some(pieces) = pieces {
                 // Tracked by the ways left, or a Tool or Stadium whose play may change something.
                 return pieces.cap(print).is_none()
@@ -382,6 +410,27 @@ impl Search<'_> {
                     _ => true,
                 }
         };
+        // Not read by the ways left: no card a way needs and no requirement card of an out not
+        // spent.
+        let unread = |print: &str, card: &Card| {
+            !required.card(card)
+                && match pieces {
+                    Some(pieces) => pieces.cap(print).is_none(),
+                    None => !self.needs.names(print, card),
+                }
+        };
+        // The rest (`rest`): unread, and no card a line rule can play this turn. The outs are
+        // tracked on top (below). The reference search counts only the harmless cards together.
+        let in_rest = |print: &str, card: &Card| {
+            if rest {
+                unread(print, card)
+                    && !rule_plays(usable(card))
+                    && !pieces.is_some_and(|p| p.board_plays.iter().any(|q| q == print))
+            } else {
+                thinning_play(print, card)
+            }
+        };
+        let harmless_card = |print: &str, card: &Card| in_rest(print, card) && thinning_play(print, card);
         // In the `Prizes` chance too (M6a 24): which playable cards are prized changes how
         // many a later draw can bring for the line to play before the shuffle.
         let limits = playable
@@ -400,6 +449,7 @@ impl Search<'_> {
         let mut tracked_print = vec![false; pool.len()];
         let mut listed_harmless = vec![false; pool.len()];
         let mut pieces_capped = vec![false; pool.len()];
+        let mut harmless_print = vec![false; pool.len()];
         for (i, (print, _)) in pool.iter().enumerate() {
             let card = card_of(print)?;
             if let Some(k) = part_of_print(print, card) {
@@ -442,15 +492,19 @@ impl Search<'_> {
                     Some(_) => true,
                     None => false,
                 };
-            let harmless = harmless_card(print, card)
-                || spent_out
-                    && match pieces {
-                        Some(pieces) => pieces.cap(print).is_none() && !required.card(card),
-                        None => self
-                            .thin
-                            .as_ref()
-                            .is_some_and(|thin| thin.unread(&self.needs, print, card, &required)),
-                    };
+            let spent_unread = spent_out
+                && match pieces {
+                    Some(pieces) => pieces.cap(print).is_none() && !required.card(card),
+                    None if rest => unread(print, card),
+                    None => self
+                        .thin
+                        .as_ref()
+                        .is_some_and(|thin| thin.unread(&self.needs, print, card, &required)),
+                };
+            // Counted with the rest, and harmless (played as thinning before a shuffle, by its
+            // kind's limit); a spent Supporter is both, with no limit (`Playable::cap`).
+            let harmless = in_rest(print, card) || spent_unread;
+            harmless_print[i] = harmless_card(print, card) || spent_unread;
             // A print seen going back into the deck is tracked in a draw: its hands' later
             // chances differ by which copies they drew. In the `Prizes` chance a harmless one
             // is counted with the harmless cards, its weights convolved with theirs: after it
@@ -493,12 +547,15 @@ impl Search<'_> {
         // searches, else the draw is built without classes; a print seen going back keeps
         // its own class (its prize weights).
         // A class counted up to a limit (`Playable`, a way's cap) keeps its own.
-        let limited = |i: usize| {
-            pieces_capped[i]
-                || limits
-                    .as_ref()
-                    .is_some_and(|l| card_of(&pool[i].0).is_some_and(|c| l.cap(c).is_some()))
+        // The limit of a harmless card's kind (`Playable`); a card of the rest that isn't
+        // harmless is never played before the shuffle.
+        let playable_cap = |i: usize| {
+            limits
+                .as_ref()
+                .filter(|_| harmless_print[i])
+                .and_then(|l| card_of(&pool[i].0).and_then(|c| l.cap(c)))
         };
+        let limited = |i: usize| pieces_capped[i] || playable_cap(i).is_some();
         let mut merged: Vec<(Vec<usize>, Option<Vec<usize>>)> = Vec::new();
         for (_, members) in classes {
             let taking = match &thinners {
@@ -623,9 +680,9 @@ impl Search<'_> {
                     }
                     if prizes { Some(None) } else { Some(way_cap) }
                 }
-                Some(limits) if untracked => {
-                    let cap = card_of(&pool[members[0]].0).and_then(|card| limits.cap(card));
-                    if cap.is_some() && inert {
+                Some(_) if untracked => {
+                    let cap = playable_cap(members[0]);
+                    if members.iter().any(|&i| playable_cap(i) != cap) || cap.is_some() && inert {
                         // A class of different cards may be played differently.
                         return None;
                     }
@@ -654,9 +711,7 @@ impl Search<'_> {
                 listed_harmless: cap.is_none()
                     && enough.is_none()
                     && members.iter().all(|&i| listed_harmless[i])
-                    && limits.as_ref().is_none_or(|limits| {
-                        card_of(&pool[members[0]].0).is_none_or(|card| limits.cap(card).is_none())
-                    }),
+                    && playable_cap(members[0]).is_none(),
             };
             if let Some(Some(_)) = cap {
                 capped.extend(members.iter().map(|&i| pool[i].0.clone()));
