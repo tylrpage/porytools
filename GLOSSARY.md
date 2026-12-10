@@ -378,8 +378,9 @@ _Avoid_: dumping, deck thinning (just "thinning")
 
 **Thinning option**:
 How much thinning an analysis tries, set with its goal: **All thinning**, **No thinning
-searches** (the default: no search played only to thin, no thinnable cards kept apart) or **No
-thinning** (no harmless plays before a shuffle either). A lower level only drops lines, so its
+searches** (no search played only to thin, no thinnable cards kept apart; what a goal stored
+without a level runs at) or **No thinning** (no harmless plays before a shuffle either; where the
+goal builder starts). A lower level only drops lines, so its
 odds can be lower, never higher; the page says so under the odds.
 _Avoid_: thinning mode, thinning setting, speed setting
 

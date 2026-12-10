@@ -1,7 +1,8 @@
-// The thinning option on the Analysis tab (docs/solver.md, "The thinning option"): a dropdown on
-// each goal, "No thinning searches" by default, that reruns the goal at the level picked; a
-// note under the odds at the two lower levels; and the level in "Report issue". Runs are
-// stubbed with a fake Worker.
+// The thinning option on the Analysis tab (docs/solver.md, "The thinning option"): a dropdown in
+// the goal builder, starting at "No thinning", whose level the new goal is stored and runs at;
+// a dropdown on each goal that reruns it at the level picked (a stored goal without a level
+// reads as "No thinning searches"); a note under the odds at the two lower levels; and the
+// level in "Report issue". Runs are stubbed with a fake Worker.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -81,7 +82,43 @@ const NONE_NOTE = 'No thinning'
 const note = (sheet: HTMLElement) => sheet.querySelector('.thinning-note')?.textContent ?? null
 
 describe('The thinning option', () => {
-  it('defaults to "No thinning searches", runs at it and says so under the odds', async () => {
+  it('the builder starts at "No thinning", and a goal added there runs at it', async () => {
+    seed([])
+    const sheet = await open()
+    const builder = within(sheet).getByRole('form', { name: 'New goal' })
+    expect(within(builder).getByRole('combobox', { name: 'Thinning' })).toHaveValue('none')
+    fireEvent.click(within(builder).getByRole('button', { name: 'Find odds' }))
+    await waitFor(() => expect(running().map((r) => r.job.thinning)).toEqual(['none']))
+    expect(within(sheet).getByRole('combobox', { name: 'Thinning' })).toHaveValue('none')
+  })
+
+  it('a goal added at another level is stored and runs at it', async () => {
+    seed([])
+    const sheet = await open()
+    const builder = within(sheet).getByRole('form', { name: 'New goal' })
+    fireEvent.change(within(builder).getByRole('combobox', { name: 'Thinning' }), {
+      target: { value: 'all' },
+    })
+    fireEvent.click(within(builder).getByRole('button', { name: 'Find odds' }))
+    await waitFor(() => expect(running().map((r) => r.job.thinning)).toEqual(['all']))
+    expect(within(sheet).getByRole('combobox', { name: 'Thinning' })).toHaveValue('all')
+    const stored = JSON.parse(localStorage.getItem('porytools.replay.session') ?? '{}')
+    expect(stored.study.goals.map((g: StudyGoal) => g.thinning)).toEqual(['all'])
+  })
+
+  it("the card's dropdown reruns the goal while it is running", async () => {
+    seed([inHand])
+    const sheet = await open()
+    expect(running().map((r) => r.job.thinning)).toEqual(['noSearches'])
+    fireEvent.change(within(sheet).getByRole('combobox', { name: 'Thinning' }), {
+      target: { value: 'none' },
+    })
+    expect(running().map((r) => r.job.thinning)).toEqual(['none'])
+    answer({ kind: 'odds', odds: 0.4 } as GoalOdds)
+    expect(sheet).toHaveTextContent('40%')
+  })
+
+  it('a stored goal without a level defaults to "No thinning searches", runs at it and says so under the odds', async () => {
     seed([inHand])
     const sheet = await open()
     const level = within(sheet).getByRole('combobox', { name: 'Thinning' })

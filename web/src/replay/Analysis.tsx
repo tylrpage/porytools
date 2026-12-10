@@ -28,6 +28,7 @@ import {
 import GoalRows from './GoalRows.tsx'
 import { NoteEditor, NoteView } from './NoteBox.tsx'
 import {
+  BUILDER_THINNING,
   thinningOf,
   type GoalGoing,
   type GoalHorizon,
@@ -65,10 +66,12 @@ export interface FeedbackContext {
   study(): string
 }
 
-/** A goal's horizon and, for a setup goal at node 0, going first or second. */
+/** A goal's horizon and, for a setup goal at node 0, going first or second; from the
+ *  builder, also its thinning level. */
 export interface GoalWhen {
   horizon: GoalHorizon
   going?: GoalGoing
+  thinning?: Thinning
 }
 
 /** At a setup node: whether the player went first or second, as the record says (null: it
@@ -290,7 +293,11 @@ function GoalBuilder({
   const [going, setGoing] = useState<GoalGoing>(initial?.going ?? 'first')
   // Going first or second is asked only where the record doesn't say.
   const asksGoing = setup !== null && setup.going === null
-  const when: GoalWhen = asksGoing ? { horizon, going } : { horizon }
+  // A new goal starts at No thinning; an edited one at its own level.
+  const [thinning, setThinning] = useState<Thinning>(
+    initial ? thinningOf(initial) : BUILDER_THINNING,
+  )
+  const when: GoalWhen = asksGoing ? { horizon, going, thinning } : { horizon, thinning }
   const [groups, setGroups] = useState<NamedGroup[]>(() =>
     namedGroups(entries, initial?.groups ?? []),
   )
@@ -347,6 +354,9 @@ function GoalBuilder({
         </div>
       )}
       <HorizonLine when={{ horizon, going: asksGoing ? going : (setup?.going ?? undefined) }} />
+      <div className="condition">
+        <ThinningSelect value={thinning} onChange={setThinning} />
+      </div>
       <div className="goal-actions">
         {onCancel && (
           <button type="button" onClick={onCancel}>
@@ -358,6 +368,28 @@ function GoalBuilder({
         </button>
       </div>
     </form>
+  )
+}
+
+/** The thinning option's dropdown (docs/solver.md, "The thinning option"), in the builder and
+ *  on each goal card. */
+function ThinningSelect({
+  value,
+  onChange,
+}: {
+  value: Thinning
+  onChange(thinning: Thinning): void
+}) {
+  return (
+    <select
+      aria-label="Thinning"
+      value={value}
+      onChange={(e) => onChange(e.target.value as Thinning)}
+    >
+      <option value="all">All thinning</option>
+      <option value="noSearches">No thinning searches</option>
+      <option value="none">No thinning</option>
+    </select>
   )
 }
 
@@ -532,15 +564,7 @@ function GoalCard({
       <HorizonLine when={when} />
       {available && (
         <div className="condition">
-          <select
-            aria-label="Thinning"
-            value={thinningOf(goal)}
-            onChange={(e) => onThinning(e.target.value as Thinning)}
-          >
-            <option value="all">All thinning</option>
-            <option value="noSearches">No thinning searches</option>
-            <option value="none">No thinning</option>
-          </select>
+          <ThinningSelect value={thinningOf(goal)} onChange={onThinning} />
         </div>
       )}
       {(!available || status.kind === 'notAnsweredYet') && (

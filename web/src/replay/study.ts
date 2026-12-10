@@ -77,6 +77,10 @@ const THINNINGS: readonly Thinning[] = ['all', 'noSearches', 'none']
 /** The thinning option's default while the owner explores (docs/solver.md). */
 export const DEFAULT_THINNING: Thinning = 'noSearches'
 
+/** The level the goal builder starts at (owner, 2026-12-10): a goal is stored with the level
+ *  picked, so this never changes what a stored goal runs at. */
+export const BUILDER_THINNING: Thinning = 'none'
+
 /** A goal's thinning level. */
 export function thinningOf(goal: Pick<StudyGoal, 'thinning'>): Thinning {
   return goal.thinning ?? DEFAULT_THINNING

@@ -211,8 +211,9 @@ Studies and notes".
   fill in what lines of play are missing, or what looks wrong") and text to copy and send. Words:
   goal, line, odds; never solver, rule, sample(d) or called.
 - **A number from fewer lines says so** (#103): the thinning option ("All thinning", "No
-  thinning searches", "No thinning") is a dropdown on each goal, under its horizon, and
-  changing it reruns the goal. Below "All thinning" a muted line under the odds names the level
+  thinning searches", "No thinning") is a dropdown in the goal builder, above Find odds and
+  starting at "No thinning" (an edited goal at its own level), and on each goal card, under its
+  horizon, where changing it reruns the goal, also while it runs. Below "All thinning" a muted line under the odds names the level
   ("No thinning searches", "No thinning"), so a lower number is never silent; "All thinning" shows no line.
 - **A 0% the analysis can explain says why, in one line** (M6b 12): when a piece of the goal
   has no way left this turn, a plain line under the number names it in the player's terms

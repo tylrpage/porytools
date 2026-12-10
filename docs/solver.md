@@ -2274,7 +2274,8 @@ The main measure is time; positions are reported beside it, since they don't alw
 
 How much thinning the line rules try, set for a whole analysis at the node where the goal is
 set, and never changed during the turn (`Thinning`, on the `Question`; the goal's `thinning`
-in the Study). Three levels, a dropdown on each goal on the Replay page:
+in the Study). Three levels, a dropdown in the goal builder and on each goal card on the Replay
+page (owner, 2026-12-10):
 
 | Level | Rule 5's thinning search | Thinnable classes | Harmless plays before a shuffle | Playable kinds |
 |---|---|---|---|---|
@@ -2283,9 +2284,10 @@ in the Study). Three levels, a dropdown on each goal on the Replay page:
 | **No thinning** (`none`) | not proposed | counted with the rest | not made | counted with the rest |
 
 A search played or kept before a shuffle (rule 3, including one that finds nothing useful)
-stays at every level: it is a choice toward the goal, not a thin. The default is "No thinning
-searches" while the owner explores; a cutoff by the cards left in the deck may replace it later
-("Deferred", above).
+stays at every level: it is a choice toward the goal, not a thin. The goal builder starts at
+"No thinning" and the goal it adds is stored with the level picked; a goal stored without a
+level reads as "No thinning searches" (the default while the owner explores; a cutoff by the
+cards left in the deck may replace it later, "Deferred", above).
 
 *Why every level is exact.* A level only drops lines, so its answer is the best of fewer exact
 lines: never above the level before it, and exact for the lines it proposes. A class is kept
@@ -2296,7 +2298,8 @@ search tries every line and has no option.
 
 The page says under the odds when thinning wasn't fully checked, so a lower number is never
 silent: the level's own name, "No thinning searches" or "No thinning" (owner, 2026-12-10),
-nothing at "All thinning". Changing the dropdown reruns the goal. The Analysis report carries the level in
+nothing at "All thinning". Changing the card's dropdown reruns the goal, also while it is
+running (for one taking too long). The Analysis report carries the level in
 its goal; a report from before the option has none and reproduces at "All thinning", as it
 ran. The kept comparisons, the report fixtures and the positions baseline run at "All
 thinning".

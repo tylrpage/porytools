@@ -80,7 +80,6 @@ import ScrubButton from '../replay/ScrubButton.tsx'
 import { anonymizeLog, loadSession, saveSession, type Session } from '../replay/session.ts'
 import { anchorItems, moveToRebuilt } from '../replay/reanchor.ts'
 import {
-  DEFAULT_THINNING,
   encodeStudy,
   isAvailable,
   studyHasWork,
@@ -1193,12 +1192,8 @@ function Viewer({
   })
   const addGoal = (parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
     const id = allGoals.reduce((m, g) => Math.max(m, g.id + 1), 0)
-    // A new goal is set at the default thinning level, kept with it.
-    const thinning = DEFAULT_THINNING
-    goalBook.onChange([
-      ...allGoals,
-      { id, node: nodeShown, ...goalBody(parts, groups), ...when, thinning },
-    ])
+    // A new goal is kept with the thinning level the builder picked.
+    goalBook.onChange([...allGoals, { id, node: nodeShown, ...goalBody(parts, groups), ...when }])
   }
   const editGoal = (id: number, parts: ResolvedPart[][], groups: StudyGroup[], when: GoalWhen) => {
     goalBook.onChange(
