@@ -1003,9 +1003,17 @@ board (its put, its move, the Energy piece) is read at the position, the line no
   for an `and`'s In hand part: a kept card serves no way (Dragapult ex with its only Rare Candy
   kept names the In play piece).
 - **The In play piece** of a way not met: a card left that can be X, benched (a Basic, not for
-  the stay way), evolving a Pokémon in play that can evolve now and sits where the way wants X,
+  the stay way, while the Bench has room or a card seen can make room: see below), evolving a Pokémon in play that can evolve now and sits where the way wants X,
   or, for the Rare Candy put with a Rare Candy left, onto such a Basic it skips to X. "Can
   evolve now" is the engine's timing rule (`Session::can_evolve_now`).
+- **Bench room** (#89): a Basic X can be benched while the Bench has room, or a card of the
+  decklist can make room this turn, read by what it does: an effect that takes one of the
+  player's Pokémon out of play (`takes_from_play`: Dudunsparce's Run Away Draw from the Bench).
+  A Stadium that raises the Bench limit would count too; the engine has none yet
+  (`bench_limit`). The no-way claim and the loop's dead-way check read it the same way
+  (`Rules::basic_benchable`): a full Bench with nothing to make room names the In play piece.
+  With a Basic X in the hand and the Bench full, the board rules play what makes room (a card
+  from the hand, or a Benched Pokémon's Ability), each an option, valued; then X is benched.
 - **Pruning**: the turn's attachment used, the retreat made, the Supporter played, and whether
   a card of the decklist accelerates. The Energy piece (on X in play, or on the card coming
   into play with what it keeps from the Pokémon it evolves) has no way when X is short of more
@@ -1480,7 +1488,7 @@ never comes back:
   scope removes attached Energy this turn); each is checked again when its board rules move
   onto the loop. The In play and Active pieces' (M6b 16): a way is ruled out only when no
   Pokémon in play can evolve into X now (evolving, or being put into play this turn, only takes
-  that away), the Bench is full (it only fills), the Active can't become X, the retreat is made
+  that away), the Bench is full and no card of the decklist can make room (it only fills), the Active can't become X, the retreat is made
   or out of the attachment's reach (the attachment used stays used); and a way's need for X
   ends once X is in play where it wants it, which nothing in scope undoes (only a way toward
   the Active Spot moves X, into it). Can attack's (M6b 17): the stay way's X locked out of its
@@ -1686,7 +1694,8 @@ Pokémon; a switching card; the retreat), so each draw group chooses again among
 the `or`s (M6b 15). A way's needs are read from the board at each step (`Rules::needs_now`):
 X while it isn't in play where the way wants it, Rare Candy for that put, the switching card or
 the Energy the retreat still needs; the getting rules find them like any card a way needs. A
-way the board rules out (nothing in play X can evolve now, no Bench room for a Basic X, an
+way the board rules out (nothing in play X can evolve now, no Bench room for a Basic X and
+nothing that can make room, an
 Active that can't become X, a retreat made or out of reach) ends its line unreached.
 
 The board rules come first at every decision, before the getting rules: bench X, evolve into

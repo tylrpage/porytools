@@ -141,6 +141,14 @@ fn turn_scripts(card: &Card) -> Vec<&'static Script> {
     }
 }
 
+/// Whether one of the card's effects this turn can take a Pokémon out of play (Dudunsparce's
+/// Run Away Draw shuffles itself into the deck): from the Bench, that makes room.
+pub(super) fn makes_bench_room(card: &Card) -> bool {
+    turn_scripts(card)
+        .into_iter()
+        .any(|script| facts::of_script(script).any(|f| f.takes_from_play))
+}
+
 /// Whether the card is a Trainer whose effect switches the player's Active (`switch_active`,
 /// in any mode of a "Choose 1").
 pub(super) fn switching(card: &Card) -> bool {

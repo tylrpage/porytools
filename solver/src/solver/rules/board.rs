@@ -25,12 +25,12 @@ use crate::game::action::ConditionKind;
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
 use crate::game::{Id, Print};
 
-use super::way_facts::{
-    Cost, attaches, deck_searches, discards_tools, energy_type, has_a_way, plain_draw_ability, rare_candy,
-    switching,
-};
 use super::super::pieces::{self, Need};
 use super::super::{CardGroup, Goal, Place, SolveError};
+use super::way_facts::{
+    Cost, attaches, deck_searches, discards_tools, energy_type, has_a_way, makes_bench_room,
+    plain_draw_ability, rare_candy, switching,
+};
 use super::{Decision, Rules, Step, one_or_options};
 
 /// A way of an In play piece: how X gets into play and, for the Active Spot, there.
@@ -585,6 +585,24 @@ impl Rules<'_, '_> {
             })
     }
 
+    /// Whether a Basic X can still be benched this turn: the Bench has room, or a card seen
+    /// (the decklist, as the other dead-way facts read it) can make room by taking one of the
+    /// player's Pokémon out of play. Read by the dead-way check and the In play piece's no-way
+    /// alike. A Stadium that raises the Bench limit would count too; the engine has none yet
+    /// (`bench_limit`).
+    pub(super) fn basic_benchable(&self, s: &Session) -> bool {
+        let state = s.state();
+        let player = self.search.player;
+        if state.players[player as usize].bench.len() < crate::game::queries::bench_limit(state, player) {
+            return true;
+        }
+        let Some(list) = &s.record().start.players[player as usize].deck.contents else {
+            return true;
+        };
+        list.iter()
+            .any(|(print, _)| self.search.cards.of_print(print).is_some_and(makes_bench_room))
+    }
+
     /// The units of Energy the Active is short of for its Retreat Cost; `None` once the turn's
     /// retreat is made.
     pub(super) fn retreat_short(&self, s: &Session) -> Option<u32> {
@@ -661,9 +679,9 @@ impl Rules<'_, '_> {
             let in_play = self.in_play(s);
             let can_put = match way.put {
                 Put::Plain => {
-                    let room = state.players[player as usize].bench.len()
-                        < crate::game::queries::bench_limit(state, player);
-                    (way.moved != Move::Stay && room && xs.iter().any(|c| c.is_basic_pokemon()))
+                    (way.moved != Move::Stay
+                        && xs.iter().any(|c| c.is_basic_pokemon())
+                        && self.basic_benchable(s))
                         || in_play.iter().any(|pk| {
                             Self::place_allows(way, pk.active)
                                 && s.can_evolve_now(pk.bottom)
@@ -782,6 +800,9 @@ impl Rules<'_, '_> {
                                 commands.push(evolve);
                             }
                         }
+                    }
+                    if commands.is_empty() && way.moved != Move::Stay {
+                        commands = self.room_plays(s, way);
                     }
                 }
                 Put::Candy => {
@@ -997,6 +1018,42 @@ impl Rules<'_, '_> {
             };
             card.and_then(attaches).is_some_and(|onto| onto.passes(top))
         })
+    }
+
+    /// With a Basic X in the hand and the Bench full, the plays the engine allows now that can
+    /// make room (`makes_bench_room`): a card from the hand, or the Ability of a Benched
+    /// Pokémon (an Active leaving play makes none). Each is an option, valued.
+    fn room_plays(&self, s: &Session, way: &Way) -> Vec<Command> {
+        let state = s.state();
+        let player = self.search.player;
+        let me = &state.players[player as usize];
+        if me.bench.len() < crate::game::queries::bench_limit(state, player) {
+            return Vec::new();
+        }
+        let basic_x = me.hand.iter().any(|&id| {
+            state
+                .print_of(id)
+                .zip(s.card(id))
+                .is_some_and(|(print, card)| card.is_basic_pokemon() && self.is_x(way, print, card))
+        });
+        if !basic_x {
+            return Vec::new();
+        }
+        self.legal(s)
+            .into_iter()
+            .filter(|command| {
+                let card = match command {
+                    Command::PlayCard { card } => s.card(*card),
+                    Command::UseAbility { pokemon } => me
+                        .bench
+                        .iter()
+                        .find(|pk| pk.stack[0] == *pokemon)
+                        .and_then(|pk| s.card(*pk.stack.last()?)),
+                    _ => None,
+                };
+                card.is_some_and(makes_bench_room)
+            })
+            .collect()
     }
 
     /// The plays from the hand that turn off what blocks X's pieces (Nothing stops it, and an

@@ -239,6 +239,7 @@ impl<'c> Rules<'_, 'c> {
         // The In play piece: X from the hand or the deck, benched or evolving a Pokémon in play
         // that can evolve now, or Rare Candy (one left) onto a Basic.
         let mut coming: Vec<(&Card, Vec<&Card>)> = Vec::new();
+        let benchable = self.basic_benchable(s);
         if self.x_placed(s, way).is_none() {
             let candies: Vec<&(Print, Option<OutPlace>)> = match way.put {
                 Put::Candy => available
@@ -265,7 +266,8 @@ impl<'c> Rules<'_, 'c> {
                         }
                     })
                     .collect();
-                let benched = way.put == Put::Plain && way.moved != Move::Stay && card.is_basic_pokemon();
+                let benched =
+                    way.put == Put::Plain && way.moved != Move::Stay && card.is_basic_pokemon() && benchable;
                 if onto.is_empty() && !benched {
                     continue;
                 }
