@@ -4,4 +4,4 @@
  * A piece of a goal (`docs/solver.md`, "Pieces and ways"). "Nothing stops it" comes with its
  * ticket.
  */
-export type Piece = { "piece": "inPlay" } | { "piece": "active" } | { "piece": "energy", units: number, } | { "piece": "inHand", count: number, };
+export type Piece = { "piece": "inPlay", count: number, } | { "piece": "active" } | { "piece": "energy", units: number, } | { "piece": "inHand", count: number, };

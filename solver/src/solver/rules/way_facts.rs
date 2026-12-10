@@ -16,7 +16,7 @@ use super::super::facts;
 use super::plain_draw;
 
 /// Whether these rules answer the goal: a part of pieces (Can attack, Energy attached, In play
-/// of 1), an `or` of them, or an `and` of those and In hand parts (`docs/solver.md`, "Several
+/// of any number), an `or` of them, or an `and` of those and In hand parts (`docs/solver.md`, "Several
 /// board parts in one `and`"): its wanted Pokémon may each ask for Energy.
 pub(super) fn covers(goal: &Goal) -> bool {
     match goal {
@@ -30,11 +30,11 @@ pub(super) fn covers(goal: &Goal) -> bool {
     }
 }
 
-/// A goal the pieces answer: a Can attack part, an Energy attached part, an In play part of 1,
-/// or an `or` of them.
+/// A goal the pieces answer: a Can attack part, an Energy attached part, an In play part (of N:
+/// N wanted Pokémon), or an `or` of them.
 fn of_pieces(goal: &Goal) -> bool {
     match goal {
-        Goal::CanAttack { .. } | Goal::EnergyAttached { .. } | Goal::InPlay { at_least: 1, .. } => true,
+        Goal::CanAttack { .. } | Goal::EnergyAttached { .. } | Goal::InPlay { at_least: 1.., .. } => true,
         Goal::Or { parts } => !parts.is_empty() && parts.iter().all(of_pieces),
         _ => false,
     }

@@ -94,9 +94,9 @@ pub struct NoWay {
 #[serde(rename_all = "camelCase", tag = "piece")]
 #[ts(export)]
 pub enum Piece {
-    /// The Pokémon in play: in play already, or a way to put it there this turn (benched,
-    /// evolved, Rare Candy).
-    InPlay,
+    /// `count` Pokémon in play (an In play part's number, 1 for the rest): in play already, or a
+    /// way to put each there this turn (benched, evolved, Rare Candy).
+    InPlay { count: u32 },
     /// The Pokémon in the Active Spot.
     Active,
     /// `units` more units of Energy on the Pokémon for the attack's cost.

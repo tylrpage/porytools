@@ -270,13 +270,21 @@ describe('a 0% answer', () => {
     await renderReplay()
     const sheet = openAnalysis()
     answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'active' } } }))
-    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'inPlay' } } }))
+    answer(zero({ noWay: { name: 'Mega Lucario ex', piece: { piece: 'inPlay', count: 1 } } }))
     expect(goalCards(sheet)[0]).toHaveTextContent(
       'No way to get Mega Lucario ex into the Active Spot this turn',
     )
     expect(goalCards(sheet)[1]).toHaveTextContent(
       'No way to get Mega Lucario ex into play this turn',
     )
+  })
+
+  it('names an In play piece with its number', async () => {
+    seed(canAttack)
+    await renderReplay()
+    const sheet = openAnalysis()
+    answer(zero({ noWay: { name: 'Riolu', piece: { piece: 'inPlay', count: 6 } } }))
+    expect(goalCards(sheet)[0]).toHaveTextContent('No way to get 6 Riolu into play this turn')
   })
 
   it('names an In hand piece with no way', async () => {
@@ -304,7 +312,7 @@ describe('a 0% answer', () => {
         competing: [
           { name: 'Mega Lucario ex', piece: { piece: 'energy', units: 1 } },
           { name: 'Riolu', piece: { piece: 'energy', units: 1 } },
-          { name: 'Solrock', piece: { piece: 'inPlay' } },
+          { name: 'Solrock', piece: { piece: 'inPlay', count: 1 } },
           { name: 'Makuhita', piece: { piece: 'active' } },
         ],
       }),

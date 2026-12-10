@@ -60,6 +60,12 @@ pub(super) struct Wanted {
     /// cost, one group per symbol, typed symbols first; then for each Energy attached part, the
     /// Energy cards that count: what the Energy piece's need names.
     pub(super) energy: Vec<CardGroup>,
+    /// Its part's number: an In play part of N is N wanted Pokémon (`docs/solver.md`, "The
+    /// list"), 1 for the rest.
+    pub(super) count: u32,
+    /// Which of them, from 0: met by the `copy + 1`th Pokémon of the group where the part wants
+    /// it (`Rules::x_placed`), so the copies are met by Pokémon of their own.
+    pub(super) copy: u32,
 }
 
 impl Wanted {
@@ -71,6 +77,24 @@ impl Wanted {
     /// Whether it has a Can attack part (Nothing stops it, the Active Spot).
     pub(super) fn can_attack(&self) -> bool {
         !self.attacks.is_empty()
+    }
+
+    /// Whether the two are copies of one In play part of N: each needs a Pokémon of its own.
+    pub(super) fn copies(&self, other: &Wanted) -> bool {
+        self.count > 1
+            && self.count == other.count
+            && self.copy != other.copy
+            && self.x == other.x
+            && self.place == other.place
+    }
+
+    /// The most Pokémon the place holds: the Active Spot one, the Bench its limit, in play both.
+    pub(super) fn room(&self, bench_limit: usize) -> u32 {
+        match self.place {
+            Place::Active => 1,
+            Place::Bench => bench_limit as u32,
+            Place::InPlay => 1 + bench_limit as u32,
+        }
     }
 
     /// Folds another part's wanted Pokémon of the same name into this one (`docs/solver.md`,
@@ -273,6 +297,8 @@ pub(super) fn alternatives<'g>(
                             put,
                             moved,
                             energy: energy.clone(),
+                            count: 1,
+                            copy: 0,
                         }],
                     });
                 }
@@ -290,11 +316,34 @@ pub(super) fn alternatives<'g>(
                 })
                 .collect()
         }
+        // N wanted Pokémon of the group at the place, each with its own way.
         Goal::InPlay {
             cards: x,
             place,
-            at_least: 1,
-        } => spread(x.clone(), Vec::new(), Vec::new(), *place, Vec::new()),
+            at_least: n @ 1..,
+        } => {
+            let one = spread(x.clone(), Vec::new(), Vec::new(), *place, Vec::new());
+            let mut all = vec![Alternative {
+                hand: Vec::new(),
+                wanted: Vec::new(),
+            }];
+            for copy in 0..*n {
+                let mut next = Vec::new();
+                for a in &all {
+                    for b in &one {
+                        let mut both = a.clone();
+                        both.wanted.extend(b.wanted.iter().map(|w| Wanted {
+                            count: *n,
+                            copy,
+                            ..w.clone()
+                        }));
+                        next.push(both);
+                    }
+                }
+                all = next;
+            }
+            all
+        }
         Goal::CanAttack { pokemon, attack } => spread(
             CardGroup {
                 names: vec![pokemon.clone()],
@@ -473,8 +522,29 @@ impl Rules<'_, '_> {
             return needs.to_vec();
         };
         let mut out = alternative.hand.clone();
+        // The copies of an In play part of N each need a card of their own (X, and Rare Candy
+        // for a Rare Candy put): one need of as many. Where in `out` each copy's need is.
+        let mut of_copies: Vec<(&Wanted, usize)> = Vec::new();
         for way in &alternative.wanted {
-            self.wanted_needs(s, way, &mut out);
+            let mut own = Vec::new();
+            self.wanted_needs(s, way, &mut own);
+            for need in own {
+                let own_card =
+                    std::ptr::eq(need.cards, &way.x) || std::ptr::eq(need.cards, &board.cards.candy);
+                let earlier = of_copies
+                    .iter()
+                    .find(|(w, at)| own_card && w.copies(way) && *out[*at].cards == *need.cards)
+                    .map(|&(_, at)| at);
+                match earlier {
+                    Some(at) => out[at].count += need.count,
+                    None => {
+                        if own_card && way.count > 1 {
+                            of_copies.push((way, out.len()));
+                        }
+                        out.push(need);
+                    }
+                }
+            }
         }
         out
     }
@@ -631,11 +701,13 @@ impl Rules<'_, '_> {
         }
     }
 
-    /// An X in play where the way wants it (the In play piece met): its bottom card.
+    /// An X in play where the way wants it (the In play piece met): its bottom card. A copy of
+    /// an In play part of N takes the `copy + 1`th, the Active first, then the Bench in order.
     pub(super) fn x_placed(&self, s: &Session, way: &Wanted) -> Option<Id> {
         self.in_play(s)
             .into_iter()
-            .find(|pk| self.is_x(way, pk.top_print, pk.top) && Self::place_allows(way, pk.active))
+            .filter(|pk| self.is_x(way, pk.top_print, pk.top) && Self::place_allows(way, pk.active))
+            .nth(way.copy as usize)
             .map(|pk| pk.bottom)
     }
 
@@ -1000,7 +1072,7 @@ impl Rules<'_, '_> {
                     && way.moved != Move::Stay
                     && self.x_placed(s, way).is_none()
                     && !in_play.iter().any(|pk| {
-                        (pk.active && self.is_x(way, pk.top_print, pk.top))
+                        (way.place == Place::Bench && pk.active && self.is_x(way, pk.top_print, pk.top))
                             || (Self::place_allows(way, pk.active)
                                 && s.can_evolve_now(pk.bottom)
                                 && decklist.iter().any(|(print, _)| {
@@ -1017,14 +1089,17 @@ impl Rules<'_, '_> {
             let of_a = basics(a);
             needing[i + 1..]
                 .iter()
-                .any(|b| basics(b).iter().any(|print| of_a.contains(print)))
+                .any(|b| !a.copies(b) && basics(b).iter().any(|print| of_a.contains(print)))
         });
         let free = crate::game::queries::bench_limit(state, player)
             .saturating_sub(state.players[player as usize].bench.len());
         if shared || needing.len() <= free {
             return Vec::new();
         }
-        needing.into_iter().map(|way| (way, Piece::InPlay)).collect()
+        needing
+            .into_iter()
+            .map(|way| (way, Piece::InPlay { count: way.count }))
+            .collect()
     }
 
     /// Whether the command takes away what a part counts (`docs/solver.md`, "A play that takes
@@ -1094,6 +1169,9 @@ impl Rules<'_, '_> {
         }
         let state = s.state();
         let player = self.search.player;
+        if way.copy >= way.room(crate::game::queries::bench_limit(state, player)) {
+            return true;
+        }
         let cards = self.search.cards;
         let decklist = s.record().start.players[player as usize]
             .deck

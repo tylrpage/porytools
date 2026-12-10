@@ -25,6 +25,7 @@ mod folded_parts;
 mod full_bench;
 mod goals;
 mod in_hand_no_way;
+mod in_play_counts;
 mod in_play_loop;
 mod in_play_piece;
 mod inert;

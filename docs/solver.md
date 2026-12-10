@@ -1410,7 +1410,7 @@ goal wants is never replaced by a turning-off play, and playing it takes the tur
 play, contested with a turning-off Stadium like any limit.
 
 **Built: several wanted Pokémon, at most one asking for Energy (#94).** `way_facts::covers`
-answers an `and` of In hand, In play (of 1), Can attack and Energy attached parts and `or`s of
+answers an `and` of In hand, In play (of 1; of any number since #97), Can attack and Energy attached parts and `or`s of
 them when its parts ask for Energy at most once (one part, or same-name parts folding into one
 wanted Pokémon); `board::alternatives` keeps the list whole and gives up (not answered yet) only
 when an alternative holds two wanted Pokémon asking for Energy. The board rules run for each
@@ -1455,7 +1455,7 @@ wanted Pokémon that must both be Active (0%, the Active piece with no way; 0). 
 big. The page: `Replay.can-attack-wasm.test.tsx` (Can attack and Riolu on the Bench).
 
 **Built: several wanted Pokémon asking for Energy (#95).** `way_facts::covers` answers an `and`
-of In hand, In play (of 1), Can attack and Energy attached parts and `or`s of them, whichever
+of In hand, In play (of 1; of any number since #97), Can attack and Energy attached parts and `or`s of them, whichever
 ask for Energy; `board::alternatives` no longer gives up. What is new for the Energy pieces:
 - **the attachment** is contested when the board plays put it onto two Pokémon (each wanted
   Pokémon short of Energy, and the Active for the retreat a Can attack part's retreat way
@@ -1493,6 +1493,51 @@ needing the retreat's Energy and Solrock short 1 (0% at once, 2; Switch in the h
 Draw 4 Supporter for Switch, the attachment onto Solrock, 21); two Energy cards and the Draw 4
 Supporter (54), and the Energy in the deck (119); the Riolu holding the Energy and Mega Lucario ex
 in play, or Energy on Mega Lucario ex (8 each). None was Too big.
+
+**Built: In play counts above 1 (#97).** `way_facts::covers` answers an In play part of any
+number, alone, in an `or` and in an `and`. `board::alternatives` makes an In play part of N into
+N wanted Pokémon of its group at its place (`Wanted::count`, `Wanted::copy`), each with its put
+spread like any wanted Pokémon's (so they multiply: 2 Dreepy with Rare Candy in the decklist is
+4 alternatives). What is new:
+- **a Pokémon of its own**: copy k is met by the (k+1)th Pokémon of the group where the part
+  wants it, the Active first, then the Bench in order (`Rules::x_placed`). So the copies are met
+  exactly when the part's count is, as the goal check counts it. Different parts may still count
+  one Pokémon ("Same copy": In play parts stay plain counts);
+- **the Pokémon in play that count are met; the rest are put into play** by the In play piece's
+  ways, the board rules running for each copy as for any wanted Pokémon. The copies not met
+  need one card of the group each: their needs are one need of as many (`needs_now`), so the
+  getting rules look for 2 Riolu, not 1 twice; Rare Candy likewise for Rare Candy puts;
+- **evolving one that counts** takes it away when the evolution isn't in the group: the copy it
+  met isn't after, so it is an option beside holding it (`takes_away`, as #94 built);
+- **more than the place holds** (Active 1, the Bench its limit, in play both): the copies past it
+  are dead at once and their part is the piece with no way, named with its number ("No way to
+  get 6 Riolu into play this turn"; `Piece::InPlay`'s `count`, the part's number, 1 for every
+  other part);
+- **too few Bench places** (`bench_together`): the copies of one part each need a place of their
+  own (`Wanted::copies`), unlike two parts one Basic could be both. When the copies of one part
+  are all that compete, that part is the piece with no way, with its number, not a "No way to
+  get all of these" list of one. An Active X leaves a copy out of the count only for an "on the
+  Bench" part (a switch can move it there).
+
+The piece with no way names an In play part by its cards, "Riolu or Solrock" as an In hand
+part's (before, the first card's name: a group named one of its cards). Per alternative, a part
+has a way by itself only when every copy has one.
+
+Tests (`tests/in_play_counts.rs`), each equal to the reference search, with the positions the
+rules visited: 2 Riolu with one on the Bench and one behind Poké Pad (5), on the Bench too (5),
+both in the hand (3); 2 Riolu with the Draw 4 Supporter, 1 or 2 in the deck (7, 9) and none in
+play with 3 in the deck (14); 3 Basic Pokémon in play, a Riolu in the hand and Solrock behind
+Poké Pad (6), on the Bench (0%, 10), with the Draw 4 Supporter (10); 2 Riolu and Can attack with
+Mega Lucario ex, Poké Pad (18) or the Draw 4 Supporter (28) finding the Riolu; 2 Riolu and Mega
+Lucario ex in play, evolving one of two Riolu and benching a third (6; 0% with no third, 5); 6 on
+the Bench and 7 in play (0% at once, the In play piece named with its number; 0); 2 Riolu with
+one Bench place (0% at once, named the same; 0). None was Too big. The page:
+`Replay.in-play-count-wasm.test.tsx`.
+
+Found while building, not changed: the getting rules don't evolve as a thin before a shuffle.
+With Makuhita Active and Hariyama in the hand, the reference search evolves Makuhita before the
+Draw 4 Supporter (one card fewer shuffled back) and the line rules don't (a missed line, for a
+count of 1 too).
 
 **Order of the build**, each on small boards equal to the reference search: which copy the
 ways take; the same copy in the goal check and the reference search; the list of wanted

@@ -397,11 +397,11 @@ function Running({ since, onCancel }: { since: number; onCancel(): void }) {
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
 /** A piece of the goal, as a 0% answer's line names it ("2 more Energy onto Mega Lucario ex",
- *  "Solrock into your hand"). */
+ *  "Solrock into your hand", "3 Dreepy into play"). */
 function pieceWords({ name, piece }: NoWay): string {
   switch (piece.piece) {
     case 'inPlay':
-      return `${name} into play`
+      return `${piece.count === 1 ? '' : `${piece.count} `}${name} into play`
     case 'active':
       return `${name} into the Active Spot`
     case 'energy':
