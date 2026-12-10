@@ -274,10 +274,16 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
 4. **Play the draw**, split it into draw groups, and in each group apply the rules again.
 5. **A drawing Ability** (Lunar Cycle) when cards are still missing and what it needs is in
    the hand (the Basic Fighting Energy to discard), then its draw groups. By effect (owner,
-   2026-12-03): any activated Ability whose script is a plain draw, usable now (its
-   conditions met, its cost paid from spare cards, which may take the card it needs), and a
-   Basic in the hand with one, benched first when it could then use it. Each is an option, all
-   valued by their draw groups, the best kept. Chained draws go to any depth. Against rule 2's
+   2026-12-03; any Ability that draws, owner 2026-12-09): any activated Ability whose script
+   draws for its player, with every effect classified, usable now (its conditions met, its
+   cost paid from spare cards, which may take the card it needs), and a Basic in the hand with
+   one, benched first when it could then use it. What the script does besides drawing (Run
+   Away Draw shuffling Dudunsparce and its attached cards into the deck) runs in the engine and
+   the line goes on from the state it leaves; an Ability that does harm just loses on its
+   odds, so the rule doesn't judge it. Its choices (promoting after the Active leaves play) are
+   answered by the choice rules, and a line where the game ends (the Active's Run Away Draw
+   with an empty Bench) reaches nothing. Each is an option, all valued by their draw groups,
+   the best kept. Chained draws go to any depth. Against rule 2's
    next search, by the order rules (owner, 2026-12-04), where each is provable:
    - the search finds every goal card still short, and every card in the deck the draw could
      matter for (a drawing out, a card an out needs): **draw first**, then search for what is
@@ -369,6 +375,7 @@ line plays the Supporter that draws until 6 (no rule for that shape yet).
 Built (M6a 05, `rules.rs`): rule 5 by effect, with the prizes known or named-or-in-the-deck.
 At a decision after the draw (no shuffle-and-draw Supporter to play, no search for one), when
 the searches' line doesn't reach and a part is short: each usable plain-draw Ability in play
+(any drawing Ability since M6b 38)
 and each Basic in the hand with one that could use it once benched is an option, beside rule
 2's next search by the order rules (draw first, search first, a thin, else both valued); each
 option is played and valued, the best kept (equal: the first, the search). An Energy in the
@@ -392,6 +399,37 @@ chain of three draws, each equal to the reference search; the test-only Draw 2 P
 Supporter's shuffle (out of scope for 05): with Draw 4 Supporter and a Basic Fighting Energy
 in hand, the reference uses Lunar Cycle first, 76.5% to the rules' 73.2%. Fixed by M6a 11
 (below).
+
+Built (M6b 38, `rules.rs`, `rules/way_facts.rs`): rule 5 and the board rules try every
+drawing Ability (`rules::draws_for_player`), not only a plain draw; the Enriching Energy test
+stays a plain draw (`rules::plain_draw`). Found by a player's report (Alakazam node 170:
+Run Away Draw legal, 0% with no line; now 63.64%). What rule 5's arguments assume of the
+script, checked for effects after the draw:
+- the order rules against rule 2's search: draw first holds when the effects after the draw
+  take cards only from play (Run Away Draw): the search after the draw still finds every goal
+  card short, the cards shuffled back only add to what it can find, and the coupling still
+  pairs the draw's groups with the search's picks. An effect after the draw that took cards
+  from the hand could make search first better; that would only miss a line (the odds of the
+  line played are exact), and no card does that yet;
+- the thin: it comes before the draw and its card is in the hand, so the cards shuffled back
+  after the draw don't touch it;
+- `pays` and `paying_for_a_draw`: the cost is paid before the draw, from the hand, so what
+  follows the draw doesn't change it;
+- the draw groups: the effect after the draw is the same in every group, and a later draw
+  that would count the shuffled-back cards apart is caught by the exactness check
+  (`NotExact`), never valued wrong; a draw with effects still to run is never cut short by
+  "the goal holds whatever is drawn".
+With the trace on, a legal use of an Ability that draws for its player that rule 5 or the
+board rules leave out is named with why (`rule 5 leaves out <print>'s Ability`: an effect no
+line rule classifies, a cost not payable from spare cards, one per print, or benched from the
+hand and still not usable). Tests: `solver/src/solver/tests/run_away_draw.rs` (Dudunsparce
+Benched, and Active with a Bench to promote from: the closed form and the reference search;
+Active with an empty Bench beside Draw 4 Supporter: the Supporter's line wins and Run Away
+Draw's is 0, equal to the reference search), `tests/trace.rs`, and the report in
+`solver/tests/report.rs`. No kept node's odds went down; the 7 that went up are all
+alakazam-gengar node 143 (Boss's Orders, Morty's Conviction, and their pairs with each other,
+Kadabra and Lillie's Clefairy ex: 0 to 30-60%), each by using Run Away Draw; the positions
+baseline records them.
 
 Built (M6a 07, `line.rs`, `rules.rs`, `table.rs`): every option a rule valued reaches the
 line tree as `LineStep::Options`, each with what it plays (`OptionPlay`: play, bench, use an

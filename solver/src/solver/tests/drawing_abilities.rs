@@ -17,7 +17,7 @@ const PSYCHIC: &str = "MEE-5";
 /// Energy): Lunatone Active, Solrock on the Bench, a Basic Fighting Energy and 3 Psychic
 /// Energy in hand, and no Supporter anywhere. The deck: 2 Riolu, 3 Basic Fighting Energy, 41
 /// Psychic Energy (46 cards).
-fn lunar_cycle_and_no_supporter() -> Session<'static> {
+pub(super) fn lunar_cycle_and_no_supporter() -> Session<'static> {
     let deck = contents(&[
         (LUNATONE, 1),
         (SOLROCK, 1),
@@ -541,7 +541,7 @@ fn reference(s: &Session<'static>, goal: &Goal) -> f64 {
 }
 
 /// The line rules' odds and the reference search's, checked equal.
-fn equal_to_the_reference(s: &Session<'static>, goal: &Goal) -> GoalAnswer {
+pub(super) fn equal_to_the_reference(s: &Session<'static>, goal: &Goal) -> GoalAnswer {
     let reference = reference(s, goal);
     let answer = answer(s, goal);
     let GoalAnswer::Odds { odds, .. } = &answer else {

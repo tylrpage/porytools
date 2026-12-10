@@ -31,8 +31,8 @@ use super::super::line::Piece;
 use super::super::pieces::{self, Need};
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::way_facts::{
-    Ask, Cost, attaches, deck_searches, discards_tools, energy_type, has_a_way, makes_bench_room,
-    plain_draw_ability, rare_candy, switching,
+    Ask, Cost, attaches, deck_searches, discards_tools, drawing_ability, energy_type, has_a_way,
+    makes_bench_room, rare_candy, switching,
 };
 use super::{Decision, Rules, Step, one_or_options};
 
@@ -1816,7 +1816,7 @@ impl Rules<'_, '_> {
                         .find(|pk| pk.stack[0] == *pokemon)
                         .and_then(|pk| after.card(*pk.stack.last()?))
                         .is_some_and(|card| {
-                            plain_draw_ability(card).is_some()
+                            drawing_ability(card).is_some()
                                 || attaches(card).is_some()
                                 || !deck_searches(card).is_empty()
                         }),

@@ -121,3 +121,28 @@ fn the_trace_only_goes_to_the_capture_while_capturing() {
     });
     assert!(inner.contains("outside") && !inner.contains("inside"), "{inner}");
 }
+
+#[test]
+fn a_drawing_ability_rule_5_leaves_out_is_traced_with_why() {
+    // The Lunar Cycle board with no Supporter, "Riolu and Basic Fighting Energy in hand": Lunar
+    // Cycle's cost would discard the one Basic Fighting Energy, which the goal counts, so rule 5
+    // leaves it out (M6b 38).
+    let s = super::drawing_abilities::lunar_cycle_and_no_supporter();
+    let goal = Goal::And {
+        parts: vec![in_hand(RIOLU, 1), in_hand(FIGHTING, 1)],
+    };
+    let record = s.record().clone();
+    let (result, text) = capture(|| rules_attempt(&question(&record, &goal), u64::MAX));
+    assert!(result.is_ok(), "{result:?}");
+    assert!(
+        !lines_with(
+            &text,
+            &[
+                "rule 5 leaves out MEG-74's Ability",
+                "its cost can't be paid from spare cards"
+            ]
+        )
+        .is_empty(),
+        "{text}"
+    );
+}

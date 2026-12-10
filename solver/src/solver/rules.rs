@@ -760,6 +760,9 @@ impl Rules<'_, '_> {
                         reason: format!("the engine stopped: {e:?}"),
                     }));
                 }
+                // The game is over (Run Away Draw used by the Active with an empty Bench): lost,
+                // whatever the hand holds.
+                Pause::Ended => break LineStep::End { reached: false },
                 _ => {
                     break LineStep::End {
                         reached: self.search.holds(&s),
@@ -2261,7 +2264,7 @@ impl Rules<'_, '_> {
             .filter(|&&id| legal.contains(&Command::PlayBasic { card: id }))
             .filter_map(|&id| {
                 let print = state.print_of(id)?;
-                let script = self.plain_draw_ability(print)?;
+                let script = self.drawing_ability(print)?;
                 let card = self.search.cards.of_print(print)?;
                 let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
                     return None;
@@ -2299,10 +2302,11 @@ impl Rules<'_, '_> {
             let Some(print) = state.print_of(card) else {
                 continue;
             };
-            if benched.contains(&print)
-                || self.plain_draw_ability(print).is_none()
-                || !legal.contains(&command)
-            {
+            if benched.contains(&print) || !legal.contains(&command) {
+                continue;
+            }
+            if self.drawing_ability(print).is_none() {
+                self.trace_left_out(print, "benched from the hand");
                 continue;
             }
             let mut after = s.clone();
@@ -2315,6 +2319,8 @@ impl Rules<'_, '_> {
             if usable {
                 benched.push(print);
                 found.push(command);
+            } else {
+                trace!("rule 5 leaves out {print}'s Ability: benched from the hand, it couldn't be used");
             }
         }
         // An Energy in the hand whose attach trigger is a plain draw (Enriching Energy),
@@ -2360,25 +2366,51 @@ impl Rules<'_, '_> {
             let Some(print) = pk.stack.last().and_then(|&id| state.print_of(id)) else {
                 continue;
             };
-            let Some(script) = self.plain_draw_ability(print) else {
+            if !legal.contains(&command) {
+                continue;
+            }
+            let Some(script) = self.drawing_ability(print) else {
+                self.trace_left_out(print, "in play");
                 continue;
             };
-            let paid = self.pays(s, needs, None, true, Some(pk.stack[0]), script);
-            if paid && legal.contains(&command) && !found.iter().any(|(_, p)| *p == print) {
+            if !self.pays(s, needs, None, true, Some(pk.stack[0]), script) {
+                trace!("rule 5 leaves out {print}'s Ability: its cost can't be paid from spare cards");
+            } else if found.iter().any(|(_, p)| *p == print) {
+                trace!("rule 5 leaves out {print}'s Ability: limited to one per print, another copy is used");
+            } else {
                 found.push((command, print));
             }
         }
         found.into_iter().map(|(command, _)| command).collect()
     }
 
-    /// The script of the print's activated Ability, if its effect is a plain draw (rule 5).
-    fn plain_draw_ability(&self, print: &str) -> Option<&'static Script> {
-        let card = self.search.cards.of_print(print)?;
-        let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
-            return None;
-        };
-        let ability = pokemon.ability.as_ref().filter(|a| a.trigger.is_none())?;
-        plain_draw(&ability.script).then_some(&ability.script)
+    /// With the trace on (`docs/solver.md`, "Tracing a line"): a legal use of an Ability that
+    /// draws for its player but isn't rule 5's (`drawing_ability`) names it and why, so a missed
+    /// line shows its cause. An Ability that doesn't draw isn't rule 5's to use.
+    fn trace_left_out(&self, print: &str, at: &str) {
+        #[cfg(feature = "trace")]
+        {
+            let Some(card) = self.search.cards.of_print(print) else {
+                return;
+            };
+            let Some(CardEffect::Pokemon(pokemon)) = cards::of(&card.id).map(|def| &def.effect) else {
+                return;
+            };
+            let activated = pokemon.ability.as_ref().filter(|a| a.trigger.is_none());
+            if activated.is_some_and(|a| draws_own(&a.script)) {
+                trace!(
+                    "rule 5 leaves out {print}'s Ability ({at}): it has an effect no line rule classifies"
+                );
+            }
+        }
+        #[cfg(not(feature = "trace"))]
+        let _ = (print, at);
+    }
+
+    /// The script of the print's activated Ability, if it draws for its player (rule 5,
+    /// `draws_for_player`).
+    fn drawing_ability(&self, print: &str) -> Option<&'static Script> {
+        way_facts::drawing_ability(self.search.cards.of_print(print)?)
     }
 
     /// Whether the command uses a drawing Ability (rule 5).
@@ -2393,7 +2425,7 @@ impl Rules<'_, '_> {
             .chain(&me.bench)
             .find(|pk| pk.stack[0] == *pokemon)
             .and_then(|pk| state.print_of(*pk.stack.last()?))
-            .is_some_and(|print| self.plain_draw_ability(print).is_some())
+            .is_some_and(|print| self.drawing_ability(print).is_some())
     }
 
     /// Rule 3: the first search Item in the hand, by the fixed preference, the line hasn't
@@ -2998,12 +3030,13 @@ impl Rules<'_, '_> {
     /// a discard takes spare cards.
     fn answer(&self, s: &Session, choice: &crate::engine::Choice, needs: &[Need]) -> Vec<Pick> {
         // Which Pokémon a Tool goes onto (or Rare Candy evolves), which Benched Pokémon
-        // Switch brings in, or which mode of a "Choose 1" card runs (Kieran's: a switch or
-        // more damage), doesn't change an In hand goal: the first that may. A card whose modes
-        // move cards will need its mode picked by the effect the rule played it for.
+        // Switch brings in or is promoted (after Run Away Draw takes the Active), or which
+        // mode of a "Choose 1" card runs (Kieran's: a switch or more damage), doesn't change an
+        // In hand goal: the first that may. A card whose modes move cards will need its mode
+        // picked by the effect the rule played it for.
         if matches!(
             choice.kind,
-            ChoiceKind::InPlay | ChoiceKind::Benched | ChoiceKind::Mode
+            ChoiceKind::InPlay | ChoiceKind::Benched | ChoiceKind::Promote | ChoiceKind::Mode
         ) {
             return choice.options.iter().take(choice.min as usize).cloned().collect();
         }
@@ -3597,6 +3630,22 @@ pub(super) fn plain_draw(script: &Script) -> bool {
             )
         });
     plain && all_classified(script)
+}
+
+/// Whether the script draws for its player (a draw of its own, not each player's) and a line
+/// rule classifies every effect of it (rule 5's drawing Abilities, owner 2026-12-09): what else
+/// it does (Run Away Draw shuffling its Pokémon into the deck) runs in the engine, and the line
+/// goes on from the state it leaves.
+pub(super) fn draws_for_player(script: &Script) -> bool {
+    draws_own(script) && all_classified(script)
+}
+
+/// Whether one of the script's steps draws for its player (not each player's draw).
+fn draws_own(script: &Script) -> bool {
+    script
+        .steps
+        .iter()
+        .any(|e| e.walk().any(|f| f.draws && !f.touches_opponents_hand))
 }
 
 /// Whether a line rule classifies every effect of the script. A card with an effect no rule

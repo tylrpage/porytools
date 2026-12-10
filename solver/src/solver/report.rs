@@ -265,7 +265,19 @@ fn command_words(s: &Session, command: &Command) -> String {
     match command {
         Command::PlayCard { card } => format!("play {}", name(s, *card)),
         Command::PlayBasic { card } => format!("bench {}", name(s, *card)),
-        Command::UseAbility { pokemon } => format!("use {}", name(s, *pokemon)),
+        // Named by its top card: the Pokémon is its stack's bottom card (Dunsparce under
+        // Dudunsparce).
+        Command::UseAbility { pokemon } => {
+            let top = s
+                .state()
+                .players
+                .iter()
+                .flat_map(|p| p.active.iter().chain(&p.bench))
+                .find(|pk| pk.stack[0] == *pokemon)
+                .and_then(|pk| pk.stack.last().copied())
+                .unwrap_or(*pokemon);
+            format!("use {}", name(s, top))
+        }
         Command::AttachEnergy { card, onto } => format!("attach {} to {}", name(s, *card), name(s, *onto)),
         other => format!("{other:?}"),
     }

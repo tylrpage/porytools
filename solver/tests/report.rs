@@ -152,6 +152,24 @@ fn lucario_node_23_riolu_answers_with_tens_of_thousands_of_prizes_groups() {
 }
 
 #[test]
+fn alakazam_node_170_plays_run_away_draw() {
+    // A player's report (2026-12-09): Run Away Draw was legal but no rule proposed it, as its
+    // script does more than draw (it shuffles Dudunsparce and its attached cards into the
+    // deck), so the answer was 0% with no line. Rule 5 now tries every drawing Ability.
+    let report = Report::load("tests/fixtures/reports/alakazam-node-170-run-away-draw.job.json");
+    let plays = plays_to_the_draw(&report);
+    assert_eq!(plays, ["use Dudunsparce"], "{plays:?}");
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, .. },
+        ..
+    }) = report.attempt()
+    else {
+        panic!("{:?}", report.attempt());
+    };
+    assert!(odds > 0.0, "{odds}");
+}
+
+#[test]
 fn no_report_fixture_answers_worse_than_at_the_positions_baseline() {
     // Every fixed report's job, run as the page runs it, against the positions baseline
     // (`solver::positions`).

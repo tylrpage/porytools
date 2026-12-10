@@ -15,7 +15,7 @@
 //! Readers that match a whole script's shape keep their own match, as the facts can't say it:
 //! - `thin::shuffle_then_draw`: a Supporter that is exactly "shuffle your hand into your deck,
 //!   then draw n" (its count and condition).
-//! - `rules::Rules::plain_draw_ability`: an Ability whose every step is a plain draw.
+//! - `rules::plain_draw`: an Energy's attach trigger whose every step is a plain draw.
 //! - `sure_outs::sure_search`: an Item that is exactly "discard n, search your deck for up to
 //!   1 card, then shuffle".
 

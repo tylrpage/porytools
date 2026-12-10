@@ -13,7 +13,7 @@ use crate::game::{Id, Player};
 
 use super::super::Goal;
 use super::super::facts;
-use super::plain_draw;
+use super::draws_for_player;
 
 /// Whether these rules answer the goal: a part of pieces (Can attack, Energy attached, In play
 /// of any number), an `or` of them, or an `and` of those and In hand parts (`docs/solver.md`, "Several
@@ -225,13 +225,14 @@ fn folded_short<'a>(
     sum
 }
 
-/// The script of the card's activated Ability when it is a plain draw (Lunar Cycle).
-pub(super) fn plain_draw_ability(card: &Card) -> Option<&'static Script> {
+/// The script of the card's activated Ability when it draws for its player, every effect
+/// classified (Lunar Cycle, Run Away Draw; `rules::draws_for_player`).
+pub(super) fn drawing_ability(card: &Card) -> Option<&'static Script> {
     let CardEffect::Pokemon(pokemon) = &cards::of(&card.id)?.effect else {
         return None;
     };
     let ability = pokemon.ability.as_ref().filter(|a| a.trigger.is_none())?;
-    plain_draw(&ability.script).then_some(&ability.script)
+    draws_for_player(&ability.script).then_some(&ability.script)
 }
 
 /// The scripts a card's effects run when played or used this turn: a Trainer's, an Energy's
