@@ -2161,6 +2161,26 @@ at "No thinning", Lillie's draw no wider at each level); the Blank Item board be
 Supporter (Lunar Cycle's draw keeps the Blank Items apart and plays them at "All thinning", not
 at "No thinning"). The measuring test takes `MEASURE_THINNING`.
 
+The speed-up session's ten goals at each level (cap 1,000,000, all ten at once, times on one
+machine): positions / odds / time. "All thinning" is M6b 39's "after", unchanged.
+
+| Goal | All thinning | No thinning searches | No thinning |
+|---|---|---|---|
+| Lucario 23, Riolu and Makuhita | `NotExact` (Air Balloon), 44 s | `NotExact` (Air Balloon), 2.3 s | Too big (Fighting Gong's draw of 6, 2,091 groups), 84 s |
+| Lucario 23, Riolu | 77,535 / 99.909502% / 4.4 s | 23,185 / 99.909502% / 1.3 s | 2,227 / 99.909502% / 0.1 s |
+| Lucario 26, 2 Riolu and Makuhita | 398,961 / 62.524005% / 21 s | 160,273 / 62.524005% / 11 s | 160,273 / 62.524005% / 11 s |
+| Lucario 67, Unfair Stamp | 72,915 / 35.974933% / 13 s | 3,705 / 35.213407% / 0.9 s | 3,698 / 31.945855% / 0.8 s |
+| Festival Lead 25, 2 Applin | 314 / 40.094404% / 0.0 s | the same | the same |
+| Alakazam-Dragapult 37, Kadabra and Dudunsparce | 61,122 / 15.967670% / 5.3 s | 10,358 / 15.967670% / 0.9 s | the same |
+| Alakazam-Dragapult 37, Abra and Alakazam | 40,070 / 48.721812% / 4.4 s | 12,709 / 48.721812% / 1.4 s | the same |
+| Alakazam-Mlucario 119, Dunsparce and Alakazam | 28,337 / 21.200475% / 4.6 s | 11,460 / 21.200475% / 1.9 s | the same |
+| Alakazam mirror 14, Abra | 695,415 / 46.157630% / 43 s | 93,125 / 46.157630% / 7.3 s | the same |
+| Alakazam-Gengar 30, Abra | 216,532 / 78.886520% / 16 s | 23,318 / 78.886520% / 1.5 s | the same |
+
+Only Lucario 67 loses odds below "All thinning"; the mirror's node 14 now answers within the
+page's cap at the default. Lucario 23's Riolu and Makuhita is still `NotExact` at the two upper
+levels (the Tools limit, decision 3) and Too big at "No thinning" (the `Prizes` chance's depth).
+
 ### Order of the build
 
 1. In hand moves onto the model with no rule changed: every kept odds equal (the small
