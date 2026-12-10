@@ -1,0 +1,1446 @@
+﻿{
+  "format": "porytools-feedback",
+  "version": 1,
+  "node": 65,
+  "turn": "Your turn 3",
+  "goal": {
+    "node": 65,
+    "rows": [
+      [
+        {
+          "part": "canAttack",
+          "pokemon": "Mega Lucario ex",
+          "attack": "Mega Brave"
+        }
+      ]
+    ],
+    "horizon": "thisTurn",
+    "thinning": "noSearches"
+  },
+  "goalText": "Mega Lucario ex can attack with Mega Brave, this turn",
+  "answer": {
+    "odds": 0.9336213907142207,
+    "line": [
+      "Evolve Riolu into Mega Lucario ex",
+      "Play Lillie's Determination",
+      "Attach Basic Fighting Energy to Mega Lucario ex"
+    ]
+  },
+  "outs": [
+    "Mega Lucario ex",
+    "Switch",
+    "Basic Fighting Energy",
+    "Fighting Gong",
+    "Ultra Ball",
+    "Mega Lucario ex (in your hand)"
+  ],
+  "notConsidered": [],
+  "skipped": [],
+  "solver": {
+    "draws": [
+      {
+        "line": [
+          "Evolve { card: 39, onto: 29 }",
+          "play Lillie's Determination"
+        ],
+        "card": "Lillie's Determination",
+        "kind": "draw",
+        "harmless": [
+          "MEG-72",
+          "MEG-73",
+          "ASC-181",
+          "MEG-119",
+          "MEG-114",
+          "MEG-132",
+          "POR-76",
+          "DRI-176",
+          "TWM-165",
+          "MEG-124"
+        ],
+        "stack": [],
+        "groups": [
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005103710004580253,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181",
+                "MEG-119"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.007655565006870379,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181",
+                "MEG-119"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.006959604551700345,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 2,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005219703413775258,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEG-116",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.007655565006870379,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181",
+                "MEG-119"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.006959604551700345,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 2,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005219703413775258,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEG-116",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005741673755152784,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181",
+                "MEG-119"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005219703413775258,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.010439406827550516,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.006959604551700345,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 2,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005219703413775258,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEG-116",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005103710004580253,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181",
+                "MEG-119"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.00463973636780023,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.006959604551700345,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.00463973636780023,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.006959604551700345,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "POR-81",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.00463973636780023,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "POR-81",
+                "MEG-116",
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.005219703413775258,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "POR-81",
+                "SSP-177",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.006959604551700345,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "POR-81",
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          }
+        ],
+        "groupsLeft": {
+          "count": 3576,
+          "chance": 0.8765250159119008
+        }
+      },
+      {
+        "line": [
+          "Evolve { card: 39, onto: 29 }",
+          "play Judge"
+        ],
+        "card": "Judge",
+        "kind": "draw",
+        "harmless": [
+          "MEG-72",
+          "MEG-73",
+          "ASC-181",
+          "MEG-119",
+          "MEG-114",
+          "MEG-132",
+          "POR-76",
+          "DRI-176",
+          "TWM-165",
+          "MEG-124"
+        ],
+        "stack": [],
+        "groups": [
+          {
+            "cards": [],
+            "chance": 0.02606951871657754,
+            "odds": 0,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-72",
+                "MEG-73",
+                "ASC-181",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "noPlay"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.04344919786096257,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEE-14",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.020053475935828877,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEE-14",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              }
+            ],
+            "chance": 0.034759358288770054,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-116",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "searchesLine"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.040106951871657755,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-116",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 2,
+                "prints": [
+                  "MEG-116"
+                ]
+              }
+            ],
+            "chance": 0.012032085561497326,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-116",
+                "MEG-116",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "searchesLine"
+              ]
+            }
+          },
+          {
+            "cards": [],
+            "chance": 0.02606951871657754,
+            "odds": 0,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "noPlay"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.030080213903743314,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              }
+            ],
+            "chance": 0.02406417112299465,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEG-116",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "searchesLine"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.017188693659281894,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "SSP-177",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [],
+            "chance": 0.02606951871657754,
+            "odds": 0,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "thinning": 1,
+            "source": {
+              "by": "line",
+              "rules": [
+                "outSearch",
+                "noPlay"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.030080213903743314,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              }
+            ],
+            "chance": 0.02406417112299465,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEG-116",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "searchesLine"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.017188693659281894,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "MEG-116",
+                "MEE-14",
+                "MEG-72"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [],
+            "chance": 0.01804812834224599,
+            "odds": 0,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "thinning": 1,
+            "source": {
+              "by": "line",
+              "rules": [
+                "outSearch",
+                "noPlay"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.012891520244461422,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "POR-81",
+                "SSP-177",
+                "MEE-14",
+                "MEG-72"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              }
+            ],
+            "chance": 0.017379679144385027,
+            "odds": 0,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "MEG-72",
+                "MEG-73",
+                "ASC-181"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "noPlay"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEE-14"
+                ]
+              }
+            ],
+            "chance": 0.020053475935828877,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "MEE-14",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "boardPlay",
+                "goalHolds"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              },
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-116"
+                ]
+              }
+            ],
+            "chance": 0.016042780748663103,
+            "odds": 1,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "MEG-116",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "searchesLine"
+              ]
+            }
+          },
+          {
+            "cards": [
+              {
+                "count": 1,
+                "prints": [
+                  "MEG-77"
+                ]
+              }
+            ],
+            "chance": 0.012032085561497326,
+            "odds": 0,
+            "example": {
+              "kind": "cards",
+              "value": [
+                "MEG-77",
+                "SSP-177",
+                "MEG-72",
+                "MEG-73"
+              ]
+            },
+            "source": {
+              "by": "line",
+              "rules": [
+                "noPlay"
+              ]
+            }
+          }
+        ],
+        "groupsLeft": {
+          "count": 332,
+          "chance": 0.5322765469824294
+        }
+      }
+    ],
+    "harmless": []
+  },
+  "cardSupport": "1",
+  "feedback": "solrock should be benched before playing lillie's to increase chances of drawing energy. No thinning searches is enabled, so I'd think benching to thin hand would be allowed",
+  "study": "N4IgZg9gTgtghgFxALhAB2gTwRCAbAZwFoCEBXAE0xABoQA3AUygIEsIA7FARjqkYDG0CilCRYiFOiw58xAOZwYjWg2ZtOPOvVaMA7hlYckyAAx0CEMlAErUaBAPl4irGBihI6aPHEzqUAG1QCkEAazxWUiDAkAAFAHkAJSIANgAmWm4AXRpYgFkAUQBxIgB2AFZaAGZcgpLyzJp0upAi0rKymtb28oAWWha8toay1O7h3rLqwdaAQQBlAGEibgAOblnJhu5uAE5aPtbElI3D1oWFuNXOifrS3YHmnp3ucZoj7Yfq0yyX782H3+q2qTRywxO5XeQ1iABUAOr5VapKo0cGxAAiSQAkjd3uiRg90k9PvVCqsnrtstkAL40YA03IgUhwTyidC+fwsIIhcLsoRkYwoVLmEBCYyMYwEGLxZJpMHAyp3QmNLb3cpdGi1L79NUqsbKqYzZ7DRYrdaAmEq3YHIEQuVnO2xS7Xbi3LXAx563q7d6k60-P467jVQH+n2goOxSEGk1wxHI1EErG4t34z3E87bcncSk5Wl03kCML8qxC5AimmMukgDgQULS5DBEBwAQIdhcZCgBCYNB2EAQPscIzyJYQIwAMUiaFUAjgeDwzBQornC6kCDgrEIqj0Rg4S+QvDFAAs4Bx5IxG4EC-SW22O+ye32pAJj7gCIwJ6wWF4OX4D0eYDftEh50K+Z4XleN6gK27aaF2IBPv2g6SiOAASZ4iN4nIHiup7npePKIb2-YUFAcB6KoPj-lAy5gayFBXqArAiKBYoMVIZqrGchYgCxKDpPRUCsbKKQZCAvH8cg1RCSJPr7BJt5SX0slSEUOYDJJrEVKpqDyeMWnCrp+pVIZyBlMZLo3F01bQXecGdt2JFSChw7nhhHBYX+XJaCeEGEU2TnPqgZEUVROG0Wxc7CUxfGsdwpimNwZkJaY6QpYl1QZaYfTZRU2WpNlZS2VWt6wQ+CFIVI1G2AsG5sthNF0X5BGxVVqAwBATCzgxV6pEyODsgAXpw-bld1VZ2eV8FBf2NWMHVrK-tRPlRfhkFEe1ICdd1slXql4KIRAw2jVI40qJNpUwfeM3EcFzKMAgcRQKwQ2EY1q14f5bXOagYBQBAMAYnyH24XtRFSWsxlGopzGsXs0OjAZSnxSuHF6Tsoaw3FPBHtFcmFBp2NSdw6UozwWUDcdCEjfu1UvW90qTXQYC+PIUhGGAzD8CIV32RVs1SB+T0M+93kAWB60Bc2W3-YDwPFuFTVRb1EOo6YazZXsGUJTryXk4eSVk3DPBJZTdCDTTp32KLTOMizbMcxwXNQDzEm8dNjl3f2-BMPOi0NS1G2Bd7Ui+4w849TF7IHVIcQTgAMhSilHWda7Vh7N1e1tLKeLC1hcKDkV41LP33aFlFF75+OxSTSW5bSU1Z4+v3eUsHFVyrwmm2lkvfZtrfh5H4MIalmSoD85rpMjqeoPOeDY1tO0qCPgRj1TJ10-YkoUCO7u3rLANAyD4vF6vJuG9wOnsd3qBcQlBkb1bW8gPhXkrQBfM58eZBgKzK+nx4LxJeXUAE1yCOvC21NQC01IlEfG7sm4ORbvdFaAAhOAbABBK1WnjdGqUZJB2loLVAQ8F4j1AAQziyxVimFMlAtOC9gGt2XlHRiEDMpPxgdbEAAAjSUr5EF809iguanIMFYJwRLG+qMr591agPe6rDV4JSvlwkAsCpD8I4IIy6mdkGVVbitdu3dO54NvqlFSRCy4+0YH7chMjGyUMSgMCepgp5rBTpbFs6cD4sNAWw-aLj1GaO3p5PeX9B52Ijg48Bo9EpVDvjQhK9DZ4+KYX4pRASVEJJCTw3eBAEGRPumQwJMdErjFQLCQoE5kSbBrN4+ei9-G7UcRw0w-UGHPzgYUjixT+xy2PorMx58caX1SMZSE4l7az24S-N+Uji79KFj-P+i5FlAMyf2ZRbSmyWLyS-ApRSM5lWboY1B4jMGsGwSMmRps3jyODjLFpYDVZ7KSp02ZGieHaN0Sc66BiSEgDIB+OYvCtysB7BstiGAwiME6p2VREzrGKIGUfBWJZblxObHXN0kykg5lMDMGZls5n9gWWY5ZqACCrP-tC5KSCBah3sJyEx78IrV3wUlCyKKQ4gNadi1RZQDlzR3hE5hJTonD12c40wXQknmjWMSrp6TmlZIFW8teiVhVdLJVII5fSJW2PsWU+JuY1KEyIJkBp1NVVGqkDswV9cRX6vgYarZ+ryKV0AV3dhIdcWawNqo7WQa0qmAyukfWF8ErpHSrSD1HVsm7K1W6F1IU3Xdz0acwFzLgWgvBZEKFtzYXwvggQx5xDc2lIoSAVRniMbkhno03xQLHWarrWmkABrM32pCl6+loy67pCyqG4kEb8qN2EWcoFxiO4+vMbIhGvLnmSpNTW4NUhJ6rGnl421TTe3bSTU6-Ynahy73PPvIFgyMUDuTdGtKyKEGoDiGgpOuwJKdopfOqlzJaXrMpQmw9Gro7vJPbq75hyM283+fzW6W10FXJufO3SMbH2l1RQ6o97aH2dt+ceIR+imXwcuZIrFXL0hfQUXyqJa6ZW1rDXHV9qx6kqv3YBttIGtUUdwwI-DWaAVEdbogDcr5Cj7igPIagZGLFpSPJwS2B0K02LDlK2JbznGRotY23djC1XbKw5xmNh1SUQbGggETx5GBeTLYlZKMGRHnP7DvfOUBC7IeXYyuDrdc4IBc25j+kVKNPKBRXaFaNOPRqsU+-UmlJ2Ea8xcvwEjrlhZQ1F9D1H1WvMM58L5oS+G8YI9mwT91hOtmPGJ5gknUt3OQFY+T1M0P90y-p4DfrAi5ZM-lsrr4rOqHgoVez07c2ztMT68LrFCHgSoyu1r2X2vajyzws94rAM4BvSo5oNAdI6ukI2aQ+A9MrN-nSzu4bAOhbO4O+K19osRhY9Gx96N9Q2SDTyu7mMHtjPWJMuU0yg1Lo+w8c1ZkKOIw6Mqi+kbEZE1B4JWr1pMzVnYwZhbnbu3Qc89nVuILGBgohUW8b3gIBwoRTwdLzXZuYba1eSN6OoOXtzZdond6xnDph8nUHUXntTHoVD27PPXixaGzm4jfg2U1afXI5drbUf7QqKesVF6f0cfa8SenvSe0o5p0EYdGvjmAbwLgMIcwEAbfGwe69J8AvNWxVDp7t99SP3A-lr9NuzA-ppSd-9Fvtfzfl-rw1WPRHVRIylq7tXp5KYw4mnXTZp48Z0XxkXJWzMicxSzktZOKx0B6yWMw0eWv6qUHAC8VESelsRbZ3PnVBQmDKOG4PjmpDOYLpLjL14Hal6di7N2U7Rfefqr5tvWKO8hf7dJ9r970jFTi8VhLTn6D4Fae7hdptY10Aa+vprM2gXVrozG8eIArLVCbXultubVdBNjZ2lkwyBxV+nvx2D2PEuYAl5P9fU2x9VtU6ajTMwCq3Er2aSbGsuceXGi2XWy2Su7MP6Vu9+q+126+UMCO6kaQH6LuPCbuHKh4nuf6ACq+B6V+HCeuWBkGmumO-eqeUguO+OhaUm7mWeNmRKheVOse-upBawgeWu4+YUk+tcqM6QIa96PwGUoYJU8Wr+tiCA-AkgxaFe2eims8qGbB4BnB7ydO5BPSBuQKBAu4jg+GtyeG2+KeC+Z05m5WlWEmjBSBtWMa9Wxg1MqhMuv+tGcSGmriIw5I1qrGF+-KGhXGnW0CpmFhFmfWm+j+g2TeM6rKc6dhUuaUt2P+W0++Hh9G6QiSIA98SqOmc8-hLypqXGCu2h1UsBjOOcBhgiEeJhyAT+fuRRMaJRS2FBxyMRuaeet6zBURuelhisBerhW0FAJeZexOpO8EUeLYte5YIYje1B5hqAYQdYxYCQZAy0ihExO+wWl+cuuuny0BrRfSXe7MqAnM3MfWZh0h64cAcKz0r0YsCRZYJgJclO6hjRiU3BpRqAOBysdm7R8GR8EACAhBuBoo3RRkgxhRq8+xIR3W94E0lxIeqArermt602TyTIrM3epxzs5x0G8+Vx1KQ+fm7erxTOE+LOdubO72guHQwu-xRiYeSG7uE2PAqB6JlaARjRnxLR-YJhz+DmQKdBBakKthoJYxlebJahuaRuJOpu5uLJlu6K1u4prOUk6Q7JtJzGBwJKsJ2BmEYW+B3uIJyscxUhSJbc8RqpUu72KRUJyaqaXx6A5RKuux8eQwvJrqlBFR9p2KM+PB+JQKspJuZuKpppSp8sYZn0yBdRgOWpBoupm85KBpZ2RpayJpn0xBbpa8u2BxOhQe8xhJ3kyWzJ1p6Mwh0pXJq8whiefyDJb+H+lJ5Z7JdpWWRRGpiu4SyuB662J8gqEy+wzQ5gmRTIGA+2GAh2B6Xu6ZhpF2FJLJMZPwxkORX2UkoY4O2pxMk28OH2sOBs1QU2z2Vkbor2F81Q3OjuvOW5KA1QAul5lqIO+5DuBMwOmk+5NJ953w1q8abx1ZPJeZXpbRhZFpwpBOYpppEpShFOu+OxEBoIAZPp5c85ZZEWYy1QmpjukIPE+5cZn5Go15dWrJz6coCZc+AmCxlpY2C5tW6FlZvpmq6FnZ56cBB6wZ8pUZuEEZQyGe1FVJyka+GMHQ35TpPxmZU5BBs5v5yajFTpGORW5FRZCGpGTZt8fQLxMFVZyaaltZye9ZaeVh4m1WEeT6t5kRlsFZkJbZq8t5naPWlm1mnYwhApw2W0nREe4JOeLYfR+eQWnJrcwx8Aox0g4xPRUxTxKADeiJzeyJnkJJxlHemJjsOJveFx5p0VzIxJI+7mHJymfa-B2VmqohcaUVQp+aYFXRGxVerBllxqMS-+GR8q3hGBNqumWZEBMauZephxvB5J+VCRhV32RKI6ohuUoat5khBJFpo27KvxKGaUgOrZtV0q6RMaBwbiHieRdqDROSNZTpK23ZgGaR6m9GgYDazVfhGSUlTqPwCFP6R1IGziWMZ1vhoBBRVlDpRKxmXV+ZPVh8kZiBuBC6ghpsp+lkVwRAp+mBnp3xKZ364lxp9KbVgRq1t1JVuadiy+GZ0iiRoND+CmYadF7111MJSZQs6e-Wj+4aaNrl3lFVIV2+vR5NAxOVMeXaIxhBlVEJSg4Vh4ewZpk16VSxEAKxax5e9NnlLNReHBRRwRpN6a3prpEBJN3SgFRx4ASVfEuJrsFxel1xtxtsaJPN6l2xmlTqpgewn6sNRB1NRigJwJNWHlFlkt7BQGgRu10N-MCJutMVFAcV2VCVxxPeeJjOgpuaPmftvFi1nqfVKFU+YyfQO58Z35Nt90GNeAK+sdN5S6W+sZhNc2RR1QFtTpd+GeEx2sKdYiSWiGku6M55ed1OgR55Ol8lL+U1cRVFmd0k3+ZJptDFUB31ZNcAu8ZAMALdodYu7+VpEFNFvluVrtBdpgtlfR9lFNAk5d3tlFM10ZNFxtflRNDFX1ctzpXZLFa2EA5u2KoN1QFkfQ5gCdo5EA45uAl1YdElqZc5Md09fFrEfQh5eFpMb5F8fQF5L5m5ZkfQd5Ikx5tw4Dz5FqAIBFfQH5IkCISIbwfO8dGFBMe5QDuFoDXoZkFQRFx+4NJ5H6SNBdh9Kt8tQFaVQKdl1hRlKlP9qBOdTtUd0tq8fQ-5A9c8y9ERD+a9zlA+DZU929T6SD9dnDWlnVR9+1p9QKvZ9+2Kv9HwKkEDHwEyfQCMRDD9T9k5gG05p2vuij59fZ2GGsaIRKgkCUB5VjddtjOkqURde21Uz9R21Kb936H93qvFA1UkFQAl+ovhF8FQid-9bwBFFQf92DnOBsFQID8D5QkOYyFQkDSTvo5DPjaJ-jqM194hmsP5sFgRSDqNG901Ndt8YTUj89q8YTTFq2QZxu7FAN4ZgGCBPFsdwNyAFQcDZ1IOltnkhp8NM579V1mq9TslDOwjNBLK4uYjYMtWaTNTJBTYaTDTB1TTcpoZrTmZhjXjip21ya6zUzCtFdtBZVDBDtnNh40FJt9FnG0TqN2TxluTKAFQyD1Ciqq52kWDGTkThDeD-z9JwF6VblmeNzFlnRa0Pd-l7NYtkphskx3NdeAkkVG9QtIt6x4tLhzt4zhmaUKkqGzz+L7Wh+t1gdyVwd5zqAG4+t9x0oxlPNO5HDtTyaPDR9olnFFDq8LjAFMNQzqZNL6AdtWNZ8wViLyheLxT7xSUtl8JF0wrKJ-m1pAd6t2JmtKVgZrd6V4dWVCRrLzO-VqFdchdE1Clbd8zHds19hRKtpsLq6dV66drm67i26Z+rVRz11sj1Dx9zFiFaK-1nTNr39pst9kyTGfQzuHtXLSyIzxjRBXr2G19ZToLsRVrW92NXKtFNVKm7hx1tj9a8QBKtCIBzaL9vdBLMlHt8jAbUgHTOTJrqMalGUCdiZvrsbQCXFCpgNMZCUqjaBlqyM96wDy5ySHSBF-b6TZ1w7g1UbxkW6pMni7beqND7qpLQS1b-LXa0zwrSl4eBVMmhdNT91fqj1a12RySCdm1YBMrOShdzdMzFFoFVzChOLRKC1DrpEyFIbbzhsSDrbgaI72sZFOr9Dy9jD4FuCc1alZlzh1eubpCf+zralWmVqN7b1+dOS2lTpdlAjLBfxabHRtNb7krCH0Ls9rNAVpeHN4tUL0xzxusG9yraJarWJJxmr1LdDYdmVqJ8VX70dvjXTaswoxDMYj8e7TJlT8MKz2ZfLvDBWSeY9LlrcadGdX96MCTcHKAsHiHbL2KCTt+5NkROnhH3HW0L7op1z4tun0rlRkK1R7mtRMa-NFr6VlnhO1FHluYsnEBvTJLvVQnGnTbwoQTKYeIBFGQG5ADkXMTGTgY5rYHI27dmbgWukHzvngRHzS94RDlKA69RHE9jZfjt8qQ3dGlDz7WZXGzCjYdVRRhLOtRIhd7ya1XpztDAte+j0chy0qpHlS65ln7FX90+hDnDX1FtRTl5TKX0n7zLZAn0jBnHLvrtbP6bFOzwbezehBzoJPLxzy3q7O7ZzG94LXnkLS60Lu9c91HQV3nBNYVqLdR6LhXrcmLYQqx2LZHYOenqzXGi97X67LXxNFL6rHHZx2tvMG9dLjAdxjMkuzLmX7xgzqXy4ityNVDh3nbHue7ordNZHSUiPOScruHCrynIjTmsV+rqrlOiVGr4Pfe5ng+S0EdvbenRrrPobhsRDiX49OOlzVnpHShH7NT7Pv7IXXPUag1YTGU0TPPKn90HnUH0id31VdnNGTrB+OUR+6BHr+RFblXQS99APv1-lP70HapqMCTMv+UoavTcv5PoeVdylxrzb9rw3S1amD19GSDjGb6LGr1+v+9BLpTTp-JknGbjbzb837vebGvK1OURbi7GpGHgfWHH13DNXdbSH+bXv-bF71StSbw-v5bHj+n2G2jAXqRyHmvRDaHuvW1G7HCujxv2rf13Fkf3TKSnzz6TG76K7oRArKPeB8bPuibjf7yGfLfZPszm9kfpsgTJ71f8fgTXz3EyqAfpfv3KSGPA-frjTdXY3NWtRLbSbBLgTqbjPpWJHTBNzyhFHIv8LkF8EunKL5YFGSrlPfH-tNPlLnHEPId8vfsHqy-6R0FuXaM3os056pBEmqAaBjZFA689RG1rcRujFSBXdWav3NAZnzW7NMNuklXNA21ebi8UQ0XSMP31dxW1duI-MVqj1P5Vcd++WOSk+0UozciBqMQnh9WwF7dsU0AyvgbyCAig+B90dbj2zaZXplSuzSAX+1SB9MXsUNbdljypr7MEaYzIHthgv6dd0aS+dOjQOZqoDkUOdIbvcyD5Vdlah3EuqvWQAFdL+FPX2lTy-oJUXuI3XjiqxDaGsIB4rTnikkKZKttB6nc3okWqZ414OkjPTqeycT0YwmUgE-PX1vaVsyWdCD0tuwsEmd-2xUYVorzx5C9VerLcIeUmiZ18U+m-bMikn7pH0mBB6UXgEL-YpJmudcSsKGjQH28Z+FTT-FzzuZ70Pe9VFJF4Xvh7BYhmHBuu8UM57UXS3A7DLmGR6I1xhZ-WWr6wqEncIOhlJXp4K5Q+dghYbN3sYLT7Ho5hh3PDnlzSHMCLSp3VniryPD382ej-CVtnhf4McBIrnJLltBY6j4f+oPIOv-ycFACXBpJGPnlSC4oDiB3fRHCCxsGO9J6yAqQaV2SJgDMBzRbdqtwPSWZpUjtC7vcMPC6w6BV4GyiJUoHhkZh7WSfjGzxFiUsRAg+EQpwWFfCwiBlKrCsNtz4I5MThNehwMFQMCeEBwywU5Q-52CQB1PGbBvWAGuCAh7gz+tUPF4Pxiq03CPm0JSQwi-hIAPIfEjSausp4Aw1PkMJyQnMa2Yw5QaM28bj8tU2o7dlSLBF8NjON-d9gTy8pM1KOUtNmoFVo6Is7hzLR4YgNsEs83Bbw9jh8IZ6aCc4Pw-jgqKqFQi46UkVIH82IopBSKwrBhssNm7SRr4bDIwZ0M1HSUKRR9TkakO5HMdP+woyAY4LNEZVme9gkUWAJDGrCJRHSSmLGOv52FzhjNVsD5Qf6OiEWtwi4eiPf65jeR+YzwWxw1r09Uq-opnnnFLEFjyxHghkcQKBZRiiAPEBAYAJbx5jfhGJakUSRLF8ivRwYycb6k74dIG4wrfgLIQji9cbWDYlQklHlHbC0xTqHDh7QqGGN6ut6ZzpeNrEWZIOc-LngYOZGXwrxqY7PnHwLZ0JKkIAVBsiDLbn4NRi3bDP51w78NDhqifKG+KbFZCbM0uS4Wr3LjXCPKLox7s9yLFvcPubY5-ugPtG-c7xJo3dmSLWZ7Dd+TA3-oOMh5rjEINxGHgbSxRG1WREw-7sSMFZw1ymuPdyudy4mcZ3a27c6NPwoovDv+AohiVrT9Fuc9CgYykqKIBGhjumDeaLgM2QmiZ4xbAnTqwx-HsNYR2ZIkeJPglcjrBw4pAUPyIoVAUxc9X7vZK4GPjD+xhQrOMgJFXhnJU-Y4elR3jFAlAACXcBwHEzNQ5ClgTsGKE4C2BQgs4QsfGlrBAlpYTIeQBAHnCxQ6wcUurFYgBh6ArwzYNAEtCdhxBOQqgOFNQFQD4xkA98UmKoEQAJwI4IEI8HoEsz8ASpZU+2IVOKk4lSpfgcqYwEqkyJkAUwJoF5UamYJnidAVqcwH7BGA+p1ARkEyDfAMx4IiEY8FED9oIANpoUveKgDrB0xeIWUuwCQMVEQB8pMQUAEVLZBVSzwpuC0R5TaCMBFAAAAgThkBoo7AF6YwAAAe9U2mnpGelwAXpaCciBNGpB0AVpr0NadtM2lZVYZu0i9PtIgALAI4NgSzEzFpBAA"
+}
