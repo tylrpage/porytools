@@ -45,6 +45,8 @@ pub(super) struct Alternative<'g> {
     /// The Stadium in play it wants (an In play part naming Stadiums, `docs/solver.md`, "A
     /// Stadium in play"): a piece of its own, whoever played it.
     pub(super) stadium: Option<&'g CardGroup>,
+    /// The Stadium part's index (`NoWay::part`).
+    pub(super) stadium_part: u32,
 }
 
 /// A wanted Pokémon (`GLOSSARY.md`): the cards that can be it (X), where, the Energy asked of
@@ -71,6 +73,8 @@ pub(super) struct Wanted {
     /// Which of them, from 0: met by the `copy + 1`th Pokémon of the group where the part wants
     /// it (`Rules::x_placed`), so the copies are met by Pokémon of their own.
     pub(super) copy: u32,
+    /// Its goal part's index (`NoWay::part`); a folded one keeps the first part's.
+    pub(super) part: u32,
 }
 
 impl Wanted {
@@ -265,9 +269,10 @@ fn counted_energy(
 /// The goal's alternatives with the pieces' ways spread out: each the In hand needs and a list
 /// of wanted Pokémon, one per board part of an `and`, Can attack and Energy attached parts of
 /// the same name folded into one (`docs/solver.md`, "Several board parts in one `and`"). `None`
-/// for a goal with another part.
+/// for a goal with another part. `first` is the goal's first part's index (`NoWay::part`).
 pub(super) fn alternatives<'g>(
     goal: &'g Goal,
+    first: u32,
     ways: &WayCards,
     cards: &Cards,
     decklist: &[(Print, u32)],
@@ -304,8 +309,10 @@ pub(super) fn alternatives<'g>(
                             energy: energy.clone(),
                             count: 1,
                             copy: 0,
+                            part: first,
                         }],
                         stadium: None,
+                        stadium_part: 0,
                     });
                 }
             }
@@ -320,6 +327,7 @@ pub(super) fn alternatives<'g>(
                     hand: pieces::needs(p),
                     wanted: Vec::new(),
                     stadium: None,
+                    stadium_part: 0,
                 })
                 .collect()
         }
@@ -332,6 +340,7 @@ pub(super) fn alternatives<'g>(
             hand: Vec::new(),
             wanted: Vec::new(),
             stadium: Some(x),
+            stadium_part: first,
         }],
         // N wanted Pokémon of the group at the place, each with its own way.
         Goal::InPlay {
@@ -344,6 +353,7 @@ pub(super) fn alternatives<'g>(
                 hand: Vec::new(),
                 wanted: Vec::new(),
                 stadium: None,
+                stadium_part: 0,
             }];
             for copy in 0..*n {
                 let mut next = Vec::new();
@@ -395,8 +405,10 @@ pub(super) fn alternatives<'g>(
         }
         Goal::Or { parts } => {
             let mut all = Vec::new();
+            let mut at = first;
             for part in parts {
-                all.extend(alternatives(part, ways, cards, decklist)?);
+                all.extend(alternatives(part, at, ways, cards, decklist)?);
+                at += part.part_count();
             }
             all
         }
@@ -405,9 +417,12 @@ pub(super) fn alternatives<'g>(
                 hand: Vec::new(),
                 wanted: Vec::new(),
                 stadium: None,
+                stadium_part: 0,
             }];
+            let mut at = first;
             for part in parts {
-                let alts = alternatives(part, ways, cards, decklist)?;
+                let alts = alternatives(part, at, ways, cards, decklist)?;
+                at += part.part_count();
                 let mut next = Vec::new();
                 for a in &all {
                     'b: for b in &alts {
@@ -415,7 +430,10 @@ pub(super) fn alternatives<'g>(
                         both.hand.extend(b.hand.iter().copied());
                         match (both.stadium, b.stadium) {
                             (_, None) => {}
-                            (None, Some(g)) => both.stadium = Some(g),
+                            (None, Some(g)) => {
+                                both.stadium = Some(g);
+                                both.stadium_part = b.stadium_part;
+                            }
                             (Some(old), Some(g)) if old == g => {}
                             // Two Stadium parts of different cards: not answered yet.
                             _ => return None,
@@ -1218,7 +1236,15 @@ impl Rules<'_, '_> {
         }
         needing
             .into_iter()
-            .map(|way| (way, Piece::InPlay { count: way.count }))
+            .map(|way| {
+                (
+                    way,
+                    Piece::InPlay {
+                        count: way.count,
+                        more: false,
+                    },
+                )
+            })
             .collect()
     }
 

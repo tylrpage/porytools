@@ -6,6 +6,7 @@ import type { Card } from '../cards/types.ts'
 import type { AnalysisRunner, OddsJob } from '../game/analysis.ts'
 import type { GoalAnswer } from '../game/types/GoalAnswer'
 import type { SolverReport } from '../game/types/SolverReport'
+import type { ResolvedPart } from './goals.ts'
 
 export type RunStatus =
   | { kind: 'waiting' }
@@ -27,6 +28,8 @@ export interface RunSpec {
   cards: Card[]
   /** Prizes the record doesn't name, counted in the deck. */
   unnamedPrizes: number
+  /** The goal's rows as the job's goal was made from them, for the 0% line's words. */
+  parts: ResolvedPart[][]
 }
 
 export interface GoalRun extends RunSpec {

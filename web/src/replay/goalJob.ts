@@ -98,5 +98,6 @@ export function goalRunSpec(
     },
     cards: entries.map((e) => e.card),
     unnamedPrizes,
+    parts,
   }
 }

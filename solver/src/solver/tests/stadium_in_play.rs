@@ -84,7 +84,11 @@ fn every_copy_discarded_is_0_percent_naming_the_stadium() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Festival Grounds".into(),
-            piece: Piece::InPlay { count: 1 },
+            part: 0,
+            piece: Piece::InPlay {
+                count: 1,
+                more: false
+            },
         })
     );
 }
@@ -98,7 +102,10 @@ fn the_turns_stadium_play_made_is_0_percent_naming_the_stadium() {
     assert_eq!(odds, 0.0);
     assert_eq!(
         no_way_of(&answer).map(|n| n.piece),
-        Some(Piece::InPlay { count: 1 })
+        Some(Piece::InPlay {
+            count: 1,
+            more: false
+        })
     );
 }
 
@@ -201,6 +208,7 @@ fn the_goals_stadium_is_never_replaced_by_a_turning_off_play() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Tera Test Pokémon".into(),
+            part: 1,
             piece: Piece::Energy { units: 1 },
         })
     );
@@ -243,7 +251,11 @@ fn the_web_fixture_of_a_stadium_board_is_current() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Nighttime Mine".into(),
-            piece: Piece::InPlay { count: 1 },
+            part: 0,
+            piece: Piece::InPlay {
+                count: 1,
+                more: false
+            },
         })
     );
     super::line_rules::fixture("solver-stadium-board.json", s.record().to_json());

@@ -104,11 +104,19 @@ fn two_basics_with_one_bench_place_is_0_though_each_alone_holds() {
         [
             NoWay {
                 name: "Riolu".into(),
-                piece: Piece::InPlay { count: 1 },
+                part: 0,
+                piece: Piece::InPlay {
+                    count: 1,
+                    more: false
+                },
             },
             NoWay {
                 name: "Solrock".into(),
-                piece: Piece::InPlay { count: 1 },
+                part: 1,
+                piece: Piece::InPlay {
+                    count: 1,
+                    more: false
+                },
             },
         ]
     );

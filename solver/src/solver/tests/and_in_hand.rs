@@ -96,7 +96,11 @@ fn rare_candy_needed_twice_one_to_evolve_and_one_to_hold() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Dragapult ex".into(),
-            piece: Piece::InPlay { count: 1 },
+            part: 0,
+            piece: Piece::InPlay {
+                count: 1,
+                more: false
+            },
         })
     );
     // The deck holds no other Rare Candy: nothing in the deck is an out.

@@ -204,10 +204,12 @@ fn x_and_y_each_short_1_with_nothing_accelerating_is_0_at_once() {
         [
             NoWay {
                 name: "Riolu".into(),
+                part: 0,
                 piece: Piece::Energy { units: 1 },
             },
             NoWay {
                 name: "Makuhita".into(),
+                part: 1,
                 piece: Piece::Energy { units: 1 },
             },
         ]
@@ -310,10 +312,12 @@ fn can_attack_needing_the_retreats_energy_and_y_short_1() {
         [
             NoWay {
                 name: "Makuhita".into(),
+                part: 0,
                 piece: Piece::Active,
             },
             NoWay {
                 name: "Solrock".into(),
+                part: 1,
                 piece: Piece::Energy { units: 1 },
             },
         ]

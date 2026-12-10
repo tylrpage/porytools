@@ -22,6 +22,7 @@ const NIGHT_STRETCHER: &str = "ASC-196";
 fn solrock_no_way() -> Option<NoWay> {
     Some(NoWay {
         name: "Solrock".into(),
+        part: 0,
         piece: Piece::InHand { count: 1 },
     })
 }
@@ -91,7 +92,9 @@ fn an_in_hand_part_with_no_way_names_it_in_an_and() {
     };
     let (odds, answer) = checked(&s, &goal);
     assert_eq!(odds, 0.0);
-    assert_eq!(no_way_of(&answer), solrock_no_way());
+    // The goal's second part.
+    let second = solrock_no_way().map(|no_way| NoWay { part: 1, ..no_way });
+    assert_eq!(no_way_of(&answer), second);
 }
 
 #[test]
@@ -106,7 +109,40 @@ fn two_solrock_with_one_left_names_the_count() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Solrock".into(),
+            part: 0,
             piece: Piece::InHand { count: 2 },
+        })
+    );
+}
+
+#[test]
+fn an_in_hand_group_part_names_its_part() {
+    // M6b 45: Solrock or Makuhita, both discarded and none left: named by the goal's part, the
+    // second of the `and`.
+    let s = lucario(1, &[SWITCH, SOLROCK, MAKUHITA], &[]);
+    let gone = [hand_ids(&s, SOLROCK)[0], hand_ids(&s, MAKUHITA)[0]];
+    let s = with_in_discard(&s, &gone);
+    let group = Goal::InHand {
+        cards: CardGroup {
+            names: Vec::new(),
+            prints: vec![SOLROCK.into(), MAKUHITA.into()],
+        },
+        at_least: 1,
+    };
+    let goal = Goal::And {
+        parts: vec![
+            super::can_attack::can_attack(MEGA_LUCARIO_EX, "Mega Brave"),
+            group,
+        ],
+    };
+    let (odds, answer) = checked(&s, &goal);
+    assert_eq!(odds, 0.0);
+    assert_eq!(
+        no_way_of(&answer),
+        Some(NoWay {
+            name: "Solrock or Makuhita".into(),
+            part: 1,
+            piece: Piece::InHand { count: 1 },
         })
     );
 }

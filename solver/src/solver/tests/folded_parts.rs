@@ -67,6 +67,7 @@ fn two_types_with_nothing_accelerating_is_0_naming_the_energy_piece() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Mega Lucario ex".into(),
+            part: 0,
             piece: Piece::Energy { units: 2 },
         })
     );
@@ -137,6 +138,7 @@ fn two_attacks_on_an_x_coming_into_play_this_turn() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Makuhita".into(),
+            part: 0,
             piece: Piece::Energy { units: 2 },
         })
     );

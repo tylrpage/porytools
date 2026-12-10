@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CardDb } from '../cards/db.ts'
 import type { Card } from '../cards/types.ts'
 import CardName from '../components/CardName.tsx'
+import type { CardOption } from '../components/cardOptions.ts'
 import type { NoWay } from '../game/types/NoWay'
 import type { Out } from '../game/types/Out'
 import type { Outs } from '../game/types/Outs'
@@ -32,6 +33,7 @@ import {
   type GoalGoing,
   type GoalHorizon,
   type GoalPart,
+  type InPlayWhere,
   type StudyGoal,
   type StudyGroup,
 } from './study.ts'
@@ -421,32 +423,54 @@ function Running({
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many)
 
+const PLACE_WORDS: Record<InPlayWhere, string> = {
+  inPlay: 'into play',
+  active: 'into the Active Spot',
+  bench: 'onto the Bench',
+}
+
 /** A piece of the goal, as a 0% answer's line names it ("2 more Energy onto Mega Lucario ex",
- *  "Solrock into your hand", "3 Dreepy into play"). */
-function pieceWords({ name, piece }: NoWay): string {
+ *  "Solrock into your hand", "2 more Dreepy into play", "3 Basic Pokémon onto the Bench").
+ *  An In play or In hand piece is worded as the goal words its part (`parts`, flattened in the
+ *  goal's order): a group by its name, the place where the part wants it. */
+function pieceWords({ name, part, piece }: NoWay, parts: ResolvedPart[]): string {
+  const goalPart = parts[part]
+  const count = (n: number) => (n === 1 ? '' : `${n} `)
   switch (piece.piece) {
-    case 'inPlay':
-      return `${piece.count === 1 ? '' : `${piece.count} `}${name} into play`
+    case 'inPlay': {
+      const of = goalPart?.part === 'inPlay' ? goalPart : undefined
+      const where = PLACE_WORDS[of?.where ?? 'inPlay']
+      const number = piece.more ? `${piece.count} more ` : count(piece.count)
+      return `${number}${of ? optionName(of.option, name) : name} ${where}`
+    }
     case 'active':
       return `${name} into the Active Spot`
     case 'energy':
       return `${piece.units} more Energy onto ${name}`
-    case 'inHand':
-      return `${piece.count === 1 ? '' : `${piece.count} `}${name} into your hand`
+    case 'inHand': {
+      const of = goalPart?.part === 'inHand' ? goalPart : undefined
+      return `${count(piece.count)}${of ? optionName(of.option, name) : name} into your hand`
+    }
   }
 }
+
+/** A goal part's card or group: a group by its name, one card as the solver names it. */
+const optionName = (option: CardOption, name: string) =>
+  option.key.startsWith('card:') ? name : option.label
 
 /** Why a 0% answer has no way left: the piece with no way ("No way to get 2 more Energy onto
  *  Mega Lucario ex this turn"), or the pieces that compete, each with a way alone ("No way to
  *  get all of these this turn: 1 more Energy onto Mega Lucario ex, 1 more Energy onto Riolu.").
- *  None for a 0% with a way left. */
-function NoWayLine({ noWay }: { noWay?: NoWay[] }) {
+ *  None for a 0% with a way left. `parts` are the goal's, as the run's goal was made. */
+function NoWayLine({ noWay, parts }: { noWay?: NoWay[]; parts: ResolvedPart[][] }) {
   if (!noWay?.length) return null
+  const flat = parts.flat()
+  const words = (p: NoWay) => pieceWords(p, flat)
   if (noWay.length === 1)
-    return <p className="goal-no-way">{`No way to get ${pieceWords(noWay[0])} this turn`}</p>
+    return <p className="goal-no-way">{`No way to get ${words(noWay[0])} this turn`}</p>
   return (
     <p className="goal-no-way">
-      {`No way to get all of these this turn: ${noWay.map(pieceWords).join(', ')}.`}
+      {`No way to get all of these this turn: ${noWay.map(words).join(', ')}.`}
     </p>
   )
 }
@@ -577,7 +601,7 @@ function GoalCard({
             </p>
           )}
           <ThinningLine thinning={thinningOf(goal)} />
-          {status.answer.odds === 0 && <NoWayLine noWay={status.answer.noWay} />}
+          {status.answer.odds === 0 && <NoWayLine noWay={status.answer.noWay} parts={run.parts} />}
           <SkippedLine count={status.answer.skipped?.length ?? 0} />
           <OutsLine outs={status.answer.outs} cards={run.cards} />
           <NotConsideredLine prints={status.answer.notConsidered} cards={run.cards} />

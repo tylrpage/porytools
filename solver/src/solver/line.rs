@@ -79,8 +79,12 @@ pub enum GoalAnswer {
 #[ts(export)]
 pub struct NoWay {
     /// The card the piece is for: the Pokémon the goal names (its top card's name), or an In
-    /// hand part's cards ("Riolu or Solrock").
+    /// play or In hand part's cards ("Riolu or Solrock").
     pub name: String,
+    /// The goal part the piece is for: its index among the goal's parts in order, `and`s and
+    /// `or`s flattened depth first (`Goal::part_count`). The page words an In play or In hand
+    /// piece as the goal words that part ("3 Basic Pokémon onto the Bench", M6b 45).
+    pub part: u32,
     pub piece: Piece,
 }
 
@@ -91,8 +95,11 @@ pub struct NoWay {
 #[ts(export)]
 pub enum Piece {
     /// `count` Pokémon in play (an In play part's number, 1 for the rest): in play already, or a
-    /// way to put each there this turn (benched, evolved, Rare Candy).
-    InPlay { count: u32 },
+    /// way to put each there this turn (benched, evolved, Rare Candy). Named, `count` is how
+    /// many are missing: the part's number less the Pokémon in play that count for it, each
+    /// part counted on its own as the goal check counts it; `more` when some already count
+    /// ("2 more Dreepy", M6b 45).
+    InPlay { count: u32, more: bool },
     /// The Pokémon in the Active Spot.
     Active,
     /// `units` more units of Energy on the Pokémon for the attack's cost.

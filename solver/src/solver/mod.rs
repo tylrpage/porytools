@@ -142,6 +142,14 @@ impl Goal {
             Goal::And { .. } | Goal::Or { .. } => None,
         }
     }
+
+    /// How many parts the goal has, its `and`s and `or`s flattened: what `NoWay::part` counts.
+    pub fn part_count(&self) -> u32 {
+        match self {
+            Goal::And { parts } | Goal::Or { parts } => parts.iter().map(Goal::part_count).sum(),
+            _ => 1,
+        }
+    }
 }
 
 /// Where an In play part counts.

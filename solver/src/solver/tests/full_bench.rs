@@ -45,7 +45,11 @@ fn a_full_bench_with_nothing_to_make_room_names_the_in_play_piece() {
             no_way_of(&answer),
             Some(NoWay {
                 name: "Riolu".into(),
-                piece: Piece::InPlay { count: 1 },
+                part: 0,
+                piece: Piece::InPlay {
+                    count: 1,
+                    more: false
+                },
             })
         );
     }

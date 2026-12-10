@@ -122,7 +122,11 @@ fn a_riolu_benched_this_turn_cant_evolve_so_its_the_in_play_piece_with_no_way() 
             no_way_of(&answer),
             Some(NoWay {
                 name: "Mega Lucario ex".into(),
-                piece: Piece::InPlay { count: 1 },
+                part: 0,
+                piece: Piece::InPlay {
+                    count: 1,
+                    more: false
+                },
             })
         );
         assert_eq!(outs_of(&answer), []);
@@ -146,6 +150,7 @@ fn with_a_riolu_from_last_turn_too_that_one_evolves() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Mega Lucario ex".into(),
+            part: 0,
             piece: Piece::Active,
         })
     );
@@ -208,7 +213,11 @@ fn a_dreepy_benched_this_turn_cant_take_rare_candy() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Dragapult ex".into(),
-            piece: Piece::InPlay { count: 1 },
+            part: 0,
+            piece: Piece::InPlay {
+                count: 1,
+                more: false
+            },
         })
     );
 }

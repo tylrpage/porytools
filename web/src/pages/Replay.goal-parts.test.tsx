@@ -322,6 +322,69 @@ describe('a 0% answer', () => {
     )
   })
 
+  it('words a group part as the goal does, by its name and place', async () => {
+    const basics = {
+      rows: [[{ part: 'inPlay' as const, key: 'custom-1', atLeast: 2, where: 'bench' as const }]],
+      groups: [{ key: 'custom-1', name: 'Basics', cards: ['MEG-76', 'MEG-72'] }],
+      horizon: 'thisTurn' as const,
+    }
+    const inHand = {
+      rows: [
+        [{ part: 'canAttack' as const, pokemon: 'Mega Lucario ex', attack: 'Mega Brave' }],
+        [{ part: 'inHand' as const, key: 'custom-1', atLeast: 1 }],
+      ],
+      groups: [{ key: 'custom-1', name: 'Basics', cards: ['MEG-76', 'MEG-72'] }],
+      horizon: 'thisTurn' as const,
+    }
+    seed(basics, inHand, basics)
+    await renderReplay()
+    const sheet = openAnalysis()
+    const inPlay = (count: number, more: boolean) => ({ piece: 'inPlay', count, more })
+    answer(zero({ noWay: [{ name: 'Riolu or Makuhita', part: 0, piece: inPlay(2, false) }] }))
+    answer(
+      zero({
+        noWay: [{ name: 'Riolu or Makuhita', part: 1, piece: { piece: 'inHand', count: 1 } }],
+      }),
+    )
+    answer(
+      zero({
+        noWay: [
+          { name: 'Mega Lucario ex', part: 0, piece: { piece: 'energy', units: 1 } },
+          { name: 'Riolu or Makuhita', part: 0, piece: inPlay(1, true) },
+        ],
+      }),
+    )
+    expect(goalCards(sheet)[0]).toHaveTextContent('No way to get 2 Basics onto the Bench this turn')
+    expect(goalCards(sheet)[1]).toHaveTextContent('No way to get Basics into your hand this turn')
+    expect(goalCards(sheet)[2]).toHaveTextContent(
+      'No way to get all of these this turn: 1 more Energy onto Mega Lucario ex, 1 more Basics onto the Bench.',
+    )
+  })
+
+  it('names how many more an In play count is missing', async () => {
+    const riolu = {
+      rows: [
+        [{ part: 'inPlay' as const, key: 'card:MEG-76', atLeast: 3, where: 'inPlay' as const }],
+      ],
+      horizon: 'thisTurn' as const,
+    }
+    seed(riolu, riolu)
+    await renderReplay()
+    const sheet = openAnalysis()
+    answer(
+      zero({
+        noWay: [{ name: 'Riolu', part: 0, piece: { piece: 'inPlay', count: 2, more: true } }],
+      }),
+    )
+    answer(
+      zero({
+        noWay: [{ name: 'Riolu', part: 0, piece: { piece: 'inPlay', count: 3, more: false } }],
+      }),
+    )
+    expect(goalCards(sheet)[0]).toHaveTextContent('No way to get 2 more Riolu into play this turn')
+    expect(goalCards(sheet)[1]).toHaveTextContent('No way to get 3 Riolu into play this turn')
+  })
+
   it('for another reason has no such line', async () => {
     seed(canAttack)
     await renderReplay()

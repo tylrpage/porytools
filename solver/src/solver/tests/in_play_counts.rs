@@ -214,10 +214,11 @@ fn evolving_a_riolu_that_counts_is_an_option() {
 
 #[test]
 fn more_than_the_bench_holds_is_0_naming_the_in_play_piece() {
+    // The Riolu on the Bench counts: the piece names how many more (M6b 45).
     let s = board(MAKUHITA, &[RIOLU], &[RIOLU, RIOLU], HARIYAMA, &[(RIOLU, 3)]);
     for (goal, n) in [
-        (count(&[RIOLU], 6, Place::Bench), 6),
-        (count(&[RIOLU], 7, Place::InPlay), 7),
+        (count(&[RIOLU], 6, Place::Bench), 5),
+        (count(&[RIOLU], 7, Place::InPlay), 6),
     ] {
         let (odds, answer) = checked(&s, &goal, "more than the Bench holds");
         assert_eq!(odds, 0.0);
@@ -225,7 +226,8 @@ fn more_than_the_bench_holds_is_0_naming_the_in_play_piece() {
             no_way_of(&answer),
             Some(NoWay {
                 name: "Riolu".into(),
-                piece: Piece::InPlay { count: n },
+                part: 0,
+                piece: Piece::InPlay { count: n, more: true },
             })
         );
         assert_eq!(competing_of(&answer), []);
@@ -248,7 +250,11 @@ fn two_riolu_with_one_bench_place_name_the_in_play_piece() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Riolu".into(),
-            piece: Piece::InPlay { count: 2 },
+            part: 0,
+            piece: Piece::InPlay {
+                count: 2,
+                more: false
+            },
         })
     );
     assert_eq!(competing_of(&answer), []);
@@ -264,4 +270,77 @@ fn the_web_fixture_of_a_count_board_is_current() {
         1.0
     );
     super::line_rules::fixture("solver-in-play-count-board.json", s.record().to_json());
+}
+
+/// The one piece a 0% answer names, after checking the odds.
+fn named(s: &Session<'static>, goal: &Goal, board: &str) -> Option<NoWay> {
+    let (odds, answer) = checked(s, goal, board);
+    assert_eq!(odds, 0.0, "{board}");
+    assert_eq!(competing_of(&answer), [], "{board}");
+    no_way_of(&answer)
+}
+
+fn in_play_piece(name: &str, part: u32, count: u32, more: bool) -> Option<NoWay> {
+    Some(NoWay {
+        name: name.into(),
+        part,
+        piece: Piece::InPlay { count, more },
+    })
+}
+
+#[test]
+fn three_riolu_with_one_in_play_and_one_place_name_the_two_missing() {
+    // M6b 45: the Riolu on the Bench counts, two more need a place each and one is free.
+    let full = [RIOLU, MAKUHITA, MAKUHITA, MAKUHITA];
+    let s = board(MAKUHITA, &full, &[RIOLU], RIOLU, &[]);
+    let goal = count(&[RIOLU], 3, Place::InPlay);
+    assert_eq!(
+        named(&s, &goal, "3 Riolu, one in play, one place"),
+        in_play_piece("Riolu", 0, 2, true)
+    );
+    // None in play: the part's number, no "more".
+    let full = [MAKUHITA, MAKUHITA, MAKUHITA, MAKUHITA];
+    let s = board(MAKUHITA, &full, &[RIOLU], RIOLU, &[(RIOLU, 1)]);
+    assert_eq!(
+        named(&s, &goal, "3 Riolu, none in play, one place"),
+        in_play_piece("Riolu", 0, 3, false)
+    );
+}
+
+#[test]
+fn a_group_part_names_its_part() {
+    // M6b 45: the goal's second part, Riolu or Solrock on the Bench, two for one place.
+    let full = [MAKUHITA, MAKUHITA, MAKUHITA, MAKUHITA];
+    let s = board(MAKUHITA, &full, &[RIOLU], SOLROCK, &[]);
+    let goal = and(vec![
+        count(&[MAKUHITA], 1, Place::Active),
+        count(&[RIOLU, SOLROCK], 2, Place::Bench),
+    ]);
+    assert_eq!(
+        named(&s, &goal, "Riolu or Solrock on the Bench, one place"),
+        in_play_piece("Riolu or Solrock", 1, 2, false)
+    );
+}
+
+#[test]
+fn two_parts_counting_one_pokemon_each_count_it() {
+    // M6b 45: the Riolu on the Bench counts for both parts, as the goal check counts them: the
+    // second part has 5 of its 7 (Makuhita Active, the Riolu, three Makuhita on the Bench), and 7
+    // is more than in play holds. Its piece is 2 more, not 3.
+    let s = board(
+        MAKUHITA,
+        &[RIOLU, MAKUHITA, MAKUHITA, MAKUHITA],
+        &[RIOLU],
+        RIOLU,
+        &[],
+    );
+    let basics = [RIOLU, MAKUHITA, SOLROCK];
+    let goal = and(vec![
+        count(&[RIOLU], 2, Place::InPlay),
+        count(&basics, 7, Place::InPlay),
+    ]);
+    assert_eq!(
+        named(&s, &goal, "2 Riolu and 7 Basic Pokémon"),
+        in_play_piece("Riolu or Makuhita or Solrock", 1, 2, true)
+    );
 }

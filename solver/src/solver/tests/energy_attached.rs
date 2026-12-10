@@ -59,6 +59,7 @@ fn an_energy_that_doesnt_count_leaves_no_way() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Mega Lucario ex".into(),
+            part: 0,
             piece: Piece::Energy { units: 1 },
         })
     );
@@ -70,6 +71,7 @@ fn an_energy_that_doesnt_count_leaves_no_way() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Mega Lucario ex".into(),
+            part: 0,
             piece: Piece::Energy { units: 2 },
         })
     );

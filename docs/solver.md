@@ -1318,9 +1318,12 @@ only at the player's commands). The ceiling is above every line, so the claim is
 with the ceiling above 0 names nothing. An In hand goal names its part (`Piece::InHand`, with
 the count: "No way to get 2 Solrock into your hand this turn" past one); an `and` names its
 first In hand part with no way when its pieces name none; an `or` names its first part when
-every part has none. The line isn't built then, as for the other pieces. Tests:
-`in_hand_no_way.rs` (discarded, prized, two with one left, the part of an `and`; Night
-Stretcher in the hand is a way, and a 0% from one search for two Rare Candy names nothing).
+every part has none. The line isn't built then, as for the other pieces. Like every piece
+with no way, it carries its goal part (`NoWay::part`, M6b 45), so the page names a group part
+by the group's name ("No way to get Basics into your hand this turn"). Tests:
+`in_hand_no_way.rs` (discarded, prized, two with one left, the part of an `and`, a group part
+of an `and`; Night Stretcher in the hand is a way, and a 0% from one search for two Rare Candy
+names nothing).
 Night Stretcher in the hand taking Solrock back was a missed line (0%, the reference 100%)
 until M6b 28 ("Recoveries", below) made the recovery a getting rule.
 
@@ -1480,6 +1483,16 @@ the odds stay exact and the positions baseline shows the cost (owner, 2026-12-09
 together, the page names the ones that compete: "No way to get all of these this turn: 1 more
 Energy onto Mega Lucario ex, 1 more Energy onto Riolu."
 
+**A piece is named as the goal names its part (M6b 45, owner 2026-12-10).** Each named piece
+carries its goal part (`NoWay::part`: the part's index in the goal's order, `and`s and `or`s
+flattened depth first, `Goal::part_count`; a folded wanted Pokémon keeps its first part's). The
+page words an In play or In hand piece with the goal's own words for that part: a group by its
+name, the place where the part wants it ("No way to get 3 Basic Pokémon onto the Bench this
+turn", "into play", "into the Active Spot"), never as a list of the group's cards. A part that
+names one card reads by the card's name, as before. The same for each piece of a "No way to
+get all of these" list. The solver's group is only names and prints, so the words stay the
+page's.
+
 **Built (#96, `Rules::competing`, `piece_answer`).** The answer's `noWay` is one list (owner,
 2026-12-10): empty for no claim, one piece with no way by itself, or the several pieces that
 compete, in the goal's order, each worded on the page as its own line is today ("1 more
@@ -1617,9 +1630,8 @@ spread like any wanted Pokémon's (so they multiply: 2 Dreepy with Rare Candy in
 - **evolving one that counts** takes it away when the evolution isn't in the group: the copy it
   met isn't after, so it is an option beside holding it (`takes_away`, as #94 built);
 - **more than the place holds** (Active 1, the Bench its limit, in play both): the copies past it
-  are dead at once and their part is the piece with no way, named with its number ("No way to
-  get 6 Riolu into play this turn"; `Piece::InPlay`'s `count`, the part's number, 1 for every
-  other part);
+  are dead at once and their part is the piece with no way, named with how many are missing
+  ("No way to get 6 Riolu into play this turn", below);
 - **too few Bench places** (`bench_together`): the copies of one part each need a place of their
   own (`Wanted::copies`), unlike two parts one Basic could be both. When the copies of one part
   are all that compete, that part is the piece with no way, with its number, not a "No way to
@@ -1627,8 +1639,20 @@ spread like any wanted Pokémon's (so they multiply: 2 Dreepy with Rare Candy in
   Bench" part (a switch can move it there).
 
 The piece with no way names an In play part by its cards, "Riolu or Solrock" as an In hand
-part's (before, the first card's name: a group named one of its cards). Per alternative, a part
-has a way by itself only when every copy has one.
+part's (before, the first card's name: a group named one of its cards); the page words it by the
+goal's part since M6b 45 ("No way" above). Per alternative, a part has a way by itself only when
+every copy has one.
+
+**How many are missing (M6b 45, owner 2026-12-10).** A named In play piece of a part of more than
+1 says how many are missing, as the Energy piece does: `Piece::InPlay`'s `count` is the part's
+number less the Pokémon in play that count for it, with `more` when some do ("No way to get 2
+more Dreepy into play this turn" for 3 Dreepy with one in play). It is a fact of the board
+(`Rules::counted`: top cards at the part's place, as the goal check counts), never how many
+could still be reached. Two parts may count one Pokémon, as the goal check counts each part on
+its own ("Same copy": In play parts stay plain counts), so "2 Riolu in play and 7 Basic Pokémon
+in play" with a Riolu among 5 Basics in play names 2 more Basic Pokémon, not 3. With none in
+play the count is the part's number with no "more" ("No way to get 2 Riolu into play this
+turn"); a part of 1 reads as before.
 
 Tests (`tests/in_play_counts.rs`), each equal to the reference search, with the positions the
 rules visited: 2 Riolu with one on the Bench and one behind Poké Pad (5), on the Bench too (5),
@@ -1639,7 +1663,9 @@ Mega Lucario ex, Poké Pad (18) or the Draw 4 Supporter (28) finding the Riolu; 
 Lucario ex in play, evolving one of two Riolu and benching a third (6; 0% with no third, 5); 6 on
 the Bench and 7 in play (0% at once, the In play piece named with its number; 0); 2 Riolu with
 one Bench place (0% at once, named the same; 0). None was Too big. The page:
-`Replay.in-play-count-wasm.test.tsx`.
+`Replay.in-play-count-wasm.test.tsx`. M6b 45 added: 3 Riolu with one in play and one Bench
+place (2 more), none in play (3); a group part on the Bench, the second of an `and`; two parts
+counting one Riolu (2 more, not 3). The page: `Replay.goal-parts.test.tsx`.
 
 Found while building, not changed: the getting rules don't evolve as a thin before a shuffle.
 With Makuhita Active and Hariyama in the hand, the reference search evolves Makuhita before the

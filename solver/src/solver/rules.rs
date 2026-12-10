@@ -154,7 +154,7 @@ fn attempt_reporting<'a>(
     // An In hand part with no way left at all (M6b 22): its ceiling is 0, so no line reaches
     // it. A 0% the rules merely find names nothing.
     if no_way.is_empty() {
-        no_way.extend(in_hand_no_way(&search, &s, q.goal));
+        no_way.extend(in_hand_no_way(&search, &s, q.goal, 0));
     }
     let best = if !no_way.is_empty() {
         Ok(LineStep::End { reached: false })
@@ -204,23 +204,43 @@ fn attempt_reporting<'a>(
 /// (`docs/solver.md`, "No way, for In hand"): every copy prized, or in the discard pile or
 /// Lost Zone with nothing to take it back, or nothing left that brings one to the hand. That
 /// is the part's ceiling being 0 (`ceiling.rs`): above every line, so no line reaches it.
-fn in_hand_no_way(search: &Search, s: &Session, goal: &Goal) -> Option<NoWay> {
+/// `first` is the goal's first part's index (`NoWay::part`).
+fn in_hand_no_way(search: &Search, s: &Session, goal: &Goal, first: u32) -> Option<NoWay> {
     match goal {
         Goal::InHand { cards, at_least } => {
             // Whether a card brings one to the hand is read only at the player's commands.
             let mine = matches!(s.pause(), Pause::Commands(p) if *p == search.player);
             (search.ceiling_for(goal, s, !mine) == Some(0.0)).then(|| NoWay {
                 name: group_name(search, cards),
+                part: first,
                 piece: Piece::InHand { count: *at_least },
             })
         }
-        Goal::And { parts } => parts.iter().find_map(|part| in_hand_no_way(search, s, part)),
+        Goal::And { parts } => indexed(parts, first)
+            .into_iter()
+            .find_map(|(part, i)| in_hand_no_way(search, s, part, i)),
         Goal::Or { parts } => {
-            let each: Option<Vec<NoWay>> = parts.iter().map(|part| in_hand_no_way(search, s, part)).collect();
+            let each: Option<Vec<NoWay>> = indexed(parts, first)
+                .into_iter()
+                .map(|(part, i)| in_hand_no_way(search, s, part, i))
+                .collect();
             each?.into_iter().next()
         }
         _ => None,
     }
+}
+
+/// Each of the parts with its first part's index (`NoWay::part`), the first starting at `first`.
+fn indexed(parts: &[Goal], first: u32) -> Vec<(&Goal, u32)> {
+    let mut at = first;
+    parts
+        .iter()
+        .map(|part| {
+            let i = at;
+            at += part.part_count();
+            (part, i)
+        })
+        .collect()
 }
 
 /// The names of a group's cards, "Riolu or Solrock".
@@ -312,7 +332,7 @@ impl<'r, 'c> Rules<'r, 'c> {
             .unwrap_or_default();
         let cards = board::WayCards::of(self.search.cards, &decklist);
         if let Some(alternatives) =
-            board::alternatives(self.search.goal, &cards, self.search.cards, &decklist)
+            board::alternatives(self.search.goal, 0, &cards, self.search.cards, &decklist)
             && alternatives
                 .iter()
                 .any(|a| !a.wanted.is_empty() || a.stadium.is_some())

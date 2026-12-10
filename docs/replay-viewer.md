@@ -304,7 +304,10 @@ Top to bottom:
    Can attack or In play goal has no way left this turn (`docs/solver.md`, "Pieces and ways")
    says which under the number, in one line: "No way to get 2 more Energy onto Mega Lucario
    ex this turn", "No way to get Mega Lucario ex into the Active Spot this turn", "No way to
-   get Mega Lucario ex into play this turn" (M6b 12). Other 0% answers have no such line. Whole percents; "<1%" and ">99%",
+   get Mega Lucario ex into play this turn" (M6b 12). An In play or In hand piece reads as the
+   goal words its part: a group by its name and the part's place ("No way to get 3 Basic
+   Pokémon onto the Bench this turn"), a count with some in play by how many more ("No way to
+   get 2 more Dreepy into play this turn"; M6b 45). Other 0% answers have no such line. Whole percents; "<1%" and ">99%",
    never 0% or 100% unless exact. Under it, "With your choices: 52%": the odds with the
    options picked in the line tree (the best where none is picked), every draw group weighted
    by its chance; picking a draw group doesn't change it (M6a 07, owner 2026-12-04).

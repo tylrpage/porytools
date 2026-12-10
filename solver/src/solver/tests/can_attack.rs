@@ -357,6 +357,7 @@ fn with_no_switching_card_and_no_retreat_way_it_is_0_at_once_naming_the_active_p
         no_way_of(&answer),
         Some(NoWay {
             name: "Mega Lucario ex".into(),
+            part: 0,
             piece: Piece::Active,
         })
     );
@@ -416,6 +417,7 @@ fn with_acceleration_the_energy_piece_has_a_way_with_the_attachment_used() {
         no_way_of(&answer),
         Some(NoWay {
             name: "Mega Lucario ex".into(),
+            part: 0,
             piece: Piece::Energy { units: 1 },
         })
     );

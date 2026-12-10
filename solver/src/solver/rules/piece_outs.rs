@@ -45,14 +45,15 @@ pub(super) struct PieceAnswer {
 #[derive(Clone, Copy)]
 enum Part<'w> {
     Wanted(&'w Wanted),
-    Stadium(&'w CardGroup),
+    /// Its group and its goal part's index.
+    Stadium(&'w CardGroup, u32),
 }
 
 impl Part<'_> {
     fn same(&self, other: &Part) -> bool {
         match (self, other) {
             (Part::Wanted(a), Part::Wanted(b)) => same_part(a, b),
-            (Part::Stadium(a), Part::Stadium(b)) => a == b,
+            (Part::Stadium(a, i), Part::Stadium(b, j)) => a == b && i == j,
             _ => false,
         }
     }
@@ -177,14 +178,16 @@ impl<'c> Rules<'_, 'c> {
             // The parts this alternative has no way for (an In play part of N: any of its copies).
             let mut failed: Vec<usize> = Vec::new();
             let mut found_all: Vec<Out> = Vec::new();
-            let stadium = alternative.stadium.map(Part::Stadium);
+            let stadium = alternative
+                .stadium
+                .map(|group| Part::Stadium(group, alternative.stadium_part));
             for part in stadium
                 .into_iter()
                 .chain(alternative.wanted.iter().map(Part::Wanted))
             {
                 let (verdict, found) = match part {
                     Part::Wanted(way) => self.way_answer(s, way, &available),
-                    Part::Stadium(group) => self.stadium_answer(s, group),
+                    Part::Stadium(group, _) => self.stadium_answer(s, group),
                 };
                 let i = match parts.iter().position(|p| p.part.same(&part)) {
                     Some(i) => i,
@@ -227,10 +230,7 @@ impl<'c> Rules<'_, 'c> {
                         // An In play part of N's copies are its one piece.
                         let mut named: Vec<NoWay> = Vec::new();
                         for (way, piece) in competing {
-                            let no_way = NoWay {
-                                name: self.pokemon_name(way),
-                                piece,
-                            };
+                            let no_way = self.named(s, way, piece);
                             if !named.contains(&no_way) {
                                 named.push(no_way);
                             }
@@ -247,12 +247,14 @@ impl<'c> Rules<'_, 'c> {
         }
         // No way left: a piece with no way by itself is named; else the pieces that compete.
         let named = |part: &PartWays| {
-            Some(NoWay {
-                name: match part.part {
-                    Part::Wanted(way) => self.pokemon_name(way),
-                    Part::Stadium(group) => super::group_name(self.search, group),
+            let piece = part.piece.clone()?;
+            Some(match part.part {
+                Part::Wanted(way) => self.named(s, way, piece),
+                Part::Stadium(group, i) => NoWay {
+                    name: super::group_name(self.search, group),
+                    part: i,
+                    piece,
                 },
-                piece: part.piece.clone()?,
             })
         };
         let no_way: Vec<NoWay> = if parts.iter().any(|p| p.has_way) {
@@ -289,7 +291,10 @@ impl<'c> Rules<'_, 'c> {
         if self.stadium_met(s, group) {
             return (Verdict::Way, Vec::new());
         }
-        let no_way = Verdict::NoWay(Piece::InPlay { count: 1 });
+        let no_way = Verdict::NoWay(Piece::InPlay {
+            count: 1,
+            more: false,
+        });
         if self.stadium_dead(s, group) {
             return (no_way, Vec::new());
         }
@@ -336,7 +341,13 @@ impl<'c> Rules<'_, 'c> {
         let player = self.search.player;
         // An In play part of more than the place holds.
         if way.copy >= way.room(crate::game::queries::bench_limit(state, player)) {
-            return (Verdict::NoWay(Piece::InPlay { count: way.count }), Vec::new());
+            return (
+                Verdict::NoWay(Piece::InPlay {
+                    count: way.count,
+                    more: false,
+                }),
+                Vec::new(),
+            );
         }
         let supporter_played = supporter_played_this_turn(state, cards, player);
         let usable = |card: &Card| !card.is_supporter() || !supporter_played;
@@ -444,7 +455,10 @@ impl<'c> Rules<'_, 'c> {
                 let piece = if way.place == Place::Active && x_in_play {
                     Piece::Active
                 } else {
-                    Piece::InPlay { count: way.count }
+                    Piece::InPlay {
+                        count: way.count,
+                        more: false,
+                    }
                 };
                 return (Verdict::NoWay(piece), Vec::new());
             }
@@ -723,10 +737,46 @@ impl<'c> Rules<'_, 'c> {
             .collect()
     }
 
-    /// The Pokémon the way's part names, for the piece with no way: a Can attack or Energy
-    /// attached part's, an In play part's cards ("Riolu or Solrock").
-    fn pokemon_name(&self, way: &Wanted) -> String {
-        super::group_name(self.search, &way.x)
+    /// The way's piece with no way, named: the Pokémon its part names (a Can attack or Energy
+    /// attached part's, an In play part's cards, "Riolu or Solrock") and the part. An In play
+    /// piece of a part of more than 1 counts how many are missing (M6b 45, `Piece::InPlay`).
+    fn named(&self, s: &Session, way: &Wanted, piece: Piece) -> NoWay {
+        let piece = match piece {
+            Piece::InPlay { count, .. } if count > 1 => {
+                let counted = self.counted(s, way);
+                if counted > 0 && counted < count {
+                    Piece::InPlay {
+                        count: count - counted,
+                        more: true,
+                    }
+                } else {
+                    piece
+                }
+            }
+            other => other,
+        };
+        NoWay {
+            name: super::group_name(self.search, &way.x),
+            part: way.part,
+            piece,
+        }
+    }
+
+    /// How many of the player's Pokémon count for the way's In play part, as the goal check
+    /// counts them: by their top cards, at the part's place, each part on its own (so two parts
+    /// may count one Pokémon).
+    fn counted(&self, s: &Session, way: &Wanted) -> u32 {
+        self.in_play(s)
+            .iter()
+            .filter(|pk| {
+                self.is_x(way, pk.top_print, pk.top)
+                    && match way.place {
+                        Place::InPlay => true,
+                        Place::Active => pk.active,
+                        Place::Bench => !pk.active,
+                    }
+            })
+            .count() as u32
     }
 
     /// Whether a Stadium is in play and the deck holds one of another name, which would
@@ -1101,7 +1151,12 @@ impl<'c> Rules<'_, 'c> {
 
 /// Whether two ways are of the same goal part (they differ only in their put and move).
 fn same_part(a: &Wanted, b: &Wanted) -> bool {
-    a.x == b.x && a.attacks == b.attacks && a.units == b.units && a.place == b.place && a.count == b.count
+    a.part == b.part
+        && a.x == b.x
+        && a.attacks == b.attacks
+        && a.units == b.units
+        && a.place == b.place
+        && a.count == b.count
 }
 
 /// How far a way got before the piece with no way: In play, Active, Energy.

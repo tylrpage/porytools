@@ -9,6 +9,12 @@ import type { Piece } from "./Piece.ts";
 export type NoWay = { 
 /**
  * The card the piece is for: the Pokémon the goal names (its top card's name), or an In
- * hand part's cards ("Riolu or Solrock").
+ * play or In hand part's cards ("Riolu or Solrock").
  */
-name: string, piece: Piece, };
+name: string, 
+/**
+ * The goal part the piece is for: its index among the goal's parts in order, `and`s and
+ * `or`s flattened depth first (`Goal::part_count`). The page words an In play or In hand
+ * piece as the goal words that part ("3 Basic Pokémon onto the Bench", M6b 45).
+ */
+part: number, piece: Piece, };
