@@ -91,7 +91,7 @@ node tools/queue/queue.mjs create --title "M6b 02: <title>" --milestone M6b --fi
   right before creating, since another session may have just added some. Owner tickets
   start with `[owner] `.
 - Don't queue them: the owner adds `queued` when they're ready to run. The queue picks each
-  one's model from the ticket.
+  one's model from the ticket, so a ticket never names a model.
 - `ROADMAP.md` holds no tickets: touch it only if the breakdown changes a milestone's plan
   or status (a roadmap item now ticketed comes off its list), and commit that.
 
