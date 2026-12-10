@@ -23,7 +23,7 @@ use super::super::pieces::{Need, Needs};
 use super::super::reach::scripts_of;
 use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
-use super::board::{InPlay, Move, Put, Wanted};
+use super::board::{InPlay, Move, Put, Wanted, spot_taken};
 use super::way_facts::{
     Cost, attaches, deck_searches, decklist_energy, discard_searches, discards_tools, rare_candy, switching,
 };
@@ -199,6 +199,9 @@ impl<'c> Rules<'_, 'c> {
         way: &Wanted,
         available: &[(Print, Option<OutPlace>)],
     ) -> (Verdict, Vec<Out>) {
+        if spot_taken(way) {
+            return (Verdict::NoWay(Piece::Active), Vec::new());
+        }
         let cards = self.search.cards;
         let state = s.state();
         let player = self.search.player;
@@ -292,6 +295,15 @@ impl<'c> Rules<'_, 'c> {
                     None => in_discard.push(card),
                     _ => {}
                 }
+            }
+            // A Bench part's X Active: a switch can move it to the Bench (no claim).
+            if coming.is_empty()
+                && way.place == Place::Bench
+                && in_play
+                    .iter()
+                    .any(|pk| pk.active && self.is_x(way, pk.top_print, pk.top))
+            {
+                return (Verdict::Way, outs);
             }
             if coming.is_empty() {
                 // X in play but not where the way wants it: the Active piece is the one missing.
@@ -742,6 +754,13 @@ impl<'c> Rules<'_, 'c> {
         let in_play = self.in_play(s);
         let deck = known_deck(s, player);
         let left = |print: &str| in_hand(print) || deck.iter().any(|(q, n)| q == print && *n > 0);
+        // With several wanted Pokémon a play toward one can take X out of the Active Spot (an
+        // evolve, a switch): what the Active piece reads is tracked whether X is Active or not.
+        let several = self
+            .board
+            .iter()
+            .flat_map(|b| &b.alternatives)
+            .any(|a| a.wanted.len() > 1);
         // One part's ways read alike: each part once.
         let mut parts: Vec<&Wanted> = Vec::new();
         for way in self
@@ -778,7 +797,7 @@ impl<'c> Rules<'_, 'c> {
             // Another X may still come into play: a card that can be X left in the deck or
             // the hand.
             let more_xs = fitting.iter().any(|(p, _, _)| left(p));
-            if way.place == Place::Active && (!x_active || xs.len() > 1 || more_xs) {
+            if way.place == Place::Active && (!x_active || xs.len() > 1 || more_xs || several) {
                 for (print, card) in &decklist {
                     if usable(card) && switching(card) {
                         add(&mut tracked, print, None);
@@ -833,7 +852,7 @@ impl<'c> Rules<'_, 'c> {
             });
             let need = continuous::retreat_cost(s, player).saturating_sub(on_active.map_or(0, |(_, u)| u));
             let retreat_may = way.place == Place::Active
-                && !x_active
+                && (!x_active || several)
                 && !retreated_this_turn(state, player)
                 && attach_unused
                 && need > 0

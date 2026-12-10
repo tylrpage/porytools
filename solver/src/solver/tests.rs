@@ -38,6 +38,7 @@ mod recovery;
 mod report;
 mod same_copy;
 mod setup;
+mod several_wanted;
 mod small_boards;
 mod spent_outs;
 mod sure_out_groups;

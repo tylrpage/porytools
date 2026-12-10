@@ -1,4 +1,4 @@
-// A Can attack goal end to end through the real WASM solver (ticket M6b 12). The fixtures are
+// A Can attack goal end to end through the real WASM solver (tickets M6b 12 and 33). The fixtures are
 // written by the solver's tests (`can_attack.rs`, `lucario`): going second, Riolu Active with
 // a Psychic Energy (Retreat Cost 2), Mega Lucario ex on the Bench with one Fighting Energy
 // (Mega Brave {F}{F}), a Fighting Energy in hand and the prizes known.
@@ -39,8 +39,14 @@ async function megaBrave(record: string) {
   return canAttack(record, 'Mega Lucario ex', 'Mega Brave')
 }
 
-/** Opens the record at its last node and asks "`pokemon` can attack with `attack`". */
-async function canAttack(record: string, pokemon: string, attack: string) {
+/** Opens the record at its last node and asks "`pokemon` can attack with `attack`", and the
+ *  part `and` fills when given. */
+async function canAttack(
+  record: string,
+  pokemon: string,
+  attack: string,
+  and?: (choose: (name: string, label: string | RegExp) => void) => void,
+) {
   localStorage.setItem(
     'porytools.replay.session',
     JSON.stringify({ kind: 'study', study: { record: JSON.parse(record), notes: [] } }),
@@ -54,7 +60,7 @@ async function canAttack(record: string, pokemon: string, attack: string) {
   fireEvent.keyDown(window, { key: 'End' })
   fireEvent.click(screen.getByRole('button', { name: 'Analysis' }))
   const sheet = screen.getByRole('dialog', { name: 'Analysis' })
-  const choose = (name: string, label: string) => {
+  const choose = (name: string, label: string | RegExp) => {
     const select = within(sheet).getAllByRole('combobox', { name }).at(-1)!
     const option = within(select).getByRole('option', { name: label }) as HTMLOptionElement
     fireEvent.change(select, { target: { value: option.value } })
@@ -62,6 +68,10 @@ async function canAttack(record: string, pokemon: string, attack: string) {
   choose('Part', 'Can attack')
   choose('Pokémon', pokemon)
   choose('Attack', attack)
+  if (and) {
+    fireEvent.click(within(sheet).getByRole('button', { name: '+ And' }))
+    and(choose)
+  }
   fireEvent.click(within(sheet).getByRole('button', { name: 'Find odds' }))
   return within(sheet).getAllByRole('article')[0]
 }
@@ -87,6 +97,21 @@ describe('a Can attack goal', () => {
     ])
     expect(within(tree).queryByRole('combobox')).toBeNull()
     expect(tree).not.toHaveTextContent('others')
+  }, 20_000)
+
+  // Ticket M6b 33: an In play part on another Pokémon beside the Can attack part. Switch brings
+  // Mega Lucario ex in and puts Riolu on the Bench, then the Fighting Energy pays Mega Brave.
+  it('shows odds for Can attack and another Pokémon on the Bench', async () => {
+    const card = await canAttack(canAttackBoard, 'Mega Lucario ex', 'Mega Brave', (choose) => {
+      choose('Part', 'In play')
+      choose('Card or group', /^Riolu/)
+      choose('Where', 'On the Bench')
+    })
+    expect(card).toHaveTextContent('Mega Lucario ex can attack with Mega Brave and')
+    expect(card).toHaveTextContent('Riolu on the Bench')
+    expect(await within(card).findByText('100%', {}, slow)).toBeVisible()
+    expect(card).toHaveTextContent('Play SwitchAttach Basic Fighting Energy to Mega Lucario ex')
+    expect(card).not.toHaveTextContent('Not available yet')
   }, 20_000)
 
   it('with no way to the Active Spot, says so under 0%', async () => {

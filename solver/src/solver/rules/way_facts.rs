@@ -15,28 +15,39 @@ use super::super::Goal;
 use super::super::facts;
 use super::plain_draw;
 
-/// Whether these rules answer the goal: a part of pieces (Can attack, In play of 1), an `or`
-/// of them, or an `and` of one of those with In hand parts. An `and` may hold several Can
-/// attack and Energy attached parts when they all name the same Pokémon: they fold into one
-/// wanted Pokémon (`docs/solver.md`, "The list"). Parts on different Pokémon are not answered
-/// yet.
+/// Whether these rules answer the goal: a part of pieces (Can attack, Energy attached, In play
+/// of 1), an `or` of them, or an `and` of those and In hand parts whose wanted Pokémon ask for
+/// Energy at most once (`docs/solver.md`, "Several board parts in one `and`"): one part asking
+/// for Energy, or several Can attack and Energy attached parts that name the same Pokémon and
+/// fold into one wanted Pokémon ("The list"). Two wanted Pokémon that both ask for Energy are
+/// not answered yet.
 pub(super) fn covers(goal: &Goal) -> bool {
     match goal {
         Goal::And { parts } => {
-            let board: Vec<&Goal> = parts.iter().filter(|p| of_pieces(p)).collect();
+            let energy: Vec<&Goal> = parts.iter().filter(|p| asks_energy(p)).collect();
             parts
                 .iter()
                 .all(|p| of_pieces(p) || matches!(p, Goal::InHand { .. }))
-                && match board[..] {
-                    [] => false,
-                    [_] => true,
+                && parts.iter().any(of_pieces)
+                && match energy[..] {
+                    [] | [_] => true,
                     [first, ..] => {
                         let name = folded_name(first);
-                        name.is_some() && board.iter().all(|p| folded_name(p) == name)
+                        name.is_some() && energy.iter().all(|p| folded_name(p) == name)
                     }
                 }
         }
         goal => of_pieces(goal),
+    }
+}
+
+/// Whether a part asks Energy of a wanted Pokémon: a Can attack or Energy attached part, or an
+/// `or` holding one.
+fn asks_energy(goal: &Goal) -> bool {
+    match goal {
+        Goal::CanAttack { .. } | Goal::EnergyAttached { .. } => true,
+        Goal::Or { parts } => parts.iter().any(asks_energy),
+        _ => false,
     }
 }
 

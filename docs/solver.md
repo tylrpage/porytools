@@ -1260,16 +1260,17 @@ fills up to the one card the attachment can use) and the piece with no way ("No 
 more Energy onto Mega Lucario ex this turn"). Nothing stops it and the Active piece aren't its
 pieces.
 
-Scope: one wanted Pokémon per `and`. Since #93 Energy attached and Can attack parts on the same
-Pokémon fold into it ("Fire + Psychic" on one Pokémon is answered); board parts on two
-Pokémon are not answered yet ("Several board parts in one `and`", below). Tests, each equal to
+Scope: since #93 Energy attached and Can attack parts on the same Pokémon fold into one wanted
+Pokémon ("Fire + Psychic" on one Pokémon is answered); since #94 an `and` may hold several
+wanted Pokémon when at most one asks for Energy; two that both ask for Energy are not answered
+yet ("Several board parts in one `and`", below). Tests, each equal to
 the reference search:
 `tests/energy_attached.rs` (one attachment short, Any counting a Psychic Energy, an Energy that
 doesn't count leaving no way, two short with nothing accelerating, the Energy Attach Item giving
 the second, Fighting Gong finding the Energy, the Draw 4 Supporter drawing for it, Any attached
 before the Supporter, Makuhita benched first); the page: `Replay.energy-attached-wasm.test.tsx`.
 
-### Several board parts in one `and`: wanted Pokémon (decided, not built)
+### Several board parts in one `and`: wanted Pokémon (decided, being built)
 
 Owner grill, 2026-12-09 (#87). Today an alternative holds at most one board way, so an `and`
 with two board parts is not answered yet. One mechanism answers every `and` of Can attack,
@@ -1322,10 +1323,8 @@ most one, so the pruning, the piece with no way ("No way to get 2 more Energy on
 ex this turn"), the outs, the draw groups' classes and the attachment's uses (a card fills when
 it lowers it) read it unchanged; a goal with one ask reads exactly what it read before.
 Answered now: "Fire Energy on X and Psychic Energy on X", "Can attack with X and at least N
-Energy on X", two attacks on one X. **Still not answered** (`way_facts::covers`): an `and`
-whose board parts name two Pokémon, an In play part beside another board part, and an `or` of
-board parts beside another board part. Tests (`tests/folded_parts.rs`), each equal to the
-reference search: two types one attachment short with the Energy Attach Item; two types with
+Energy on X", two attacks on one X; parts on two Pokémon since #94 (below). Tests
+(`tests/folded_parts.rs`), each equal to the reference search: two types one attachment short with the Energy Attach Item; two types with
 nothing accelerating (0%, the Energy piece 2 short); Mega Brave and at least 3 Energy (Switch,
 then the third; 0% when the retreat needs the attachment); Aura Jab and Mega Brave on one Mega
 Lucario ex; Corkscrew Punch and Confront on a Makuhita benched this turn; a Psychic and at
@@ -1347,9 +1346,9 @@ option, valued beside the others, never made at once and never banned. "Riolu in
 Lucario ex in play" with one Riolu in play and Mega Lucario ex and a second Riolu in the hand
 evolves the old Riolu (one benched this turn can't evolve) and benches the new one. Pieces are
 worked out again at every node, so a part that stops holding gets its ways back. A way's need
-for X can therefore come back after X was in play: "Exactness" ("What is tracked only shrinks")
-says it never does, and is rechecked when this is built (the cards that can be a wanted Pokémon
-are tracked from the decklist all turn, which is what the argument should rest on).
+for X can therefore come back after X was in play: "Exactness" ("What is tracked only shrinks",
+rewritten in #94) rests on the cards a way may need being tracked from the decklist all turn,
+not on a need ending.
 
 **Which copy** is a wanted Pokémon, when several in play could be: the way decides. The stay
 way takes the Active copy; the switch and retreat ways take the Benched copy short of the
@@ -1383,6 +1382,51 @@ Pokémon, and its own ticket: its way is playing the Stadium card, found by the 
 like any card a way needs. It counts whoever played it, as the goal check does. A Stadium the
 goal wants is never replaced by a turning-off play, and playing it takes the turn's Stadium
 play, contested with a turning-off Stadium like any limit.
+
+**Built: several wanted Pokémon, at most one asking for Energy (#94).** `way_facts::covers`
+answers an `and` of In hand, In play (of 1), Can attack and Energy attached parts and `or`s of
+them when its parts ask for Energy at most once (one part, or same-name parts folding into one
+wanted Pokémon); `board::alternatives` keeps the list whole and gives up (not answered yet) only
+when an alternative holds two wanted Pokémon asking for Energy. The board rules run for each
+wanted Pokémon (`board_play`):
+- **at once**: a wanted Pokémon's one play, when it takes no contested limit and nothing another
+  part counts, is made at once, the first in the goal's order;
+- **Bench room when short** (`bench_contested`): fewer places than the wanted Pokémon not in
+  play that a Basic of the decklist could be, benched: every play is an option, valued;
+- **takes away** (`takes_away`): the play is followed to the next command, its choices answered
+  as the board rules answer them, and it takes away when a wanted Pokémon met before (X where
+  the way wants it, Active when it must be, its Energy) isn't after. Then every play is an
+  option and so is **holding** them: the getting rules' decision without the board plays
+  (`Rules::or_hold`), its own options listed beside the plays. At the next decision the board
+  rules apply again, so the held play is offered again. With nothing for the getting rules to
+  do, holding isn't an option and the play is the line. Whether a Pokémon can evolve now is the
+  engine's (`Session::can_evolve_now`, the legal commands), never a rule of its own;
+- **the Active Spot** (`one_active_spot`): of two wanted Pokémon that must be Active, a later
+  one that a card of the decklist can be together with the first takes the first's move; one
+  that no card can be together with it has no way to the Active Spot (`Move::None`), so the
+  alternative is dead and the answer 0% names the Active piece;
+- a choice of a play serves the wanted Pokémon it is for (`board_answer`): a switch the one
+  that must be Active and isn't, Rare Candy the one it puts into play, an effect attaching
+  Energy the one asking for Energy;
+- an "on the Bench" part whose X is the Active has a way (a switch moves it out): no piece
+  with no way is claimed, and the line goes on (found while building: before, a lone "X on the
+  Bench" with X Active claimed no way).
+
+The draw groups track the Active piece's switching cards and retreat Energy whether X is
+Active or not when the goal has several wanted Pokémon (`pieces_tracked`): a play toward one
+can take another out of the Active Spot. Pruning together and "No way to get all of these" are
+not built: with the Bench short every use is an option and each line ends when a wanted Pokémon
+is dead, so the odds are exact; only the naming waits.
+
+Tests (`tests/several_wanted.rs`), each equal to the reference search, with the positions the
+rules visited: two Basics, two Bench places (benched at once; 3); one place (0%, each alone
+100%; 3); one place and Dudunsparce (each bench an option, then Run Away Draw makes room; 17);
+"Riolu in play and Mega Lucario ex in play", the old Riolu evolving and the new one benched
+(6); the same with the Draw 4 Supporter after the evolve, looking for the Riolu the evolve took
+away (30 and 42, with 1 and 2 Riolu in the deck); Can attack with Mega Lucario ex and Solrock
+on the Bench found by Poké Pad (20); Mega Lucario ex Active and Riolu on the Bench by one Switch (8) or the retreat (6); two
+wanted Pokémon that must both be Active (0%, the Active piece with no way; 0). None was Too
+big. The page: `Replay.can-attack-wasm.test.tsx` (Can attack and Riolu on the Bench).
 
 **Order of the build**, each on small boards equal to the reference search: which copy the
 ways take; the same copy in the goal check and the reference search; the list of wanted
@@ -1428,7 +1472,8 @@ player's first deck search, the deck and the unknown prizes together) is **track
 **harmless**. Tracked, each class counted on its own:
 
 - *the cards the ways left need*, of every alternative of the goal, every candidate and every
-  way together (`pieces::Needs`; for the In hand piece, the cards it wants in the hand);
+  way together (`pieces::Needs`; for the In hand piece, the cards it wants in the hand; for
+  the board's pieces, the cards a way may need this turn, `Rules::pieces_tracked`, below);
 - *the outs not spent*: a search, a draw, a recovery, and a requirement card while an out not
   spent requires it (`outs::required`);
 - *any card whose own use this turn moves a card between zones* (its script isn't an
@@ -1526,23 +1571,36 @@ never comes back:
   copies only leave the places they could be used from, the Bench only fills, a name in play
   stays there while nothing in the decklist takes a Pokémon out of play. A requirement card is
   tracked only while an out not spent requires it.
-- *A way is pruned* only by such a fact too, so the cards the ways left need only shrink. The
-  In hand piece's one way, holding the cards, is never pruned: its need is the same all turn.
-  The other pieces' facts are M6b 10's as built (the attachment used stays used, the retreat
-  made stays made, the Supporter played stays played, a card that attaches Energy can only
-  leave the places it could be used from, the units X is short of only fall since nothing in
-  scope removes attached Energy this turn); each is checked again when its board rules move
-  onto the loop. The In play and Active pieces' (M6b 16): a way is ruled out only when no
-  Pokémon in play can evolve into X now (evolving, or being put into play this turn, only takes
-  that away), the Bench is full and no card of the decklist can make room (it only fills), the Active can't become X, the retreat is made
-  or out of the attachment's reach (the attachment used stays used); and a way's need for X
-  ends once X is in play where it wants it, which nothing in scope undoes (only a way toward
-  the Active Spot moves X, into it). Can attack's (M6b 17): the stay way's X locked out of its
-  attack stays locked while it stays Active, which that way needs; X's units short only fall
-  (nothing in scope removes attached Energy, and a Stadium in play that raises a cost is why the
-  prune waits while one is in play); the attachment used stays used, and a card that
-  accelerates only leaves the places it could be used from. A way's need for an Energy ends
-  with the attachment, and for a switching card once X is no longer stopped in the Active Spot.
+- *A way's needs can come back* (#94, **for the owner to check**). With several wanted Pokémon a
+  play toward one can take away what another counts (evolving the Riolu that "Riolu in play"
+  counts), so a way's need for X, for the switching card that brings X back to the Active
+  Spot, or for Rare Candy can open again after it ended. The argument therefore doesn't rest
+  on needs ending: the pieces' draw groups (`pieces_tracked`) track what a way **may** need
+  this turn, read from the decklist and from facts that only run one way, never from whether
+  a need is open now:
+  - every print of the decklist that can be a wanted Pokémon, all turn, in play or not;
+  - Rare Candy, all turn, when a card that can be X isn't a Basic;
+  - for a wanted Pokémon that must be Active, the switching cards and the Energy that pays the
+    retreat while X isn't Active, or might stop being so: another copy of X, a card that can be
+    X left, or (with several wanted Pokémon) all turn, since a play toward another can take X
+    out of the Active Spot;
+  - the Energy piece's Energy, for the one wanted Pokémon that asks for Energy (two asking for
+    Energy are not answered yet): what fills X in play, and what fills a card that can be X
+    left in the hand or the deck with nothing attached. Taking an X away (evolving it into
+    another name) only ends what its copy in play read; a copy left still reads what it
+    always did, and with none left the way is dead.
+
+  What a way is ruled out by stays a fact no later play undoes (M6b 10, 16, 17 as built): the
+  attachment used stays used, the retreat made stays made, the Supporter played stays played,
+  a card that attaches Energy or switches only leaves the places it could be used from, the
+  Bench only fills (no card of the decklist making room), a Pokémon put into play this turn
+  can't evolve this turn (the engine's timing rule, `Session::can_evolve_now`: a card that
+  lets it evolve would change this fact, and is not in any decklist yet), X's units short only
+  fall (nothing in scope removes attached Energy; a Stadium in play that raises a cost is why
+  the prune waits), and a Stay way's X locked out of its attack stays locked while it stays
+  Active. A way ruled dead is not undone by another part's play: a dead way ends the line, and
+  the alternatives that differ from it are valued on their own. The In hand piece's one way,
+  holding the cards, is never pruned: its need is the same all turn.
 - *A limit before a shuffle* only falls as the line plays (the attachment made, the Bench
   filling), or ends when the Supporter is played; the one known way a limit rises is caught
   by the check (below).
@@ -1660,6 +1718,10 @@ comparisons with the reference search:
 - M6a 25's caveat: a draw before the first deck search counts together harmless prints that a
   later shuffle shows going back, which is right while no line acts on what that says about
   the prizes;
+- what the pieces track reads the decklist and one-way facts, not open needs (#94, above): a
+  board rule that reads a card the pieces don't track, or tracking that reads whether a need is
+  open now, would break it where a play takes away what another part counts. The check sees it
+  only where a later draw counts the card apart;
 - the thinnable classes' "enough" counts every search into the hand and every draw still
   possible this turn (`sure_outs::Thinners`): one it missed would make enough too low, and the
   check sees that only where a later step counts the class apart again.

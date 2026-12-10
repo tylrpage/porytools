@@ -833,10 +833,80 @@ impl Rules<'_, '_> {
     /// 2), else every harmless play first, then each search in the hand played first or kept,
     /// the better kept (rule 3), then the Supporter (rule 4). Otherwise rule 2.
     fn decide(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
-        // The board rules first: a play toward a piece is never held back.
-        if let Some(decision) = self.board_play(s, needs, kept)? {
-            return Ok(self.by(LineRule::BoardPlay, decision));
+        // The board rules first: a play toward a piece is never held back, but for one that
+        // takes away what another part counts.
+        match self.board_play(s, needs, kept)? {
+            Some(board::BoardPlay::Decided(decision)) => {
+                return Ok(self.by(LineRule::BoardPlay, decision));
+            }
+            Some(board::BoardPlay::OrHold(commands)) => {
+                return Ok(self.by(LineRule::BoardPlay, self.or_hold(s, needs, mode, kept, commands)?));
+            }
+            None => {}
         }
+        self.getting(s, needs, mode, kept)
+    }
+
+    /// Each board play an option, valued, and holding them: the line of the getting rules'
+    /// decision without them, its own options beside the plays (`docs/solver.md`, "A play that
+    /// takes away what another part counts"). At the next decision the board rules apply again.
+    fn or_hold(
+        &self,
+        s: &Session,
+        needs: &[Need],
+        mode: Mode,
+        kept: &[Id],
+        commands: Vec<Command>,
+    ) -> Result<Decision, SolveError> {
+        let target = self.target.borrow().clone();
+        let flags = (
+            self.before_shuffle.get(),
+            self.paying_for_a_draw.get(),
+            self.thinning.get(),
+        );
+        let restore = || {
+            *self.target.borrow_mut() = target.clone();
+            self.before_shuffle.set(flags.0);
+            self.paying_for_a_draw.set(flags.1);
+            self.thinning.set(flags.2);
+        };
+        let mut lines = Vec::new();
+        for command in commands {
+            restore();
+            let step = Step::Command(command);
+            let (play, print) = self.option_of(s, &step);
+            let line = self.after(s, needs, kept, "", step);
+            lines.push((play, print, line));
+        }
+        let mut lines = self.not_refused(lines)?;
+        restore();
+        let held = match self.getting(s, needs, mode, kept) {
+            Ok(Decision::Play(command)) => self.after(s, needs, kept, "", Step::Command(command)).map(Some),
+            Ok(Decision::Line(line)) => Ok(Some(line)),
+            Ok(Decision::End) => Ok(None),
+            Err(e) => Err(e),
+        };
+        match held {
+            Ok(Some(LineStep::Options { options, .. })) => {
+                lines.extend(options.into_iter().map(|o| (o.play, o.print, *o.line)));
+            }
+            Ok(Some(line)) => {
+                let (play, print) = self.first_play(s, &line);
+                lines.push((play, print, line));
+            }
+            Ok(None) => {}
+            Err(e) => self.drop_refused(e, &mut None)?,
+        }
+        Ok(if lines.is_empty() {
+            Decision::End
+        } else {
+            Decision::Line(one_or_options(s, lines))
+        })
+    }
+
+    /// The getting rules at one of the player's decisions, after the board rules: `decide`'s
+    /// rest.
+    fn getting(&self, s: &Session, needs: &[Need], mode: Mode, kept: &[Id]) -> Result<Decision, SolveError> {
         let rule_2 = |s: &Session| match self.next_play(s, needs) {
             Some((rule, command)) => self.by(rule, Decision::Play(command)),
             None => Decision::End,

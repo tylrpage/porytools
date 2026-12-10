@@ -359,7 +359,8 @@ pub(super) fn alternatives<'g>(
                                 None => both.wanted.push(w.clone()),
                             }
                         }
-                        if both.wanted.len() > 1 {
+                        // Two wanted Pokémon asking for Energy: not answered yet.
+                        if both.wanted.iter().filter(|w| w.has_energy()).count() > 1 {
                             return None;
                         }
                         next.push(both);
@@ -367,10 +368,64 @@ pub(super) fn alternatives<'g>(
                 }
                 all = next;
             }
-            all
+            all.into_iter()
+                .filter_map(|a| one_active_spot(a, cards, decklist))
+                .collect()
         }
         _ => return None,
     })
+}
+
+/// The Active Spot holds one Pokémon (`docs/solver.md`, "How the choices multiply"): of an
+/// alternative's wanted Pokémon that must be Active, the first takes its put and move; a later
+/// one that a card of the decklist can be together with the first takes the same move (other
+/// combinations are dropped); one that no card can be together with it has no way to the Active
+/// Spot (`Move::None`: the Active piece with no way), kept once.
+fn one_active_spot<'g>(
+    mut a: Alternative<'g>,
+    cards: &Cards,
+    decklist: &[(Print, u32)],
+) -> Option<Alternative<'g>> {
+    let actives: Vec<usize> = (0..a.wanted.len())
+        .filter(|&i| a.wanted[i].place == Place::Active)
+        .collect();
+    let Some((&first, rest)) = actives.split_first() else {
+        return Some(a);
+    };
+    for &i in rest {
+        let shared = decklist.iter().any(|(print, _)| {
+            cards.of_print(print).is_some_and(|card| {
+                card.kind == Kind::Pokemon
+                    && super::names(&a.wanted[first].x, print, card)
+                    && super::names(&a.wanted[i].x, print, card)
+            })
+        });
+        if shared {
+            if a.wanted[i].moved != a.wanted[first].moved {
+                return None;
+            }
+        } else {
+            if a.wanted[i].moved != Move::Stay || a.wanted[i].put != Put::Plain {
+                return None;
+            }
+            a.wanted[i].moved = Move::None;
+        }
+    }
+    Some(a)
+}
+
+/// Whether the way has no way to the Active Spot: it must be Active, and another wanted Pokémon
+/// that no card can be together with it holds the spot (`one_active_spot`).
+pub(super) fn spot_taken(way: &Wanted) -> bool {
+    way.place == Place::Active && way.moved == Move::None
+}
+
+/// The board rules' answer at a decision.
+pub(super) enum BoardPlay {
+    Decided(Decision),
+    /// Each command an option, and holding them (the getting rules' decision without them): one
+    /// of them takes away what another part counts.
+    OrHold(Vec<Command>),
 }
 
 /// One of the player's Pokémon in play: its bottom card, its top card, whether Active.
@@ -744,10 +799,10 @@ impl Rules<'_, '_> {
         s: &Session,
         needs: &[Need],
         kept: &[Id],
-    ) -> Result<Option<Decision>, SolveError> {
+    ) -> Result<Option<BoardPlay>, SolveError> {
         let wanted = self.wanted();
         if wanted.iter().any(|way| self.dead(s, way)) {
-            return Ok(Some(Decision::End));
+            return Ok(Some(BoardPlay::Decided(Decision::End)));
         }
         for way in wanted {
             if way.can_attack()
@@ -757,24 +812,138 @@ impl Rules<'_, '_> {
                 && self.x_stopped_active(s, way)
                 && let Some(decision) = self.switch_outs(s, needs, kept, way)?
             {
-                return Ok(Some(decision));
+                return Ok(Some(BoardPlay::Decided(decision)));
+            }
+        }
+        let lists: Vec<Vec<Command>> = wanted
+            .iter()
+            .map(|way| self.board_commands(s, way, needs))
+            .collect();
+        let several = wanted.len() > 1;
+        if several {
+            // Several wanted Pokémon (`docs/solver.md`, "Shared limits"): a wanted Pokémon's one
+            // play that takes no contested limit and nothing another part counts is made at once.
+            for list in &lists {
+                if let [command] = &list[..]
+                    && !self.bench_contested(s, command)
+                    && !self.takes_away(s, command)
+                {
+                    return Ok(Some(BoardPlay::Decided(Decision::Play(command.clone()))));
+                }
             }
         }
         let mut commands: Vec<Command> = Vec::new();
-        for way in wanted {
+        for list in lists {
             // A play toward two wanted Pokémon once.
             let before = commands.len();
-            for command in self.board_commands(s, way, needs) {
+            for command in list {
                 if !commands[..before].contains(&command) {
                     commands.push(command);
                 }
             }
         }
+        // A play that takes away what another part counts is an option beside holding it.
+        if several && commands.iter().any(|c| self.takes_away(s, c)) {
+            return Ok(Some(BoardPlay::OrHold(commands)));
+        }
         Ok(match commands.len() {
             0 => None,
-            1 => Some(Decision::Play(commands[0].clone())),
-            _ => Some(self.best_option(s, needs, kept, "", commands.into_iter().map(Step::Command))?),
+            1 => Some(BoardPlay::Decided(Decision::Play(commands[0].clone()))),
+            _ => Some(BoardPlay::Decided(self.best_option(
+                s,
+                needs,
+                kept,
+                "",
+                commands.into_iter().map(Step::Command),
+            )?)),
         })
+    }
+
+    /// Whether the command benches a Basic while the Bench is short: fewer places than the
+    /// wanted Pokémon not in play yet that a Basic of the decklist could be, benched.
+    fn bench_contested(&self, s: &Session, command: &Command) -> bool {
+        if !matches!(command, Command::PlayBasic { .. }) {
+            return false;
+        }
+        let state = s.state();
+        let player = self.search.player;
+        let free = crate::game::queries::bench_limit(state, player)
+            .saturating_sub(state.players[player as usize].bench.len());
+        let decklist = s.record().start.players[player as usize]
+            .deck
+            .contents
+            .clone()
+            .unwrap_or_default();
+        let benching = self
+            .wanted()
+            .iter()
+            .filter(|way| {
+                way.put == Put::Plain
+                    && way.moved != Move::Stay
+                    && self.x_placed(s, way).is_none()
+                    && decklist.iter().any(|(print, _)| {
+                        self.search
+                            .cards
+                            .of_print(print)
+                            .is_some_and(|card| card.is_basic_pokemon() && self.is_x(way, print, card))
+                    })
+            })
+            .count();
+        free < benching
+    }
+
+    /// Whether the command takes away what a part counts (`docs/solver.md`, "A play that takes
+    /// away what another part counts"): a wanted Pokémon met before it isn't after it (evolving
+    /// the Riolu that "Riolu in play" counts). A play the board rules can't follow to the next
+    /// command counts as one.
+    fn takes_away(&self, s: &Session, command: &Command) -> bool {
+        let Some(after) = self.played_out(s, command) else {
+            return true;
+        };
+        self.wanted()
+            .iter()
+            .any(|way| self.met(s, way) && !self.met(&after, way))
+    }
+
+    /// Whether the wanted Pokémon's pieces are met: X in play where the way wants it, Active
+    /// when it must be, with the Energy asked of it.
+    fn met(&self, s: &Session, way: &Wanted) -> bool {
+        self.x_placed(s, way).is_some()
+            && (way.place != Place::Active || self.x_active(s, way))
+            && (!way.has_energy()
+                || self
+                    .target_x(s, way)
+                    .is_some_and(|(x, cost)| self.short(s, x, &cost, &[]) == 0))
+    }
+
+    /// The session after a board play, its choices answered as the board rules answer them;
+    /// none when it doesn't come back to the player's commands (a chance on the way).
+    fn played_out<'c>(&self, s: &Session<'c>, command: &Command) -> Option<Session<'c>> {
+        let to = self.switch_out_to.get();
+        let out = self.play_through(s, command);
+        self.switch_out_to.set(to);
+        out
+    }
+
+    fn play_through<'c>(&self, s: &Session<'c>, command: &Command) -> Option<Session<'c>> {
+        let playing = self.name_of(s, command);
+        let mut at = s.clone();
+        at.submit(command.clone()).ok()?;
+        loop {
+            match at.pause().clone() {
+                Pause::Choice(choice) if choice.player == self.search.player => {
+                    let picks = self.board_answer(&at, &choice, &playing).unwrap_or_else(|| {
+                        match choice.only.first() {
+                            Some(only) => only.clone(),
+                            None => choice.options.iter().take(choice.min as usize).cloned().collect(),
+                        }
+                    });
+                    at.answer(&picks).ok()?;
+                }
+                Pause::Commands(p) if p == self.search.player => return Some(at),
+                _ => return None,
+            }
+        }
     }
 
     /// Whether the way has no way left: X can't be put where it wants it (nothing in play it
@@ -785,6 +954,9 @@ impl Rules<'_, '_> {
     /// play that another could replace). Read from the board, the turn's facts and the
     /// decklist: each a fact no later play undoes.
     fn dead(&self, s: &Session, way: &Wanted) -> bool {
+        if spot_taken(way) {
+            return true;
+        }
         let state = s.state();
         let player = self.search.player;
         let cards = self.search.cards;
@@ -799,28 +971,34 @@ impl Rules<'_, '_> {
             .collect();
         if self.x_placed(s, way).is_none() {
             let in_play = self.in_play(s);
-            let can_put = match way.put {
-                Put::Plain => {
-                    (way.moved != Move::Stay
-                        && xs.iter().any(|c| c.is_basic_pokemon())
-                        && self.basic_benchable(s))
-                        || in_play.iter().any(|pk| {
-                            Self::place_allows(way, pk.active)
-                                && s.can_evolve_now(pk.bottom)
-                                && xs
-                                    .iter()
-                                    .any(|c| c.evolves_from.as_deref() == Some(pk.top.name.as_str()))
-                        })
-                }
-                Put::Candy => in_play.iter().any(|pk| {
-                    Self::place_allows(way, pk.active)
-                        && pk.top.is_basic_pokemon()
-                        && s.can_evolve_now(pk.bottom)
-                        && xs
-                            .iter()
-                            .any(|c| crate::engine::skips_stage_1(cards, c, &pk.top.name))
-                }),
-            };
+            // A Bench part's X Active: a switch can move it to the Bench.
+            let switched_out = way.place == Place::Bench
+                && in_play
+                    .iter()
+                    .any(|pk| pk.active && self.is_x(way, pk.top_print, pk.top));
+            let can_put = switched_out
+                || match way.put {
+                    Put::Plain => {
+                        (way.moved != Move::Stay
+                            && xs.iter().any(|c| c.is_basic_pokemon())
+                            && self.basic_benchable(s))
+                            || in_play.iter().any(|pk| {
+                                Self::place_allows(way, pk.active)
+                                    && s.can_evolve_now(pk.bottom)
+                                    && xs
+                                        .iter()
+                                        .any(|c| c.evolves_from.as_deref() == Some(pk.top.name.as_str()))
+                            })
+                    }
+                    Put::Candy => in_play.iter().any(|pk| {
+                        Self::place_allows(way, pk.active)
+                            && pk.top.is_basic_pokemon()
+                            && s.can_evolve_now(pk.bottom)
+                            && xs
+                                .iter()
+                                .any(|c| crate::engine::skips_stage_1(cards, c, &pk.top.name))
+                    }),
+                };
             if !can_put {
                 return true;
             }
@@ -1474,8 +1652,21 @@ impl Rules<'_, '_> {
         if choice.kind == ChoiceKind::RetreatCost {
             return Some(first());
         }
-        // One entry still: which wanted Pokémon a choice serves is for several (#87).
-        let way = self.wanted().first()?.clone();
+        // The wanted Pokémon the choice serves: the one switched into the Active Spot, the one
+        // Rare Candy puts into play, the one an effect attaches Energy onto; the first else.
+        let wanted = self.wanted();
+        let first_way = wanted.first()?;
+        let serves = |f: &dyn Fn(&Wanted) -> bool| wanted.iter().find(|w| f(w)).unwrap_or(first_way).clone();
+        let way = match choice.kind {
+            ChoiceKind::Benched | ChoiceKind::Promote => {
+                serves(&|w| w.place == Place::Active && !spot_taken(w) && !self.x_active(s, w))
+            }
+            ChoiceKind::InPlay | ChoiceKind::Evolution => {
+                serves(&|w| w.put == Put::Candy && self.x_placed(s, w).is_none())
+            }
+            _ => first_way.clone(),
+        };
+        let energy_way = serves(&Wanted::has_energy);
         let state = s.state();
         let in_play = self.in_play(s);
         let played: Vec<&Card> = self.search.cards.named(playing);
@@ -1484,8 +1675,8 @@ impl Rules<'_, '_> {
         {
             return Some(picks);
         }
-        let accelerating = way.has_energy() && played.iter().any(|c| attaches(c).is_some());
-        if accelerating && let Some((x, cost)) = self.target_x(s, &way) {
+        let accelerating = energy_way.has_energy() && played.iter().any(|c| attaches(c).is_some());
+        if accelerating && let Some((x, cost)) = self.target_x(s, &energy_way) {
             let pick = match choice.kind {
                 ChoiceKind::Benched | ChoiceKind::InPlay | ChoiceKind::Promote => {
                     Some(Pick::Card(x)).filter(|p| choice.options.contains(p))
