@@ -23,14 +23,14 @@ mod tests {
     const HARIYAMA: &str = "MEG-73"; // Stage 1 Fighting, from Makuhita
     const ABRA: &str = "MEG-54"; // Basic Psychic
     const KADABRA: &str = "MEG-55"; // Stage 1 Psychic, from Abra
-    const ALAKAZAM: &str = "MEG-56"; // Stage 2 Psychic, from Kadabra
+    const STAGE_2: &str = BLANK_STAGE_2; // test-only, evolves from Kadabra, no Ability
     const PSYCHIC: &str = "MEE-5";
 
     fn deck() -> Contents {
         vec![
             (ABRA.into(), 4),
             (KADABRA.into(), 4),
-            (ALAKAZAM.into(), 4),
+            (STAGE_2.into(), 4),
             (MAKUHITA.into(), 4),
             (HARIYAMA.into(), 4),
             (TIMEPIECE.into(), 4),
@@ -50,23 +50,23 @@ mod tests {
     }
 
     /// Your turn 3 (going first), Abra Active, evolved into Kadabra on turn 2 and into
-    /// Alakazam now; a second Kadabra and the Timepiece in hand.
-    fn alakazam_active() -> (Session<'static>, [Id; 3]) {
-        let hand = [ABRA, KADABRA, KADABRA, ALAKAZAM, TIMEPIECE, PSYCHIC, PSYCHIC];
+    /// the Stage 2 now; a second Kadabra and the Timepiece in hand.
+    fn stage_2_active() -> (Session<'static>, [Id; 3]) {
+        let hand = [ABRA, KADABRA, KADABRA, STAGE_2, TIMEPIECE, PSYCHIC, PSYCHIC];
         let mut s = your_turn_1(deck(), &hand, 0, &[PSYCHIC; 6], PSYCHIC);
         let abra = s.state().players[0].active.as_ref().unwrap().stack[0];
         next_turn(&mut s, PSYCHIC);
         let kadabra = in_hand(&s, KADABRA)[0];
         evolve(&mut s, KADABRA);
         next_turn(&mut s, PSYCHIC);
-        let alakazam = in_hand(&s, ALAKAZAM)[0];
-        evolve(&mut s, ALAKAZAM);
-        (s, [abra, kadabra, alakazam])
+        let stage_2 = in_hand(&s, STAGE_2)[0];
+        evolve(&mut s, STAGE_2);
+        (s, [abra, kadabra, stage_2])
     }
 
     #[test]
     fn devolves_to_the_chosen_card_putting_the_evolution_cards_above_it_into_the_hand() {
-        let (s, [abra, kadabra, alakazam]) = alakazam_active();
+        let (s, [abra, kadabra, stage_2]) = stage_2_active();
         let mut s = with_conditions(&s, abra, &[ConditionKind::Poisoned, ConditionKind::Confused]);
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
@@ -87,7 +87,7 @@ mod tests {
         assert_eq!(
             last_changes(&s)[1],
             ChangeKind::Move {
-                cards: vec![alakazam, kadabra],
+                cards: vec![stage_2, kadabra],
                 to: Loc {
                     zone: Zone::Hand,
                     player: None
@@ -99,25 +99,25 @@ mod tests {
         // Devolving removes Special Conditions (owner, 2026-12-04).
         assert_eq!(active.conditions, Conditions::default());
         assert!(s.state().players[0].hand.contains(&kadabra));
-        assert!(s.state().players[0].hand.contains(&alakazam));
+        assert!(s.state().players[0].hand.contains(&stage_2));
         assert_checks(&s);
     }
 
     #[test]
     fn it_may_leave_a_stage_1_on_the_pokemon() {
-        let (mut s, [abra, kadabra, alakazam]) = alakazam_active();
+        let (mut s, [abra, kadabra, stage_2]) = stage_2_active();
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
         s.answer(&[Pick::Card(kadabra)]).unwrap();
         let active = s.state().players[0].active.as_ref().unwrap();
         assert_eq!(active.stack, vec![abra, kadabra]);
-        assert!(s.state().players[0].hand.contains(&alakazam));
+        assert!(s.state().players[0].hand.contains(&stage_2));
         assert_checks(&s);
     }
 
     #[test]
     fn the_devolved_pokemon_cannot_evolve_this_turn_but_can_next_turn() {
-        let (mut s, [abra, _, _]) = alakazam_active();
+        let (mut s, [abra, _, _]) = stage_2_active();
         let card = in_hand(&s, TIMEPIECE)[0];
         s.submit(Command::PlayCard { card }).unwrap();
         s.answer(&[Pick::Card(abra)]).unwrap();

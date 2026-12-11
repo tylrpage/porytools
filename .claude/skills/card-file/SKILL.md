@@ -216,6 +216,10 @@ card that added it. Read the doc comment before using a word.
 | `damage_for_each(per, count)` | damage other than a flat number, from the printed sign: "60×" per × count, "10+" printed + per × count, "100-" printed − per × count (not below 0); the attack's first step, it places the damage (flips first); required for such an attack, never on a flat one | Riolu PRE-50, Pecharunt ex, Mega Kangaskhan ex |
 | `coin_heads(n)`, `heads_until_tails()` | counts: "Flip n coins … for each heads" ("Flip a coin. If heads, … more": 1), "Flip a coin until you get tails … for each heads" | Riolu PRE-50, Mega Kangaskhan ex |
 | `prize_cards_your_opponent_took()` | count: "for each Prize card your opponent has taken" | Pecharunt ex |
+| `cards_in_your_hand()` | count: "for each card in your hand" (as the step runs) | Alakazam MEG-56 |
+| `damage_counters(n, on)` | "Put n damage counters on …": skip the damage order; in an attack, "prevent all effects of attacks" on the target stops them; a Knock Out waits for the end of the action | Flutter Mane PRE-43 |
+| `on_opponents_active()`, `on_opponents_benched_in_any_way()` | where: "your opponent's Active Pokémon"; "your opponent's Benched Pokémon in any way you like" (one `InPlay` choice, each Benched Pokémon once per counter, min = max = n; none with one) | Flutter Mane PRE-43 |
+| `damage_counters_for_each(per, count, on)` | "Place 2 damage counters on … for each …" (a count with no coin flip) | Alakazam MEG-56 |
 | `your_active_is_now(Poisoned)` | "the new Active Pokémon is now Poisoned" (your own Active) | Pecharunt ex |
 | `.of(filter)` (on `switch_active()`) | "1 of your Benched Darkness Pokémon": only those are options | Pecharunt ex |
 
@@ -318,7 +322,7 @@ Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (
 self-damage and a triggered Ability),
 Nighttime Mine (`asc/`, a Stadium), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
 non-flat damage with coin flips), Pecharunt ex (`sfa/`, a filtered switch, non-flat damage by
-a count), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
+a count), Flutter Mane and Alakazam (`pre/`, `meg/`, damage counters placed by an attack), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Solrock (`asc/`, attack rules), Fuecoco, Gligar, Exeggcute
 (attacks), Riolu and Mega Lucario ex (`asc/`, a lockout).

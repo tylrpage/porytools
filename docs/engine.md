@@ -272,7 +272,8 @@ Engine only: the this-turn and setup analyses don't read Knock Outs.
 Built so far: when the check ladder runs, HP, taking Prize cards and the solver's rule
 (M8 01, "Turns" above); the whole damage order and self-damage (M8 02, Modifiers below;
 `engine/damage.rs`); the Knock Out queries and Prize-card modifiers (M8 03:
-`queries::knocked_out_last_turn`, `knocked_out_by_attack_damage`, `continuous::prizes_owed`).
+`queries::knocked_out_last_turn`, `knocked_out_by_attack_damage`, `continuous::prizes_owed`);
+damage counters placed by an effect (M8 06).
 
 - **When the check ladder runs**: after each complete action (an attack, an Ability, a
   played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an
@@ -310,12 +311,21 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
   and places the damage itself, worked out from the sign, then the rest of the damage order
   (so Weakness doubles the worked-out base); the engine places no printed damage for that
   attack. An attack with damage other than a flat number is offered only with it. Counts so
-  far: coin heads (n coins, or until tails) and Prize cards your opponent has taken; another
+  far: coin heads (n coins, or until tails), Prize cards your opponent has taken and cards in
+  your hand; another
   count is a new arm.
 - **Damage counters placed by an effect** skip the whole damage order (Weakness,
   Resistance, "prevent all damage") but not prevention of effects ("prevent all effects of
   attacks", Battle Cage's counters from attacks' and Abilities' effects). "In any way you
-  like" is one `InPlay` pick per counter; their order doesn't matter.
+  like" is one `InPlay` pick per counter; their order doesn't matter. Built (M8 06):
+  `Effect::Counters` (`damage_counters`, `damage_counters_for_each` with a count of non-flat
+  damage that needs no coin flip) writes one `counters` change per Pokémon; "in any way you
+  like" is one `InPlay` choice listing each Pokémon once per counter, min = max = the counters,
+  so an answer says how many go on each. A Pokémon protected from them stays an option, and
+  the counters put on it are stopped. In an attack, "prevent all effects of attacks" on the
+  target stops them; Battle Cage's kind (counters on Benched Pokémon from effects of attacks
+  and Abilities) is a modifier kind still to add with its card. A Knock Out they cause waits
+  for the check ladder after the action; after an Ability or a Trainer the turn goes on.
 - **Self-damage** ("This Pokémon also does 70 damage to itself") is damage from an attack,
   placed after the damage to the opponent: no Weakness, Resistance or effects on the
   Defending Pokémon, but prevention on the attacker stops it. When both Pokémon are Knocked
@@ -483,7 +493,7 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   Pokémon's Special Conditions are removed at the end of whichever action made the
   restriction apply (the Stadium's `playCard`, an `attachEnergy`), as `condition` changes in
   that action, and a Special Condition put on it writes nothing. Card files: Flutter Mane
-  PRE-43 (Hex Hurl an attack gap), Psyduck ASC-39, Genesect SFA-40, Festival Grounds PRE-108,
+  PRE-43, Psyduck ASC-39, Genesect SFA-40, Festival Grounds PRE-108,
   Tool Scrapper ASC-212 (`discard_tools_in_play(up_to(2))`: a `Discard` choice of the Tools
   on both sides' Pokémon, each to its owner's discard pile).
 - **Lockouts** are lasting effects from an attack, read from the history (the turn and its

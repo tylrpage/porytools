@@ -22,7 +22,7 @@ mod tests {
     const RARE_CANDY: &str = "MEG-125";
     const ABRA: &str = "MEG-54";
     const KADABRA: &str = "MEG-55"; // Stage 1, evolves from Abra
-    const ALAKAZAM: &str = "MEG-56"; // Stage 2, evolves from Kadabra
+    const STAGE_2: &str = BLANK_STAGE_2; // test-only, evolves from Kadabra, no Ability
     const ALAKAZAM_TWM: &str = "TWM-82"; // Stage 2, evolves from Kadabra
     const MAKUHITA: &str = "MEG-72";
     const HARIYAMA: &str = "MEG-73"; // Stage 1, evolves from Makuhita
@@ -37,7 +37,7 @@ mod tests {
         vec![
             (ABRA.into(), 4),
             (KADABRA.into(), 4),
-            (ALAKAZAM.into(), 4),
+            (STAGE_2.into(), 4),
             (ALAKAZAM_TWM.into(), 1),
             (MAKUHITA.into(), 4),
             (HARIYAMA.into(), 4),
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn evolves_a_basic_straight_to_its_stage_2_and_it_keeps_its_damage_and_attachments() {
-        let hand = [ABRA, PSYCHIC, RARE_CANDY, ALAKAZAM, FIGHTING, FIGHTING, FIGHTING];
+        let hand = [ABRA, PSYCHIC, RARE_CANDY, STAGE_2, FIGHTING, FIGHTING, FIGHTING];
         let mut s = your_turn_1(deck(), &hand, 0, &PRIZES, FIGHTING);
         let abra = s.state().players[0].active.as_ref().unwrap().stack[0];
         let psychic = in_hand(&s, PSYCHIC)[0];
@@ -89,7 +89,7 @@ mod tests {
         let s = with_damage(&s, abra, 20);
         let mut s = with_conditions(&s, abra, &[ConditionKind::Poisoned]);
         let candy = in_hand(&s, RARE_CANDY)[0];
-        let alakazam = in_hand(&s, ALAKAZAM)[0];
+        let stage_2 = in_hand(&s, STAGE_2)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
 
         // One Basic and one Stage 2 for it: no choice.
@@ -102,7 +102,7 @@ mod tests {
                     to: to(Zone::Pending)
                 },
                 ChangeKind::Move {
-                    cards: vec![alakazam],
+                    cards: vec![stage_2],
                     to: to(Zone::Stack { on: abra })
                 },
                 ChangeKind::Move {
@@ -112,7 +112,7 @@ mod tests {
             ]
         );
         let pk = s.state().players[0].active.as_ref().unwrap();
-        assert_eq!(pk.stack, vec![abra, alakazam]);
+        assert_eq!(pk.stack, vec![abra, stage_2]);
         assert_eq!(pk.attached, vec![psychic]);
         assert_eq!(pk.counters, 2);
         // Evolving recovers it from its Special Conditions.
@@ -128,7 +128,7 @@ mod tests {
             DREEPY,
             MAKUHITA,
             RARE_CANDY,
-            ALAKAZAM,
+            STAGE_2,
             DRAGAPULT_EX,
             HARIYAMA,
         ];
@@ -165,8 +165,8 @@ mod tests {
         let hand = [
             ABRA,
             RARE_CANDY,
-            ALAKAZAM,
-            ALAKAZAM,
+            STAGE_2,
+            STAGE_2,
             ALAKAZAM_TWM,
             FIGHTING,
             FIGHTING,
@@ -174,7 +174,7 @@ mod tests {
         let mut s = your_turn_2(&hand, 0);
         let abra = in_play(&s)[0];
         let candy = in_hand(&s, RARE_CANDY)[0];
-        let alakazam = in_hand(&s, ALAKAZAM)[0];
+        let stage_2 = in_hand(&s, STAGE_2)[0];
         let alakazam_twm = in_hand(&s, ALAKAZAM_TWM)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
 
@@ -184,7 +184,7 @@ mod tests {
             &Pause::Choice(Choice {
                 player: 0,
                 kind: ChoiceKind::Evolution,
-                options: vec![Pick::Card(alakazam), Pick::Card(alakazam_twm)],
+                options: vec![Pick::Card(stage_2), Pick::Card(alakazam_twm)],
                 min: 1,
                 max: 1,
                 only: Vec::new(),
@@ -197,13 +197,13 @@ mod tests {
             s.state().players[0].active.as_ref().unwrap().stack,
             vec![abra, alakazam_twm]
         );
-        assert_eq!(in_hand(&s, ALAKAZAM).len(), 2);
+        assert_eq!(in_hand(&s, STAGE_2).len(), 2);
         assert_checks(&s);
     }
 
     #[test]
     fn it_cannot_be_used_during_your_first_turn() {
-        let hand = [ABRA, RARE_CANDY, ALAKAZAM, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
+        let hand = [ABRA, RARE_CANDY, STAGE_2, FIGHTING, FIGHTING, FIGHTING, FIGHTING];
         let going_first = your_turn_1(deck(), &hand, 0, &PRIZES, FIGHTING);
         let going_second = your_turn_1_going_second(deck(), &hand, 0, &PRIZES, FIGHTING);
         for mut s in [going_first, going_second] {
@@ -219,7 +219,7 @@ mod tests {
 
     #[test]
     fn it_cannot_be_used_on_a_basic_put_into_play_this_turn() {
-        let hand = [MAKUHITA, ABRA, RARE_CANDY, ALAKAZAM, FIGHTING, FIGHTING, FIGHTING];
+        let hand = [MAKUHITA, ABRA, RARE_CANDY, STAGE_2, FIGHTING, FIGHTING, FIGHTING];
         let mut s = your_turn_2(&hand, 0);
         let abra = in_hand(&s, ABRA)[0];
         s.submit(Command::PlayBasic { card: abra }).unwrap();
@@ -234,19 +234,19 @@ mod tests {
 
     #[test]
     fn a_basic_put_into_play_this_turn_is_not_an_option() {
-        let hand = [ABRA, ABRA, RARE_CANDY, ALAKAZAM, FIGHTING, FIGHTING, FIGHTING];
+        let hand = [ABRA, ABRA, RARE_CANDY, STAGE_2, FIGHTING, FIGHTING, FIGHTING];
         let mut s = your_turn_2(&hand, 0);
         let old = in_play(&s)[0];
         let new = in_hand(&s, ABRA)[0];
         s.submit(Command::PlayBasic { card: new }).unwrap();
         let candy = in_hand(&s, RARE_CANDY)[0];
-        let alakazam = in_hand(&s, ALAKAZAM)[0];
+        let stage_2 = in_hand(&s, STAGE_2)[0];
         s.submit(Command::PlayCard { card: candy }).unwrap();
 
         // Only the Abra from last turn can take it: no choice of which.
         assert_eq!(s.pause(), &Pause::Commands(0));
         let me = &s.state().players[0];
-        assert_eq!(me.active.as_ref().unwrap().stack, vec![old, alakazam]);
+        assert_eq!(me.active.as_ref().unwrap().stack, vec![old, stage_2]);
         assert_eq!(me.bench[0].stack, vec![new]);
         assert_checks(&s);
     }
@@ -276,9 +276,7 @@ mod tests {
 
     #[test]
     fn the_pokemon_counts_as_evolved_this_turn() {
-        let hand = [
-            ABRA, RARE_CANDY, RARE_CANDY, ALAKAZAM, ALAKAZAM, FIGHTING, FIGHTING,
-        ];
+        let hand = [ABRA, RARE_CANDY, RARE_CANDY, STAGE_2, STAGE_2, FIGHTING, FIGHTING];
         let mut s = your_turn_2(&hand, 0);
         let abra = in_play(&s)[0];
         assert_eq!(last_evolved_turn(s.state(), abra), None);

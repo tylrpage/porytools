@@ -55,7 +55,8 @@ pub use continuous::{
     Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{
-    Condition, Count, DamageCount, Each, Effect, Filter, Flips, Property, Stage, Type, Whose, skips_stage_1,
+    Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Property, Stage, Type, Whose,
+    skips_stage_1,
 };
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;

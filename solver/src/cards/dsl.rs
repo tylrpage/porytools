@@ -19,8 +19,8 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    Condition, Count, DamageCount, Each, Effect, Filter, Flips, Lockout, Property, Stage, Trigger, Type,
-    Whose,
+    Condition, Count, CountersOn, DamageCount, Each, Effect, Filter, Flips, Lockout, Property, Stage,
+    Trigger, Type, Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -592,6 +592,53 @@ pub fn self_damage(n: u32) -> Effect {
     Effect::SelfDamage { amount: n }
 }
 
+/// "Put `n` damage counters on …": damage counters placed by an effect (`docs/engine.md`,
+/// "Knock Outs, prizes and attacks"), on `on`: `on_opponents_active()`, or
+/// `on_opponents_benched_in_any_way()` ("on your opponent's Benched Pokémon in any way you
+/// like"). They skip the whole damage order (no Weakness, Resistance, damage modifiers or
+/// "prevent all damage"); in an attack, "prevent all effects of attacks" (Mist Energy) on a
+/// Pokémon stops the counters on it. A Pokémon they bring to its HP is Knocked Out once the
+/// action has resolved, and in a Trainer or an Ability the turn goes on.
+///
+/// The opponent's Active: no choice. Their Bench in any way you like: one `InPlay` choice,
+/// each Benched Pokémon listed once per counter, min = max = `n` (an answer is how many go on
+/// each; their order doesn't matter); no choice with one Benched Pokémon, nothing with none.
+/// Writes one `counters` change per Pokémon that gets any. Would do nothing with no Pokémon
+/// there. Added by Flutter Mane PRE-43 (Hex Hurl).
+pub fn damage_counters(n: u32, on: CountersOn) -> Effect {
+    Effect::Counters {
+        per: n,
+        count: None,
+        on,
+    }
+}
+
+/// "Place `per` damage counters on … for each …": `damage_counters`, `per` × the count read as
+/// the step runs. The count is one of `damage_for_each`'s that needs no coin flip
+/// (`cards_in_your_hand()`, `prize_cards_your_opponent_took()`); coin heads panics. Added by
+/// Alakazam MEG-56 (Powerful Hand).
+pub fn damage_counters_for_each(per: u32, count: DamageCount, on: CountersOn) -> Effect {
+    assert!(
+        !matches!(count, DamageCount::Heads(_)),
+        "damage counters for coin heads: not a word yet"
+    );
+    Effect::Counters {
+        per,
+        count: Some(count),
+        on,
+    }
+}
+
+/// "on your opponent's Active Pokémon", for `damage_counters`.
+pub fn on_opponents_active() -> CountersOn {
+    CountersOn::OpponentsActive
+}
+
+/// "on your opponent's Benched Pokémon in any way you like", for `damage_counters`.
+pub fn on_opponents_benched_in_any_way() -> CountersOn {
+    CountersOn::OpponentsBenched
+}
+
 /// "During your next turn, this Pokémon can't use `attack`." A lockout (`docs/engine.md`,
 /// "Lockouts"): nothing happens as the attack runs and it writes no change; on its user's next
 /// turn the Lockouts query reads it from the attack in the history, and using that attack is
@@ -705,7 +752,7 @@ pub fn this_pokemon_is_active() -> Condition {
 /// itself, so it is the attack's first step (side effects after it); an attack with printed
 /// flat damage can't take it, and an attack with any other printed damage is supported only
 /// with it (`AttackUnsupported` otherwise). The count is an argument: `coin_heads(n)`,
-/// `heads_until_tails()`, `prize_cards_your_opponent_took()`; another count is a new
+/// `heads_until_tails()`, `prize_cards_your_opponent_took()`, `cards_in_your_hand()`; another count is a new
 /// `DamageCount` arm.
 ///
 /// No choice. A count of heads flips its coins first (a `CoinFlip` chance each, rolled or
@@ -776,6 +823,12 @@ pub fn heads_until_tails() -> DamageCount {
 /// for `damage_for_each`.
 pub fn prize_cards_your_opponent_took() -> DamageCount {
     DamageCount::PrizesTaken(Whose::Opponents)
+}
+
+/// "for each card in your hand" (as the step runs; public), for `damage_for_each` and
+/// `damage_counters_for_each`.
+pub fn cards_in_your_hand() -> DamageCount {
+    DamageCount::CardsInHand(Whose::Yours)
 }
 
 /// "Flip a coin.": a chance (`CoinFlip`), rolled or called. `.if_heads(step)` says what heads

@@ -156,6 +156,16 @@ pub enum Effect {
         per: u32,
         count: DamageCount,
     },
+    /// Damage counters placed by an effect (`docs/engine.md`, "Knock Outs, prizes and attacks"):
+    /// `per` counters, or `per` for each of `count`, on `on`. They skip the whole damage order;
+    /// only prevention of effects stops them (in an attack: "prevent all effects of attacks"
+    /// on the opponent's Pokémon). A Pokémon they bring to its HP is Knocked Out once the
+    /// action has resolved (the check ladder).
+    Counters {
+        per: u32,
+        count: Option<DamageCount>,
+        on: CountersOn,
+    },
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
@@ -168,6 +178,46 @@ pub enum DamageCount {
     Heads(Flips),
     /// The Prize cards `whose` side has taken (6 less those remaining).
     PrizesTaken(Whose),
+    /// The cards in `whose` side's hand.
+    CardsInHand(Whose),
+}
+
+/// Where `Effect::Counters` puts its damage counters.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountersOn {
+    /// "on your opponent's Active Pokémon".
+    OpponentsActive,
+    /// "on your opponent's Benched Pokémon in any way you like": one pick of a Benched Pokémon
+    /// per counter, in one choice (their order doesn't matter).
+    OpponentsBenched,
+}
+
+/// A count that needs no coin flip, read now (`None` for coin heads).
+fn count_now(s: &Session, player: Player, count: DamageCount) -> Option<u32> {
+    match count {
+        DamageCount::Heads(_) => None,
+        DamageCount::PrizesTaken(whose) => {
+            Some(6u32.saturating_sub(prizes_remaining(&s.state, whose.of(player))))
+        }
+        DamageCount::CardsInHand(whose) => Some(s.state.players[whose.of(player) as usize].hand.len() as u32),
+    }
+}
+
+/// Damage counters an effect of the player's puts on `pokemon` (its bottom card), owned by
+/// `owner`, unless a prevention of effects stops them.
+fn place_counters(
+    s: &mut Session,
+    player: Player,
+    owner: Player,
+    pokemon: Id,
+    count: u32,
+) -> Result<(), EngineError> {
+    if count == 0
+        || (in_attack(s) && owner != player && super::continuous::attack_effects_prevented(s, owner, pokemon))
+    {
+        return Ok(());
+    }
+    s.change(ChangeKind::Counters { pokemon, count })
 }
 
 /// How many coins an attack flips for its damage.
@@ -771,6 +821,13 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         | Effect::SelfDamage { .. }
         | Effect::AttackDamage { .. }
         | Effect::Unclassified => false,
+        Effect::Counters { on, .. } => {
+            let theirs = &opponent;
+            match on {
+                CountersOn::OpponentsActive => theirs.active.is_none(),
+                CountersOn::OpponentsBenched => theirs.bench.is_empty(),
+            }
+        }
     }
 }
 
@@ -1357,12 +1414,58 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     });
                     Ok(None)
                 }
-                DamageCount::PrizesTaken(whose) => {
-                    let taken = 6u32.saturating_sub(prizes_remaining(&s.state, whose.of(player)));
-                    super::turn::place_attack_damage(s, player, per * taken)?;
+                DamageCount::PrizesTaken(_) | DamageCount::CardsInHand(_) => {
+                    let n = count_now(s, player, count).expect("no coin flip");
+                    super::turn::place_attack_damage(s, player, per * n)?;
                     Ok(None)
                 }
             },
+            Effect::Counters { per, count, on } => {
+                let n = match count {
+                    None => per,
+                    Some(count) => match count_now(s, player, count) {
+                        Some(c) => per * c,
+                        None => return Err(EngineError::Unsupported(unsupported(effect))),
+                    },
+                };
+                let owner = 1 - player;
+                let theirs = &s.state.players[owner as usize];
+                match on {
+                    CountersOn::OpponentsActive => {
+                        if let Some(pokemon) = theirs.active.as_ref().map(|pk| pk.stack[0]) {
+                            place_counters(s, player, owner, pokemon, n)?;
+                        }
+                        Ok(None)
+                    }
+                    CountersOn::OpponentsBenched => {
+                        let bench: Vec<Id> = theirs.bench.iter().map(|pk| pk.stack[0]).collect();
+                        match bench[..] {
+                            [] => Ok(None),
+                            [pokemon] => {
+                                place_counters(s, player, owner, pokemon, n)?;
+                                Ok(None)
+                            }
+                            _ if n == 0 => Ok(None),
+                            _ => {
+                                // Each Benched Pokémon listed once per counter: an answer is
+                                // how many go on each.
+                                let options = (0..n)
+                                    .flat_map(|_| bench.iter().map(|&id| Pick::Card(id)))
+                                    .collect();
+                                let choice = Choice {
+                                    player,
+                                    kind: ChoiceKind::InPlay,
+                                    options,
+                                    min: n,
+                                    max: n,
+                                    only: Vec::new(),
+                                };
+                                s.wait(step, Pause::Choice(choice))
+                            }
+                        }
+                    }
+                }
+            }
             Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)
             | Effect::Lockout(_)
@@ -1723,6 +1826,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::Unclassified => {
             unreachable!("always supported")
         }
+        Effect::Counters { .. } => "a count of damage counters from coin flips",
     }
 }
 
@@ -1920,6 +2024,19 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::AttackDamage { .. }
         | Effect::Unclassified => {
             unreachable!("this step has no choice")
+        }
+        Effect::Counters { .. } => {
+            let owner = 1 - player;
+            let bench: Vec<Id> = s.state.players[owner as usize]
+                .bench
+                .iter()
+                .map(|pk| pk.stack[0])
+                .collect();
+            for pokemon in bench {
+                let count = picks.iter().filter(|p| **p == Pick::Card(pokemon)).count() as u32;
+                place_counters(s, player, owner, pokemon, count)?;
+            }
+            Ok(())
         }
     }
 }

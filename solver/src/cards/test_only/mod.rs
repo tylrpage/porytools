@@ -28,6 +28,7 @@ pub mod hand_bottom_item;
 pub mod hand_size_supporter;
 pub mod heavy_test_stadium;
 pub mod heavy_test_tool;
+pub mod hexing_test_pokemon;
 pub mod item_search_item;
 pub mod knock_out_draw_pokemon;
 pub mod light_test_stadium;
@@ -71,6 +72,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     hand_bottom_item::def,
     heavy_test_stadium::def,
     heavy_test_tool::def,
+    hexing_test_pokemon::def,
     hand_size_supporter::def,
     item_search_item::def,
     knock_out_draw_pokemon::def,

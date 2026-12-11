@@ -29,7 +29,7 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - Mist Energy TEF-161 (01; prevention declared), Growing Grass Energy POR-86 (01; +20 HP declared)
 - Nighttime Mine ASC-197, Air Balloon ASC-181 (02)
 - Brave Bangle WHT-80 (03: supported, its damage declared)
-- Flutter Mane PRE-43 (04; Hex Hurl stays a DSL gap), Psyduck ASC-39, Genesect SFA-40,
+- Flutter Mane PRE-43 (04; Hex Hurl built in M8 06), Psyduck ASC-39, Genesect SFA-40,
   Festival Grounds PRE-108, Tool Scrapper ASC-212 (04)
 - Riolu ASC-112, Mega Lucario ex ASC-113 Mega Brave (05; Aura Jab stays a DSL gap)
 - Kieran PRE-113 (07)
@@ -47,7 +47,9 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   Energy JTG-159, Punk Helmet PFL-92.
 - **Non-flat damage** (built, M8 04; new counts are new `DamageCount` arms): Dipplin PRE-10
   (20×), Rabsca TEF-24 (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
-- **Damage counters by effects**: Flutter Mane PRE-43 (Hex Hurl), Alakazam MEG-56 (Powerful
-  Hand).
+- **Damage counters by effects** (built, M8 06): Flutter Mane PRE-43 (Hex Hurl), Alakazam
+  MEG-56 (Powerful Hand; its card file is written in `solver/src/cards/meg/`, not registered:
+  registered, Psychic Draw takes Alakazam games' nodes past the tests' position cap; owner
+  call).
 - **A second attack**: Festival Lead on Dipplin PRE-10, Goldeen PRE-20, Seaking PRE-21 (its
   Rapid Draw is fine on its own).

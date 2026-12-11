@@ -428,7 +428,7 @@ fn energy_attached_counts_typed_and_any_energy_as_brute_force_does_on_a_tiny_dec
 // In play.
 
 const ABRA: &str = "MEG-54"; // Basic
-const ALAKAZAM: &str = "MEG-56"; // Stage 2, evolves from Kadabra
+const STAGE_2: &str = BLANK_STAGE_2; // test-only, evolves from Kadabra, no Ability
 const RARE_CANDY: &str = "MEG-125";
 const RISKY_RUINS: &str = "MEG-127"; // Stadium
 const PSYCHIC: &str = "MEE-5"; // Basic Psychic Energy
@@ -444,24 +444,24 @@ fn in_play(prints: &[&str], at_least: u32, place: Place) -> Goal {
     }
 }
 
-/// Going second, at your turn 2 with Alakazam drawn: Abra Active since your turn 1, Rare
-/// Candy in hand. Unseen before the draw: 60 − 7 − 1 = 52, 4 of them Alakazam.
+/// Going second, at your turn 2 with a Stage 2 drawn: Abra Active since your turn 1, Rare
+/// Candy in hand. Unseen before the draw: 60 − 7 − 1 = 52, 4 of them the Stage 2.
 fn abra_and_rare_candy() -> Session<'static> {
     let deck = vec![
         (ABRA.into(), 4),
-        (ALAKAZAM.into(), 4),
+        (STAGE_2.into(), 4),
         (RARE_CANDY.into(), 4),
         (PSYCHIC.into(), 48),
     ];
     let hand = [ABRA, RARE_CANDY, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC, PSYCHIC];
     let mut s = your_turn_1_going_second(deck, &hand, 0, &[PSYCHIC; 6], PSYCHIC);
-    next_turn(&mut s, ALAKAZAM);
+    next_turn(&mut s, STAGE_2);
     s
 }
 
 #[test]
-fn rare_candy_in_hand_and_alakazam_in_play_give_different_answers() {
-    // Before the draw: drawing Alakazam, Rare Candy evolves Abra into it, and playing Rare
+fn rare_candy_in_hand_and_a_stage_2_in_play_give_different_answers() {
+    // Before the draw: drawing the Stage 2, Rare Candy evolves Abra into it, and playing Rare
     // Candy takes it out of your hand.
     let s = abra_and_rare_candy();
     let record = s.record();
@@ -470,26 +470,26 @@ fn rare_candy_in_hand_and_alakazam_in_play_give_different_answers() {
         answer_at(record, before, &in_hand(RARE_CANDY, 1)),
         GoalOdds::AlreadyTrue
     );
-    let alakazam = odds_at(record, before, &in_play(&[ALAKAZAM], 1, Place::InPlay));
+    let alakazam = odds_at(record, before, &in_play(&[STAGE_2], 1, Place::InPlay));
     assert!(close(alakazam, 4.0 / 52.0), "{alakazam}");
     let both = Goal::And {
-        parts: vec![in_hand(RARE_CANDY, 1), in_play(&[ALAKAZAM], 1, Place::InPlay)],
+        parts: vec![in_hand(RARE_CANDY, 1), in_play(&[STAGE_2], 1, Place::InPlay)],
     };
     assert_eq!(odds_at(record, before, &both), 0.0);
 }
 
 #[test]
 fn an_evolved_pokemon_counts_by_its_top_card_only() {
-    // After the draw: Rare Candy makes your Active Abra an Alakazam, and then it's no longer
+    // After the draw: Rare Candy makes your Active Abra the Stage 2, and then it's no longer
     // an Abra.
     let s = abra_and_rare_candy();
     let record = s.record();
     let at = record.main_line_end();
-    assert_eq!(odds_at(record, at, &in_play(&[ALAKAZAM], 1, Place::Active)), 1.0);
+    assert_eq!(odds_at(record, at, &in_play(&[STAGE_2], 1, Place::Active)), 1.0);
     let both = Goal::And {
         parts: vec![
             in_play(&[ABRA], 1, Place::InPlay),
-            in_play(&[ALAKAZAM], 1, Place::InPlay),
+            in_play(&[STAGE_2], 1, Place::InPlay),
         ],
     };
     assert_eq!(odds_at(record, at, &both), 0.0);

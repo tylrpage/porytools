@@ -224,6 +224,14 @@ impl Effect {
             | Effect::Lockout(_)
             | Effect::SelfDamage { .. }
             | Effect::AttackDamage { .. } => q,
+            // Its Knock Out may take Prize cards; a count of the hand reads its size.
+            Effect::Counters { count, .. } => EffectFacts {
+                classified: false,
+                harmless: false,
+                moves_cards: true,
+                reads_sizes: matches!(count, Some(crate::engine::DamageCount::CardsInHand(_))),
+                ..q
+            },
             Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
                 harmless: false,
                 shuffles_hand: true,

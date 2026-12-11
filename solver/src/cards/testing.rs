@@ -155,11 +155,21 @@ pub const EVERY_TYPE_ENERGY: &str = "TEST-34";
 /// may draw 2 cards.": a drawing out that requires a vanilla Basic in play.
 pub const MAKUHITA_DRAW_POKEMON: &str = "TEST-35";
 
+/// A test-only Stage 2 Psychic Pokémon that evolves from Kadabra, with no Ability and no
+/// attacks: a blank Stage 2 for Rare Candy, devolving and the In play goals (Alakazam MEG-56
+/// was one until it got its card file).
+pub const BLANK_STAGE_2: &str = "TEST-44";
+
+/// A test-only Basic Pokémon whose Ability places damage counters: "Once during your turn, you
+/// may put 3 damage counters on your opponent's Active Pokémon." (`test_only/hexing_test_pokemon.rs`):
+/// a Knock Out from an Ability's counters, mid-turn.
+pub const HEXING_POKEMON: &str = "TEST-45";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
 pub const USED_AS_BLANK: &[&str] = &[
-    "MEG-56",  // Alakazam
+    "MEG-56",  // Alakazam (its card file is written, not registered)
     "ASC-159", // Drakloak
     "ASC-160", // Dragapult ex
     "MEG-127", // Risky Ruins
@@ -274,7 +284,12 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Piercing Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Fighting"], "tags": [],
      "abilities": [], "attacks": [
         {"name": "Pierce", "cost": ["Fighting"], "damage": "10", "text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."}],
-     "retreat": 1, "rules": [], "id": "TEST-43"}
+     "retreat": 1, "rules": [], "id": "TEST-43"},
+    {"kind": "pokemon", "name": "Blank Stage 2", "stage": "Stage 2", "evolvesFrom": "Kadabra", "hp": 140,
+     "types": ["Psychic"], "tags": [], "abilities": [], "attacks": [], "retreat": 1, "rules": [], "id": "TEST-44"},
+    {"kind": "pokemon", "name": "Hexing Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Psychic"], "tags": [],
+     "abilities": [{"name": "Hex", "text": "Once during your turn, you may put 3 damage counters on your opponent's Active Pokémon."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-45"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
