@@ -114,6 +114,9 @@ pub const SOFT_STADIUM: &str = "TEST-36";
 /// A test-only Stadium that lowers the Retreat Cost: "Each Pokémon in play has a Retreat Cost of
 /// {C} less." (`test_only/light_test_stadium.rs`).
 pub const LIGHT_STADIUM: &str = "TEST-37";
+/// A test-only Tool that raises the Retreat Cost: "The Retreat Cost of the Pokémon this card is
+/// attached to is {C} more." (`test_only/heavy_test_tool.rs`).
+pub const HEAVY_TOOL: &str = "TEST-38";
 
 /// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
 /// "Put up to 2 Pokémon from your discard pile into your hand." (`test_only/gathering_test_pokemon.rs`):
@@ -241,7 +244,9 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Soft Test Stadium", "trainer": "Stadium", "id": "TEST-36",
      "rules": ["Each Pokémon in play takes 10 less damage from attacks (after applying Weakness and Resistance)."]},
     {"kind": "trainer", "name": "Light Test Stadium", "trainer": "Stadium", "id": "TEST-37",
-     "rules": ["Each Pokémon in play has a Retreat Cost of {C} less."]}
+     "rules": ["Each Pokémon in play has a Retreat Cost of {C} less."]},
+    {"kind": "trainer", "name": "Heavy Test Tool", "trainer": "Pokémon Tool", "id": "TEST-38",
+     "rules": ["The Retreat Cost of the Pokémon this card is attached to is {C} more."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

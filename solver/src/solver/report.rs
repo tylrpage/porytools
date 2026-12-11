@@ -163,6 +163,8 @@ pub enum LineRule {
     HarmlessPlay,
     /// Rule 3: a search played first or kept for the Supporter's shuffle.
     SearchPlayedOrKept,
+    /// Rule 3: a costly thin made or kept for the Supporter's shuffle, the better kept (#121).
+    CostlyThin,
     /// Rule 3: a drawing Ability used now or kept for after the Supporter's draw.
     AbilityNowOrKept,
     /// Rules 4 and 7: the shuffle-and-draw Supporters, each an option.

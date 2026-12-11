@@ -31,7 +31,7 @@ use super::reach::names;
 use super::report::{
     Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
 };
-use super::thin::{BoardWays, WaysLeft, draw_range, shuffle_then_draw};
+use super::thin::{BoardWays, ThinPlay, WaysLeft, draw_range, shuffle_then_draw};
 use super::trace::{Scope, trace, trace_at, trace_step};
 use super::{
     Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
@@ -1238,6 +1238,9 @@ impl Rules<'_, '_> {
             self.before_shuffle.set(true);
             return Ok(self.by(LineRule::HarmlessPlay, Decision::Play(command)));
         }
+        if let Some(command) = self.costly_thin(s, kept) {
+            return self.costly_thin_both_ways(s, needs, kept, command);
+        }
         let Some(search) = self.search_before_shuffle(s, kept) else {
             let options = supporters.into_iter().map(Step::Command);
             return Ok(self.by(
@@ -1285,6 +1288,60 @@ impl Rules<'_, '_> {
             ])?,
         );
         Ok(self.by(LineRule::SearchPlayedOrKept, Decision::Line(line)))
+    }
+
+    /// A costly thin (#121) valued both ways, the better kept: kept, its card and every copy
+    /// of its print in the hand go back into the deck with the hand (no other copy is offered
+    /// again); made, the rules go on after it, as after a free thin.
+    fn costly_thin_both_ways(
+        &self,
+        s: &Session,
+        needs: &[Need],
+        kept: &[Id],
+        command: Command,
+    ) -> Result<Decision, SolveError> {
+        let state = s.state();
+        let card = command_card(&command).expect("a thin plays a card");
+        let print = state.print_of(card).expect("a card in the hand").to_string();
+        let mut keeping = kept.to_vec();
+        keeping.extend(
+            state.players[self.search.player as usize]
+                .hand
+                .iter()
+                .copied()
+                .filter(|&id| state.print_of(id) == Some(print.as_str())),
+        );
+        // Each option's line starts from the same rules' state.
+        let target = self.target.borrow().clone();
+        let flags = (
+            self.before_shuffle.get(),
+            self.paying_for_a_draw.get(),
+            self.thinning.get(),
+        );
+        let split = self.progress.split(2);
+        let kept_line = {
+            let _part = split.part(0);
+            self.line(s, needs, Mode::Any, &keeping)
+        };
+        *self.target.borrow_mut() = target;
+        self.before_shuffle.set(flags.0);
+        self.paying_for_a_draw.set(flags.1);
+        self.thinning.set(flags.2);
+        let (play, _) = self.option_of(s, &Step::Command(command.clone()));
+        let made = {
+            let _part = split.part(1);
+            self.after(s, needs, kept, "", Step::Command(command))
+        };
+        drop(split);
+        // Kept first, so it stays first when they're equal.
+        let line = one_or_options(
+            s,
+            self.not_refused(vec![
+                (OptionPlay::Keep, print.clone(), kept_line),
+                (play, print, made),
+            ])?,
+        );
+        Ok(self.by(LineRule::CostlyThin, Decision::Line(line)))
     }
 
     /// The options at a decision, each played and its line valued: the best, the first of
@@ -2783,7 +2840,18 @@ impl Rules<'_, '_> {
 
     /// Whether the command is a free thin at `s` (`Thin::thin_play`).
     fn free_thin(&self, s: &Session, ways: &WaysLeft, command: &Command, required: &Required) -> bool {
-        self.search.free_thins.as_ref().is_some_and(|thin| {
+        self.thin_kind(s, ways, command, required) == Some(ThinPlay::Free)
+    }
+
+    /// How the line rules play the command as a thin at `s`, if they do (`Thin::thin_play`).
+    fn thin_kind(
+        &self,
+        s: &Session,
+        ways: &WaysLeft,
+        command: &Command,
+        required: &Required,
+    ) -> Option<ThinPlay> {
+        self.search.free_thins.as_ref().and_then(|thin| {
             thin.thin_play(
                 self.search.cards,
                 ways,
@@ -2792,6 +2860,25 @@ impl Rules<'_, '_> {
                 command,
                 required,
             )
+        })
+    }
+
+    /// Rule 3, a **costly thin** before the shuffle (#121): a legal play of a card in the hand
+    /// no way left wants that takes or worsens something a way could use (`ThinPlay::Costly`),
+    /// its card not kept. Never one that leaves the goal no way (`no_way_after`). None at "No
+    /// thinning", as the free thins.
+    fn costly_thin(&self, s: &Session, kept: &[Id]) -> Option<Command> {
+        profile!("rules: costly_thin");
+        if !self.search.thinning.harmless_plays() {
+            return None;
+        }
+        self.search.free_thins.as_ref()?;
+        let ways = self.ways_left(s);
+        let required = self.search.required(s);
+        self.legal(s).into_iter().find(|command| {
+            command_card(command).is_some_and(|card| !kept.contains(&card))
+                && self.thin_kind(s, &ways, command, &required) == Some(ThinPlay::Costly)
+                && !self.no_way_after(s, command)
         })
     }
 

@@ -1075,6 +1075,26 @@ impl Rules<'_, '_> {
         })
     }
 
+    /// Whether the goal has no way left once the command is played (a costly thin, #121): a
+    /// way of the line's alternative dead, its Stadium piece dead, or its wanted Pokémon
+    /// competing for what the turn can give, as `board_play` ends the line. Never for a goal in
+    /// the hand: a thin spends nothing it names. A play that doesn't come back to the player's
+    /// commands leaves ways as far as this reads.
+    pub(super) fn no_way_after(&self, s: &Session, command: &Command) -> bool {
+        if self.board.is_none() {
+            return false;
+        }
+        let Some(after) = self.played_out(s, command) else {
+            return false;
+        };
+        let wanted = self.wanted();
+        wanted.iter().any(|way| self.dead(&after, way))
+            || self
+                .stadium_wanted()
+                .is_some_and(|group| self.stadium_dead(&after, group))
+            || !self.competing(&after, wanted).is_empty()
+    }
+
     /// Whether the command benches a Basic while the Bench is short: fewer places than the
     /// wanted Pokémon not in play yet that a Basic of the decklist could be, benched.
     fn bench_contested(&self, s: &Session, command: &Command) -> bool {

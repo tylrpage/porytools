@@ -205,14 +205,17 @@ impl Thin {
         command: &Command,
         required: &Required,
     ) -> bool {
-        self.free_play(cards, ways, state, player, command, required, false)
+        self.free_play(cards, ways, state, player, command, required, false) == Some(ThinPlay::Free)
     }
 
-    /// `harmless_play`, and with `line_rules` also the bench of a Basic an out not spent
-    /// requires only by its name in play, never as a cost (owner, 2026-12-10, #118): benching
-    /// it can only meet that requirement, while the Bench keeps room for the rest; and with
-    /// pieces on the board, a Tool and a Stadium whose effect only helps the ways left or is
-    /// read by none (#120, `free_effect`).
+    /// `harmless_play`'s free thin, and with `line_rules` also the bench of a Basic an out not
+    /// spent requires only by its name in play, never as a cost (owner, 2026-12-10, #118):
+    /// benching it can only meet that requirement, while the Bench keeps room for the rest;
+    /// and with pieces on the board, a Tool and a Stadium whose effect only helps the ways left
+    /// or is read by none (#120, `free_effect`). With `line_rules`, a **costly thin** (#121) is
+    /// the same play of a card no way wants that takes or worsens what a way could use: the
+    /// last Bench spot, a Tool slot, a Tool or Stadium whose effect isn't free, the turn's
+    /// Stadium play or the Stadium in play.
     #[allow(clippy::too_many_arguments)]
     fn free_play(
         &self,
@@ -223,19 +226,15 @@ impl Thin {
         command: &Command,
         required: &Required,
         line_rules: bool,
-    ) -> bool {
+    ) -> Option<ThinPlay> {
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
                 card
             }
-            _ => return false,
+            _ => return None,
         };
-        let Some(print) = state.print_of(card) else {
-            return false;
-        };
-        let Some(data) = cards.of_print(print) else {
-            return false;
-        };
+        let data = cards.of_print(state.print_of(card)?)?;
+        let print = state.print_of(card)?;
         // The card is not one a way left wants. A Basic an out requires only by name in play
         // is benched toward it, with the line rules' `line_rules`.
         let named_basic = line_rules
@@ -253,36 +252,45 @@ impl Thin {
                 .as_ref()
                 .is_some_and(|board| board.tracked.cap(print).is_some())
         {
-            return false;
+            return None;
         }
         let def = cards::of(&data.id);
         let effect = def.map(|def| &def.effect);
+        // Free, else with the line rules costly (#121).
+        let free_or_costly = |free: bool| {
+            if free {
+                Some(ThinPlay::Free)
+            } else {
+                line_rules.then_some(ThinPlay::Costly)
+            }
+        };
+        let free = |free: bool| free.then_some(ThinPlay::Free);
         match command {
             // A Stadium, for a goal with pieces on the board, by the line rules only (#120).
             Command::PlayCard { .. } if data.is_stadium() => {
-                line_rules
-                    && matches!(effect, Some(CardEffect::Stadium))
-                    && ways
-                        .board
-                        .as_ref()
-                        .is_some_and(|board| self.free_stadium(cards, board, state, data, def))
+                if !line_rules || !matches!(effect, Some(CardEffect::Stadium)) {
+                    return None;
+                }
+                let board = ways.board.as_ref()?;
+                free_or_costly(self.free_stadium(cards, board, state, data, def))
             }
             Command::PlayCard { .. } => match effect {
-                _ if data.trainer.as_deref() != Some("Item") && !data.is_tool() => false,
-                None => true,
-                Some(CardEffect::Item(script)) => harmless_script(script),
+                _ if data.trainer.as_deref() != Some("Item") && !data.is_tool() => None,
+                None => free(true),
+                Some(CardEffect::Item(script)) => free(harmless_script(script)),
                 // For a goal in the hand, a Tool that plays to no effect; with pieces on the
                 // board (the line rules, #120), one whose effect only helps the ways left or is
-                // read by none, while every Tool a way reads keeps a slot.
+                // read by none, while every Tool a way reads keeps a slot. Any other Tool with
+                // a card file is a costly thin.
                 Some(CardEffect::Tool) => match &ways.board {
-                    None => self.plays_to_no_effect(def),
-                    Some(board) => {
+                    None => free_or_costly(self.plays_to_no_effect(def)),
+                    Some(board) => free_or_costly(
                         line_rules
                             && free_effect(def)
-                            && self.tool_slots_kept(cards, ways, board, state, player, required)
-                    }
+                            && self.tool_slots_kept(cards, ways, board, state, player, required),
+                    ),
                 },
-                Some(_) => false,
+                Some(_) => None,
             },
             Command::PlayBasic { .. } => {
                 let given = given_in_play(cards, state, player, &self.list);
@@ -294,9 +302,13 @@ impl Thin {
                     Some(_) => false,
                 };
                 let spots = ways.board.as_ref().map_or(0, |board| board.spots);
-                no_ability && self.room_left(cards, state, player, &given, required, spots, &data.name)
+                if !no_ability {
+                    return None;
+                }
+                // One spot too few for what a way could want there: the last Bench spot.
+                free_or_costly(self.room_left(cards, state, player, &given, required, spots, &data.name))
             }
-            Command::AttachEnergy { onto, .. } => {
+            Command::AttachEnergy { onto, .. } => free(
                 data.kind == Kind::Energy
                     && cards::attach_script(data).is_none()
                     // With pieces on the board, the turn's attachment while no way left reads
@@ -307,14 +319,15 @@ impl Thin {
                                 .active
                                 .as_ref()
                                 .is_some_and(|pk| pk.stack[0] == *onto)
-                    })
-            }
-            _ => false,
+                    }),
+            ),
+            _ => None,
         }
     }
 
-    /// Whether the line rules play the command as a thin before the shuffle: a harmless play
-    /// (`harmless_play`) of a card whose play is known (`known`).
+    /// Whether the line rules play the command as a thin before the shuffle, and how: a free
+    /// thin, made at once, or a costly thin, valued both ways (#121); only of a card whose play
+    /// is known (`known`).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn thin_play(
         &self,
@@ -324,18 +337,21 @@ impl Thin {
         player: Player,
         command: &Command,
         required: &Required,
-    ) -> bool {
+    ) -> Option<ThinPlay> {
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
                 card
             }
-            _ => return false,
+            _ => return None,
         };
-        state
+        if !state
             .print_of(card)
             .and_then(|p| cards.of_print(p))
             .is_some_and(known)
-            && self.free_play(cards, ways, state, player, command, required, true)
+        {
+            return None;
+        }
+        self.free_play(cards, ways, state, player, command, required, true)
     }
 
     /// Whether a Tool attached keeps a slot for every Tool a way left reads (#120): a Tool the
@@ -486,6 +502,16 @@ impl Thin {
         }
         me.bench.len() + 1 + wanted + spots <= bench_limit(state, player)
     }
+}
+
+/// How the line rules play a thin before the shuffle (`Thin::thin_play`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ThinPlay {
+    /// No way left loses anything by it: always made.
+    Free,
+    /// It takes or worsens something a way left could use, ways being left after it: valued
+    /// made and not, the better kept (#121).
+    Costly,
 }
 
 /// What the ways left read, for the free thins (`Thin::harmless_play`).

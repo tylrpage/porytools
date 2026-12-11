@@ -286,8 +286,20 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      restriction, or no card file) nor the Stadium in play (it is replaced only when its card
      file changes what no way reads or raises a cost; while one is in play the ways track every
      Stadium anyway, as one that may be what blocks). A goal in the hand plays no Stadium. A free thin is always made, with no
-     option; a play that isn't free isn't made (costly thins come later), so a thin is only
-     ever dropped and the odds stay exact for the lines proposed. Only of a supported card, and for a goal in the hand never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
+     option. A **costly thin** (#121, M6b 53) is the same play of a card no way left wants
+     that takes or worsens something a way could use (the last Bench spot, a Tool slot, a Tool
+     or Stadium whose card file isn't free, the turn's Stadium play or the Stadium in play),
+     ways being left after it: an option valued both ways, made or kept for the shuffle, the
+     better kept, as the last Bench spot between two alternatives already is (owner,
+     2026-12-10: "merely hurting a way doesn't sound like it should cause the attachment to
+     not be considered at all"). Kept, every copy of its print in the hand goes back with the
+     hand. A play after which the goal has no way left (a way of the line's alternative dead,
+     its Stadium piece dead, or its wanted Pokémon competing, as `board_play` ends the line;
+     `Rules::no_way_after`) is never made: for a goal in the hand there is always one, since
+     a thin spends nothing the goal names. Free thins come first, then each costly thin in
+     turn, then rule 3's searches. The turn's attachment is never a costly thin: its uses
+     are the board rules' options ("Board plays before a shuffle"). A thin only adds a line
+     or is dropped, so the odds stay exact for the lines proposed. Only of a supported card, and for a goal in the hand never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
      thin when we don't know what it does, and the user will see the stadium is unsupported so
      it makes sense to them"). Supported is the status the player sees (`cards::status`): a
      card file, or all the card does read from `cards.json` (a vanilla Basic such as Makuhita,
@@ -1338,8 +1350,12 @@ kept:
   once cards are drawn keeps the Basic in the hand. A Tool whose card file only helps the ways
   left or is read by none is attached while every Tool a way reads keeps a slot (Air Balloon
   before Lillie's), and a Stadium with such a card file is played while no way needs the
-  turn's Stadium play or the Stadium in play (#120, M6b 52; rule 3). Costly thins aren't built
-  yet. The draw groups keep a Basic apart up to the Bench room, and such a Tool up to the Tool
+  turn's Stadium play or the Stadium in play (#120, M6b 52; rule 3). Any other such play is a
+  costly thin (#121, M6b 53; rule 3): a Basic that takes the last spot a way could use, a Tool
+  that takes a slot a Tool a way reads could want or whose card file raises a cost or changes
+  more, a Stadium that takes the turn's Stadium play or replaces one a way could use. Each is
+  valued made and kept, the better kept, unless the goal has no way left after it: then it is
+  never made (with "2 Riolu in play" and two spots, Makuhita stays in the hand). The draw groups keep a Basic apart up to the Bench room, and such a Tool up to the Tool
   room, at the two levels with harmless plays (#104's limits, `Playable`); a Stadium is tracked
   on the board anyway (`board_plays`).
 
@@ -2347,7 +2363,9 @@ searches", not at "No thinning"; below "All thinning" it takes nothing, with no 
 a card it can then bench is a thin), so it is one line and reads no class of the deck. The
 harmless plays are rule 3's free thins, the same for every goal (#118, M6b 51): made at "All
 thinning" and "No thinning searches" (a Bench or an attachment isn't a search), none at "No
-thinning"; no new level. Goals with pieces on the board keep the Basics apart at the two
+thinning"; no new level. The costly thins (#121, M6b 53) are the same: valued at "All
+thinning" and "No thinning searches", none at "No thinning". Each is an option, so it costs
+positions where it is offered. Goals with pieces on the board keep the Basics apart at the two
 levels with harmless plays, by #104's limits. The goal builder starts at
 "No thinning" and the goal it adds is stored with the level picked; a goal stored without a
 level reads as "No thinning searches" (the default while the owner explores; a cutoff by the
@@ -2438,6 +2456,22 @@ Balloon attached before Lillie's beside Solrock and Makuhita, 94.70% → 95.34% 
 searches" (57,102 → 57,111 positions); Gravity Mountain still goes back (no card file). The ten
 goals at each level: positions and odds unchanged, times within noise. No kept odds moved but
 node 65's.
+
+**M6b 53** (#121) added the costly thins (rule 3, `ThinPlay::Costly`, `Rules::costly_thin`): a
+play of a card no way left wants that takes or worsens what a way could use is valued made and
+kept, the better kept (`LineRule::CostlyThin`, the kept option "Keep … for the shuffle"); one
+after which the goal has no way left is never made (`Rules::no_way_after`). Tests
+(`free_thins.rs`, closed forms, never above the reference search): the last Bench spot, benched
+when Lunar Cycle is the way given up (the line rules don't bench a drawn Solrock toward it,
+#122) and kept when the other alternative of "Mega Lucario ex in play, or Solrock in play"
+wants the spot, at "All thinning" and "No thinning searches", no option at "No thinning"; the
+test-only Heavy Test Tool ({C} more Retreat Cost) on Riolu (SCR-81) for "Mega Lucario ex in
+play, or Makuhita in the Active Spot", kept with one Mega Lucario ex in the deck and attached
+with four; Air Balloon onto the last Tool slot and the Soft Test Stadium with a Light Test
+Stadium in the deck, both now made; "2 Riolu in play" with two spots and the Festival Grounds
+goal, never made. A Stadium while one is in play stays no thin (the ways track every Stadium).
+No kept odds moved and no kept node's positions changed. The ten goals at each level:
+positions and odds unchanged, times within noise.
 
 ### Order of the build
 
