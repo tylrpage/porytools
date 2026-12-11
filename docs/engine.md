@@ -347,7 +347,12 @@ damage counters placed by an effect (M8 06); "is damaged by an attack" triggers 
 - **A second attack** (Festival Lead: "this Pokémon may use an attack it has twice"): after
   the first attack and its check ladder, the turn doesn't end; `Attack` is offered again
   (any of its attacks, its cost met again by the Energy still attached, Confusion flipped
-  again) beside `EndTurn`. After a Knock Out it waits for the opponent's promote; a won game
+  again) beside `EndTurn`. Only attacks printed on the card, never one a Technical Machine
+  gives ([compendium 1972](https://compendium.pokegym.net/ruling/1972/), 2024-05-23); no TM has
+  a card file yet, so whoever writes the first one keeps this. A failed check on the first
+  attack (Confusion, Sand Attack) doesn't stop the second
+  ([2430](https://compendium.pokegym.net/ruling/2430/), 2026-07-30;
+  [1588](https://compendium.pokegym.net/ruling/1588/), Barrage, 2021-08-26). After a Knock Out it waits for the opponent's promote; a won game
   ends it; a Pokémon no longer Active can't use it. Built (M8 07): a modifier on the holder,
   `attack_twice()`, here `.when(stadium_in_play("Festival Grounds"))` (a continuous effect's
   board condition, read for its holder's owner). After one attack this turn by a Pokémon
