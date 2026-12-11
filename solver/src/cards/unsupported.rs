@@ -163,21 +163,30 @@ fn an_unsupported_stadium_is_played_into_the_stadium_spot_once_a_turn() {
     assert_checks(&s);
 }
 
-/// Hero's Cape (TEF-152): "The Pokémon this card is attached to gets +100 HP."
-const HEROS_CAPE: &str = "TEF-152";
+/// Heavy Baton (TEF-151): "If the Pokémon this card is attached to has a Retreat Cost of
+/// exactly 4, is in the Active Spot, and is Knocked Out by damage from an attack from your
+/// opponent's Pokémon, move up to 3 Basic Energy cards from that Pokémon to your Benched
+/// Pokémon in any way you like."
+const HEAVY_BATON: &str = "TEF-151";
 
 #[test]
 fn an_unsupported_tool_is_attached_to_a_pokemon_without_one() {
     use crate::engine::{Choice, ChoiceKind, Pause, Pick};
-    unsupported(HEROS_CAPE);
+    unsupported(HEAVY_BATON);
     let hand = [
-        MAKUHITA, MAKUHITA, HEROS_CAPE, HEROS_CAPE, HEROS_CAPE, FIGHTING, FIGHTING,
+        MAKUHITA,
+        MAKUHITA,
+        HEAVY_BATON,
+        HEAVY_BATON,
+        HEAVY_BATON,
+        FIGHTING,
+        FIGHTING,
     ];
-    let mut s = your_turn_1(deck(&[(HEROS_CAPE, 4)]), &hand, 1, &[FIGHTING; 6], FIGHTING);
+    let mut s = your_turn_1(deck(&[(HEAVY_BATON, 4)]), &hand, 1, &[FIGHTING; 6], FIGHTING);
     let active = s.state().players[0].active.as_ref().unwrap().stack[0];
     let benched = s.state().players[0].bench[0].stack[0];
-    let capes = in_hand(&s, HEROS_CAPE);
-    s.submit(Command::PlayCard { card: capes[0] }).unwrap();
+    let batons = in_hand(&s, HEAVY_BATON);
+    s.submit(Command::PlayCard { card: batons[0] }).unwrap();
     // Which of your Pokémon gets it.
     assert_eq!(
         s.pause(),
@@ -196,28 +205,28 @@ fn an_unsupported_tool_is_attached_to_a_pokemon_without_one() {
         node.action.kind,
         ActionKind::PlayCard {
             player: 0,
-            card: capes[0]
+            card: batons[0]
         }
     );
     assert_eq!(
         last_changes(&s),
         [ChangeKind::Move {
-            cards: vec![capes[0]],
+            cards: vec![batons[0]],
             to: at(Zone::Attached { on: benched }),
         }]
     );
-    assert_eq!(s.state().players[0].bench[0].attached, [capes[0]]);
+    assert_eq!(s.state().players[0].bench[0].attached, [batons[0]]);
     // One Tool per Pokémon: only the Active can take the next, so no choice.
-    s.submit(Command::PlayCard { card: capes[1] }).unwrap();
+    s.submit(Command::PlayCard { card: batons[1] }).unwrap();
     assert_eq!(
         last_changes(&s),
         [ChangeKind::Move {
-            cards: vec![capes[1]],
+            cards: vec![batons[1]],
             to: at(Zone::Attached { on: active }),
         }]
     );
     assert_eq!(
-        offered(&s, &Command::PlayCard { card: capes[2] }),
+        offered(&s, &Command::PlayCard { card: batons[2] }),
         Some(Err(Reason::NoRoomForTool))
     );
     assert_checks(&s);

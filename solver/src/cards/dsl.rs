@@ -1078,6 +1078,14 @@ impl Filter {
         self
     }
 
+    /// "Ancient Pokémon": a Pokémon card with the Ancient tag (an Ancient Trainer card, such as
+    /// Ancient Booster Energy Capsule, isn't one).
+    pub fn ancient(mut self) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Ancient);
+        self
+    }
+
     /// "Pokémon ex": a Pokémon card with the ex tag (a Mega Evolution Pokémon ex is one too).
     pub fn ex(mut self) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");

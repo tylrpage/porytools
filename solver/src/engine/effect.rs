@@ -401,6 +401,8 @@ pub enum Property {
     OfType(Type),
     /// A Tera Pokémon.
     Tera,
+    /// An Ancient Pokémon.
+    Ancient,
     /// A Pokémon ex (Mega Evolution Pokémon ex too).
     Ex,
     /// A trainer's Pokémon ("Lillie's Pokémon"): its name starts with this and a space.
@@ -518,6 +520,9 @@ impl Filter {
                 _ => false,
             },
             Property::Tera => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Tera"),
+            Property::Ancient => {
+                card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Ancient")
+            }
             Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
             Property::Trainers(trainer) => {
                 card.kind == Kind::Pokemon

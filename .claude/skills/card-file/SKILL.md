@@ -315,6 +315,7 @@ card that added it. Read the doc comment before using a word.
 | `.if_knocked_out_by(attack_damage())` | on `prize_cards`: "if … is Knocked Out by damage from an attack from your opponent's Pokémon"; `attack_damage().used_by(pokemon().tera())`: "… used by your Tera Pokémon" | Lillie's Pearl, Briar |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
 | `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
+| `.ancient()` | on a filter: "Ancient Pokémon" (a Pokémon card with the Ancient tag) | Ancient Booster Energy Capsule |
 
 **Ability words**
 
