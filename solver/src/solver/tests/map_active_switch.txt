@@ -7,19 +7,53 @@ PIECES
   p4  the Energy attachment not used this turn: holds
   p5  a card passing [Energy] in the hand: holds
   p6  a Bench spot free: holds
-  p7  Riolu passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
-  p8  Switch in the hand: holds
+  p7  a card passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
+  p8  a card in the hand: holds
+  p9  Makuhita in the Active Spot: holds
+  p10  Makuhita on the Bench: holds
+  p11  Switch in the hand: holds
+  p12  Makuhita passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
+  p13  a card passing [Tool] in the hand: doesn't hold, no way
+  p14  the Stadium play not used this turn: holds
+  p15  a card passing [Stadium] in the hand: doesn't hold, no way
+  p16  Riolu passing [Pokemon, Stage(Basic)] in the hand: doesn't hold, no way
 WAYS
-  w0  retreat → p0  needs p1, p2, p3  moves Bench → Active Spot; Active Spot → Bench; attached to the Active → discard pile: unmet
-  w1  attach an Energy → p2  needs p4, p5  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: alive
-  w2  bench → p3  needs p6, p7  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p7 has no way)
-  w3  Switch → p0  needs p8, p3  moves Bench → Active Spot; Active Spot → Bench: alive
+  w0  retreat → p0 [puts a card into the Active Spot]  needs p1, p2, p3  moves Bench → Active Spot; Active Spot → Bench; attached to the Active → discard pile: unmet
+  w1  attach an Energy → p2 [puts a card onto the Active]  needs p4, p5  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: alive
+  w2  attach an Energy → p2 [puts a card onto a Benched Pokémon]  needs p4, p5  moves passing [Energy] hand → attached to the Active; passing [Energy] hand → attached to a Benched Pokémon: dead (on a copy with the card put into play, p2 is no nearer)
+  w3  bench → p2 [puts a card onto the Bench]  needs p6, p7  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p7 has no way)
+  w4  evolve → p2 [puts a card into the Active Spot]  needs p8, p9  moves hand → Active Spot onto what it evolves from; hand → Bench onto what it evolves from: dead (on a copy with the card put into play, p2 is no nearer)
+  w5  Switch → p9 [puts a card into the Active Spot]  needs p11, p10  moves Bench → Active Spot; Active Spot → Bench: alive
+  w6  bench → p10 [puts a card onto the Bench]  needs p6, p12  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p12 has no way)
+  w7  evolve → p2 [puts a card onto the Bench]  needs p8, p10  moves hand → Active Spot onto what it evolves from; hand → Bench onto what it evolves from: dead (on a copy with the card put into play, p2 is no nearer)
+  w8  Switch → p10 [puts a card onto the Bench]  needs p11, p9  moves Bench → Active Spot; Active Spot → Bench: alive
+  w9  attach a Tool → p2 [puts a card onto the Active]  needs p13  moves passing [Tool] hand → attached to the Active; passing [Tool] hand → attached to a Benched Pokémon: dead (p13 has no way)
+  w10  attach a Tool → p2 [puts a card onto a Benched Pokémon]  needs p13  moves passing [Tool] hand → attached to the Active; passing [Tool] hand → attached to a Benched Pokémon: dead (p13 has no way)
+  w11  play a Stadium → p2 [puts a card into play as the Stadium]  needs p14, p15  moves passing [Stadium] hand → Stadium in play: dead (p15 has no way)
+  w12  bench → p3 [puts a card onto the Bench]  needs p6, p16  moves passing [Pokemon, Stage(Basic)] hand → Bench: dead (p16 has no way)
+  w13  Switch → p0 [puts a card into the Active Spot]  needs p11, p3  moves Bench → Active Spot; Active Spot → Bench: alive
 LOOKUP
-  Basic Fighting Energy (MEE-14): meets [p2, p5], is []
-  Switch (MEG-130): meets [p8], is [w3]
-  Riolu (MEG-76): meets [p0, p3, p7], is []
+  Basic Fighting Energy (MEE-14): meets [p5, p8], is []
+  Switch (MEG-130): meets [p8, p11], is [w5, w8, w13]
+  Makuhita (MEG-72): meets [p7, p8, p9, p10, p12], is []
+  Hariyama (MEG-73): meets [p8], is []
+  Riolu (MEG-76): meets [p0, p3, p7, p8, p16], is []
 LINES
   by w1: attach an Energy: short, its piece's other ways follow
+  by w2: no play: dropped: no line makes p4
+  by w3: no play: dropped: no line makes p7
+  by w4: no play: dropped: on a copy with the card put into play, p2 is no nearer
+  by w7: no play: dropped: on a copy with the card put into play, p2 is no nearer
+  by w9: no play: dropped: no line makes p13
+  by w10: no play: dropped: no line makes p13
+  by w11: no play: dropped: no line makes p15
+  by w2: no play: dropped: on a copy with the card put into play, p2 is no nearer
+  by w3: no play: dropped: no line makes p7
+  by w4: no play: dropped: on a copy with the card put into play, p2 is no nearer
+  by w7: no play: dropped: on a copy with the card put into play, p2 is no nearer
+  by w9: no play: dropped: no line makes p13
+  by w10: no play: dropped: no line makes p13
+  by w11: no play: dropped: no line makes p15
   by w0: no play: dropped: no line makes p2
-  by w3: Switch: makes it
+  by w13: Switch: makes it
 ANSWER  100%: Switch

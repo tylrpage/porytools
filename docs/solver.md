@@ -2884,34 +2884,37 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    Run Away Draw taking an Active Dudunsparce out of play, X promoted; Latias ex's Skyliner
    (new card file). Getting there already needs the other kinds of piece as needs (Latias ex
    benched, Energy attached to another Pokémon), so they are in the core from the start.
-   **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own):**
+   **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
+   05, costs and refusals come from the engine):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
    inputs: record, node, goal, settings), for "X is Active" this turn, beside the site's
    solver, which it doesn't change.
    - *The pieces* (`graph.rs`): a Pokémon of a group in the Active Spot, on the Bench or in
      play; a card of a group in the hand; a card of a group attached to the Active or to a
-     Benched Pokémon; the Retreat Cost paid (the engine works the cost out,
-     `Session::retreat_cost_paid`); and the limits of the turn: the retreat not used, the
-     Energy attachment not used (both never again this turn once false), a once-a-turn
-     Ability of a print not used (one of that print in play hasn't used it, or none is in
-     play), a Bench spot free (`bench_limit`). Whether each holds is read from the position.
+     Benched Pokémon; the Retreat Cost paid (the engine works the cost out from the whole
+     position, `Session::retreat_cost_paid`: a piece **judged by the engine**); and the
+     limits of the turn: the retreat not used, the Energy attachment not used, the Stadium
+     play not used (`stadium_played_this_turn`; the three never again this turn once false),
+     a once-a-turn Ability of a print not used (one of that print in play hasn't used it, or
+     none is in play), a Bench spot free (`bench_limit`). Whether each holds is read from the
+     position.
    - *The catalogue* (`catalogue.rs`): every Trainer's script, Ability and attach trigger of
      the decklist is read (costs, steps, and each mode of a "Choose 1" with the mode noted);
      an effect has an entry when its DSL word says what it moves (`Effect::moves` in
      `facts.rs`: the player's own switch, Bench → Active Spot and Active Spot → Bench through
      its filter; a card moved between the player's Pokémon, attached to a Benched Pokémon →
      attached to the Active and back, through its filter). A once-a-turn Ability also needs
-     "its Ability not used". A continuous effect of an Ability that lowers or sets a Retreat
-     Cost (`retreat_cost(less(…))`, `retreat_cost(set(…))`) is an entry that **makes** "the
-     Retreat Cost paid" without moving anything, needing the Pokémon in play; whether it pays
-     the Active's cost on this board is the engine's (Skyliner does nothing for an evolved
-     Active). A Tool's or a Stadium's continuous effect isn't read yet. The actions of the
-     game are entries of the same shape (rulebook): the retreat (needs the retreat not used
-     and the Retreat Cost paid; moves the two Pokémon and attached Energy → the discard pile),
-     the turn's attachment (needs the attachment not used; an Energy card from the hand →
-     attached to the Active or to a Benched Pokémon), benching (needs a Bench spot free; a
-     Basic Pokémon from the hand → the Bench), evolving (an Evolution card from the hand →
-     the Active Spot or the Bench, onto the Pokémon it evolves from). A Trainer's entry needs
+     "its Ability not used". What a card does to a cost (a continuous effect's
+     `retreat_cost(…)`, of an Ability, a Tool or a Stadium) is **never read**: the engine
+     gives the cost (below). The actions of the game are entries of the same shape
+     (rulebook): the retreat (needs the retreat not used and the Retreat Cost paid; moves the
+     two Pokémon and attached Energy → the discard pile), the turn's attachment (needs the
+     attachment not used; an Energy card from the hand → attached to the Active or to a
+     Benched Pokémon), benching (needs a Bench spot free; a Basic Pokémon from the hand → the
+     Bench), evolving (an Evolution card from the hand → the Active Spot or the Bench, onto
+     the Pokémon it evolves from), a Pokémon Tool from the hand → attached to the Active or
+     to a Benched Pokémon (how many Tools a Pokémon takes is the engine's), a Stadium from the
+     hand → the Stadium in play (needs the Stadium play not used). A Trainer's entry needs
      the card in the hand, an Ability's the Pokémon in play. A `When` or a coin flip isn't
      walked into yet.
    - *The map* (`graph.rs`): a way serves a piece when one of its moves ends at the piece's
@@ -2920,7 +2923,20 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      them from ("Pawniard passing Subjugating Chains' filter on the Bench"; "a Basic Energy
      attached to a Benched Pokémon"), and for evolving also a Pokémon at that place named as
      what those cards evolve from (the card data's "Evolves from", over the decklist's
-     prints). The Retreat Cost paid is served by any Energy moved onto the Active. A need that
+     prints). A piece judged by the engine (the Retreat Cost paid) is served by **any move
+     that puts a card into play or onto another Pokémon** (onto a Pokémon, onto the Bench,
+     evolving, the Stadium; not a Pokémon moved between the Active Spot and the Bench), of any
+     card the move passes: the attachment, Energy Switch, a Tool, a Stadium, benching,
+     evolving. Such a way, once the card is where its move takes it from, is **judged by the
+     engine on a copy of the position** (`Session::with_card_put`: the card put there, nothing
+     else done) by the same code as a card in play: it is alive only when, for some card
+     passing its need and some place it can go (each Pokémon at the move's place; for
+     evolving, one its "Evolves from" names), the engine finds the Active fewer Energy short
+     of its Retreat Cost (`Session::retreat_short`), else dead ("no nearer"). So Air Balloon
+     onto the Active, a Stadium that lowers the cost and Latias ex benched for a Basic Active
+     are ways with nothing written for them, Air Balloon onto a Benched Pokémon or Latias ex
+     for an evolved Active are dead, and a Tool that raises the cost only makes the need
+     bigger. A way whose card isn't there yet is judged once it is. A need that
      doesn't hold is grown in turn, with the same kinds of piece wherever they sit: lines of
      several plays. A way that would need a piece above it on the path isn't followed there; a
      piece reached by several paths is grown on each (once per set of pieces above it), so a
@@ -2932,12 +2948,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      command proposed to the engine; a mode is answered by the entry's, a Benched Pokémon by
      the need's cards, an attached card by the need's cards at its place and the Pokémon it
      goes to by the place of the piece served, any other choice by its first allowed answer
-     (which Energy pays the Retreat Cost: valued when a goal reads it). A way that makes its
-     piece outright (a continuous effect) is a play with no command, kept only when the piece
-     holds after it. A way whose play leaves its piece short (one Energy of a Retreat Cost of
+     (which Energy pays the Retreat Cost: valued when a goal reads it). A way to a piece
+     judged by the engine is played with the card and the place the engine found on the copy
+     (the Tool's Pokémon), and dropped before it is proposed when none brings the piece
+     nearer. A way whose play leaves its piece short (one Energy of a Retreat Cost of
      two) is followed by the piece's later ways in the map's order from there (the
      attachment, then Energy Switch). A refused play, a need undone by a later one, or a
-     chance step drops the line. The shortest line that makes the goal is taken (100%); none
+     chance step drops the line: an effect in play that stops a play (the Active can't
+     retreat) isn't on the map, the engine refuses it and another way is followed. The shortest line that makes the goal is taken (100%); none
      is 0%, naming the goal piece when no way to it is left. Plays by benching or attaching
      that fire on their own (triggered Abilities, attach triggers) are in the catalogue but
      not proposed yet.
@@ -2954,6 +2972,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      turn, 0%). Each never above the reference search and never below the site's solver at
      every thinning level; on the Energy Switch, attachment-and-Energy-Switch, Latias ex and
      Subjugating Chains boards the site's solver gives 0% and the map 100%, as the reference.
+     `map_costs.rs`: the Active one Energy short with Air Balloon in the hand, and with a
+     Stadium that lowers the Retreat Cost (the site's solver 0%, the map and the reference
+     100%; twin: neither, 0%); a Tool on the Active raising the cost past what can be paid,
+     with Switch (Switch is the line) and without (0%; twin: no Tool, the attachment pays);
+     the Active unable to retreat after Clinging Bite, with Switch (the retreat refused,
+     Switch is the line) and without (0%).
 2. **Draws and the range.** Draw groups keyed by the lookup, searches, the one ranking, the
    floor and the ceiling, the 1 point width. Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on

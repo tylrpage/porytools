@@ -399,6 +399,10 @@ pub enum Property {
     Supporter,
     /// An Item card.
     Item,
+    /// A Pokémon Tool card.
+    Tool,
+    /// A Stadium card.
+    Stadium,
     /// A Basic Energy card.
     BasicEnergy,
     /// Of this type: a Pokémon of it, or an Energy that provides it ("Basic Fighting
@@ -518,6 +522,8 @@ impl Filter {
             Property::NoRuleBox => card.rule_box().is_none(),
             Property::Supporter => card.is_supporter(),
             Property::Item => card.kind == Kind::Trainer && card.trainer.as_deref() == Some("Item"),
+            Property::Tool => card.is_tool(),
+            Property::Stadium => card.is_stadium(),
             Property::BasicEnergy => card.kind == Kind::Energy && card.basic,
             Property::OfType(t) => match card.kind {
                 Kind::Pokemon => card.types.iter().any(|name| name == t.name()),

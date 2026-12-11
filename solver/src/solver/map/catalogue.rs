@@ -1,14 +1,13 @@
 //! The catalogue (ADR 0010, "The catalogue"): what each effect of a decklist's cards needs and
-//! moves, read from the card files once per decklist by DSL word (`Effect::moves`, and a
-//! continuous effect's `retreat_cost`), with the actions of the game entered once as effects of
-//! the same shape. A card is never left out for its kind: every Trainer's script, every
-//! Ability, every attach trigger and every continuous effect from an Ability is read, and an
-//! effect whose word moves nothing the map reads yet has no entry. Attacks end the turn, so
-//! they are never a way this turn.
+//! moves, read from the card files once per decklist by DSL word (`Effect::moves`), with the
+//! actions of the game entered once as effects of the same shape. A card is never left out for
+//! its kind: every Trainer's script, every Ability and every attach trigger is read, and an
+//! effect whose word moves nothing the map reads yet has no entry. What a card in play does to
+//! a cost is never read here: the engine gives the cost (`graph.rs`, "judged by the engine").
+//! Attacks end the turn, so they are never a way this turn.
 
 use crate::card_data::Cards;
 use crate::cards::{self, CardEffect, Script};
-use crate::engine::continuous::{self, ContinuousKind, CostChange, ModifierKind};
 use crate::engine::{Effect, Filter};
 use crate::game::Print;
 use crate::solver::facts::{ANY, Spot};
@@ -27,6 +26,10 @@ pub(crate) enum Action {
     Bench,
     /// An Evolution card from the hand onto the Pokémon in play it evolves from.
     Evolve,
+    /// A Pokémon Tool from the hand onto one of your Pokémon.
+    Tool,
+    /// A Stadium from the hand into play, once a turn.
+    Stadium,
 }
 
 /// Where an entry's effect comes from, which says how it is played.
@@ -43,9 +46,6 @@ pub(crate) enum Source {
     },
     /// An Energy's attach trigger, run when it is attached from the hand.
     AttachTrigger(Print),
-    /// A continuous effect of a Pokémon's Ability, in force while the Pokémon is in play: no
-    /// play of its own.
-    Continuous(Print),
 }
 
 /// One thing an effect moves: the player's own cards passing `cards`, from one place to
@@ -71,8 +71,7 @@ impl Moved {
 }
 
 /// One effect of the catalogue: what plays it, the pieces its own text needs whatever it
-/// serves, what it moves, and the facts it makes true without moving anything (a lower
-/// Retreat Cost).
+/// serves, and what it moves.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Entry {
     pub(crate) source: Source,
@@ -81,7 +80,6 @@ pub(crate) struct Entry {
     pub(crate) modes: Vec<u32>,
     pub(crate) needs: Vec<Piece>,
     pub(crate) moves: Vec<Moved>,
-    pub(crate) makes: Vec<Piece>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -116,7 +114,7 @@ impl Catalogue {
                     print: print.clone(),
                     triggered: ability.trigger.is_some(),
                 };
-                let mut needs = vec![in_play.clone()];
+                let mut needs = vec![in_play];
                 if ability.once_per_turn {
                     needs.push(Piece::AbilityNotUsed(print.clone()));
                 }
@@ -131,27 +129,6 @@ impl Catalogue {
                     &mut entries,
                 );
             }
-            // A Retreat Cost lowered or set ("have no Retreat Cost") by an Ability's continuous
-            // effect: a way to the Retreat Cost paid, needing the Pokémon in play. Whether it
-            // pays the cost of the Active on this board is the engine's to say. A Tool's or a
-            // Stadium's isn't read yet.
-            for effect in &def.continuous {
-                let lowers = matches!(
-                    &effect.kind,
-                    ContinuousKind::Modifier(ModifierKind::RetreatCost(
-                        CostChange::Less(_) | CostChange::Set(_)
-                    ))
-                );
-                if lowers && effect.source == continuous::Source::Ability {
-                    entries.push(Entry {
-                        source: Source::Continuous(print.clone()),
-                        modes: Vec::new(),
-                        needs: vec![in_play.clone()],
-                        moves: Vec::new(),
-                        makes: vec![Piece::RetreatCostPaid],
-                    });
-                }
-            }
         }
         Catalogue { entries }
     }
@@ -162,12 +139,13 @@ impl Catalogue {
 fn actions() -> Vec<Entry> {
     let energy = crate::cards::dsl::energy();
     let basic = crate::cards::dsl::basic_pokemon();
+    let tool = crate::cards::dsl::pokemon_tool();
+    let stadium = crate::cards::dsl::stadium_card();
     let entry = |action, needs, moves| Entry {
         source: Source::Action(action),
         modes: Vec::new(),
         needs,
         moves,
-        makes: Vec::new(),
     };
     vec![
         entry(
@@ -202,6 +180,19 @@ fn actions() -> Vec<Entry> {
                     ..Moved::new(&ANY, Spot::Hand, to)
                 })
                 .collect(),
+        ),
+        entry(
+            Action::Tool,
+            Vec::new(),
+            vec![
+                Moved::new(&tool, Spot::Hand, Spot::OnActive),
+                Moved::new(&tool, Spot::Hand, Spot::OnBench),
+            ],
+        ),
+        entry(
+            Action::Stadium,
+            vec![Piece::StadiumNotPlayed],
+            vec![Moved::new(&stadium, Spot::Hand, Spot::Stadium)],
         ),
     ]
 }
@@ -238,7 +229,6 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
             modes: modes.clone(),
             needs: needs.to_vec(),
             moves,
-            makes: Vec::new(),
         });
     }
 }
@@ -274,6 +264,8 @@ mod tests {
                 (&Source::Action(Action::Attach), &[][..]),
                 (&Source::Action(Action::Bench), &[][..]),
                 (&Source::Action(Action::Evolve), &[][..]),
+                (&Source::Action(Action::Tool), &[][..]),
+                (&Source::Action(Action::Stadium), &[][..]),
                 (&Source::Trainer(SWITCH.into()), &[][..]),
                 (&Source::Trainer(KIERAN.into()), &[0][..]),
             ]
@@ -297,6 +289,6 @@ mod tests {
             catalogue.entries[0].needs,
             [Piece::RetreatNotUsed, Piece::RetreatCostPaid]
         );
-        assert_eq!(catalogue.entries[4].needs, [Piece::InHand(Group::print(SWITCH))]);
+        assert_eq!(catalogue.entries[6].needs, [Piece::InHand(Group::print(SWITCH))]);
     }
 }

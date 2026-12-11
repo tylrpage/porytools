@@ -63,6 +63,8 @@ pub(crate) enum Spot {
     OnActive,
     /// Attached to one of the player's Benched Pokémon.
     OnBench,
+    /// The Stadium in play.
+    Stadium,
 }
 
 /// What an effect moves (ADR 0010, "a way holds what it moves"): the player's own cards that

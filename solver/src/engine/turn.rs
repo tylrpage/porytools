@@ -1082,6 +1082,22 @@ pub(super) fn retreat_cost_paid(s: &Session, player: Player) -> bool {
     s.state.players[player as usize].active.is_some() && !matches!(retreat_ways(s, player), RetreatWays::None)
 }
 
+/// How many Energy the Active's attached Energy is short of its Retreat Cost: 0 when it pays
+/// it (`retreat_cost_paid`), else the cost less the units attached (at least 1); none with no
+/// Active.
+pub(super) fn retreat_short(s: &Session, player: Player) -> Option<u32> {
+    s.state.players[player as usize].active.as_ref()?;
+    if retreat_cost_paid(s, player) {
+        return Some(0);
+    }
+    let cost = super::continuous::retreat_cost(s, player);
+    let units: u32 = attached_units(s, player)
+        .iter()
+        .map(|(_, u)| u.len() as u32)
+        .sum();
+    Some(cost.saturating_sub(units).max(1))
+}
+
 /// How the Active's Retreat Cost can be paid (`docs/engine.md`, "Provides"): by discarding a
 /// **minimal** set of attached Energy cards whose units add up to at least the cost (no card
 /// could be left out and still cover it).

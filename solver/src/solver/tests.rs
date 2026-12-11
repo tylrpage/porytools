@@ -36,6 +36,7 @@ mod keys;
 mod line_rules;
 mod line_tree;
 mod map_active;
+mod map_costs;
 mod map_ways;
 mod next_turn;
 mod out_classes;

@@ -146,7 +146,10 @@ fn benching_latias_ex_makes_a_basic_actives_retreat_free() {
     let s = opening(&[MAKUHITA, RIOLU, LATIAS_EX], 1);
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.odds, 1.0);
-    assert_eq!(ways(&answer), ["bench", "Latias ex's Skyliner", "retreat"]);
+    // Benching Latias ex is a way to the Retreat Cost paid because the engine, on a copy of
+    // the position with it on the Bench, finds Makuhita's cost paid: nothing is read from its
+    // card file.
+    assert_eq!(ways(&answer), ["bench", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
 
@@ -175,9 +178,11 @@ fn latias_ex_does_nothing_for_an_evolved_active() {
     s.submit(Command::Evolve { card, onto }).unwrap();
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.odds, 0.0);
-    // The map proposes it; the engine's Retreat Cost after it says no.
+    // The engine, on a copy with Latias ex benched, finds the cost no lower.
     assert!(
-        answer.dump.contains("bench, Latias ex's Skyliner: dropped"),
+        answer
+            .dump
+            .contains("on a copy with the card put into play, p2 is no nearer"),
         "{}",
         answer.dump
     );
@@ -219,7 +224,16 @@ fn subjugating_chains_is_no_way_for_a_pokemon_not_passing_its_filter() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, RIOLU], 2);
     let answer = checked(&s, &riolu_active());
     assert_eq!(answer.odds, 0.0);
-    assert_eq!(answer.no_way.as_deref(), Some("Riolu in the Active Spot"));
+    // Riolu passing its filter on the Bench has no way. (The goal still has an unmet way on
+    // the map: Makuhita evolved on the Bench, once moved there, is judged by the engine only
+    // then, so no piece is named.)
+    assert!(
+        answer
+            .dump
+            .contains("Riolu passing [Pokemon, OfType(Darkness), NotNamed(\"Pecharunt ex\")] on the Bench: doesn't hold, no way"),
+        "{}",
+        answer.dump
+    );
 }
 
 #[test]
@@ -227,7 +241,13 @@ fn subjugating_chains_is_never_a_way_for_pecharunt_ex_itself() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, PAWNIARD], 2);
     let answer = checked(&s, &in_play(PECHARUNT_EX, Place::Active));
     assert_eq!(answer.odds, 0.0);
-    assert_eq!(answer.no_way.as_deref(), Some("Pecharunt ex in the Active Spot"));
+    assert!(
+        answer
+            .dump
+            .contains("Pecharunt ex passing [Pokemon, OfType(Darkness), NotNamed(\"Pecharunt ex\")] on the Bench: doesn't hold, no way"),
+        "{}",
+        answer.dump
+    );
 }
 
 fn hariyama_active() -> Goal {

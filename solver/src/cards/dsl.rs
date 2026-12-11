@@ -1028,6 +1028,22 @@ pub fn item() -> Filter {
     }
 }
 
+/// "a Pokémon Tool card".
+pub fn pokemon_tool() -> Filter {
+    Filter {
+        all: vec![Property::Tool],
+        or: None,
+    }
+}
+
+/// "a Stadium card".
+pub fn stadium_card() -> Filter {
+    Filter {
+        all: vec![Property::Stadium],
+        or: None,
+    }
+}
+
 /// "a Basic Pokémon": a Pokémon card of the Basic stage.
 pub fn basic_pokemon() -> Filter {
     Filter {

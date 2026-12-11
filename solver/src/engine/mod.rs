@@ -1030,6 +1030,19 @@ struct Building {
     action: Action,
 }
 
+/// Where `Session::with_card_put` puts a card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Put {
+    /// Attached to the owner's Pokémon with this bottom card.
+    Onto(Id),
+    /// On top of the owner's Pokémon with this bottom card.
+    Evolved(Id),
+    /// A new Pokémon on the owner's Bench.
+    Benched,
+    /// The Stadium in play.
+    Stadium,
+}
+
 #[derive(Debug)]
 pub struct Session<'c> {
     cards: &'c Cards,
@@ -1322,6 +1335,59 @@ impl<'c> Session<'c> {
     /// (`turn::retreat_cost_paid`), whatever else stops a retreat.
     pub fn retreat_cost_paid(&self, player: Player) -> bool {
         turn::retreat_cost_paid(self, player)
+    }
+
+    /// How many Energy the player's attached Energy is short of their Active's Retreat Cost
+    /// (`turn::retreat_short`): 0 when it pays it; none with no Active.
+    pub fn retreat_short(&self, player: Player) -> Option<u32> {
+        turn::retreat_short(self, player)
+    }
+
+    /// A copy of the position with `card` taken from its owner's hand, discard pile or the
+    /// Pokémon it is attached to and put at `to`, nothing else done (no trigger, no rule
+    /// checked): what a card not in play yet does to a cost is asked of the engine on it
+    /// (ADR 0010, "The engine is asked"). The copy is for queries only.
+    pub fn with_card_put(&self, card: Id, to: Put) -> Session<'c> {
+        let mut copy = self.clone();
+        let Some(owner) = copy.state.cards.get(&card).map(|c| c.owner) else {
+            return copy;
+        };
+        let me = &mut copy.state.players[owner as usize];
+        me.hand.retain(|&id| id != card);
+        me.discard.retain(|&id| id != card);
+        for pk in me.active.iter_mut().chain(me.bench.iter_mut()) {
+            pk.attached.retain(|&id| id != card);
+        }
+        fn pokemon(
+            me: &mut crate::game::state::PlayerState,
+            bottom: Id,
+        ) -> Option<&mut crate::game::state::Pokemon> {
+            me.active
+                .iter_mut()
+                .chain(me.bench.iter_mut())
+                .find(|pk| pk.stack[0] == bottom)
+        }
+        match to {
+            Put::Onto(bottom) => {
+                if let Some(pk) = pokemon(me, bottom) {
+                    pk.attached.push(card);
+                }
+            }
+            Put::Evolved(bottom) => {
+                if let Some(pk) = pokemon(me, bottom) {
+                    pk.stack.push(card);
+                }
+            }
+            Put::Benched => me.bench.push(crate::game::state::Pokemon {
+                stack: vec![card],
+                attached: Vec::new(),
+                counters: 0,
+                conditions: Default::default(),
+                face_down: false,
+            }),
+            Put::Stadium => copy.state.stadium = vec![card],
+        }
+        copy
     }
 
     /// The lockouts from attacks in force on the player this turn (`lockout::lockouts`).

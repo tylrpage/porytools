@@ -153,8 +153,10 @@ impl Map {
             Source::Action(Action::Attach) => "attach an Energy".to_string(),
             Source::Action(Action::Bench) => "bench".to_string(),
             Source::Action(Action::Evolve) => "evolve".to_string(),
+            Source::Action(Action::Tool) => "attach a Tool".to_string(),
+            Source::Action(Action::Stadium) => "play a Stadium".to_string(),
             Source::Trainer(p) | Source::AttachTrigger(p) => name(p),
-            Source::Ability { print, .. } | Source::Continuous(print) => {
+            Source::Ability { print, .. } => {
                 let card = cards.of_print(print);
                 let ability = card.and_then(|c| c.abilities.first()).map(|a| a.name.clone());
                 format!(
@@ -179,6 +181,7 @@ fn place(spot: Spot) -> &'static str {
         Spot::Bench => "Bench",
         Spot::OnActive => "attached to the Active",
         Spot::OnBench => "attached to a Benched Pokémon",
+        Spot::Stadium => "Stadium in play",
     }
 }
 
@@ -226,7 +229,6 @@ fn dump(
                 let onto = if m.onto { " onto what it evolves from" } else { "" };
                 format!("{what}{} → {}{onto}", place(m.from), place(m.to))
             })
-            .chain(entry.makes.iter().map(|p| format!("makes {}", p.describe(cards))))
             .collect();
         let status = match map.status(i, s, player) {
             Status::Alive => "alive".to_string(),
@@ -236,12 +238,25 @@ fn dump(
                 for_the_turn: true,
             } => format!("dead for the turn (p{piece})"),
             Status::Dead { piece, .. } => format!("dead (p{piece} has no way)"),
+            Status::NoNearer => format!(
+                "dead (on a copy with the card put into play, p{} is no nearer)",
+                way.serves
+            ),
         };
         writeln!(
             w,
-            "  w{i}  {} → p{}  needs {}  moves {}: {status}",
+            "  w{i}  {} → p{} [puts a card {}]  needs {}  moves {}: {status}",
             map.way_name(i, cards),
             way.serves,
+            match way.to {
+                Spot::Hand => "into the hand",
+                Spot::Discard => "into the discard pile",
+                Spot::Active => "into the Active Spot",
+                Spot::Bench => "onto the Bench",
+                Spot::OnActive => "onto the Active",
+                Spot::OnBench => "onto a Benched Pokémon",
+                Spot::Stadium => "into play as the Stadium",
+            },
             needs.join(", "),
             moves.join("; "),
         )
