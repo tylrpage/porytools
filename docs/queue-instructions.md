@@ -7,6 +7,11 @@ applies as always; this file says what changes when nobody is watching.
 - **Building:** an issue is a ticket. Build it with the `tdd` skill at the seams the issue
   names, expected values from card text, rulings and real logs, never from the code. Card
   issues use the `card-file` skill; write the card files yourself (no `card-writer` agent).
+- **Solver changes generalize** (`CLAUDE.md`, "Generalize, always"): before building, ask
+  whether the change can be one rule shared by every goal, judging cards by what their
+  effects actually do here, and which existing rules are the same question. If the ticket
+  asks for a special case that a general rule would cover, build the general rule when it
+  stays in the ticket's scope, else park and say so.
 - **Rulings:** follow `docs/rulings.md` (owner rulings, then the rulebook, then the
   compendium). A ruling one of them settles is not a question: cite the source in the card
   file. Park only when none settles it, quoting what each says.

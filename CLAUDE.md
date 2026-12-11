@@ -124,6 +124,12 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   only declare pieces; line rules belong to pieces, never to goal parts, and are written once
   ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md), decided, being built). The M6 expectimax is only the tests' reference: never run automatically
   when it takes over a minute; a bigger run needs the owner's OK and a time estimate.
+  **Generalize, always** (owner, 2026-12-10, critical): one rule shared by every goal where
+  possible; judge a card by what its effect actually does on this board and decklist (applied
+  by the engine, read against the ways left), never by its kind or a feature of its card file
+  ("raises a cost", "a restriction") or a decklist-wide test. Before building a solver
+  change, ask whether it generalizes, and which existing or future rules are the same
+  question; a per-card or per-goal special case is whack-a-mole and needs the owner's OK.
 - Turns are one global number internally; the UI always shows the player's own count.
 
 ## Cards
