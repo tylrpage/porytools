@@ -506,5 +506,8 @@ diff for anything that mustn't be in a public repo.
 - [ ] If a small board (`solver/src/solver/tests/small_boards.rs`) or the wide run's games
       use the card, their kept odds are the plain search's before it: rewrite them (the
       commands are in each list's test; `docs/solver.md`, "Testing a speed-up")
+- [ ] If the card moves the positions baseline or a kept node past the tests' cap, record
+      it again and update those tests in the same change (owner, 2026-12-11; `docs/solver.md`,
+      the positions baseline); note the nodes that moved. Don't leave the card unregistered for it
 - [ ] The card ends fully supported: `cargo test` green and `card-support.json` shows it as
       `{"review":"draft"}`; committed

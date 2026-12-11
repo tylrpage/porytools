@@ -921,7 +921,9 @@ that fails anyway is flagged before the WASM stops, so the worker answers Too bi
 (`tooBigIfOutOfMemory`). A Too big from memory says so in the report (`tooBig.memory`). The
 **tests keep their own cap**, the old 250,000 (`TEST_CAP`, `tests/common/report.rs`): the
 positions baseline, the report fixtures and the kept comparisons are recorded at it, so the
-page's cap moves neither them nor the test run's time.
+page's cap moves neither them nor the test run's time. **Few large tests** (owner,
+2026-12-11): a card or a scenario is tested on a small board built for it; only a few large,
+realistic nodes are kept, since their positions rise as more cards are supported.
 
 **Too big names the draw** (M6b 42). Each group of a draw played is at least a position, so a
 draw whose groups that can happen outnumber the positions the cap has left answers Too big at
@@ -2800,7 +2802,11 @@ positions at the baseline (743 of them, a few seconds); all 812 are
 `cargo test --test solver_missed_lines -- --ignored --nocapture` (under a minute on 20 cores since M6b 39; its nodes run on every core and it prints the slowest), run at the
 end of each step of the build. The baseline stays as recorded;
 `PORYTOOLS_REWRITE_POSITIONS=1` records it again, on purpose (a kept node added or removed, or
-a fall the owner accepts). The report fixtures run one per thread, so the slowest sets the
+a fall the owner accepts). **A card that changes moves the tests that hold it** (owner,
+2026-12-11): when a card file is added or changed and a kept node's positions or odds move
+because of what the card now does, record the baseline again and update the tests (a node
+past the cap now expects Too big) in the same change; don't hold the card back for it. The
+change notes which nodes moved. The report fixtures run one per thread, so the slowest sets the
 time.
 
 ## The line tree
