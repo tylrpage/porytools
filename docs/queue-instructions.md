@@ -19,7 +19,11 @@ applies as always; this file says what changes when nobody is watching.
   card file or by kind rather than applied by the engine.
 - **Rulings:** follow `docs/rulings.md` (owner rulings, then the rulebook, then the
   compendium). A ruling one of them settles is not a question: cite the source in the card
-  file. Park only when none settles it, quoting what each says.
+  file. Park only when none settles it, quoting what each says. **This includes your
+  defaults** (owner, 2026-12-11): a default about how a card or rule works in play is a
+  rules question. Search the compendium for the card and its wording before listing it,
+  and cite the ruling (URL and date) beside the default, or say which searches found
+  nothing. Never write "rulings may…" unchecked; the unblock session doesn't do this for you.
 - **Checks:** the stop hooks run `tsc`, `oxlint` and `clippy`. After changing Rust types run
   `cargo test` from `solver/` and `npm run wasm`. After `npm run cards`, run `cargo test`.
 - **After a card file changes:** run
