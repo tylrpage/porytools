@@ -43,7 +43,11 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
   for each ("the turn's Stadium play is a limit of the game"). A new one fails the test until
   it is justified in the list or the card is judged by its effect. Claude sorts the list into
   those that are plainly a limit of the game and those that need the owner's judgment; the
-  list shrinks as the map lands.
+  list shrinks as the map lands. The test is `solver/tests/by_kind_count.rs` and the list
+  `solver/tests/by_kind_reads.md` beside it: one row per file, function and read, with its
+  count and reason. It counts `solver/src/solver/` but its tests, and the card file's
+  kind-only variants (`CardEffect::Tool`, `CardEffect::Stadium`, `CardEffect::Item(_)`) as
+  reads too; the engine and the card DSL are not counted.
 
 **Considered options:** keeping the rule as a paragraph in `CLAUDE.md` and the queue
 instructions (two copies since 2026-12-10, already worded differently, and nothing a session

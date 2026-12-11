@@ -2902,7 +2902,8 @@ explained before the step lands. The ten goals' positions, odds and time are rep
 and after, as for every solver ticket.
 
 **The first ticket** is ADR 0009's by-kind count: the test and its first list, sorted into
-reads that are plainly a limit of the game and reads that need the owner's judgment.
+reads that are plainly a limit of the game and reads that need the owner's judgment (built:
+`solver/tests/by_kind_reads.md`).
 
 ## The line tree
 
