@@ -165,6 +165,16 @@ pub const BLANK_STAGE_2: &str = "TEST-44";
 /// a Knock Out from an Ability's counters, mid-turn.
 pub const HEXING_POKEMON: &str = "TEST-45";
 
+/// A test-only Item: "Flip a coin. If heads, during this turn, your Pokémon's attacks do 30
+/// more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."
+/// (`test_only/lucky_damage_item.rs`): a "During this turn" effect under a coin flip.
+pub const LUCKY_DAMAGE_ITEM: &str = "TEST-46";
+
+/// A test-only Item: "If you have Riolu in play, during this turn, your Pokémon's attacks do 30
+/// more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."
+/// (`test_only/riolu_damage_item.rs`): a "During this turn" effect under a condition.
+pub const RIOLU_DAMAGE_ITEM: &str = "TEST-47";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -288,7 +298,11 @@ const TEST_ONLY_CARDS: &str = r#"[
      "types": ["Psychic"], "tags": [], "abilities": [], "attacks": [], "retreat": 1, "rules": [], "id": "TEST-44"},
     {"kind": "pokemon", "name": "Hexing Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Psychic"], "tags": [],
      "abilities": [{"name": "Hex", "text": "Once during your turn, you may put 3 damage counters on your opponent's Active Pokémon."}],
-     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-45"}
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-45"},
+    {"kind": "trainer", "name": "Lucky Damage Item", "trainer": "Item", "id": "TEST-46",
+     "rules": ["Flip a coin. If heads, during this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]},
+    {"kind": "trainer", "name": "Riolu Damage Item", "trainer": "Item", "id": "TEST-47",
+     "rules": ["If you have Riolu in play, during this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

@@ -347,6 +347,7 @@ export class Describer {
       case 'coinFlip':
         return [`Coin flip: ${c.result}`]
       case 'choose':
+        if (c.what === 'duringThisTurn') return ['Its "during this turn" effect is in force']
         return [`Choose ${c.what}: ${c.value}`]
     }
   }

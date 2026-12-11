@@ -1,9 +1,9 @@
 // Kieran (PRE-113): "Choose 1: • Switch your Active Pokémon with 1 of your Benched Pokémon.
 // • During this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active
 // Pokémon ex and Active Pokémon V (before applying Weakness and Resistance)."
-// The +30 is damage done (damage step 2), declared and applied in M8; no offered goal reads
-// damage yet, so the card is supported (ADR 0006). Pokémon V aren't in Standard (no card in
-// cards.json is one), so the target filter is Pokémon ex alone.
+// The +30 is damage done (damage step 2, before Weakness and Resistance), in force for the rest
+// of the turn when the damage mode is the one that ran (M8 12, read from the record). Pokémon V
+// aren't in Standard (no card in cards.json is one), so the target filter is Pokémon ex alone.
 
 card! {
     name: "Kieran",
@@ -20,7 +20,7 @@ mod tests {
     use crate::cards::support::Offered;
     use crate::cards::testing::*;
     use crate::cards::{Review, Status, status, status_against};
-    use crate::engine::{Choice, ChoiceKind, Command, Pause, Pick, Session};
+    use crate::engine::{Choice, ChoiceKind, Command, Outcome, Pause, Pick, Session};
     use crate::game::action::{ChangeKind, Loc, Zone};
     use crate::game::record::Contents;
     use crate::solver::{GoalKind, Horizon};
@@ -103,7 +103,7 @@ mod tests {
     }
 
     #[test]
-    fn the_second_mode_moves_nothing_on_the_table() {
+    fn the_second_mode_moves_nothing_on_the_table_and_marks_its_effect_in_force() {
         let mut s = board(1);
         let active = s.state().players[0].active.as_ref().unwrap().stack.clone();
         let kieran = play_kieran(&mut s);
@@ -116,6 +116,11 @@ mod tests {
                 ChangeKind::Move {
                     cards: vec![kieran],
                     to: to(Zone::Pending)
+                },
+                // Its first (only) "During this turn" effect is in force.
+                ChangeKind::Choose {
+                    what: "duringThisTurn".into(),
+                    value: "0".into()
                 },
                 ChangeKind::Move {
                     cards: vec![kieran],
@@ -174,13 +179,91 @@ mod tests {
     }
 
     #[test]
-    fn it_is_supported_against_the_offered_goals_and_unsupported_once_a_goal_reads_damage() {
+    fn it_is_supported_and_stays_so_when_a_goal_reads_damage() {
         let card = cards().of_print(KIERAN).unwrap();
         assert_eq!(status(card), Status::Supported(Review::Draft));
         let with_damage = Offered {
             goals: &[GoalKind::InHand, GoalKind::Damage],
             horizons: &[Horizon::ThisTurn],
         };
-        assert_eq!(status_against(card, &with_damage), Status::Unsupported);
+        assert_eq!(
+            status_against(card, &with_damage),
+            Status::Supported(Review::Draft)
+        );
+        assert!(crate::cards::support::parts(card).iter().all(|p| p.applied));
+    }
+
+    const PIKACHU_EX: &str = "PRE-28"; // Weakness Fighting
+    const TATSUGIRI_EX: &str = "SSP-142"; // no Weakness
+
+    /// Going second, Makuhita (Corkscrew Punch {F}: 10) Active with a Fighting Energy, another
+    /// Makuhita Benched, a Fighting Energy and Kieran in hand, against `defender`.
+    fn facing_with_kieran(defender: &str) -> Session<'static> {
+        let s = facing_going_second(
+            &[MAKUHITA, MAKUHITA, FIGHTING, FIGHTING, KIERAN],
+            1,
+            &[defender],
+            0,
+        );
+        with_on_active(&s, 0, &[FIGHTING])
+    }
+
+    /// The damage the attack at `position` does to their Active.
+    fn damage(s: &mut Session, position: u8) -> u32 {
+        let target = opponents_active(s);
+        let changes = attack(s, position);
+        assert_checks(s);
+        changes
+            .iter()
+            .find_map(|c| match c {
+                ChangeKind::Damage { pokemon, amount } if *pokemon == target => Some(*amount),
+                _ => None,
+            })
+            .expect("damage to their Active")
+    }
+
+    #[test]
+    fn the_damage_mode_adds_30_to_an_active_ex_before_weakness() {
+        // Tatsugiri ex has no Weakness: 10 + 30. Pikachu ex is weak to Fighting: (10 + 30) × 2.
+        for (ex, amount) in [(TATSUGIRI_EX, 40), (PIKACHU_EX, 80)] {
+            let mut s = facing_with_kieran(ex);
+            play_kieran(&mut s);
+            s.answer(&[Pick::Count(1)]).unwrap();
+            assert_eq!(damage(&mut s, 0), amount, "{ex}");
+        }
+    }
+
+    #[test]
+    fn the_damage_mode_adds_nothing_against_a_pokemon_that_is_not_ex() {
+        let mut s = facing_with_kieran(MAKUHITA);
+        play_kieran(&mut s);
+        s.answer(&[Pick::Count(1)]).unwrap();
+        assert_eq!(damage(&mut s, 0), 10);
+    }
+
+    #[test]
+    fn the_switch_mode_adds_nothing() {
+        // The Benched Makuhita comes Active and gets this turn's Energy: 10 × 2 for Weakness.
+        let mut s = facing_with_kieran(PIKACHU_EX);
+        play_kieran(&mut s);
+        s.answer(&[Pick::Count(0)]).unwrap();
+        let card = in_hand(&s, FIGHTING)[0];
+        let onto = s.state().players[0].active.as_ref().unwrap().stack[0];
+        s.submit(Command::AttachEnergy { card, onto }).unwrap();
+        assert_eq!(damage(&mut s, 0), 20);
+    }
+
+    #[test]
+    fn the_damage_mode_ends_with_the_turn() {
+        let mut s = facing_with_kieran(PIKACHU_EX);
+        play_kieran(&mut s);
+        s.answer(&[Pick::Count(1)]).unwrap();
+        // Both players draw Makuhita; the opponent ends their turn without playing.
+        for player in [1, 0] {
+            s.submit(Command::EndTurn).unwrap();
+            s.call(Outcome::Cards(prints(&[MAKUHITA]))).unwrap();
+            assert_eq!(s.pause(), &Pause::Commands(player));
+        }
+        assert_eq!(damage(&mut s, 0), 20);
     }
 }

@@ -32,11 +32,13 @@ pub mod hexing_test_pokemon;
 pub mod item_search_item;
 pub mod knock_out_draw_pokemon;
 pub mod light_test_stadium;
+pub mod lucky_damage_item;
 pub mod makuhita_draw_pokemon;
 pub mod piercing_test_pokemon;
 pub mod plain_test_stadium;
 pub mod recycle_item;
 pub mod remover_test_pokemon;
+pub mod riolu_damage_item;
 pub mod search_2_item;
 pub mod shield_test_tool;
 pub mod soft_test_stadium;
@@ -77,11 +79,13 @@ pub const ALL: &[fn() -> CardDef] = &[
     item_search_item::def,
     knock_out_draw_pokemon::def,
     light_test_stadium::def,
+    lucky_damage_item::def,
     makuhita_draw_pokemon::def,
     piercing_test_pokemon::def,
     plain_test_stadium::def,
     recycle_item::def,
     remover_test_pokemon::def,
+    riolu_damage_item::def,
     search_2_item::def,
     shield_test_tool::def,
     soft_test_stadium::def,

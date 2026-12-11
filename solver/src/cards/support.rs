@@ -6,7 +6,7 @@
 
 use crate::card_data::{Card, Kind};
 use crate::engine::continuous::Source;
-use crate::engine::{ContinuousEffect, ContinuousKind, Effect, ValueKind};
+use crate::engine::{ContinuousEffect, ContinuousKind, ValueKind};
 use crate::solver::{GoalKind, Horizon};
 
 use super::{CardEffect, PokemonEffect, attack_script, energy_may_provide, of};
@@ -109,9 +109,9 @@ pub struct Part<'c> {
 
 /// Every part of the card: a Pokémon's Ability and attacks, a Trainer's or Energy's own
 /// effect, then each continuous effect its card file declares, then each "During this turn"
-/// effect in its scripts (`during_this_turn`): applied as its kind is when a played card's
-/// script always runs it (`continuous::this_turn`), never under a condition, a coin flip, a
-/// mode, or in a Pokémon's script.
+/// effect in its scripts (`during_this_turn`): a Trainer's applied as its kind is, wherever it
+/// sits in the script (a step, a mode, a coin flip's heads, a condition: in force when it ran,
+/// `continuous::this_turn`), never one in a Pokémon's script.
 pub fn parts(card: &Card) -> Vec<Part<'_>> {
     let file = of(&card.id);
     let mut out = Vec::new();
@@ -174,16 +174,8 @@ pub fn parts(card: &Card) -> Vec<Part<'_>> {
         });
     }
     for (name, script) in scripts(card, file.map(|def| &def.effect)) {
-        let mut declared = Vec::new();
-        this_turn(&script.steps, &mut declared);
-        let in_force = |e: &ContinuousEffect| {
-            card.kind == Kind::Trainer
-                && script
-                    .steps
-                    .iter()
-                    .any(|step| matches!(step, Effect::ThisTurn(top) if std::ptr::eq(&**top, e)))
-        };
-        out.extend(declared.into_iter().map(|e| match &e.kind {
+        let in_force = |_: &ContinuousEffect| card.kind == Kind::Trainer;
+        out.extend(script.during_this_turn().into_iter().map(|e| match &e.kind {
             ContinuousKind::Modifier(kind) => Part {
                 name,
                 affects: Affects::Value(kind.value()),
@@ -223,19 +215,6 @@ fn scripts<'c>(
             ability.chain(attacks).collect()
         }
         _ => Vec::new(),
-    }
-}
-
-/// The "During this turn" effects among the steps and the effects inside them.
-fn this_turn<'e>(steps: &'e [Effect], out: &mut Vec<&'e ContinuousEffect>) {
-    for step in steps {
-        match step {
-            Effect::ThisTurn(effect) => out.push(effect),
-            Effect::When { then, .. } => this_turn(std::slice::from_ref(then), out),
-            Effect::FlipCoin { heads: Some(heads) } => this_turn(std::slice::from_ref(heads), out),
-            Effect::Modes(modes) => modes.iter().for_each(|mode| this_turn(mode, out)),
-            _ => {}
-        }
     }
 }
 
@@ -304,9 +283,13 @@ mod tests {
     }
 
     #[test]
-    fn a_during_this_turn_damage_effect_is_not_applied_yet() {
-        // Kieran's "During this turn, … 30 more damage to your opponent's Active Pokémon ex".
-        assert_eq!(status_against(card("PRE-113"), &WITH_DAMAGE), Status::Unsupported);
+    fn a_during_this_turn_damage_effect_in_a_mode_is_applied() {
+        // Kieran's "During this turn, … 30 more damage to your opponent's Active Pokémon ex",
+        // its second mode.
+        assert_eq!(
+            status_against(card("PRE-113"), &WITH_DAMAGE),
+            Status::Supported(Review::Draft)
+        );
     }
 
     #[test]

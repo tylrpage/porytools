@@ -913,6 +913,16 @@ fn building_source(s: &Session) -> Id {
     }
 }
 
+/// The place of a "During this turn" effect that runs now among those of the script of the
+/// card being played (`Script::during_this_turn`). None outside a `playCard`.
+fn this_turn_place(s: &Session, effect: &super::ContinuousEffect) -> Option<usize> {
+    let Some(ActionKind::PlayCard { card, .. }) = s.building.as_ref().map(|b| &b.action.kind) else {
+        return None;
+    };
+    let script = s.card(*card).and_then(|c| cards::of(&c.id)?.effect.script())?;
+    script.during_this_turn().iter().position(|e| **e == *effect)
+}
+
 /// A mode's steps, next in the queue.
 fn queue_mode(s: &mut Session, player: Player, mode: &[Effect]) {
     for effect in mode.iter().rev() {
@@ -1510,10 +1520,17 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                     }
                 }
             }
-            Effect::MoreDamageThisTurn { .. }
-            | Effect::ThisTurn(_)
-            | Effect::Lockout(_)
-            | Effect::Unclassified => Ok(None),
+            Effect::ThisTurn(ref effect) => {
+                // Marks it in force: `continuous::this_turn` reads the mark (M8 12).
+                if let Some(at) = this_turn_place(s, effect) {
+                    s.change(ChangeKind::Choose {
+                        what: super::continuous::DURING_THIS_TURN.into(),
+                        value: at.to_string(),
+                    })?;
+                }
+                Ok(None)
+            }
+            Effect::MoreDamageThisTurn { .. } | Effect::Lockout(_) | Effect::Unclassified => Ok(None),
             Effect::Modes(ref modes) => match offered_modes(s, player, modes)[..] {
                 [] => Ok(None),
                 [only] => {

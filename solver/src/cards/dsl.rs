@@ -171,6 +171,26 @@ impl Script {
         self.rules = self.rules.and(next.rules);
         self
     }
+
+    /// Its "During this turn, …" effects (`during_this_turn`), wherever they sit: a step, or
+    /// inside a mode, a coin flip's heads or a condition, in script order. A `duringThisTurn`
+    /// mark names one by its place in this list.
+    pub fn during_this_turn(&self) -> Vec<&crate::engine::ContinuousEffect> {
+        fn walk<'e>(steps: &'e [Effect], out: &mut Vec<&'e crate::engine::ContinuousEffect>) {
+            for step in steps {
+                match step {
+                    Effect::ThisTurn(effect) => out.push(effect),
+                    Effect::When { then, .. } => walk(std::slice::from_ref(then), out),
+                    Effect::FlipCoin { heads: Some(heads) } => walk(std::slice::from_ref(heads), out),
+                    Effect::Modes(modes) => modes.iter().for_each(|mode| walk(mode, out)),
+                    _ => {}
+                }
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.steps, &mut out);
+        out
+    }
 }
 
 impl From<Effect> for Script {

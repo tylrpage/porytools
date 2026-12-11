@@ -284,10 +284,14 @@ fn placed(s: &Session) -> Vec<Placed<'static>> {
     out
 }
 
-/// The "During this turn, …" effects in force (`Source::ThisTurn`): each step
-/// `Effect::ThisTurn` of the card file of a card a player played this turn (a `playCard`),
-/// owned by that player, with no holder. Only a step the card always runs, as
-/// `more_damage_this_turn` reads them.
+/// The `what` of the `choose` change that marks a "During this turn, …" effect in force: its
+/// `value` is the effect's place in the played card's `Script::during_this_turn`.
+pub(crate) const DURING_THIS_TURN: &str = "duringThisTurn";
+
+/// The "During this turn, …" effects in force (`Source::ThisTurn`): each effect a `playCard`
+/// of this turn marks in force (a `duringThisTurn` change, written as its step ran: the mode
+/// chosen, the coin flip's heads, the condition as it was checked), owned by that player, with
+/// no holder. The same for every card.
 fn this_turn(s: &Session) -> Vec<Placed<'static>> {
     let mut out = Vec::new();
     for step in s
@@ -303,14 +307,23 @@ fn this_turn(s: &Session) -> Vec<Placed<'static>> {
         let Some(script) = s.card(card).and_then(|c| cards::of(&c.id)?.effect.script()) else {
             continue;
         };
-        out.extend(script.steps.iter().filter_map(|step| match step {
-            super::Effect::ThisTurn(effect) => Some(Placed {
-                effect,
-                owner: player,
-                holder: None,
-            }),
-            _ => None,
-        }));
+        let effects = script.during_this_turn();
+        out.extend(
+            step.action
+                .changes
+                .iter()
+                .filter_map(|change| match &change.kind {
+                    crate::game::action::ChangeKind::Choose { what, value } if what == DURING_THIS_TURN => {
+                        let effect = *effects.get(value.parse::<usize>().ok()?)?;
+                        Some(Placed {
+                            effect,
+                            owner: player,
+                            holder: None,
+                        })
+                    }
+                    _ => None,
+                }),
+        );
     }
     out
 }

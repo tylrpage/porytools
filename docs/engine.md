@@ -308,8 +308,8 @@ damage counters placed by an effect (M8 06); "is damaged by an attack" triggers 
   ladder Knocks Out is read before any leaves play. "Takes 1 fewer" (Lillie's Pearl, a Tool)
   and "take 1 more" (Briar, a Supporter's "During this turn") both count; changes add up,
   not below 0. A "During this turn, …" step of a played card is in force for its player for
-  the rest of the turn, whatever its kind, when the card always runs it (not under a
-  condition, a coin flip or a mode, so Kieran's damage mode still isn't).
+  the rest of the turn, whatever its kind, once the step has run (M8 12: see "Choose 1"
+  modes).
 - **"Knocked Out by damage from an attack"**: a Knock Out right after an `attack` action
   whose `damage` change hit that Pokémon (earlier damage counters on it don't matter). Not
   counters an attack's text placed, not Checkup, not an Ability. One query for every card
@@ -568,8 +568,15 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   just runs; the card would do nothing only when every mode would. The solver's facts read
   each mode as its own effects. Built in M6b 07 (`choose_one`). A "During this turn, …"
   continuous effect from a played card (`during_this_turn`, `Source::ThisTurn`) is in force
-  for the rest of the turn when the card always runs it (M8 03, Briar); inside a mode it
-  isn't applied yet, so Kieran's damage mode counts as not applied for support.
+  for its player for the rest of the turn once its step runs, wherever the step sits: always
+  (Briar, M8 03), in the mode chosen (Kieran's damage mode), on a coin flip's heads, or under
+  a condition that held when it was checked (a later change of the board doesn't turn it on
+  or off). As the step runs it writes a `choose` change, `what: "duringThisTurn"`, `value`
+  its place among the card file's "During this turn" effects (script order, modes, heads and
+  conditions included); `continuous::this_turn` reads those marks from this turn's `playCard`
+  actions, the same for every card (M8 12). So every Trainer's "During this turn" effect
+  counts as applied for support as its kind is; one in a Pokémon's script (an attack or
+  Ability) isn't read yet. A record without the mark (a Live import) has none in force.
 
 ### The turn and when effects end
 
