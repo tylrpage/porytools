@@ -129,6 +129,10 @@ pub const PLAIN_STADIUM: &str = "TEST-41";
 /// "Flip 3 coins. This attack does 50 less damage for each heads."
 /// (`test_only/waning_test_pokemon.rs`): damage less for each, not below 0.
 pub const WANING_POKEMON: &str = "TEST-42";
+/// A test-only Basic Fighting Pokémon whose attack Pierce {F}, 10, says "This attack's damage
+/// isn't affected by any effects on your opponent's Active Pokémon."
+/// (`test_only/piercing_test_pokemon.rs`): damage step 5 skipped, Weakness still applied.
+pub const PIERCING_POKEMON: &str = "TEST-43";
 
 /// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
 /// "Put up to 2 Pokémon from your discard pile into your hand." (`test_only/gathering_test_pokemon.rs`):
@@ -158,7 +162,6 @@ pub const USED_AS_BLANK: &[&str] = &[
     "MEG-56",  // Alakazam
     "ASC-159", // Drakloak
     "ASC-160", // Dragapult ex
-    "MEG-75",  // Solrock
     "MEG-127", // Risky Ruins
 ];
 
@@ -267,7 +270,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "pokemon", "name": "Waning Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
      "abilities": [], "attacks": [
         {"name": "Wane", "cost": [], "damage": "100-", "text": "Flip 3 coins. This attack does 50 less damage for each heads."}],
-     "retreat": 1, "rules": [], "id": "TEST-42"}
+     "retreat": 1, "rules": [], "id": "TEST-42"},
+    {"kind": "pokemon", "name": "Piercing Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Fighting"], "tags": [],
+     "abilities": [], "attacks": [
+        {"name": "Pierce", "cost": ["Fighting"], "damage": "10", "text": "This attack's damage isn't affected by any effects on your opponent's Active Pokémon."}],
+     "retreat": 1, "rules": [], "id": "TEST-43"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

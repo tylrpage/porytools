@@ -725,11 +725,19 @@ mod tests {
     #[test]
     fn a_basic_unsupported_only_for_its_attacks_is_known() {
         // Owner, 2026-12-10 (#118): benching a Basic does nothing an attack could change this
-        // turn, so one whose only unsupported parts are attacks can be a free thin. Solrock
-        // (Cosmic Beam) stays unsupported on the site.
-        let solrock = testing::cards().of_print("MEG-75").unwrap();
-        assert_eq!(cards::status(solrock), cards::Status::Unsupported);
-        assert!(known(solrock));
+        // turn, so one whose only unsupported parts are attacks can be a free thin. It stays
+        // unsupported on the site.
+        let card = testing::cards()
+            .iter()
+            .find(|c| {
+                c.is_basic_pokemon()
+                    && c.abilities.is_empty()
+                    && c.attacks.iter().any(|a| !a.text.is_empty())
+                    && cards::of(&c.id).is_none()
+                    && cards::status(c) == cards::Status::Unsupported
+            })
+            .expect("a Basic with no Ability, an attack with text and no card file");
+        assert!(known(card), "{}", card.name);
     }
 
     #[test]

@@ -141,6 +141,12 @@ A continuous effect that changes, sets or ignores one value (damage, a cost, HP,
 limit…). Worked out each time, never stored.
 _Avoid_: buff, status effect
 
+**Attack rules**:
+An attack's own text about its damage rules: "If …, this attack does nothing", "isn't
+affected by Weakness or Resistance", "isn't affected by any effects on your opponent's Active
+Pokémon". Part of the attack's script, not a continuous effect.
+_Avoid_: attack modifier (a modifier is a continuous effect)
+
 **Continuous effect**:
 An effect that holds while its source is there (a Tool or Special Energy attached, an
 Ability of a Pokémon in play, the Stadium in play): a modifier or a restriction, applied to

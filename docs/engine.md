@@ -324,11 +324,13 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
   the opponent; effects on the attacker don't apply to it either, and only a prevention that
   covers the Pokémon's own attacks stops it ("prevent all damage done to this Pokémon by
   attacks"), not one limited to "attacks from your opponent's Pokémon".
-- **An attack's own damage rules**, attack modifiers in its card file: "If …, this attack
+- **An attack's own damage rules** (**attack rules**), on the attack's script in its card file: "If …, this attack
   does nothing" (checked before any damage or text; no damage, no text, the turn still ends);
   "isn't affected by Weakness or Resistance" (skips steps 3–4); "isn't affected by any
   effects on your opponent's Active Pokémon" (skips step 5). Cosmic Beam's "Lunatone on your
-  Bench" is `in_play_named("Lunatone").on_bench()`.
+  Bench" is `in_play_named("Lunatone").on_bench()`. Built (M8 05): the rules sit on the
+  attack's script; "does nothing" is checked as the attack resolves, after Confusion's flip,
+  and the attack is legal either way (a Can attack part reads only that).
 - **A second attack** (Festival Lead: "this Pokémon may use an attack it has twice"): after
   the first attack and its check ladder, the turn doesn't end; `Attack` is offered again
   (any of its attacks, its cost met again by the Energy still attached, Confusion flipped

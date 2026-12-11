@@ -32,6 +32,7 @@ pub mod item_search_item;
 pub mod knock_out_draw_pokemon;
 pub mod light_test_stadium;
 pub mod makuhita_draw_pokemon;
+pub mod piercing_test_pokemon;
 pub mod plain_test_stadium;
 pub mod recycle_item;
 pub mod remover_test_pokemon;
@@ -75,6 +76,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     knock_out_draw_pokemon::def,
     light_test_stadium::def,
     makuhita_draw_pokemon::def,
+    piercing_test_pokemon::def,
     plain_test_stadium::def,
     recycle_item::def,
     remover_test_pokemon::def,

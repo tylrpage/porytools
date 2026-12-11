@@ -2,6 +2,7 @@
 //! opponent's Active, and self-damage. The steps are worked out from the modifiers in force
 //! (`continuous`) and combined by `order`, a plain function of them.
 
+use crate::cards::dsl::AttackRules;
 use crate::game::{Id, Player};
 
 use super::{Amount, Session};
@@ -19,6 +20,22 @@ pub struct Steps {
     pub defender: Vec<Amount>,
     /// Step 6: a prevention stops all of it.
     pub prevented: bool,
+}
+
+impl Steps {
+    /// These steps less the ones an attack's own rules skip: "isn't affected by Weakness or
+    /// Resistance" skips steps 3–4, "isn't affected by any effects on your opponent's Active
+    /// Pokémon" step 5 (not Weakness, Resistance or prevention).
+    pub fn under(mut self, rules: &AttackRules) -> Steps {
+        if rules.no_weakness_or_resistance {
+            self.weakness = false;
+            self.resistance = false;
+        }
+        if rules.no_effects_on_defending {
+            self.defender.clear();
+        }
+        self
+    }
 }
 
 /// The damage after steps 2–6, from step 1's `base`. Step 2: sets, then reductions, then
@@ -217,6 +234,46 @@ mod tests {
         assert_eq!(order(30, &steps), 0);
     }
 
+    #[test]
+    fn skipping_step_5_still_applies_weakness_and_prevention() {
+        let rules = AttackRules {
+            no_effects_on_defending: true,
+            ..AttackRules::default()
+        };
+        // 70 × 2, the −30 on the Defending Pokémon skipped.
+        let steps = Steps {
+            weakness: true,
+            defender: vec![by(-30)],
+            ..Steps::default()
+        };
+        assert_eq!(order(70, &steps.clone().under(&rules)), 140);
+        assert_eq!(order(70, &steps), 110);
+        let prevented = Steps {
+            prevented: true,
+            ..steps
+        };
+        assert_eq!(order(70, &prevented.under(&rules)), 0);
+    }
+
+    #[test]
+    fn skipping_weakness_and_resistance_still_applies_step_5() {
+        let rules = AttackRules {
+            no_weakness_or_resistance: true,
+            ..AttackRules::default()
+        };
+        let weak = Steps {
+            weakness: true,
+            defender: vec![by(-10)],
+            ..Steps::default()
+        };
+        assert_eq!(order(70, &weak.under(&rules)), 60);
+        let resisted = Steps {
+            resistance: true,
+            ..Steps::default()
+        };
+        assert_eq!(order(70, &resisted.under(&rules)), 70);
+    }
+
     /// Through the engine: an attack's `damage` change with the modifiers in force.
     mod engine {
         use crate::cards::testing::*;
@@ -302,6 +359,15 @@ mod tests {
             assert_eq!(damage_done(&mut s), Some(10));
             let mut s = duel(MEDITITE, &[], MEWTWO, &[], &[PLAIN_STADIUM]);
             assert_eq!(damage_done(&mut s), Some(10));
+        }
+
+        #[test]
+        fn an_attack_not_affected_by_effects_on_the_defending_pokemon_still_applies_weakness() {
+            // Pierce: 10 × 2, Soft Test Stadium's −10 skipped; Guard Test Tool still prevents it.
+            let mut s = duel(PIERCING_POKEMON, &[], PIKACHU_EX, &[], &[SOFT_STADIUM]);
+            assert_eq!(damage_done(&mut s), Some(20));
+            let mut s = duel(PIERCING_POKEMON, &[], PIKACHU_EX, &[GUARD_TOOL], &[]);
+            assert_eq!(damage_done(&mut s), None);
         }
 
         #[test]

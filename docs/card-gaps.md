@@ -47,7 +47,6 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   Energy JTG-159, Punk Helmet PFL-92.
 - **Non-flat damage** (built, M8 04; new counts are new `DamageCount` arms): Dipplin PRE-10
   (20×), Rabsca TEF-24 (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
-- **An attack's own rules**: Solrock ASC-106 (Cosmic Beam).
 - **Damage counters by effects**: Flutter Mane PRE-43 (Hex Hurl), Alakazam MEG-56 (Powerful
   Hand).
 - **A second attack**: Festival Lead on Dipplin PRE-10, Goldeen PRE-20, Seaking PRE-21 (its

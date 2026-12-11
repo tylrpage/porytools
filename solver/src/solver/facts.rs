@@ -384,7 +384,7 @@ impl Condition {
     /// The name of the player's Pokémon in play the condition reads, if it reads one.
     pub(crate) fn named_in_play(self) -> Option<&'static str> {
         match self {
-            Condition::InPlayNamed(name) => Some(name),
+            Condition::InPlayNamed { name, .. } => Some(name),
             Condition::PrizesRemaining { .. }
             | Condition::PrizesAtMost { .. }
             | Condition::KnockedOutLastTurn
@@ -407,7 +407,7 @@ impl Condition {
                 ..
             }
             | Condition::KnockedOutLastTurn
-            | Condition::InPlayNamed(_)
+            | Condition::InPlayNamed { .. }
             | Condition::PrizesAtMost { .. }
             | Condition::DrewCards
             | Condition::PutAnyInDeck

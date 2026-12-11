@@ -215,8 +215,9 @@ pub enum Condition {
     KnockedOutLastTurn,
     /// An earlier step of this effect drew a card ("If you drew any cards in this way").
     DrewCards,
-    /// The player has a Pokémon with this name in play ("if you have Solrock in play").
-    InPlayNamed(&'static str),
+    /// The player has a Pokémon with this name in play ("if you have Solrock in play"), or on
+    /// the Bench only ("if you have Lunatone on your Bench").
+    InPlayNamed { name: &'static str, bench: bool },
     /// `whose` side has `n` or fewer Prize cards remaining ("if your opponent has 3 or fewer
     /// Prize cards remaining").
     PrizesAtMost { whose: Whose, n: u32 },
@@ -233,7 +234,7 @@ pub enum Condition {
 
 impl Condition {
     /// `source` is the card played or the Pokémon using its Ability (any card of it).
-    fn holds(self, s: &Session, player: Player, source: Id) -> bool {
+    pub(super) fn holds(self, s: &Session, player: Player, source: Id) -> bool {
         match self {
             Condition::ThisPokemonActive => s.state.players[player as usize]
                 .active
@@ -259,10 +260,11 @@ impl Condition {
                     .iter()
                     .any(|c| matches!(&c.kind, ChangeKind::ToDeck { cards, .. } if !cards.is_empty()))
             }),
-            Condition::InPlayNamed(name) => {
+            Condition::InPlayNamed { name, bench } => {
                 let me = &s.state.players[player as usize];
                 me.active
                     .iter()
+                    .filter(|_| !bench)
                     .chain(&me.bench)
                     .any(|pk| pk.stack.last().and_then(|&id| s.card(id)).is_some_and(|c| c.name == name))
             }
@@ -277,7 +279,7 @@ impl Condition {
             Condition::KnockedOutLastTurn => !crate::game::queries::knocked_out_last_turn(&s.state, player),
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
-            Condition::InPlayNamed(_)
+            Condition::InPlayNamed { .. }
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::Switched => false,
@@ -460,6 +462,11 @@ fn script(s: &Session, card: Id) -> &'static Script {
         conditions: Vec::new(),
         costs: Vec::new(),
         steps: Vec::new(),
+        rules: crate::cards::dsl::AttackRules {
+            unless: None,
+            no_weakness_or_resistance: false,
+            no_effects_on_defending: false,
+        },
     };
     effect(s, card).and_then(CardEffect::script).unwrap_or(&BLANK)
 }
@@ -1981,5 +1988,19 @@ mod tests {
         assert!(!passes(energy(), MAKUHITA));
         assert!(!passes(energy(), RARE_CANDY));
         assert!(!passes(basic_energy(), MIST));
+    }
+
+    #[test]
+    fn on_the_bench_counts_only_benched_pokemon_with_the_name() {
+        use crate::cards::testing::facing;
+        const LUNATONE: &str = "MEG-74";
+        const SOLROCK: &str = "MEG-75";
+        // Lunatone Active, Solrock Benched.
+        let s = facing(&[LUNATONE, SOLROCK], 1, &[], 0);
+        let source = s.state().players[0].active.as_ref().unwrap().stack[0];
+        let holds = |c: Condition| c.holds(&s, 0, source);
+        assert!(holds(in_play_named("Lunatone")));
+        assert!(!holds(in_play_named("Lunatone").on_bench()));
+        assert!(holds(in_play_named("Solrock").on_bench()));
     }
 }

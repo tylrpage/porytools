@@ -179,6 +179,7 @@ const ALL: &[fn() -> CardDef] = &[
     asc::nighttime_mine::def,
     asc::psyduck::def,
     asc::riolu::def,
+    asc::solrock::def,
     asc::tool_scrapper::def,
     cri::special_red_card::def,
     dri::sacred_ash::def,
@@ -606,6 +607,18 @@ mod tests {
                 CardEffect::Stadium => card.is_stadium(),
             };
             assert!(kind_matches, "{}'s card file doesn't fit its kind", def.name);
+            // Attack rules are an attack's own.
+            let others: Vec<&Script> = match &def.effect {
+                CardEffect::Item(s) | CardEffect::Supporter(s) => vec![s],
+                CardEffect::Pokemon(p) => p.ability.iter().map(|a| &a.script).collect(),
+                CardEffect::Energy(e) => e.on_attach.iter().map(|t| &t.script).collect(),
+                CardEffect::Tool | CardEffect::Stadium => Vec::new(),
+            };
+            assert!(
+                others.iter().all(|s| s.rules == dsl::AttackRules::default()),
+                "{}: attack rules on a script that isn't an attack's",
+                def.name
+            );
             assert_eq!(
                 card.id, def.print,
                 "{} isn't {}'s display print",

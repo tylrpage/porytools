@@ -159,6 +159,7 @@ card that added it. Read the doc comment before using a word.
 | `only_if(step)` | "You can use this card only if you discard 2 other cards" (a cost) | Ultra Ball |
 | `provided(condition)` | "if you have Solrock in play" (a condition of playing it) | Lunatone |
 | `in_play_named("Solrock")` | a Pokémon of yours in play with that name | Lunatone |
+| `.on_bench()` (on `in_play_named`) | "if you have Lunatone on your Bench" (the Active doesn't count) | Solrock ASC-106 |
 | `when(condition, step)` | "If …, step" | Dudunsparce |
 | `choose_one([mode, mode, …])` | "Choose 1: • … • …" (each mode a script of steps; a mode that would do nothing isn't offered; `Mode` choice, none with one left) | Kieran |
 
@@ -217,6 +218,14 @@ card that added it. Read the doc comment before using a word.
 | `prize_cards_your_opponent_took()` | count: "for each Prize card your opponent has taken" | Pecharunt ex |
 | `your_active_is_now(Poisoned)` | "the new Active Pokémon is now Poisoned" (your own Active) | Pecharunt ex |
 | `.of(filter)` (on `switch_active()`) | "1 of your Benched Darkness Pokémon": only those are options | Pecharunt ex |
+
+**Attack rules** (an attack's own damage rules, on its script: `does_nothing_unless(c).then(…).not_affected_by_weakness_or_resistance()`; `docs/engine.md`, "Knock Outs, prizes and attacks")
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `does_nothing_unless(condition)` | "If you don't have Lunatone on your Bench, this attack does nothing." (checked before any damage or text; no change, the turn still ends; the attack stays legal) | Solrock ASC-106 |
+| `not_affected_by_weakness_or_resistance()` (alone, or `.…()` on a script) | "This attack's damage isn't affected by Weakness or Resistance." (skips damage steps 3–4) | Solrock ASC-106 |
+| `not_affected_by_effects_on_opponents_active()` (alone, or on a script) | "This attack's damage isn't affected by any effects on your opponent's Active Pokémon." (skips damage step 5, not Weakness, Resistance or prevention) | test-only Piercing Test Pokémon |
 
 **Lockout words** (an attack's lasting "can't", `docs/engine.md`, "Lockouts"; a step the attack always runs, never under a condition or a coin flip)
 
@@ -311,7 +320,7 @@ Nighttime Mine (`asc/`, a Stadium), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`,
 non-flat damage with coin flips), Pecharunt ex (`sfa/`, a filtered switch, non-flat damage by
 a count), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone
-(`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
+(`asc/`, `provided`, a discard of one kind, a limit by name), Solrock (`asc/`, attack rules), Fuecoco, Gligar, Exeggcute
 (attacks), Riolu and Mega Lucario ex (`asc/`, a lockout).
 
 ## 6. Rules the card must follow (owner rulings, `docs/engine.md`)

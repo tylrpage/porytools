@@ -124,6 +124,38 @@ pub struct Script {
     pub costs: Vec<Effect>,
     /// The effect, run in order.
     pub steps: Vec<Effect>,
+    /// An attack's own damage rules (`does_nothing_unless`,
+    /// `not_affected_by_weakness_or_resistance`, `not_affected_by_effects_on_opponents_active`):
+    /// none for any other script.
+    pub rules: AttackRules,
+}
+
+/// An attack's own damage rules (`docs/engine.md`, "Knock Outs, prizes and attacks"): what its
+/// text changes about whether it does anything and about the damage order.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct AttackRules {
+    /// "If …, this attack does nothing": checked before any damage or text.
+    pub unless: Option<Condition>,
+    /// "This attack's damage isn't affected by Weakness or Resistance": skips steps 3–4.
+    pub no_weakness_or_resistance: bool,
+    /// "This attack's damage isn't affected by any effects on your opponent's Active
+    /// Pokémon": skips step 5.
+    pub no_effects_on_defending: bool,
+}
+
+impl AttackRules {
+    /// Both rules together (a script's `then`): a flag set on either, the one condition.
+    fn and(self, other: AttackRules) -> AttackRules {
+        assert!(
+            self.unless.is_none() || other.unless.is_none(),
+            "one \"this attack does nothing\" condition per attack"
+        );
+        AttackRules {
+            unless: self.unless.or(other.unless),
+            no_weakness_or_resistance: self.no_weakness_or_resistance || other.no_weakness_or_resistance,
+            no_effects_on_defending: self.no_effects_on_defending || other.no_effects_on_defending,
+        }
+    }
 }
 
 impl Script {
@@ -136,6 +168,7 @@ impl Script {
             "conditions and costs come first: provided(…).only_if(…).then(…)"
         );
         self.steps.extend(next.steps);
+        self.rules = self.rules.and(next.rules);
         self
     }
 }
@@ -146,6 +179,7 @@ impl From<Effect> for Script {
             conditions: Vec::new(),
             costs: Vec::new(),
             steps: vec![step],
+            rules: AttackRules::default(),
         }
     }
 }
@@ -211,7 +245,19 @@ impl Script {
 /// this name. For `provided` or `when`. A `when` never counts it as unable to hold, since an
 /// earlier step may change the table.
 pub fn in_play_named(name: &'static str) -> Condition {
-    Condition::InPlayNamed(name)
+    Condition::InPlayNamed { name, bench: false }
+}
+
+impl Condition {
+    /// "if you have Lunatone on your Bench", on `in_play_named`: only a Benched Pokémon with
+    /// that name counts, not the Active. Added by Solrock ASC-106. Only `in_play_named` takes
+    /// it.
+    pub fn on_bench(self) -> Condition {
+        match self {
+            Condition::InPlayNamed { name, .. } => Condition::InPlayNamed { name, bench: true },
+            c => panic!("only in_play_named is on the Bench, not {c:?}"),
+        }
+    }
 }
 
 /// "Discard 2 other cards from your hand", "Discard up to 2 …": `count` cards of the player's
@@ -668,6 +714,52 @@ pub fn this_pokemon_is_active() -> Condition {
 /// Kangaskhan ex MEG-104.
 pub fn damage_for_each(per: u32, count: DamageCount) -> Effect {
     Effect::AttackDamage { per, count }
+}
+
+/// "If you don't have Lunatone on your Bench, this attack does nothing.": an attack whose
+/// `condition` doesn't hold when it is used (after Confusion's flip, before any damage or
+/// text) does nothing: no damage, its text doesn't run, and the turn still ends (the check
+/// ladder, then the end of the turn). The attack stays legal either way. It starts the
+/// attack's script: `does_nothing_unless(c).then(…)`. No choice; the attack writes no change
+/// when it does nothing. Added by Solrock ASC-106.
+pub fn does_nothing_unless(condition: Condition) -> Script {
+    Script {
+        rules: AttackRules {
+            unless: Some(condition),
+            ..AttackRules::default()
+        },
+        ..Script::default()
+    }
+}
+
+/// "This attack's damage isn't affected by Weakness or Resistance.": the damage order skips
+/// steps 3 and 4 for this attack's damage (the rest applies). On an attack's script, or alone
+/// for an attack with no other text. No choice, no change of its own. Added by Solrock
+/// ASC-106.
+pub fn not_affected_by_weakness_or_resistance() -> Script {
+    Script::default().not_affected_by_weakness_or_resistance()
+}
+
+/// "This attack's damage isn't affected by any effects on your opponent's Active Pokémon.":
+/// the damage order skips step 5 (effects on the Defending Pokémon); Weakness, Resistance and
+/// prevention still apply (`docs/engine.md`, "Modifiers"). On an attack's script, or alone.
+/// No choice, no change of its own. Added by the test-only Piercing Test Pokémon.
+pub fn not_affected_by_effects_on_opponents_active() -> Script {
+    Script::default().not_affected_by_effects_on_opponents_active()
+}
+
+impl Script {
+    /// `not_affected_by_weakness_or_resistance()` on an attack's script.
+    pub fn not_affected_by_weakness_or_resistance(mut self) -> Script {
+        self.rules.no_weakness_or_resistance = true;
+        self
+    }
+
+    /// `not_affected_by_effects_on_opponents_active()` on an attack's script.
+    pub fn not_affected_by_effects_on_opponents_active(mut self) -> Script {
+        self.rules.no_effects_on_defending = true;
+        self
+    }
 }
 
 /// "Flip `n` coins. … for each heads" ("Flip a coin. If heads, …": 1), for `damage_for_each`.

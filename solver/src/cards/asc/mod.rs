@@ -11,4 +11,5 @@ pub(super) mod night_stretcher;
 pub(super) mod nighttime_mine;
 pub(super) mod psyduck;
 pub(super) mod riolu;
+pub(super) mod solrock;
 pub(super) mod tool_scrapper;

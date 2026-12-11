@@ -217,6 +217,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::Resolve { player, attack } => {
             let script = attack_script(s, player, attack);
+            // "If …, this attack does nothing": no damage, no text; the turn still ends.
+            if let Some(condition) = script.as_ref().and_then(|sc| sc.rules.unless)
+                && !condition.holds(s, player, active_bottom(s, player))
+            {
+                s.queue.push_front(Step::Finish);
+                return Ok(None);
+            }
             // An attack whose damage isn't a flat number places it from its text's
             // `AttackDamage` step (checked: `cards::attack_script`).
             let worked_out = script
@@ -411,7 +418,8 @@ pub(super) fn place_attack_damage(s: &mut Session, player: Player, worked: u32) 
 /// rulebook's order (`docs/engine.md`, Modifiers; `damage`): 1. base damage, 2. effects on
 /// the attacker (the modifiers in force and this turn's boosts, `more_damage_this_turn`),
 /// 3. Weakness (×2), 4. Resistance (−30), 5. effects on the Defending Pokémon, 6. prevention;
-/// never below 0. Only an attack that does damage: a base of 0 stays 0.
+/// never below 0, less the steps the attack's own rules skip (`Steps::under`). Only an attack
+/// that does damage: a base of 0 stays 0.
 fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
     if base == 0 {
         return 0;
@@ -429,6 +437,9 @@ fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
         return base;
     };
     let name = active_attack(s, player, attack).map_or("", |a| a.name.as_str());
+    let rules = attack_script(s, player, attack)
+        .map(|sc| sc.rules.clone())
+        .unwrap_or_default();
     let steps = super::damage::steps(
         s,
         player,
@@ -436,7 +447,8 @@ fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
         name,
         defender,
         more_damage_this_turn(s, player),
-    );
+    )
+    .under(&rules);
     super::damage::order(base, &steps)
 }
 
