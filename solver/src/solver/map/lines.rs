@@ -1,14 +1,16 @@
 //! The lines (ADR 0010, "The engine is asked"): from the goal piece down its ways, each way's
 //! needs made first, then the way's play proposed to the engine, which decides. A refused play
 //! drops the line (ADR 0007). With no draw on it a line is certain, so the first to make the
-//! goal is taken.
+//! goal is taken. A way whose play leaves its piece short (one Energy of a Retreat Cost of
+//! two) is followed by the piece's other ways from there, each way once.
 
 use crate::engine::{ChoiceKind, Command, Pause, Pick, Session};
+use crate::game::state::Pokemon;
 use crate::game::{Id, Player};
 use crate::solver::Move;
 
 use super::catalogue::{Action, Source};
-use super::graph::Map;
+use super::graph::{At, Map, Piece};
 
 /// One play of a line: what it is, and the commands and answers that play it.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,9 +26,13 @@ pub(crate) struct Tried {
     /// The way the line ends with.
     pub(crate) way: usize,
     pub(crate) plays: Vec<MapPlay>,
-    /// `Ok`: the piece it serves holds after it; `Err`: why the line was dropped.
-    pub(crate) end: Result<(), String>,
+    /// `Ok(true)`: the piece it serves holds after it; `Ok(false)`: played, the piece still
+    /// short, the piece's other ways follow; `Err`: why the line was dropped.
+    pub(crate) end: Result<bool, String>,
 }
+
+/// A way played: the session after it, its plays, and whether the piece it serves holds.
+type Through<'c> = (Session<'c>, Vec<MapPlay>, bool);
 
 pub(crate) struct Lines<'m> {
     pub(crate) map: &'m Map,
@@ -52,22 +58,40 @@ impl<'m> Lines<'m> {
         }
         above.push(piece);
         let mut made = Vec::new();
-        for &way in &self.map.ways_to[piece] {
-            if let Some(m) = self.through(way, s, above) {
-                made.push(m);
-            }
-        }
+        self.ways_after(piece, s, Vec::new(), 0, above, &mut made);
         above.pop();
         made
     }
 
-    /// The way played from `s`, its needs made first (each by its shortest line).
-    fn through<'c>(
+    /// Each way to `piece` from the `from`th on, played from `s` after `plays`: one that makes
+    /// the piece is a line made; one that leaves it short goes on with the ways after it in the
+    /// map's order (each set of ways tried once, in that order).
+    fn ways_after<'c>(
         &mut self,
-        way: usize,
+        piece: usize,
         s: &Session<'c>,
+        plays: Vec<MapPlay>,
+        from: usize,
         above: &mut Vec<usize>,
-    ) -> Option<(Session<'c>, Vec<MapPlay>)> {
+        made: &mut Vec<(Session<'c>, Vec<MapPlay>)>,
+    ) {
+        let ways = &self.map.ways_to[piece];
+        for (i, &way) in ways.iter().enumerate().skip(from) {
+            let Some((at, more, holds)) = self.through(way, s, above) else {
+                continue;
+            };
+            let mut line = plays.clone();
+            line.extend(more);
+            if holds {
+                made.push((at, line));
+            } else {
+                self.ways_after(piece, &at, line, i + 1, above, made);
+            }
+        }
+    }
+
+    /// The way played from `s`, its needs made first (each by its shortest line).
+    fn through<'c>(&mut self, way: usize, s: &Session<'c>, above: &mut Vec<usize>) -> Option<Through<'c>> {
         let w = &self.map.ways[way];
         let mut at = s.clone();
         let mut plays = Vec::new();
@@ -110,49 +134,96 @@ impl<'m> Lines<'m> {
                 return drop(self, plays, why);
             }
         }
-        if !self.map.pieces[w.serves].holds(&at, self.player) {
+        // A way with no play of its own (a continuous effect) that leaves the piece short is
+        // dropped: nothing was done to follow up.
+        let holds = self.map.pieces[w.serves].holds(&at, self.player);
+        if !holds && plays.last().is_none_or(|p| p.moves.is_empty()) {
             return drop(self, plays, format!("p{} doesn't hold after it", w.serves));
         }
         self.tried.push(Tried {
             way,
             plays: plays.clone(),
-            end: Ok(()),
+            end: Ok(holds),
         });
-        Some((at, plays))
+        Some((at, plays, holds))
     }
 
     /// Proposes the way's play to the engine and answers its choices: a mode by the entry's,
-    /// a Benched Pokémon by the piece the way takes it from, any other by its first allowed
-    /// answer. A refused command or answer, or a chance step (not certain), drops the line.
+    /// a Pokémon or an attached card by the pieces the way takes from and serves, any other by
+    /// its first allowed answer. A refused command or answer, or a chance step (not certain),
+    /// drops the line. A way with no play of its own (a continuous effect) is a play with no
+    /// moves.
     fn play(&self, way: usize, s: &mut Session) -> Result<MapPlay, (Option<MapPlay>, String)> {
         let w = &self.map.ways[way];
         let entry = &self.map.catalogue.entries[w.entry];
-        let me = &s.state().players[self.player as usize];
-        let moved = &self.map.pieces[w.moved];
         let cards = s.card_data();
-        let fits = |id: Id| {
-            s.state()
-                .print_of(id)
-                .is_some_and(|p| moved.group().is_some_and(|g| g.passes(cards, p)))
-        };
         let label = self.map.way_name(way, cards);
+        let piece = |i: Option<usize>| i.map(|i| &self.map.pieces[i]);
+        let moved = piece(w.moved);
+        let served = &self.map.pieces[w.serves];
+        let state = s.state();
+        let me = &state.players[self.player as usize];
+        let passes = |p: Option<&Piece>, id: Id| {
+            p.and_then(Piece::group)
+                .is_some_and(|g| state.print_of(id).is_some_and(|print| g.passes(cards, print)))
+        };
+        let top_passes = |p: Option<&Piece>, pk: &&Pokemon| pk.stack.last().is_some_and(|&id| passes(p, id));
+        let in_hand = |p: Option<&Piece>| {
+            me.hand
+                .iter()
+                .copied()
+                .find(|&id| passes(p, id))
+                .ok_or_else(|| (None, "no such card in the hand".to_string()))
+        };
         let refused = |why: String| (None, why);
         let command = match &entry.source {
             Source::Action(Action::Retreat) => {
                 let to = me
                     .bench
                     .iter()
-                    .find(|pk| pk.stack.last().is_some_and(|&id| fits(id)))
+                    .find(|pk| top_passes(moved, pk))
                     .map(|pk| pk.stack[0])
-                    .ok_or_else(|| refused(format!("no Benched Pokémon for p{}", w.moved)))?;
+                    .ok_or_else(|| {
+                        refused(format!("no Benched Pokémon for p{}", w.moved.unwrap_or(w.serves)))
+                    })?;
                 Command::Retreat { to }
+            }
+            Source::Action(Action::Attach) => {
+                let card = in_hand(moved)?;
+                let onto = match served {
+                    Piece::Attached { to: At::Bench, .. } => me.bench.first(),
+                    _ => me.active.as_ref(),
+                }
+                .map(|pk| pk.stack[0])
+                .ok_or_else(|| refused("no Pokémon to attach to".into()))?;
+                Command::AttachEnergy { card, onto }
+            }
+            Source::Action(Action::Bench) => Command::PlayBasic {
+                card: in_hand(moved)?,
+            },
+            Source::Action(Action::Evolve) => {
+                let card = in_hand(moved)?;
+                let onto_piece = piece(w.onto);
+                let at = match served {
+                    Piece::Pokemon { at: At::Active, .. } => At::Active,
+                    _ => At::Bench,
+                };
+                let onto = me
+                    .active
+                    .iter()
+                    .filter(|_| at == At::Active)
+                    .chain(me.bench.iter().filter(|_| at == At::Bench))
+                    .find(|pk| top_passes(onto_piece, pk))
+                    .map(|pk| pk.stack[0])
+                    .ok_or_else(|| refused("no Pokémon to evolve".into()))?;
+                Command::Evolve { card, onto }
             }
             Source::Trainer(print) => {
                 let card = me
                     .hand
                     .iter()
                     .copied()
-                    .find(|&id| s.state().print_of(id) == Some(print.as_str()))
+                    .find(|&id| state.print_of(id) == Some(print.as_str()))
                     .ok_or_else(|| refused("not in the hand".into()))?;
                 Command::PlayCard { card }
             }
@@ -167,11 +238,17 @@ impl<'m> Lines<'m> {
                     .find(|pk| {
                         pk.stack
                             .last()
-                            .is_some_and(|&id| s.state().print_of(id) == Some(print.as_str()))
+                            .is_some_and(|&id| state.print_of(id) == Some(print.as_str()))
                     })
                     .map(|pk| pk.stack[0])
                     .ok_or_else(|| refused("not in play".into()))?;
                 Command::UseAbility { pokemon }
+            }
+            Source::Continuous(_) => {
+                return Ok(MapPlay {
+                    way: label,
+                    moves: Vec::new(),
+                });
             }
             Source::Ability { triggered: true, .. } | Source::AttachTrigger(_) => {
                 return Err(refused(
@@ -196,21 +273,11 @@ impl<'m> Lines<'m> {
                         Some(&m) if choice.options.contains(&Pick::Count(m)) => vec![Pick::Count(m)],
                         _ => return Err((Some(play), "its mode isn't offered".into())),
                     },
-                    ChoiceKind::Benched | ChoiceKind::Promote => {
-                        let state = s.state();
-                        let wanted = choice.options.iter().find(|pick| match pick {
-                            Pick::Card(bottom) => state.players[self.player as usize]
-                                .bench
-                                .iter()
-                                .find(|pk| pk.stack.first() == Some(bottom))
-                                .and_then(|pk| pk.stack.last())
-                                .is_some_and(|&top| {
-                                    state
-                                        .print_of(top)
-                                        .is_some_and(|p| moved.group().is_some_and(|g| g.passes(cards, p)))
-                                }),
-                            _ => false,
-                        });
+                    ChoiceKind::Benched | ChoiceKind::Promote | ChoiceKind::InPlay | ChoiceKind::Attached => {
+                        let wanted = choice
+                            .options
+                            .iter()
+                            .find(|pick| self.fits(s, choice.kind, pick, moved, served));
                         vec![wanted.unwrap_or(&choice.options[0]).clone()]
                     }
                     _ => match choice.only.first() {
@@ -225,6 +292,60 @@ impl<'m> Lines<'m> {
                 return Err((Some(play), format!("answer refused by the engine: {reason:?}")));
             }
             play.moves.push(Move::Choice { picks });
+        }
+    }
+
+    /// Whether a pick of a Pokémon or an attached card is the one the way means: a Benched
+    /// Pokémon passing the piece it takes from; for a card moved between Pokémon, a card
+    /// passing that piece attached at its place, then a Pokémon at the place of the piece it
+    /// serves.
+    fn fits(
+        &self,
+        s: &Session,
+        kind: ChoiceKind,
+        pick: &Pick,
+        moved: Option<&Piece>,
+        served: &Piece,
+    ) -> bool {
+        let Pick::Card(id) = pick else {
+            return false;
+        };
+        let state = s.state();
+        let cards = s.card_data();
+        let me = &state.players[self.player as usize];
+        let passes = |p: Option<&Piece>, id: Id| {
+            p.and_then(Piece::group)
+                .is_some_and(|g| state.print_of(id).is_some_and(|print| g.passes(cards, print)))
+        };
+        let at = |place: At| -> Vec<&Pokemon> {
+            match place {
+                At::Active => me.active.iter().collect(),
+                At::Bench => me.bench.iter().collect(),
+                At::InPlay => me.active.iter().chain(&me.bench).collect(),
+            }
+        };
+        match kind {
+            ChoiceKind::Benched | ChoiceKind::Promote => me
+                .bench
+                .iter()
+                .find(|pk| pk.stack.contains(id))
+                .and_then(|pk| pk.stack.last())
+                .is_some_and(|&top| passes(moved, top)),
+            ChoiceKind::Attached => match moved {
+                Some(Piece::Attached { to, .. }) => {
+                    at(*to).iter().any(|pk| pk.attached.contains(id)) && passes(moved, *id)
+                }
+                _ => false,
+            },
+            ChoiceKind::InPlay => {
+                let place = match served {
+                    Piece::Attached { to, .. } | Piece::Pokemon { at: to, .. } => *to,
+                    Piece::RetreatCostPaid => At::Active,
+                    _ => return false,
+                };
+                at(place).iter().any(|pk| pk.stack.contains(id))
+            }
+            _ => false,
         }
     }
 }

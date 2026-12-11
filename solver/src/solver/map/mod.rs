@@ -150,8 +150,11 @@ impl Map {
         };
         let mut out = match &entry.source {
             Source::Action(Action::Retreat) => "retreat".to_string(),
+            Source::Action(Action::Attach) => "attach an Energy".to_string(),
+            Source::Action(Action::Bench) => "bench".to_string(),
+            Source::Action(Action::Evolve) => "evolve".to_string(),
             Source::Trainer(p) | Source::AttachTrigger(p) => name(p),
-            Source::Ability { print, .. } => {
+            Source::Ability { print, .. } | Source::Continuous(print) => {
                 let card = cards.of_print(print);
                 let ability = card.and_then(|c| c.abilities.first()).map(|a| a.name.clone());
                 format!(
@@ -175,6 +178,7 @@ fn place(spot: Spot) -> &'static str {
         Spot::Active => "Active Spot",
         Spot::Bench => "Bench",
         Spot::OnActive => "attached to the Active",
+        Spot::OnBench => "attached to a Benched Pokémon",
     }
 }
 
@@ -217,10 +221,12 @@ fn dump(
                 let what = if m.cards.is_any() {
                     String::new()
                 } else {
-                    format!("passing {:?} ", m.cards)
+                    format!("passing {} ", graph::filter_text(&m.cards))
                 };
-                format!("{what}{} → {}", place(m.from), place(m.to))
+                let onto = if m.onto { " onto what it evolves from" } else { "" };
+                format!("{what}{} → {}{onto}", place(m.from), place(m.to))
             })
+            .chain(entry.makes.iter().map(|p| format!("makes {}", p.describe(cards))))
             .collect();
         let status = match map.status(i, s, player) {
             Status::Alive => "alive".to_string(),
@@ -261,7 +267,8 @@ fn dump(
     for t in tried {
         let plays: Vec<&str> = t.plays.iter().map(|p| p.way.as_str()).collect();
         let end = match &t.end {
-            Ok(()) => "makes it".to_string(),
+            Ok(true) => "makes it".to_string(),
+            Ok(false) => "short, its piece's other ways follow".to_string(),
             Err(why) => format!("dropped: {why}"),
         };
         let plays = if plays.is_empty() {

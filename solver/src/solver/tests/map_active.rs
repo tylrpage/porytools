@@ -47,7 +47,7 @@ fn riolu_active() -> Goal {
     in_play(RIOLU, Place::Active)
 }
 
-fn map_at(s: &Session, goal: &Goal, thinning: Thinning) -> MapAnswer {
+pub(super) fn map_at(s: &Session, goal: &Goal, thinning: Thinning) -> MapAnswer {
     let record = s.record();
     map_answer(&Question {
         thinning,
@@ -79,7 +79,7 @@ fn site_odds(s: &Session, goal: &Goal, thinning: Thinning) -> f64 {
 /// The map's answer, after the three checks: at each thinning level, never above the
 /// reference search and never below the site's solver; and the dump naming each way of the
 /// line.
-fn checked(s: &Session, goal: &Goal) -> MapAnswer {
+pub(super) fn checked(s: &Session, goal: &Goal) -> MapAnswer {
     let record = s.record();
     let node = record.main_line_end();
     let answer = map_at(s, goal, Thinning::All);
@@ -96,6 +96,12 @@ fn checked(s: &Session, goal: &Goal) -> MapAnswer {
         let at = map_at(s, goal, thinning);
         assert_eq!(at, answer, "{thinning:?}");
         let site = site_odds(s, goal, thinning);
+        if std::env::var_os("MAP_DUMP").is_some() {
+            eprintln!(
+                "odds: map {}, reference {reference}, site {site} at {thinning:?}",
+                at.odds
+            );
+        }
         assert!(
             at.odds <= reference + 1e-9,
             "{} by the map vs {reference} by the reference",
@@ -118,12 +124,12 @@ fn checked(s: &Session, goal: &Goal) -> MapAnswer {
     answer
 }
 
-fn ways(answer: &MapAnswer) -> Vec<&str> {
+pub(super) fn ways(answer: &MapAnswer) -> Vec<&str> {
     answer.line.iter().map(|p| p.way.as_str()).collect()
 }
 
 /// The line played out from the board: the goal holds at its end.
-fn played(s: &Session<'static>, answer: &MapAnswer) -> Session<'static> {
+pub(super) fn played(s: &Session<'static>, answer: &MapAnswer) -> Session<'static> {
     let mut at = s.clone();
     for play in &answer.line {
         for m in &play.moves {
@@ -164,15 +170,17 @@ fn with_switch_in_the_hand_switch_makes_riolu_active() {
     assert_eq!(answer.odds, 1.0);
     assert_eq!(ways(&answer), ["Switch"]);
     assert!(riolu_is_active(&played(&s, &answer)));
-    // The retreat is dead: nothing pays its cost on this board.
+    // The retreat is proposed: the turn's attachment is a way to its cost, but one Energy of
+    // a Retreat Cost of 2 leaves it short, so its line is dropped.
     assert!(answer.dump.contains("retreat → p0"), "{}", answer.dump);
     assert!(
         answer
             .dump
-            .contains("the Retreat Cost paid: doesn't hold, no way"),
+            .contains("attach an Energy: short, its piece's other ways follow"),
         "{}",
         answer.dump
     );
+    assert!(answer.dump.contains("by w0: no play: dropped"), "{}", answer.dump);
 }
 
 #[test]

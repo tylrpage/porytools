@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 
 use crate::card_data::Cards;
 use crate::engine::{Filter, Session};
-use crate::game::queries::retreated_this_turn;
+use crate::game::queries::{
+    abilities_used_this_turn, bench_limit, energy_attached_this_turn, retreated_this_turn,
+};
 use crate::game::{Player, Print};
 use crate::solver::CardGroup;
 use crate::solver::facts::Spot;
@@ -61,7 +63,30 @@ impl Group {
         in_group && self.filters.iter().all(|f| f.passes(card))
     }
 
-    fn describe(&self, cards: &Cards) -> String {
+    /// The Pokémon named as what this group's cards evolve from (the card data's "Evolves
+    /// from"), of the decklist's prints in the group; none when no card of it evolves.
+    fn evolves_from(&self, cards: &Cards, prints: &[Print]) -> Option<Group> {
+        let mut names: Vec<String> = Vec::new();
+        for print in prints {
+            if !self.passes(cards, print) {
+                continue;
+            }
+            if let Some(from) = cards.of_print(print).and_then(|c| c.evolves_from.clone())
+                && !names.contains(&from)
+            {
+                names.push(from);
+            }
+        }
+        (!names.is_empty()).then(|| Group {
+            group: CardGroup {
+                names,
+                prints: Vec::new(),
+            },
+            filters: Vec::new(),
+        })
+    }
+
+    fn describe(&self, cards: &Cards, noun: &str) -> String {
         let mut names: Vec<String> = self.group.names.clone();
         for print in &self.group.prints {
             let name = cards.of_print(print).map_or(print.clone(), |c| c.name.clone());
@@ -70,15 +95,24 @@ impl Group {
             }
         }
         let mut out = if names.is_empty() {
-            "a Pokémon".to_string()
+            noun.to_string()
         } else {
             names.join(" or ")
         };
         for f in &self.filters {
-            out.push_str(&format!(" passing {f:?}"));
+            out.push_str(&format!(" passing {}", filter_text(f)));
         }
         out
     }
+}
+
+/// A filter's properties, for the dump ("[Energy]", "[Pokemon, OfType(Darkness), …]").
+pub(crate) fn filter_text(f: &Filter) -> String {
+    let mut out = format!("{:?}", f.all);
+    if let Some(or) = &f.or {
+        out.push_str(&format!(" or {}", filter_text(or)));
+    }
+    out
 }
 
 /// Where a Pokémon piece counts.
@@ -98,9 +132,21 @@ pub(crate) enum Piece {
     Pokemon { cards: Group, at: At },
     /// A card of the group in the player's hand.
     InHand(Group),
+    /// A card of the group attached to one of the player's Pokémon at a place (the Active
+    /// Spot, or the Bench).
+    Attached { cards: Group, to: At },
     /// The turn's retreat not used yet: once false, false for the rest of the turn.
     RetreatNotUsed,
+    /// The turn's Energy attachment from the hand not used yet: once false, false for the
+    /// rest of the turn.
+    AttachmentNotUsed,
+    /// A once-a-turn Ability of a Pokémon of this print not used yet: one in play hasn't used
+    /// it this turn, or none is in play.
+    AbilityNotUsed(Print),
+    /// A spot free on the player's Bench.
+    BenchSpotFree,
     /// The Active's attached Energy pays its Retreat Cost, as the engine works the cost out.
+    /// Energy moved onto the Active serves it.
     RetreatCostPaid,
 }
 
@@ -111,15 +157,31 @@ impl Piece {
             Piece::Pokemon { at: At::Active, .. } => Some(Spot::Active),
             Piece::Pokemon { at: At::Bench, .. } => Some(Spot::Bench),
             Piece::InHand(_) => Some(Spot::Hand),
-            Piece::Pokemon { at: At::InPlay, .. } | Piece::RetreatNotUsed | Piece::RetreatCostPaid => None,
+            Piece::Attached { to: At::Active, .. } | Piece::RetreatCostPaid => Some(Spot::OnActive),
+            Piece::Attached { .. } => Some(Spot::OnBench),
+            Piece::Pokemon { at: At::InPlay, .. }
+            | Piece::RetreatNotUsed
+            | Piece::AttachmentNotUsed
+            | Piece::AbilityNotUsed(_)
+            | Piece::BenchSpotFree => None,
         }
     }
 
-    /// The piece's cards, for one that counts cards.
-    pub(crate) fn group(&self) -> Option<&Group> {
+    /// The piece's cards, for one that counts cards: for the Retreat Cost paid, the Energy
+    /// that pays it.
+    pub(crate) fn group(&self) -> Option<Group> {
         match self {
-            Piece::Pokemon { cards, .. } | Piece::InHand(cards) => Some(cards),
-            Piece::RetreatNotUsed | Piece::RetreatCostPaid => None,
+            Piece::Pokemon { cards, .. } | Piece::InHand(cards) | Piece::Attached { cards, .. } => {
+                Some(cards.clone())
+            }
+            Piece::RetreatCostPaid => Some(Group {
+                group: CardGroup::default(),
+                filters: vec![crate::cards::dsl::energy()],
+            }),
+            Piece::RetreatNotUsed
+            | Piece::AttachmentNotUsed
+            | Piece::AbilityNotUsed(_)
+            | Piece::BenchSpotFree => None,
         }
     }
 
@@ -132,18 +194,43 @@ impl Piece {
             }),
             Spot::Bench => Some(Piece::Pokemon { cards, at: At::Bench }),
             Spot::Hand => Some(Piece::InHand(cards)),
-            Spot::Discard | Spot::OnActive => None,
+            Spot::OnActive => Some(Piece::Attached {
+                cards,
+                to: At::Active,
+            }),
+            Spot::OnBench => Some(Piece::Attached { cards, to: At::Bench }),
+            Spot::Discard => None,
         }
     }
 
-    /// When the move serves this piece (it moves the piece's cards to its place), the piece the
-    /// way then needs: the same cards, narrowed by the move's filter, where the move takes them
-    /// from.
-    fn served_by(&self, moved: &Moved) -> Option<Piece> {
-        if self.spot() != Some(moved.to) || moved.from == moved.to {
+    /// When the move serves this piece (it moves the piece's cards to its place: for "in play",
+    /// into play from outside it), the pieces the way then needs: the same cards, narrowed by
+    /// the move's filter, where the move takes them from; and for a card put onto a Pokémon
+    /// (evolving), a Pokémon at the place that those cards evolve from, by the decklist's card
+    /// data.
+    fn served_by(&self, moved: &Moved, cards: &Cards, prints: &[Print]) -> Option<Vec<Piece>> {
+        let in_play = |spot| matches!(spot, Spot::Active | Spot::Bench);
+        let serves = match self {
+            Piece::Pokemon { at: At::InPlay, .. } => in_play(moved.to) && !in_play(moved.from),
+            _ => self.spot() == Some(moved.to),
+        };
+        if !serves || moved.from == moved.to {
             return None;
         }
-        Piece::at(self.group()?.and(&moved.cards), moved.from)
+        let group = self.group()?.and(&moved.cards);
+        let mut needs = vec![Piece::at(group.clone(), moved.from)?];
+        if moved.onto {
+            let at = match moved.to {
+                Spot::Active => At::Active,
+                Spot::Bench => At::Bench,
+                _ => return None,
+            };
+            needs.push(Piece::Pokemon {
+                cards: group.evolves_from(cards, prints)?,
+                at,
+            });
+        }
+        Some(needs)
     }
 
     /// Whether the piece holds at the position, for the player.
@@ -166,29 +253,66 @@ impl Piece {
                     .any(|pk| pk.stack.last().is_some_and(|&id| passes(group, id)))
             }
             Piece::InHand(group) => me.hand.iter().any(|&id| passes(group, id)),
+            Piece::Attached { cards: group, to } => {
+                let active = me.active.iter();
+                let bench = me.bench.iter();
+                let mut pokemon: Box<dyn Iterator<Item = _>> = match to {
+                    At::Active => Box::new(active),
+                    At::Bench => Box::new(bench),
+                    At::InPlay => Box::new(active.chain(bench)),
+                };
+                pokemon.any(|pk| pk.attached.iter().any(|&id| passes(group, id)))
+            }
             Piece::RetreatNotUsed => !retreated_this_turn(state, player),
+            Piece::AttachmentNotUsed => !energy_attached_this_turn(state, player),
+            Piece::AbilityNotUsed(print) => {
+                let used = abilities_used_this_turn(state);
+                let of_print: Vec<_> = me
+                    .active
+                    .iter()
+                    .chain(&me.bench)
+                    .filter(|pk| pk.stack.last().and_then(|&id| state.print_of(id)) == Some(print.as_str()))
+                    .collect();
+                of_print.is_empty() || of_print.iter().any(|pk| !used.contains(&pk.stack[0]))
+            }
+            Piece::BenchSpotFree => me.bench.len() < bench_limit(state, player),
             Piece::RetreatCostPaid => s.retreat_cost_paid(player),
         }
     }
 
     /// Whether, once false, the piece can't hold again this turn (a limit of the turn spent).
     pub(crate) fn never_again_this_turn(&self) -> bool {
-        matches!(self, Piece::RetreatNotUsed)
+        matches!(self, Piece::RetreatNotUsed | Piece::AttachmentNotUsed)
     }
 
     pub(crate) fn describe(&self, cards: &Cards) -> String {
         match self {
             Piece::Pokemon { cards: g, at } => format!(
                 "{} {}",
-                g.describe(cards),
+                g.describe(cards, "a Pokémon"),
                 match at {
                     At::Active => "in the Active Spot",
                     At::Bench => "on the Bench",
                     At::InPlay => "in play",
                 }
             ),
-            Piece::InHand(g) => format!("{} in the hand", g.describe(cards)),
+            Piece::InHand(g) => format!("{} in the hand", g.describe(cards, "a card")),
+            Piece::Attached { cards: g, to } => format!(
+                "{} attached to {}",
+                g.describe(cards, "a card"),
+                match to {
+                    At::Active => "the Active",
+                    At::Bench => "a Benched Pokémon",
+                    At::InPlay => "a Pokémon in play",
+                }
+            ),
             Piece::RetreatNotUsed => "the retreat not used this turn".into(),
+            Piece::AttachmentNotUsed => "the Energy attachment not used this turn".into(),
+            Piece::AbilityNotUsed(print) => format!(
+                "{}'s Ability not used this turn",
+                cards.of_print(print).map_or(print.clone(), |c| c.name.clone())
+            ),
+            Piece::BenchSpotFree => "a Bench spot free".into(),
             Piece::RetreatCostPaid => "the Retreat Cost paid".into(),
         }
     }
@@ -199,10 +323,14 @@ impl Piece {
 pub(crate) struct Way {
     pub(crate) entry: usize,
     pub(crate) serves: usize,
-    /// The pieces it needs: the entry's own, then the one its move takes the cards from.
+    /// The pieces it needs: the entry's own, then the one its move takes the cards from, then
+    /// for evolving the Pokémon evolved.
     pub(crate) needs: Vec<usize>,
-    /// The need its move takes the served cards from (what its choice picks).
-    pub(crate) moved: usize,
+    /// The need its move takes the served cards from (what its choice picks); none for a way
+    /// that makes its piece without moving anything.
+    pub(crate) moved: Option<usize>,
+    /// For evolving, the need that is the Pokémon evolved.
+    pub(crate) onto: Option<usize>,
 }
 
 /// Whether a way can be played now (ADR 0010): alive (every need holds), unmet (one doesn't,
@@ -236,7 +364,9 @@ pub(crate) struct Map {
 
 impl Map {
     /// The map of `goal` over the catalogue of `prints`. A way is followed from a piece unless
-    /// it needs a piece already above it on the way down from the goal.
+    /// it needs a piece above it on the path down from the goal (ADR 0010). A piece reached by
+    /// several paths is grown on each (once per set of pieces above it), so a way skipped on
+    /// one path is still followed on another; each way is one node however often it's found.
     pub(crate) fn build(cards: &Cards, prints: &[Print], goal: Piece) -> Map {
         let mut map = Map {
             catalogue: Catalogue::of(cards, prints),
@@ -247,7 +377,7 @@ impl Map {
             lookup: BTreeMap::new(),
         };
         map.root = map.node(goal);
-        map.grow(map.root, &mut Vec::new(), &mut Vec::new());
+        map.grow(cards, prints, map.root, &mut Vec::new(), &mut Vec::new());
         for print in prints {
             let meets = (0..map.pieces.len())
                 .filter(|&p| map.pieces[p].group().is_some_and(|g| g.passes(cards, print)))
@@ -269,22 +399,42 @@ impl Map {
         self.pieces.len() - 1
     }
 
-    /// Follows the ways to `piece`, each piece grown once (`grown`).
-    fn grow(&mut self, piece: usize, above: &mut Vec<usize>, grown: &mut Vec<usize>) {
-        grown.push(piece);
+    /// Follows the ways to `piece` with `above` the pieces above it on this path, each (piece,
+    /// pieces above) grown once (`grown`): an entry serves it by a move that ends at the
+    /// piece's place, or by making it outright.
+    fn grow(
+        &mut self,
+        cards: &Cards,
+        prints: &[Print],
+        piece: usize,
+        above: &mut Vec<usize>,
+        grown: &mut Vec<(usize, Vec<usize>)>,
+    ) {
+        let mut key = above.clone();
+        key.sort_unstable();
+        if grown.contains(&(piece, key.clone())) {
+            return;
+        }
+        grown.push((piece, key));
         above.push(piece);
         for entry in 0..self.catalogue.entries.len() {
-            let served: Vec<Piece> = self.catalogue.entries[entry]
+            let e = &self.catalogue.entries[entry];
+            let mut served: Vec<Vec<Piece>> = e
                 .moves
                 .iter()
-                .filter_map(|m| self.pieces[piece].served_by(m))
+                .filter_map(|m| self.pieces[piece].served_by(m, cards, prints))
                 .collect();
-            for moved in served {
+            if e.makes.contains(&self.pieces[piece]) {
+                served.push(Vec::new());
+            }
+            for by_move in served {
                 let own = self.catalogue.entries[entry].needs.clone();
                 let mut needs: Vec<usize> = own.into_iter().map(|p| self.node(p)).collect();
-                let moved = self.node(moved);
-                if !needs.contains(&moved) {
-                    needs.push(moved);
+                let by_move: Vec<usize> = by_move.into_iter().map(|p| self.node(p)).collect();
+                for &n in &by_move {
+                    if !needs.contains(&n) {
+                        needs.push(n);
+                    }
                 }
                 if needs.iter().any(|n| above.contains(n)) {
                     continue;
@@ -293,17 +443,15 @@ impl Map {
                     entry,
                     serves: piece,
                     needs: needs.clone(),
-                    moved,
+                    moved: by_move.first().copied(),
+                    onto: by_move.get(1).copied(),
                 };
-                if self.ways.contains(&way) {
-                    continue;
+                if !self.ways.contains(&way) {
+                    self.ways.push(way);
+                    self.ways_to[piece].push(self.ways.len() - 1);
                 }
-                self.ways.push(way);
-                self.ways_to[piece].push(self.ways.len() - 1);
                 for need in needs {
-                    if !grown.contains(&need) {
-                        self.grow(need, above, grown);
-                    }
+                    self.grow(cards, prints, need, above, grown);
                 }
             }
         }
@@ -351,6 +499,9 @@ impl Map {
 pub(crate) fn source_print(source: &Source) -> Option<&Print> {
     match source {
         Source::Action(_) => None,
-        Source::Trainer(p) | Source::AttachTrigger(p) | Source::Ability { print: p, .. } => Some(p),
+        Source::Trainer(p)
+        | Source::AttachTrigger(p)
+        | Source::Ability { print: p, .. }
+        | Source::Continuous(p) => Some(p),
     }
 }

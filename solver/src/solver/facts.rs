@@ -61,6 +61,8 @@ pub(crate) enum Spot {
     Bench,
     /// Attached to the player's Active.
     OnActive,
+    /// Attached to one of the player's Benched Pokémon.
+    OnBench,
 }
 
 /// What an effect moves (ADR 0010, "a way holds what it moves"): the player's own cards that
@@ -386,6 +388,20 @@ impl Effect {
                     cards: &ANY,
                     from: Spot::Active,
                     to: Spot::Bench,
+                },
+            ],
+            // The chosen attached card from one of your Pokémon to another: as the map reads
+            // places, from a Benched Pokémon to the Active and from the Active to the Bench.
+            Effect::MoveAttached { filter } => vec![
+                MoveFact {
+                    cards: filter,
+                    from: Spot::OnBench,
+                    to: Spot::OnActive,
+                },
+                MoveFact {
+                    cards: filter,
+                    from: Spot::OnActive,
+                    to: Spot::OnBench,
                 },
             ],
             _ => Vec::new(),
