@@ -45,7 +45,8 @@ unsupported there; that's expected.
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
-built: damage other than a flat number ("200+", "30×"). A
+built (damage other than a flat number is built: `damage_for_each`; a count it doesn't have yet
+is a new word). A
 continuous effect of a kind declared but not applied yet is fine: support is against the analyses offered (ADR 0006,
 `docs/engine.md`, "Status"): a part without its effect makes the card unsupported only when an
 offered goal kind under an offered horizon reads what it affects (`cards::support::reads`).
@@ -171,6 +172,8 @@ card that added it. Read the doc comment before using a word.
 | `opponent_has_prizes(n)` | "if your opponent has exactly n Prize cards remaining" | Briar |
 | `knocked_out_during_opponents_last_turn()` | "if any of your Pokémon were Knocked Out during your opponent's last turn" (not in Checkup between turns) | Unfair Stamp (written, not registered yet) |
 | `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
+| `this_pokemon_is_active()` | "if this Pokémon is in the Active Spot" (an Ability's user) | Mega Kangaskhan ex |
+| `you_switched()` | "If you do", after a switch (an earlier step switched your Active) | Pecharunt ex |
 
 **Steps**
 
@@ -209,6 +212,11 @@ card that added it. Read the doc comment before using a word.
 | `self_damage(70)` | "This Pokémon also does 70 damage to itself." (after the damage to the opponent) | Hariyama |
 | `flip_a_coin()` | Flip a coin. | Zeraora |
 | `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
+| `damage_for_each(per, count)` | damage other than a flat number, from the printed sign: "60×" per × count, "10+" printed + per × count, "100-" printed − per × count (not below 0); the attack's first step, it places the damage (flips first); required for such an attack, never on a flat one | Riolu PRE-50, Pecharunt ex, Mega Kangaskhan ex |
+| `coin_heads(n)`, `heads_until_tails()` | counts: "Flip n coins … for each heads" ("Flip a coin. If heads, … more": 1), "Flip a coin until you get tails … for each heads" | Riolu PRE-50, Mega Kangaskhan ex |
+| `prize_cards_your_opponent_took()` | count: "for each Prize card your opponent has taken" | Pecharunt ex |
+| `your_active_is_now(Poisoned)` | "the new Active Pokémon is now Poisoned" (your own Active) | Pecharunt ex |
+| `.of(filter)` (on `switch_active()`) | "1 of your Benched Darkness Pokémon": only those are options | Pecharunt ex |
 
 **Lockout words** (an attack's lasting "can't", `docs/engine.md`, "Lockouts"; a step the attack always runs, never under a condition or a coin flip)
 
@@ -236,6 +244,7 @@ card that added it. Read the doc comment before using a word.
 | `.hp_at_most(n)` | "with 70 HP or less" (printed HP) | Buddy-Buddy Poffin |
 | `.of_type(Fighting)` | "a Basic Fighting Energy card", "a Basic Fighting Pokémon" (any type) | Fighting Gong |
 | `.of_trainer("Lillie's")` | "Lillie's Pokémon" (the name starts with it) | Lillie's Pearl |
+| `.except_named("Pecharunt ex")` | "except any Pecharunt ex" | Pecharunt ex |
 | `.or(filter)` | "a Pokémon or a Basic Energy card" (one `.or` per filter; a property after it panics) | Night Stretcher |
 
 **Counts**
@@ -298,7 +307,9 @@ Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`)
 (`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
 self-damage and a triggered Ability),
-Nighttime Mine (`asc/`, a Stadium), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
+Nighttime Mine (`asc/`, a Stadium), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
+non-flat damage with coin flips), Pecharunt ex (`sfa/`, a filtered switch, non-flat damage by
+a count), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
 (attacks), Riolu and Mega Lucario ex (`asc/`, a lockout).
@@ -327,7 +338,8 @@ All owner rulings, and where to look before asking a new one (rulebook, compendi
 - Coin flips in an attack (owner, 2026-11-29): a flip that changes the attack's damage ("If
   heads, this attack does 30 more damage", "If tails, this attack does nothing") comes
   before the damage; a flip for a side effect ("If heads, … is now Paralyzed") comes after
-  it, as Zeraora's does. Confusion's flip comes before the attack (the engine's).
+  it, as Zeraora's does. Confusion's flip comes before the attack (the engine's). A
+  damage-changing flip is a count of `damage_for_each` (`coin_heads(1)`), which flips first.
 - Official rules and rulings win over PTCG Live; a difference goes in
   `docs/live-differences.md`. Errata and owner rulings each become a test plus a comment
   in the file.
@@ -371,7 +383,7 @@ Add the least that says the card's text, as plain data, named after the text, no
   naming the card that added it. Not `docs/engine.md` (it keeps the general rules and
   general owner rulings only) and not `card-gaps.md` beyond removing the closed gap. A new
   query still gets its registry row in `docs/game-format.md`.
-- If it needs a rules layer (Knock Outs, modifiers, non-flat damage), stop and ask: that's a
+- If it needs a rules layer the engine hasn't built, stop and ask: that's a
   ticket, not a card file.
 
 ### Adding a word: the checklist

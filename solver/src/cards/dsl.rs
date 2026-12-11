@@ -19,7 +19,8 @@ pub use crate::engine::Type::{
 };
 pub use crate::engine::Whose::{Opponents, Yours};
 pub use crate::engine::{
-    Condition, Count, Each, Effect, Filter, Lockout, Property, Stage, Trigger, Type, Whose,
+    Condition, Count, DamageCount, Each, Effect, Filter, Flips, Lockout, Property, Stage, Trigger, Type,
+    Whose,
 };
 pub use crate::game::action::ConditionKind::{Asleep, Burned, Confused, Paralyzed, Poisoned};
 pub use crate::game::action::Zone::{Bench, Deck, Discard, Hand};
@@ -243,12 +244,14 @@ impl From<u32> for Count {
 
 impl Effect {
     /// "discard a Basic Fighting Energy card from your hand": only cards that pass `filter`
-    /// are options. Only a `discard` takes it. The discard's choice, changes and when it does
-    /// nothing are as `discard`'s, with the filter.
+    /// are options. A `discard` or a `switch_active` takes it. The discard's choice, changes
+    /// and when it does nothing are as `discard`'s, with the filter; the switch's as
+    /// `switch_active`'s.
     pub fn of(self, filter: Filter) -> Effect {
         match self {
             Effect::Discard { from, count, .. } => Effect::Discard { from, count, filter },
-            step => panic!("only a discard is of a kind of card, not {step:?}"),
+            Effect::SwitchActive { whose, .. } => Effect::SwitchActive { whose, filter },
+            step => panic!("only a discard or a switch is of a kind of card, not {step:?}"),
         }
     }
 }
@@ -292,9 +295,14 @@ pub fn search(from: Zone, filter: Filter, count: Count, to: Zone) -> Effect {
 /// Choice: `Benched`, the Benched Pokémon (by bottom card), exactly 1; none when there is
 /// only one. Writes one `switch`; the fold clears the old Active's Special Conditions. It is
 /// not the turn's retreat. It would do nothing with an empty Bench or no Active Pokémon (an
-/// attack's switch with an empty Bench does nothing, with no check).
+/// attack's switch with an empty Bench does nothing, with no check). `.of(filter)` limits it
+/// to Benched Pokémon whose top card passes ("1 of your Benched Darkness Pokémon, except any
+/// Pecharunt ex"): only those are options, and it would do nothing with none.
 pub fn switch_active() -> Effect {
-    Effect::SwitchActive { whose: Whose::Yours }
+    Effect::SwitchActive {
+        whose: Whose::Yours,
+        filter: any_card(),
+    }
 }
 
 /// "Choose 1: • … • …": the card's modes, each a script of steps only (no conditions or
@@ -349,6 +357,7 @@ pub fn during_this_turn(effect: ContinuousEffect) -> Effect {
 pub fn switch_in_opponents_benched() -> Effect {
     Effect::SwitchActive {
         whose: Whose::Opponents,
+        filter: any_card(),
     }
 }
 
@@ -616,6 +625,67 @@ pub fn opponents_active_is_now(condition: ConditionKind) -> Effect {
     }
 }
 
+/// "Your Active Pokémon is now Poisoned" ("the new Active Pokémon is now Poisoned", after a
+/// switch), or another Special Condition: as `opponents_active_is_now`, on the player's own
+/// Active. Added by Pecharunt ex SFA-39.
+pub fn your_active_is_now(condition: ConditionKind) -> Effect {
+    Effect::SpecialCondition {
+        whose: Whose::Yours,
+        condition,
+    }
+}
+
+/// "If you do", after a switch: holds when an earlier step of this effect switched the
+/// player's Active. For `when`; such a `when` would do nothing when every earlier step would.
+/// No choice, no change. Added by Pecharunt ex SFA-39.
+pub fn you_switched() -> Condition {
+    Condition::Switched
+}
+
+/// "if this Pokémon is in the Active Spot": the Pokémon using the Ability is the player's
+/// Active. For `provided` (`ConditionNotMet` otherwise). No choice, no change. Added by Mega
+/// Kangaskhan ex MEG-104.
+pub fn this_pokemon_is_active() -> Condition {
+    Condition::ThisPokemonActive
+}
+
+/// An attack's damage other than a flat number (`docs/engine.md`, "Non-flat damage"): `per`
+/// damage for each of `count`, read against the printed damage's sign. "60×" ("This attack
+/// does 60 damage for each …") is `per` × the count; "10+" ("… does 20 more damage for each
+/// …", "If heads, … 20 more damage") the printed damage + `per` × the count; "150-" ("… 20
+/// less damage for each …") the printed damage − `per` × the count, not below 0. That is
+/// step 1 of the damage order; the rest (effects on the attacker, Weakness, Resistance,
+/// effects on the Defending Pokémon, prevention) applies to it. It places the attack's damage
+/// itself, so it is the attack's first step (side effects after it); an attack with printed
+/// flat damage can't take it, and an attack with any other printed damage is supported only
+/// with it (`AttackUnsupported` otherwise). The count is an argument: `coin_heads(n)`,
+/// `heads_until_tails()`, `prize_cards_your_opponent_took()`; another count is a new
+/// `DamageCount` arm.
+///
+/// No choice. A count of heads flips its coins first (a `CoinFlip` chance each, rolled or
+/// called; one `coinFlip` change each), then writes one `damage` change on the opponent's
+/// Active (none when it comes to 0). Added by Riolu PRE-50, Pecharunt ex SFA-39 and Mega
+/// Kangaskhan ex MEG-104.
+pub fn damage_for_each(per: u32, count: DamageCount) -> Effect {
+    Effect::AttackDamage { per, count }
+}
+
+/// "Flip `n` coins. … for each heads" ("Flip a coin. If heads, …": 1), for `damage_for_each`.
+pub fn coin_heads(n: u32) -> DamageCount {
+    DamageCount::Heads(Flips::Coins(n))
+}
+
+/// "Flip a coin until you get tails. … for each heads", for `damage_for_each`.
+pub fn heads_until_tails() -> DamageCount {
+    DamageCount::Heads(Flips::UntilTails)
+}
+
+/// "for each Prize card your opponent has taken" (6 less their Prize cards remaining, public),
+/// for `damage_for_each`.
+pub fn prize_cards_your_opponent_took() -> DamageCount {
+    DamageCount::PrizesTaken(Whose::Opponents)
+}
+
 /// "Flip a coin.": a chance (`CoinFlip`), rolled or called. `.if_heads(step)` says what heads
 /// does. Writes one `coinFlip` change, then the step on heads. It never does nothing. In an
 /// attack, a flip that changes the damage comes before the damage and a flip for a side
@@ -833,6 +903,13 @@ impl Filter {
     pub fn of_trainer(mut self, trainer: &'static str) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
         self.all.push(Property::Trainers(trainer));
+        self
+    }
+
+    /// "except any Pecharunt ex": not a card with this name.
+    pub fn except_named(mut self, name: &'static str) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::NotNamed(name));
         self
     }
 

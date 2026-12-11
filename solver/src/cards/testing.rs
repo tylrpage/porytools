@@ -125,6 +125,10 @@ pub const GUARD_TOOL: &str = "TEST-39";
 pub const SHIELD_TOOL: &str = "TEST-40";
 /// "Each Pokémon in play has no Weakness and no Resistance": damage steps 3 and 4.
 pub const PLAIN_STADIUM: &str = "TEST-41";
+/// A test-only Basic Pokémon whose "100-" attack Wane counts heads against its printed damage:
+/// "Flip 3 coins. This attack does 50 less damage for each heads."
+/// (`test_only/waning_test_pokemon.rs`): damage less for each, not below 0.
+pub const WANING_POKEMON: &str = "TEST-42";
 
 /// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
 /// "Put up to 2 Pokémon from your discard pile into your hand." (`test_only/gathering_test_pokemon.rs`):
@@ -259,7 +263,11 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Shield Test Tool", "trainer": "Pokémon Tool", "id": "TEST-40",
      "rules": ["Prevent all damage done to the Pokémon this card is attached to by attacks from your opponent's Pokémon."]},
     {"kind": "trainer", "name": "Plain Test Stadium", "trainer": "Stadium", "id": "TEST-41",
-     "rules": ["Each Pokémon in play has no Weakness and no Resistance."]}
+     "rules": ["Each Pokémon in play has no Weakness and no Resistance."]},
+    {"kind": "pokemon", "name": "Waning Test Pokémon", "stage": "Basic", "hp": 90, "types": ["Colorless"], "tags": [],
+     "abilities": [], "attacks": [
+        {"name": "Wane", "cost": [], "damage": "100-", "text": "Flip 3 coins. This attack does 50 less damage for each heads."}],
+     "retreat": 1, "rules": [], "id": "TEST-42"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
@@ -470,6 +478,36 @@ pub fn after_taking_a_prize(s: Session<'static>) -> Session<'static> {
             changes: vec![Change {
                 kind: ChangeKind::Move {
                     cards: vec![prize],
+                    to: Loc {
+                        zone: Zone::Hand,
+                        player: None,
+                    },
+                },
+                note: Note::default(),
+            }],
+            note: Note::default(),
+        }),
+    });
+    let last = record.nodes.len() - 1;
+    let s = Session::at(cards(), record, Some(last), s.passive(), 1).unwrap();
+    assert_eq!(s.pause(), &Pause::Commands(0));
+    s
+}
+
+/// The same board after your opponent takes their first `count` Prize cards into their hand
+/// (a `takePrizes` written by hand, since nothing is Knocked Out yet), back at your commands.
+pub fn after_the_opponent_takes_prizes(s: Session<'static>, count: u32) -> Session<'static> {
+    let taken: Vec<Id> = s.state().players[1].prizes[..count as usize].to_vec();
+    let mut record = s.record().clone();
+    record.nodes.push(Node {
+        parent: None,
+        label: None,
+        called: false,
+        action: std::sync::Arc::new(Action {
+            kind: ActionKind::TakePrizes { player: 1, count },
+            changes: vec![Change {
+                kind: ChangeKind::Move {
+                    cards: taken,
                     to: Loc {
                         zone: Zone::Hand,
                         player: None,

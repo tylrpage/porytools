@@ -187,6 +187,7 @@ const ALL: &[fn() -> CardDef] = &[
     meg::abra::def,
     meg::hariyama::def,
     meg::kadabra::def,
+    meg::mega_kangaskhan_ex::def,
     meg::rare_candy::def,
     meg::strange_timepiece::def,
     pbl::gwynn::def,
@@ -198,7 +199,9 @@ const ALL: &[fn() -> CardDef] = &[
     pre::flutter_mane::def,
     pre::kieran::def,
     pre::briar::def,
+    pre::riolu::def,
     sfa::genesect::def,
+    sfa::pecharunt_ex::def,
     por::growing_grass_energy::def,
     por::judge::def,
     por::meowth_ex::def,
@@ -408,12 +411,11 @@ pub fn of(print: &str) -> Option<&'static CardDef> {
 
 /// The effect of the attack at `position` on this card, if the engine can run it: its card
 /// file's script for that attack (by name), else none for an attack with no text (vanilla),
-/// else the template its text matches exactly. Only printed flat damage (or none) for now.
+/// else the template its text matches exactly. Damage other than a flat number ("20×",
+/// "20+", "150-") needs a card file whose script works it out (`damage_for_each`).
 pub fn attack_script(card: &Card, position: usize) -> Option<Cow<'static, Script>> {
     let attack = card.attacks.get(position)?;
-    if !matches!(attack.damage, None | Some(Damage::Flat(_))) {
-        return None;
-    }
+    let flat = matches!(attack.damage, None | Some(Damage::Flat(_)));
     let file = match of(&card.id).map(|def| &def.effect) {
         Some(CardEffect::Pokemon(pokemon)) => pokemon
             .attacks
@@ -423,7 +425,15 @@ pub fn attack_script(card: &Card, position: usize) -> Option<Cow<'static, Script
         _ => None,
     };
     if let Some(script) = file {
-        return Some(Cow::Borrowed(script));
+        // Damage other than a flat number needs the text's `damage_for_each`, and only it.
+        let worked_out = script
+            .steps
+            .iter()
+            .any(|e| matches!(e, crate::engine::Effect::AttackDamage { .. }));
+        return (flat != worked_out).then_some(Cow::Borrowed(script));
+    }
+    if !flat {
+        return None;
     }
     if attack.text.is_empty() {
         return Some(Cow::Owned(Script::default()));
@@ -618,10 +628,18 @@ mod tests {
                 }
             }
             if let CardEffect::Pokemon(pokemon) = &def.effect {
-                for (attack, _) in &pokemon.attacks {
-                    assert!(
-                        card.attacks.iter().any(|a| a.name == *attack),
-                        "{} has no attack {attack}",
+                for (attack, script) in &pokemon.attacks {
+                    let printed = card.attacks.iter().find(|a| a.name == *attack);
+                    assert!(printed.is_some(), "{} has no attack {attack}", def.name);
+                    // `damage_for_each` exactly when the printed damage isn't a flat number.
+                    let flat = matches!(printed.and_then(|a| a.damage), None | Some(Damage::Flat(_)));
+                    let worked_out = script
+                        .steps
+                        .iter()
+                        .any(|e| matches!(e, crate::engine::Effect::AttackDamage { .. }));
+                    assert_eq!(
+                        flat, !worked_out,
+                        "{}'s {attack}: damage_for_each is for damage other than a flat number, and only it",
                         def.name
                     );
                 }

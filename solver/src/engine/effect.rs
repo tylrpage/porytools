@@ -47,10 +47,12 @@ pub enum Effect {
         reveal: bool,
     },
     ShuffleDeck,
-    /// The Active of `whose` side switches with 1 of that side's Benched Pokémon, of the
-    /// player's choice (Switch: yours; Boss's Orders: your opponent's).
+    /// The Active of `whose` side switches with 1 of that side's Benched Pokémon whose top
+    /// card passes `filter`, of the player's choice (Switch: yours; Boss's Orders: your
+    /// opponent's; Subjugating Chains: a Benched Darkness Pokémon except any Pecharunt ex).
     SwitchActive {
         whose: Whose,
+        filter: Filter,
     },
     /// The player's hand into their deck, then a shuffle; each player's in turn when
     /// `each_player` (Judge).
@@ -146,9 +148,35 @@ pub enum Effect {
     SelfDamage {
         amount: u32,
     },
+    /// An attack's damage worked out from its printed sign (`docs/engine.md`, "Non-flat
+    /// damage"): `per` for each of `count`, read against the printed damage ("20×", "20+",
+    /// "150-"); then the damage order from step 2. It places the attack's damage itself, so
+    /// the engine doesn't (`turn::resolve`). Coin flips it counts come first.
+    AttackDamage {
+        per: u32,
+        count: DamageCount,
+    },
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
+}
+
+/// What an `AttackDamage` counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DamageCount {
+    /// The heads of the attack's own coin flips.
+    Heads(Flips),
+    /// The Prize cards `whose` side has taken (6 less those remaining).
+    PrizesTaken(Whose),
+}
+
+/// How many coins an attack flips for its damage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Flips {
+    /// "Flip n coins."
+    Coins(u32),
+    /// "Flip a coin until you get tails."
+    UntilTails,
 }
 
 /// What a `DrawFor` counts.
@@ -195,11 +223,22 @@ pub enum Condition {
     /// An earlier step of this effect put a card into a deck ("If they put any cards on the
     /// bottom of their deck in this way").
     PutAnyInDeck,
+    /// The Pokémon using the Ability is the player's Active ("if this Pokémon is in the Active
+    /// Spot").
+    ThisPokemonActive,
+    /// An earlier step of this effect switched the player's Active ("If you do", after a
+    /// switch).
+    Switched,
 }
 
 impl Condition {
-    fn holds(self, s: &Session, player: Player) -> bool {
+    /// `source` is the card played or the Pokémon using its Ability (any card of it).
+    fn holds(self, s: &Session, player: Player, source: Id) -> bool {
         match self {
+            Condition::ThisPokemonActive => s.state.players[player as usize]
+                .active
+                .as_ref()
+                .is_some_and(|pk| pk.stack.contains(&source)),
             Condition::PrizesRemaining { whose, n } => prizes_remaining(&s.state, whose.of(player)) == n,
             Condition::KnockedOutLastTurn => crate::game::queries::knocked_out_last_turn(&s.state, player),
             Condition::PrizesAtMost { whose, n } => prizes_remaining(&s.state, whose.of(player)) <= n,
@@ -207,6 +246,12 @@ impl Condition {
                 b.action.changes.iter().any(
                     |c| matches!(&c.kind, ChangeKind::Draw { player: p, cards } if *p == player && !cards.is_empty()),
                 )
+            }),
+            Condition::Switched => s.building.as_ref().is_some_and(|b| {
+                b.action
+                    .changes
+                    .iter()
+                    .any(|c| matches!(c.kind, ChangeKind::Switch { player: p, .. } if p == player))
             }),
             Condition::PutAnyInDeck => s.building.as_ref().is_some_and(|b| {
                 b.action
@@ -232,7 +277,10 @@ impl Condition {
             Condition::KnockedOutLastTurn => !crate::game::queries::knocked_out_last_turn(&s.state, player),
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
-            Condition::InPlayNamed(_) | Condition::PutAnyInDeck => false,
+            Condition::InPlayNamed(_)
+            | Condition::PutAnyInDeck
+            | Condition::ThisPokemonActive
+            | Condition::Switched => false,
         }
     }
 }
@@ -273,6 +321,8 @@ pub enum Property {
     Ex,
     /// A trainer's Pokémon ("Lillie's Pokémon"): its name starts with this and a space.
     Trainers(&'static str),
+    /// Not a card with this name ("except any Pecharunt ex").
+    NotNamed(&'static str),
 }
 
 /// A Pokémon card's stage.
@@ -392,6 +442,7 @@ impl Filter {
                         .strip_prefix(trainer)
                         .is_some_and(|rest| rest.starts_with(' '))
             }
+            Property::NotNamed(name) => card.name != *name,
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
 }
@@ -554,7 +605,7 @@ fn used_ability_named(s: &Session, player: Player, part: &str) -> bool {
 /// A script's costs and conditions, and whether it would do anything. `source` is the
 /// played card (pending, so not one of the hand's "other" cards) or the Pokémon using it.
 fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Result<(), Reason> {
-    if !script.conditions.iter().all(|c| c.holds(s, player)) {
+    if !script.conditions.iter().all(|c| c.holds(s, player, source)) {
         return Err(Reason::ConditionNotMet);
     }
     for cost in &script.costs {
@@ -647,9 +698,9 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Search { to, .. } => me.deck.size() == 0 || room(s, player, *to) == 0,
         // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
         Effect::ShuffleDeck => true,
-        Effect::SwitchActive { whose } => {
+        Effect::SwitchActive { whose, filter } => {
             let side = &s.state.players[whose.of(player) as usize];
-            side.active.is_none() || side.bench.is_empty()
+            side.active.is_none() || switchable(s, whose.of(player), filter).is_empty()
         }
         // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
         // Judge: nor in the opponent's hand or deck.
@@ -667,8 +718,9 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         // Its condition already asks for a Basic to evolve and a Stage 2 to do it with.
         Effect::EvolveSkippingStage1 => false,
         Effect::When { condition, then } => {
-            // "If they put any cards … in this way": not when every earlier step does nothing.
-            let none_put = *condition == Condition::PutAnyInDeck
+            // "If they put any cards … in this way", "If you do": not when every earlier step
+            // does nothing.
+            let none_put = matches!(condition, Condition::PutAnyInDeck | Condition::Switched)
                 && before
                     .iter()
                     .enumerate()
@@ -710,8 +762,24 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         | Effect::ThisTurn(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
+        | Effect::AttackDamage { .. }
         | Effect::Unclassified => false,
     }
+}
+
+/// The side's Benched Pokémon (by bottom card) whose top card passes `filter`.
+fn switchable(s: &Session, side: Player, filter: &Filter) -> Vec<Id> {
+    s.state.players[side as usize]
+        .bench
+        .iter()
+        .filter(|pk| {
+            pk.stack
+                .last()
+                .and_then(|&id| s.card(id))
+                .is_some_and(|c| filter.passes(c))
+        })
+        .map(|pk| pk.stack[0])
+        .collect()
 }
 
 /// Whether every step of a mode would do nothing (its earlier steps are its `before`).
@@ -724,18 +792,23 @@ fn mode_does_nothing(s: &Session, player: Player, card: Id, mode: &[Effect]) -> 
 /// The modes of a "Choose 1" the player is offered, by index: those whose conditions hold and
 /// that wouldn't do nothing.
 fn offered_modes(s: &Session, player: Player, modes: &[Vec<Effect>]) -> Vec<usize> {
-    // The card played or the Pokémon using its Ability: not one of the hand's other cards.
-    let card = match s.building.as_ref().map(|b| &b.action.kind) {
-        Some(ActionKind::PlayCard { card, .. }) | Some(ActionKind::AttachEnergy { card, .. }) => *card,
-        Some(ActionKind::UseAbility { pokemon, .. }) => *pokemon,
-        _ => Id::MAX,
-    };
+    let card = building_source(s);
     (0..modes.len())
         .filter(|&i| {
             modes[i].iter().all(|e| condition_met(s, player, e))
                 && !mode_does_nothing(s, player, card, &modes[i])
         })
         .collect()
+}
+
+/// The card played or the Pokémon using its Ability in the action being built: not one of the
+/// hand's other cards (`Id::MAX` for none).
+fn building_source(s: &Session) -> Id {
+    match s.building.as_ref().map(|b| &b.action.kind) {
+        Some(ActionKind::PlayCard { card, .. }) | Some(ActionKind::AttachEnergy { card, .. }) => *card,
+        Some(ActionKind::UseAbility { pokemon, .. }) => *pokemon,
+        _ => Id::MAX,
+    }
 }
 
 /// A mode's steps, next in the queue.
@@ -1081,13 +1154,9 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
-            Effect::SwitchActive { whose } => {
+            Effect::SwitchActive { whose, ref filter } => {
                 let side = whose.of(player);
-                let bench: Vec<Id> = s.state.players[side as usize]
-                    .bench
-                    .iter()
-                    .map(|pk| pk.stack[0])
-                    .collect();
+                let bench = switchable(s, side, filter);
                 // A card's switch is checked before (`does_nothing`); an attack's switch with
                 // an empty Bench does nothing.
                 if bench.is_empty() {
@@ -1137,7 +1206,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 each_player,
             } => {
                 let count = match instead {
-                    Some((condition, n)) if condition.holds(s, player) => n,
+                    Some((condition, n)) if condition.holds(s, player, building_source(s)) => n,
                     _ => count,
                 };
                 // Queued at the front: the opponent's draw first, so it comes after yours.
@@ -1270,6 +1339,23 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 }
                 Ok(None)
             }
+            Effect::AttackDamage { per, count } => match count {
+                DamageCount::Heads(flips) => {
+                    s.queue.push_front(Step::DamageFlip {
+                        player,
+                        per,
+                        flips,
+                        heads: 0,
+                        flipped: 0,
+                    });
+                    Ok(None)
+                }
+                DamageCount::PrizesTaken(whose) => {
+                    let taken = 6u32.saturating_sub(prizes_remaining(&s.state, whose.of(player)));
+                    super::turn::place_attack_damage(s, player, per * taken)?;
+                    Ok(None)
+                }
+            },
             Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)
             | Effect::Lockout(_)
@@ -1312,7 +1398,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.wait(step, Pause::Choice(choice))
             }
             Effect::When { condition, then } => {
-                if condition.holds(s, player) {
+                if condition.holds(s, player, building_source(s)) {
                     s.queue.push_front(Step::Effect {
                         player,
                         effect: *then,
@@ -1373,6 +1459,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             }
             effect => Err(EngineError::Unsupported(unsupported(&effect))),
         },
+        Step::DamageFlip { .. } => {
+            let chance = Chance {
+                kind: ChanceKind::CoinFlip,
+                pool: Vec::new(),
+                unknown: None,
+            };
+            s.wait(step, Pause::Chance(chance))
+        }
         Step::SearchFound {
             player,
             effect:
@@ -1618,6 +1712,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::ThisTurn(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
+        | Effect::AttackDamage { .. }
         | Effect::Unclassified => {
             unreachable!("always supported")
         }
@@ -1652,6 +1747,34 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 });
             }
             return Ok(());
+        }
+        (
+            &Step::DamageFlip {
+                player,
+                per,
+                flips,
+                heads,
+                flipped,
+            },
+            Input::Outcome(Outcome::Coin(result)),
+        ) => {
+            s.change(ChangeKind::CoinFlip { result })?;
+            let (heads, flipped) = (heads + u32::from(result == Coin::Heads), flipped + 1);
+            let more = match flips {
+                Flips::Coins(n) => flipped < n,
+                Flips::UntilTails => result == Coin::Heads,
+            };
+            if more {
+                s.queue.push_front(Step::DamageFlip {
+                    player,
+                    per,
+                    flips,
+                    heads,
+                    flipped,
+                });
+                return Ok(());
+            }
+            return super::turn::place_attack_damage(s, player, per * heads);
         }
         // A deck search's Prizes chance (a discard pile search asks only a choice).
         (
@@ -1753,7 +1876,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 seen: reveal.then_some(Seen::All),
             })
         }
-        Effect::SwitchActive { whose } => {
+        Effect::SwitchActive { whose, .. } => {
             let bench = card_pick(picks.into_iter().next().expect("min 1"));
             s.change(ChangeKind::Switch {
                 player: whose.of(player),
@@ -1787,6 +1910,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::ThisTurn(_)
         | Effect::Lockout(_)
         | Effect::SelfDamage { .. }
+        | Effect::AttackDamage { .. }
         | Effect::Unclassified => {
             unreachable!("this step has no choice")
         }

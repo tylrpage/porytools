@@ -149,16 +149,14 @@ mod tests {
 
     #[test]
     fn the_damage_mode_declares_30_more_damage_this_turn_to_the_opponents_active_ex() {
-        use crate::cards::dsl::pokemon;
+        use crate::cards::dsl::{pokemon, switch_active};
         use crate::engine::continuous::Source;
-        use crate::engine::{
-            Amount, ContinuousEffect, ContinuousKind, Effect, ModifierKind, Role, Target, Whose,
-        };
+        use crate::engine::{Amount, ContinuousEffect, ContinuousKind, Effect, ModifierKind, Role, Target};
         let script = super::def().effect.script().unwrap().clone();
         assert_eq!(
             script.steps,
             vec![Effect::Modes(vec![
-                vec![Effect::SwitchActive { whose: Whose::Yours }],
+                vec![switch_active()],
                 vec![Effect::ThisTurn(Box::new(ContinuousEffect {
                     source: Source::ThisTurn,
                     target: Target {

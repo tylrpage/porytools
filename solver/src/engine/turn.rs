@@ -216,26 +216,25 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Ok(None)
         }
         Step::Resolve { player, attack } => {
-            let damage = active_attack(s, player, attack)
-                .and_then(|a| a.damage)
-                .map_or(0, |d| match d {
-                    Damage::Flat(n) => n,
-                    _ => unreachable!("checked: only printed flat damage"),
-                });
-            let target = s.state.players[1 - player as usize]
-                .active
-                .as_ref()
-                .map(|pk| pk.stack[0]);
-            let damage = attack_damage(s, player, attack, damage);
-            if let (Some(target), true) = (target, damage > 0) {
-                s.change(ChangeKind::Damage {
-                    pokemon: target,
-                    amount: damage,
-                })?;
+            let script = attack_script(s, player, attack);
+            // An attack whose damage isn't a flat number places it from its text's
+            // `AttackDamage` step (checked: `cards::attack_script`).
+            let worked_out = script
+                .iter()
+                .flat_map(|sc| sc.steps.iter())
+                .any(|e| matches!(e, Effect::AttackDamage { .. }));
+            if !worked_out {
+                let damage = active_attack(s, player, attack)
+                    .and_then(|a| a.damage)
+                    .map_or(0, |d| match d {
+                        Damage::Flat(n) => n,
+                        _ => unreachable!("checked: only printed flat damage"),
+                    });
+                let damage = attack_damage(s, player, attack, damage);
+                hit_defending(s, player, damage)?;
             }
             // Then the attack's text, inside the same action.
             s.queue.push_front(Step::Finish);
-            let script = attack_script(s, player, attack);
             for effect in script.iter().flat_map(|sc| sc.steps.iter()).rev() {
                 s.queue.push_front(Step::Effect {
                     player,
@@ -367,6 +366,45 @@ fn active_card<'a>(s: &'a Session, player: Player) -> Option<&'a Card> {
 
 fn active_attack<'a>(s: &'a Session, player: Player, attack: u8) -> Option<&'a Attack> {
     active_card(s, player)?.attacks.get(attack as usize)
+}
+
+/// The opponent's Active takes `damage` (none when it comes to 0).
+fn hit_defending(s: &mut Session, player: Player, damage: u32) -> Result<(), EngineError> {
+    let target = s.state.players[1 - player as usize]
+        .active
+        .as_ref()
+        .map(|pk| pk.stack[0]);
+    if let (Some(target), true) = (target, damage > 0) {
+        s.change(ChangeKind::Damage {
+            pokemon: target,
+            amount: damage,
+        })?;
+    }
+    Ok(())
+}
+
+/// An `AttackDamage` step's damage (`docs/engine.md`, "Non-flat damage"): step 1 of the
+/// damage order from the attack's printed sign and `worked` (its per amount times its count),
+/// "20×" `worked`, "20+" the printed damage + `worked`, "150-" the printed damage − `worked`
+/// (not below 0); then the rest of the order, and the opponent's Active takes it. The attack
+/// is the one being built.
+pub(super) fn place_attack_damage(s: &mut Session, player: Player, worked: u32) -> Result<(), EngineError> {
+    let attack = match s.building.as_ref().map(|b| &b.action.kind) {
+        Some(ActionKind::Attack { attack, .. }) => *attack,
+        _ => return Err(EngineError::Unsupported("an attack's damage outside an attack")),
+    };
+    let base = match active_attack(s, player, attack).and_then(|a| a.damage) {
+        Some(Damage::Times(_)) => worked,
+        Some(Damage::Plus(n)) => n + worked,
+        Some(Damage::Minus(n)) => n.saturating_sub(worked),
+        Some(Damage::Flat(_)) | None => {
+            return Err(EngineError::Unsupported(
+                "a worked-out damage on an attack printing a flat number",
+            ));
+        }
+    };
+    let damage = attack_damage(s, player, attack, base);
+    hit_defending(s, player, damage)
 }
 
 /// The damage an attack by the player's Active does to the opponent's Active, in the

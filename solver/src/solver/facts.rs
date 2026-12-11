@@ -211,8 +211,9 @@ impl Effect {
                 },
                 ..q
             },
-            Effect::SwitchActive { whose } => EffectFacts {
-                switches_your_active: *whose == Whose::Yours,
+            // A switch limited to some Benched Pokémon isn't a way to any wanted Active.
+            Effect::SwitchActive { whose, filter } => EffectFacts {
+                switches_your_active: *whose == Whose::Yours && filter.all.is_empty() && filter.or.is_none(),
                 ..q
             },
             Effect::ShuffleDeck
@@ -221,7 +222,8 @@ impl Effect {
             | Effect::ThisTurn(_)
             | Effect::Modes(_)
             | Effect::Lockout(_)
-            | Effect::SelfDamage { .. } => q,
+            | Effect::SelfDamage { .. }
+            | Effect::AttackDamage { .. } => q,
             Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
                 harmless: false,
                 shuffles_hand: true,
@@ -387,7 +389,9 @@ impl Condition {
             | Condition::PrizesAtMost { .. }
             | Condition::KnockedOutLastTurn
             | Condition::DrewCards
-            | Condition::PutAnyInDeck => None,
+            | Condition::PutAnyInDeck
+            | Condition::ThisPokemonActive
+            | Condition::Switched => None,
         }
     }
 
@@ -406,7 +410,9 @@ impl Condition {
             | Condition::InPlayNamed(_)
             | Condition::PrizesAtMost { .. }
             | Condition::DrewCards
-            | Condition::PutAnyInDeck => None,
+            | Condition::PutAnyInDeck
+            | Condition::ThisPokemonActive
+            | Condition::Switched => None,
         }
     }
 }

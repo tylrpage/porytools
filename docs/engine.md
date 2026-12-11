@@ -164,7 +164,7 @@ worked out from the history like the setup:
   - `Attack(position)`: the Active's attack by position on its top card (`NotAnOption`,
     `FirstTurnGoingFirst` on global turn 1, `Asleep`, `Paralyzed`, `AttackUnsupported` for
     an attack with text that its card file doesn't give, or with damage other than a flat
-    number, `AttackCostNotMet`). M4 13: a Confused attacker flips a coin first (a chance,
+    number that its card file doesn't work out, `AttackCostNotMet`). M4 13: a Confused attacker flips a coin first (a chance,
     rolled or called; a `coinFlip` change in the `attack` action): tails, the attack does
     nothing else and the Pokémon puts 3 damage counters on itself (a `counters` change, so
     no Weakness or Resistance), and the turn still ends. Then the printed damage is placed
@@ -305,7 +305,13 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
   printed sign: "20×" is 20 × the count, "20+" the printed damage + 20 × the count, "150-"
   the printed damage − 20 × the count, not below 0. The count is an argument (Benched
   Pokémon, Energy attached, cards in hand, damage counters, Prize cards taken, coin heads).
-  Coin flips that change the damage come before it (owner, 2026-11-29).
+  Coin flips that change the damage come before it (owner, 2026-11-29). Built (M8 04): the
+  attack's first step, `damage_for_each(per, count)`, flips its coins (one `coinFlip` each)
+  and places the damage itself, worked out from the sign, then the rest of the damage order
+  (so Weakness doubles the worked-out base); the engine places no printed damage for that
+  attack. An attack with damage other than a flat number is offered only with it. Counts so
+  far: coin heads (n coins, or until tails) and Prize cards your opponent has taken; another
+  count is a new arm.
 - **Damage counters placed by an effect** skip the whole damage order (Weakness,
   Resistance, "prevent all damage") but not prevention of effects ("prevent all effects of
   attacks", Battle Cage's counters from attacks' and Abilities' effects). "In any way you
@@ -628,8 +634,8 @@ general rules:
   **Coin flips in an attack** (owner, 2026-11-29): a flip that changes the attack's damage
   ("If heads, this attack does 30 more damage", "If tails, this attack does nothing") comes
   before the damage; a flip for a side effect ("If heads, … is now Paralyzed") stays after
-  it, as Zeraora's Shocking Knuckle does. Confusion's flip comes before the attack. The
-  rule for when non-flat damage is built; only side-effect flips exist so far.
+  it, as Zeraora's Shocking Knuckle does. Confusion's flip comes before the attack. Built
+  for non-flat damage (M8 04): the flips are part of `damage_for_each`, before its damage.
 - A word kept out of the solver's line rules until a rule reads it is "not considered"
   (`rules::classified`; the solver reads every word through `solver/facts.rs`).
 - The deck's search, draws and shuffles follow the rules below for a deck the session doesn't

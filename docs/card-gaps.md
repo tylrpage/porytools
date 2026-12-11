@@ -45,8 +45,8 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   blank Items and the Lucario node-26 report goes past its positions cap; owner call).
 - **Damaged-by-an-attack triggers**: Lucky Helmet TWM-158, Handheld Fan TWM-150, Spiky
   Energy JTG-159, Punk Helmet PFL-92.
-- **Non-flat damage**: Riolu PRE-50 (10+ on heads), Dipplin PRE-10 (20×), Rabsca TEF-24
-  (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
+- **Non-flat damage** (built, M8 04; new counts are new `DamageCount` arms): Dipplin PRE-10
+  (20×), Rabsca TEF-24 (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
 - **An attack's own rules**: Solrock ASC-106 (Cosmic Beam).
 - **Damage counters by effects**: Flutter Mane PRE-43 (Hex Hurl), Alakazam MEG-56 (Powerful
   Hand).

@@ -39,6 +39,7 @@ pub mod search_2_item;
 pub mod shield_test_tool;
 pub mod soft_test_stadium;
 pub mod unclassified_item;
+pub mod waning_test_pokemon;
 
 use super::CardDef;
 
@@ -81,4 +82,5 @@ pub const ALL: &[fn() -> CardDef] = &[
     shield_test_tool::def,
     soft_test_stadium::def,
     unclassified_item::def,
+    waning_test_pokemon::def,
 ];

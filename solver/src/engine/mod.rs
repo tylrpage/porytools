@@ -54,7 +54,9 @@ pub use continuous::{
     Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, KnockedOutBy, ModifierKind, Prevented,
     Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
-pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose, skips_stage_1};
+pub use effect::{
+    Condition, Count, DamageCount, Each, Effect, Filter, Flips, Property, Stage, Type, Whose, skips_stage_1,
+};
 pub use lockout::{Locked, Lockout, Lockouts};
 pub use rng::Rng;
 pub use trigger::Trigger;
@@ -274,6 +276,15 @@ enum Step {
     DevolveTo {
         player: Player,
         pokemon: Id,
+    },
+    /// An `AttackDamage` counting heads: the next of its coin flips, with the heads so far;
+    /// then the damage.
+    DamageFlip {
+        player: Player,
+        per: u32,
+        flips: Flips,
+        heads: u32,
+        flipped: u32,
     },
     /// The played card to the discard pile, ending the action.
     TrainerDone {
@@ -1459,6 +1470,7 @@ impl<'c> Session<'c> {
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
             | Step::DevolveTo { .. }
+            | Step::DamageFlip { .. }
             | Step::PlayTool { .. } => effect::resume(self, step, input),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::resume(self, step, input),
             step => setup::resume(self, step, input),
@@ -1500,6 +1512,7 @@ impl<'c> Session<'c> {
             | Step::Stage2Onto { .. }
             | Step::AttachOnto { .. }
             | Step::DevolveTo { .. }
+            | Step::DamageFlip { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),
             Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::exec(self, step),
             step => setup::exec(self, step),
