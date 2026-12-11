@@ -16,11 +16,10 @@ use crate::engine::{Command, Reason, Session, skips_stage_1};
 use crate::game::queries::{energy_attached_this_turn, retreated_this_turn, supporter_played_this_turn};
 use crate::game::{Id, Print};
 
-use super::super::inert::{harmless_script, supporter_spent_or_playing};
+use super::super::inert::supporter_spent_or_playing;
 use super::super::line::{NoWay, Piece};
 use super::super::outs::{Out, OutKind, OutPlace, Outs, listed_outs};
 use super::super::pieces::{Need, Needs};
-use super::super::reach::scripts_of;
 use super::super::sure_outs::PiecesTracked;
 use super::super::{CardGroup, Goal, Place, SolveError};
 use super::board::{InPlay, Move, Put, Wanted, spot_taken};
@@ -826,65 +825,52 @@ impl<'c> Rules<'_, 'c> {
         })
     }
 
-    /// The thin before a shuffle with pieces on the board: a harmless Item in the hand, else a
-    /// Basic Energy card onto the Active when no way left reads the turn's attachment. None
-    /// when the decklist reads the hand's or the deck's size.
-    pub(super) fn pieces_thin(&self, s: &Session) -> Option<Command> {
-        if self.reads_sizes(s) {
-            return None;
-        }
-        let tracked = self.pieces_tracked(s);
-        let required = self.search.required(s);
-        let state = s.state();
-        let player = self.search.player;
-        let me = &state.players[player as usize];
-        let item = me.hand.iter().copied().find(|&id| {
-            let Some(card) = s.card(id) else { return false };
-            card.trainer.as_deref() == Some("Item")
-                && cards::of(&card.id)
-                    .and_then(|def| def.effect.script())
-                    .is_some_and(|script| harmless_script(script) && !script.steps.is_empty())
-                && state.print_of(id).is_some_and(|p| tracked.cap(p).is_none())
-                && !required.card(card)
-        });
-        let energy = (!tracked.attachment_read && !energy_attached_this_turn(state, player))
-            .then(|| {
-                me.hand.iter().copied().find(|&id| {
-                    s.card(id).is_some_and(|card| {
-                        card.kind == Kind::Energy
-                            && cards::attach_script(card).is_none()
-                            && !required.card(card)
-                    }) && state.print_of(id).is_some_and(|p| tracked.cap(p).is_none())
-                })
+    /// The Bench spots the ways left could use once cards are drawn (`docs/solver.md`, rule 3,
+    /// "Board plays before a shuffle"): one for each wanted Pokémon of the line's alternative
+    /// not in play where the way wants it, unless a Pokémon in play (each counted for one
+    /// way) can evolve into a card that can be X. Errs high: a spot counted too many only
+    /// drops a thin.
+    pub(super) fn spots_wanted(&self, s: &Session) -> usize {
+        let cards = self.search.cards;
+        let decklist: Vec<(Print, &Card)> = self
+            .decklist_prints(s)
+            .into_iter()
+            .filter_map(|p| {
+                let card = cards.of_print(&p)?;
+                Some((p, card))
             })
-            .flatten();
-        match (item, energy, me.active.as_ref()) {
-            (Some(card), _, _) => Some(Command::PlayCard { card }),
-            (None, Some(card), Some(active)) => Some(Command::AttachEnergy {
-                card,
-                onto: active.stack[0],
-            }),
-            _ => None,
+            .collect();
+        let in_play = self.in_play(s);
+        let mut used: Vec<Id> = Vec::new();
+        let mut spots = 0;
+        for way in self.wanted() {
+            if self.x_placed(s, way).is_some() {
+                continue;
+            }
+            // The names below each card that can be X in its evolution line.
+            let mut below: Vec<&str> = Vec::new();
+            for (print, card) in &decklist {
+                if !self.is_x(way, print, card) {
+                    continue;
+                }
+                let mut from = card.evolves_from.as_deref();
+                while let Some(name) = from.filter(|n| !below.contains(n)) {
+                    below.push(name);
+                    from = decklist
+                        .iter()
+                        .find(|(_, c)| c.name == name)
+                        .and_then(|(_, c)| c.evolves_from.as_deref());
+                }
+            }
+            match in_play
+                .iter()
+                .find(|pk| !used.contains(&pk.bottom) && below.contains(&pk.top.name.as_str()))
+            {
+                Some(pk) => used.push(pk.bottom),
+                None => spots += 1,
+            }
         }
-    }
-
-    /// Whether a card of the decklist reads the hand's or the deck's size.
-    fn reads_sizes(&self, s: &Session) -> bool {
-        self.decklist_prints(s).iter().any(|print| {
-            self.search
-                .cards
-                .of_print(print)
-                .and_then(|card| cards::of(&card.id))
-                .is_some_and(|def| {
-                    scripts_of(&def.effect).iter().any(|script| {
-                        script
-                            .costs
-                            .iter()
-                            .chain(&script.steps)
-                            .any(|e| e.walk().any(|f| f.reads_sizes))
-                    })
-                })
-        })
+        spots
     }
 
     /// The decklist's cards a board rule can play from the hand whatever the ways left read,

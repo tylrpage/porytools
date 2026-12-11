@@ -22,6 +22,7 @@ mod drawing_abilities;
 mod draws_on_pieces;
 mod energy_attached;
 mod folded_parts;
+mod free_thins;
 mod full_bench;
 mod goals;
 mod harmless_limits;

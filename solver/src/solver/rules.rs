@@ -24,14 +24,14 @@ use super::line::{
     ChanceBranch, ChanceStep, GroupCards, LineOption, NoWay, OptionPlay, OptionTarget, Others, Piece, Skip,
     Slot,
 };
-use super::outs::{OutKind, Outs, hand_covers, outs_and_kinds, usable_in_play, usable_script};
+use super::outs::{OutKind, Outs, Required, hand_covers, outs_and_kinds, usable_in_play, usable_script};
 use super::pieces::{self, Need};
 use super::progress::Progress;
 use super::reach::names;
 use super::report::{
     Annex, DrawReport, GroupReport, GroupSource, LineRule, NotExact, SolverReport, TooBigReport, WidestDraw,
 };
-use super::thin::{draw_range, shuffle_then_draw};
+use super::thin::{BoardWays, WaysLeft, draw_range, shuffle_then_draw};
 use super::trace::{Scope, trace, trace_at, trace_step};
 use super::{
     Attempt, CardGroup, Goal, GoalAnswer, Horizon, LineStep, LineTree, Opened, Question, Search, SolveError,
@@ -2747,30 +2747,45 @@ impl Rules<'_, '_> {
             .collect()
     }
 
-    /// Rule 3, thin before the shuffle: a legal harmless play of a card in the hand
-    /// (`Thin::thin_play`, its coupling argument and Bench room condition in `thin.rs`).
-    /// None when the decklist reads the hand's or the deck's size.
+    /// Rule 3, thin before the shuffle: a legal free thin of a card in the hand, the same rule
+    /// for every goal, read from the ways left (`Thin::thin_play`, its coupling argument and
+    /// Bench room condition in `thin.rs`). None when the decklist reads the hand's or the
+    /// deck's size, and at "No thinning".
     fn harmless_play(&self, s: &Session) -> Option<Command> {
         profile!("rules: harmless_play");
         if !self.search.thinning.harmless_plays() {
             return None;
         }
-        if self.board.is_some() {
-            // Pieces on the board: their thin (`piece_outs.rs`: a harmless Item, the Energy onto
-            // the Active when no way reads the attachment).
-            return self.pieces_thin(s).filter(|c| self.legal(s).contains(c));
-        }
-        let thin = self.search.thin.as_ref()?;
-        let state = s.state();
+        self.search.free_thins.as_ref()?;
+        let ways = self.ways_left(s);
         let required = self.search.required(s);
-        self.legal(s).into_iter().find(|command| {
+        self.legal(s)
+            .into_iter()
+            .find(|command| self.free_thin(s, &ways, command, &required))
+    }
+
+    /// What the ways left read at `s`, for the free thins: with pieces on the board, the cards
+    /// their ways read and the Bench spots they could use after the draw.
+    fn ways_left(&self, s: &Session) -> WaysLeft<'_, '_> {
+        WaysLeft {
+            needs: &self.search.needs,
+            board: self.board.is_some().then(|| BoardWays {
+                tracked: self.pieces_tracked(s),
+                spots: self.spots_wanted(s),
+            }),
+        }
+    }
+
+    /// Whether the command is a free thin at `s` (`Thin::thin_play`).
+    fn free_thin(&self, s: &Session, ways: &WaysLeft, command: &Command, required: &Required) -> bool {
+        self.search.free_thins.as_ref().is_some_and(|thin| {
             thin.thin_play(
                 self.search.cards,
-                &self.search.needs,
-                state,
+                ways,
+                s.state(),
                 self.search.player,
                 command,
-                &required,
+                required,
             )
         })
     }
@@ -3385,16 +3400,12 @@ impl Rules<'_, '_> {
                 matches!(after.pause(), Pause::Commands(_))
                     && new.is_some_and(|card| {
                         let bench = Command::PlayBasic { card };
-                        self.search.thin.as_ref().is_some_and(|thin| {
-                            thin.thin_play(
-                                self.search.cards,
-                                &self.search.needs,
-                                after.state(),
-                                self.search.player,
-                                &bench,
-                                &self.search.required(&after),
-                            )
-                        }) && after
+                        self.free_thin(
+                            &after,
+                            &self.ways_left(&after),
+                            &bench,
+                            &self.search.required(&after),
+                        ) && after
                             .legal_commands()
                             .iter()
                             .any(|(c, ok)| *c == bench && ok.is_ok())

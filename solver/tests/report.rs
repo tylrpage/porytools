@@ -100,6 +100,33 @@ fn lucario_node_67_plays_air_balloon_and_not_gravity_mountain_before_lillies() {
 }
 
 #[test]
+fn lucario_node_65_benches_makuhita_before_lillies() {
+    // Owner, 2026-12-10 (#118), "Mega Lucario ex can attack with Mega Brave, this turn" at "No
+    // thinning searches": the answer played Lillie's Determination with Solrock, a spare
+    // Makuhita, Air Balloon and Gravity Mountain in the hand (93.36%). One free-thin rule for
+    // every goal, from the ways left: no way needs Makuhita or the Bench room it takes, so it is
+    // benched first. Solrock has no card file (Cosmic Beam), so it isn't played as a thin
+    // (#119); nor are Air Balloon (a Tool, which a way on the board may read) and Gravity
+    // Mountain (a Stadium).
+    let report = Report::load("tests/fixtures/reports/lucario-node-65-solrock-thin.job.json");
+    let plays = plays_to_the_draw(&report);
+    let lillies = plays.iter().position(|p| p == "play Lillie's Determination");
+    let makuhita = plays.iter().position(|p| p == "bench Makuhita");
+    assert!(
+        matches!((makuhita, lillies), (Some(m), Some(l)) if m < l),
+        "{plays:?}"
+    );
+    let Ok(Attempt::Answer {
+        answer: GoalAnswer::Odds { odds, .. },
+        ..
+    }) = report.attempt()
+    else {
+        panic!("{:?}", report.attempt());
+    };
+    assert!(odds > 0.9337, "{odds}");
+}
+
+#[test]
 fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     // "Copy error" (owner, 2026-12-05): the engine refused Ultra Ball's draw. Its search deals
     // the unknown Prizes, where at most 3 of the 4 MEG-116 can be; a draw group with all 4

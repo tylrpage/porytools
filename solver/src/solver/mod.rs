@@ -740,6 +740,8 @@ struct Search<'a> {
     reacher: Reacher<'a>,
     /// The rules before a big draw (`thin.rs`), when they can apply.
     thin: Option<thin::Thin>,
+    /// The line rules' free thins before a shuffle (`Thin::thin_play`), for every goal.
+    free_thins: Option<thin::Thin>,
     /// The thinning option the line rules run at (`Thinning`); the reference search reads none.
     thinning: Thinning,
     /// The transposition table: the odds from each position of the player's commands
@@ -788,6 +790,7 @@ impl<'a> Search<'a> {
         let thin = (speed_ups.thin_before_shuffle || speed_ups.more_draws || speed_ups.sure_out_groups)
             .then(|| thin::Thin::new(cards, &needs, decklist.as_ref()))
             .flatten();
+        let free_thins = thin::Thin::free_thins(cards, decklist.as_ref());
         Search {
             cards,
             goal,
@@ -801,6 +804,7 @@ impl<'a> Search<'a> {
             setup,
             reacher,
             thin,
+            free_thins,
             thinning: Thinning::All,
             table: RefCell::new(HashMap::new()),
             positions: Cell::new(0),
@@ -1434,7 +1438,17 @@ impl<'a> Search<'a> {
             legal.iter().any(|(command, verdict)| {
                 verdict.is_ok()
                     && !tried.contains(&class(command))
-                    && thin.harmless_play(self.cards, &self.needs, state, self.player, command, &required)
+                    && thin.harmless_play(
+                        self.cards,
+                        &thin::WaysLeft {
+                            needs: &self.needs,
+                            board: None,
+                        },
+                        state,
+                        self.player,
+                        command,
+                        &required,
+                    )
             })
         });
         // More draws dominate (`thin.rs`): the cards played by the commands still to try here.

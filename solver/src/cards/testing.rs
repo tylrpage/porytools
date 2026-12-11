@@ -125,6 +125,9 @@ pub const CARD_SEARCH_ITEM: &str = "TEST-33";
 /// A test-only Special Energy whose one unit counts as every type
 /// (`test_only/every_type_energy.rs`), as Prism Energy (ASC-216) on a Basic.
 pub const EVERY_TYPE_ENERGY: &str = "TEST-34";
+/// A Basic Pokémon whose Ability is "Once during your turn, if you have Makuhita in play, you
+/// may draw 2 cards.": a drawing out that requires a vanilla Basic in play.
+pub const MAKUHITA_DRAW_POKEMON: &str = "TEST-35";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -224,7 +227,10 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Card Search Item", "trainer": "Item", "id": "TEST-33",
      "rules": ["Search your deck for a card and put it into your hand. Then, shuffle your deck."]},
     {"kind": "energy", "name": "Every Type Test Energy", "basic": false, "id": "TEST-34",
-     "rules": ["As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time."]}
+     "rules": ["As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time."]},
+    {"kind": "pokemon", "name": "Makuhita Draw Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Makuhita Draw", "text": "Once during your turn, if you have Makuhita in play, you may draw 2 cards."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-35"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

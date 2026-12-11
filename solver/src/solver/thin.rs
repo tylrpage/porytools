@@ -61,6 +61,7 @@ use super::inert::harmless_script;
 use super::outs::{Required, given_in_play};
 use super::pieces::Needs;
 use super::reach::{Returns, scripts_of};
+use super::sure_outs::PiecesTracked;
 
 /// What the rules before a draw need from the decklist.
 pub(super) struct Thin {
@@ -76,6 +77,12 @@ impl Thin {
         if !needs.only_the_hand() {
             return None;
         }
+        Thin::free_thins(cards, decklist)
+    }
+
+    /// For the line rules' free thins (`thin_play`), whatever the goal reads: `None` when the
+    /// decklist isn't known or a card in it reads the hand's or deck's size.
+    pub(super) fn free_thins(cards: &Cards, decklist: Option<&Contents>) -> Option<Thin> {
         let list = decklist?;
         for (print, _) in list {
             let Some(def) = cards.of_print(print).and_then(|card| cards::of(&card.id)) else {
@@ -182,12 +189,15 @@ impl Thin {
     }
 
     /// Whether the command is a harmless play of a card in the hand (see the module's doc),
-    /// with `required` what the outs not spent require at this position.
+    /// with `required` what the outs not spent require at this position: a **free thin**
+    /// (`docs/solver.md`, rule 3), no way left losing anything by it. `ways` says what the
+    /// ways left read: for a goal in the hand only the cards it names, and with pieces on the
+    /// board also what their ways read and the Bench spots they could use after the draw.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn harmless_play(
         &self,
         cards: &Cards,
-        needs: &Needs,
+        ways: &WaysLeft,
         state: &State,
         player: Player,
         command: &Command,
@@ -205,21 +215,28 @@ impl Thin {
         let Some(data) = cards.of_print(print) else {
             return false;
         };
-        if !self.unread(needs, print, data, required) {
+        // The card is not one a way left wants.
+        if !self.unread(ways.needs, print, data, required)
+            || ways
+                .board
+                .as_ref()
+                .is_some_and(|board| board.tracked.cap(print).is_some())
+        {
             return false;
         }
         let effect = cards::of(&data.id).map(|def| &def.effect);
         match command {
             Command::PlayCard { .. } if data.is_stadium() => false,
-            Command::PlayCard { .. } => {
-                (data.trainer.as_deref() == Some("Item") || data.is_tool())
-                    && match effect {
-                        None => true,
-                        Some(CardEffect::Item(script)) => harmless_script(script),
-                        Some(CardEffect::Tool) => self.plays_to_no_effect(cards::of(&data.id)),
-                        Some(_) => false,
-                    }
-            }
+            Command::PlayCard { .. } => match effect {
+                _ if data.trainer.as_deref() != Some("Item") && !data.is_tool() => false,
+                None => true,
+                Some(CardEffect::Item(script)) => harmless_script(script),
+                // What a Tool changes on the board may be read by a way left there.
+                Some(CardEffect::Tool) => {
+                    ways.board.is_none() && self.plays_to_no_effect(cards::of(&data.id))
+                }
+                Some(_) => false,
+            },
             Command::PlayBasic { .. } => {
                 let given = given_in_play(cards, state, player, &self.list);
                 let no_ability = match effect {
@@ -229,9 +246,22 @@ impl Thin {
                     }),
                     Some(_) => false,
                 };
-                no_ability && self.room_left(cards, state, player, &given, required)
+                let spots = ways.board.as_ref().map_or(0, |board| board.spots);
+                no_ability && self.room_left(cards, state, player, &given, required, spots)
             }
-            Command::AttachEnergy { .. } => data.kind == Kind::Energy && cards::attach_script(data).is_none(),
+            Command::AttachEnergy { onto, .. } => {
+                data.kind == Kind::Energy
+                    && cards::attach_script(data).is_none()
+                    // With pieces on the board, the turn's attachment while no way left reads
+                    // it, onto the Active.
+                    && ways.board.as_ref().is_none_or(|board| {
+                        !board.tracked.attachment_read
+                            && state.players[player as usize]
+                                .active
+                                .as_ref()
+                                .is_some_and(|pk| pk.stack[0] == *onto)
+                    })
+            }
             _ => false,
         }
     }
@@ -242,7 +272,7 @@ impl Thin {
     pub(super) fn thin_play(
         &self,
         cards: &Cards,
-        needs: &Needs,
+        ways: &WaysLeft,
         state: &State,
         player: Player,
         command: &Command,
@@ -258,13 +288,14 @@ impl Thin {
             .print_of(card)
             .and_then(|p| cards.of_print(p))
             .is_some_and(known)
-            && self.harmless_play(cards, needs, state, player, command, required)
+            && self.harmless_play(cards, ways, state, player, command, required)
     }
 
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
-    /// play could want there: each Basic of the decklist outside play with an Ability (one
-    /// per name when the Ability is one a turn by name, none when one in play gives it), and
-    /// one of each name an out not spent requires in play while none is.
+    /// play could want there, once cards are drawn: each Basic of the decklist outside play
+    /// with an Ability (one per name when the Ability is one a turn by name, none when one in
+    /// play gives it), one of each name an out not spent requires in play while none is, and
+    /// `spots` more for the wanted Pokémon of the ways left not in play.
     fn room_left(
         &self,
         cards: &Cards,
@@ -272,6 +303,7 @@ impl Thin {
         player: Player,
         given: &[&str],
         required: &Required,
+        spots: usize,
     ) -> bool {
         let me = &state.players[player as usize];
         let in_play: Vec<&Card> = me
@@ -315,8 +347,25 @@ impl Thin {
                 None => wanted += outside,
             }
         }
-        me.bench.len() + 1 + wanted <= bench_limit(state, player)
+        me.bench.len() + 1 + wanted + spots <= bench_limit(state, player)
     }
+}
+
+/// What the ways left read, for the free thins (`Thin::harmless_play`).
+pub(super) struct WaysLeft<'w, 'g> {
+    /// The cards the goal names.
+    pub(super) needs: &'w Needs<'g>,
+    /// With pieces on the board, what their ways read.
+    pub(super) board: Option<BoardWays>,
+}
+
+/// What the ways left with pieces on the board read, for the free thins.
+pub(super) struct BoardWays {
+    /// The cards the ways read, and whether one reads the turn's attachment.
+    pub(super) tracked: PiecesTracked,
+    /// The Bench spots the ways could use once cards are drawn: one for each wanted Pokémon
+    /// not in play that no Pokémon in play can evolve into.
+    pub(super) spots: usize,
 }
 
 /// Whether the card's play is known: the card is supported (`cards::status`: its card file,
