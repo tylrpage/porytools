@@ -2885,13 +2885,16 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    (new card file). Getting there already needs the other kinds of piece as needs (Latias ex
    benched, Energy attached to another Pokémon), so they are in the core from the start.
    **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
-   05, costs and refusals come from the engine):**
+   05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
    inputs: record, node, goal, settings), for "X is Active" this turn, beside the site's
    solver, which it doesn't change.
    - *The pieces* (`graph.rs`): a Pokémon of a group in the Active Spot, on the Bench or in
-     play; a card of a group in the hand; a card of a group attached to the Active or to a
-     Benched Pokémon; the Retreat Cost paid (the engine works the cost out from the whole
+     play; a card of a group in the hand; a card of a group in the deck as the player knows
+     it (among their unseen cards, `in_deck`: the decklist less every card of theirs known to
+     be elsewhere, so their unknown prizes too until their first look at their deck); a card
+     of a group in the discard pile (public); a card of a group attached to the Active or to
+     a Benched Pokémon; the Retreat Cost paid (the engine works the cost out from the whole
      position, `Session::retreat_cost_paid`: a piece **judged by the engine**); and the
      limits of the turn: the retreat not used, the Energy attachment not used, the Stadium
      play not used (`stadium_played_this_turn`; the three never again this turn once false),
@@ -2903,7 +2906,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      an effect has an entry when its DSL word says what it moves (`Effect::moves` in
      `facts.rs`: the player's own switch, Bench → Active Spot and Active Spot → Bench through
      its filter; a card moved between the player's Pokémon, attached to a Benched Pokémon →
-     attached to the Active and back, through its filter). A once-a-turn Ability also needs
+     attached to the Active and back, through its filter; a search, the deck or the discard
+     pile → the hand, the Bench or the deck, through its filter, so a deck search and a
+     recovery are one word read the same way; a card from the discard pile → attached to a
+     Benched Pokémon, through its filter; a discard from the hand → the discard pile, through
+     its filter, so a discard cost is an entry of its own beside its card's other steps; a
+     draw, the deck → the hand, any card). A once-a-turn Ability also needs
      "its Ability not used". What a card does to a cost (a continuous effect's
      `retreat_cost(…)`, of an Ability, a Tool or a Stadium) is **never read**: the engine
      gives the cost (below). The actions of the game are entries of the same shape
@@ -2923,8 +2931,15 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      them from ("Pawniard passing Subjugating Chains' filter on the Bench"; "a Basic Energy
      attached to a Benched Pokémon"), and for evolving also a Pokémon at that place named as
      what those cards evolve from (the card data's "Evolves from", over the decklist's
-     prints). A piece judged by the engine (the Retreat Cost paid) is served by **any move
-     that puts a card into play or onto another Pokémon** (onto a Pokémon, onto the Bench,
+     prints). So a search is a way to every piece its filter, narrowed by that piece, can
+     meet ("Pecharunt ex passing Ultra Ball's filter in the deck"), and a recovery the same
+     from the discard pile; a card in the deck counts as able to arrive while a search or a
+     draw is left (its piece holds while the player's unseen cards hold one), and a card in
+     the discard pile has ways too (a discard cost needing it in the hand, the retreat
+     discarding it from the Active). A search whose filter passes no card a way needs has
+     only needs no card can meet, so it is never played. A piece judged by the engine (the
+     Retreat Cost paid) is served by **any move that puts a card into play or onto another
+     Pokémon** (onto a Pokémon, onto the Bench,
      evolving, the Stadium; not a Pokémon moved between the Active Spot and the Bench), of any
      card the move passes: the attachment, Energy Switch, a Tool, a Stadium, benching,
      evolving. Such a way, once the card is where its move takes it from, is **judged by the
@@ -2936,31 +2951,54 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      onto the Active, a Stadium that lowers the cost and Latias ex benched for a Basic Active
      are ways with nothing written for them, Air Balloon onto a Benched Pokémon or Latias ex
      for an evolved Active are dead, and a Tool that raises the cost only makes the need
-     bigger. A way whose card isn't there yet is judged once it is. A need that
+     bigger. A way whose card isn't there yet is judged once it is (a card in the discard
+     pile is put from there on the copy; a card still in the deck isn't judged yet, so a
+     search straight onto the Bench for this piece is dead "no nearer"). A need that
      doesn't hold is grown in turn, with the same kinds of piece wherever they sit: lines of
-     several plays. A way that would need a piece above it on the path isn't followed there; a
+     several plays. A way that would need a piece above it on the path, or that piece
+     narrowed (the same cards at the same place passing more filters, which holds only when
+     the piece above does: Ultra Ball discarding "a Basic Fighting Energy passing Night
+     Stretcher's filter" from the hand under "a Basic Fighting Energy in the hand"), isn't
+     followed there; a
      piece reached by several paths is grown on each (once per set of pieces above it), so a
      way skipped on one path is still followed on another, and each way is one node. The
      lookup gives each print the pieces it meets and the ways it is. Alive, unmet and dead
      are worked out from the position; "dead for the turn" when the failed piece is a limit of
      the turn spent (the retreat or the attachment used).
-   - *The lines* (`lines.rs`): each need made first (by its shortest line), then the way's
-     command proposed to the engine; a mode is answered by the entry's, a Benched Pokémon by
-     the need's cards, an attached card by the need's cards at its place and the Pokémon it
-     goes to by the place of the piece served, any other choice by its first allowed answer
-     (which Energy pays the Retreat Cost: valued when a goal reads it). A way to a piece
+   - *The lines* (`lines.rs`): each need made first (by its best line, at each end of the
+     line before it), then the way's command proposed to the engine; a mode is answered by
+     the entry's, a Benched Pokémon by the need's cards, an attached card by the need's cards
+     at its place and the Pokémon it goes to by the place of the piece served, a search's
+     card by the need it takes from (a card passing it, else the fewest the search allows), a
+     discard (a cost, or the Energy for the Retreat Cost) by the piece served when that is the
+     discard pile, else the cards that meet the fewest pieces of the map, any other choice by
+     its first allowed answer (which Energy pays the Retreat Cost: valued when a goal reads
+     it). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
+     deck search, a coin flip) branches over the outcomes the map tells apart
+     (`chance.rs`): each print of the pool that meets a piece of the map is a class of its
+     own, every other print one class ("other cards": the map's plays pick cards only by
+     its pieces' groups), an outcome per count of each class, its chance hypergeometric
+     (summed from the engine's outcomes when the deck's split is weighed). Each outcome is
+     followed on with the player knowing it, as the engine has it after the search: a
+     line's ends are the outcomes where its piece holds, its odds their chances summed, and
+     an outcome where a play is refused or no way is left has no end. So a search before
+     the player's first look at their deck is valued over where the card is, prized or
+     not, and never clairvoyant: what it finds is what the deck, as the player knew it,
+     holds. A way to a piece
      judged by the engine is played with the card and the place the engine found on the copy
      (the Tool's Pokémon), and dropped before it is proposed when none brings the piece
      nearer. A way whose play leaves its piece short (one Energy of a Retreat Cost of
      two) is followed by the piece's later ways in the map's order from there (the
-     attachment, then Energy Switch). A refused play, a need undone by a later one, or a
-     chance step drops the line: an effect in play that stops a play (the Active can't
-     retreat) isn't on the map, the engine refuses it and another way is followed. The shortest line that makes the goal is taken (100%); none
-     is 0%, naming the goal piece when no way to it is left. Plays by benching or attaching
+     attachment, then Energy Switch), at each end where it is short. A refused play or a
+     need undone by a later one drops the line at that end: an effect in play that stops a
+     play (the Active can't retreat) isn't on the map, the engine refuses it and another way
+     is followed. The best line is taken: the highest odds, then the fewest plays to its
+     likeliest end; the line shown is that end's plays (a chance step's outcome among its
+     moves). None is 0%, naming the goal piece when no way to it is left. Plays by benching or attaching
      that fire on their own (triggered Abilities, attach triggers) are in the catalogue but
      not proposed yet.
    - *The dump*: pieces, ways (needs, moves, what it makes, status), the lookup, every line
-     tried and the answer; snapshot `solver/src/solver/tests/map_active_switch.txt`.
+     tried (with the chance of the outcomes it passed through) and the answer; snapshot `solver/src/solver/tests/map_active_switch.txt`.
    - *Checked* (`solver/src/solver/tests/map_active.rs`, `map_ways.rs`): the retreat paid,
      Switch, Kieran's switch mode, the retreat used (0%) and X already Active; the retreat
      paid by the turn's attachment (twin: the attachment made, 0%), by Energy Switch (twin:
@@ -2978,8 +3016,18 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      with Switch (Switch is the line) and without (0%; twin: no Tool, the attachment pays);
      the Active unable to retreat after Clinging Bite, with Switch (the retreat refused,
      Switch is the line) and without (0%).
-2. **Draws and the range.** Draw groups keyed by the lookup, searches, the one ranking, the
-   floor and the ceiling, the 1 point width. Still "X is Active": Pecharunt ex searched for,
+     `map_searches.rs`: Pecharunt ex searched for by Ultra Ball, benched and Subjugating
+     Chains used, after a first look at the deck (100%); the same before the first look, the
+     one copy possibly prized (1 − 6/52, closed form); Poké Pad, whose filter passes no
+     Pokémon with a Rule Box (0%, never played); Switch taken back from the discard pile by a
+     recovery (twin: no Item there, 0%); Switch drawn by a draw Supporter (46/52 · 4/51,
+     closed form). On the two Ultra Ball boards the site's solver gives 0% and the map the
+     reference's odds; elsewhere all three agree. The owner's example's discard pile
+     piece (`graph.rs` tests): the retreat is its way, Ultra Ball's discard isn't.
+2. **Draws and the range.** Draw groups keyed by the lookup, searches (built in step 1 by
+   M6c 06: a chance step valued exactly over the classes the map tells apart; the groups
+   that bound its size are this step's), the one ranking, the floor and the ceiling, the 1
+   point width. Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on
    real numbers.
 3. **The other goals as roots.** In hand, In play, Energy attached, Can attack.

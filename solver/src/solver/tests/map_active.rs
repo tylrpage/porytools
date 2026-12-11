@@ -128,7 +128,8 @@ pub(super) fn ways(answer: &MapAnswer) -> Vec<&str> {
     answer.line.iter().map(|p| p.way.as_str()).collect()
 }
 
-/// The line played out from the board: the goal holds at its end.
+/// The line played out from the board, a chance step by the outcome the line names: the goal
+/// holds at its end.
 pub(super) fn played(s: &Session<'static>, answer: &MapAnswer) -> Session<'static> {
     let mut at = s.clone();
     for play in &answer.line {
@@ -136,7 +137,7 @@ pub(super) fn played(s: &Session<'static>, answer: &MapAnswer) -> Session<'stati
             match m {
                 crate::solver::Move::Command { command } => at.submit(command.clone()).unwrap(),
                 crate::solver::Move::Choice { picks } => at.answer(picks).unwrap(),
-                crate::solver::Move::Chance { .. } => panic!("no chance on these boards"),
+                crate::solver::Move::Chance { outcome } => at.call(outcome.clone()).unwrap(),
             }
         }
     }

@@ -12,8 +12,9 @@ use crate::card_data::Cards;
 use crate::engine::{Filter, Put, Session};
 use crate::game::queries::{
     abilities_used_this_turn, bench_limit, energy_attached_this_turn, retreated_this_turn,
-    stadium_played_this_turn,
+    stadium_played_this_turn, unseen,
 };
+use crate::game::record::Contents;
 use crate::game::{Id, Player, Print};
 use crate::solver::CardGroup;
 use crate::solver::facts::Spot;
@@ -135,6 +136,12 @@ pub(crate) enum Piece {
     Pokemon { cards: Group, at: At },
     /// A card of the group in the player's hand.
     InHand(Group),
+    /// A card of the group in the player's deck as they know it: among their unseen cards
+    /// (their deck, and their prizes while they haven't looked at their deck). A search finds
+    /// one, or for an unknown prize the engine's `Prizes` chance says whether it is there.
+    InDeck(Group),
+    /// A card of the group in the player's discard pile (public).
+    InDiscard(Group),
     /// A card of the group attached to one of the player's Pokémon at a place (the Active
     /// Spot, or the Bench).
     Attached { cards: Group, to: At },
@@ -164,6 +171,8 @@ impl Piece {
             Piece::Pokemon { at: At::Active, .. } => Some(Spot::Active),
             Piece::Pokemon { at: At::Bench, .. } => Some(Spot::Bench),
             Piece::InHand(_) => Some(Spot::Hand),
+            Piece::InDeck(_) => Some(Spot::Deck),
+            Piece::InDiscard(_) => Some(Spot::Discard),
             Piece::Attached { to: At::Active, .. } => Some(Spot::OnActive),
             Piece::Attached { .. } => Some(Spot::OnBench),
             Piece::Pokemon { at: At::InPlay, .. }
@@ -179,9 +188,11 @@ impl Piece {
     /// The piece's cards, for one that counts cards.
     pub(crate) fn group(&self) -> Option<Group> {
         match self {
-            Piece::Pokemon { cards, .. } | Piece::InHand(cards) | Piece::Attached { cards, .. } => {
-                Some(cards.clone())
-            }
+            Piece::Pokemon { cards, .. }
+            | Piece::InHand(cards)
+            | Piece::InDeck(cards)
+            | Piece::InDiscard(cards)
+            | Piece::Attached { cards, .. } => Some(cards.clone()),
             Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
             | Piece::RetreatNotUsed
@@ -200,12 +211,14 @@ impl Piece {
             }),
             Spot::Bench => Some(Piece::Pokemon { cards, at: At::Bench }),
             Spot::Hand => Some(Piece::InHand(cards)),
+            Spot::Deck => Some(Piece::InDeck(cards)),
+            Spot::Discard => Some(Piece::InDiscard(cards)),
             Spot::OnActive => Some(Piece::Attached {
                 cards,
                 to: At::Active,
             }),
             Spot::OnBench => Some(Piece::Attached { cards, to: At::Bench }),
-            Spot::Discard | Spot::Stadium => None,
+            Spot::Stadium => None,
         }
     }
 
@@ -237,7 +250,7 @@ impl Piece {
         let serves = match self {
             Piece::Pokemon { at: At::InPlay, .. } => in_play(moved.to) && !in_play(moved.from),
             _ if self.judged_by_engine() => {
-                !matches!(moved.to, Spot::Hand | Spot::Discard) && !in_play(moved.from)
+                !matches!(moved.to, Spot::Hand | Spot::Discard | Spot::Deck) && !in_play(moved.from)
             }
             _ => self.spot() == Some(moved.to),
         };
@@ -285,6 +298,10 @@ impl Piece {
                     .any(|pk| pk.stack.last().is_some_and(|&id| passes(group, id)))
             }
             Piece::InHand(group) => me.hand.iter().any(|&id| passes(group, id)),
+            Piece::InDiscard(group) => me.discard.iter().any(|&id| passes(group, id)),
+            Piece::InDeck(group) => in_deck(s, player)
+                .iter()
+                .any(|(print, _)| group.passes(cards, print)),
             Piece::Attached { cards: group, to } => {
                 let active = me.active.iter();
                 let bench = me.bench.iter();
@@ -313,6 +330,21 @@ impl Piece {
         }
     }
 
+    /// Whether the piece is `other` narrowed: the same kind at the same place, the same group,
+    /// and every filter of `other`'s among its own, so it holds only when `other` does.
+    fn narrows(&self, other: &Piece) -> bool {
+        let same_place =
+            std::mem::discriminant(self) == std::mem::discriminant(other) && self.spot() == other.spot();
+        match (self.group(), other.group()) {
+            (Some(mine), Some(theirs)) => {
+                same_place
+                    && mine.group == theirs.group
+                    && theirs.filters.iter().all(|f| mine.filters.contains(f))
+            }
+            _ => false,
+        }
+    }
+
     /// Whether, once false, the piece can't hold again this turn (a limit of the turn spent).
     pub(crate) fn never_again_this_turn(&self) -> bool {
         matches!(
@@ -333,6 +365,8 @@ impl Piece {
                 }
             ),
             Piece::InHand(g) => format!("{} in the hand", g.describe(cards, "a card")),
+            Piece::InDeck(g) => format!("{} in the deck", g.describe(cards, "a card")),
+            Piece::InDiscard(g) => format!("{} in the discard pile", g.describe(cards, "a card")),
             Piece::Attached { cards: g, to } => format!(
                 "{} attached to {}",
                 g.describe(cards, "a card"),
@@ -474,7 +508,7 @@ impl Map {
                         needs.push(n);
                     }
                 }
-                if needs.iter().any(|n| above.contains(n)) {
+                if needs.iter().any(|&n| self.above(n, above)) {
                     continue;
                 }
                 let way = Way {
@@ -552,6 +586,7 @@ impl Map {
         };
         let from: Vec<Id> = match moved {
             Piece::InHand(_) => me.hand.clone(),
+            Piece::InDiscard(_) => me.discard.clone(),
             Piece::Attached { to, .. } => me
                 .active
                 .iter()
@@ -604,9 +639,18 @@ impl Map {
         None
     }
 
+    /// Whether the piece is one above it on the path, or holds only when one above does (the
+    /// same cards at the same place, narrowed further: "a Basic Fighting Energy passing
+    /// Night Stretcher's filter in the hand" under "a Basic Fighting Energy in the hand").
+    pub(crate) fn above(&self, piece: usize, above: &[usize]) -> bool {
+        above
+            .iter()
+            .any(|&a| a == piece || self.pieces[piece].narrows(&self.pieces[a]))
+    }
+
     /// Whether the piece has a way that isn't dead.
     pub(crate) fn has_way(&self, piece: usize, s: &Session, player: Player, above: &mut Vec<usize>) -> bool {
-        if above.contains(&piece) {
+        if self.above(piece, above) {
             return false;
         }
         above.push(piece);
@@ -621,10 +665,84 @@ impl Map {
     }
 }
 
+/// The player's deck as they know it, by print: their unseen cards (`unseen`: their decklist
+/// less every card of theirs known to be elsewhere), which hold their unknown prizes too until
+/// they look at their deck. Empty when the record doesn't hold their decklist.
+pub(crate) fn in_deck(s: &Session, player: Player) -> Contents {
+    match &s.record().start.players[player as usize].deck.contents {
+        Some(list) => unseen(s.state(), list, player),
+        None => Contents::new(),
+    }
+}
+
 /// The card a source is, for the lookup; none for an action of the game.
 pub(crate) fn source_print(source: &Source) -> Option<&Print> {
     match source {
         Source::Action(_) => None,
         Source::Trainer(p) | Source::AttachTrigger(p) | Source::Ability { print: p, .. } => Some(p),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cards::testing::cards;
+
+    const NIGHT_STRETCHER: &str = "ASC-196";
+    const ULTRA_BALL: &str = "MEG-131";
+    const LILLIES_DETERMINATION: &str = "MEG-119";
+    const FIGHTING: &str = "MEE-14";
+
+    /// The ways to a piece, by name.
+    fn ways_to(map: &Map, piece: usize) -> Vec<String> {
+        map.ways_to[piece]
+            .iter()
+            .map(|&w| map.way_name(w, cards()))
+            .collect()
+    }
+
+    #[test]
+    fn the_owners_example_basic_fighting_energy_from_the_discard_pile_or_a_draw() {
+        // `docs/solver.md`, "The owner's example": the goal a Basic Fighting Energy in the hand.
+        let prints: Vec<Print> = [NIGHT_STRETCHER, ULTRA_BALL, LILLIES_DETERMINATION, FIGHTING]
+            .map(String::from)
+            .to_vec();
+        let goal = Piece::InHand(Group::of(&CardGroup {
+            names: vec!["Basic Fighting Energy".into()],
+            prints: Vec::new(),
+        }));
+        let map = Map::build(cards(), &prints, goal);
+        let ways = ways_to(&map, map.root);
+        // Night Stretcher takes one back from the discard pile; Lillie's Determination draws;
+        // Ultra Ball's search is a way only with a need no card of the decklist passes (a Basic
+        // Fighting Energy that is a Pokémon), so it is never played for it.
+        assert_eq!(ways, ["Night Stretcher", "Ultra Ball", "Lillie's Determination"]);
+        let ball = map.ways_to[map.root][1];
+        let need = &map.pieces[map.ways[ball].moved.unwrap()];
+        assert!(matches!(need, Piece::InDeck(_)), "{need:?}");
+        let group = need.group().unwrap();
+        assert!(!prints.iter().any(|p| group.passes(cards(), p)), "{need:?}");
+        // The discard pile piece Night Stretcher needs: the retreat discarding it from the
+        // Active is a way; Ultra Ball's discard isn't, as it needs the Energy in the hand, the
+        // piece at the root.
+        let discard = map
+            .pieces
+            .iter()
+            .position(|p| matches!(p, Piece::InDiscard(_)))
+            .unwrap();
+        assert_eq!(ways_to(&map, discard), ["retreat"]);
+        // The draw needs a Basic Fighting Energy in the deck.
+        let lillies = map.ways_to[map.root]
+            .iter()
+            .find(|&&w| map.way_name(w, cards()) == "Lillie's Determination")
+            .unwrap();
+        assert!(
+            map.ways[*lillies]
+                .needs
+                .iter()
+                .any(|&n| matches!(map.pieces[n], Piece::InDeck(_))),
+            "{:?}",
+            map.ways[*lillies]
+        );
     }
 }

@@ -55,6 +55,9 @@ pub(crate) struct SearchFact<'a> {
 pub(crate) enum Spot {
     Hand,
     Discard,
+    /// The player's deck, as they know it (with their unknown prizes before their first look
+    /// at it).
+    Deck,
     /// The player's Active Spot: a Pokémon by its top card.
     Active,
     /// The player's Bench: a Pokémon by its top card.
@@ -65,6 +68,19 @@ pub(crate) enum Spot {
     OnBench,
     /// The Stadium in play.
     Stadium,
+}
+
+/// The place a zone an effect names is, for what it moves; none for a zone the map has no
+/// place for.
+fn zone_spot(zone: Zone) -> Option<Spot> {
+    match zone {
+        Zone::Hand => Some(Spot::Hand),
+        Zone::Deck => Some(Spot::Deck),
+        Zone::Discard => Some(Spot::Discard),
+        Zone::Bench => Some(Spot::Bench),
+        Zone::Active => Some(Spot::Active),
+        _ => None,
+    }
 }
 
 /// What an effect moves (ADR 0010, "a way holds what it moves"): the player's own cards that
@@ -406,6 +422,43 @@ impl Effect {
                     to: Spot::OnBench,
                 },
             ],
+            // A search of the deck or a recovery from the discard pile: the chosen cards
+            // from where it looks to where it puts them (the hand, the Bench, the deck).
+            Effect::Search { from, filter, to, .. } => match (zone_spot(*from), zone_spot(*to)) {
+                (Some(from), Some(to)) => vec![MoveFact {
+                    cards: filter,
+                    from,
+                    to,
+                }],
+                _ => Vec::new(),
+            },
+            // A card from the discard pile attached to a Benched Pokémon.
+            Effect::Attach {
+                from: Zone::Discard,
+                filter,
+                to: Zone::Bench,
+                ..
+            } => vec![MoveFact {
+                cards: filter,
+                from: Spot::Discard,
+                to: Spot::OnBench,
+            }],
+            // The chosen cards from the hand to the discard pile (a discard cost).
+            Effect::Discard {
+                from: Zone::Hand,
+                filter,
+                ..
+            } => vec![MoveFact {
+                cards: filter,
+                from: Spot::Hand,
+                to: Spot::Discard,
+            }],
+            // A draw: cards from the deck to the hand, whichever they are.
+            Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. } => vec![MoveFact {
+                cards: &ANY,
+                from: Spot::Deck,
+                to: Spot::Hand,
+            }],
             _ => Vec::new(),
         }
     }

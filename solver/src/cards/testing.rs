@@ -190,6 +190,11 @@ pub const STURDY_POKEMON: &str = "TEST-49";
 /// for the unsupported-card tests (a real card there gets supported later and breaks them).
 pub const UNSUPPORTED_TOOL: &str = "TEST-50";
 
+/// A test-only Item: "Put an Item card from your discard pile into your hand."
+/// (`test_only/item_recovery_item.rs`). No real card file takes an Item back from the discard
+/// pile; this one lets the map of ways' tests take Switch back (ticket M6c 06).
+pub const ITEM_RECOVERY_ITEM: &str = "TEST-51";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -325,7 +330,9 @@ const TEST_ONLY_CARDS: &str = r#"[
      "abilities": [{"name": "Sturdy", "text": "This Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance)."}],
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-49"},
     {"kind": "trainer", "name": "Unsupported Test Tool", "trainer": "Pokémon Tool", "id": "TEST-50",
-     "rules": ["If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, draw 3 cards."]}
+     "rules": ["If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, draw 3 cards."]},
+    {"kind": "trainer", "name": "Item Recovery Item", "trainer": "Item", "id": "TEST-51",
+     "rules": ["Put an Item card from your discard pile into your hand."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

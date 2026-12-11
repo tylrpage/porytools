@@ -1,16 +1,19 @@
 //! The map of ways (M6c, ADR 0010; `docs/solver.md`, "The map of ways"), built beside the
 //! solver the site runs, which it doesn't change. Step 1 so far: the goal "X is Active" this
-//! turn, on boards where no card is drawn or searched for, answered 0% or 100% with its line.
+//! turn, with cards searched for, taken back from the discard pile or drawn, answered with its
+//! odds (a chance step valued over the outcomes the map tells apart, `chance.rs`) and its
+//! line.
 //!
 //! - The catalogue (`catalogue.rs`): what each effect of the decklist needs and moves, read by
 //!   DSL word, with the retreat entered as an effect of the same shape.
 //! - The map (`graph.rs`): a node per piece and per way, the lookup from each card and
 //!   Ability, and each way alive, unmet or dead, worked out from the position.
 //! - The lines (`lines.rs`): each way's needs made, then its play proposed to the engine,
-//!   which decides; a certain line that makes the goal is taken.
+//!   which decides; the line with the best odds that makes the goal is taken.
 //! - The dump (`dump`): the map and every line tried, as text, for debugging.
 
 mod catalogue;
+mod chance;
 mod graph;
 mod lines;
 
@@ -30,11 +33,13 @@ pub use lines::MapPlay;
 /// The map's answer to a question.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapAnswer {
-    /// 0 to 1: with no draws yet, 0 or 1.
+    /// 0 to 1: the line's chance of making the goal, summed over the outcomes of its chance
+    /// steps.
     pub odds: f64,
     /// The goal holds at the node: no play.
     pub already_true: bool,
-    /// The line taken.
+    /// The line taken, to its likeliest end where the goal holds (a chance step's outcome
+    /// among its moves).
     pub line: Vec<MapPlay>,
     /// For a 0% because a piece has no way left, that piece, named ("Riolu in the Active
     /// Spot").
@@ -91,11 +96,10 @@ pub fn map_answer(q: &Question) -> Result<MapAnswer, SolveError> {
         player,
         tried: Vec::new(),
     };
-    let mut made = lines.make(map.root, &s, &mut Vec::new());
-    made.sort_by_key(|(_, plays)| plays.len());
+    let made = lines.make(map.root, &s, &mut Vec::new());
     let tried = std::mem::take(&mut lines.tried);
-    let (odds, line) = match made.into_iter().next() {
-        Some((_, plays)) => (1.0, plays),
+    let (odds, line) = match lines::best(made) {
+        Some(made) => (lines::odds(&made), lines::likeliest(&made).plays.clone()),
         None => (0.0, Vec::new()),
     };
     let no_way = (odds == 0.0 && !map.has_way(map.root, &s, player, &mut Vec::new()))
@@ -173,10 +177,20 @@ impl Map {
     }
 }
 
+/// A chance as a percentage: whole at 0 and 100, else to 2 decimals.
+fn percent(p: f64) -> String {
+    if p <= 0.0 || p >= 1.0 {
+        format!("{:.0}%", p * 100.0)
+    } else {
+        format!("{:.2}%", p * 100.0)
+    }
+}
+
 fn place(spot: Spot) -> &'static str {
     match spot {
         Spot::Hand => "hand",
         Spot::Discard => "discard pile",
+        Spot::Deck => "deck",
         Spot::Active => "Active Spot",
         Spot::Bench => "Bench",
         Spot::OnActive => "attached to the Active",
@@ -251,6 +265,7 @@ fn dump(
             match way.to {
                 Spot::Hand => "into the hand",
                 Spot::Discard => "into the discard pile",
+                Spot::Deck => "into the deck",
                 Spot::Active => "into the Active Spot",
                 Spot::Bench => "onto the Bench",
                 Spot::OnActive => "onto the Active",
@@ -291,10 +306,15 @@ fn dump(
         } else {
             plays.join(", ")
         };
-        writeln!(w, "  by w{}: {plays}: {end}", t.way).unwrap();
+        let chance = if t.p < 1.0 {
+            format!(" (chance {})", percent(t.p))
+        } else {
+            String::new()
+        };
+        writeln!(w, "  by w{}: {plays}{chance}: {end}", t.way).unwrap();
     }
     let plays: Vec<&str> = line.iter().map(|p| p.way.as_str()).collect();
-    write!(w, "ANSWER  {:.0}%", odds * 100.0).unwrap();
+    write!(w, "ANSWER  {}", percent(odds)).unwrap();
     if !plays.is_empty() {
         write!(w, ": {}", plays.join(", ")).unwrap();
     }
