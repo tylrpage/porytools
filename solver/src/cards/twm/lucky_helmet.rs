@@ -4,6 +4,9 @@
 // The draw is a trigger after the attack, before the check ladder (`docs/engine.md`, "Knock
 // Outs, prizes and attacks"): one `trigger` action of the Tool, as Live logs "Lucky Helmet was
 // activated." after the attack.
+// Order (compendium): the attack's own effects finish first, then this trigger (2091,
+// 2024-12-19, Aqua Return before Handheld Fan; 588, 2017-06-08, Sky Return before Shell Trap's
+// counters).
 
 card! {
     name: "Lucky Helmet",

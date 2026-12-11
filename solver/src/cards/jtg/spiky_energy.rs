@@ -5,6 +5,11 @@
 // The counters are a trigger after the attack, before the check ladder (`docs/engine.md`,
 // "Knock Outs, prizes and attacks"): one `trigger` action of the Energy. They come from the
 // Energy, not from an attack, so nothing that prevents attacks' effects stops them.
+// Order (compendium): the attack's own effects finish first, then this trigger (2091,
+// 2024-12-19, Aqua Return before Handheld Fan; 588, 2017-06-08, Sky Return before Shell Trap's
+// counters). "The Attacking Pokémon" wherever it is, as long as it is still in play (2371,
+// 2026-06-04, Exciting Dance and Spiky Energy): an attacker its attack put in the hand or deck
+// takes nothing.
 
 card! {
     name: "Spiky Energy",
