@@ -105,8 +105,8 @@ fn lucario_node_65_benches_makuhita_before_lillies() {
     // thinning searches": the answer played Lillie's Determination with Solrock, a spare
     // Makuhita, Air Balloon and Gravity Mountain in the hand (93.36%). One free-thin rule for
     // every goal, from the ways left: no way needs Makuhita or the Bench room it takes, so it is
-    // benched first. Solrock has no card file (Cosmic Beam), so it isn't played as a thin
-    // (#119); nor are Air Balloon (a Tool, which a way on the board may read) and Gravity
+    // benched first. Solrock stays: Lunar Cycle is an out not spent and requires it in play
+    // (benching it is known since #118: only its attack is unsupported). Nor are Air Balloon (a Tool, which a way on the board may read) and Gravity
     // Mountain (a Stadium).
     let report = Report::load("tests/fixtures/reports/lucario-node-65-solrock-thin.job.json");
     let plays = plays_to_the_draw(&report);

@@ -36,7 +36,8 @@
 //! No Stadium is a harmless play, and the line rules play no unsupported card as a thin
 //! (`Thin::thin_play`, #119; owner, 2026-12-10: "better that it doesn't thin when we don't
 //! know what it does"): a card with no card file, unless `cards.json` alone gives all it does
-//! (a vanilla Basic, a Basic Energy). The reference search still holds the Supporter back for
+//! (a vanilla Basic, a Basic Energy), or a Basic whose only unsupported parts are attacks
+//! (#118: benching it does nothing an attack could change this turn). The reference search still holds the Supporter back for
 //! one (`Thin::harmless_play`): treated as blank, the coupling holds.
 //!
 //! **More draws dominate** (`SpeedUps::more_draws`). Between two Supporters of that shape,
@@ -369,10 +370,21 @@ pub(super) struct BoardWays {
 }
 
 /// Whether the card's play is known: the card is supported (`cards::status`: its card file,
-/// or what `cards.json` alone gives, a vanilla Pokémon or a Basic Energy). The line rules play
-/// no unsupported card as a thin (#119), the status the player sees.
+/// or what `cards.json` alone gives, a vanilla Pokémon or a Basic Energy), or it is a Basic
+/// Pokémon whose only unsupported parts are attacks (benching it does nothing an attack could
+/// change this turn; owner, 2026-12-10, #118). The line rules play no other unsupported card
+/// as a thin (#119). The status the player sees doesn't change.
 pub(super) fn known(card: &Card) -> bool {
-    cards::status(card) != cards::Status::Unsupported
+    if cards::status(card) != cards::Status::Unsupported {
+        return true;
+    }
+    card.is_basic_pokemon()
+        && cards::support::missing(card, &cards::support::OFFERED)
+            .iter()
+            .all(|part| {
+                part.name
+                    .is_some_and(|name| card.attacks.iter().any(|a| a.name == name))
+            })
 }
 
 /// The fewest and most cards the print draws, worked out now, if it is a Supporter whose
@@ -417,4 +429,34 @@ pub(super) fn shuffle_then_draw(script: &Script) -> Option<(u32, Option<(Conditi
 /// Whether the effect reads the hand's or the deck's size.
 fn reads_sizes(effect: &Effect) -> bool {
     effect.walk().any(|f| f.reads_sizes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::known;
+    use crate::cards::{self, testing};
+
+    #[test]
+    fn a_basic_unsupported_only_for_its_attacks_is_known() {
+        // Owner, 2026-12-10 (#118): benching a Basic does nothing an attack could change this
+        // turn, so one whose only unsupported parts are attacks can be a free thin. Solrock
+        // (Cosmic Beam) stays unsupported on the site.
+        let solrock = testing::cards().of_print("MEG-75").unwrap();
+        assert_eq!(cards::status(solrock), cards::Status::Unsupported);
+        assert!(known(solrock));
+    }
+
+    #[test]
+    fn a_basic_with_an_unsupported_ability_is_not_known() {
+        let card = testing::cards()
+            .iter()
+            .find(|c| {
+                c.is_basic_pokemon()
+                    && !c.abilities.is_empty()
+                    && cards::of(&c.id).is_none()
+                    && cards::status(c) == cards::Status::Unsupported
+            })
+            .expect("a Basic with an Ability and no card file");
+        assert!(!known(card), "{}", card.name);
+    }
 }

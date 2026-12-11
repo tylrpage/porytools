@@ -277,7 +277,9 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      thin when we don't know what it does, and the user will see the stadium is unsupported so
      it makes sense to them"). Supported is the status the player sees (`cards::status`): a
      card file, or all the card does read from `cards.json` (a vanilla Basic such as Makuhita,
-     a Basic Energy). An unsupported Item, Tool or Basic goes back into the deck with the hand; the line only goes away, so the odds stay exact for the
+     a Basic Energy), or a Basic whose only unsupported parts are attacks (owner, 2026-12-10, #118:
+     benching it does nothing an attack could change this turn; Solrock still shows as
+     unsupported). Any other unsupported Item, Tool or Basic goes back into the deck with the hand; the line only goes away, so the odds stay exact for the
      lines proposed and never rise, and the draw groups count such a card with the rest
      (`Playable`: a kind is kept apart only for a line that plays it);
    - offer each search in the hand **played first or kept**. Played, it and its cost leave
@@ -2392,8 +2394,10 @@ both), the same at "No thinning searches", neither at "No thinning"; with 2 Benc
 Riolu in play" keeps Makuhita in the hand and "Riolu in play" benches it; a Basic an out
 requires in play (the test-only Makuhita Draw Pokémon) is not thinned; the same boards with a
 goal in the hand make the same plays. Lucario node 65 (the report): Makuhita benched before
-Lillie's, 93.36% → 94.04% at "No thinning searches"; Solrock has no card file (Cosmic Beam), so
-it stays in the hand (#119). The ten goals at each level: positions and odds unchanged, times
+Lillie's, 93.36% → 94.04% at "No thinning searches"; Solrock stays in the hand: its
+only unsupported part is an attack (Cosmic Beam), so benching it is known (owner, 2026-12-10),
+but Lunar Cycle is an out not spent (`outs::required`, a superset fixed for the turn) and
+requires Solrock in play. The ten goals at each level: positions and odds unchanged, times
 within noise. No kept odds moved but node 65's.
 
 ### Order of the build
@@ -3020,7 +3024,8 @@ the 8 cards cover what's missing.
      −30 HP: harmless only while it Knocks Out no Stage 2, since a Knock Out takes a Prize).
    - The line rules play no unsupported card as a thin (#119, `Thin::thin_play`, `thin::known`):
      an Item, a Tool or a Basic with no card file (unless `cards.json` gives all it does: a
-     vanilla Basic, a Basic Energy) goes back into the deck with the hand. The reference
+     vanilla Basic, a Basic Energy; or it is a Basic whose only unsupported parts are attacks,
+     #118) goes back into the deck with the hand. The reference
      search, which tries every line, still holds the Supporter back for one (treated as blank,
      the coupling holds), so its answer can be above the line rules' there.
    - A **Tool** whose card file changes only costs (Air Balloon, M6b 02) is a harmless play

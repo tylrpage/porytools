@@ -662,12 +662,12 @@ fn plays_before_lillies(s: &Session<'static>) -> (Vec<String>, f64, f64) {
 #[test]
 fn a_card_with_no_card_file_is_never_played_as_a_thin() {
     // #119 (owner, 2026-12-10: "better that it doesn't thin when we don't know what it
-    // does"): a Blank Item, Heavy Baton (Tool), Gravity Mountain (Stadium) and Iron Thorns
-    // (Basic), none with a card file, all go back into the deck with Lillie's shuffle: the
-    // draw of 8 is from 50 cards, 1 − C(46,8)/C(50,8).
+    // does"): a Blank Item, Heavy Baton (Tool), Gravity Mountain (Stadium) and Roselia (a
+    // Basic whose Ability, Poison Point, is unsupported), none with a card file, all go back
+    // into the deck with Lillie's shuffle: the draw of 8 is from 50 cards, 1 − C(46,8)/C(50,8).
     const HEAVY_BATON: &str = "TEF-151";
-    const IRON_THORNS: &str = "TEF-62";
-    let four = [BLANK_ITEM, HEAVY_BATON, GRAVITY_MOUNTAIN, IRON_THORNS];
+    const ROSELIA: &str = "TEF-8";
+    let four = [BLANK_ITEM, HEAVY_BATON, GRAVITY_MOUNTAIN, ROSELIA];
     for print in four {
         let card = cards().of_print(print).unwrap();
         assert!(crate::cards::of(&card.id).is_none(), "{print} has a card file");
@@ -677,6 +677,24 @@ fn a_card_with_no_card_file_is_never_played_as_a_thin() {
     assert!(before.is_empty(), "{before:?}");
     let fifty = 1.0 - (42.0 * 41.0 * 40.0 * 39.0) / (50.0 * 49.0 * 48.0 * 47.0);
     assert!(close(closed_form, fifty), "{closed_form} vs {fifty}");
+    assert!(close(odds, closed_form), "{odds} vs {closed_form}");
+}
+
+#[test]
+fn a_basic_unsupported_only_for_its_attacks_is_benched_as_a_thin() {
+    // #118 (owner, 2026-12-10): benching a Basic does nothing an attack could change this
+    // turn, so Iron Thorns (no card file, an attack with text) is benched before Lillie's; the
+    // other three go back: the draw of 8 is from 49 cards, 1 − C(45,8)/C(49,8).
+    const HEAVY_BATON: &str = "TEF-151";
+    const IRON_THORNS: &str = "TEF-62";
+    let card = cards().of_print(IRON_THORNS).unwrap();
+    assert!(crate::cards::of(&card.id).is_none());
+    assert!(card.abilities.is_empty());
+    let s = lillies_with_four([BLANK_ITEM, HEAVY_BATON, GRAVITY_MOUNTAIN, IRON_THORNS]);
+    let (before, odds, closed_form) = plays_before_lillies(&s);
+    assert_eq!(before, vec![IRON_THORNS]);
+    let forty_nine = 1.0 - (41.0 * 40.0 * 39.0 * 38.0) / (49.0 * 48.0 * 47.0 * 46.0);
+    assert!(close(closed_form, forty_nine), "{closed_form} vs {forty_nine}");
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }
 
