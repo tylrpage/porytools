@@ -12,14 +12,23 @@
 //! doesn't have a Rule Box. The test-only Draw 4 Supporter: "Shuffle your hand into your deck.
 //! Then, draw 4 cards."; Makuhita Draw Pokémon: "Once during your turn, if you have Makuhita in
 //! play, you may draw 2 cards." The Bench holds 5 Pokémon.
+//!
+//! Tools and Stadiums (#120): Air Balloon (ASC-181), "The Retreat Cost of the Pokémon this card
+//! is attached to is {C}{C} less."; Brave Bangle (WHT-80), a Tool; a Pokémon holds one Tool.
+//! Festival Grounds (PRE-108) a Stadium; the test-only
+//! Soft Test Stadium: "Each Pokémon in play takes 10 less damage from attacks."; Light Test
+//! Stadium: "Each Pokémon in play has a Retreat Cost of {C} less." One Stadium can be played a
+//! turn.
 
 use super::can_attack::best_line;
+use super::can_attack::{add, decklist};
 use super::draw_before_shuffle::{answer_at, reference};
 use super::draws_on_pieces::{c, deck_size};
-use super::in_play_counts::{board, checked, count};
-use super::inert::{LUNATONE, SOLROCK};
+use super::in_play_counts::{and, board, checked, count};
+use super::inert::{LUNATONE, SOLROCK, play_first};
+use super::turning_off::FESTIVAL_GROUNDS;
 use super::*;
-use crate::cards::testing::{DRAW_4_SUPPORTER, MAKUHITA_DRAW_POKEMON};
+use crate::cards::testing::{DRAW_4_SUPPORTER, LIGHT_STADIUM, MAKUHITA_DRAW_POKEMON, SOFT_STADIUM};
 use crate::engine::Session;
 use crate::solver::{GoalAnswer, Place, Thinning};
 
@@ -279,4 +288,164 @@ fn a_goal_in_the_hand_makes_the_same_plays_from_the_same_rule() {
         odds_of(&answer)
     );
     assert_eq!(best_line(&s, &answer)[0], "bench Makuhita");
+}
+
+const AIR_BALLOON: &str = "ASC-181";
+const BRAVE_BANGLE: &str = "WHT-80";
+
+/// "Mega Lucario ex in play": its way is Riolu, in play, evolving.
+fn lucario_in_play() -> Goal {
+    count(&[MEGA_LUCARIO_EX], 1, Place::InPlay)
+}
+
+/// The chance 4 cards from `n` hold both of 2 single cards.
+fn both(n: u32) -> f64 {
+    c(n - 2, 2) / c(n, 4)
+}
+
+/// The rules' odds at a level, checked to be `expected` and never above the reference search's.
+fn odds_at(s: &Session<'static>, goal: &Goal, thinning: Thinning, expected: f64) -> GoalAnswer {
+    let answer = answer_at(s, goal, thinning);
+    assert!(
+        close(odds_of(&answer), expected),
+        "{thinning:?}: {} vs {expected}",
+        odds_of(&answer)
+    );
+    assert!(odds_of(&answer) <= reference(s, goal) + 1e-12);
+    answer
+}
+
+/// Going second, your turn 2: Riolu Active since turn 1, with `stadium` played on turn 1 and
+/// in play; `hand` in the hand (then Hariyama), the deck also holding `deck`; at your commands
+/// after a Poké Pad that found nothing.
+fn under(stadium: &'static str, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+    let mut opening = vec![RIOLU, stadium, POKE_PAD];
+    opening.extend_from_slice(hand);
+    opening.resize(7, HARIYAMA);
+    let mut list = deck.to_vec();
+    add(&mut list, &opening);
+    list.retain(|(p, _)| *p != HARIYAMA);
+    let mut s = your_turn_1_going_second(decklist(&list), &opening, 0, &[HARIYAMA; 6], HARIYAMA);
+    play_first(&mut s, stadium);
+    next_turn(&mut s, HARIYAMA);
+    play_first(&mut s, POKE_PAD);
+    s
+}
+
+#[test]
+fn a_tool_that_only_helps_is_attached_on_a_goal_with_pieces_on_the_board() {
+    // Air Balloon lowers a Retreat Cost, which can only help (owner, 2026-12-10), and no way
+    // reads a Tool: attached before the Draw 4, which draws from one card fewer. The same at
+    // "No thinning searches"; none at "No thinning".
+    let s = board(
+        RIOLU,
+        &[],
+        &[DRAW_4_SUPPORTER, AIR_BALLOON],
+        HARIYAMA,
+        &[(MEGA_LUCARIO_EX, 1)],
+    );
+    let goal = lucario_in_play();
+    let expected = at_least(drawn_from(&s, 1), 1, 1);
+    let (odds, answer) = checked(&s, &goal, "Mega Lucario ex in play, Air Balloon in hand");
+    assert!(close(odds, expected), "{odds} vs {expected}");
+    assert_eq!(best_line(&s, &answer)[0], "Air Balloon");
+    odds_at(&s, &goal, Thinning::NoSearches, expected);
+    let none = odds_at(&s, &goal, Thinning::None, at_least(drawn_from(&s, 0), 1, 1));
+    assert_eq!(best_line(&s, &none)[..2], ["Draw 4 Supporter", "draw"]);
+}
+
+#[test]
+fn a_tool_slot_a_way_reads_is_kept() {
+    // "Mega Lucario ex in play and Brave Bangle in hand": a way reads Brave Bangle, a Tool. With
+    // Riolu alone in play its one slot is the last, so Air Balloon goes back with the hand: both
+    // cards from the deck and the hand but the Supporter. With Makuhita benched too, one slot
+    // stays after Air Balloon: it is attached.
+    let goal = and(vec![lucario_in_play(), in_hand(BRAVE_BANGLE, 1)]);
+    let deck = [(MEGA_LUCARIO_EX, 1), (BRAVE_BANGLE, 1)];
+    let s = board(RIOLU, &[], &[DRAW_4_SUPPORTER, AIR_BALLOON], HARIYAMA, &deck);
+    let answer = odds_at(&s, &goal, Thinning::All, both(drawn_from(&s, 0)));
+    assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
+    let s = board(
+        RIOLU,
+        &[MAKUHITA],
+        &[DRAW_4_SUPPORTER, AIR_BALLOON],
+        HARIYAMA,
+        &deck,
+    );
+    let answer = odds_at(&s, &goal, Thinning::All, both(drawn_from(&s, 1)));
+    assert_eq!(best_line(&s, &answer)[0], "Air Balloon");
+}
+
+#[test]
+fn a_stadium_no_way_reads_is_played_on_a_goal_with_pieces_on_the_board() {
+    // The Soft Test Stadium changes damage only, read by no way this turn: played before the
+    // Draw 4. The same at "No thinning searches"; none at "No thinning".
+    let s = board(
+        RIOLU,
+        &[],
+        &[DRAW_4_SUPPORTER, SOFT_STADIUM],
+        HARIYAMA,
+        &[(MEGA_LUCARIO_EX, 1)],
+    );
+    let goal = lucario_in_play();
+    let expected = at_least(drawn_from(&s, 1), 1, 1);
+    let (odds, answer) = checked(&s, &goal, "Mega Lucario ex in play, Soft Test Stadium in hand");
+    assert!(close(odds, expected), "{odds} vs {expected}");
+    assert_eq!(best_line(&s, &answer)[0], "Soft Test Stadium");
+    odds_at(&s, &goal, Thinning::NoSearches, expected);
+    odds_at(&s, &goal, Thinning::None, at_least(drawn_from(&s, 0), 1, 1));
+}
+
+#[test]
+fn a_stadium_is_not_played_when_a_way_needs_the_stadium_play() {
+    // "Mega Lucario ex and Festival Grounds in play": the turn's Stadium play is the goal's, so
+    // the Soft Test Stadium goes back with the hand.
+    let goal = and(vec![
+        lucario_in_play(),
+        count(&[FESTIVAL_GROUNDS], 1, Place::InPlay),
+    ]);
+    let s = board(
+        RIOLU,
+        &[],
+        &[DRAW_4_SUPPORTER, SOFT_STADIUM],
+        HARIYAMA,
+        &[(MEGA_LUCARIO_EX, 1), (FESTIVAL_GROUNDS, 1)],
+    );
+    let answer = odds_at(&s, &goal, Thinning::All, both(drawn_from(&s, 0)));
+    assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
+    // A Light Test Stadium in the deck could lower a Retreat Cost once drawn: the turn's
+    // Stadium play is kept for it.
+    let s = board(
+        RIOLU,
+        &[],
+        &[DRAW_4_SUPPORTER, SOFT_STADIUM],
+        HARIYAMA,
+        &[(MEGA_LUCARIO_EX, 1), (LIGHT_STADIUM, 1)],
+    );
+    let answer = odds_at(
+        &s,
+        &lucario_in_play(),
+        Thinning::All,
+        at_least(drawn_from(&s, 0), 1, 1),
+    );
+    assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
+}
+
+#[test]
+fn a_stadium_is_not_played_over_one_a_way_needs_in_play() {
+    // The Light Test Stadium in play lowers the Retreat Cost: replacing it could cost a way, so
+    // the Soft Test Stadium goes back with the hand. (With a Stadium in play the ways track
+    // every Stadium, as one that may be what blocks.)
+    let s = under(
+        LIGHT_STADIUM,
+        &[DRAW_4_SUPPORTER, SOFT_STADIUM],
+        &[(MEGA_LUCARIO_EX, 1)],
+    );
+    let answer = odds_at(
+        &s,
+        &lucario_in_play(),
+        Thinning::All,
+        at_least(drawn_from(&s, 0), 1, 1),
+    );
+    assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
 }

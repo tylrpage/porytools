@@ -273,11 +273,21 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      `Thin::room_left`). The rules run again after each thin, so an out the bench turns on
      (Lunar Cycle once Solrock is in play) is then offered as usual. A goal in
      the hand is the simple case (its ways read no board): an Item, a Tool that plays to no
-     effect, a Basic, an Energy attached anywhere. With pieces on the board a Tool isn't free
-     yet (what it changes may be read by a way there), and the Energy is attached onto the
-     Active only while no way reads the attachment. A free thin is always made, with no
+     effect, a Basic, an Energy attached anywhere. With pieces on the board the Energy is
+     attached onto the Active only while no way reads the attachment, and a Tool and a Stadium
+     are free by what their card file changes (#120, M6b 52; owner, 2026-12-10: "a lower
+     retreat cost and a lower attack cost can only help; a restriction, a higher cost or an HP
+     change is not free"): each of its effects a lower cost or read by no way this turn (damage,
+     Weakness, Resistance, Prize cards: no attack is made before the goal is checked;
+     `thin::free_effect`). A Tool also needs every Tool a way left reads (named by the goal,
+     tracked by the ways, required by an out) to keep a slot among the Pokémon in play after
+     it. A Stadium also needs that no way left needs the turn's Stadium play (the goal wants a
+     Stadium in play, or another Stadium of the decklist could help once drawn: a lower cost, a
+     restriction, or no card file) nor the Stadium in play (it is replaced only when its card
+     file changes what no way reads or raises a cost; while one is in play the ways track every
+     Stadium anyway, as one that may be what blocks). A goal in the hand plays no Stadium. A free thin is always made, with no
      option; a play that isn't free isn't made (costly thins come later), so a thin is only
-     ever dropped and the odds stay exact for the lines proposed. Only of a supported card, and never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
+     ever dropped and the odds stay exact for the lines proposed. Only of a supported card, and for a goal in the hand never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
      thin when we don't know what it does, and the user will see the stadium is unsupported so
      it makes sense to them"). Supported is the status the player sees (`cards::status`): a
      card file, or all the card does read from `cards.json` (a vanilla Basic such as Makuhita,
@@ -1325,9 +1335,13 @@ kept:
   keeps a spot for each wanted Pokémon not in play that no Pokémon in play can evolve into
   (and for the Basics rule 3 counts for every goal); a Basic an out requires only by name in
   play is benched the same way, a card an out requires as a cost is not. One Bench spot left that a way could use
-  once cards are drawn keeps the Basic in the hand. Tools and a Stadium on the board, and
-  costly thins, aren't built yet. The draw groups keep a Basic apart up to the Bench room at
-  the two levels with harmless plays (#104's limits, `Playable`).
+  once cards are drawn keeps the Basic in the hand. A Tool whose card file only helps the ways
+  left or is read by none is attached while every Tool a way reads keeps a slot (Air Balloon
+  before Lillie's), and a Stadium with such a card file is played while no way needs the
+  turn's Stadium play or the Stadium in play (#120, M6b 52; rule 3). Costly thins aren't built
+  yet. The draw groups keep a Basic apart up to the Bench room, and such a Tool up to the Tool
+  room, at the two levels with harmless plays (#104's limits, `Playable`); a Stadium is tracked
+  on the board anyway (`board_plays`).
 
 ### Draws
 
@@ -2408,6 +2422,22 @@ part is an attack, Cosmic Beam, so benching it is known) and Makuhita benched be
 discard the one card the goal is missing, so no play is made toward it: #122). The outs stay a
 superset fixed for the turn (`outs::required`): Lunar Cycle is still one. The ten goals at each level: positions and odds unchanged, times
 within noise. No kept odds moved but node 65's.
+
+**M6b 52** (#120) made a Tool and a Stadium free thins for a goal with pieces on the board
+(rule 3, `Thin::free_play`): a Tool whose card file only lowers a cost or changes what no way
+reads (`free_effect`), while every Tool a way reads keeps a slot; a Stadium with such a card
+file, while no way needs the turn's Stadium play or the Stadium in play (`free_stadium`). The
+draw groups keep such a Tool apart up to the Tool room (`Playable`). Tests (`free_thins.rs`,
+closed forms, never above the reference search): Air Balloon attached before a Draw 4 for "Mega
+Lucario ex in play" (equal to the reference), at "No thinning searches" too, not at "No
+thinning"; with "Brave Bangle in hand" in the goal, Air Balloon kept while Riolu's slot is the
+last, attached with a Makuhita benched; the test-only Soft Test Stadium (damage only) played,
+kept when the goal wants Festival Grounds in play, when a Light Test Stadium (a lower Retreat
+Cost) is in the deck, and over a Light Test Stadium in play. Lucario node 65 (the report): Air
+Balloon attached before Lillie's beside Solrock and Makuhita, 94.70% → 95.34% at "No thinning
+searches" (57,102 → 57,111 positions); Gravity Mountain still goes back (no card file). The ten
+goals at each level: positions and odds unchanged, times within noise. No kept odds moved but
+node 65's.
 
 ### Order of the build
 

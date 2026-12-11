@@ -2772,6 +2772,11 @@ impl Rules<'_, '_> {
             board: self.board.is_some().then(|| BoardWays {
                 tracked: self.pieces_tracked(s),
                 spots: self.spots_wanted(s),
+                stadium_part: self
+                    .board
+                    .iter()
+                    .flat_map(|b| &b.alternatives)
+                    .any(|a| a.stadium.is_some()),
             }),
         }
     }

@@ -392,14 +392,18 @@ impl Search<'_> {
         // nothing). Before the rest (M6b 39), the only cards counted together.
         let thinning_play = |print: &str, card: &Card| {
             if let Some(pieces) = pieces {
-                // Tracked by the ways left, or a Tool or Stadium whose play may change something.
+                // Tracked by the ways left, or a Tool whose play may change something a way
+                // reads (`thin::free_effect`, #120). A Stadium is tracked (`board_plays`).
                 return pieces.cap(print).is_none()
                     && !required.card(card)
                     && usable(card).is_none_or(harmless_script)
-                    && !matches!(
-                        cards::of(&card.id).map(|def| &def.effect),
-                        Some(CardEffect::Tool | CardEffect::Stadium)
-                    );
+                    && match cards::of(&card.id) {
+                        Some(def) if matches!(def.effect, CardEffect::Stadium) => false,
+                        Some(def) if matches!(def.effect, CardEffect::Tool) => {
+                            super::thin::free_effect(Some(def))
+                        }
+                        _ => true,
+                    };
             }
             self.thin
                 .as_ref()

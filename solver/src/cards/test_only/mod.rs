@@ -28,10 +28,12 @@ pub mod hand_size_supporter;
 pub mod heavy_test_stadium;
 pub mod item_search_item;
 pub mod knock_out_draw_pokemon;
+pub mod light_test_stadium;
 pub mod makuhita_draw_pokemon;
 pub mod recycle_item;
 pub mod remover_test_pokemon;
 pub mod search_2_item;
+pub mod soft_test_stadium;
 pub mod unclassified_item;
 
 use super::CardDef;
@@ -64,9 +66,11 @@ pub const ALL: &[fn() -> CardDef] = &[
     hand_size_supporter::def,
     item_search_item::def,
     knock_out_draw_pokemon::def,
+    light_test_stadium::def,
     makuhita_draw_pokemon::def,
     recycle_item::def,
     remover_test_pokemon::def,
     search_2_item::def,
+    soft_test_stadium::def,
     unclassified_item::def,
 ];

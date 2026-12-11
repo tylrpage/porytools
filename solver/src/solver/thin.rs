@@ -33,7 +33,8 @@
 //! the same chance. A harmless play put to sleep by order pruning was tried before this
 //! position, so only one still to try here holds the Supporter back.
 //!
-//! No Stadium is a harmless play, and the line rules play no unsupported card as a thin
+//! No Stadium is a harmless play here (the line rules play one for a goal with pieces on the
+//! board, #120: `Thin::free_stadium`), and the line rules play no unsupported card as a thin
 //! (`Thin::thin_play`, #119; owner, 2026-12-10: "better that it doesn't thin when we don't
 //! know what it does"): a card with no card file, unless `cards.json` alone gives all it does
 //! (a vanilla Basic, a Basic Energy), or a Basic whose only unsupported parts are attacks
@@ -207,9 +208,11 @@ impl Thin {
         self.free_play(cards, ways, state, player, command, required, false)
     }
 
-    /// `harmless_play`, and with `named_basics` also the bench of a Basic an out not spent
+    /// `harmless_play`, and with `line_rules` also the bench of a Basic an out not spent
     /// requires only by its name in play, never as a cost (owner, 2026-12-10, #118): benching
-    /// it can only meet that requirement, while the Bench keeps room for the rest.
+    /// it can only meet that requirement, while the Bench keeps room for the rest; and with
+    /// pieces on the board, a Tool and a Stadium whose effect only helps the ways left or is
+    /// read by none (#120, `free_effect`).
     #[allow(clippy::too_many_arguments)]
     fn free_play(
         &self,
@@ -219,7 +222,7 @@ impl Thin {
         player: Player,
         command: &Command,
         required: &Required,
-        named_basics: bool,
+        line_rules: bool,
     ) -> bool {
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
@@ -234,8 +237,8 @@ impl Thin {
             return false;
         };
         // The card is not one a way left wants. A Basic an out requires only by name in play
-        // is benched toward it, with the line rules' `named_basics`.
-        let named_basic = named_basics
+        // is benched toward it, with the line rules' `line_rules`.
+        let named_basic = line_rules
             && matches!(command, Command::PlayBasic { .. })
             && required.name_in_play(data)
             && !required.as_cost(data);
@@ -252,17 +255,33 @@ impl Thin {
         {
             return false;
         }
-        let effect = cards::of(&data.id).map(|def| &def.effect);
+        let def = cards::of(&data.id);
+        let effect = def.map(|def| &def.effect);
         match command {
-            Command::PlayCard { .. } if data.is_stadium() => false,
+            // A Stadium, for a goal with pieces on the board, by the line rules only (#120).
+            Command::PlayCard { .. } if data.is_stadium() => {
+                line_rules
+                    && matches!(effect, Some(CardEffect::Stadium))
+                    && ways
+                        .board
+                        .as_ref()
+                        .is_some_and(|board| self.free_stadium(cards, board, state, data, def))
+            }
             Command::PlayCard { .. } => match effect {
                 _ if data.trainer.as_deref() != Some("Item") && !data.is_tool() => false,
                 None => true,
                 Some(CardEffect::Item(script)) => harmless_script(script),
-                // What a Tool changes on the board may be read by a way left there.
-                Some(CardEffect::Tool) => {
-                    ways.board.is_none() && self.plays_to_no_effect(cards::of(&data.id))
-                }
+                // For a goal in the hand, a Tool that plays to no effect; with pieces on the
+                // board (the line rules, #120), one whose effect only helps the ways left or is
+                // read by none, while every Tool a way reads keeps a slot.
+                Some(CardEffect::Tool) => match &ways.board {
+                    None => self.plays_to_no_effect(def),
+                    Some(board) => {
+                        line_rules
+                            && free_effect(def)
+                            && self.tool_slots_kept(cards, ways, board, state, player, required)
+                    }
+                },
                 Some(_) => false,
             },
             Command::PlayBasic { .. } => {
@@ -317,6 +336,90 @@ impl Thin {
             .and_then(|p| cards.of_print(p))
             .is_some_and(known)
             && self.free_play(cards, ways, state, player, command, required, true)
+    }
+
+    /// Whether a Tool attached keeps a slot for every Tool a way left reads (#120): a Tool the
+    /// goal names, the ways on the board track or an out not spent requires, each wanting one
+    /// free slot among the Pokémon in play after the thin. No way attaches a Tool yet, so this
+    /// errs toward keeping the slot.
+    fn tool_slots_kept(
+        &self,
+        cards: &Cards,
+        ways: &WaysLeft,
+        board: &BoardWays,
+        state: &State,
+        player: Player,
+        required: &Required,
+    ) -> bool {
+        use crate::game::queries::tool_limit;
+        let read = self
+            .list
+            .iter()
+            .filter(|(print, _)| {
+                cards.of_print(print).is_some_and(|card| {
+                    card.is_tool()
+                        && (ways.needs.names(print, card)
+                            || board.tracked.cap(print).is_some()
+                            || board.tracked.board_plays.iter().any(|p| p == print)
+                            || required.card(card))
+                })
+            })
+            .count();
+        if read == 0 {
+            return true;
+        }
+        let me = &state.players[player as usize];
+        let free: usize = me
+            .active
+            .iter()
+            .chain(&me.bench)
+            .map(|pk| {
+                let tools = pk
+                    .attached
+                    .iter()
+                    .filter(|&&id| {
+                        state
+                            .print_of(id)
+                            .and_then(|p| cards.of_print(p))
+                            .is_some_and(Card::is_tool)
+                    })
+                    .count();
+                tool_limit(state, pk.stack[0]).saturating_sub(tools)
+            })
+            .sum();
+        free > read
+    }
+
+    /// Whether a Stadium with a card file is a free thin with pieces on the board (#120): no
+    /// way left needs the turn's Stadium play (the goal's Stadium in play, or another Stadium
+    /// of the decklist whose effect could help a way, `could_help`), nor the Stadium in play
+    /// (it has a card file, and what it does is read by no way or only raises a cost:
+    /// `free_to_replace`), and its own effect only helps the ways left or is read by none
+    /// (`free_effect`).
+    fn free_stadium(
+        &self,
+        cards: &Cards,
+        board: &BoardWays,
+        state: &State,
+        card: &Card,
+        def: Option<&cards::CardDef>,
+    ) -> bool {
+        if board.stadium_part || !free_effect(def) {
+            return false;
+        }
+        let another_helps = self.list.iter().any(|(print, _)| {
+            cards
+                .of_print(print)
+                .filter(|other| other.is_stadium() && other.name != card.name)
+                .is_some_and(|other| could_help(cards::of(&other.id)))
+        });
+        let in_play_kept = state.stadium.iter().any(|&id| {
+            state
+                .print_of(id)
+                .and_then(|p| cards.of_print(p))
+                .is_none_or(|old| !free_to_replace(cards::of(&old.id)))
+        });
+        !another_helps && !in_play_kept
     }
 
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
@@ -400,6 +503,66 @@ pub(super) struct BoardWays {
     /// The Bench spots the ways could use once cards are drawn: one for each wanted Pokémon
     /// not in play that no Pokémon in play can evolve into.
     pub(super) spots: usize,
+    /// Whether an alternative of the goal wants a Stadium in play: the turn's Stadium play and
+    /// the Stadium in play are then the goal's.
+    pub(super) stadium_part: bool,
+}
+
+/// What a Tool's or Stadium's modifier does to the ways left on the board (#120; owner,
+/// 2026-12-10: "a lower retreat cost and a lower attack cost can only help; a restriction, a
+/// higher cost or an HP change is not free").
+#[derive(PartialEq)]
+enum Change {
+    /// A lower Retreat or attack cost.
+    Helps,
+    /// Read by no way this turn: damage, Weakness, Resistance, Prize cards (attacks aren't
+    /// made before the goal is checked).
+    Unread,
+    /// A higher cost.
+    Raises,
+    /// Anything else: a cost set to a value, an HP change, a restriction.
+    Other,
+}
+
+fn changes(def: &cards::CardDef) -> impl Iterator<Item = Change> + '_ {
+    use crate::engine::continuous::CostChange;
+    use crate::engine::{ContinuousKind as C, ModifierKind as K};
+    def.continuous.iter().map(|m| match &m.kind {
+        C::Modifier(K::AttackCost(change) | K::RetreatCost(change)) => match change {
+            CostChange::Less(_) => Change::Helps,
+            CostChange::More(_) => Change::Raises,
+            CostChange::Set(_) => Change::Other,
+        },
+        C::Modifier(
+            K::DamageDone(_)
+            | K::DamageTaken(_)
+            | K::Prevent(_)
+            | K::Weakness(_)
+            | K::Resistance(_)
+            | K::PrizeCards(_),
+        ) => Change::Unread,
+        C::Modifier(K::Hp(_)) | C::Restriction(_) => Change::Other,
+    })
+}
+
+/// Whether a Tool's or Stadium's card file only helps the ways left or is read by none: each
+/// of its continuous effects a lower cost or read by no way (`Change`). None without a card
+/// file.
+pub(super) fn free_effect(def: Option<&cards::CardDef>) -> bool {
+    def.filter(|d| matches!(d.effect, CardEffect::Tool | CardEffect::Stadium))
+        .is_some_and(|def| changes(def).all(|c| matches!(c, Change::Helps | Change::Unread)))
+}
+
+/// Whether a Stadium of the decklist played later could help a way: a lower cost or a
+/// restriction (Festival Grounds' cure), or no card file (what it does isn't known).
+fn could_help(def: Option<&cards::CardDef>) -> bool {
+    def.is_none_or(|def| changes(def).any(|c| matches!(c, Change::Helps | Change::Other)))
+}
+
+/// Whether the Stadium in play can be replaced with no way left losing anything: its card file
+/// changes only what no way reads, or raises a cost.
+fn free_to_replace(def: Option<&cards::CardDef>) -> bool {
+    def.is_some_and(|def| changes(def).all(|c| matches!(c, Change::Unread | Change::Raises)))
 }
 
 /// Whether the card's play is known: the card is supported (`cards::status`: its card file,

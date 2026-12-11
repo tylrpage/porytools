@@ -108,6 +108,13 @@ pub const DRAW_OR_SWITCH_SUPPORTER: &str = "TEST-29";
 /// (`test_only/ace_spec_switch_item.rs`): a switching card Genesect's ACE Nullifier blocks.
 pub const ACE_SPEC_SWITCH_ITEM: &str = "TEST-30";
 
+/// A test-only Stadium read by no way this turn: "Each Pokémon in play takes 10 less damage
+/// from attacks (after applying Weakness and Resistance)." (`test_only/soft_test_stadium.rs`).
+pub const SOFT_STADIUM: &str = "TEST-36";
+/// A test-only Stadium that lowers the Retreat Cost: "Each Pokémon in play has a Retreat Cost of
+/// {C} less." (`test_only/light_test_stadium.rs`).
+pub const LIGHT_STADIUM: &str = "TEST-37";
+
 /// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
 /// "Put up to 2 Pokémon from your discard pile into your hand." (`test_only/gathering_test_pokemon.rs`):
 /// an attack's "up to" may take 0.
@@ -230,7 +237,11 @@ const TEST_ONLY_CARDS: &str = r#"[
      "rules": ["As long as this card is attached to a Pokémon, it provides every type of Energy but provides only 1 Energy at a time."]},
     {"kind": "pokemon", "name": "Makuhita Draw Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Makuhita Draw", "text": "Once during your turn, if you have Makuhita in play, you may draw 2 cards."}],
-     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-35"}
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-35"},
+    {"kind": "trainer", "name": "Soft Test Stadium", "trainer": "Stadium", "id": "TEST-36",
+     "rules": ["Each Pokémon in play takes 10 less damage from attacks (after applying Weakness and Resistance)."]},
+    {"kind": "trainer", "name": "Light Test Stadium", "trainer": "Stadium", "id": "TEST-37",
+     "rules": ["Each Pokémon in play has a Retreat Cost of {C} less."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
