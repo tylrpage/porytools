@@ -43,8 +43,9 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - **Knock Out queries and prizes**: Unfair Stamp TWM-165 (its card file is written in
   `solver/src/cards/twm/`, not registered: registered, the search tells it apart from the
   blank Items and the Lucario node-26 report goes past its positions cap; owner call).
-- **Damaged-by-an-attack triggers**: Lucky Helmet TWM-158, Handheld Fan TWM-150, Spiky
-  Energy JTG-159, Punk Helmet PFL-92.
+- **Damaged-by-an-attack triggers** (built, M8 08: Spiky Energy, Lucky Helmet, Punk Helmet):
+  Handheld Fan TWM-150 still needs a word that moves an Energy from the Attacking Pokémon to
+  1 of the opponent's Benched Pokémon.
 - **Non-flat damage** (built, M8 04; new counts are new `DamageCount` arms): Dipplin PRE-10
   (20×), Rabsca TEF-24 (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
 - **Damage counters by effects** (built, M8 06): Flutter Mane PRE-43 (Hex Hurl), Alakazam

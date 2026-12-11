@@ -640,6 +640,13 @@ pub fn on_opponents_active() -> CountersOn {
     CountersOn::OpponentsActive
 }
 
+/// "on the Attacking Pokémon", for `damage_counters` in a `when_damaged_by_an_attack`
+/// trigger: the Pokémon (by bottom card) that used the latest attack, wherever it is now; no
+/// change when it's no longer in play. Added by Spiky Energy JTG-159.
+pub fn on_attacking_pokemon() -> CountersOn {
+    CountersOn::AttackingPokemon
+}
+
 /// "on your opponent's Benched Pokémon in any way you like", for `damage_counters`.
 pub fn on_opponents_benched_in_any_way() -> CountersOn {
     CountersOn::OpponentsBenched
@@ -1460,6 +1467,48 @@ impl From<Effect> for AttachTrigger {
 pub fn onto(filter: Filter, script: impl Into<Script>) -> AttachTrigger {
     AttachTrigger {
         onto: Some(filter),
+        script: script.into(),
+    }
+}
+
+/// A Tool's or Special Energy's "If the Pokémon this card is attached to is in the Active Spot
+/// and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked
+/// Out), …" (`docs/engine.md`, "Triggers"): it fires after an `attack` action whose `damage`
+/// change (more than 0) hit the Pokémon it's attached to while that Pokémon was its owner's
+/// Active, before the check ladder (so a Knock Out by that damage still fires it). Its
+/// controller is the card's owner; it resolves as triggers do, as one `trigger` action of the
+/// card holding its script's changes, the turn player's triggers first, an order choice for
+/// several at once. Damage prevented or reduced to 0, self-damage, damage counters and damage
+/// to a Benched Pokémon fire nothing. Skipped, writing nothing, when what both players can see
+/// shows its script would do nothing (as an attach trigger). A card file writes it as
+/// `when_damaged_by_an_attack: script`, or `if_holder(filter, script)`. Added by Spiky Energy
+/// JTG-159.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DamagedTrigger {
+    /// "If the Darkness Pokémon this card is attached to …": it fires only when the Pokémon's
+    /// top card passes; none, on any Pokémon.
+    pub holder: Option<Filter>,
+    pub script: Script,
+}
+
+impl From<Script> for DamagedTrigger {
+    fn from(script: Script) -> DamagedTrigger {
+        DamagedTrigger { holder: None, script }
+    }
+}
+
+impl From<Effect> for DamagedTrigger {
+    fn from(step: Effect) -> DamagedTrigger {
+        Script::from(step).into()
+    }
+}
+
+/// "If the Darkness Pokémon this card is attached to …": a `when_damaged_by_an_attack`
+/// trigger that fires only when the Pokémon's top card passes `filter`. Added by Punk Helmet
+/// PFL-92.
+pub fn if_holder(filter: Filter, script: impl Into<Script>) -> DamagedTrigger {
+    DamagedTrigger {
+        holder: Some(filter),
         script: script.into(),
     }
 }

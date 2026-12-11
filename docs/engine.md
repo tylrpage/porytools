@@ -228,7 +228,10 @@ worked out from the history like the setup:
   is "when you play this Pokémon from your hand onto your Bench": a `playBasic`'s move of it
   to the Bench. An effect that puts it onto the Bench (Precious Trolley) and placing it in
   the setup never fire it: Last-Ditch Catch needs Meowth ex played from the hand onto the
-  Bench, and Trolley puts it straight onto the Bench (owner, 2026-11-29).
+  Bench, and Trolley puts it straight onto the Bench (owner, 2026-11-29). A Tool's or Special Energy's "is damaged by an attack" trigger
+  (M8 08, "Knock Outs, prizes and attacks") is waiting the same way: what the latest action
+  that isn't a `useAbility` or a `trigger` fired, less the cards whose `trigger` came since; it
+  has no "may" and writes a `trigger` action of the card.
 - **Pokémon Checkup** (M4 14): after every `endTurn` (yours, the opponent's, the passive
   opponent's), before the next `startTurn`. The Special Conditions block, in the rulebook's
   order: Poisoned (1 damage counter), Burned (2 damage counters, then a coin flip: heads, it
@@ -273,7 +276,7 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
 (M8 01, "Turns" above); the whole damage order and self-damage (M8 02, Modifiers below;
 `engine/damage.rs`); the Knock Out queries and Prize-card modifiers (M8 03:
 `queries::knocked_out_last_turn`, `knocked_out_by_attack_damage`, `continuous::prizes_owed`);
-damage counters placed by an effect (M8 06).
+damage counters placed by an effect (M8 06); "is damaged by an attack" triggers (M8 08).
 
 - **When the check ladder runs**: after each complete action (an attack, an Ability, a
   played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an
@@ -354,7 +357,15 @@ damage counters placed by an effect (M8 06).
 - **"Is damaged by an attack (even if this Pokémon is Knocked Out)"** triggers (Lucky
   Helmet, Handheld Fan, Spiky Energy): fire after the attack's damage, before the check
   ladder removes the Pokémon. "When this Pokémon is Knocked Out" and "before Knock Out" wait
-  until a played card needs them.
+  until a played card needs them. Built (M8 08): a Tool's or Special Energy's
+  `when_damaged_by_an_attack` fires after an `attack` action whose `damage` change (more than
+  0) hit the Pokémon it's attached to while that Pokémon was its owner's Active (read from
+  the record folded to just before the attack). It resolves as the triggers below: one
+  `trigger` action of the card, its owner its controller, before the check ladder, skipped
+  when its script would do nothing; as Live logs it ("Spiky Energy was activated." after
+  the attack, its text included). "The Attacking Pokémon" is the Pokémon that used the
+  attack, wherever it is now. The Knock Out query looks past these `trigger`s to the attack.
+  Spiky Energy first.
 - **The solver never counts prize cards toward a goal** (owner, 2026-12-10): a line whose
   attack or played card Knocks Out a Pokémon is valued as usual, the prize cards it takes
   never helping the goal, so its odds can only come out low.

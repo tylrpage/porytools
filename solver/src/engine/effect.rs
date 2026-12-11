@@ -190,6 +190,29 @@ pub enum CountersOn {
     /// "on your opponent's Benched Pokémon in any way you like": one pick of a Benched Pokémon
     /// per counter, in one choice (their order doesn't matter).
     OpponentsBenched,
+    /// "on the Attacking Pokémon": the opponent's Pokémon that used the latest attack, wherever
+    /// it is now (a `when_damaged_by_an_attack` trigger).
+    AttackingPokemon,
+}
+
+/// The Pokémon (by bottom card) that used the latest attack, if it's still in play for `side`.
+fn attacking_pokemon(s: &Session, side: Player) -> Option<Id> {
+    let attacker = s
+        .state
+        .history
+        .iter()
+        .rev()
+        .find_map(|step| match step.action.kind {
+            ActionKind::Attack { player, pokemon, .. } if player == side => Some(pokemon),
+            _ => None,
+        })?;
+    let theirs = &s.state.players[side as usize];
+    theirs
+        .active
+        .iter()
+        .chain(&theirs.bench)
+        .any(|pk| pk.stack[0] == attacker)
+        .then_some(attacker)
 }
 
 /// A count that needs no coin flip, read now (`None` for coin heads).
@@ -689,7 +712,7 @@ fn check_script(s: &Session, player: Player, source: Id, script: &Script) -> Res
 }
 
 /// Whether what both players can see shows every step of a script would do nothing.
-fn script_does_nothing(s: &Session, player: Player, source: Id, script: &Script) -> bool {
+pub(super) fn script_does_nothing(s: &Session, player: Player, source: Id, script: &Script) -> bool {
     let nothing = |(i, e): (usize, &Effect)| does_nothing(s, player, source, &script.steps[..i], e);
     !script.steps.is_empty() && script.steps.iter().enumerate().all(nothing)
 }
@@ -835,6 +858,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
             match on {
                 CountersOn::OpponentsActive => theirs.active.is_none(),
                 CountersOn::OpponentsBenched => theirs.bench.is_empty(),
+                CountersOn::AttackingPokemon => attacking_pokemon(s, 1 - player).is_none(),
             }
         }
     }
@@ -1442,6 +1466,12 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 match on {
                     CountersOn::OpponentsActive => {
                         if let Some(pokemon) = theirs.active.as_ref().map(|pk| pk.stack[0]) {
+                            place_counters(s, player, owner, pokemon, n)?;
+                        }
+                        Ok(None)
+                    }
+                    CountersOn::AttackingPokemon => {
+                        if let Some(pokemon) = attacking_pokemon(s, owner) {
                             place_counters(s, player, owner, pokemon, n)?;
                         }
                         Ok(None)

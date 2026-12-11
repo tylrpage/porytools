@@ -250,7 +250,15 @@ enum Step {
         pokemon: Vec<Id>,
         source: usize,
     },
-    /// One triggered Ability, resolving: asks a "may" if it has one, then its script runs.
+    /// A card's trigger (`when_damaged_by_an_attack`), resolving: `trigger` of the card, then
+    /// its script.
+    TriggerCard {
+        player: Player,
+        card: Id,
+    },
+    /// One triggered effect, resolving: a triggered Ability (by its Pokémon's bottom card)
+    /// asks a "may" if it has one, then its script runs; a card's trigger (by the card) runs
+    /// its script.
     Trigger {
         player: Player,
         pokemon: Id,
@@ -1519,7 +1527,9 @@ impl<'c> Session<'c> {
             | Step::DevolveTo { .. }
             | Step::DamageFlip { .. }
             | Step::TrainerDone { .. } => effect::exec(self, step),
-            Step::OrderTriggers { .. } | Step::Trigger { .. } => trigger::exec(self, step),
+            Step::OrderTriggers { .. } | Step::Trigger { .. } | Step::TriggerCard { .. } => {
+                trigger::exec(self, step)
+            }
             step => setup::exec(self, step),
         }
     }

@@ -22,13 +22,20 @@
 /// is placed first, then the script runs. A Special Energy's card file gives what it provides
 /// as `energy: provides(Colorless)` (a `Provides`, `docs/engine.md`, "Provides"), then its
 /// attach trigger, if any, as `when_attached_from_hand: …` (an `AttachTrigger`: a script, or
-/// `onto(filter, script)`).
+/// `onto(filter, script)`). A Tool's or Special Energy's "If the Pokémon this card is attached
+/// to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if
+/// this Pokémon is Knocked Out), …" is `when_damaged_by_an_attack: …` after its other lines (a
+/// `DamagedTrigger`: a script, or `if_holder(filter, script)`); a Tool with only that writes
+/// `tool: []`.
 macro_rules! card {
     (@continuous) => { Vec::<$crate::engine::ContinuousEffect>::new() };
     (@continuous $continuous:expr) => {
         ::core::convert::Into::<Vec<$crate::engine::ContinuousEffect>>::into($continuous)
     };
     (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr) => {
+        card!(@def $name, $print, $review, $effect, $continuous, None);
+    };
+    (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr, $damaged:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
             #[allow(unused_imports)]
             use $crate::cards::dsl::*;
@@ -38,6 +45,7 @@ macro_rules! card {
                 review: $crate::cards::Review::$review,
                 effect: $effect,
                 continuous: $continuous,
+                when_damaged: $damaged,
             }
         }
     };
@@ -67,23 +75,27 @@ macro_rules! card {
         review: $review:ident,
         energy: $provides:expr
         $(, when_attached_from_hand: $trigger:expr)?
-        $(, continuous: $continuous:expr)? $(,)?
+        $(, continuous: $continuous:expr)?
+        $(, when_damaged_by_an_attack: $damaged:expr)? $(,)?
     ) => {
         card!(@def $name, $print, $review,
             $crate::cards::CardEffect::Energy($crate::cards::EnergyEffect {
                 on_attach: None$(.or(Some(::core::convert::Into::into($trigger))))?,
                 ..::core::convert::Into::into($provides)
             }),
-            $crate::cards::sourced($crate::engine::continuous::Source::Attached, card!(@continuous $($continuous)?)));
+            $crate::cards::sourced($crate::engine::continuous::Source::Attached, card!(@continuous $($continuous)?)),
+            None$(.or(Some(::core::convert::Into::into($damaged))))?);
     };
     (
         name: $name:literal,
         print: $print:literal,
         review: $review:ident,
-        tool: $continuous:expr $(,)?
+        tool: $continuous:expr
+        $(, when_damaged_by_an_attack: $damaged:expr)? $(,)?
     ) => {
         card!(@def $name, $print, $review, $crate::cards::CardEffect::Tool,
-            $crate::cards::sourced($crate::engine::continuous::Source::Attached, $continuous));
+            $crate::cards::sourced($crate::engine::continuous::Source::Attached, $continuous),
+            None$(.or(Some(::core::convert::Into::into($damaged))))?);
     };
     (
         name: $name:literal,
@@ -119,6 +131,7 @@ macro_rules! card {
                     $crate::engine::continuous::Source::Ability,
                     card!(@continuous $($continuous)?),
                 ),
+                when_damaged: None,
             }
         }
     };
@@ -148,6 +161,7 @@ mod set_30c;
 mod sfa;
 mod ssp;
 mod tef;
+mod twm;
 mod wht;
 
 use std::borrow::Cow;
@@ -160,7 +174,7 @@ use crate::card_data::{Card, Cards, Damage, Kind};
 use crate::engine::Type;
 use std::sync::OnceLock;
 
-pub use dsl::{Ability, AttachTrigger, Script};
+pub use dsl::{Ability, AttachTrigger, DamagedTrigger, Script};
 
 /// Every card file.
 const ALL: &[fn() -> CardDef] = &[
@@ -185,6 +199,7 @@ const ALL: &[fn() -> CardDef] = &[
     dri::sacred_ash::def,
     jtg::dunsparce::def,
     jtg::lillies_pearl::def,
+    jtg::spiky_energy::def,
     meg::abra::def,
     meg::hariyama::def,
     meg::kadabra::def,
@@ -195,6 +210,7 @@ const ALL: &[fn() -> CardDef] = &[
     pfl::wondrous_patch::def,
     pfl::dawn::def,
     pfl::gligar::def,
+    pfl::punk_helmet::def,
     pre::dudunsparce::def,
     pre::festival_grounds::def,
     pre::flutter_mane::def,
@@ -215,6 +231,7 @@ const ALL: &[fn() -> CardDef] = &[
     tef::morty_s_conviction::def,
     tef::mr_mime::def,
     tef::zeraora::def,
+    twm::lucky_helmet::def,
     wht::brave_bangle::def,
     wht::hilda::def,
 ];
@@ -229,6 +246,9 @@ pub struct CardDef {
     /// Its continuous effects, modifiers and restrictions (`docs/engine.md`, "Continuous
     /// effects"), each with its source.
     pub continuous: Vec<crate::engine::ContinuousEffect>,
+    /// A Tool's or Special Energy's "is damaged by an attack" trigger (`docs/engine.md`,
+    /// "Triggers"), if it has one.
+    pub when_damaged: Option<DamagedTrigger>,
 }
 
 /// The continuous effects with their source, from where the card file declares them: one

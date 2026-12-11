@@ -188,7 +188,8 @@ pub struct AttackKnockOut {
 /// "Knocked Out by damage from an attack" (`docs/engine.md`, "Knock Outs, prizes and attacks"):
 /// for a Knock Out of the Pokémon `pokemon` (its bottom card) at history position `at` (its
 /// `knockOut` action, or the history's length for one the check ladder is about to write),
-/// the action before it, past the other Knock Outs of the same check ladder, is an `attack`
+/// the action before it, past the other Knock Outs of the same check ladder and the `trigger`s
+/// the attack fired ("is damaged by an attack": Spiky Energy), is an `attack`
 /// whose `damage` change hit that Pokémon (its own self-damage too). Earlier damage counters
 /// on it don't matter. Not damage counters an attack's text placed (`counters`), not
 /// Checkup, not an Ability.
@@ -197,7 +198,12 @@ pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Op
         .iter()
         .enumerate()
         .rev()
-        .find(|(_, step)| !matches!(step.action.kind, ActionKind::KnockOut { .. }))?;
+        .find(|(_, step)| {
+            !matches!(
+                step.action.kind,
+                ActionKind::KnockOut { .. } | ActionKind::Trigger { .. }
+            )
+        })?;
     let ActionKind::Attack {
         player,
         pokemon: attacker,

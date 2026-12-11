@@ -1,10 +1,11 @@
 //! Triggered effects (`docs/engine.md`, "Effect kinds", "Trigger points"): Abilities that
-//! fire by themselves on what an action did, rather than by a command.
+//! fire by themselves on what an action did, rather than by a command, and the "is damaged by
+//! an attack" triggers of Tools and Special Energy (`DamagedTrigger`).
 //!
 //! Which triggers are waiting is worked out from the history, as the rest of the turn is:
-//! the ones the latest action fired, less those resolved since (their `useAbility`) or
-//! declined ("you may", which leaves no action), and less those that can't be used now (a
-//! limit reached by an earlier one). They resolve before the check ladder. A player with
+//! the ones the latest action fired, less those resolved since (their `useAbility`, or a
+//! card's `trigger`) or declined ("you may", which leaves no action), and less those that
+//! can't be used now (a limit reached by an earlier one, or a script that would do nothing). They resolve before the check ladder. A player with
 //! several at once chooses the order (a `TriggerOrder` choice); the turn player's resolve
 //! first.
 
@@ -12,7 +13,10 @@ use crate::game::action::{ActionKind, ChangeKind, Zone};
 use crate::game::state::Step as HistoryStep;
 use crate::game::{Id, Player};
 
-use super::effect::{ability, ability_steps, check_use};
+use crate::cards::{self, DamagedTrigger};
+use crate::game::state::State;
+
+use super::effect::{ability, ability_steps, check_use, script_does_nothing};
 use super::{Choice, ChoiceKind, EngineError, Input, Pause, Pick, Session, Step};
 
 /// What makes a triggered Ability fire.
@@ -26,8 +30,8 @@ pub enum Trigger {
     PlayedFromHandToEvolve,
 }
 
-/// A trigger waiting to resolve: its controller, the Pokémon (by bottom card), and the node
-/// of the action that fired it.
+/// A trigger waiting to resolve: its controller, the Pokémon (by bottom card; for a card's
+/// trigger, the card), and the node of the action that fired it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Pending {
     player: Player,
@@ -64,25 +68,115 @@ pub(super) fn next(s: &Session) -> Option<Step> {
 
 fn pending(s: &Session) -> Vec<Pending> {
     let mut resolved = Vec::new();
-    for step in s.state.history.iter().rev() {
-        if let ActionKind::UseAbility { pokemon, .. } = step.action.kind {
-            resolved.push(pokemon);
-            continue;
+    for (index, step) in s.state.history.iter().enumerate().rev() {
+        match step.action.kind {
+            ActionKind::UseAbility { pokemon, .. } => {
+                resolved.push(pokemon);
+                continue;
+            }
+            ActionKind::Trigger { card, .. } => {
+                resolved.push(card);
+                continue;
+            }
+            _ => {}
         }
-        return fired(s, step)
+        return fired(s, index)
             .into_iter()
             .filter(|t| !resolved.contains(&t.pokemon))
             .filter(|t| !s.declined_triggers.contains(&(t.source, t.pokemon)))
-            .filter(|t| {
-                ability(s, t.player, t.pokemon).is_ok_and(|a| check_use(s, t.player, t.pokemon, a).is_ok())
+            .filter(|t| match damaged_trigger(s, t.pokemon) {
+                Some(trigger) => !script_does_nothing(s, t.player, t.pokemon, &trigger.script),
+                None => ability(s, t.player, t.pokemon)
+                    .is_ok_and(|a| check_use(s, t.player, t.pokemon, a).is_ok()),
             })
             .collect();
     }
     Vec::new()
 }
 
-/// The triggers an action fired: each Pokémon in play whose Ability's trigger matches.
-fn fired(s: &Session, step: &HistoryStep) -> Vec<Pending> {
+/// The card's "is damaged by an attack" trigger, if its card file has one.
+fn damaged_trigger(s: &Session, card: Id) -> Option<&'static DamagedTrigger> {
+    cards::of(&s.card(card)?.id)?.when_damaged.as_ref()
+}
+
+/// The triggers an action (the history's `index`) fired.
+fn fired(s: &Session, index: usize) -> Vec<Pending> {
+    let step = &s.state.history[index];
+    match step.action.kind {
+        ActionKind::Attack { player, .. } => damaged(s, index, player),
+        _ => played(s, step),
+    }
+}
+
+/// The "is damaged by an attack" triggers an attack by `attacker` fired: each card attached to
+/// a Pokémon of the opponent's that a `damage` change of the attack hit (more than 0) while it
+/// was their Active, whose trigger's holder filter passes. Its controller is the card's owner.
+fn damaged(s: &Session, index: usize, attacker: Player) -> Vec<Pending> {
+    let step = &s.state.history[index];
+    let owner = 1 - attacker;
+    let theirs = &s.state.players[owner as usize];
+    let mut out = Vec::new();
+    let mut active_then: Option<Option<Id>> = None;
+    for change in &step.action.changes {
+        let ChangeKind::Damage { pokemon, amount } = change.kind else {
+            continue;
+        };
+        let Some(pk) = theirs
+            .active
+            .iter()
+            .chain(&theirs.bench)
+            .find(|pk| pk.stack.contains(&pokemon))
+        else {
+            continue;
+        };
+        let top = pk.stack.last().and_then(|&id| s.card(id));
+        let firing: Vec<Id> = pk
+            .attached
+            .iter()
+            .copied()
+            .filter(|&card| {
+                damaged_trigger(s, card)
+                    .is_some_and(|t| t.holder.as_ref().is_none_or(|f| top.is_some_and(|c| f.passes(c))))
+            })
+            .collect();
+        if amount == 0 || firing.is_empty() {
+            continue;
+        }
+        // Only a Pokémon that was the Active as the attack hit it (the Defending Pokémon).
+        let was_active =
+            *active_then.get_or_insert_with(|| active_before(s, owner, index)) == Some(pk.stack[0]);
+        if !was_active {
+            continue;
+        }
+        for card in firing {
+            if !out.iter().any(|t: &Pending| t.pokemon == card) {
+                out.push(Pending {
+                    player: owner,
+                    pokemon: card,
+                    source: step.node,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The player's Active (by bottom card) before the history's `index`, from the record folded
+/// up to it. Read only when a damaged Pokémon holds a card with a trigger.
+fn active_before(s: &Session, player: Player, index: usize) -> Option<Id> {
+    let mut then = State::new_game(&s.record.start);
+    for step in &s.state.history[..index] {
+        crate::game::fold::apply_action(&mut then, step.node, &step.action).ok()?;
+    }
+    then.players[player as usize]
+        .active
+        .as_ref()
+        .map(|pk| pk.stack[0])
+}
+
+/// The triggered Abilities an action fired: each Pokémon in play whose Ability's trigger
+/// matches.
+fn played(s: &Session, step: &HistoryStep) -> Vec<Pending> {
     // The cards played from the hand by the action, with the trigger each one fires.
     let (player, trigger) = match step.action.kind {
         ActionKind::PlayBasic { player, .. } => (player, Trigger::PlayedFromHandToBench),
@@ -130,6 +224,14 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 only: Vec::new(),
             };
             s.wait(step, Pause::Choice(choice))
+        }
+        Step::TriggerCard { player, card } => {
+            s.begin(ActionKind::Trigger { player, card })?;
+            Ok(None)
+        }
+        Step::Trigger { player, pokemon, .. } if damaged_trigger(s, pokemon).is_some() => {
+            use_card(s, player, pokemon);
+            Ok(None)
         }
         Step::Trigger { player, pokemon, .. } => {
             let may = ability(s, player, pokemon).is_ok_and(|a| a.may);
@@ -180,6 +282,26 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         step => unreachable!("{step:?} doesn't wait for a choice"),
     }
     Ok(())
+}
+
+/// The card's `trigger` and its script, ahead of anything else queued.
+fn use_card(s: &mut Session, player: Player, card: Id) {
+    let script = &damaged_trigger(s, card).expect("checked").script;
+    let mut steps = vec![Step::TriggerCard { player, card }];
+    steps.extend(
+        script
+            .costs
+            .iter()
+            .chain(&script.steps)
+            .map(|effect| Step::Effect {
+                player,
+                effect: effect.clone(),
+            }),
+    );
+    steps.push(Step::Finish);
+    for step in steps.into_iter().rev() {
+        s.queue.push_front(step);
+    }
 }
 
 /// The Ability's `useAbility` and its script, ahead of anything else queued.

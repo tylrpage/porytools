@@ -1,5 +1,5 @@
-//! TWM: the card files keyed by a TWM print. Not compiled yet: Unfair Stamp waits on an owner
-//! call (`docs/card-gaps.md`); register it with `mod twm;` and `twm::unfair_stamp::def` in
-//! `cards/mod.rs`.
+//! TWM: the card files keyed by a TWM print. Unfair Stamp's file is written but not compiled
+//! yet: it waits on an owner call (`docs/card-gaps.md`); register it with
+//! `pub(super) mod unfair_stamp;` here and `twm::unfair_stamp::def` in `cards/mod.rs`.
 
-pub(super) mod unfair_stamp;
+pub(super) mod lucky_helmet;

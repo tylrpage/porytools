@@ -135,7 +135,11 @@ The card's kind is one of:
   Energy's draw), then `continuous: …` for its other effects (Mist Energy's prevention,
   Growing Grass Energy's +20 HP).
 - For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects
-  (modifiers and restrictions), one or a `vec![…]`. A Pokémon's Ability that is a continuous effect is `continuous: …`
+  (modifiers and restrictions), one or a `vec![…]` (`tool: []` for none). A Tool or a
+  Special Energy then takes `when_damaged_by_an_attack: …` as its last line for "If the
+  Pokémon this card is attached to is in the Active Spot and is damaged by an attack from
+  your opponent's Pokémon (even if this Pokémon is Knocked Out), …" (Spiky Energy, Lucky
+  Helmet). A Pokémon's Ability that is a continuous effect is `continuous: …`
   (after `ability:`, before the attacks); an attack's own cost text ("this attack costs {C}
   less") is a modifier there with `.of_attack("Name")`. The `card!` macro sets each
   effect's source from where it's declared. Attack cost, Retreat Cost, the restrictions, HP
@@ -279,6 +283,14 @@ card that added it. Read the doc comment before using a word.
 | `when_attached_from_hand: script` (after `energy:`) | "When you attach this card from your hand to a Pokémon, …": an attach trigger, run inside `attachEnergy` (skipped when every step would do nothing, as a card's check) | Enriching Energy |
 | `onto(filter, script)` | "… to a Psychic Pokémon, …": the attach trigger fires only onto a Pokémon whose top card passes | Telepathic Psychic Energy |
 
+**Damaged-by-an-attack trigger** (a Tool's or Special Energy's last line, `docs/engine.md`, "Knock Outs, prizes and attacks")
+
+| Word | Text it means | Added by |
+|---|---|---|
+| `when_damaged_by_an_attack: script` | "If the Pokémon this card is attached to is in the Active Spot and is damaged by an attack from your opponent's Pokémon (even if this Pokémon is Knocked Out), …": fires after an `attack` whose damage (more than 0) hit the holder while Active, before the check ladder; one `trigger` action of the card, its owner the controller; skipped when its script would do nothing | Spiky Energy |
+| `if_holder(filter, script)` | "If the Darkness Pokémon this card is attached to …": fires only when the holder's top card passes | Punk Helmet |
+| `on_attacking_pokemon()` | where, for `damage_counters`: "on the Attacking Pokémon" (the Pokémon that used the latest attack, wherever it is now) | Spiky Energy |
+
 **Continuous effect words** (modifiers and restrictions; `docs/engine.md`, "Continuous effects")
 
 | Word | Text it means | Added by |
@@ -320,7 +332,8 @@ Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Bo
 (`asc/`, against an opponent with a deck), Rare Candy (`meg/`), Dudunsparce (`pre/`,
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
 Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
-(`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool), Brave
+(`tef/`, a Special Energy's `provides` and `continuous`), Spiky Energy and Lucky Helmet
+(`jtg/`, `twm/`, a damaged-by-an-attack trigger, tested with an opponent attacking), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
 self-damage and a triggered Ability),
 Nighttime Mine (`asc/`, a Stadium), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
