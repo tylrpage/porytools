@@ -2487,8 +2487,8 @@ play of a card no way left wants that takes or worsens what a way could use is v
 kept, the better kept (`LineRule::CostlyThin`, the kept option "Keep … for the shuffle"); one
 after which the goal has no way left is never made (`Rules::no_way_after`). Tests
 (`free_thins.rs`, closed forms, never above the reference search): the last Bench spot, benched
-when Lunar Cycle is the way given up (the line rules don't bench a drawn Solrock toward it,
-#122) and kept when the other alternative of "Mega Lucario ex in play, or Solrock in play"
+when Lunar Cycle is the way given up (until #122 the line rules didn't bench a drawn Solrock
+toward it) and kept when the other alternative of "Mega Lucario ex in play, or Solrock in play"
 wants the spot, at "All thinning" and "No thinning searches", no option at "No thinning"; the
 test-only Heavy Test Tool ({C} more Retreat Cost) on Riolu (SCR-81) for "Mega Lucario ex in
 play, or Makuhita in the Active Spot", kept with one Mega Lucario ex in the deck and attached
@@ -2497,6 +2497,22 @@ Stadium in the deck, both now made; "2 Riolu in play" with two spots and the Fes
 goal, never made. A Stadium while one is in play stays no thin (the ways track every Stadium).
 No kept odds moved and no kept node's positions changed. The ten goals at each level:
 positions and odds unchanged, times within noise.
+
+**M6b 54** (#122) gave a requirement of a way ways of its own ("Outs", "A requirement of a way
+has ways of its own"; `Rules::requirement_play`, `LineRule::Requirement`). Tests
+(`requirement_ways.rs`, closed forms, never above the reference search): the test-only Makuhita
+Draw Pokémon board benches Makuhita and uses the Ability before the Draw 4 at every level,
+for a goal in the hand and one on the board (22.9%, equal to the reference; #118's line rules
+had 15.2% without the bench); Lunatone with Poké Pad in the hand and Solrock in the deck: Poké
+Pad takes Solrock, Solrock is benched, Lunar Cycle used; one Bench spot left is kept for "Riolu
+in play" and taken by Solrock for "Riolu in hand"; a met requirement and a spent way (Makuhita
+Draw Pokémon used, Makuhita then evolved) propose nothing at "No thinning"; a board like
+Lucario node 65 missing Mega Lucario ex, not the Energy, benches Solrock at every level and
+uses Lunar Cycle after the draw. In `free_thins.rs`, Lunatone's board benches Solrock at "No
+thinning" too, and the last Bench spot's kept line benches a Solrock the Draw 4 draws. Lucario
+node 65 is unchanged (Solrock benched as a thin above "No thinning", in the hand at it). The
+positions baseline: every kept real node's positions and odds unchanged (2,123,950 positions).
+The ten goals at each level: positions and odds unchanged, times within noise.
 
 ### Order of the build
 
