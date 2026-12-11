@@ -22,9 +22,9 @@ use common::solver::{import_log, in_hand_all};
 const GAME: &str = "mlucario-ceruledge";
 const NODE: usize = 44;
 
-/// The tests' own position cap (`common::report::TEST_CAP`, the page's until M6b 47). Node 44
+/// The tests' own position cap (a copy of `common::report::TEST_CAP`). Node 44
 /// takes 30,782 positions in 1.3 s, native and WASM alike.
-const TEST_CAP: u64 = 250_000;
+const TEST_CAP: u64 = 500_000;
 
 fn question<'a>(cards: &'a Cards, record: &'a Record, goal: &'a Goal) -> Question<'a> {
     Question {
@@ -794,7 +794,8 @@ fn node_158_hilda_takes_nothing_with_its_first_search_so_its_energy_search_takes
 fn alakazam_mirror_node_14_answers_within_the_tests_cap_at_the_default_thinning_level() {
     // "Abra in hand" at the Alakazam mirror's node 14 was Too big with every thinning line
     // (695,415 positions, M6b 39); with the thinnable classes off, "No thinning searches"
-    // (the page's default, #103), it fits the tests' cap.
+    // (the page's default, #103), it fits the tests' cap. Alakazam MEG-56's Psychic Draw
+    // (M8 06) took it to 356,399 positions, within the cap raised to 500,000 with it.
     let cards = cards();
     let record = import_log(&cards, "alakazam-mirror");
     let goal = in_hand_all(&["Abra"]);

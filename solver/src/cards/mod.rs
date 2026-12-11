@@ -201,6 +201,7 @@ const ALL: &[fn() -> CardDef] = &[
     jtg::lillies_pearl::def,
     jtg::spiky_energy::def,
     meg::abra::def,
+    meg::alakazam::def,
     meg::hariyama::def,
     meg::kadabra::def,
     meg::mega_kangaskhan_ex::def,

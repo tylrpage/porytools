@@ -169,7 +169,6 @@ pub const HEXING_POKEMON: &str = "TEST-45";
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
 pub const USED_AS_BLANK: &[&str] = &[
-    "MEG-56",  // Alakazam (its card file is written, not registered)
     "ASC-159", // Drakloak
     "ASC-160", // Dragapult ex
     "MEG-127", // Risky Ruins

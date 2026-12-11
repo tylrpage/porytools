@@ -14,11 +14,12 @@ use porytools_solver::solver::{
 };
 use serde::Deserialize;
 
-/// The tests' own position cap: the page's until M6b 47 raised that to a safety limit
-/// (`POSITION_CAP` in `web/src/game/analysis.ts`; `docs/solver.md`, "Running it"). The
+/// The tests' own position cap, apart from the page's safety limit (`POSITION_CAP` in
+/// `web/src/game/analysis.ts`; `docs/solver.md`, "Running it"); 250,000 until the owner raised
+/// it with M8 06 (Alakazam MEG-56's Psychic Draw). The
 /// positions baseline, the report fixtures and the kept comparisons are recorded at it, so
 /// the page's cap moves neither them nor the test run's time.
-pub const TEST_CAP: u64 = 250_000;
+pub const TEST_CAP: u64 = 500_000;
 
 #[derive(Deserialize)]
 struct JobFile {

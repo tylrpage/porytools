@@ -154,9 +154,10 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
     // are counted with the harmless cards there now (M6a 19). 62.52%, Ultra Ball first.
     // Too big for the page again since #81 (398,961 positions: the thinnable cards kept apart
     // before the first deck search, up to enough with the 6 unknown prizes); the owner judges
-    // that from the positions baseline. Run here with a raised cap.
+    // that from the positions baseline. Within the tests' cap since it was raised to 500,000
+    // (M8 06).
     let report = Report::load("tests/fixtures/reports/lucario-node-26-ultra-ball-prizes.job.json");
-    let attempt = rules_attempt(&report.question(), 4 * TEST_CAP);
+    let attempt = rules_attempt(&report.question(), TEST_CAP);
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, skipped, .. },
         positions,
@@ -165,7 +166,7 @@ fn lucario_node_26_ultra_ball_never_prizes_more_copies_than_can_be_prized() {
         panic!("{attempt:?}");
     };
     println!("{odds} in {positions} positions");
-    assert!(positions <= 4 * TEST_CAP, "{positions}");
+    assert!(positions <= TEST_CAP, "{positions}");
     assert!((odds - 0.6252).abs() < 5e-5, "{odds}");
     // No line skipped (M6a 18: the source fix, not a skip).
     assert!(skipped.is_empty(), "{skipped:?}");

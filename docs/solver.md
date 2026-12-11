@@ -919,9 +919,18 @@ big once the module's memory passes **`MEMORY_CAP`, 2 GiB** (checked at each pos
 `solver/memory.rs`; WASM only, so native runs and the tests never see it), and an allocation
 that fails anyway is flagged before the WASM stops, so the worker answers Too big
 (`tooBigIfOutOfMemory`). A Too big from memory says so in the report (`tooBig.memory`). The
-**tests keep their own cap**, the old 250,000 (`TEST_CAP`, `tests/common/report.rs`): the
-positions baseline, the report fixtures and the kept comparisons are recorded at it, so the
-page's cap moves neither them nor the test run's time. **Few large tests** (owner,
+**tests keep their own cap**, 500,000 (`TEST_CAP`, `tests/common/report.rs`, and its copy in
+`tests/solver_line_rules.rs`; 250,000, the page's old cap, until M8 06, when registering
+Alakazam MEG-56's Psychic Draw took Alakazam games' nodes past it and the owner raised it,
+2026-12-11): the positions baseline, the report fixtures and the kept comparisons are
+recorded at it, so the page's cap moves neither them nor the test run's time. Recorded again
+then (838 entries, 2.29M to 4.64M positions in all): 101 real-node entries moved, all in the
+five Alakazam games, where Psychic Draw now finds lines (alakazam-dragapult nodes 73 and 178 and
+the mirror's node 65 from 0 to about 0.19 to 0.71; the Alakazam-Lucario game's nodes 70 and
+72 "Kadabra and Dudunsparce" up about 0.22, at 387k to 472k positions); "Dunsparce and Flutter
+Mane" at those two nodes went from answered to Too big. Lucario 26's report now answers
+within the cap (398,966 positions), and Lucario 67's rose from 72,913 to 74,988 positions,
+odds unchanged. **Few large tests** (owner,
 2026-12-11): a card or a scenario is tested on a small board built for it; only a few large,
 realistic nodes are kept, since their positions rise as more cards are supported.
 

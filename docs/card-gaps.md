@@ -49,8 +49,7 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - **Non-flat damage** (built, M8 04; new counts are new `DamageCount` arms): Dipplin PRE-10
   (20×), Rabsca TEF-24 (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
 - **Damage counters by effects** (built, M8 06): Flutter Mane PRE-43 (Hex Hurl), Alakazam
-  MEG-56 (Powerful Hand; its card file is written in `solver/src/cards/meg/`, not registered:
-  registered, Psychic Draw takes Alakazam games' nodes past the tests' position cap; owner
-  call).
+  MEG-56 (Powerful Hand and Psychic Draw; registering it moved Alakazam games' kept nodes,
+  accepted by the owner with the tests' cap raised to 500,000).
 - **A second attack** (built, M8 07): Festival Lead on Seaking PRE-21; Goldeen PRE-20 still
   needs Whirlpool, Dipplin PRE-10 a Benched-Pokémon count for its non-flat damage.

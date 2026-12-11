@@ -6,7 +6,7 @@
 //!
 //! `MEASURE_CAP=1000000 cargo test --release --test measure -- --ignored --nocapture`
 //!
-//! The cap defaults to the tests' (`TEST_CAP`, the page's until M6b 47); a goal that is Too big there shows its real
+//! The cap defaults to the tests' (`TEST_CAP`); a goal that is Too big there shows its real
 //! size at a higher one. `MEASURE_ONLY=<text>` runs only the goals whose label contains it.
 //! `MEASURE_THINNING=all|noSearches|none` sets the thinning option (default `all`, as the kept
 //! comparisons run).

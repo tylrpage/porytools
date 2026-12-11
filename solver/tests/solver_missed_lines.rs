@@ -94,7 +94,7 @@ fn on_the_kept_real_nodes_the_line_rules_are_never_above_and_each_one_below_is_a
 }
 
 /// The line rules' runs on the kept nodes `wanted` picks, of every game of the wide run, stale
-/// ones too, each within the tests' cap (`TEST_CAP`, the page's until M6b 47). The nodes are independent, so they run on every core,
+/// ones too, each within the tests' cap (`TEST_CAP`). The nodes are independent, so they run on every core,
 /// handed out one at a time, each thread with its own `Cards` (its cache isn't shared between
 /// threads); the result keeps the kept nodes' order.
 fn runs_on_the_kept_nodes(wanted: impl Fn(&Source, &[String]) -> bool) -> Vec<Positions> {
