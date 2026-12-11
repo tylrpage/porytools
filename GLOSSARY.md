@@ -280,12 +280,14 @@ card files, never listed by the player; a result shows the goal's outs.
 _Avoid_: key card, answer, needed card, goal card (say "a card a way needs")
 
 **Piece**:
-Something a goal needs to be true that may be missing at a node: the Pokémon in play, in the
-Active Spot, the Energy it is short of for the attack, nothing stopping it, or the cards the
-goal wants in the hand at the end. A goal part only says which pieces it needs
-([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md)). A piece belongs to a wanted Pokémon,
-or to the hand. A piece with no way left makes the goal 0% this turn.
-_Avoid_: step, component, prerequisite
+A fact a goal, or a way, needs to be true: cards passing a filter in a place (the hand, in
+play, the Active Spot, attached to a Pokémon, the discard pile) and how many, or a fact of the
+turn ("Lunar Cycle not used this turn", "the retreat not used", "a Bench spot free"). A goal
+part only says which pieces it needs ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md));
+the goal builder offers some kinds of piece, the map has more. A piece of the goal with no way
+left makes the goal 0% this turn. ([ADR 0010](docs/adr/0010-the-map-of-ways.md), M6c, being
+built: until then the code's pieces are the goal's only, and a way's are its requirements.)
+_Avoid_: step, component, prerequisite, requirement (a way needs pieces)
 
 **Wanted Pokémon**:
 One Pokémon a goal asks for, with what it asks of it: which cards can be it, where (in play,
@@ -295,23 +297,44 @@ play" is two. Internal only: the page never uses the word.
 _Avoid_: slot, target, subject
 
 **Way**:
-One method of making a piece true, sometimes needing a card (Switch, the Basic and its
-evolution cards, Rare Candy), sometimes not (retreat); for cards wanted in the hand, holding
-them. Ways have requirements and share the turn's limits (the one attachment, the one retreat,
-the Supporter). A way a fact of the turn rules out is **pruned** and makes no out. **Turning
-an effect off** (replacing a Stadium, discarding a Tool, switching X out and back) is a way
-too, offered only when what it turns off blocks a piece or an out.
+One effect of a card file, or one action of the game (bench, evolve, the turn's attachment,
+the retreat), that makes a piece true, whatever it comes from. A way **needs** pieces, narrowed
+by the piece it serves (Night Stretcher, as a way to "Basic Fighting Energy in the hand", needs
+"Basic Fighting Energy in the discard pile"), and **moves** cards from one place to another.
+Two ways conflict when one moves away what the other needs. A way is alive (its pieces hold),
+unmet (one doesn't, but has a way) or dead (one has no way left); **dead for the turn** when
+that piece can never hold again this turn. A drawing effect is one way to every piece that
+wants a card in the hand. A way with no draw between it and the goal is **certain**.
 _Avoid_: route, path (a sequence of play is a line), option (that's the line tree's)
 
-**Requirement**:
-What must hold before an out can be used: a card of a kind or name in the hand or in play (a
-Basic Fighting Energy to discard, Solrock in play), a count (Ultra Ball's two other cards,
-Bench room), or a limit (once a turn, the turn's Supporter). Only a requirement of a kind or
-name makes cards outs; a count is met by any card. An unmet requirement of a kind or name, of
-a way not spent, is a missing piece of its own with a piece's ways (Solrock benched, or searched
-for then benched, so Lunar Cycle can be used), never taking what a way to the goal needs; a way
-whose cost takes only cards the goal is missing never helps, so nothing is played toward it.
-_Avoid_: condition (that's the engine's), cost (only part of it), prerequisite
+**Map** (of ways):
+The graph the solver plans on, built for one analysis question (a goal at a position): one
+node per piece, one per way (an effect and the piece it serves), and a **lookup** from each
+card and Ability to the pieces it meets and the ways it is. Everything that asks "what can
+still get me there" reads it: the lines proposed, what the draw groups keep apart, the outs,
+"no way", what a play costs. It holds what each effect's own text asks for and does; whether a
+play is valid, and what a cost comes to, is the engine's
+([ADR 0009](docs/adr/0009-solver-pillars.md), [ADR 0010](docs/adr/0010-the-map-of-ways.md)).
+_Avoid_: graph (in UI text), plan, tree (the line tree is another thing)
+
+**Catalogue**:
+What each effect of a decklist's cards needs and moves, read from the card files once per
+decklist by DSL word, with the actions of the game entered as effects. The map is the
+catalogue matched against a goal's pieces.
+_Avoid_: index, effect list
+
+**Free, costly, never** (of a play):
+What the map says of a play, from the map after it. **Free**: every way alive before is still
+alive; made at once. **Costly**: a way died or lost a piece, but every piece of the goal still
+has a way; valued made and not made. **Never**: a piece of the goal has no way; not proposed.
+_Avoid_: safe, risky, bad
+
+**Range**, **floor**, **ceiling**:
+The answer of an analysis: the floor is the best odds over what the solver explored, never
+above the truth; the ceiling is never below it; they meet when everything was explored. The
+solver works on whatever could still move the answer most and stops when the range is narrow
+enough or at the budget ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)). Never sampled.
+_Avoid_: estimate, About, confidence interval, margin of error
 
 **Not answered yet**:
 A goal the line rules can't answer so far; the page shows "Not available yet".

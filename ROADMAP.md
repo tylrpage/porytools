@@ -104,6 +104,20 @@ as one number, a thinning option on the analysis, harmless-play limits that err 
 estimated time left and a Too big that says why, and profiling; a second round on what is
 kept apart before the first deck search follows those.
 
+## M6c — The map of ways ☐
+Spec: `docs/solver.md`, "The map of ways"; [ADR 0009](docs/adr/0009-solver-pillars.md) (the
+solver's pillars), [ADR 0010](docs/adr/0010-the-map-of-ways.md),
+[ADR 0011](docs/adr/0011-the-odds-are-a-range.md) (owner grill, 2026-12-11). Goes before the
+rest of M6b and before M7: M6b's open tickets are mostly missed lines of the kind the map
+removes. M8's engine work can go on beside it. Built beside the old solver, nothing pushed
+until it has taken over.
+
+In order: the by-kind count; the core with no draws, for the goal "X is Active"; draws and the
+range, with a dev-only page; the owner's go-ahead on the trial's numbers; the other goals as
+roots; free, costly and never for every play, with the thinning levels as a filter; the site
+runs the map; the takeover check; the old line rules removed; the review.
+[Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM6c)
+
 ## Work queue (tooling) ◐
 The owner's batch workflow: tickets are GitHub issues, queued issues are built one at a time by
 `tools/queue/queue.mjs`, and owner calls are parked and answered in `/queue unblock`

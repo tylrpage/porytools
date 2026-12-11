@@ -14,6 +14,12 @@ it. Where the sections before "Line rules and draw groups" describe what the exp
 (Next turn, setup goals), that is what the reference search does; line rules take each goal
 kind over in turn.
 
+**Next: the map of ways** (M6c; decided, to build; owner grill 2026-12-11, #129). The line
+rules below become one map that every part of the solver reads, and the answer becomes a
+range: "The map of ways" below, [ADR 0009](adr/0009-solver-pillars.md) (the pillars all solver
+work follows), [ADR 0010](adr/0010-the-map-of-ways.md), [ADR 0011](adr/0011-the-odds-are-a-range.md).
+Until it has taken over, the sections on line rules describe the solver the site runs.
+
 ## One flow
 
 The solver always answers "odds of reaching this goal from this node". Setup odds are the
@@ -2819,6 +2825,84 @@ because of what the card now does, record the baseline again and update the test
 past the cap now expects Too big) in the same change; don't hold the card back for it. The
 change notes which nodes moved. The report fixtures run one per thread, so the slowest sets the
 time.
+
+## The map of ways (M6c; decided, to build)
+
+Owner grill, 2026-12-11 (#129). The decisions are in three ADRs and not repeated here:
+[ADR 0009](adr/0009-solver-pillars.md), the seven pillars and how a session checks itself
+against them; [ADR 0010](adr/0010-the-map-of-ways.md), the map (pieces, ways, needs narrowed
+by the piece served, moves, the graph and its lookup, the catalogue, what the engine is asked,
+free / costly / never); [ADR 0011](adr/0011-the-odds-are-a-range.md), the range (floor,
+ceiling, one ranking, the 1 point width). This section holds the example and the build.
+
+### The owner's example
+
+The goal "Basic Fighting Energy in the hand", Night Stretcher in the hand, no Energy in the
+discard pile, Lunatone and Solrock in play, Dudunsparce in the decklist. Each way with the
+pieces it needs:
+
+```
+PIECE  Basic Fighting Energy in the hand
+├─ WAY  Night Stretcher          needs: Basic Fighting Energy in the discard pile
+│   └─ WAY  retreat              needs: Basic Fighting Energy attached to the Active,
+│                                       the retreat not used this turn
+├─ WAY  Lillie's Determination   (a draw)  needs: the Supporter not played this turn
+├─ WAY  Lunar Cycle              (a draw)  needs: Solrock in play, a Basic Fighting Energy in
+│                                                 the hand, Lunar Cycle not used this turn
+└─ WAY  Run Away Draw            (a draw)  needs: Dudunsparce in play
+    └─ WAY  evolve Dunsparce     needs: Dunsparce in play since before this turn,
+        │                               Dudunsparce in the hand
+        └─ WAY  Night Stretcher  needs: Dudunsparce in the discard pile
+```
+
+- Night Stretcher's own text takes back "a Pokémon or a Basic Energy"; as a way to this
+  piece its need is narrowed to a Basic Fighting Energy.
+- Lunar Cycle and Ultra Ball are not ways to "Basic Fighting Energy in the discard pile"
+  here: discarding one from the hand needs the piece at the root. Attaching one from the hand
+  before the retreat is out for the same reason, so only Energy already attached counts.
+- Lunar Cycle is still on the map as a draw, and its cost needs the card the goal wants.
+- Night Stretcher is two ways. With one copy they conflict, so using it for one is a costly
+  play, unless the path it completes is certain and meets the goal.
+- Air Balloon attached to the Active can lower the Retreat Cost to nothing: the retreat then
+  moves no Energy to the discard pile. The engine gives the cost; the map after the play shows
+  the Night Stretcher way dead, so attaching it is costly, or never if no other way is left
+  (the example #129 began with).
+- Drawn in the graph's form, each piece and way is one node and a draw has nothing under it:
+  the picture is in ADR 0010.
+
+### The build
+
+Beside the old solver, which keeps answering until step 5 (nothing is pushed before then).
+
+1. **The core, no draws.** The catalogue, the graph, the lookup, the engine as judge, certain
+   paths, both lines valued when two ways conflict, and a text dump of the map and of every
+   line found (for debugging; a dev-only page follows step 2, a view for players comes later). One goal: "X is Active". Small
+   boards with every card already in the hand or in play, each answer 0% or 100%: the retreat;
+   Switch and Kieran; Pecharunt ex's Subjugating Chains (a switch is a way when X passes its
+   filter on this board, whatever card gives it); Air Balloon and a Stadium that lowers the
+   Retreat Cost (this replaces #128); Energy Switch paying the Retreat Cost (new card file);
+   Run Away Draw taking an Active Dudunsparce out of play, X promoted; Latias ex's Skyliner
+   (new card file). Getting there already needs the other kinds of piece as needs (Latias ex
+   benched, Energy attached to another Pokémon), so they are in the core from the start.
+2. **Draws and the range.** Draw groups keyed by the lookup, searches, the one ranking, the
+   floor and the ceiling, the 1 point width. Still "X is Active": Pecharunt ex searched for,
+   Dudunsparce drawn. After this step the speed and how fast the range closes are measured on
+   real numbers.
+3. **The other goals as roots.** In hand, In play, Energy attached, Can attack.
+4. **Free plays and the settings.** Free / costly / never for the plays that serve no way
+   (thins), and the thinning levels as a filter on which plays are proposed.
+5. **Removal.** The old line rules, the five readers of ways (`outs::required`,
+   `PiecesTracked`, `BoardWays`, `WaysLeft` with `Rules::thin_costs`, and `thin::change` /
+   `lowers_for` / `free_effect`) and the sections here that describe them.
+
+**Checked at every step,** on the kept nodes and the small boards: the floor is never above
+the reference search; the ceiling is never below it; the floor is never below the old
+solver's odds at the same thinning level. A node that fails the last is a line the map lost,
+explained before the step lands. The ten goals' positions, odds and time are reported before
+and after, as for every solver ticket.
+
+**The first ticket** is ADR 0009's by-kind count: the test and its first list, sorted into
+reads that are plainly a limit of the game and reads that need the owner's judgment.
 
 ## The line tree
 

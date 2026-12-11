@@ -128,12 +128,16 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   only declare pieces; line rules belong to pieces, never to goal parts, and are written once
   ([ADR 0008](docs/adr/0008-goal-parts-declare-pieces.md), decided, being built). The M6 expectimax is only the tests' reference: never run automatically
   when it takes over a minute; a bigger run needs the owner's OK and a time estimate.
-  **Generalize, always** (owner, 2026-12-10, critical): one rule shared by every goal where
-  possible; judge a card by what its effect actually does on this board and decklist (applied
-  by the engine, read against the ways left), never by its kind or a feature of its card file
-  ("raises a cost", "a restriction") or a decklist-wide test. Before building a solver
-  change, ask whether it generalizes, and which existing or future rules are the same
-  question; a per-card or per-goal special case is whack-a-mole and needs the owner's OK.
+  **The pillars** ([ADR 0009](docs/adr/0009-solver-pillars.md); owner, critical): all solver
+  work follows them strictly. Read them before any solver change: one map, a way is anything
+  that makes a piece true, a card judged by what its effect does on this board (the map
+  proposes, the engine decides), rules written once per kind of fact, card knowledge only in
+  card files, propose freely and value exactly, a special case needs the owner's OK. A solver
+  change says how each new condition is decided (its "read from" line).
+  **The map of ways** (M6c, decided, to build; [ADR 0010](docs/adr/0010-the-map-of-ways.md),
+  `docs/solver.md`, "The map of ways"): one graph of pieces and ways per analysis question
+  replaces the line rules' separate readers, and the answer becomes a range from a floor to a
+  ceiling ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)), never sampled.
 - Turns are one global number internally; the UI always shows the player's own count.
 
 ## Cards

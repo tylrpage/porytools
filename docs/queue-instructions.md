@@ -7,11 +7,12 @@ applies as always; this file says what changes when nobody is watching.
 - **Building:** an issue is a ticket. Build it with the `tdd` skill at the seams the issue
   names, expected values from card text, rulings and real logs, never from the code. Card
   issues use the `card-file` skill; write the card files yourself (no `card-writer` agent).
-- **Solver changes generalize** (`CLAUDE.md`, "Generalize, always"): before building, ask
-  whether the change can be one rule shared by every goal, judging cards by what their
-  effects actually do here, and which existing rules are the same question. If the ticket
-  asks for a special case that a general rule would cover, build the general rule when it
-  stays in the ticket's scope, else park and say so.
+- **Solver changes follow the pillars** (`docs/adr/0009-solver-pillars.md`; read it before
+  building). If the ticket asks for a special case that a general rule would cover, build the
+  general rule when it stays in the ticket's scope, else park and say so.
+- **The "read from" line:** for every condition a solver change adds, your summary says how
+  the code decides it (applied by the engine on this board, read from the card file by DSL
+  word, or read by kind) and which existing rules answer the same question.
 - **Say what the code decides, exactly** (owner, 2026-12-11): the owner reads the summary
   and defaults to spot rules that don't generalize. Describe the condition the code checks,
   not one case's result ("never when a way left can't be done this turn after it", not

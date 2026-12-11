@@ -377,7 +377,11 @@ All owner rulings, and where to look before asking a new one (rulebook, compendi
 ## 7. When the card needs a new word
 
 Add the least that says the card's text, as plain data, named after the text, not the card
-(`draw(n)`, not `lillies_draw()`), so later cards reuse it:
+(`draw(n)`, not `lillies_draw()`), so later cards reuse it. The card file is the only place a
+card's knowledge lives: the solver reads what an effect needs and moves from its words, never
+from the card's name or kind (`docs/adr/0009-solver-pillars.md`, pillar 5). If the solver
+needs to know something about a card, that is a word or a reader of a word, never a case in
+the solver for that card:
 - A modifier of an existing step or filter (a new `Property`, a `Filter` method, a field on
   an `Effect` variant with a builder method that `panic!`s on the wrong step, like
   `.reveal()`) before a new variant. Widening an existing step is a new match arm, not a new

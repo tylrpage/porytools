@@ -37,7 +37,10 @@ The project's seams, highest first (prefer the highest that can see the behaviou
 - **Fold and projection**: a record → the state at a node, or one viewpoint's projection.
 - **Card file**: a small board, play the card, assert the changes (per `docs/engine.md`).
 - **Import**: a Live log + decklist → a record (real logs under `solver/tests/fixtures/`).
-- **Solver**: a decklist + goal → probabilities and example lines.
+- **Solver**: a decklist + goal → probabilities and example lines. A solver change follows
+  the pillars (`docs/adr/0009-solver-pillars.md`): test the rule on more than the card that
+  prompted it (another card with the same effect, another goal), since a rule that only
+  passes for one card is a special case.
 - **Web** (Vitest): a pure TS module's exports (parser, encoding, hypergeometric odds);
   UI only through what the page shows.
 

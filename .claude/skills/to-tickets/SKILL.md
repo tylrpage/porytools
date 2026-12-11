@@ -52,6 +52,13 @@ as one slice. Sequence it **expand–contract**: add the new form beside the old
 callers in batches, each its own ticket blocked by the expand; then delete the old form in a
 ticket blocked by every batch.
 
+**Solver tickets follow the pillars** (`docs/adr/0009-solver-pillars.md`). Word what to build
+as the general rule (the kind of fact and what an effect does), with cards only as examples,
+and give seams with more than one card or goal. Add the acceptance criterion "The built comment
+gives each new condition's "read from" line (engine on this board, card file by DSL word, or
+by kind) and the existing rules that answer the same question". If a slice can only be written
+as a per-card or per-goal case, put that to the owner in the quiz before writing it.
+
 Name the **test seams** each ticket tests at (see the `tdd` skill), e.g. "engine: record +
 command → actions or a rejection with a reason". Prefer seams the project already has and as
 few as possible.
