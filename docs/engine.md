@@ -300,14 +300,15 @@ Engine only: the this-turn and setup analyses don't read Knock Outs.
   (any of its attacks, its cost met again by the Energy still attached, Confusion flipped
   again) beside `EndTurn`. After a Knock Out it waits for the opponent's promote; a won game
   ends it; a Pokémon no longer Active can't use it.
-- **Knock Out trigger points** ("when this Pokémon is Knocked Out", "before Knock Out"):
-  each built with its first real card.
+- **"Is damaged by an attack (even if this Pokémon is Knocked Out)"** triggers (Lucky
+  Helmet, Handheld Fan, Spiky Energy): fire after the attack's damage, before the check
+  ladder removes the Pokémon. "When this Pokémon is Knocked Out" and "before Knock Out" wait
+  until a played card needs them.
+- **The solver never counts prize cards toward a goal** (owner, 2026-12-10): a line whose
+  attack or played card Knocks Out a Pokémon is valued as usual, the prize cards it takes
+  never helping the goal, so its odds can only come out low.
 
-Build order (one ticket each, each ending with its first card's file): the check ladder after
-every action; the damage order complete (steps 2, 5, 6, the declared kinds applied,
-self-damage); Knock Out queries and prizes (Unfair Stamp, Lillie's Pearl); non-flat damage;
-an attack's own rules (Solrock); damage counters by effects (Flutter Mane, Alakazam); a second
-attack (Festival Lead); Knock Out trigger points.
+Build order: the M8 tickets, each ending with its first card's file.
 
 ## Effect kinds
 

@@ -131,21 +131,10 @@ read Knock Outs, so the solver doesn't change. Win and lose and the log-text aud
 later; no card file needs them. Design settled in the M8 grill (2026-12-10): `docs/engine.md`,
 "Knock Outs, prizes and attacks (M8)".
 
-Before the card run, in this order (each ends with its first card's file):
-- ☐ The check ladder after every complete action (Knock Outs, prizes as chance, promote),
-  HP after modifiers, the placeholder never Knocked Out
-- ☐ The damage order complete: effects on the attacker and the defender, prevention, the
-  damage, HP, Weakness/Resistance and prevention kinds declared since M6b applied (Mist
-  Energy, Growing Grass Energy), self-damage
-- ☐ Knock Out queries and prizes: "Knocked Out by damage from an attack", Knock Outs during
-  the opponent's last turn, Prize-card modifiers (Unfair Stamp, Lillie's Pearl)
-- ☐ Non-flat attack damage ("200+", "30×", "150-"). Important: it blocks the most-played
-  unsupported card (Mega Kangaskhan ex's Rapid-Fire Combo)
-- ☐ An attack's own rules: "this attack does nothing" unless …, ignoring Weakness and
-  Resistance or effects on the Defending Pokémon (Solrock)
-- ☐ Damage counters placed by effects (Flutter Mane, Alakazam)
-- ☐ A second attack in one turn (Festival Lead)
-- ☐ Knock Out trigger points ("when this Pokémon is Knocked Out", "before Knock Out")
+Before the card run: the check ladder after every action, the damage order complete, Knock
+Out queries and Prize-card modifiers, non-flat damage, an attack's own rules, damage counters
+by effects, a second attack, damaged-by-an-attack triggers.
+[Tickets](https://github.com/tylrpage/porytools/issues?q=milestone%3AM8)
 
 Later:
 - ☐ Win and lose beyond prizes and no Pokémon (deck-out, Sudden Death)

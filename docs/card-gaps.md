@@ -40,7 +40,10 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   TEF-24 (Spherical Shield), Gladion's Final Battle PBL-77 (also a "last card in hand"
   condition), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Hariyama MEG-73 (Wild
   Press self-damage; Heave-Ho Catcher uses existing words), Rellor TEF-23 (self-damage).
-- **Knock Out queries and prizes**: Lillie's Pearl JTG-151, Unfair Stamp TWM-165.
+- **Knock Out queries and prizes**: Lillie's Pearl JTG-151, Unfair Stamp TWM-165, Briar
+  PRE-100.
+- **Damaged-by-an-attack triggers**: Lucky Helmet TWM-158, Handheld Fan TWM-150, Spiky
+  Energy JTG-159, Punk Helmet PFL-92.
 - **Non-flat damage**: Riolu PRE-50 (10+ on heads), Dipplin PRE-10 (20×), Rabsca TEF-24
   (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
 - **An attack's own rules**: Solrock ASC-106 (Cosmic Beam).
