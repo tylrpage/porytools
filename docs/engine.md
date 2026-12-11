@@ -174,7 +174,8 @@ worked out from the history like the setup:
     has Weakness to one of the attacker's types, then −30 for Resistance, not below 0 (0
     writes no change). The other steps of the damage order (Modifiers, below) come in M8,
     as do Knock Outs (the placeholder, with no Weakness or Resistance, is never Knocked Out).
-    Attacking ends the turn: the engine writes the `endTurn`.
+    Attacking ends the turn: the engine writes the `endTurn` (M8: after the check ladder;
+    "Knock Outs, prizes and attacks (M8)", below).
   - `PlayCard(card)`: a Trainer from the hand. An Item or Supporter is one `playCard`
     action: the card moves to pending, its card file's script's costs and then its steps run
     (pausing at choices and chance), and it moves to the discard pile; without a card file
@@ -245,7 +246,68 @@ worked out from the history like the setup:
   Checkup) and "during Pokémon Checkup" effects (ordered around the block by the player whose
   turn is next) come with their cards.
 - Not yet: the check ladder after an attack (Knock Outs, prizes), "before Knock Out"
-  effects, HP changes, and taking prizes the taker knows (M8).
+  effects, HP changes, and taking prizes the taker knows (M8, below).
+
+### Knock Outs, prizes and attacks (M8)
+
+Settled in the M8 grill (owner, 2026-12-10). M8 builds the rules layers card text needs,
+before the big card-writing run, plus the DSL words of the cards already known to need them;
+a gap found later is a word on a finished layer, never a missing layer (`ROADMAP.md`, M8).
+Engine only: the this-turn and setup analyses don't read Knock Outs.
+
+- **When the check ladder runs**: after each complete action (an attack, an Ability, a
+  played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an
+  Ability's damage counters bring to its HP is Knocked Out once the Ability has resolved.
+  After an attack it runs before the turn ends: Knock Out, prizes, win check, the opponent's
+  promote, then `endTurn` and Checkup. Live's logs agree (each "was Knocked Out!" follows the
+  whole attack); its one known difference, a prize logged before its Knock Out, is the
+  importer's (`docs/live-import.md`).
+- **HP**: Knock Outs read HP after its modifiers (Checkup's too, which read printed HP
+  until now). The placeholder Pokémon takes damage but its HP has no limit, so the passive
+  opponent never loses it.
+- **Taking Prize cards**: always chance over the player's whole prize set; cards in it known
+  by inference are just part of that chance (the player picks a face-down card, never a known
+  one). The outcome can be called like any chance. This replaces the `Unsupported` stop on
+  taking known prizes.
+- **Prizes owed**: read from the Pokémon as it was when Knocked Out: 1, 2 for a Pokémon ex, 3
+  for a Mega Pokémon ex, changed by the Prize-card modifiers in force then (Lillie's Pearl
+  counts though it goes to the discard pile with the Pokémon), each only when its own
+  condition matches how the Pokémon was Knocked Out.
+- **"Knocked Out by damage from an attack"**: a Knock Out right after an `attack` action
+  whose `damage` change hit that Pokémon (earlier damage counters on it don't matter). Not
+  counters an attack's text placed, not Checkup, not an Ability. One query for every card
+  that says it.
+- **Non-flat damage**: one generic word works out step 1 of the damage order from the
+  printed sign: "20×" is 20 × the count, "20+" the printed damage + 20 × the count, "150-"
+  the printed damage − 20 × the count, not below 0. The count is an argument (Benched
+  Pokémon, Energy attached, cards in hand, damage counters, Prize cards taken, coin heads).
+  Coin flips that change the damage come before it (owner, 2026-11-29).
+- **Damage counters placed by an effect** skip the whole damage order (Weakness,
+  Resistance, "prevent all damage") but not prevention of effects ("prevent all effects of
+  attacks", Battle Cage's counters from attacks' and Abilities' effects). "In any way you
+  like" is one `InPlay` pick per counter; their order doesn't matter.
+- **Self-damage** ("This Pokémon also does 70 damage to itself") is damage from an attack,
+  placed after the damage to the opponent: no Weakness, Resistance or effects on the
+  Defending Pokémon, but prevention on the attacker stops it. When both Pokémon are Knocked
+  Out, each player takes their prizes and the promote order is as above.
+- **An attack's own damage rules**, attack modifiers in its card file: "If …, this attack
+  does nothing" (checked before any damage or text; no damage, no text, the turn still ends);
+  "isn't affected by Weakness or Resistance" (skips steps 3–4); "isn't affected by any
+  effects on your opponent's Active Pokémon" (skips step 5). Cosmic Beam's "Lunatone on your
+  Bench" is `in_play_named("Lunatone").on_bench()`.
+- **A second attack** (Festival Lead: "this Pokémon may use an attack it has twice"): after
+  the first attack and its check ladder, the turn doesn't end; `Attack` is offered again
+  (any of its attacks, its cost met again by the Energy still attached, Confusion flipped
+  again) beside `EndTurn`. After a Knock Out it waits for the opponent's promote; a won game
+  ends it; a Pokémon no longer Active can't use it.
+- **Knock Out trigger points** ("when this Pokémon is Knocked Out", "before Knock Out"):
+  each built with its first real card.
+
+Build order (one ticket each, each ending with its first card's file): the check ladder after
+every action; the damage order complete (steps 2, 5, 6, the declared kinds applied,
+self-damage); Knock Out queries and prizes (Unfair Stamp, Lillie's Pearl); non-flat damage;
+an attack's own rules (Solrock); damage counters by effects (Flutter Mane, Alakazam); a second
+attack (Festival Lead); Knock Out trigger points.
 
 ## Effect kinds
 

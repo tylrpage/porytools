@@ -128,21 +128,27 @@ non-flat damage, damage counters placed by effects and self-damage, the declared
 applied, and an attack's own damage rules (a second attack in one turn, "this attack does
 nothing", ignoring Weakness and Resistance). Engine only: this-turn and setup analyses don't
 read Knock Outs, so the solver doesn't change. Win and lose and the log-text audit can follow
-later; no card file needs them.
-- ☐ Rules layer 3: damage pipeline modifiers (attacker's and defender's effects;
-  Weakness and Resistance are M4 ticket 12), Knock Outs (the check ladder), prizes (ex,
-  Mega ex), promote
-- ☐ Rules layer 4: Knock Outs from Checkup, win and lose (prizes, no Pokémon, deck-out,
-  Sudden Death); Special Conditions and Checkup are M4 tickets 13–14
-- ☐ Continuous and replacement effects: apply the damage, HP, Weakness/Resistance,
-  prevention and Prize kinds that card files declare from M6b (the declaration, cost and
-  Retreat Cost modifiers and restrictions are M6b); a damage goal's ticket names the kinds it
-  reads (ADR 0006)
-- ☐ Non-flat attack damage ("200+", "30×", "150-"): the attack's text works out the base
-  damage; damage-changing coin flips come before the damage (owner, 2026-11-29). Important:
-  it blocks the most-played unsupported card (Mega Kangaskhan ex's Rapid-Fire Combo)
-- ☐ Special Energy: provision moved to M6b (01); M8 applies their damage, HP and prevention
-  parts (Mist Energy, Growing Grass Energy, Double Turbo-style)
+later; no card file needs them. Design settled in the M8 grill (2026-12-10): `docs/engine.md`,
+"Knock Outs, prizes and attacks (M8)".
+
+Before the card run, in this order (each ends with its first card's file):
+- ☐ The check ladder after every complete action (Knock Outs, prizes as chance, promote),
+  HP after modifiers, the placeholder never Knocked Out
+- ☐ The damage order complete: effects on the attacker and the defender, prevention, the
+  damage, HP, Weakness/Resistance and prevention kinds declared since M6b applied (Mist
+  Energy, Growing Grass Energy), self-damage
+- ☐ Knock Out queries and prizes: "Knocked Out by damage from an attack", Knock Outs during
+  the opponent's last turn, Prize-card modifiers (Unfair Stamp, Lillie's Pearl)
+- ☐ Non-flat attack damage ("200+", "30×", "150-"). Important: it blocks the most-played
+  unsupported card (Mega Kangaskhan ex's Rapid-Fire Combo)
+- ☐ An attack's own rules: "this attack does nothing" unless …, ignoring Weakness and
+  Resistance or effects on the Defending Pokémon (Solrock)
+- ☐ Damage counters placed by effects (Flutter Mane, Alakazam)
+- ☐ A second attack in one turn (Festival Lead)
+- ☐ Knock Out trigger points ("when this Pokémon is Knocked Out", "before Knock Out")
+
+Later:
+- ☐ Win and lose beyond prizes and no Pokémon (deck-out, Sudden Death)
 - ☐ **[owner + me]** Log-text audit of PTCG Live: per effect kind (and per card
   where Live has a one-off), the log lines it writes, in our own words in
   `docs/live-import.md`. Then the importer reads card effects by kind instead of learning

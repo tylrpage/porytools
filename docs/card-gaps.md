@@ -6,20 +6,14 @@ file lands.
 
 ## DSL word / Effect
 
-- **Damage-counter placement** (2): Flutter Mane PRE-43 (Hex Hurl, in any way you like),
-  Alakazam MEG-56 (Powerful Hand, counters per card in hand). Alakazam's Psychic Draw is
-  covered (`when_played_from_hand_to_evolve`, as Kadabra's).
 - **Attach several Energy from the discard pile in any way you like** (1): Mega Lucario ex
   ASC-113 (Aura Jab; its Mega Brave has a card file); nearest word attaches one card to one
   Pokémon.
 - **Look at the top N cards, take some** (1): Bug Catching Set PRE-102.
 - **Item / Tool / Stadium filters in `dsl.rs`** (1): Secret Box TWM-163 (everything else
   exists; best next candidate for the main session).
-- **Self-damage step** (1): Rellor TEF-23 (Slight Intrusion).
 - **Discard an Energy from the opponent's Active** (1): Goldeen PRE-20 (Whirlpool).
 - **Ability condition ("has the Festival Lead Ability")** (1): Thwackey TWM-15.
-- **Nullify an attack unless a Pokémon is on the Bench, and ignore Weakness/Resistance** (1):
-  Solrock ASC-106 (Cosmic Beam).
 
 Closed 2026-12-04 (words in `docs/engine.md`, "Words from card-gaps.md"): the evolve trigger,
 a discard-pile search into the deck, one-of-each searches (no word: one search per kind),
@@ -40,11 +34,17 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
 - Riolu ASC-112, Mega Lucario ex ASC-113 Mega Brave (05; Aura Jab stays a DSL gap)
 - Kieran PRE-113 (07)
 
-**M8:**
-- **Damage, prevention, prizes**: Lillie's Pearl JTG-151 (prizes), Battle Cage PFL-85,
-  Shaymin DRI-10 (Flower Curtain), Rabsca TEF-24 (Spherical Shield; Psychic is 10+),
-  Gladion's Final Battle PBL-77, Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness; Full
-  Moon Rondo 20+).
-- **Non-flat damage**: Riolu PRE-50 (10+ on heads), Dipplin PRE-10 (20x).
-- **Festival Lead (double attack, Knock Out re-attack)**: Dipplin PRE-10, Goldeen PRE-20,
-  Seaking PRE-21 (its Rapid Draw is fine on its own).
+**M8** (the engine parts card text needs, built before the card run; order and design in
+`docs/engine.md`, "Knock Outs, prizes and attacks (M8)"; written as each layer lands):
+- **Damage order, prevention**: Battle Cage PFL-85, Shaymin DRI-10 (Flower Curtain), Rabsca
+  TEF-24 (Spherical Shield), Gladion's Final Battle PBL-77 (also a "last card in hand"
+  condition), Lillie's Clefairy ex ASC-76 (Fairy Zone is Weakness), Hariyama MEG-73 (Wild
+  Press self-damage; Heave-Ho Catcher uses existing words), Rellor TEF-23 (self-damage).
+- **Knock Out queries and prizes**: Lillie's Pearl JTG-151, Unfair Stamp TWM-165.
+- **Non-flat damage**: Riolu PRE-50 (10+ on heads), Dipplin PRE-10 (20×), Rabsca TEF-24
+  (Psychic 10+), Lillie's Clefairy ex ASC-76 (Full Moon Rondo 20+).
+- **An attack's own rules**: Solrock ASC-106 (Cosmic Beam).
+- **Damage counters by effects**: Flutter Mane PRE-43 (Hex Hurl), Alakazam MEG-56 (Powerful
+  Hand).
+- **A second attack**: Festival Lead on Dipplin PRE-10, Goldeen PRE-20, Seaking PRE-21 (its
+  Rapid Draw is fine on its own).
