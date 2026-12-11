@@ -157,9 +157,10 @@ fn lillies_draw_with_ultra_ball() -> Session<'static> {
     lillies_after_fighting_gong(true)
 }
 
-/// Going second, after a Poké Pad that found nothing: Lillie's Determination and two playable
-/// blank Items in hand, searches (Ultra Ball among them) and blank cards in the deck.
-fn blank_items_before_lillies() -> Session<'static> {
+/// Going second, after a Poké Pad that found nothing: Lillie's Determination and two Damage
+/// Items (supported and harmless here, so played to thin before the shuffle) in hand, searches
+/// (Ultra Ball among them), more Damage Items and a blank Supporter in the deck.
+fn damage_items_before_lillies() -> Session<'static> {
     let deck = contents(&[
         (RIOLU, 2),
         (MAKUHITA, 2),
@@ -167,8 +168,7 @@ fn blank_items_before_lillies() -> Session<'static> {
         (FIGHTING, 12),
         (LILLIES_DETERMINATION, 2),
         (BLANK_SUPPORTER, 1),
-        (BLANK_ITEM, 2),
-        (BLANK_ITEM_2, 2),
+        (DAMAGE_ITEM, 4),
         (POKE_PAD, 2),
         (ULTRA_BALL, 2),
     ]);
@@ -177,15 +177,15 @@ fn blank_items_before_lillies() -> Session<'static> {
         POKE_PAD,
         LILLIES_DETERMINATION,
         FIGHTING,
-        BLANK_ITEM,
-        BLANK_ITEM_2,
+        DAMAGE_ITEM,
+        DAMAGE_ITEM,
         HARIYAMA,
     ];
     let prizes = [
         MAKUHITA,
         FIGHTING,
         BLANK_SUPPORTER,
-        BLANK_ITEM,
+        DAMAGE_ITEM,
         LILLIES_DETERMINATION,
         FIGHTING,
     ];
@@ -374,8 +374,8 @@ pub(super) const BOARDS: &[Board] = &[
         goals: &[&["Riolu"], &["Meowth ex"]],
     },
     Board {
-        name: "blank Items before Lillie's",
-        build: blank_items_before_lillies,
+        name: "Damage Items before Lillie's",
+        build: damage_items_before_lillies,
         goals: &[&["Makuhita"], &["Riolu", "Makuhita"]],
     },
     Board {

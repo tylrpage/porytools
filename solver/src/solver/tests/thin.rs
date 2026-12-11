@@ -13,13 +13,13 @@ const WITHOUT_THIN: SpeedUps = SpeedUps {
 };
 
 #[test]
-fn a_blank_item_is_played_before_lillies_rather_than_shuffled_in() {
-    // Two blank Items and a Fighting Energy in hand, with Lillie's Determination: playing them
-    // first is at least as good as shuffling them in (the coupling in the spec), so Lillie's
-    // waits until they're played.
-    rule_test("blank Items before Lillie's", &["Makuhita"], WITHOUT_THIN);
+fn a_harmless_item_is_played_before_lillies_rather_than_shuffled_in() {
+    // Two Damage Items (only damage: harmless here) and a Fighting Energy in hand, with
+    // Lillie's Determination: playing them first is at least as good as shuffling them in
+    // (the coupling in the spec), so Lillie's waits until they're played.
+    rule_test("Damage Items before Lillie's", &["Makuhita"], WITHOUT_THIN);
     rule_test(
-        "blank Items before Lillie's",
+        "Damage Items before Lillie's",
         &["Riolu", "Makuhita"],
         WITHOUT_THIN,
     );

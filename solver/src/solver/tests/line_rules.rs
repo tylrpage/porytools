@@ -840,14 +840,14 @@ fn on_the_kept_boards_with_a_shuffle_and_draw_supporter_the_line_rules_give_the_
     // The kept small boards after a first search whose best line plays Lillie's Determination
     // or the test-only Draw 4 Supporter (rules 3 and 4). "kit cards" is left out: its best line
     // plays the Supporter that draws until 6, a shape no line rule covers yet (a missed line).
-    // "blank Items before Lillie's" is left out since #119: its Blank Items have no card file,
-    // so they go back with the shuffle where the reference plays them (accepted missed lines).
-    let boards: [(&str, &[&str]); 7] = [
+    let boards: [(&str, &[&str]); 9] = [
         ("Lillie's draw", &["Riolu"]),
         ("Lillie's draw", &["Meowth ex"]),
         ("Lillie's draw with Ultra Ball", &["Riolu"]),
         ("Lillie's draw with Ultra Ball", &["Meowth ex"]),
         ("Lillie's or Draw 4 in hand", &["Makuhita"]),
+        ("Damage Items before Lillie's", &["Makuhita"]),
+        ("Damage Items before Lillie's", &["Riolu", "Makuhita"]),
         ("Lillie's with Pad, Gong and Ultra Ball", &["Riolu", "Solrock"]),
         ("Draw 4 near an empty deck", &["Riolu", "Solrock", "Makuhita"]),
     ];

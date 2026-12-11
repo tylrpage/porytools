@@ -2573,7 +2573,7 @@ only rise: the line toward the earlier alternative is one of those compared. Tes
 Fighting Gong only the Energy; 121/126, the reference search and the closed form, where
 committing gave 111/126), and the `or` of each kept small board's goal cards, never above the
 reference search. On those, against committing: "tiny deck after the draw", Riolu or Mega
-Lucario ex rose from 46.43% to 78.57%, the reference's; "blank Items before Lillie's" and
+Lucario ex rose from 46.43% to 78.57%, the reference's; "blank Items before Lillie's" (now "Damage Items before Lillie's") and
 "Lillie's with Pad, Gong and Ultra Ball" were already at the reference; "kit cards", Riolu or
 Makuhita, is unchanged at 60.23% to the reference's 72.80%, a missed line, listed in
 `missed-lines.json` (`"or": true`).
@@ -3141,7 +3141,10 @@ the 8 cards cover what's missing.
      vanilla Basic, a Basic Energy; or it is a Basic whose only unsupported parts are attacks,
      #118) goes back into the deck with the hand. The reference
      search, which tries every line, still holds the Supporter back for one (treated as blank,
-     the coupling holds), so its answer can be above the line rules' there.
+     the coupling holds), so its answer can be above the line rules' there. The small board
+     that tests the played thin, "Damage Items before Lillie's", holds supported harmless
+     Items for that reason (#126: it held Blank Items until then), and the line rules give
+     its kept odds.
    - A **Tool** whose card file changes only costs (Air Balloon, M6b 02) is a harmless play
      while nothing in the decklist takes a card back from the discard pile or from play
      (`Thin::plays_to_no_effect`): attacks aren't made before the goal is checked, and a
@@ -3304,7 +3307,7 @@ worker. The history is in git history (M6 16, 20).
   2026-12-04); an engine change still needs the whole run)
   and the small boards' (`solver/src/solver/tests/small_boards.rs`, kept in
   `small-boards-reference.json`: Lillie's and searches before a draw, Ultra Ball, Lunar
-  Cycle, playable blank Items, a `Prizes` chance, the test-only kit; about 2 minutes to
+  Cycle, harmless Items before Lillie's, a `Prizes` chance, the test-only kit; about 2 minutes to
   rewrite). Both are checked in seconds with every speed-up and with each left out, and the
   tiny deck with each alone, all taken from `SpeedUps`' own fields (`each_alone`,
   `each_left_out`), so a new flag is covered the moment it exists. A rule's test is

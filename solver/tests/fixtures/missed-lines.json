@@ -2,48 +2,6 @@
   {
     "source": {
       "kind": "smallBoard",
-      "board": "blank Items before Lillie's"
-    },
-    "goal": [
-      "Makuhita"
-    ],
-    "solverOdds": 0.914860681114551,
-    "referenceOdds": 0.9470588235294114,
-    "state": "accepted",
-    "note": "#119: the Blank Items have no card file, so they aren't played as a thin before Lillie's (owner, 2026-12-10: no thin when we don't know what a card does)"
-  },
-  {
-    "source": {
-      "kind": "smallBoard",
-      "board": "blank Items before Lillie's"
-    },
-    "goal": [
-      "Riolu",
-      "Makuhita"
-    ],
-    "solverOdds": 0.7332301341589267,
-    "referenceOdds": 0.8167420814479635,
-    "state": "accepted",
-    "note": "#119: the Blank Items have no card file, so they aren't played as a thin before Lillie's (owner, 2026-12-10: no thin when we don't know what a card does)"
-  },
-  {
-    "source": {
-      "kind": "smallBoard",
-      "board": "blank Items before Lillie's"
-    },
-    "goal": [
-      "Riolu",
-      "Makuhita"
-    ],
-    "or": true,
-    "solverOdds": 0.9602683178534572,
-    "referenceOdds": 0.9796380090497736,
-    "state": "accepted",
-    "note": "#119: the Blank Items have no card file, so they aren't played as a thin before Lillie's (owner, 2026-12-10: no thin when we don't know what a card does)"
-  },
-  {
-    "source": {
-      "kind": "smallBoard",
       "board": "kit cards"
     },
     "goal": [

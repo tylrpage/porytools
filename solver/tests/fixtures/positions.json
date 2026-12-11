@@ -1,4 +1,6 @@
 [
+{"source":{"kind":"smallBoard","board":"Damage Items before Lillie's"},"goal":["Makuhita"],"positions":16,"odds":0.9470588235294117},
+{"source":{"kind":"smallBoard","board":"Damage Items before Lillie's"},"goal":["Riolu","Makuhita"],"positions":47,"odds":0.8167420814479638},
 {"source":{"kind":"smallBoard","board":"Draw 4 near an empty deck"},"goal":["Riolu","Solrock","Makuhita"],"positions":125,"odds":0.3714285714285715},
 {"source":{"kind":"smallBoard","board":"Fighting Gong's prizes chance"},"goal":["Riolu"],"positions":15,"odds":0.9793601651186791},
 {"source":{"kind":"smallBoard","board":"Fighting Gong's prizes chance"},"goal":["Solrock"],"positions":11,"odds":0.912280701754386},
@@ -11,8 +13,6 @@
 {"source":{"kind":"smallBoard","board":"Lunar Cycle after Fighting Gong"},"goal":["Hariyama"],"positions":181,"odds":0.7537878787878786},
 {"source":{"kind":"smallBoard","board":"Lunar Cycle after Fighting Gong"},"goal":["Lunatone"],"positions":9,"odds":0.4545454545454546},
 {"source":{"kind":"smallBoard","board":"Meowth ex picks Lillie's or Draw 4"},"goal":["Makuhita"],"positions":20,"odds":0.9454545454545453},
-{"source":{"kind":"smallBoard","board":"blank Items before Lillie's"},"goal":["Makuhita"],"positions":12,"odds":0.914860681114551},
-{"source":{"kind":"smallBoard","board":"blank Items before Lillie's"},"goal":["Riolu","Makuhita"],"positions":43,"odds":0.7332301341589267},
 {"source":{"kind":"smallBoard","board":"kit cards"},"goal":["Makuhita"],"positions":14,"odds":0.35238095238095235},
 {"source":{"kind":"smallBoard","board":"kit cards"},"goal":["Riolu","Makuhita"],"positions":27,"odds":0.12514619883040934},
 {"source":{"kind":"smallBoard","board":"tiny deck after the draw"},"goal":["Mega Lucario ex"],"positions":12,"odds":0.46428571428571425},
