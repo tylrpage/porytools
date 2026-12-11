@@ -485,8 +485,8 @@ fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
         name,
         defender,
         more_damage_this_turn(s, player),
-    )
-    .under(&rules);
+        &rules,
+    );
     super::damage::order(base, &steps)
 }
 

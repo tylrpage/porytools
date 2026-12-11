@@ -40,8 +40,10 @@ pub mod recycle_item;
 pub mod remover_test_pokemon;
 pub mod riolu_damage_item;
 pub mod search_2_item;
+pub mod sheltering_test_pokemon;
 pub mod shield_test_tool;
 pub mod soft_test_stadium;
+pub mod sturdy_test_pokemon;
 pub mod unclassified_item;
 pub mod waning_test_pokemon;
 
@@ -87,8 +89,10 @@ pub const ALL: &[fn() -> CardDef] = &[
     remover_test_pokemon::def,
     riolu_damage_item::def,
     search_2_item::def,
+    sheltering_test_pokemon::def,
     shield_test_tool::def,
     soft_test_stadium::def,
+    sturdy_test_pokemon::def,
     unclassified_item::def,
     waning_test_pokemon::def,
 ];

@@ -131,7 +131,8 @@ pub const PLAIN_STADIUM: &str = "TEST-41";
 pub const WANING_POKEMON: &str = "TEST-42";
 /// A test-only Basic Fighting Pokémon whose attack Pierce {F}, 10, says "This attack's damage
 /// isn't affected by any effects on your opponent's Active Pokémon."
-/// (`test_only/piercing_test_pokemon.rs`): damage step 5 skipped, Weakness still applied.
+/// (`test_only/piercing_test_pokemon.rs`): effects on the Defending Pokémon ignored (steps 5
+/// and 6), Weakness still applied.
 pub const PIERCING_POKEMON: &str = "TEST-43";
 
 /// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
@@ -174,6 +175,16 @@ pub const LUCKY_DAMAGE_ITEM: &str = "TEST-46";
 /// more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."
 /// (`test_only/riolu_damage_item.rs`): a "During this turn" effect under a condition.
 pub const RIOLU_DAMAGE_ITEM: &str = "TEST-47";
+
+/// A test-only Basic Pokémon whose Ability Shelter is "Prevent all damage done to your Pokémon
+/// by attacks from your opponent's Pokémon." (`test_only/sheltering_test_pokemon.rs`): a
+/// prevention on the Active from the Bench.
+pub const SHELTERING_POKEMON: &str = "TEST-48";
+
+/// A test-only Basic Pokémon whose Ability Sturdy is "This Pokémon takes 30 less damage from
+/// attacks (after applying Weakness and Resistance)." (`test_only/sturdy_test_pokemon.rs`):
+/// damage step 5 held by the Pokémon itself.
+pub const STURDY_POKEMON: &str = "TEST-49";
 
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
@@ -302,7 +313,13 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Lucky Damage Item", "trainer": "Item", "id": "TEST-46",
      "rules": ["Flip a coin. If heads, during this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]},
     {"kind": "trainer", "name": "Riolu Damage Item", "trainer": "Item", "id": "TEST-47",
-     "rules": ["If you have Riolu in play, during this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]}
+     "rules": ["If you have Riolu in play, during this turn, your Pokémon's attacks do 30 more damage to your opponent's Active Pokémon (before applying Weakness and Resistance)."]},
+    {"kind": "pokemon", "name": "Sheltering Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Shelter", "text": "Prevent all damage done to your Pokémon by attacks from your opponent's Pokémon."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-48"},
+    {"kind": "pokemon", "name": "Sturdy Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
+     "abilities": [{"name": "Sturdy", "text": "This Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance)."}],
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-49"}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

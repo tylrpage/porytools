@@ -349,7 +349,17 @@ damage counters placed by an effect (M8 06); "is damaged by an attack" triggers 
 - **An attack's own damage rules** (**attack rules**), on the attack's script in its card file: "If …, this attack
   does nothing" (checked before any damage or text; no damage, no text, the turn still ends);
   "isn't affected by Weakness or Resistance" (skips steps 3–4); "isn't affected by any
-  effects on your opponent's Active Pokémon" (skips step 5). Cosmic Beam's "Lunatone on your
+  effects on your opponent's Active Pokémon" (steps 5 and 6 leave out every effect **on** that
+  Pokémon, prevention included: its Ability, a Tool or Special Energy attached to it, an
+  earlier attack's effect left on it; an effect held elsewhere still applies though it covers
+  the Pokémon: the Stadium, another Pokémon's Ability, a card played this turn; Weakness and
+  Resistance stay. [Compendium 2095](https://compendium.pokegym.net/ruling/2095/), 2025-01-16:
+  Safeguard on the Active doesn't stop Demolish; [1877](https://compendium.pokegym.net/ruling/1877/),
+  2023-08-31: an earlier attack's +90 on the Defending Pokémon doesn't count;
+  [2214](https://compendium.pokegym.net/ruling/2214/), 2025-09-25: an effect on the attacker
+  still does; [874](https://compendium.pokegym.net/ruling/874/): Weakness isn't such an
+  effect. Built in M8 13 as "the Pokémon holds the effect"; the engine has no lasting attack
+  effect on a Pokémon yet). Cosmic Beam's "Lunatone on your
   Bench" is `in_play_named("Lunatone").on_bench()`. Built (M8 05): the rules sit on the
   attack's script; "does nothing" is checked as the attack resolves, after Confusion's flip,
   and the attack is legal either way (a Can attack part reads only that).
@@ -429,8 +439,9 @@ given up, turn limits, and where a moved card goes. Each modifier either **chang
      more damage"): sets, then reductions, then boosts; not below 0.
   3. Weakness (×2), then 4. Resistance (−30). Attack effects can ignore either.
   5. Effects on the Defending Pokémon ("takes 30 less damage"): boosts, then reductions,
-     then sets. "This attack's damage isn't affected by effects on your opponent's
-     Pokémon" skips this step, not Weakness.
+     then sets. "This attack's damage isn't affected by any effects on your opponent's
+     Active Pokémon" leaves out the effects on that Pokémon here and in step 6, not Weakness
+     (see the attack rules).
   6. Prevention ("prevent all damage done to this Pokémon by attacks") last, then 0 or less
      means no damage counters.
   Built in M8 02 (`engine/damage.rs`): each step reads the modifiers in force; within a step

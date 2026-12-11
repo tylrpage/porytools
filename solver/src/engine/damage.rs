@@ -24,15 +24,13 @@ pub struct Steps {
 
 impl Steps {
     /// These steps less the ones an attack's own rules skip: "isn't affected by Weakness or
-    /// Resistance" skips steps 3–4, "isn't affected by any effects on your opponent's Active
-    /// Pokémon" step 5 (not Weakness, Resistance or prevention).
+    /// Resistance" skips steps 3–4. ("Isn't affected by any effects on your opponent's Active
+    /// Pokémon" is read where steps 5–6 are worked out, in `steps`: it leaves out only the
+    /// effects on that Pokémon.)
     pub fn under(mut self, rules: &AttackRules) -> Steps {
         if rules.no_weakness_or_resistance {
             self.weakness = false;
             self.resistance = false;
-        }
-        if rules.no_effects_on_defending {
-            self.defender.clear();
         }
         self
     }
@@ -84,7 +82,11 @@ pub fn order(base: u32, steps: &Steps) -> u32 {
 /// The steps for an attack by `player`'s Active `attacker`, using the attack named `attack`,
 /// on the opponent's Active `defender`. `this_turn` is step 2's boost from this turn's played
 /// cards (`more_damage_this_turn`). Weakness and Resistance read the attacker's top card's
-/// types against the defender's Weakness and Resistance after their modifiers.
+/// types against the defender's Weakness and Resistance after their modifiers. With the
+/// attack rule "isn't affected by any effects on your opponent's Active Pokémon" (`rules`),
+/// steps 5 and 6 leave out every effect on the defender itself (its Ability, its attached
+/// cards: `continuous::on_it`) and keep those from elsewhere (the Stadium, another Pokémon's
+/// Ability); Weakness and Resistance stay (compendium 874).
 pub(crate) fn steps(
     s: &Session,
     player: Player,
@@ -92,6 +94,7 @@ pub(crate) fn steps(
     attack: &str,
     defender: Id,
     this_turn: u32,
+    rules: &AttackRules,
 ) -> Steps {
     use super::continuous as c;
     let mut on_attacker = c::damage_done(s, player, attacker, attack, Some(defender));
@@ -107,9 +110,10 @@ pub(crate) fn steps(
         attacker: on_attacker,
         weakness: of_type(c::weakness(s, them, defender)),
         resistance: of_type(c::resistance(s, them, defender)),
-        defender: c::damage_taken(s, them, defender),
-        prevented: c::attack_damage_prevented(s, them, defender, true),
+        defender: c::damage_taken(s, them, defender, rules.no_effects_on_defending),
+        prevented: c::attack_damage_prevented(s, them, defender, true, rules.no_effects_on_defending),
     }
+    .under(rules)
 }
 
 /// Self-damage ("This Pokémon also does 70 damage to itself"): no Weakness, Resistance or
@@ -117,7 +121,7 @@ pub(crate) fn steps(
 /// attacks stops it.
 pub(crate) fn self_damage(s: &Session, player: Player, attacker: Id, amount: u32) -> u32 {
     let steps = Steps {
-        prevented: super::continuous::attack_damage_prevented(s, player, attacker, false),
+        prevented: super::continuous::attack_damage_prevented(s, player, attacker, false, false),
         ..Steps::default()
     };
     order(amount, &steps)
@@ -235,27 +239,6 @@ mod tests {
     }
 
     #[test]
-    fn skipping_step_5_still_applies_weakness_and_prevention() {
-        let rules = AttackRules {
-            no_effects_on_defending: true,
-            ..AttackRules::default()
-        };
-        // 70 × 2, the −30 on the Defending Pokémon skipped.
-        let steps = Steps {
-            weakness: true,
-            defender: vec![by(-30)],
-            ..Steps::default()
-        };
-        assert_eq!(order(70, &steps.clone().under(&rules)), 140);
-        assert_eq!(order(70, &steps), 110);
-        let prevented = Steps {
-            prevented: true,
-            ..steps
-        };
-        assert_eq!(order(70, &prevented.under(&rules)), 0);
-    }
-
-    #[test]
     fn skipping_weakness_and_resistance_still_applies_step_5() {
         let rules = AttackRules {
             no_weakness_or_resistance: true,
@@ -361,12 +344,58 @@ mod tests {
             assert_eq!(damage_done(&mut s), Some(10));
         }
 
+        /// As `duel`, with `bench` on the opponent's Bench.
+        fn duel_with_bench(attacker: &str, defender: &str, bench: &[&str]) -> Session<'static> {
+            let mut their_hand = vec![defender];
+            their_hand.extend_from_slice(bench);
+            let s = facing_going_second(&[attacker, FIGHTING], 0, &their_hand, bench.len());
+            with_on_active(&s, 0, &[FIGHTING])
+        }
+
+        // "This attack's damage isn't affected by any effects on your opponent's Active
+        // Pokémon" ignores every effect on that Pokémon, prevention included: Safeguard on the
+        // Active doesn't stop Demolish (compendium 2095, TPCi Rules Team, 2025-01-16,
+        // https://compendium.pokegym.net/ruling/2095/), nor does an earlier attack's +90 on it
+        // count for G-Max Pulverization (compendium 1877, 2023-08-31). Effects from elsewhere
+        // still apply (compendium 2214, 2025-09-25: Intimidating Fang is on the attacker).
+        // Weakness and Resistance stay (compendium 874).
+
         #[test]
-        fn an_attack_not_affected_by_effects_on_the_defending_pokemon_still_applies_weakness() {
-            // Pierce: 10 × 2, Soft Test Stadium's −10 skipped; Guard Test Tool still prevents it.
+        fn an_attack_not_affected_by_effects_on_the_defending_pokemon_ignores_its_prevention() {
+            // Pierce: 10 × 2, the Guard Test Tool or Shield Test Tool attached to it ignored.
+            for tool in [GUARD_TOOL, SHIELD_TOOL] {
+                let mut s = duel(PIERCING_POKEMON, &[], PIKACHU_EX, &[tool], &[]);
+                assert_eq!(damage_done(&mut s), Some(20), "{tool}");
+            }
+            // Its own Ability protecting its side is an effect on it too.
+            let mut s = duel_with_bench(PIERCING_POKEMON, SHELTERING_POKEMON, &[]);
+            assert_eq!(damage_done(&mut s), Some(10));
+            // Another attack is still prevented.
+            let mut s = duel_with_bench(MAKUHITA, SHELTERING_POKEMON, &[]);
+            assert_eq!(damage_done(&mut s), None);
+        }
+
+        #[test]
+        fn an_attack_not_affected_by_effects_on_the_defending_pokemon_ignores_its_step_5() {
+            // Sturdy's −30 on itself: Pierce does 10, Corkscrew Punch nothing.
+            let mut s = duel_with_bench(PIERCING_POKEMON, STURDY_POKEMON, &[]);
+            assert_eq!(damage_done(&mut s), Some(10));
+            let mut s = duel_with_bench(MAKUHITA, STURDY_POKEMON, &[]);
+            assert_eq!(damage_done(&mut s), None);
+        }
+
+        #[test]
+        fn an_attack_not_affected_by_effects_on_the_defending_pokemon_keeps_those_from_elsewhere() {
+            // A Benched Pokémon's Ability that protects its side prevents Pierce.
+            let mut s = duel_with_bench(PIERCING_POKEMON, PIKACHU_EX, &[SHELTERING_POKEMON]);
+            assert_eq!(damage_done(&mut s), None);
+            // The Stadium's −10 is on no Pokémon: 10 × 2 − 10.
             let mut s = duel(PIERCING_POKEMON, &[], PIKACHU_EX, &[], &[SOFT_STADIUM]);
+            assert_eq!(damage_done(&mut s), Some(10));
+            // Weakness and Resistance stay as the attack's text says: 10 × 2, and 10 − 30.
+            let mut s = duel(PIERCING_POKEMON, &[], PIKACHU_EX, &[], &[]);
             assert_eq!(damage_done(&mut s), Some(20));
-            let mut s = duel(PIERCING_POKEMON, &[], PIKACHU_EX, &[GUARD_TOOL], &[]);
+            let mut s = duel(PIERCING_POKEMON, &[], MEWTWO, &[], &[]);
             assert_eq!(damage_done(&mut s), None);
         }
 

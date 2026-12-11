@@ -821,9 +821,11 @@ pub fn not_affected_by_weakness_or_resistance() -> Script {
 }
 
 /// "This attack's damage isn't affected by any effects on your opponent's Active Pokémon.":
-/// the damage order skips step 5 (effects on the Defending Pokémon); Weakness, Resistance and
-/// prevention still apply (`docs/engine.md`, "Modifiers"). On an attack's script, or alone.
-/// No choice, no change of its own. Added by the test-only Piercing Test Pokémon.
+/// steps 5 and 6 of the damage order leave out every effect on the Defending Pokémon itself
+/// (its Ability, its attached cards), prevention included; effects from elsewhere (the
+/// Stadium, another Pokémon's Ability), Weakness and Resistance still apply (`docs/engine.md`,
+/// "Modifiers"; compendium 2095). On an attack's script, or alone. No choice, no change of its
+/// own. Added by the test-only Piercing Test Pokémon.
 pub fn not_affected_by_effects_on_opponents_active() -> Script {
     Script::default().not_affected_by_effects_on_opponents_active()
 }

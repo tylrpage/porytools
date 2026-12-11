@@ -234,7 +234,7 @@ card that added it. Read the doc comment before using a word.
 |---|---|---|
 | `does_nothing_unless(condition)` | "If you don't have Lunatone on your Bench, this attack does nothing." (checked before any damage or text; no change, the turn still ends; the attack stays legal) | Solrock ASC-106 |
 | `not_affected_by_weakness_or_resistance()` (alone, or `.…()` on a script) | "This attack's damage isn't affected by Weakness or Resistance." (skips damage steps 3–4) | Solrock ASC-106 |
-| `not_affected_by_effects_on_opponents_active()` (alone, or on a script) | "This attack's damage isn't affected by any effects on your opponent's Active Pokémon." (skips damage step 5, not Weakness, Resistance or prevention) | test-only Piercing Test Pokémon |
+| `not_affected_by_effects_on_opponents_active()` (alone, or on a script) | "This attack's damage isn't affected by any effects on your opponent's Active Pokémon." (steps 5–6 leave out every effect on the Defending Pokémon itself, prevention included: its Ability, its attached cards; a Stadium's, another Pokémon's Ability, Weakness and Resistance still apply) | test-only Piercing Test Pokémon |
 
 **Lockout words** (an attack's lasting "can't", `docs/engine.md`, "Lockouts"; a step the attack always runs, never under a condition or a coin flip)
 

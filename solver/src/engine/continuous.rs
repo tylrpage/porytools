@@ -681,12 +681,29 @@ pub(crate) fn prizes_owed(s: &Session, bottom: Id) -> u32 {
     (printed + by).max(0) as u32
 }
 
+/// Whether the placed effect is an effect on the Pokémon `bottom`, as "isn't affected by any
+/// effects on your opponent's Active Pokémon" reads it: the Pokémon holds it (its Ability, a
+/// Tool or Special Energy attached to it, and in future an earlier attack's effect left on it).
+/// An effect held elsewhere (the Stadium, another Pokémon's Ability, a card played this turn)
+/// isn't, even when it applies to the Pokémon ([compendium 2095](https://compendium.pokegym.net/ruling/2095/),
+/// 2025-01-16: Safeguard on the Active doesn't stop Demolish; [2214](https://compendium.pokegym.net/ruling/2214/),
+/// 2025-09-25: Intimidating Fang is on the attacker, so it still reduces Shred).
+fn on_it(placed: &Placed, bottom: Id) -> bool {
+    placed.holder == Some(bottom)
+}
+
 /// The modifiers in force that apply to the Pokémon `bottom` (owned by `whose`), for the
 /// damage order's queries: attacks' own modifiers left out.
 fn modifiers_on(s: &Session, whose: Player, bottom: Id) -> Vec<&'static ModifierKind> {
+    modifiers_from(s, whose, bottom, false)
+}
+
+/// As `modifiers_on`; with `skip_on_it`, less the effects on the Pokémon itself (`on_it`).
+fn modifiers_from(s: &Session, whose: Player, bottom: Id, skip_on_it: bool) -> Vec<&'static ModifierKind> {
     in_play(s)
         .into_iter()
         .filter(|placed| !matches!(placed.effect.source, Source::Attack(_)))
+        .filter(|placed| !(skip_on_it && on_it(placed, bottom)))
         .filter(|placed| applies(s, placed, whose, bottom))
         .filter_map(|placed| match &placed.effect.kind {
             ContinuousKind::Modifier(m) => Some(m),
@@ -735,8 +752,10 @@ pub(crate) fn damage_done(
 
 /// Damage step 5's modifiers: each `DamageTaken` amount that applies to the Defending Pokémon
 /// `bottom`, owned by `whose`.
-pub(crate) fn damage_taken(s: &Session, whose: Player, bottom: Id) -> Vec<Amount> {
-    modifiers_on(s, whose, bottom)
+/// `skip_on_it`: leave out the effects on the Pokémon itself (`on_it`), for an attack whose
+/// damage "isn't affected by any effects on your opponent's Active Pokémon".
+pub(crate) fn damage_taken(s: &Session, whose: Player, bottom: Id, skip_on_it: bool) -> Vec<Amount> {
+    modifiers_from(s, whose, bottom, skip_on_it)
         .into_iter()
         .filter_map(|m| match m {
             ModifierKind::DamageTaken(amount) => Some(*amount),
@@ -774,12 +793,21 @@ pub(crate) fn resistance(s: &Session, whose: Player, bottom: Id) -> Option<Strin
 /// Damage step 6: whether a prevention in force stops all damage from an attack to the Pokémon
 /// `bottom` (owned by `whose`). `by_opponent`: the attack is the opponent's (not the Pokémon's
 /// own, as self-damage is); "by attacks from your opponent's Pokémon" stops only that.
-pub(crate) fn attack_damage_prevented(s: &Session, whose: Player, bottom: Id, by_opponent: bool) -> bool {
-    modifiers_on(s, whose, bottom).into_iter().any(|m| match m {
-        ModifierKind::Prevent(Prevented::AttackDamage) => by_opponent,
-        ModifierKind::Prevent(Prevented::AllAttackDamage) => true,
-        _ => false,
-    })
+/// `skip_on_it` as for `damage_taken`.
+pub(crate) fn attack_damage_prevented(
+    s: &Session,
+    whose: Player,
+    bottom: Id,
+    by_opponent: bool,
+    skip_on_it: bool,
+) -> bool {
+    modifiers_from(s, whose, bottom, skip_on_it)
+        .into_iter()
+        .any(|m| match m {
+            ModifierKind::Prevent(Prevented::AttackDamage) => by_opponent,
+            ModifierKind::Prevent(Prevented::AllAttackDamage) => true,
+            _ => false,
+        })
 }
 
 /// Whether a prevention in force stops the effects of the opponent's attacks done to the
