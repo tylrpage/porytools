@@ -835,6 +835,6 @@
 {"source":{"kind":"report","report":"lucario-node-23-riolu-and-makuhita.job.json"},"goal":["At least 1 Riolu in hand and at least 1 Makuhita in hand, this turn"],"positions":null,"odds":null},
 {"source":{"kind":"report","report":"lucario-node-23-riolu-many-groups.job.json"},"goal":["At least 1 Riolu in hand, this turn"],"positions":39189,"odds":0.9990950226244772},
 {"source":{"kind":"report","report":"lucario-node-26-ultra-ball-prizes.job.json"},"goal":["At least 2 Riolu in hand and at least 1 Makuhita in hand, this turn"],"positions":null,"odds":null},
-{"source":{"kind":"report","report":"lucario-node-65-solrock-thin.job.json"},"goal":["Mega Lucario ex can attack with Mega Brave, this turn"],"positions":99972,"odds":0.9404294532050901},
+{"source":{"kind":"report","report":"lucario-node-65-solrock-thin.job.json"},"goal":["Mega Lucario ex can attack with Mega Brave, this turn"],"positions":57102,"odds":0.9470280368500587},
 {"source":{"kind":"report","report":"lucario-node-67-air-balloon.job.json"},"goal":["At least 1 Unfair Stamp in hand, this turn"],"positions":72913,"odds":0.3473561148796521}
 ]

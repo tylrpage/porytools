@@ -378,7 +378,8 @@ _Avoid_: dumping, deck thinning (just "thinning")
 
 **Free thin**:
 A play of a card from the hand before a shuffle-and-draw Supporter that no way left loses
-anything by: the card is no piece and no out requires it, what it spends (the attachment, a
+anything by: the card is no piece and no out requires it (a Basic an out requires only by name
+in play is benched too, while the Bench keeps room; a card an out requires as a cost is not), what it spends (the attachment, a
 Bench spot) no way needs, and what it changes no way reads. Always made (at the two levels with
 harmless plays), one rule for every goal. A **costly thin** spends something a way could use.
 (The specs and code also say **harmless play**.)

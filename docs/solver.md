@@ -263,11 +263,15 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      defines what is needed, and so you know these are not needed"): a play of a card from
      the hand is a free thin when no way left loses anything by it: the card is not one a way
      left wants (not a piece, not required by an out not spent, read from the outs, not from
-     the card); what it spends (the turn's attachment, a Bench spot) is something no way left
+     the card; a Basic an out requires only by its name in play is benched while the Bench
+     keeps room, since that can only help the out, but a card an out requires as a cost, a
+     discard, stays in the hand: owner, 2026-12-10); what it spends (the turn's attachment, a Bench spot) is something no way left
      needs, or enough stays for every way that does; and what it changes is read by no way
      left. Bench room counts the ways after the draw: a spot is needed for a wanted Pokémon
      not in play that no Pokémon in play can evolve into, a Basic with a drawing Ability, and
-     a Basic an out requires in play (`Rules::spots_wanted`, `Thin::room_left`). A goal in
+     a Basic an out requires in play other than the one benched (`Rules::spots_wanted`,
+     `Thin::room_left`). The rules run again after each thin, so an out the bench turns on
+     (Lunar Cycle once Solrock is in play) is then offered as usual. A goal in
      the hand is the simple case (its ways read no board): an Item, a Tool that plays to no
      effect, a Basic, an Energy attached anywhere. With pieces on the board a Tool isn't free
      yet (what it changes may be read by a way there), and the Energy is attached onto the
@@ -1319,7 +1323,8 @@ kept:
   the hand, read from the ways left (#118, M6b 51): a harmless Item, the Energy onto the
   Active while no way reads the attachment, and a Basic no way wants, benched while the Bench
   keeps a spot for each wanted Pokémon not in play that no Pokémon in play can evolve into
-  (and for the Basics rule 3 counts for every goal). One Bench spot left that a way could use
+  (and for the Basics rule 3 counts for every goal); a Basic an out requires only by name in
+  play is benched the same way, a card an out requires as a cost is not. One Bench spot left that a way could use
   once cards are drawn keeps the Basic in the hand. Tools and a Stadium on the board, and
   costly thins, aren't built yet. The draw groups keep a Basic apart up to the Bench room at
   the two levels with harmless plays (#104's limits, `Playable`).
@@ -2392,12 +2397,16 @@ Tests (`free_thins.rs`, closed forms, each against the reference search): "Mega 
 play" with Riolu Active benches a spare Makuhita and attaches the Energy (4 of the deck less
 both), the same at "No thinning searches", neither at "No thinning"; with 2 Bench spots, "2
 Riolu in play" keeps Makuhita in the hand and "Riolu in play" benches it; a Basic an out
-requires in play (the test-only Makuhita Draw Pokémon) is not thinned; the same boards with a
-goal in the hand make the same plays. Lucario node 65 (the report): Makuhita benched before
-Lillie's, 93.36% → 94.04% at "No thinning searches"; Solrock stays in the hand: its
-only unsupported part is an attack (Cosmic Beam), so benching it is known (owner, 2026-12-10),
-but Lunar Cycle is an out not spent (`outs::required`, a superset fixed for the turn) and
-requires Solrock in play. The ten goals at each level: positions and odds unchanged, times
+requires only by name in play is benched while the Bench keeps room (owner, 2026-12-10): the
+test-only Makuhita Draw Pokémon's Makuhita, then its Ability used (equal to the reference
+search), and Solrock under Lunatone, whose Basic Fighting Energy (Lunar Cycle's cost) stays in
+the hand; with 2 spots "2 Riolu in play" keeps Solrock in the hand; one Fighting Energy short
+with one in hand, it is attached, never discarded to Lunar Cycle; the same boards with a goal
+in the hand make the same plays. Lucario node 65 (the report): Solrock (its only unsupported
+part is an attack, Cosmic Beam, so benching it is known) and Makuhita benched before Lillie's,
+93.36% → 94.70% at "No thinning searches"; neither at "No thinning" (Lunar Cycle there would
+discard the one card the goal is missing, so no play is made toward it: #122). The outs stay a
+superset fixed for the turn (`outs::required`): Lunar Cycle is still one. The ten goals at each level: positions and odds unchanged, times
 within noise. No kept odds moved but node 65's.
 
 ### Order of the build

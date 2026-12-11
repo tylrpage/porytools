@@ -204,6 +204,23 @@ impl Thin {
         command: &Command,
         required: &Required,
     ) -> bool {
+        self.free_play(cards, ways, state, player, command, required, false)
+    }
+
+    /// `harmless_play`, and with `named_basics` also the bench of a Basic an out not spent
+    /// requires only by its name in play, never as a cost (owner, 2026-12-10, #118): benching
+    /// it can only meet that requirement, while the Bench keeps room for the rest.
+    #[allow(clippy::too_many_arguments)]
+    fn free_play(
+        &self,
+        cards: &Cards,
+        ways: &WaysLeft,
+        state: &State,
+        player: Player,
+        command: &Command,
+        required: &Required,
+        named_basics: bool,
+    ) -> bool {
         let card = match *command {
             Command::PlayCard { card } | Command::PlayBasic { card } | Command::AttachEnergy { card, .. } => {
                 card
@@ -216,8 +233,18 @@ impl Thin {
         let Some(data) = cards.of_print(print) else {
             return false;
         };
-        // The card is not one a way left wants.
-        if !self.unread(ways.needs, print, data, required)
+        // The card is not one a way left wants. A Basic an out requires only by name in play
+        // is benched toward it, with the line rules' `named_basics`.
+        let named_basic = named_basics
+            && matches!(command, Command::PlayBasic { .. })
+            && required.name_in_play(data)
+            && !required.as_cost(data);
+        let unread = if named_basic {
+            !ways.needs.names(print, data)
+        } else {
+            self.unread(ways.needs, print, data, required)
+        };
+        if !unread
             || ways
                 .board
                 .as_ref()
@@ -248,7 +275,7 @@ impl Thin {
                     Some(_) => false,
                 };
                 let spots = ways.board.as_ref().map_or(0, |board| board.spots);
-                no_ability && self.room_left(cards, state, player, &given, required, spots)
+                no_ability && self.room_left(cards, state, player, &given, required, spots, &data.name)
             }
             Command::AttachEnergy { onto, .. } => {
                 data.kind == Kind::Energy
@@ -289,14 +316,16 @@ impl Thin {
             .print_of(card)
             .and_then(|p| cards.of_print(p))
             .is_some_and(known)
-            && self.harmless_play(cards, ways, state, player, command, required)
+            && self.free_play(cards, ways, state, player, command, required, true)
     }
 
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
     /// play could want there, once cards are drawn: each Basic of the decklist outside play
     /// with an Ability (one per name when the Ability is one a turn by name, none when one in
     /// play gives it), one of each name an out not spent requires in play while none is, and
-    /// `spots` more for the wanted Pokémon of the ways left not in play.
+    /// `spots` more for the wanted Pokémon of the ways left not in play. The Pokémon benched,
+    /// `benched`, meets its own name's requirement.
+    #[allow(clippy::too_many_arguments)]
     fn room_left(
         &self,
         cards: &Cards,
@@ -305,6 +334,7 @@ impl Thin {
         given: &[&str],
         required: &Required,
         spots: usize,
+        benched: &str,
     ) -> bool {
         let me = &state.players[player as usize];
         let in_play: Vec<&Card> = me
@@ -329,6 +359,9 @@ impl Thin {
                 && !in_play.iter().any(|c| c.name == card.name)
                 && !names.contains(&card.name.as_str())
             {
+                if card.name == benched {
+                    continue;
+                }
                 names.push(&card.name);
                 wanted += 1;
                 continue;

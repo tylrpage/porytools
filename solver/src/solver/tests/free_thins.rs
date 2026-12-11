@@ -6,7 +6,9 @@
 //!
 //! The cards, from their text: Riolu (MEG-76) and Makuhita (MEG-72) are Basics with no Ability;
 //! Mega Lucario ex (MEG-77) evolves from Riolu; Solrock (MEG-75) is a Basic used as blank;
-//! Hariyama (MEG-73) evolves from Makuhita. Poké Pad: search your deck for a Pokémon that
+//! Hariyama (MEG-73) evolves from Makuhita; Lunatone (MEG-74), Ability Lunar Cycle: "Once during
+//! your turn, if you have Solrock in play, you may discard a Basic Fighting Energy card from
+//! your hand in order to use this Ability. Draw 3 cards." Poké Pad: search your deck for a Pokémon that
 //! doesn't have a Rule Box. The test-only Draw 4 Supporter: "Shuffle your hand into your deck.
 //! Then, draw 4 cards."; Makuhita Draw Pokémon: "Once during your turn, if you have Makuhita in
 //! play, you may draw 2 cards." The Bench holds 5 Pokémon.
@@ -15,7 +17,7 @@ use super::can_attack::best_line;
 use super::draw_before_shuffle::{answer_at, reference};
 use super::draws_on_pieces::{c, deck_size};
 use super::in_play_counts::{board, checked, count};
-use super::inert::SOLROCK;
+use super::inert::{LUNATONE, SOLROCK};
 use super::*;
 use crate::cards::testing::{DRAW_4_SUPPORTER, MAKUHITA_DRAW_POKEMON};
 use crate::engine::Session;
@@ -107,11 +109,11 @@ fn a_bench_spot_a_way_after_the_draw_could_use_is_kept() {
 }
 
 #[test]
-fn a_basic_an_out_requires_is_not_thinned() {
-    // Makuhita Draw Pokémon Active: its Ability, an out, requires Makuhita in play, so Makuhita
-    // is no thin and goes back with the hand: Draw 4 from the deck and the Hariyama left. No
-    // rule benches it toward the out yet (for a goal in the hand neither), a missed line: the
-    // reference search benches it, draws 2, then plays the Supporter.
+fn a_basic_an_out_requires_in_play_is_benched_and_the_out_used() {
+    // Makuhita Draw Pokémon Active: its Ability, an out, requires Makuhita in play, only by name
+    // (owner, 2026-12-10): benching it is a free thin while the Bench keeps room. The rules run
+    // again after it and use the Ability: draw 2 from the deck (2 Riolu), then the Draw 4 from
+    // what is left and the hand but the Supporter. The same for a goal in the hand.
     let s = board(
         MAKUHITA_DRAW_POKEMON,
         &[],
@@ -119,16 +121,126 @@ fn a_basic_an_out_requires_is_not_thinned() {
         HARIYAMA,
         &[(RIOLU, 2)],
     );
+    let deck = deck_size(&s);
+    let two = 1.0 - c(deck - 2, 2) / c(deck, 2);
+    let expected = two + (1.0 - two) * at_least(drawn_from(&s, 1), 2, 1);
     for goal in [count(&[RIOLU], 1, Place::InPlay), in_hand(RIOLU, 1)] {
         let answer = answer_at(&s, &goal, Thinning::All);
-        let expected = at_least(drawn_from(&s, 0), 2, 1);
         assert!(
             close(odds_of(&answer), expected),
             "{} vs {expected}",
             odds_of(&answer)
         );
-        assert!(odds_of(&answer) <= reference(&s, &goal) + 1e-12);
-        assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
+        assert!(close(odds_of(&answer), reference(&s, &goal)));
+        assert_eq!(best_line(&s, &answer)[0], "bench Makuhita");
+    }
+}
+
+#[test]
+fn a_basic_an_out_requires_in_play_is_benched_and_a_cost_stays_in_the_hand() {
+    // Lunatone Active, Solrock and a Basic Fighting Energy in hand. Lunar Cycle (with Solrock
+    // in play, discard a Basic Fighting Energy from your hand: draw 3) requires Solrock only by
+    // name in play, so Solrock is benched; it requires the Energy as a cost, so the Energy is
+    // no thin and isn't attached. The line then uses Lunar Cycle: draw 3 from the deck (3
+    // Riolu), then the Draw 4 from what is left and the hand but the Supporter.
+    let s = board(
+        LUNATONE,
+        &[],
+        &[DRAW_4_SUPPORTER, SOLROCK, FIGHTING],
+        HARIYAMA,
+        &[(RIOLU, 3)],
+    );
+    let deck = deck_size(&s);
+    let hand = s.state().players[0].hand.len() as u32;
+    let three = 1.0 - c(deck - 3, 3) / c(deck, 3);
+    // Draw 4 from: the deck but 3, the hand but Solrock, the Energy and the Supporter, and 3.
+    let expected = three + (1.0 - three) * at_least(deck - 3 + hand - 3 + 3, 3, 1);
+    for goal in [count(&[RIOLU], 1, Place::InPlay), in_hand(RIOLU, 1)] {
+        for thinning in [Thinning::All, Thinning::NoSearches] {
+            let answer = answer_at(&s, &goal, thinning);
+            assert!(
+                close(odds_of(&answer), expected),
+                "{} vs {expected}",
+                odds_of(&answer)
+            );
+            assert!(close(odds_of(&answer), reference(&s, &goal)));
+            let line = best_line(&s, &answer);
+            assert_eq!(line[0], "bench Solrock", "{line:?}");
+            assert!(
+                !line.contains(&"attach Basic Fighting Energy".to_string()),
+                "{line:?}"
+            );
+        }
+        // No thin at "No thinning": Solrock goes back with the hand (no play toward Lunar Cycle
+        // either: #122), the Draw 4 from the deck and the hand but the Supporter.
+        let none = answer_at(&s, &goal, Thinning::None);
+        let unthinned = at_least(drawn_from(&s, 0), 3, 1);
+        assert!(
+            close(odds_of(&none), unthinned),
+            "{} vs {unthinned}",
+            odds_of(&none)
+        );
+        assert_eq!(best_line(&s, &none)[..2], ["Draw 4 Supporter", "draw"]);
+    }
+}
+
+#[test]
+fn a_bench_spot_a_way_after_the_draw_could_use_is_kept_from_a_basic_an_out_requires() {
+    // Lunatone Active, 3 Makuhita benched: 2 spots; Solrock in hand, 4 Basic Fighting Energy
+    // and 3 Riolu in the deck. "2 Riolu in play" wants both spots after the draw, so Solrock
+    // goes back with the hand: Draw 4 from the deck and the hand but the Supporter.
+    let s = board(
+        LUNATONE,
+        &[MAKUHITA, MAKUHITA, MAKUHITA],
+        &[DRAW_4_SUPPORTER, SOLROCK],
+        HARIYAMA,
+        &[(RIOLU, 3), (FIGHTING, 4)],
+    );
+    let two = count(&[RIOLU], 2, Place::InPlay);
+    let answer = answer_at(&s, &two, Thinning::All);
+    let expected = at_least(drawn_from(&s, 0), 3, 2);
+    assert!(
+        close(odds_of(&answer), expected),
+        "{} vs {expected}",
+        odds_of(&answer)
+    );
+    assert!(odds_of(&answer) <= reference(&s, &two) + 1e-12);
+    assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
+    // "Riolu in play" wants one: Solrock takes the other. Draw 4 from n = the deck and the
+    // hand but Solrock and the Supporter; with no Riolu but an Energy, Lunar Cycle draws 3 from
+    // the n − 4 left.
+    let one = count(&[RIOLU], 1, Place::InPlay);
+    let answer = answer_at(&s, &one, Thinning::All);
+    let n = drawn_from(&s, 1);
+    let no_riolu_an_energy = (c(n - 3, 4) - c(n - 7, 4)) / c(n, 4);
+    let after = 1.0 - c(n - 7, 3) / c(n - 4, 3);
+    let expected = at_least(n, 3, 1) + no_riolu_an_energy * after;
+    assert!(
+        close(odds_of(&answer), expected),
+        "{} vs {expected}",
+        odds_of(&answer)
+    );
+    assert!(odds_of(&answer) <= reference(&s, &one) + 1e-12);
+    assert_eq!(best_line(&s, &answer)[..2], ["bench Solrock", "Draw 4 Supporter"]);
+}
+
+#[test]
+fn one_energy_short_with_one_in_hand_it_is_attached_not_discarded_to_lunar_cycle() {
+    // Owner, 2026-12-10: Makuhita Active, Lunatone benched, Solrock, a Basic Fighting Energy and
+    // the Draw 4 Supporter in hand. "Makuhita can attack with Corkscrew Punch" ({F}): the line
+    // attaches the Energy, and never discards it to Lunar Cycle.
+    let s = board(
+        MAKUHITA,
+        &[LUNATONE],
+        &[DRAW_4_SUPPORTER, SOLROCK, FIGHTING],
+        HARIYAMA,
+        &[(RIOLU, 3)],
+    );
+    let goal = super::can_attack::can_attack(MAKUHITA, "Corkscrew Punch");
+    for thinning in [Thinning::All, Thinning::NoSearches, Thinning::None] {
+        let answer = answer_at(&s, &goal, thinning);
+        assert!(close(odds_of(&answer), 1.0), "{}", odds_of(&answer));
+        assert_eq!(best_line(&s, &answer), ["attach Basic Fighting Energy"]);
     }
 }
 

@@ -597,6 +597,14 @@ impl Required<'_> {
     pub(super) fn name_in_play(&self, card: &Card) -> bool {
         card.kind == Kind::Pokemon && self.card(card)
     }
+
+    /// Whether an out not spent requires the card as a cost (a discard filter it passes), not
+    /// only by its name in play.
+    pub(super) fn as_cost(&self, card: &Card) -> bool {
+        self.scripts
+            .iter()
+            .any(|script| Requirements::of(script).discards.iter().any(|f| f.passes(card)))
+    }
 }
 
 /// What the outs not spent require in `state` (`Required`), with the Ability of `in_use`

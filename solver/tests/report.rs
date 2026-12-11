@@ -8,7 +8,7 @@ mod common;
 use common::report::{Report, TEST_CAP, board, dump, hand, solver_section};
 use porytools_solver::solver::missed_lines::Source;
 use porytools_solver::solver::positions::{self, Positions};
-use porytools_solver::solver::{Attempt, GoalAnswer, rules_attempt};
+use porytools_solver::solver::{Attempt, GoalAnswer, Thinning, rules_attempt};
 
 #[test]
 #[ignore = "run by hand on a report's job file"]
@@ -100,22 +100,25 @@ fn lucario_node_67_plays_air_balloon_and_not_gravity_mountain_before_lillies() {
 }
 
 #[test]
-fn lucario_node_65_benches_makuhita_before_lillies() {
+fn lucario_node_65_benches_solrock_and_makuhita_before_lillies() {
     // Owner, 2026-12-10 (#118), "Mega Lucario ex can attack with Mega Brave, this turn" at "No
     // thinning searches": the answer played Lillie's Determination with Solrock, a spare
     // Makuhita, Air Balloon and Gravity Mountain in the hand (93.36%). One free-thin rule for
     // every goal, from the ways left: no way needs Makuhita or the Bench room it takes, so it is
-    // benched first. Solrock stays: Lunar Cycle is an out not spent and requires it in play
-    // (benching it is known since #118: only its attack is unsupported). Nor are Air Balloon (a Tool, which a way on the board may read) and Gravity
-    // Mountain (a Stadium).
-    let report = Report::load("tests/fixtures/reports/lucario-node-65-solrock-thin.job.json");
+    // benched first. Lunar Cycle, an out not spent, requires Solrock only by name in play, so
+    // benching it is a free thin too while the Bench keeps room (owner, 2026-12-10; benching it
+    // is known: only its attack is unsupported). Not Air Balloon (a Tool, which a way on the
+    // board may read) nor Gravity Mountain (a Stadium).
+    let mut report = Report::load("tests/fixtures/reports/lucario-node-65-solrock-thin.job.json");
     let plays = plays_to_the_draw(&report);
     let lillies = plays.iter().position(|p| p == "play Lillie's Determination");
-    let makuhita = plays.iter().position(|p| p == "bench Makuhita");
-    assert!(
-        matches!((makuhita, lillies), (Some(m), Some(l)) if m < l),
-        "{plays:?}"
-    );
+    for bench in ["bench Solrock", "bench Makuhita"] {
+        let at = plays.iter().position(|p| p == bench);
+        assert!(
+            matches!((at, lillies), (Some(b), Some(l)) if b < l),
+            "{bench}: {plays:?}"
+        );
+    }
     let Ok(Attempt::Answer {
         answer: GoalAnswer::Odds { odds, .. },
         ..
@@ -123,7 +126,19 @@ fn lucario_node_65_benches_makuhita_before_lillies() {
     else {
         panic!("{:?}", report.attempt());
     };
+    println!("node 65 at No thinning searches: {odds}");
     assert!(odds > 0.9337, "{odds}");
+    // No thin at "No thinning": both go back into the deck with the hand. Lunar Cycle would
+    // discard the one card the goal is missing, so no play is made toward it either (#122).
+    report.thinning = Thinning::None;
+    let plays = plays_to_the_draw(&report);
+    assert!(
+        plays.iter().any(|p| p == "play Lillie's Determination"),
+        "{plays:?}"
+    );
+    for bench in ["bench Solrock", "bench Makuhita"] {
+        assert!(!plays.iter().any(|p| p == bench), "{bench}: {plays:?}");
+    }
 }
 
 #[test]
