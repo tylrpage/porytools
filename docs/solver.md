@@ -2826,7 +2826,7 @@ past the cap now expects Too big) in the same change; don't hold the card back f
 change notes which nodes moved. The report fixtures run one per thread, so the slowest sets the
 time.
 
-## The map of ways (M6c; decided, to build)
+## The map of ways (M6c; decided, being built)
 
 Owner grill, 2026-12-11 (#129). The decisions are in three ADRs and not repeated here:
 [ADR 0009](adr/0009-solver-pillars.md), the seven pillars and how a session checks itself
@@ -2884,6 +2884,36 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    Run Away Draw taking an Active Dudunsparce out of play, X promoted; Latias ex's Skyliner
    (new card file). Getting there already needs the other kinds of piece as needs (Latias ex
    benched, Energy attached to another Pokémon), so they are in the core from the start.
+   **Built so far (M6c 03, the tracer):** `solver/src/solver/map/`, entry point
+   `map::map_answer(&Question)` (the site's solver's inputs: record, node, goal, settings),
+   for "X is Active" this turn, beside the site's solver, which it doesn't change.
+   - *The catalogue* (`catalogue.rs`): every Trainer's script, Ability and attach trigger of
+     the decklist is read (costs, steps, and each mode of a "Choose 1" with the mode noted);
+     an effect has an entry when its DSL word says what it moves (`Effect::moves` in
+     `facts.rs`; so far the player's own switch: Bench → Active Spot, Active Spot → Bench,
+     through the switch's filter). The retreat is an entry of the same shape (those two
+     moves and attached Energy → the discard pile), needing "the retreat not used this turn"
+     and "the Retreat Cost paid" (the engine works the cost out, `Session::retreat_cost_paid`).
+     A Trainer's entry needs the card in the hand, an Ability's the Pokémon in play. A `When`
+     or a coin flip isn't walked into yet.
+   - *The map* (`graph.rs`): a way serves a piece when one of its moves ends at the piece's
+     place, and then needs the same cards, narrowed by the move's filter, where the move takes
+     them from ("Riolu on the Bench"); a way that would need a piece above it isn't followed
+     there. The lookup gives each print the pieces it meets and the ways it is. Alive, unmet
+     and dead are worked out from the position; "dead for the turn" when the failed piece is a
+     limit of the turn spent (the retreat used).
+   - *The lines* (`lines.rs`): each need made first, then the way's command proposed to the
+     engine; a mode is answered by the entry's, a Benched Pokémon by the need's cards, any
+     other choice by its first allowed answer (which Energy pays the Retreat Cost: valued when
+     a goal reads it). A refused play, a need undone by a later one, or a chance step drops
+     the line. The shortest line that makes the goal is taken (100%); none is 0%, naming the
+     goal piece when no way to it is left. Plays by benching or attaching (triggered
+     Abilities, attach triggers) are in the catalogue but not proposed yet.
+   - *The dump*: pieces, ways (needs, moves, status), the lookup, every line tried and the
+     answer; snapshot `solver/src/solver/tests/map_active_switch.txt`.
+   - *Checked* (`solver/src/solver/tests/map_active.rs`): the retreat paid, Switch, Kieran's
+     switch mode, the retreat used (0%) and X already Active, each never above the reference
+     search and never below the site's solver at every thinning level.
 2. **Draws and the range.** Draw groups keyed by the lookup, searches, the one ranking, the
    floor and the ceiling, the 1 point width. Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on

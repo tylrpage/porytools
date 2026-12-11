@@ -26,7 +26,7 @@ use crate::engine::{Condition, Count, Effect, Filter, Trigger, Whose};
 use crate::game::action::Zone;
 
 /// Every card passes: what an unknown kind may read or take.
-static ANY: Filter = Filter {
+pub(crate) static ANY: Filter = Filter {
     all: Vec::new(),
     or: None,
 };
@@ -48,6 +48,28 @@ pub(crate) struct SearchFact<'a> {
     pub(crate) from: Zone,
     pub(crate) to: Zone,
     pub(crate) filter: &'a Filter,
+}
+
+/// A place a card can be, for what an effect moves (the map of ways, ADR 0010).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Spot {
+    Hand,
+    Discard,
+    /// The player's Active Spot: a Pokémon by its top card.
+    Active,
+    /// The player's Bench: a Pokémon by its top card.
+    Bench,
+    /// Attached to the player's Active.
+    OnActive,
+}
+
+/// What an effect moves (ADR 0010, "a way holds what it moves"): the player's own cards that
+/// pass `cards` (a Pokémon by its top card), from one place to another.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct MoveFact<'a> {
+    pub(crate) cards: &'a Filter,
+    pub(crate) from: Spot,
+    pub(crate) to: Spot,
 }
 
 /// What the solver reads of one effect, not counting the effects inside it (`Effect::inner`).
@@ -342,6 +364,31 @@ impl Effect {
                 ..EffectFacts::UNKNOWN
             },
             Effect::Unclassified => EffectFacts::UNKNOWN,
+        }
+    }
+
+    /// What this effect moves of the player's own cards, by the effect's text (not the
+    /// effects inside it). The map of ways' catalogue reads it; a kind with none listed yet
+    /// moves nothing the map reads, and grows here as the map covers more pieces.
+    pub(crate) fn moves(&self) -> Vec<MoveFact<'_>> {
+        match self {
+            // The chosen Benched Pokémon to the Active Spot, the Active to the Bench.
+            Effect::SwitchActive {
+                whose: Whose::Yours,
+                filter,
+            } => vec![
+                MoveFact {
+                    cards: filter,
+                    from: Spot::Bench,
+                    to: Spot::Active,
+                },
+                MoveFact {
+                    cards: &ANY,
+                    from: Spot::Active,
+                    to: Spot::Bench,
+                },
+            ],
+            _ => Vec::new(),
         }
     }
 

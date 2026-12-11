@@ -134,7 +134,7 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   proposes, the engine decides), rules written once per kind of fact, card knowledge only in
   card files, propose freely and value exactly, a special case needs the owner's OK. A solver
   change says how each new condition is decided (its "read from" line).
-  **The map of ways** (M6c, decided, to build; [ADR 0010](docs/adr/0010-the-map-of-ways.md),
+  **The map of ways** (M6c, decided, being built; [ADR 0010](docs/adr/0010-the-map-of-ways.md),
   `docs/solver.md`, "The map of ways"): one graph of pieces and ways per analysis question
   replaces the line rules' separate readers, and the answer becomes a range from a floor to a
   ceiling ([ADR 0011](docs/adr/0011-the-odds-are-a-range.md)), never sampled.

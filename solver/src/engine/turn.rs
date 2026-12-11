@@ -1076,6 +1076,12 @@ fn recovers(pokemon: Id, condition: ConditionKind) -> ChangeKind {
     }
 }
 
+/// Whether the attached Energy pays the player's Active's Retreat Cost as it is now (after
+/// every effect that changes it): what the turn's retreat needs, by the rulebook.
+pub(super) fn retreat_cost_paid(s: &Session, player: Player) -> bool {
+    s.state.players[player as usize].active.is_some() && !matches!(retreat_ways(s, player), RetreatWays::None)
+}
+
 /// How the Active's Retreat Cost can be paid (`docs/engine.md`, "Provides"): by discarding a
 /// **minimal** set of attached Energy cards whose units add up to at least the cost (no card
 /// could be left out and still cover it).

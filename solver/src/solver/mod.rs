@@ -33,6 +33,7 @@ mod groups;
 mod inert;
 mod key;
 mod line;
+pub mod map;
 pub mod missed_lines;
 mod outs;
 mod pieces;

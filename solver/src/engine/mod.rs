@@ -1318,6 +1318,12 @@ impl<'c> Session<'c> {
         turn::can_evolve_now(self, onto).is_ok()
     }
 
+    /// Whether the player's attached Energy pays their Active's Retreat Cost now
+    /// (`turn::retreat_cost_paid`), whatever else stops a retreat.
+    pub fn retreat_cost_paid(&self, player: Player) -> bool {
+        turn::retreat_cost_paid(self, player)
+    }
+
     /// The lockouts from attacks in force on the player this turn (`lockout::lockouts`).
     pub fn lockouts(&self, player: Player) -> Lockouts {
         lockout::lockouts(self, player)

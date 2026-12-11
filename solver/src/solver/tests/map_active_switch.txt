@@ -1,0 +1,17 @@
+GOAL  p0  Riolu in the Active Spot
+PIECES
+  p0  Riolu in the Active Spot: doesn't hold, has a way
+  p1  the retreat not used this turn: holds
+  p2  the Retreat Cost paid: doesn't hold, no way
+  p3  Riolu on the Bench: holds
+  p4  Switch in the hand: holds
+WAYS
+  w0  retreat → p0  needs p1, p2, p3  moves Bench → Active Spot; Active Spot → Bench; attached to the Active → discard pile: dead (p2 has no way)
+  w1  Switch → p0  needs p4, p3  moves Bench → Active Spot; Active Spot → Bench: alive
+LOOKUP
+  Switch (MEG-130): meets [p4], is [w1]
+  Riolu (MEG-76): meets [p0, p3], is []
+LINES
+  by w0: no play: dropped: no line makes p2
+  by w1: Switch: makes it
+ANSWER  100%: Switch
