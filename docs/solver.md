@@ -257,9 +257,23 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    best out it can: a draw Supporter (by "more draws dominate"), a Pokémon whose Ability draws
    or searches, another search. Meowth ex is "a search that finds an out (Lillie's)".
 3. **Before a shuffle-and-draw Supporter**:
-   - make every harmless play first (rule 2 of the draw rules, "Thin before the shuffle", in
-     the reference part, with its coupling argument and the Bench room condition), only of a
-     supported card, and never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
+   - make every **free thin** first (rule 2 of the draw rules, "Thin before the shuffle", in
+     the reference part, with its coupling argument and the Bench room condition). One rule
+     for every goal, read from the ways left (#118, M6b 51; owner, 2026-12-10: "The goal
+     defines what is needed, and so you know these are not needed"): a play of a card from
+     the hand is a free thin when no way left loses anything by it: the card is not one a way
+     left wants (not a piece, not required by an out not spent, read from the outs, not from
+     the card); what it spends (the turn's attachment, a Bench spot) is something no way left
+     needs, or enough stays for every way that does; and what it changes is read by no way
+     left. Bench room counts the ways after the draw: a spot is needed for a wanted Pokémon
+     not in play that no Pokémon in play can evolve into, a Basic with a drawing Ability, and
+     a Basic an out requires in play (`Rules::spots_wanted`, `Thin::room_left`). A goal in
+     the hand is the simple case (its ways read no board): an Item, a Tool that plays to no
+     effect, a Basic, an Energy attached anywhere. With pieces on the board a Tool isn't free
+     yet (what it changes may be read by a way there), and the Energy is attached onto the
+     Active only while no way reads the attachment. A free thin is always made, with no
+     option; a play that isn't free isn't made (costly thins come later), so a thin is only
+     ever dropped and the odds stay exact for the lines proposed. Only of a supported card, and never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
      thin when we don't know what it does, and the user will see the stadium is unsupported so
      it makes sense to them"). Supported is the status the player sees (`cards::status`): a
      card file, or all the card does read from `cards.json` (a vanilla Basic such as Makuhita,
@@ -1299,6 +1313,14 @@ kept:
 - keeping the limit unused, its card going back with the hand, is offered only when no use
   toward a piece exists; a spare Basic Energy is then attached as a thin (M6b 10). An Energy X
   needs and could take now is never held through the shuffle (owner, 2026-12-08).
+- every other play before the shuffle is rule 3's free thin, the same rule as for a goal in
+  the hand, read from the ways left (#118, M6b 51): a harmless Item, the Energy onto the
+  Active while no way reads the attachment, and a Basic no way wants, benched while the Bench
+  keeps a spot for each wanted Pokémon not in play that no Pokémon in play can evolve into
+  (and for the Basics rule 3 counts for every goal). One Bench spot left that a way could use
+  once cards are drawn keeps the Basic in the hand. Tools and a Stadium on the board, and
+  costly thins, aren't built yet. The draw groups keep a Basic apart up to the Bench room at
+  the two levels with harmless plays (#104's limits, `Playable`).
 
 ### Draws
 
@@ -2301,7 +2323,11 @@ thinning" rule 3's search is only kept; a search that takes a card a way needs i
 stays at every level. A no-cost search that finds nothing useful ("Taking nothing") takes no
 card out of the deck, so it is a harmless play, made at "All thinning" and "No thinning
 searches", not at "No thinning"; below "All thinning" it takes nothing, with no option (taking
-a card it can then bench is a thin), so it is one line and reads no class of the deck. The goal builder starts at
+a card it can then bench is a thin), so it is one line and reads no class of the deck. The
+harmless plays are rule 3's free thins, the same for every goal (#118, M6b 51): made at "All
+thinning" and "No thinning searches" (a Bench or an attachment isn't a search), none at "No
+thinning"; no new level. Goals with pieces on the board keep the Basics apart at the two
+levels with harmless plays, by #104's limits. The goal builder starts at
 "No thinning" and the goal it adds is stored with the level picked; a goal stored without a
 level reads as "No thinning searches" (the default while the owner explores; a cutoff by the
 cards left in the deck may replace it later, "Deferred", above).
@@ -2357,6 +2383,18 @@ searches" and is kept at "No thinning": 4/6, 4/7, 4/9). The ten goals, measured 
 after at each level: positions and odds unchanged everywhere, times within noise (Lucario 23's
 Riolu and Makuhita still Too big at every level). None of them plays a search before a shuffle
 only to thin below "All thinning".
+
+**M6b 51** (#118) made rule 3's harmless plays one free-thin rule for every goal, read from the
+ways left (`Thin::harmless_play` with `WaysLeft`); the board's own list (`pieces_thin`) is gone.
+Tests (`free_thins.rs`, closed forms, each against the reference search): "Mega Lucario ex in
+play" with Riolu Active benches a spare Makuhita and attaches the Energy (4 of the deck less
+both), the same at "No thinning searches", neither at "No thinning"; with 2 Bench spots, "2
+Riolu in play" keeps Makuhita in the hand and "Riolu in play" benches it; a Basic an out
+requires in play (the test-only Makuhita Draw Pokémon) is not thinned; the same boards with a
+goal in the hand make the same plays. Lucario node 65 (the report): Makuhita benched before
+Lillie's, 93.36% → 94.04% at "No thinning searches"; Solrock has no card file (Cosmic Beam), so
+it stays in the hand (#119). The ten goals at each level: positions and odds unchanged, times
+within noise. No kept odds moved but node 65's.
 
 ### Order of the build
 
@@ -2445,9 +2483,11 @@ the attachment will take. So before a shuffle a play toward a piece is never hel
 ("Board plays before a shuffle"), and where several compete (which Pokémon to evolve, which
 Basic to bench) each is an option, valued. Bench room wanted by two alternatives (the last
 spot, for Riolu now or Makuhita after the draw) is valued as each alternative's line, the
-better kept. Before the shuffle, rule 3's thin is M6b 10's (a harmless Item, the Energy onto
-the Active when no way reads the attachment); a search played or kept and a Basic benched for
-its drawing Ability aren't built for pieces yet (step 3). The draws are split by M6b 10's
+better kept. Before the shuffle, rule 3's thin is the free thin every goal shares (#118, M6b
+51; a harmless Item, the Energy onto the Active when no way reads the attachment, a Basic no
+way wants with Bench room to spare; until then M6b 10's list without the Basic); a search
+played or kept and a Basic benched for its drawing Ability aren't built for pieces yet (step
+3). The draws are split by M6b 10's
 classes (`attack.rs`, `Rules::tracked`: the cards that can be X, Rare Candy, the switching
 cards, the Energy the retreat needs up to the attachment's one card, the searches that find
 them) with every In hand need's cards counted exactly, every alternative's together. The

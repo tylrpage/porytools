@@ -376,6 +376,14 @@ Getting cards out of the deck the player will draw from, so a draw finds an out 
 playing cards from the hand before a Supporter shuffles the hand back, or searching cards out.
 _Avoid_: dumping, deck thinning (just "thinning")
 
+**Free thin**:
+A play of a card from the hand before a shuffle-and-draw Supporter that no way left loses
+anything by: the card is no piece and no out requires it, what it spends (the attachment, a
+Bench spot) no way needs, and what it changes no way reads. Always made (at the two levels with
+harmless plays), one rule for every goal. A **costly thin** spends something a way could use.
+(The specs and code also say **harmless play**.)
+_Avoid_: dump
+
 **Thinning option**:
 How much thinning an analysis tries, set with its goal: **All thinning**, **No thinning
 searches** (no search played only to thin, such as one played before a shuffle taking no card a
