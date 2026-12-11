@@ -119,6 +119,16 @@ own worktree. [Tickets](https://github.com/tylrpage/porytools/issues?q=milestone
 
 ## M8 — Full rules ☐
 Prioritised by what analysis of real turns needs (the M6 unsupported lists show which).
+
+**The engine parts card text needs come before the big card-writing run** (owner,
+2026-12-10): a card file is written once, fully, so we never go back to cards skipped for a
+missing rules layer when damage analysis comes. That means Knock Outs, prizes and promote
+(with Knock Out history, "Knocked Out by damage from an attack", a re-attack after a promote),
+non-flat damage, damage counters placed by effects and self-damage, the declared kinds
+applied, and an attack's own damage rules (a second attack in one turn, "this attack does
+nothing", ignoring Weakness and Resistance). Engine only: this-turn and setup analyses don't
+read Knock Outs, so the solver doesn't change. Win and lose and the log-text audit can follow
+later; no card file needs them.
 - ☐ Rules layer 3: damage pipeline modifiers (attacker's and defender's effects;
   Weakness and Resistance are M4 ticket 12), Knock Outs (the check ladder), prizes (ex,
   Mega ex), promote
