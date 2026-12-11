@@ -260,7 +260,7 @@ worked out from the history like the setup:
   solver opens takes your own prizes unseen (`Session::take_prizes_unseen`: unknown
   instances, so they never count toward a goal); there, prizes the record knows stop the
   session (`Unsupported`), and so does a prize set the record knows only in part.
-- Not yet: "before Knock Out" effects, Prize-card modifiers (M8, below).
+- Not yet: "before Knock Out" effects (M8, below).
 
 ### Knock Outs, prizes and attacks (M8)
 
@@ -271,7 +271,8 @@ Engine only: the this-turn and setup analyses don't read Knock Outs.
 
 Built so far: when the check ladder runs, HP, taking Prize cards and the solver's rule
 (M8 01, "Turns" above); the whole damage order and self-damage (M8 02, Modifiers below;
-`engine/damage.rs`).
+`engine/damage.rs`); the Knock Out queries and Prize-card modifiers (M8 03:
+`queries::knocked_out_last_turn`, `knocked_out_by_attack_damage`, `continuous::prizes_owed`).
 
 - **When the check ladder runs**: after each complete action (an attack, an Ability, a
   played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an
@@ -290,7 +291,12 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
 - **Prizes owed**: read from the Pokémon as it was when Knocked Out: 1, 2 for a Pokémon ex, 3
   for a Mega Pokémon ex, changed by the Prize-card modifiers in force then (Lillie's Pearl
   counts though it goes to the discard pile with the Pokémon), each only when its own
-  condition matches how the Pokémon was Knocked Out.
+  condition matches how the Pokémon was Knocked Out. Built (M8 03): every Pokémon the check
+  ladder Knocks Out is read before any leaves play. "Takes 1 fewer" (Lillie's Pearl, a Tool)
+  and "take 1 more" (Briar, a Supporter's "During this turn") both count; changes add up,
+  not below 0. A "During this turn, …" step of a played card is in force for its player for
+  the rest of the turn, whatever its kind, when the card always runs it (not under a
+  condition, a coin flip or a mode, so Kieran's damage mode still isn't).
 - **"Knocked Out by damage from an attack"**: a Knock Out right after an `attack` action
   whose `damage` change hit that Pokémon (earlier damage counters on it don't matter). Not
   counters an attack's text placed, not Checkup, not an Ability. One query for every card
@@ -513,8 +519,9 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   that would do nothing): Kieran with an empty Bench offers only the damage mode, which then
   just runs; the card would do nothing only when every mode would. The solver's facts read
   each mode as its own effects. Built in M6b 07 (`choose_one`). A "During this turn, …"
-  continuous effect from a played card (`during_this_turn`, `Source::ThisTurn`) is declared
-  like M8's kinds: no query reads it yet, so its part counts as not applied for support.
+  continuous effect from a played card (`during_this_turn`, `Source::ThisTurn`) is in force
+  for the rest of the turn when the card always runs it (M8 03, Briar); inside a mode it
+  isn't applied yet, so Kieran's damage mode counts as not applied for support.
 
 ### The turn and when effects end
 
@@ -788,9 +795,10 @@ its row is filled in; `cargo test` writes `card-support.json` against the list. 
 - The damage order's kinds and HP: no goal yet, since the passive opponent never attacks
   and the offered analyses don't read Knock Outs. They are applied (HP in M8 01, the damage
   order's kinds in M8 02), so Brave Bangle (WHT-80), Mist Energy and Growing Grass Energy stay
-  supported when a goal kind reads damage. Prize cards are declared and not applied yet; a
-  "during this turn" effect (Kieran's damage mode) isn't applied whatever its kind. A goal
-  kind's ticket names the kinds it reads.
+  supported when a goal kind reads damage. Prize cards are applied from M8 03 (Lillie's
+  Pearl, Briar); a "during this turn" effect is applied as its kind when the played card
+  always runs it, never inside a mode (Kieran's damage mode). A goal kind's ticket names the
+  kinds it reads.
 
 One status per card, site-wide, not per goal. Its review is its card file's if it has one (a
 card file wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Eerie

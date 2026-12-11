@@ -76,9 +76,9 @@ pub enum Source {
     Stadium,
     /// The attack of this name, on its own cost ("this attack costs {C} less for each…").
     Attack(&'static str),
-    /// A step of a card played or an effect used this turn ("During this turn, …",
-    /// `Effect::ThisTurn`): the player's Pokémon hold it until the turn ends. Declared; no
-    /// query reads it yet.
+    /// A step of a card played this turn ("During this turn, …", `Effect::ThisTurn`): in
+    /// force for the player until the turn ends, with no holder (`this_turn`). Only a step the
+    /// card always runs (not under a condition, a coin flip or a mode).
     ThisTurn,
 }
 
@@ -108,8 +108,8 @@ pub enum Role {
 }
 
 /// What a modifier changes. Attack cost and Retreat Cost apply from M6b, HP from M8 01, the
-/// damage order's kinds from M8 02 (`docs/engine.md`, the damage order; `damage`); Prize cards
-/// are declared and applied later in M8.
+/// damage order's kinds from M8 02 (`docs/engine.md`, the damage order; `damage`), Prize cards
+/// from M8 03 (`prizes_owed`).
 #[derive(Clone, Debug, PartialEq)]
 pub enum ModifierKind {
     AttackCost(CostChange),
@@ -127,8 +127,27 @@ pub enum ModifierKind {
     Weakness(Option<Type>),
     /// The target's Resistance is now this type, or with none, it has none (damage step 4).
     Resistance(Option<Type>),
-    /// Prize cards the opponent takes for Knocking Out the target. Applied in M8.
-    PrizeCards(Amount),
+    /// Prize cards the opponent takes for Knocking Out the target (`prizes_owed`).
+    PrizeCards(Prizes),
+}
+
+/// A Prize-card modifier: the change to the Prize cards the target gives up, when it was
+/// Knocked Out as `when` says.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Prizes {
+    pub amount: Amount,
+    pub when: KnockedOutBy,
+}
+
+/// How a Pokémon was Knocked Out, for a Prize-card modifier's condition.
+#[derive(Clone, Debug, PartialEq)]
+pub enum KnockedOutBy {
+    /// In any way.
+    Any,
+    /// "Knocked Out by damage from an attack from your opponent's Pokémon"
+    /// (`queries::knocked_out_by_attack_damage`, the attack its owner's opponent's), "used by
+    /// your Tera Pokémon" with a filter on the attacker's top card as it attacked.
+    AttackDamage { attacker: Option<Filter> },
 }
 
 /// The value a modifier changes, without its amount: what card support reads
@@ -164,7 +183,7 @@ impl ModifierKind {
 
 impl ValueKind {
     /// Whether the engine applies modifiers of this kind yet: costs from M6b, HP from M8 01, the
-    /// damage order's kinds from M8 02, Prize cards later in M8.
+    /// damage order's kinds from M8 02, Prize cards from M8 03 (every kind now).
     pub fn applied(self) -> bool {
         match self {
             ValueKind::AttackCost
@@ -174,8 +193,8 @@ impl ValueKind {
             | ValueKind::DamageTaken
             | ValueKind::Prevent
             | ValueKind::Weakness
-            | ValueKind::Resistance => true,
-            ValueKind::PrizeCards => false,
+            | ValueKind::Resistance
+            | ValueKind::PrizeCards => true,
         }
     }
 }
@@ -216,9 +235,9 @@ struct Placed<'s> {
 }
 
 /// Every continuous effect in play, with its owner and holder: the Stadium's, then each
-/// Pokémon's (its Ability's and its attacks' own, then its attached cards'), both players.
-/// An Ability's effects count whether or not the Ability was removed (`in_play` leaves those
-/// out).
+/// Pokémon's (its Ability's and its attacks' own, then its attached cards'), both players,
+/// then this turn's (`this_turn`). An Ability's effects count whether or not the Ability was
+/// removed (`in_play` leaves those out).
 fn placed(s: &Session) -> Vec<Placed<'static>> {
     let defined = |id: Id| s.card(id).and_then(|c| cards::of(&c.id));
     let mut out = Vec::new();
@@ -251,6 +270,38 @@ fn placed(s: &Session) -> Vec<Placed<'static>> {
                 }));
             }
         }
+    }
+    out.extend(this_turn(s));
+    out
+}
+
+/// The "During this turn, …" effects in force (`Source::ThisTurn`): each step
+/// `Effect::ThisTurn` of the card file of a card a player played this turn (a `playCard`),
+/// owned by that player, with no holder. Only a step the card always runs, as
+/// `more_damage_this_turn` reads them.
+fn this_turn(s: &Session) -> Vec<Placed<'static>> {
+    let mut out = Vec::new();
+    for step in s
+        .state
+        .history
+        .iter()
+        .rev()
+        .take_while(|step| step.turn == s.state.turn)
+    {
+        let crate::game::action::ActionKind::PlayCard { player, card } = step.action.kind else {
+            continue;
+        };
+        let Some(script) = s.card(card).and_then(|c| cards::of(&c.id)?.effect.script()) else {
+            continue;
+        };
+        out.extend(script.steps.iter().filter_map(|step| match step {
+            super::Effect::ThisTurn(effect) => Some(Placed {
+                effect,
+                owner: player,
+                holder: None,
+            }),
+            _ => None,
+        }));
     }
     out
 }
@@ -529,6 +580,68 @@ pub(crate) fn hp(s: &Session, bottom: Id) -> Option<u32> {
         })
         .sum();
     Some((printed as i64 + by).max(0) as u32)
+}
+
+/// The Prize cards the opponent takes for Knocking Out the Pokémon `bottom` (`docs/engine.md`,
+/// "Prizes owed"), read from it as it is now, just before the check ladder moves it: 1, 2 for a
+/// Pokémon ex, 3 for a Mega Pokémon ex, changed by each Prize-card modifier in force that
+/// applies to it and whose condition matches how it was Knocked Out (`KnockedOutBy`; the
+/// Knock Out is about to be written, so the history up to now says how). A set value wins
+/// (the lowest), else the changes add up, not below 0.
+pub(crate) fn prizes_owed(s: &Session, bottom: Id) -> u32 {
+    use crate::card_data::RuleBox;
+    let Some((whose, pk)) = find(s, bottom) else {
+        return 0;
+    };
+    let printed = match pk
+        .stack
+        .last()
+        .and_then(|&top| s.card(top))
+        .and_then(|c| c.rule_box())
+    {
+        None => 1,
+        Some(RuleBox::Ex) => 2,
+        Some(RuleBox::MegaEx) => 3,
+    };
+    let by_attack =
+        crate::game::queries::knocked_out_by_attack_damage(&s.state, bottom, s.state.history.len());
+    let matches = |when: &KnockedOutBy| match when {
+        KnockedOutBy::Any => true,
+        KnockedOutBy::AttackDamage { attacker } => by_attack.is_some_and(|k| {
+            k.player != whose
+                && attacker.as_ref().is_none_or(|filter| {
+                    crate::game::queries::stack_before(&s.state, k.attacker, k.at)
+                        .last()
+                        .and_then(|&top| s.card(top))
+                        .is_some_and(|card| filter.passes(card))
+                })
+        }),
+    };
+    let amounts: Vec<Amount> = modifiers_on(s, whose, bottom)
+        .into_iter()
+        .filter_map(|m| match m {
+            ModifierKind::PrizeCards(prizes) if matches(&prizes.when) => Some(prizes.amount),
+            _ => None,
+        })
+        .collect();
+    let set = amounts
+        .iter()
+        .filter_map(|a| match a {
+            Amount::Set(v) => Some(*v),
+            Amount::By(_) => None,
+        })
+        .min();
+    if let Some(set) = set {
+        return set;
+    }
+    let by: i64 = amounts
+        .iter()
+        .map(|a| match a {
+            Amount::By(by) => *by as i64,
+            Amount::Set(_) => 0,
+        })
+        .sum();
+    (printed + by).max(0) as u32
 }
 
 /// The modifiers in force that apply to the Pokémon `bottom` (owned by `whose`), for the

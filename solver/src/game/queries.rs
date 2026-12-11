@@ -176,6 +176,75 @@ pub fn prizes_remaining(state: &State, player: Player) -> u32 {
     state.players[player as usize].prizes.len() as u32
 }
 
+/// A Knock Out by damage from an attack (`knocked_out_by_attack_damage`): who attacked, with
+/// which Pokémon (its bottom card), and where the `attack` action is in the history.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AttackKnockOut {
+    pub player: Player,
+    pub attacker: Id,
+    pub at: usize,
+}
+
+/// "Knocked Out by damage from an attack" (`docs/engine.md`, "Knock Outs, prizes and attacks"):
+/// for a Knock Out of the Pokémon `pokemon` (its bottom card) at history position `at` (its
+/// `knockOut` action, or the history's length for one the check ladder is about to write),
+/// the action before it, past the other Knock Outs of the same check ladder, is an `attack`
+/// whose `damage` change hit that Pokémon (its own self-damage too). Earlier damage counters
+/// on it don't matter. Not damage counters an attack's text placed (`counters`), not
+/// Checkup, not an Ability.
+pub fn knocked_out_by_attack_damage(state: &State, pokemon: Id, at: usize) -> Option<AttackKnockOut> {
+    let (index, step) = state.history[..at.min(state.history.len())]
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, step)| !matches!(step.action.kind, ActionKind::KnockOut { .. }))?;
+    let ActionKind::Attack {
+        player,
+        pokemon: attacker,
+        ..
+    } = step.action.kind
+    else {
+        return None;
+    };
+    let hit =
+        step.action.changes.iter().any(
+            |c| matches!(c.kind, ChangeKind::Damage { pokemon: p, amount } if p == pokemon && amount > 0),
+        );
+    hit.then_some(AttackKnockOut {
+        player,
+        attacker,
+        at: index,
+    })
+}
+
+/// "Any of your Pokémon were Knocked Out during your opponent's last turn": a `knockOut` of a
+/// Pokémon of `player`'s during the opponent's last turn (the global turn before this one when
+/// it's `player`'s turn, else the one before that), in any way. Not one in Pokémon Checkup
+/// after it: Checkup is between turns ("Poison damage takes place in between turns",
+/// [TPCi Rules Team, 2015-02-05](https://compendium.pokegym.net/ruling/1184/), Teammates).
+pub fn knocked_out_last_turn(state: &State, player: Player) -> bool {
+    let Some(turn_player) = state.turn_player() else {
+        return false;
+    };
+    let back = if turn_player == player { 1 } else { 2 };
+    let Some(theirs) = state.turn.checked_sub(back).filter(|&t| t > 0) else {
+        return false;
+    };
+    let mut ended = false;
+    for step in state.history.iter().filter(|step| step.turn == theirs) {
+        match step.action.kind {
+            ActionKind::EndTurn { .. } => ended = true,
+            ActionKind::KnockOut { pokemon }
+                if !ended && state.cards.get(&pokemon).is_some_and(|c| c.owner == player) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// What the player's unknown cards could be: `deck` (their deck at the start) less every
 /// instance of theirs whose card is known, wherever it is. Unknown prizes, the deck's pool
 /// and any other unknown card of theirs are among these.
@@ -634,5 +703,188 @@ mod tests {
         );
         s.submit(Command::PlayBasic { card: benched }).unwrap();
         assert_eq!(abilities_used_this_turn(s.state()), Vec::<Id>::new());
+    }
+
+    mod knock_outs {
+        //! The Knock Out queries over hand-written records: how a Pokémon was Knocked Out
+        //! (`docs/engine.md`, "Knock Outs, prizes and attacks (M8)").
+        use super::super::*;
+        use crate::cards::testing::*;
+        use crate::game::action::{Action, Change, Loc, Note};
+        use crate::game::record::{Node, Record};
+        use std::sync::Arc;
+
+        const MAKUHITA: &str = "MEG-72";
+
+        /// A record written by hand: actions appended as they are, nothing driven.
+        struct Written(Record);
+
+        impl Written {
+            /// Your turn 1 going first, Makuhita against their Makuhita with one Benched.
+            fn new() -> Written {
+                Written(facing(&[MAKUHITA], 0, &[MAKUHITA], 1).record().clone())
+            }
+
+            fn act(mut self, kind: ActionKind, changes: Vec<ChangeKind>) -> Written {
+                let changes = changes
+                    .into_iter()
+                    .map(|kind| Change {
+                        kind,
+                        note: Note::default(),
+                    })
+                    .collect();
+                self.0.nodes.push(Node {
+                    parent: None,
+                    label: None,
+                    called: false,
+                    action: Arc::new(Action {
+                        kind,
+                        changes,
+                        note: Note::default(),
+                    }),
+                });
+                self
+            }
+
+            fn state(&self) -> State {
+                crate::game::fold(&self.0, Some(self.0.nodes.len() - 1)).unwrap()
+            }
+
+            fn active(&self, player: usize) -> Id {
+                self.state().players[player].active.as_ref().unwrap().stack[0]
+            }
+
+            /// Your Active attacks, the action writing `change` to their Active.
+            fn attack(self, change: fn(Id) -> ChangeKind) -> Written {
+                let (yours, theirs) = (self.active(0), self.active(1));
+                self.act(
+                    ActionKind::Attack {
+                        player: 0,
+                        pokemon: yours,
+                        attack: 0,
+                        from: None,
+                    },
+                    vec![change(theirs)],
+                )
+            }
+
+            /// Their Active is Knocked Out: it goes to the discard pile.
+            fn knock_out(self) -> (Written, Id) {
+                let theirs = self.active(1);
+                let w = self.act(
+                    ActionKind::KnockOut { pokemon: theirs },
+                    vec![ChangeKind::Move {
+                        cards: vec![theirs],
+                        to: Loc {
+                            zone: Zone::Discard,
+                            player: None,
+                        },
+                    }],
+                );
+                (w, theirs)
+            }
+
+            fn end_turn(self, player: Player) -> Written {
+                self.act(ActionKind::EndTurn { player }, Vec::new())
+            }
+
+            fn start_turn(self, player: Player) -> Written {
+                self.act(ActionKind::StartTurn { player }, Vec::new())
+            }
+
+            fn checkup(self) -> Written {
+                let theirs = self.active(1);
+                self.act(ActionKind::Checkup, vec![counters(theirs)])
+            }
+
+            /// The knockOut is the last action; the query asks about it there.
+            fn by_attack(&self, pokemon: Id) -> Option<AttackKnockOut> {
+                let state = self.state();
+                knocked_out_by_attack_damage(&state, pokemon, state.history.len() - 1)
+            }
+        }
+
+        fn damage(pokemon: Id) -> ChangeKind {
+            ChangeKind::Damage { pokemon, amount: 80 }
+        }
+
+        fn counters(pokemon: Id) -> ChangeKind {
+            ChangeKind::Counters { pokemon, count: 8 }
+        }
+
+        #[test]
+        fn a_knock_out_right_after_an_attack_whose_damage_hit_it_is_by_damage_from_an_attack() {
+            let w = Written::new();
+            let yours = w.active(0);
+            let w = w.attack(damage);
+            let attack_at = w.state().history.len() - 1;
+            let (w, theirs) = w.knock_out();
+            assert_eq!(
+                w.by_attack(theirs),
+                Some(AttackKnockOut {
+                    player: 0,
+                    attacker: yours,
+                    at: attack_at,
+                })
+            );
+            // The check ladder asks before writing it: the same answer.
+            let before = knocked_out_by_attack_damage(&w.state(), theirs, attack_at + 1);
+            assert_eq!(before.map(|k| k.player), Some(0));
+        }
+
+        #[test]
+        fn damage_counters_an_attacks_text_placed_are_not_damage_from_an_attack() {
+            let (w, theirs) = Written::new().attack(counters).knock_out();
+            assert_eq!(w.by_attack(theirs), None);
+        }
+
+        #[test]
+        fn a_knock_out_in_checkup_is_not_by_damage_from_an_attack() {
+            // The attack's damage before Checkup doesn't make Checkup's Knock Out the attack's.
+            let w = Written::new()
+                .attack(|pokemon| ChangeKind::Damage { pokemon, amount: 60 })
+                .end_turn(0)
+                .checkup();
+            let (w, theirs) = w.knock_out();
+            assert_eq!(w.by_attack(theirs), None);
+        }
+
+        #[test]
+        fn a_knock_out_by_an_attack_is_during_the_attackers_turn() {
+            let (w, _) = Written::new().attack(damage).knock_out();
+            // During your own turn, their last turn is before it.
+            assert!(!knocked_out_last_turn(&w.state(), 1));
+            let w = w.end_turn(0).start_turn(1);
+            assert!(knocked_out_last_turn(&w.state(), 1));
+            // Not yours: none of your Pokémon were Knocked Out.
+            assert!(!knocked_out_last_turn(&w.state(), 0));
+        }
+
+        #[test]
+        fn a_knock_out_by_counters_from_an_attacks_text_is_during_the_turn_too() {
+            let (w, _) = Written::new().attack(counters).knock_out();
+            let w = w.end_turn(0).start_turn(1);
+            assert!(knocked_out_last_turn(&w.state(), 1));
+        }
+
+        #[test]
+        fn a_knock_out_in_checkup_is_between_turns_not_during_the_last_turn() {
+            let (w, _) = Written::new().end_turn(0).checkup().knock_out();
+            let w = w.start_turn(1);
+            assert!(!knocked_out_last_turn(&w.state(), 1));
+        }
+
+        #[test]
+        fn a_knock_out_two_turns_back_is_not_during_the_opponents_last_turn() {
+            let (w, _) = Written::new().attack(damage).knock_out();
+            let w = w
+                .end_turn(0)
+                .start_turn(1)
+                .end_turn(1)
+                .start_turn(0)
+                .end_turn(0)
+                .start_turn(1);
+            assert!(!knocked_out_last_turn(&w.state(), 1));
+        }
     }
 }

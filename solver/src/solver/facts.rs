@@ -383,8 +383,9 @@ impl Condition {
     pub(crate) fn named_in_play(self) -> Option<&'static str> {
         match self {
             Condition::InPlayNamed(name) => Some(name),
-            Condition::PrizesRemaining(_)
+            Condition::PrizesRemaining { .. }
             | Condition::PrizesAtMost { .. }
+            | Condition::KnockedOutLastTurn
             | Condition::DrewCards
             | Condition::PutAnyInDeck => None,
         }
@@ -393,8 +394,16 @@ impl Condition {
     /// `Some(n)` when the condition holds exactly while the player has `n` Prize cards left.
     pub(crate) fn prizes_exactly(self) -> Option<u32> {
         match self {
-            Condition::PrizesRemaining(n) => Some(n),
-            Condition::InPlayNamed(_)
+            Condition::PrizesRemaining {
+                whose: Whose::Yours,
+                n,
+            } => Some(n),
+            Condition::PrizesRemaining {
+                whose: Whose::Opponents,
+                ..
+            }
+            | Condition::KnockedOutLastTurn
+            | Condition::InPlayNamed(_)
             | Condition::PrizesAtMost { .. }
             | Condition::DrewCards
             | Condition::PutAnyInDeck => None,

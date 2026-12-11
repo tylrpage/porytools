@@ -8,7 +8,7 @@
 //! As in the setup, what comes next is worked out from the history (`next`), so a session
 //! opened at any node of a turn goes on from there.
 
-use crate::card_data::{Attack, Card, Damage, Kind, RuleBox};
+use crate::card_data::{Attack, Card, Damage, Kind};
 use std::borrow::Cow;
 use std::cmp::Ordering;
 
@@ -724,12 +724,17 @@ fn knocked_out(s: &Session) -> Vec<(Player, Id)> {
 
 /// The check ladder (`docs/engine.md`, "The loop"), after a complete action or Checkup: every
 /// Pokémon with damage at least its HP is Knocked Out (`knockOut`: it and its attached cards to
-/// the discard pile), then each player takes the Prize cards owed (`TakePrizes`: 1, 2 for a
-/// Pokémon ex, 3 for a Mega Pokémon ex), then a player who took their last wins (`WinCheck`).
-/// Promoting, and losing with no Pokémon, come after (`missing_active`).
+/// the discard pile), then each player takes the Prize cards owed (`TakePrizes`:
+/// `continuous::prizes_owed`, read from every Pokémon Knocked Out before any leaves play), then
+/// a player who took their last wins (`WinCheck`). Promoting, and losing with no Pokémon, come
+/// after (`missing_active`).
 fn knock_out(s: &mut Session) -> Result<(), EngineError> {
     let mut owed = [0u32; 2];
-    for (owner, pokemon) in knocked_out(s) {
+    let out = knocked_out(s);
+    for &(owner, pokemon) in &out {
+        owed[1 - owner as usize] += super::continuous::prizes_owed(s, pokemon);
+    }
+    for (owner, pokemon) in out {
         let me = &s.state.players[owner as usize];
         let pk = me
             .active
@@ -737,12 +742,6 @@ fn knock_out(s: &mut Session) -> Result<(), EngineError> {
             .chain(&me.bench)
             .find(|pk| pk.stack[0] == pokemon)
             .expect("in play");
-        let top = s.card(*pk.stack.last().expect("a Pokémon has cards"));
-        owed[1 - owner as usize] += match top.and_then(|c| c.rule_box()) {
-            None => 1,
-            Some(RuleBox::Ex) => 2,
-            Some(RuleBox::MegaEx) => 3,
-        };
         let cards: Vec<Id> = pk.attached.iter().chain(&pk.stack).copied().collect();
         s.begin(ActionKind::KnockOut { pokemon })?;
         s.change(ChangeKind::Move {

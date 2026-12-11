@@ -137,9 +137,9 @@ pub enum Effect {
     /// A mode whose steps would all do nothing, from what both players can see, isn't offered
     /// (the card rule on effects that would do nothing); with one mode left there's no choice.
     Modes(Vec<Vec<Effect>>),
-    /// "During this turn, …": a continuous effect for the rest of the turn, held by the
-    /// player's Pokémon (`Source::ThisTurn`). Nothing happens as it runs; declared, and no
-    /// query reads it yet (so `cards::support` counts it as not applied).
+    /// "During this turn, …": a continuous effect in force for the player for the rest of the
+    /// turn (`Source::ThisTurn`, `continuous::this_turn`: a step a played Trainer always runs).
+    /// Nothing happens as it runs.
     ThisTurn(Box<super::ContinuousEffect>),
     /// "This Pokémon also does `amount` damage to itself": an attack's self-damage, after its
     /// damage to the opponent (`damage::self_damage`).
@@ -180,8 +180,11 @@ impl Whose {
 /// Something about the table a step's text depends on, checked as the step runs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Condition {
-    /// The player has exactly this many Prize cards remaining.
-    PrizesRemaining(u32),
+    /// `whose` side has exactly this many Prize cards remaining.
+    PrizesRemaining { whose: Whose, n: u32 },
+    /// Any of the player's Pokémon were Knocked Out during their opponent's last turn
+    /// (`queries::knocked_out_last_turn`).
+    KnockedOutLastTurn,
     /// An earlier step of this effect drew a card ("If you drew any cards in this way").
     DrewCards,
     /// The player has a Pokémon with this name in play ("if you have Solrock in play").
@@ -197,7 +200,8 @@ pub enum Condition {
 impl Condition {
     fn holds(self, s: &Session, player: Player) -> bool {
         match self {
-            Condition::PrizesRemaining(n) => prizes_remaining(&s.state, player) == n,
+            Condition::PrizesRemaining { whose, n } => prizes_remaining(&s.state, whose.of(player)) == n,
+            Condition::KnockedOutLastTurn => crate::game::queries::knocked_out_last_turn(&s.state, player),
             Condition::PrizesAtMost { whose, n } => prizes_remaining(&s.state, whose.of(player)) <= n,
             Condition::DrewCards => s.building.as_ref().is_some_and(|b| {
                 b.action.changes.iter().any(
@@ -223,7 +227,9 @@ impl Condition {
     /// Whether what both players can see shows the condition can't hold when its step runs.
     fn cannot_hold(self, s: &Session, player: Player) -> bool {
         match self {
-            Condition::PrizesRemaining(_) | Condition::PrizesAtMost { .. } => false,
+            Condition::PrizesRemaining { .. } | Condition::PrizesAtMost { .. } => false,
+            // The history is public and no step changes it.
+            Condition::KnockedOutLastTurn => !crate::game::queries::knocked_out_last_turn(&s.state, player),
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
             Condition::InPlayNamed(_) | Condition::PutAnyInDeck => false,
@@ -265,6 +271,8 @@ pub enum Property {
     Tera,
     /// A Pokémon ex (Mega Evolution Pokémon ex too).
     Ex,
+    /// A trainer's Pokémon ("Lillie's Pokémon"): its name starts with this and a space.
+    Trainers(&'static str),
 }
 
 /// A Pokémon card's stage.
@@ -377,6 +385,13 @@ impl Filter {
             },
             Property::Tera => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "Tera"),
             Property::Ex => card.kind == Kind::Pokemon && card.tags.iter().any(|t| t == "ex"),
+            Property::Trainers(trainer) => {
+                card.kind == Kind::Pokemon
+                    && card
+                        .name
+                        .strip_prefix(trainer)
+                        .is_some_and(|rest| rest.starts_with(' '))
+            }
         }) || self.or.as_ref().is_some_and(|f| f.passes(card))
     }
 }

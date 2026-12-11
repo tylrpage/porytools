@@ -106,7 +106,9 @@ pub struct Part<'c> {
 
 /// Every part of the card: a Pokémon's Ability and attacks, a Trainer's or Energy's own
 /// effect, then each continuous effect its card file declares, then each "During this turn"
-/// effect in its scripts (`during_this_turn`: no query reads one yet, so never applied).
+/// effect in its scripts (`during_this_turn`): applied as its kind is when a played card's
+/// script always runs it (`continuous::this_turn`), never under a condition, a coin flip, a
+/// mode, or in a Pokémon's script.
 pub fn parts(card: &Card) -> Vec<Part<'_>> {
     let file = of(&card.id);
     let mut out = Vec::new();
@@ -171,13 +173,24 @@ pub fn parts(card: &Card) -> Vec<Part<'_>> {
     for (name, script) in scripts(card, file.map(|def| &def.effect)) {
         let mut declared = Vec::new();
         this_turn(&script.steps, &mut declared);
-        out.extend(declared.into_iter().map(|e| Part {
-            name,
-            affects: match &e.kind {
-                ContinuousKind::Modifier(kind) => Affects::Value(kind.value()),
-                ContinuousKind::Restriction(_) => Affects::Script(When::Turn),
+        let in_force = |e: &ContinuousEffect| {
+            card.kind == Kind::Trainer
+                && script
+                    .steps
+                    .iter()
+                    .any(|step| matches!(step, Effect::ThisTurn(top) if std::ptr::eq(&**top, e)))
+        };
+        out.extend(declared.into_iter().map(|e| match &e.kind {
+            ContinuousKind::Modifier(kind) => Part {
+                name,
+                affects: Affects::Value(kind.value()),
+                applied: in_force(e) && kind.value().applied(),
             },
-            applied: false,
+            ContinuousKind::Restriction(_) => Part {
+                name,
+                affects: Affects::Script(When::Turn),
+                applied: in_force(e),
+            },
         }));
     }
     out
@@ -269,10 +282,22 @@ mod tests {
             ValueKind::Prevent,
             ValueKind::Weakness,
             ValueKind::Resistance,
+            ValueKind::PrizeCards,
         ] {
             assert!(value.applied(), "{value:?}");
         }
-        assert!(!ValueKind::PrizeCards.applied());
+    }
+
+    #[test]
+    fn prize_card_modifiers_are_applied_so_a_goal_that_reads_damage_keeps_them_supported() {
+        // Lillie's Pearl (a Tool's), Briar (a "during this turn" one), M8 03.
+        for print in ["JTG-151", "PRE-100"] {
+            assert_eq!(
+                status_against(card(print), &WITH_DAMAGE),
+                Status::Supported(Review::Draft),
+                "{print}"
+            );
+        }
     }
 
     #[test]

@@ -45,11 +45,11 @@ unsupported there; that's expected.
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
-built: damage other than a flat number ("200+", "30×"), Prize-card modifiers (M8). A
-continuous effect of a kind declared but not applied yet (Prize cards) is fine: support is against the analyses offered (ADR 0006,
+built: damage other than a flat number ("200+", "30×"). A
+continuous effect of a kind declared but not applied yet is fine: support is against the analyses offered (ADR 0006,
 `docs/engine.md`, "Status"): a part without its effect makes the card unsupported only when an
 offered goal kind under an offered horizon reads what it affects (`cards::support::reads`).
-So a Prize-card modifier leaves a card supported while no goal reads Prize cards;
+So such a modifier leaves a card supported while no goal reads its value;
 attack text always counts (the setup horizons span your turn 1). The only exceptions are Zeraora (TEF-57),
 Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
 attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has
@@ -139,7 +139,7 @@ The card's kind is one of:
   less") is a modifier there with `.of_attack("Name")`. The `card!` macro sets each
   effect's source from where it's declared. Attack cost, Retreat Cost, the restrictions, HP
   and the damage order's kinds (damage done and taken, prevention, Weakness/Resistance)
-  apply; Prize cards are declared now and applied later in M8.
+  and Prize cards apply.
 
 A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
 use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
@@ -168,6 +168,8 @@ card that added it. Read the doc comment before using a word.
 | `drew_any()` | "If you drew any cards in this way" | Dudunsparce |
 | `put_any_in_deck()` | "If they put any cards on the bottom of their deck in this way" | Special Red Card |
 | `prizes_remaining(n)` | "If you have exactly n Prize cards remaining" | Lillie's Determination |
+| `opponent_has_prizes(n)` | "if your opponent has exactly n Prize cards remaining" | Briar |
+| `knocked_out_during_opponents_last_turn()` | "if any of your Pokémon were Knocked Out during your opponent's last turn" (not in Checkup between turns) | Unfair Stamp (written, not registered yet) |
 | `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
 
 **Steps**
@@ -199,7 +201,7 @@ card that added it. Read the doc comment before using a word.
 | `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon | Wondrous Patch |
 | `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand | Strange Timepiece |
 | `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck | Dudunsparce |
-| `during_this_turn(effect)` | "During this turn, …" + a continuous effect (Kieran: `damage_done(30).to(opponents_active().that(pokemon().ex()))`); declared, never applied yet, so its value's goals make the card unsupported | Kieran |
+| `during_this_turn(effect)` | "During this turn, …" + a continuous effect, in force for your side for the rest of the turn when the played Trainer always runs it (Briar); inside a mode not applied yet (Kieran's `damage_done(30).to(opponents_active().that(pokemon().ex()))`), so its value's goals make the card unsupported | Kieran, Briar |
 | `more_damage_this_turn(n)` | "During this turn, your Pokémon's attacks do n more damage to your opponent's Active Pokémon" | test-only kit (M6 35) |
 | `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |
@@ -233,6 +235,7 @@ card that added it. Read the doc comment before using a word.
 | `.without_rule_box()` | "that doesn't have a Rule Box" | Poké Pad |
 | `.hp_at_most(n)` | "with 70 HP or less" (printed HP) | Buddy-Buddy Poffin |
 | `.of_type(Fighting)` | "a Basic Fighting Energy card", "a Basic Fighting Pokémon" (any type) | Fighting Gong |
+| `.of_trainer("Lillie's")` | "Lillie's Pokémon" (the name starts with it) | Lillie's Pearl |
 | `.or(filter)` | "a Pokémon or a Basic Energy card" (one `.or` per filter; a property after it panics) | Night Stretcher |
 
 **Counts**
@@ -271,7 +274,8 @@ card that added it. Read the doc comment before using a word.
 | `cant_play_ace_spec()` | "can't play any ACE SPEC cards from their hand" | Genesect |
 | `no_special_conditions()` | "recovers from all Special Conditions and can't be affected by any Special Conditions" | Festival Grounds |
 | `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()` ("… by attacks from your opponent's Pokémon"), `prevent_all_damage_from_attacks()` ("… by attacks", self-damage too), `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)` | M8's kinds, applied (HP: Knock Outs; the rest: the damage order) | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`), test-only Guard Test Tool (`prevent_all_damage_from_attacks`) |
-| `prize_cards(1)` | "your opponent takes 1 more Prize card": declared, not applied yet | — |
+| `prize_cards(1)` | "your opponent takes 1 more Prize card" (−1: "1 fewer") for Knocking Out the target, read at the Knock Out | Lillie's Pearl, Briar |
+| `.if_knocked_out_by(attack_damage())` | on `prize_cards`: "if … is Knocked Out by damage from an attack from your opponent's Pokémon"; `attack_damage().used_by(pokemon().tera())`: "… used by your Tera Pokémon" | Lillie's Pearl, Briar |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
 | `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
 
@@ -294,7 +298,7 @@ Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`)
 (`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
 self-damage and a triggered Ability),
-Nighttime Mine (`asc/`, a Stadium), Flutter Mane and Genesect (restrictions from an
+Nighttime Mine (`asc/`, a Stadium), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
 (attacks), Riolu and Mega Lucario ex (`asc/`, a lockout).

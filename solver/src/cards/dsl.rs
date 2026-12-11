@@ -326,10 +326,12 @@ pub fn choose_one<M: Into<Script>>(modes: impl IntoIterator<Item = M>) -> Effect
 /// "During this turn, …" followed by a continuous effect (a modifier or a restriction):
 /// `during_this_turn(damage_done(30).to(opponents_active().that(pokemon().ex())))` is "During
 /// this turn, attacks used by your Pokémon do 30 more damage to your opponent's Active Pokémon
-/// ex". The player's Pokémon hold it for the rest of the turn (`Source::ThisTurn`). No choice;
-/// it writes nothing and never does nothing. Declared: no query reads it yet, whatever its
-/// kind, so its part counts as not applied (`cards::support`) and an offered goal that reads
-/// its value leaves the card unsupported. Added by Kieran PRE-113.
+/// ex". In force for the player for the rest of the turn (`Source::ThisTurn`,
+/// `continuous::this_turn`), read by its kind's queries like any continuous effect, when it is
+/// a step a played Trainer always runs. Inside a mode, a condition or a coin flip it isn't
+/// applied yet (`cards::support`): an offered goal that reads its value leaves the card
+/// unsupported. No choice; it writes nothing and never does nothing. Added by Kieran PRE-113;
+/// applied from Briar PRE-100.
 pub fn during_this_turn(effect: ContinuousEffect) -> Effect {
     Effect::ThisTurn(Box::new(ContinuousEffect {
         source: Source::ThisTurn,
@@ -638,7 +640,28 @@ impl Effect {
 /// "If you have exactly `n` Prize cards remaining": your prize count is public. For `instead`
 /// or `when`. Never counted as unable to hold.
 pub fn prizes_remaining(n: u32) -> Condition {
-    Condition::PrizesRemaining(n)
+    Condition::PrizesRemaining {
+        whose: Whose::Yours,
+        n,
+    }
+}
+
+/// "if your opponent has exactly `n` Prize cards remaining" (Briar, with `provided`: the card
+/// can't be played otherwise, `ConditionNotMet`). The prize count is public. No choice, no
+/// change.
+pub fn opponent_has_prizes(n: u32) -> Condition {
+    Condition::PrizesRemaining {
+        whose: Whose::Opponents,
+        n,
+    }
+}
+
+/// "if any of your Pokémon were Knocked Out during your opponent's last turn" (Unfair Stamp,
+/// with `provided`: `ConditionNotMet` otherwise), in any way, but not in Pokémon Checkup
+/// between turns (`queries::knocked_out_last_turn`). The history is public. No choice, no
+/// change.
+pub fn knocked_out_during_opponents_last_turn() -> Condition {
+    Condition::KnockedOutLastTurn
 }
 
 impl Effect {
@@ -805,6 +828,14 @@ impl Filter {
         self
     }
 
+    /// "Lillie's Pokémon" (`pokemon().of_trainer("Lillie's")`): a Pokémon whose name starts
+    /// with that trainer's name and a space ("Lillie's Clefairy ex").
+    pub fn of_trainer(mut self, trainer: &'static str) -> Filter {
+        assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
+        self.all.push(Property::Trainers(trainer));
+        self
+    }
+
     /// "Tera Pokémon": a Pokémon card with the Tera tag.
     pub fn tera(mut self) -> Filter {
         assert!(self.or.is_none(), "a property after .or(…) is ambiguous");
@@ -829,12 +860,12 @@ impl Filter {
 // names other targets, `.when_holder(…)` and `.while_holder(…)` a condition. They have no
 // choices and write no changes: the queries of their kind read them each time. Attack cost,
 // Retreat Cost and the restrictions are applied from M6b, HP from M8 01, the damage order's
-// kinds from M8 02; Prize cards are declared now and applied later in M8.
+// kinds from M8 02, Prize cards from M8 03.
 
 pub use crate::engine::continuous::Source;
 pub use crate::engine::{
-    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, ModifierKind, Prevented, Restriction, Role,
-    Target,
+    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, KnockedOutBy, ModifierKind, Prevented,
+    Prizes, Restriction, Role, Target,
 };
 
 fn continuous(kind: ContinuousKind) -> ContinuousEffect {
@@ -933,10 +964,36 @@ pub fn resistance(now: Option<Type>) -> ContinuousEffect {
     modifier(ModifierKind::Resistance(now))
 }
 
-/// "your opponent takes 1 more Prize card" (`prize_cards(1)`) for Knocking Out the target.
-/// Declared; applied in M8.
+/// "your opponent takes 1 more Prize card" (`prize_cards(1)`, −1 for "1 fewer") for Knocking
+/// Out the target, in any way unless `.if_knocked_out_by(…)` says how. Read at the Knock Out
+/// from the Pokémon as it was (`continuous::prizes_owed`): the changes add up, not below 0.
+/// With `during_this_turn`, "take 1 more Prize card" (Briar). No choice, no change.
 pub fn prize_cards(by: i32) -> ContinuousEffect {
-    modifier(ModifierKind::PrizeCards(Amount::By(by)))
+    modifier(ModifierKind::PrizeCards(Prizes {
+        amount: Amount::By(by),
+        when: KnockedOutBy::Any,
+    }))
+}
+
+/// "Knocked Out by damage from an attack from your opponent's Pokémon": the Knock Out comes
+/// right after an attack of the opponent's whose damage hit the Pokémon (not damage counters
+/// its text placed, not Checkup, not an Ability; `queries::knocked_out_by_attack_damage`).
+/// For `.if_knocked_out_by(…)`; `.used_by(filter)` for "an attack used by your Tera Pokémon".
+pub fn attack_damage() -> KnockedOutBy {
+    KnockedOutBy::AttackDamage { attacker: None }
+}
+
+impl KnockedOutBy {
+    /// "… from an attack used by your Tera Pokémon": `attack_damage().used_by(pokemon().tera())`,
+    /// the attacking Pokémon's top card as it attacked passes the filter.
+    pub fn used_by(self, filter: Filter) -> KnockedOutBy {
+        match self {
+            KnockedOutBy::AttackDamage { .. } => KnockedOutBy::AttackDamage {
+                attacker: Some(filter),
+            },
+            other => panic!("only attack_damage() has an attacker, not {other:?}"),
+        }
+    }
 }
 
 /// The holder: "the Pokémon this card is attached to", "this Pokémon" (the default).
@@ -1070,6 +1127,17 @@ impl ContinuousEffect {
     /// Tool attached": `.while_holder(has_a_tool_attached())`). A Stadium's never holds.
     pub fn while_holder(mut self, is: InPlay) -> ContinuousEffect {
         self.holder_is = Some(is);
+        self
+    }
+
+    /// On a Prize-card modifier: only when the target was Knocked Out so ("If the … Pokémon this
+    /// card is attached to is Knocked Out by damage from an attack from your opponent's
+    /// Pokémon": `.if_knocked_out_by(attack_damage())`). Panics on any other modifier.
+    pub fn if_knocked_out_by(mut self, when: KnockedOutBy) -> ContinuousEffect {
+        match &mut self.kind {
+            ContinuousKind::Modifier(ModifierKind::PrizeCards(prizes)) => prizes.when = when,
+            other => panic!("only prize_cards(…) has a Knock Out condition, not {other:?}"),
+        }
         self
     }
 

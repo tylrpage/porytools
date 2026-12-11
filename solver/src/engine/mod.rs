@@ -51,8 +51,8 @@ use crate::game::{self, Id, Player, Print, Record, State, Viewer};
 use crate::profile::profile;
 
 pub use continuous::{
-    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, ModifierKind, Prevented, Restriction, Role,
-    Target, ValueKind, modified_cost,
+    Amount, ContinuousEffect, ContinuousKind, CostChange, InPlay, KnockedOutBy, ModifierKind, Prevented,
+    Prizes, Restriction, Role, Target, ValueKind, modified_cost,
 };
 pub use effect::{Condition, Count, Each, Effect, Filter, Property, Stage, Type, Whose, skips_stage_1};
 pub use lockout::{Locked, Lockout, Lockouts};
