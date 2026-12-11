@@ -276,8 +276,8 @@ enum Step {
         player: Player,
         onto: Id,
     },
-    /// An `Attach`, once its card is chosen: which Pokémon it goes onto (`effect` is the
-    /// `Attach`).
+    /// An `Attach` or a `MoveAttached`, once its card is chosen: which Pokémon it goes onto
+    /// (`effect` is the `Attach` or the `MoveAttached`).
     AttachOnto {
         player: Player,
         card: Id,
@@ -374,6 +374,9 @@ pub enum ChoiceKind {
     Benched,
     /// Which of the player's Pokémon in play (by its bottom card), e.g. Rare Candy's Basic.
     InPlay,
+    /// Which card attached to the player's Pokémon (by card), e.g. the Basic Energy Energy
+    /// Switch moves.
+    Attached,
     /// Which Evolution card from the hand to evolve with (Rare Candy's Stage 2): one option
     /// per print.
     Evolution,

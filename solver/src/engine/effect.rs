@@ -116,6 +116,11 @@ pub enum Effect {
         to: Zone,
         onto: Filter,
     },
+    /// The player moves a card attached to 1 of their Pokémon that passes `filter` to another
+    /// of their Pokémon (Energy Switch): a choice of the card, then of the Pokémon.
+    MoveAttached {
+        filter: Filter,
+    },
     /// The player devolves 1 of their evolved Pokémon whose top card passes `filter`, putting
     /// the Evolution cards they choose from the top of it into their hand. It can't evolve
     /// again this turn (`devolved_this_turn`).
@@ -847,6 +852,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
             onto,
         } => discard_found(s, player, filter).is_empty() || attach_targets(s, player, *to, onto).is_empty(),
         Effect::Attach { .. } => false,
+        Effect::MoveAttached { filter } => movable_attached(s, player, filter).is_empty(),
         Effect::Devolve { filter } => devolve_targets(s, player, filter).is_empty(),
         Effect::HandToDeckBottom { whose } => s.state.players[whose.of(player) as usize].hand.is_empty(),
         Effect::OpponentDraws { .. } => opponent.deck.size() == 0,
@@ -978,6 +984,33 @@ fn attach_targets(s: &Session, player: Player, to: Zone, onto: &Filter) -> Vec<I
                 .and_then(|&id| s.card(id))
                 .is_some_and(|c| onto.passes(c))
         })
+        .map(|pk| pk.stack[0])
+        .collect()
+}
+
+/// The cards attached to the player's Pokémon that pass `filter`, the Active's first; none
+/// with fewer than 2 Pokémon in play (no other Pokémon to move one to).
+fn movable_attached(s: &Session, player: Player, filter: &Filter) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    if me.active.iter().count() + me.bench.len() < 2 {
+        return Vec::new();
+    }
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .flat_map(|pk| pk.attached.iter().copied())
+        .filter(|&id| s.card(id).is_some_and(|c| filter.passes(c)))
+        .collect()
+}
+
+/// The player's Pokémon in play (by bottom card) but the one `card` is attached to, the
+/// Active first.
+fn other_pokemon(s: &Session, player: Player, card: Id) -> Vec<Id> {
+    let me = &s.state.players[player as usize];
+    me.active
+        .iter()
+        .chain(&me.bench)
+        .filter(|pk| !pk.attached.contains(&card))
         .map(|pk| pk.stack[0])
         .collect()
 }
@@ -1419,6 +1452,29 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
+            Effect::MoveAttached { ref filter } => {
+                let found = movable_attached(s, player, filter);
+                if found.is_empty() {
+                    return Ok(None);
+                }
+                if let [card] = found[..] {
+                    s.queue.push_front(Step::AttachOnto {
+                        player,
+                        card,
+                        effect: effect.clone(),
+                    });
+                    return Ok(None);
+                }
+                let choice = Choice {
+                    player,
+                    kind: ChoiceKind::Attached,
+                    options: found.into_iter().map(Pick::Card).collect(),
+                    min: 1,
+                    max: 1,
+                    only: Vec::new(),
+                };
+                s.wait(step, Pause::Choice(choice))
+            }
             Effect::Devolve { ref filter } => {
                 let targets = devolve_targets(s, player, filter);
                 if targets.is_empty() {
@@ -1717,6 +1773,25 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             };
             s.wait(step, Pause::Choice(choice))
         }
+        Step::AttachOnto {
+            player,
+            card,
+            effect: Effect::MoveAttached { .. },
+        } => {
+            let targets = other_pokemon(s, player, card);
+            if let [only] = targets[..] {
+                return attach(s, card, only).map(|()| None);
+            }
+            let choice = Choice {
+                player,
+                kind: ChoiceKind::InPlay,
+                options: targets.into_iter().map(Pick::Card).collect(),
+                min: 1,
+                max: 1,
+                only: Vec::new(),
+            };
+            s.wait(step, Pause::Choice(choice))
+        }
         Step::DevolveTo { player, pokemon } => {
             // The cards it can devolve to: every card of its stack but the top one.
             let below = devolve_options(s, player, pokemon);
@@ -1875,6 +1950,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::DrawUntil { .. }
         | Effect::DrawFor { .. }
         | Effect::Devolve { .. }
+        | Effect::MoveAttached { .. }
         | Effect::HandToDeckBottom { .. }
         | Effect::OpponentDraws { .. }
         | Effect::DiscardTools { .. }
@@ -2017,7 +2093,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
             let cards = picks.into_iter().map(card_pick).collect();
             put_found(s, cards, to)
         }
-        Effect::Attach { .. } => {
+        Effect::Attach { .. } | Effect::MoveAttached { .. } => {
             let card = card_pick(picks.into_iter().next().expect("min 1"));
             s.queue.push_front(Step::AttachOnto { player, card, effect });
             Ok(())

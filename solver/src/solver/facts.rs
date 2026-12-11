@@ -301,6 +301,16 @@ impl Effect {
                 attaches: 1,
                 ..q
             },
+            // A move between the player's Pokémon: no line rule reads it yet. It can add one
+            // Energy to a Pokémon (the Energy cap), and reads every Pokémon in play.
+            Effect::MoveAttached { .. } => EffectFacts {
+                harmless: false,
+                classified: false,
+                reads_in_play: Some(&ANY),
+                moves_cards: true,
+                attaches: 1,
+                ..q
+            },
             Effect::Devolve { filter } => EffectFacts {
                 harmless: false,
                 classified: false,

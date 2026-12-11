@@ -2,6 +2,7 @@
 
 pub(super) mod abra;
 pub(super) mod alakazam;
+pub(super) mod energy_switch;
 pub(super) mod hariyama;
 pub(super) mod kadabra;
 pub(super) mod mega_kangaskhan_ex;

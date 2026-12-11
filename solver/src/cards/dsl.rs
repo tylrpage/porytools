@@ -575,6 +575,19 @@ pub fn attach(from: Zone, filter: Filter, to: Zone, onto: Filter) -> Effect {
     }
 }
 
+/// "Move a Basic Energy from 1 of your Pokémon to another of your Pokémon":
+/// `move_between_your_pokemon(basic_energy())`.
+///
+/// Choices: an `Attached` choice of a card attached to the player's Pokémon that passes
+/// `filter` (by card, the Active's first; exactly 1; none with one), then an `InPlay` choice of
+/// another of their Pokémon (by bottom card, the Active first; exactly 1; none with one).
+/// Writes one `move` onto that Pokémon. It is not the turn's Energy attachment. It would do
+/// nothing (`WouldHaveNoEffect`) when no attached card passes `filter` or the player has
+/// fewer than 2 Pokémon in play. Added by Energy Switch.
+pub fn move_between_your_pokemon(filter: Filter) -> Effect {
+    Effect::MoveAttached { filter }
+}
+
 /// "Devolve 1 of your evolved Psychic Pokémon by putting any number of Evolution cards on it
 /// into your hand. (That Pokémon can't evolve this turn.)": `devolve(pokemon().of_type(Psychic))`.
 ///
@@ -680,6 +693,14 @@ pub fn on_opponents_benched_in_any_way() -> CountersOn {
 /// Added by Riolu ASC-112 and Mega Lucario ex ASC-113.
 pub fn this_pokemon_cant_use_next_turn(attack: &'static str) -> Effect {
     Effect::Lockout(Lockout::ThisPokemonCantUse(attack))
+}
+
+/// "During your next turn, this Pokémon can't attack." A lockout, read as
+/// `this_pokemon_cant_use_next_turn` is, for every attack of the Pokémon: `AttackLockedOut`
+/// on its user's next turn while it has stayed in the Active Spot, neither evolving nor
+/// devolving. Only as a step the attack always runs. Added by Latias ex SSP-76.
+pub fn this_pokemon_cant_attack_next_turn() -> Effect {
+    Effect::Lockout(Lockout::ThisPokemonCantAttack)
 }
 
 /// "During your opponent's next turn, the Defending Pokémon can't attack." A lockout, read as

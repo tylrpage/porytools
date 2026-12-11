@@ -208,6 +208,7 @@ card that added it. Read the doc comment before using a word.
 | `switch_in_opponents_benched()` | switch in 1 of your opponent's Benched Pokémon | Boss's Orders |
 | `evolve_skipping_stage_1()` | Rare Candy's evolve | Rare Candy |
 | `attach(Discard, filter, Bench, onto)` | attach a … card from your discard pile to 1 of your Benched … Pokémon | Wondrous Patch |
+| `move_between_your_pokemon(filter)` | Move a Basic Energy from 1 of your Pokémon to another of your Pokémon (an `Attached` choice of the card, then an `InPlay` choice of another Pokémon; none with one; would do nothing with no such card attached or one Pokémon in play) | Energy Switch |
 | `devolve(filter)` | devolve 1 of your evolved … Pokémon by putting any number of Evolution cards on it into your hand | Strange Timepiece |
 | `shuffle_this_pokemon_into_deck()` | shuffle this Pokémon and all attached cards into your deck | Dudunsparce |
 | `during_this_turn(effect)` | "During this turn, …" + a continuous effect, in force for your side for the rest of the turn when the played Trainer always runs it (Briar); inside a mode not applied yet (Kieran's `damage_done(30).to(opponents_active().that(pokemon().ex()))`), so its value's goals make the card unsupported | Kieran, Briar |
@@ -241,6 +242,7 @@ card that added it. Read the doc comment before using a word.
 | Word | Text it means | Added by |
 |---|---|---|
 | `this_pokemon_cant_use_next_turn("Mega Brave")` | "During your next turn, this Pokémon can't use Mega Brave." | Riolu ASC-112, Mega Lucario ex |
+| `this_pokemon_cant_attack_next_turn()` | "During your next turn, this Pokémon can't attack." | Latias ex |
 | `defending_cant_attack_next_turn()` | "During your opponent's next turn, the Defending Pokémon can't attack." | M6b 05 (test-only Clinging Test Pokémon) |
 | `defending_cant_retreat_next_turn()` | "During your opponent's next turn, the Defending Pokémon can't retreat." | test-only Clinging Test Pokémon |
 | `opponent_cant_play_items_next_turn()` | "During your opponent's next turn, they can't play any Item cards from their hand." | test-only Clinging Test Pokémon |

@@ -17,6 +17,8 @@ pub enum Lockout {
     /// "During your next turn, this Pokémon can't use <attack>." Ends when the Pokémon moves
     /// to the Bench, evolves or devolves.
     ThisPokemonCantUse(&'static str),
+    /// "During your next turn, this Pokémon can't attack." Ends as above.
+    ThisPokemonCantAttack,
     /// "During your opponent's next turn, the Defending Pokémon can't attack." Ends as above.
     DefendingCantAttack,
     /// "During your opponent's next turn, the Defending Pokémon can't retreat." Ends as above.
@@ -121,6 +123,11 @@ pub fn lockouts(s: &Session, player: Player) -> Lockouts {
                 (Lockout::ThisPokemonCantUse(name), true) => {
                     if stayed_active_since(state, pokemon, index) {
                         out.pokemon.push((pokemon, Locked::Attack(name)));
+                    }
+                }
+                (Lockout::ThisPokemonCantAttack, true) => {
+                    if stayed_active_since(state, pokemon, index) {
+                        out.pokemon.push((pokemon, Locked::AnyAttack));
                     }
                 }
                 (Lockout::DefendingCantAttack, false) => {

@@ -26,6 +26,7 @@ pub fn drive_until(s: &mut Session, stop: impl Fn(&Session) -> bool) {
                     | ChoiceKind::Promote
                     | ChoiceKind::TriggerOrder
                     | ChoiceKind::Devolve
+                    | ChoiceKind::Attached
                     | ChoiceKind::Mode => c.options[..c.min as usize].to_vec(),
                     ChoiceKind::Search | ChoiceKind::May => c.options[..c.max as usize].to_vec(),
                 };
