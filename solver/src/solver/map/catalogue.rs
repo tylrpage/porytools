@@ -50,13 +50,15 @@ pub(crate) enum Source {
 
 /// One thing an effect moves: the player's own cards passing `cards`, from one place to
 /// another; with `onto`, each goes on top of a Pokémon at `to` that it evolves from (the card's
-/// own "Evolves from", in the card data).
+/// own "Evolves from", in the card data). `drawn`: whichever cards come off the deck (a draw),
+/// not chosen.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Moved {
     pub(crate) cards: Filter,
     pub(crate) from: Spot,
     pub(crate) to: Spot,
     pub(crate) onto: bool,
+    pub(crate) drawn: bool,
 }
 
 impl Moved {
@@ -66,6 +68,7 @@ impl Moved {
             from,
             to,
             onto: false,
+            drawn: false,
         }
     }
 }
@@ -121,7 +124,9 @@ impl Catalogue {
                 read(&ability.script, &source, &needs, &mut entries);
             }
             if let Some(script) = cards::attach_script(card) {
-                let needs = vec![Piece::InHand(Group::print(print))];
+                // Fired only by the turn's attachment from the hand (`docs/engine.md`, "Attach
+                // trigger").
+                let needs = vec![Piece::InHand(Group::print(print)), Piece::AttachmentNotUsed];
                 read(
                     script,
                     &Source::AttachTrigger(print.clone()),
@@ -141,6 +146,7 @@ fn actions() -> Vec<Entry> {
     let basic = crate::cards::dsl::basic_pokemon();
     let tool = crate::cards::dsl::pokemon_tool();
     let stadium = crate::cards::dsl::stadium_card();
+    let evolution = crate::cards::dsl::evolution_pokemon();
     let entry = |action, needs, moves| Entry {
         source: Source::Action(action),
         modes: Vec::new(),
@@ -177,7 +183,7 @@ fn actions() -> Vec<Entry> {
                 .into_iter()
                 .map(|to| Moved {
                     onto: true,
-                    ..Moved::new(&ANY, Spot::Hand, to)
+                    ..Moved::new(&evolution, Spot::Hand, to)
                 })
                 .collect(),
         ),
@@ -205,29 +211,83 @@ fn read(script: &Script, source: &Source, needs: &[Piece], out: &mut Vec<Entry>)
     }
 }
 
-/// The effect, and inside a "Choose 1" each mode's steps with the mode noted. A `When` or a
-/// coin flip isn't walked into yet: its condition or its chance is not a need the map holds.
+/// The effect, and inside a "Choose 1" each mode's steps with the mode noted, and the effects
+/// a `When` or a coin flip runs: their condition or their chance is not a need the map holds
+/// (the engine decides it when the play is proposed).
+///
+/// A move of the Pokémon using the Ability ("this Pokémon") needs it at the place the move
+/// takes it from; one out of play from the Active Spot also moves a Benched Pokémon to the
+/// Active Spot, the rulebook's promotion when the Active leaves play.
 fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>, out: &mut Vec<Entry>) {
-    if let Effect::Modes(all) = effect {
-        for (i, steps) in all.iter().enumerate() {
-            modes.push(i as u32);
-            for step in steps {
-                walk(step, source, needs, modes, out);
+    match effect {
+        Effect::Modes(all) => {
+            for (i, steps) in all.iter().enumerate() {
+                modes.push(i as u32);
+                for step in steps {
+                    walk(step, source, needs, modes, out);
+                }
+                modes.pop();
             }
-            modes.pop();
+            return;
         }
-        return;
+        Effect::When { then, .. } => return walk(then, source, needs, modes, out),
+        Effect::FlipCoin { heads } => {
+            if let Some(heads) = heads {
+                walk(heads, source, needs, modes, out);
+            }
+            return;
+        }
+        _ => {}
     }
-    let moves: Vec<Moved> = effect
-        .moves()
-        .into_iter()
-        .map(|m| Moved::new(m.cards, m.from, m.to))
-        .collect();
+    let facts = effect.moves();
+    let mut moves = Vec::new();
+    for m in facts.iter().filter(|m| !m.this) {
+        moves.push(Moved {
+            drawn: m.drawn,
+            ..Moved::new(m.cards, m.from, m.to)
+        });
+    }
     if !moves.is_empty() {
         out.push(Entry {
             source: source.clone(),
             modes: modes.clone(),
             needs: needs.to_vec(),
+            moves,
+        });
+    }
+    let Source::Ability { print, .. } = source else {
+        return;
+    };
+    for m in facts.iter().filter(|m| m.this) {
+        let at = match m.from {
+            Spot::Active => At::Active,
+            Spot::Bench => At::Bench,
+            _ => continue,
+        };
+        let this = Piece::Pokemon {
+            cards: Group::print(print),
+            at,
+        };
+        let mut moves = vec![Moved::new(m.cards, m.from, m.to)];
+        let out_of_play = !matches!(m.to, Spot::Active | Spot::Bench);
+        if m.from == Spot::Active && out_of_play {
+            moves.push(Moved::new(&ANY, Spot::Bench, Spot::Active));
+        }
+        // "In play" narrowed to the place.
+        let needs = needs
+            .iter()
+            .map(|n| match n {
+                Piece::Pokemon {
+                    cards,
+                    at: At::InPlay,
+                } if *cards == Group::print(print) => this.clone(),
+                other => other.clone(),
+            })
+            .collect();
+        out.push(Entry {
+            source: source.clone(),
+            modes: modes.clone(),
+            needs,
             moves,
         });
     }

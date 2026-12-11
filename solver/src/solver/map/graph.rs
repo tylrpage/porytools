@@ -403,6 +403,10 @@ pub(crate) struct Way {
     pub(crate) onto: Option<usize>,
     /// Where its move puts the cards.
     pub(crate) to: Spot,
+    /// A draw (ADR 0010): whichever cards come off the deck, so nothing is under it in the
+    /// map. Its need of a card of the piece's group in the deck (as the player knows it) is a
+    /// condition read from the position, never grown.
+    pub(crate) drawn: bool,
 }
 
 /// Whether a way can be played now (ADR 0010): alive (every need holds), unmet (one doesn't,
@@ -494,12 +498,12 @@ impl Map {
         above.push(piece);
         for entry in 0..self.catalogue.entries.len() {
             let e = &self.catalogue.entries[entry];
-            let served: Vec<(Vec<Piece>, Spot)> = e
+            let served: Vec<(Vec<Piece>, Spot, bool)> = e
                 .moves
                 .iter()
-                .filter_map(|m| Some((self.pieces[piece].served_by(m, cards, prints)?, m.to)))
+                .filter_map(|m| Some((self.pieces[piece].served_by(m, cards, prints)?, m.to, m.drawn)))
                 .collect();
-            for (by_move, to) in served {
+            for (by_move, to, drawn) in served {
                 let own = self.catalogue.entries[entry].needs.clone();
                 let mut needs: Vec<usize> = own.into_iter().map(|p| self.node(p)).collect();
                 let by_move: Vec<usize> = by_move.into_iter().map(|p| self.node(p)).collect();
@@ -518,13 +522,17 @@ impl Map {
                     moved: by_move.first().copied(),
                     onto: by_move.get(1).copied(),
                     to,
+                    drawn,
                 };
+                let deck = way.moved.filter(|_| drawn);
                 if !self.ways.contains(&way) {
                     self.ways.push(way);
                     self.ways_to[piece].push(self.ways.len() - 1);
                 }
                 for need in needs {
-                    self.grow(cards, prints, need, above, grown);
+                    if Some(need) != deck {
+                        self.grow(cards, prints, need, above, grown);
+                    }
                 }
             }
         }
@@ -646,6 +654,16 @@ impl Map {
         above
             .iter()
             .any(|&a| a == piece || self.pieces[piece].narrows(&self.pieces[a]))
+    }
+
+    /// Whether the way is dead for the turn at the position (ADR 0010): a need that is a limit
+    /// of the turn, spent (the retreat or the turn's attachment used), so no play this turn
+    /// makes it again.
+    pub(crate) fn dead_for_the_turn(&self, way: usize, s: &Session, player: Player) -> bool {
+        self.ways[way]
+            .needs
+            .iter()
+            .any(|&n| self.pieces[n].never_again_this_turn() && !self.pieces[n].holds(s, player))
     }
 
     /// Whether the piece has a way that isn't dead.

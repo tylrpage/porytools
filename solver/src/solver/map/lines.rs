@@ -1,9 +1,12 @@
 //! The lines (ADR 0010, "The engine is asked"): from the goal piece down its ways, each way's
 //! needs made first, then the way's play proposed to the engine, which decides. A refused play
 //! drops the line (ADR 0007). A chance step on a play (a draw, the first deck search's
-//! `Prizes` chance, a coin flip) branches over the outcomes the map tells apart
-//! (`chance.rs`), each followed on: a line's ends are the outcomes where its piece holds, and
-//! its odds their chances summed; the best line is taken. A way whose play leaves its piece
+//! `Prizes` chance, a coin flip) branches over the outcomes the map tells apart (the draw
+//! groups, `chance.rs`); after the play, at each outcome **the map is read again** from the
+//! goal (`Lines::value`), so no play before a chance step depends on its outcome. A line's
+//! ends are where the goal holds; its odds their chances summed; the best line is taken, so
+//! two ways that conflict (one moves away what the other needs) are each tried and the better
+//! kept. A way whose play leaves its piece
 //! short (one Energy of a Retreat Cost of two) is followed by the piece's other ways from
 //! there, each way once. A way to a piece the
 //! engine works out (the Retreat Cost paid) is played with the card and place the engine found
@@ -19,8 +22,13 @@ use super::chance;
 use super::graph::{At, Map, Piece};
 use crate::solver::facts::Spot;
 
-/// A play's ends: each session after it, its chance, and the play to it.
-type Ends<'c> = Vec<(Session<'c>, f64, MapPlay)>;
+/// A play's ends: each session after it, its chance, the play to it, and whether a chance step
+/// was on the way.
+type Ends<'c> = Vec<(Session<'c>, f64, MapPlay, bool)>;
+
+/// How deep the map is read again after chance steps on one line, at most: each read follows
+/// a chance step that spends a card or a limit of the turn, so a real line stays far below it.
+const MAX_READS: usize = 64;
 
 /// One play of a line: what it is, and the commands and answers that play it.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,9 +46,21 @@ pub(crate) struct Tried {
     pub(crate) plays: Vec<MapPlay>,
     /// The chance of the outcomes the line passed through (1 with no chance step on it).
     pub(crate) p: f64,
-    /// `Ok(true)`: the piece it serves holds after it; `Ok(false)`: played, the piece still
-    /// short, the piece's other ways follow; `Err`: why the line was dropped.
-    pub(crate) end: Result<bool, String>,
+    pub(crate) end: End,
+}
+
+/// How a line tried ended.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum End {
+    /// The piece it serves holds after it.
+    Makes,
+    /// Played, the piece still short: the piece's other ways follow.
+    Short,
+    /// A chance step was on it: the map read again from the goal at this outcome, which then
+    /// makes the goal with this chance.
+    ReadAgain(f64),
+    /// Why the line was dropped.
+    Dropped(String),
 }
 
 /// One end of a line: the session there, its chance from where the line began, and the plays
@@ -50,6 +70,9 @@ pub(crate) struct Branch<'c> {
     pub(crate) s: Session<'c>,
     pub(crate) p: f64,
     pub(crate) plays: Vec<MapPlay>,
+    /// Past a chance step, the map read again from the goal: the goal holds here, `p` is
+    /// final, and nothing more is played on this end.
+    pub(crate) done: bool,
 }
 
 /// A line that makes a piece: its ends where the piece holds. Its odds are their chances
@@ -96,9 +119,70 @@ pub(crate) struct Lines<'m> {
     pub(crate) player: Player,
     /// Every line tried, in the order tried, for the dump.
     pub(crate) tried: Vec<Tried>,
+    /// How many reads of the map are open (`value` inside `value`).
+    pub(crate) reads: usize,
+    /// Positions made so far (each play proposed, each chance outcome), and the most allowed:
+    /// past it nothing more is played and the answer is too big.
+    pub(crate) positions: std::cell::Cell<u64>,
+    pub(crate) max_positions: u64,
 }
 
 impl<'m> Lines<'m> {
+    /// Whether the position budget is spent.
+    pub(crate) fn over(&self) -> bool {
+        self.positions.get() > self.max_positions
+    }
+
+    /// Counts `n` more positions; false once past the budget.
+    fn count(&self, n: usize) -> bool {
+        self.positions.set(self.positions.get().saturating_add(n as u64));
+        !self.over()
+    }
+
+    /// The best line to the goal from `s`, read from the map's root: its ends where the goal
+    /// holds (none: 0%). At a chance step of the player's own (the draw for the turn when the
+    /// analysis starts before it), each outcome the map tells apart is read on its own.
+    pub(crate) fn value<'c>(&mut self, s: &Session<'c>) -> Made<'c> {
+        if self.reads >= MAX_READS || self.over() {
+            return Vec::new();
+        }
+        self.reads += 1;
+        let out = match s.pause().clone() {
+            Pause::Chance(chance) => {
+                let mut ends = Vec::new();
+                let outcomes = chance::outcomes(self.map, s, &chance, self.player).unwrap_or_default();
+                if !self.count(outcomes.len()) {
+                    self.reads -= 1;
+                    return Vec::new();
+                }
+                for (outcome, p) in outcomes {
+                    let mut next = s.clone();
+                    if next.call(outcome.clone()).is_err() {
+                        continue;
+                    }
+                    let play = MapPlay {
+                        way: "the draw".into(),
+                        moves: vec![Move::Chance { outcome }],
+                    };
+                    for b in self.value(&next) {
+                        let mut plays = vec![play.clone()];
+                        plays.extend(b.plays);
+                        ends.push(Branch {
+                            s: b.s,
+                            p: p * b.p,
+                            plays,
+                            done: true,
+                        });
+                    }
+                }
+                ends
+            }
+            _ => best(self.make(self.map.root, s, &mut Vec::new())).unwrap_or_default(),
+        };
+        self.reads -= 1;
+        out
+    }
+
     /// The lines that make `piece` from `s`, the map's order kept. A piece that holds is made
     /// with no play.
     pub(crate) fn make<'c>(
@@ -111,6 +195,7 @@ impl<'m> Lines<'m> {
             s: s.clone(),
             p: 1.0,
             plays: Vec::new(),
+            done: false,
         };
         if self.map.pieces[piece].holds(s, self.player) {
             return vec![vec![start]];
@@ -170,6 +255,9 @@ impl<'m> Lines<'m> {
         let w = &self.map.ways[way];
         let base = start.plays.len();
         let mut branches = vec![start.clone()];
+        // Ends past a chance step on a need's line: the map was read again there, so they are
+        // final.
+        let mut out = Vec::new();
         for &need in &w.needs {
             let mut next = Vec::new();
             for b in branches {
@@ -179,34 +267,39 @@ impl<'m> Lines<'m> {
                         for end in line {
                             let mut plays = b.plays.clone();
                             plays.extend(end.plays);
-                            next.push(Branch {
+                            let at = Branch {
                                 s: end.s,
                                 p: b.p * end.p,
                                 plays,
-                            });
+                                done: end.done,
+                            };
+                            if at.done {
+                                out.push((at, true));
+                            } else {
+                                next.push(at);
+                            }
                         }
                     }
                     None => self.tried.push(Tried {
                         way,
                         plays: b.plays[base..].to_vec(),
                         p: b.p,
-                        end: Err(format!("no line makes p{need}")),
+                        end: End::Dropped(format!("no line makes p{need}")),
                     }),
                 }
             }
-            if next.is_empty() {
-                return None;
-            }
             branches = next;
+            if branches.is_empty() {
+                break;
+            }
         }
-        let mut out = Vec::new();
         for b in branches {
             let drop = |lines: &mut Self, plays: &[MapPlay], why: String| {
                 lines.tried.push(Tried {
                     way,
                     plays: plays[base..].to_vec(),
                     p: b.p,
-                    end: Err(why),
+                    end: End::Dropped(why),
                 });
             };
             // A later need's line may have undone an earlier one: that end is dropped.
@@ -235,18 +328,51 @@ impl<'m> Lines<'m> {
             };
             match self.play(way, chosen, &b.s) {
                 Ok(ends) => {
-                    for (at, q, play) in ends {
+                    for (at, q, play, chance) in ends {
                         let mut plays = b.plays.clone();
                         plays.push(play);
-                        let holds = self.map.pieces[w.serves].holds(&at, self.player);
                         let p = b.p * q;
+                        if chance {
+                            // No play before the chance step depends on its outcome: from here
+                            // the map is read again, from the goal.
+                            let read = self.value(&at);
+                            self.tried.push(Tried {
+                                way,
+                                plays: plays[base..].to_vec(),
+                                p,
+                                end: End::ReadAgain(odds(&read)),
+                            });
+                            for end in read {
+                                let mut more = plays.clone();
+                                more.extend(end.plays);
+                                out.push((
+                                    Branch {
+                                        s: end.s,
+                                        p: p * end.p,
+                                        plays: more,
+                                        done: true,
+                                    },
+                                    true,
+                                ));
+                            }
+                            continue;
+                        }
+                        let holds = self.map.pieces[w.serves].holds(&at, self.player);
                         self.tried.push(Tried {
                             way,
                             plays: plays[base..].to_vec(),
                             p,
-                            end: Ok(holds),
+                            end: if holds { End::Makes } else { End::Short },
                         });
-                        out.push((Branch { s: at, p, plays }, holds));
+                        out.push((
+                            Branch {
+                                s: at,
+                                p,
+                                plays,
+                                done: false,
+                            },
+                            holds,
+                        ));
                     }
                 }
                 Err((play, why)) => {
@@ -376,9 +502,22 @@ impl<'m> Lines<'m> {
                     .ok_or_else(|| refused("not in play".into()))?;
                 Command::UseAbility { pokemon }
             }
-            Source::Ability { triggered: true, .. } | Source::AttachTrigger(_) => {
+            // Fired by the turn's attachment of the card from the hand, onto the Active.
+            Source::AttachTrigger(print) => {
+                let card = me
+                    .hand
+                    .iter()
+                    .copied()
+                    .find(|&id| state.print_of(id) == Some(print.as_str()))
+                    .ok_or_else(|| refused("not in the hand".into()))?;
+                let onto = target
+                    .or_else(|| me.active.as_ref().map(|pk| pk.stack[0]))
+                    .ok_or_else(|| refused("no Pokémon to attach to".into()))?;
+                Command::AttachEnergy { card, onto }
+            }
+            Source::Ability { triggered: true, .. } => {
                 return Err(refused(
-                    "played by benching or attaching: not proposed by the map yet".into(),
+                    "played by benching or evolving: not proposed by the map yet".into(),
                 ));
             }
         };
@@ -388,21 +527,24 @@ impl<'m> Lines<'m> {
                 command: command.clone(),
             }],
         };
+        if !self.count(1) {
+            return Err((None, "past the position budget".into()));
+        }
         let mut at = s.clone();
         if let Err(reason) = at.submit(command) {
             return Err((None, format!("refused by the engine: {reason:?}")));
         }
-        self.drive(way, at, play, 0, target)
+        self.drive(way, at, play, 0, target, false)
     }
 
     /// Answers the play's choices until the player's next command: a mode by the entry's
     /// (`mode` of them used so far); a Pokémon or an attached card by the pieces the way takes
     /// from and serves (`fits`); a search's card by the piece it takes from; a discard by the
-    /// piece it serves when that is the discard pile, else cards meeting the fewest pieces of
-    /// the map; any other by its first allowed answer. A chance step of the player's (a draw,
+    /// piece it serves when that is the discard pile, else the cards the lookup knows least; any other by its first allowed answer. A chance step of the player's (a draw,
     /// the first search's `Prizes` chance) or a coin flip branches over the outcomes the map
     /// tells apart (`chance::outcomes`), each followed on; an outcome whose play is refused
     /// has no end. A refused answer drops the line.
+    #[allow(clippy::too_many_arguments)]
     fn drive<'c>(
         &self,
         way: usize,
@@ -410,6 +552,7 @@ impl<'m> Lines<'m> {
         mut play: MapPlay,
         mut mode: usize,
         target: Option<Id>,
+        chanced: bool,
     ) -> Result<Ends<'c>, (Option<MapPlay>, String)> {
         let w = &self.map.ways[way];
         let entry = &self.map.catalogue.entries[w.entry];
@@ -418,7 +561,7 @@ impl<'m> Lines<'m> {
         let served = &self.map.pieces[w.serves];
         loop {
             let picks = match s.pause().clone() {
-                Pause::Commands(p) if p == self.player => return Ok(vec![(s, 1.0, play)]),
+                Pause::Commands(p) if p == self.player => return Ok(vec![(s, 1.0, play, chanced)]),
                 Pause::Choice(choice) if choice.player == self.player => match choice.kind {
                     ChoiceKind::Mode => match entry.modes.get(mode) {
                         Some(&m) if choice.options.contains(&Pick::Count(m)) => {
@@ -464,10 +607,12 @@ impl<'m> Lines<'m> {
                     },
                 },
                 Pause::Chance(chance) => {
-                    let Some(outcomes) = chance::outcomes(self.map, s.card_data(), &chance, self.player)
-                    else {
+                    let Some(outcomes) = chance::outcomes(self.map, &s, &chance, self.player) else {
                         return Err((Some(play), "a chance step the map doesn't value".into()));
                     };
+                    if !self.count(outcomes.len()) {
+                        return Err((Some(play), "past the position budget".into()));
+                    }
                     let mut ends = Vec::new();
                     let mut refused = None;
                     for (outcome, p) in outcomes {
@@ -479,8 +624,10 @@ impl<'m> Lines<'m> {
                         }
                         let mut more = play.clone();
                         more.moves.push(Move::Chance { outcome });
-                        match self.drive(way, next, more, mode, target) {
-                            Ok(found) => ends.extend(found.into_iter().map(|(at, q, pl)| (at, p * q, pl))),
+                        match self.drive(way, next, more, mode, target, true) {
+                            Ok(found) => {
+                                ends.extend(found.into_iter().map(|(at, q, pl, c)| (at, p * q, pl, c)))
+                            }
                             Err(why) => {
                                 refused.get_or_insert(why);
                             }
@@ -502,7 +649,8 @@ impl<'m> Lines<'m> {
     }
 
     /// `count` of the choice's options (at least its minimum, at most its maximum): first
-    /// those passing `wanted`'s cards, then those meeting the fewest pieces of the map.
+    /// those passing `wanted`'s cards, then those the lookup knows least (the fewest pieces met
+    /// and ways it is).
     fn picked(&self, s: &Session, choice: &Choice, wanted: Option<&Piece>, count: u32) -> Vec<Pick> {
         let state = s.state();
         let cards = s.card_data();
@@ -518,10 +666,10 @@ impl<'m> Lines<'m> {
                 (Some(g), Some(p)) => g.passes(cards, p),
                 _ => false,
             };
-            let meets = p
+            let known = p
                 .and_then(|p| self.map.lookup.get(&p))
-                .map_or(0, |l| l.meets.len());
-            (!passes, meets)
+                .map_or(0, |l| l.meets.len() + l.is.len());
+            (!passes, known)
         };
         let mut options: Vec<(usize, &Pick)> = choice.options.iter().enumerate().collect();
         options.sort_by_key(|(i, pick)| (rank(pick), *i));

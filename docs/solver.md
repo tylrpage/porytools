@@ -2885,7 +2885,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    (new card file). Getting there already needs the other kinds of piece as needs (Latias ex
    benched, Energy attached to another Pokémon), so they are in the core from the start.
    **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
-   05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways):**
+   05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways; M6c
+   07, draws on the map):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
    inputs: record, node, goal, settings), for "X is Active" this turn, beside the site's
    solver, which it doesn't change.
@@ -2911,8 +2912,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      recovery are one word read the same way; a card from the discard pile → attached to a
      Benched Pokémon, through its filter; a discard from the hand → the discard pile, through
      its filter, so a discard cost is an entry of its own beside its card's other steps; a
-     draw, the deck → the hand, any card). A once-a-turn Ability also needs
-     "its Ability not used". What a card does to a cost (a continuous effect's
+     draw, the deck → the hand, whichever cards come off it; "this Pokémon" with its attached
+     cards, from where it is in play → the deck, for the Pokémon whose Ability it is). A
+     move of "this Pokémon" needs it at that place, and one out of play from the Active Spot
+     also moves a Benched Pokémon → the Active Spot: the rulebook's promotion when the Active
+     leaves play (Run Away Draw used by an Active Dudunsparce). A once-a-turn Ability also
+     needs "its Ability not used"; an attach trigger needs its card in the hand and the turn's
+     attachment not used (only that attachment fires it, `docs/engine.md`, "Attach
+     trigger"). What a card does to a cost (a continuous effect's
      `retreat_cost(…)`, of an Ability, a Tool or a Stadium) is **never read**: the engine
      gives the cost (below). The actions of the game are entries of the same shape
      (rulebook): the retreat (needs the retreat not used and the Retreat Cost paid; moves the
@@ -2920,11 +2927,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      attachment not used; an Energy card from the hand → attached to the Active or to a
      Benched Pokémon), benching (needs a Bench spot free; a Basic Pokémon from the hand → the
      Bench), evolving (an Evolution card from the hand → the Active Spot or the Bench, onto
-     the Pokémon it evolves from), a Pokémon Tool from the hand → attached to the Active or
+     the Pokémon it evolves from; its filter "an Evolution Pokémon"), a Pokémon Tool from the hand → attached to the Active or
      to a Benched Pokémon (how many Tools a Pokémon takes is the engine's), a Stadium from the
      hand → the Stadium in play (needs the Stadium play not used). A Trainer's entry needs
-     the card in the hand, an Ability's the Pokémon in play. A `When` or a coin flip isn't
-     walked into yet.
+     the card in the hand, an Ability's the Pokémon in play. The effects a `When` or a coin
+     flip runs are entries too: the condition and the chance are the engine's, when the play
+     is proposed.
    - *The map* (`graph.rs`): a way serves a piece when one of its moves ends at the piece's
      place (for "in play", a move into play from outside it), or when its entry makes the
      piece; it then needs the same cards, narrowed by the move's filter, where the move takes
@@ -2955,7 +2963,10 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      pile is put from there on the copy; a card still in the deck isn't judged yet, so a
      search straight onto the Bench for this piece is dead "no nearer"). A need that
      doesn't hold is grown in turn, with the same kinds of piece wherever they sit: lines of
-     several plays. A way that would need a piece above it on the path, or that piece
+     several plays. **A draw** (a move of whichever cards come off the deck) is one way to
+     every piece that wants a card in the hand, whatever gives it (a Supporter, an Ability,
+     an attach trigger), with nothing under it: its need of a card of the piece's group in
+     the deck, as the player knows it, is read from the position and never grown. A way that would need a piece above it on the path, or that piece
      narrowed (the same cards at the same place passing more filters, which holds only when
      the piece above does: Ultra Ball discarding "a Basic Fighting Energy passing Night
      Stretcher's filter" from the hand under "a Basic Fighting Energy in the hand"), isn't
@@ -2964,24 +2975,27 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      way skipped on one path is still followed on another, and each way is one node. The
      lookup gives each print the pieces it meets and the ways it is. Alive, unmet and dead
      are worked out from the position; "dead for the turn" when the failed piece is a limit of
-     the turn spent (the retreat or the attachment used).
+     the turn spent (the retreat, the attachment or the Stadium play used).
    - *The lines* (`lines.rs`): each need made first (by its best line, at each end of the
      line before it), then the way's command proposed to the engine; a mode is answered by
      the entry's, a Benched Pokémon by the need's cards, an attached card by the need's cards
      at its place and the Pokémon it goes to by the place of the piece served, a search's
      card by the need it takes from (a card passing it, else the fewest the search allows), a
      discard (a cost, or the Energy for the Retreat Cost) by the piece served when that is the
-     discard pile, else the cards that meet the fewest pieces of the map, any other choice by
+     discard pile, else the cards the lookup knows least (the fewest pieces met and ways it
+     is, so a card that is a way is kept), any other choice by
      its first allowed answer (which Energy pays the Retreat Cost: valued when a goal reads
      it). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
-     deck search, a coin flip) branches over the outcomes the map tells apart
-     (`chance.rs`): each print of the pool that meets a piece of the map is a class of its
-     own, every other print one class ("other cards": the map's plays pick cards only by
-     its pieces' groups), an outcome per count of each class, its chance hypergeometric
-     (summed from the engine's outcomes when the deck's split is weighed). Each outcome is
-     followed on with the player knowing it, as the engine has it after the search: a
-     line's ends are the outcomes where its piece holds, its odds their chances summed, and
-     an outcome where a play is refused or no way is left has no end. So a search before
+     deck search, a coin flip) branches over its **draw groups, keyed by the lookup**
+     (`chance.rs`; "Draws on the map" below): an outcome per count of each set of prints
+     counted together, its chance the closed form, hypergeometric (summed from the engine's
+     outcomes when the deck's split is weighed). The engine runs the rest of the play (Run
+     Away Draw shuffles Dudunsparce away and a Benched Pokémon is promoted, whatever was
+     drawn). **After the play the map is read again** at each outcome, from the goal, with
+     the player knowing what the step gave (`Lines::value`): no play before a chance step
+     depends on its outcome, and the line from there is the map's best for that hand. A
+     line's ends are where the goal holds, its odds their chances summed; an outcome where a
+     play is refused or no way is left has no end. So a search before
      the player's first look at their deck is valued over where the card is, prized or
      not, and never clairvoyant: what it finds is what the deck, as the player knew it,
      holds. A way to a piece
@@ -2994,9 +3008,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      play (the Active can't retreat) isn't on the map, the engine refuses it and another way
      is followed. The best line is taken: the highest odds, then the fewest plays to its
      likeliest end; the line shown is that end's plays (a chance step's outcome among its
-     moves). None is 0%, naming the goal piece when no way to it is left. Plays by benching or attaching
-     that fire on their own (triggered Abilities, attach triggers) are in the catalogue but
-     not proposed yet.
+     moves). Every way to a piece is tried and the best kept, so **two ways that conflict**
+     (one moves away what the other needs: Ultra Ball's discard taking the Switch, a draw
+     that shuffles the hand back) are each valued when neither is certain, and the better
+     kept. None is 0%, naming the goal piece when no way to it is left. An attach trigger is
+     played by the turn's attachment of its card, onto the Active; triggered Abilities (on
+     benching, on evolving) are in the catalogue but not proposed yet.
    - *The dump*: pieces, ways (needs, moves, what it makes, status), the lookup, every line
      tried (with the chance of the outcomes it passed through) and the answer; snapshot `solver/src/solver/tests/map_active_switch.txt`.
    - *Checked* (`solver/src/solver/tests/map_active.rs`, `map_ways.rs`): the retreat paid,
@@ -3024,9 +3041,58 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      closed form). On the two Ultra Ball boards the site's solver gives 0% and the map the
      reference's odds; elsewhere all three agree. The owner's example's discard pile
      piece (`graph.rs` tests): the retreat is its way, Ultra Ball's discard isn't.
-2. **Draws and the range.** Draw groups keyed by the lookup, searches (built in step 1 by
-   M6c 06: a chance step valued exactly over the classes the map tells apart; the groups
-   that bound its size are this step's), the one ranking, the floor and the ceiling, the 1
+     `map_draws.rs` (prizes face down, so a card drawn is any of the unseen cards): Switch
+     drawn by Gwynn's 3 cards (two in the deck, 1 − C(50,3)/C(52,3)), by Draw 4 Supporter
+     after it shuffles the hand back (summed over how many are prized), by a Basic's Ability
+     that draws 2 and by Enriching Energy's attach trigger that draws 4; Run Away Draw used by
+     an Active Dudunsparce, Riolu promoted (100%); Dudunsparce drawn by Gwynn, evolved from
+     the Active Dunsparce and Run Away Draw used (3/U); Ultra Ball and Draw 4 Supporter
+     conflicting over the Switch for "Riolu or Pawniard is Active", each winning once (Ultra
+     Ball with cards to spare for its cost, 1 − C(6,2)/C(52,2); the draw when its cost must
+     take the Switch). Each equal to its closed form and to the reference search, and never
+     below the site's solver (0% on the Gwynn, Run Away Draw and Dudunsparce boards). The
+     draw groups (`chance.rs` tests): two prints meeting the same pieces are counted
+     together; a Fighting Energy kept apart while the attachment is unused is counted with the
+     other cards once it is used. `solver/tests/map_real_nodes.rs` (by hand, some minutes,
+     `--ignored`): on every kept real node, "X is Active" for each Benched Pokémon and each
+     Pokémon the node's goals name, every chance step valued (no exactness refusal), or too
+     big for its cap of 20,000 positions (`map_answer_within`): a draw of many cards has
+     very many groups (Lillie's Determination drawing 8 on one node: 192,075 outcomes, each
+     read again), and leaving the least likely out is the range's ranking (ADR 0011).
+
+   **Draws on the map** (M6c 07). A drawing effect is one way to every hand piece, read from
+   what the effect does (a draw move), so a Supporter, an Ability and an attach trigger are
+   the same kind of way. The draw for the turn, when the analysis starts before it (a later
+   horizon), is valued the same way: its groups, and the map read at each. Its outcomes are counted in **draw groups
+   keyed by the lookup**: each print of the chance's pool gets a key, the pieces it meets
+   and the ways it is, counting only the ways that are **live** (reached from the goal
+   through ways not dead for the turn) and the pieces they need; prints with one key are
+   counted together, prints with an empty key (the lookup doesn't know them, or only by ways
+   dead for the turn) are "other cards", and a print that a live way may put into play or
+   onto a Pokémon (it meets a piece in play, or the need a way moves into play) is kept
+   apart by print. Each group's chance is the closed form; the play goes on with one print
+   of each counted set (the first in the pool's order).
+
+   *Why that is exact.* The odds are exact for the lines tried when every print counted
+   together would give the same odds from there, for every line the map can propose:
+   - the map's plays pick cards only by its pieces' groups (a need's cards, a search's
+     filter narrowed by the piece, a discard by what the lookup knows), and prints with one
+     key pass the same live groups, so every pick treats them alike;
+   - the map plays a card's own effect only when the card is the source of a way, and two
+     prints are never the source of the same way, so prints counted together are the source
+     of no live way: neither is ever played;
+   - a card the map may put into play is kept apart, since in play the engine judges it by
+     its own text (its Retreat Cost, its Abilities); a card counted together stays in the
+     hand, the deck or the discard pile, where its text does nothing;
+   - a way dead for the turn needs a limit of the turn already spent (the retreat, the
+     attachment, the Stadium play), which no later play makes hold again, so it is never
+     played after the chance step, and the pieces only it needs are never wanted: leaving
+     them out of the key changes no line.
+   So each outcome's line, played with the counted set's first print, has the same odds as
+   with any other print of the set, and the group's chance is the sum of its outcomes'
+   chances. (The reference search keeps every print apart; the tests check the two agree.)
+2. **Draws and the range.** Draw groups keyed by the lookup (built by M6c 07, every group
+   valued), searches (built in step 1 by M6c 06), the one ranking, the floor and the ceiling, the 1
    point width. Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on
    real numbers.

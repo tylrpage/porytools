@@ -84,12 +84,28 @@ fn zone_spot(zone: Zone) -> Option<Spot> {
 }
 
 /// What an effect moves (ADR 0010, "a way holds what it moves"): the player's own cards that
-/// pass `cards` (a Pokémon by its top card), from one place to another.
+/// pass `cards` (a Pokémon by its top card), from one place to another. `drawn`: the cards
+/// are whichever come off the deck (a draw), not chosen. `this`: the card moved is the Pokémon
+/// whose Ability it is, with its attached cards.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct MoveFact<'a> {
     pub(crate) cards: &'a Filter,
     pub(crate) from: Spot,
     pub(crate) to: Spot,
+    pub(crate) drawn: bool,
+    pub(crate) this: bool,
+}
+
+impl<'a> MoveFact<'a> {
+    fn new(cards: &'a Filter, from: Spot, to: Spot) -> MoveFact<'a> {
+        MoveFact {
+            cards,
+            from,
+            to,
+            drawn: false,
+            this: false,
+        }
+    }
 }
 
 /// What the solver reads of one effect, not counting the effects inside it (`Effect::inner`).
@@ -397,39 +413,19 @@ impl Effect {
                 whose: Whose::Yours,
                 filter,
             } => vec![
-                MoveFact {
-                    cards: filter,
-                    from: Spot::Bench,
-                    to: Spot::Active,
-                },
-                MoveFact {
-                    cards: &ANY,
-                    from: Spot::Active,
-                    to: Spot::Bench,
-                },
+                MoveFact::new(filter, Spot::Bench, Spot::Active),
+                MoveFact::new(&ANY, Spot::Active, Spot::Bench),
             ],
             // The chosen attached card from one of your Pokémon to another: as the map reads
             // places, from a Benched Pokémon to the Active and from the Active to the Bench.
             Effect::MoveAttached { filter } => vec![
-                MoveFact {
-                    cards: filter,
-                    from: Spot::OnBench,
-                    to: Spot::OnActive,
-                },
-                MoveFact {
-                    cards: filter,
-                    from: Spot::OnActive,
-                    to: Spot::OnBench,
-                },
+                MoveFact::new(filter, Spot::OnBench, Spot::OnActive),
+                MoveFact::new(filter, Spot::OnActive, Spot::OnBench),
             ],
             // A search of the deck or a recovery from the discard pile: the chosen cards
             // from where it looks to where it puts them (the hand, the Bench, the deck).
             Effect::Search { from, filter, to, .. } => match (zone_spot(*from), zone_spot(*to)) {
-                (Some(from), Some(to)) => vec![MoveFact {
-                    cards: filter,
-                    from,
-                    to,
-                }],
+                (Some(from), Some(to)) => vec![MoveFact::new(filter, from, to)],
                 _ => Vec::new(),
             },
             // A card from the discard pile attached to a Benched Pokémon.
@@ -438,27 +434,27 @@ impl Effect {
                 filter,
                 to: Zone::Bench,
                 ..
-            } => vec![MoveFact {
-                cards: filter,
-                from: Spot::Discard,
-                to: Spot::OnBench,
-            }],
+            } => vec![MoveFact::new(filter, Spot::Discard, Spot::OnBench)],
             // The chosen cards from the hand to the discard pile (a discard cost).
             Effect::Discard {
                 from: Zone::Hand,
                 filter,
                 ..
-            } => vec![MoveFact {
-                cards: filter,
-                from: Spot::Hand,
-                to: Spot::Discard,
-            }],
+            } => vec![MoveFact::new(filter, Spot::Hand, Spot::Discard)],
             // A draw: cards from the deck to the hand, whichever they are.
             Effect::Draw { .. } | Effect::DrawUntil { .. } | Effect::DrawFor { .. } => vec![MoveFact {
-                cards: &ANY,
-                from: Spot::Deck,
-                to: Spot::Hand,
+                drawn: true,
+                ..MoveFact::new(&ANY, Spot::Deck, Spot::Hand)
             }],
+            // The Pokémon using the Ability, with its attached cards, from wherever it is in
+            // play into the deck.
+            Effect::ShuffleThisPokemonIntoDeck => [Spot::Active, Spot::Bench]
+                .into_iter()
+                .map(|from| MoveFact {
+                    this: true,
+                    ..MoveFact::new(&ANY, from, Spot::Deck)
+                })
+                .collect(),
             _ => Vec::new(),
         }
     }

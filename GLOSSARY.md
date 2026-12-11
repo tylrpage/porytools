@@ -372,6 +372,9 @@ tell apart, valued once, with one chance from the closed form. Named by its outs
 a search", "No outs", by its thinnable cards when the draw kept them apart ("No outs,
 Hariyama drawn"), and by its thinning cards when its line thins ("Basic Fighting Energy,
 1 thinning card"). The line tree shows groups with the same name and odds as one entry.
+On the map (M6c), a draw's groups are **keyed by the lookup**: two hands whose cards hit the
+same nodes are one group, a card the lookup doesn't know only counts, and only a way dead for
+the turn stops its cards being kept apart.
 _Avoid_: bucket, class (that was the old search's word), outcome group
 
 **The rest**:

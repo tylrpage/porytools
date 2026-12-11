@@ -51,8 +51,14 @@ pub struct MapAnswer {
 /// The map's answer to the question (`Question`: a record, a node, a goal and the settings, as
 /// the site's solver takes). So far the goal "X is Active" this turn; any other is
 /// `NotAnsweredYet`. The thinning level doesn't change the map (ADR 0010, "A setting filters
-/// plays"); no play it filters is proposed yet.
+/// plays"); no play it filters is proposed yet. Every draw group is valued, with no budget.
 pub fn map_answer(q: &Question) -> Result<MapAnswer, SolveError> {
+    map_answer_within(q, u64::MAX)
+}
+
+/// As `map_answer`, giving up (`TooBig`) past `max_positions` positions (each play proposed
+/// to the engine, each chance outcome valued).
+pub fn map_answer_within(q: &Question, max_positions: u64) -> Result<MapAnswer, SolveError> {
     let Goal::InPlay {
         cards: group,
         at_least: 1,
@@ -95,12 +101,19 @@ pub fn map_answer(q: &Question) -> Result<MapAnswer, SolveError> {
         map: &map,
         player,
         tried: Vec::new(),
+        reads: 0,
+        positions: std::cell::Cell::new(0),
+        max_positions,
     };
-    let made = lines.make(map.root, &s, &mut Vec::new());
+    let made = lines.value(&s);
+    if lines.over() {
+        return Err(SolveError::TooBig);
+    }
     let tried = std::mem::take(&mut lines.tried);
-    let (odds, line) = match lines::best(made) {
-        Some(made) => (lines::odds(&made), lines::likeliest(&made).plays.clone()),
-        None => (0.0, Vec::new()),
+    let (odds, line) = if made.is_empty() {
+        (0.0, Vec::new())
+    } else {
+        (lines::odds(&made), lines::likeliest(&made).plays.clone())
     };
     let no_way = (odds == 0.0 && !map.has_way(map.root, &s, player, &mut Vec::new()))
         .then(|| map.pieces[map.root].describe(q.cards));
@@ -259,8 +272,9 @@ fn dump(
         };
         writeln!(
             w,
-            "  w{i}  {} → p{} [puts a card {}]  needs {}  moves {}: {status}",
+            "  w{i}  {}{} → p{} [puts a card {}]  needs {}  moves {}: {status}",
             map.way_name(i, cards),
+            if way.drawn { " (a draw)" } else { "" },
             way.serves,
             match way.to {
                 Spot::Hand => "into the hand",
@@ -297,9 +311,10 @@ fn dump(
     for t in tried {
         let plays: Vec<&str> = t.plays.iter().map(|p| p.way.as_str()).collect();
         let end = match &t.end {
-            Ok(true) => "makes it".to_string(),
-            Ok(false) => "short, its piece's other ways follow".to_string(),
-            Err(why) => format!("dropped: {why}"),
+            lines::End::Makes => "makes it".to_string(),
+            lines::End::Short => "short, its piece's other ways follow".to_string(),
+            lines::End::ReadAgain(p) => format!("past a chance step, the map read again: {}", percent(*p)),
+            lines::End::Dropped(why) => format!("dropped: {why}"),
         };
         let plays = if plays.is_empty() {
             "no play".to_string()
@@ -323,4 +338,11 @@ fn dump(
     }
     writeln!(w).unwrap();
     out
+}
+
+/// How many cards the player hasn't seen (their deck as they know it, with their unknown
+/// prizes), for the tests' closed forms.
+#[cfg(test)]
+pub(crate) fn unseen_count(s: &Session, player: Player) -> u32 {
+    graph::in_deck(s, player).iter().map(|(_, n)| n).sum()
 }
