@@ -194,6 +194,7 @@ fn sample(chance: &Chance, rng: &mut Rng) -> Outcome {
         } else {
             Coin::Tails
         }),
+        ChanceKind::TakePrizes { .. } => unreachable!("the solver takes prizes unseen"),
         ChanceKind::Cards { count, player } => {
             let deck = match &chance.unknown {
                 None => copies(&chance.pool),

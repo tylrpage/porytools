@@ -253,9 +253,9 @@ mod tests {
     }
 
     #[test]
-    fn declared_damage_hp_and_prevention_leave_a_card_supported_until_a_goal_reads_damage() {
-        // Brave Bangle (damage done), Mist Energy (prevention), Growing Grass Energy (HP).
-        for print in ["WHT-80", "TEF-161", "POR-86"] {
+    fn declared_damage_and_prevention_leave_a_card_supported_until_a_goal_reads_damage() {
+        // Brave Bangle (damage done), Mist Energy (prevention).
+        for print in ["WHT-80", "TEF-161"] {
             assert_eq!(status(card(print)), Status::Supported(Review::Draft), "{print}");
             assert_eq!(
                 status_against(card(print), &WITH_DAMAGE),
@@ -263,6 +263,17 @@ mod tests {
                 "{print}"
             );
         }
+    }
+
+    #[test]
+    fn an_hp_modifier_is_applied_so_a_goal_that_reads_damage_keeps_it_supported() {
+        // Growing Grass Energy's +20 HP: Knock Outs read it (M8 01).
+        let grass = card("POR-86");
+        assert_eq!(status(grass), Status::Supported(Review::Draft));
+        assert_eq!(
+            status_against(grass, &WITH_DAMAGE),
+            Status::Supported(Review::Draft)
+        );
     }
 
     #[test]

@@ -122,7 +122,7 @@ pub enum ModifierKind {
     /// What attacks by the opponent's Pokémon can't do to the target (damage step 6, or no
     /// effects). Applied in M8.
     Prevent(Prevented),
-    /// The target's HP. Applied in M8.
+    /// The target's HP (`hp`): what Knock Outs read (M8 01).
     Hp(Amount),
     /// The target's Weakness is now this type, or with none, it has no Weakness. Applied in M8.
     Weakness(Option<Type>),
@@ -164,15 +164,14 @@ impl ModifierKind {
 }
 
 impl ValueKind {
-    /// Whether the engine applies modifiers of this kind yet: costs from M6b, the damage order's
-    /// kinds from M8.
+    /// Whether the engine applies modifiers of this kind yet: costs from M6b, HP from M8 01, the
+    /// damage order's kinds later in M8.
     pub fn applied(self) -> bool {
         match self {
-            ValueKind::AttackCost | ValueKind::RetreatCost => true,
+            ValueKind::AttackCost | ValueKind::RetreatCost | ValueKind::Hp => true,
             ValueKind::DamageDone
             | ValueKind::DamageTaken
             | ValueKind::Prevent
-            | ValueKind::Hp
             | ValueKind::Weakness
             | ValueKind::Resistance
             | ValueKind::PrizeCards => false,
@@ -490,6 +489,42 @@ pub(crate) fn protected_from_conditions(s: &Session, bottom: Id) -> bool {
         .iter()
         .filter(|p| p.effect.kind == ContinuousKind::Restriction(Restriction::NoSpecialConditions))
         .any(|p| applies(s, p, whose, bottom))
+}
+
+/// The HP of the Pokémon `bottom` (its bottom card): its top card's printed HP with the HP
+/// modifiers that apply to it ("gets +20 HP"); a set value wins over changes (the lowest, when
+/// several apply), then the changes add up, not below 0. `None` for a Pokémon with no HP (the
+/// placeholder), which is never Knocked Out.
+pub(crate) fn hp(s: &Session, bottom: Id) -> Option<u32> {
+    let (whose, pk) = find(s, bottom)?;
+    let printed = s.card(*pk.stack.last()?)?.hp?;
+    let amounts: Vec<Amount> = in_play(s)
+        .into_iter()
+        .filter(|placed| !matches!(placed.effect.source, Source::Attack(_)))
+        .filter(|placed| applies(s, placed, whose, bottom))
+        .filter_map(|placed| match &placed.effect.kind {
+            ContinuousKind::Modifier(ModifierKind::Hp(amount)) => Some(*amount),
+            _ => None,
+        })
+        .collect();
+    let set = amounts
+        .iter()
+        .filter_map(|a| match a {
+            Amount::Set(v) => Some(*v),
+            Amount::By(_) => None,
+        })
+        .min();
+    if let Some(set) = set {
+        return Some(set);
+    }
+    let by: i64 = amounts
+        .iter()
+        .map(|a| match a {
+            Amount::By(by) => *by as i64,
+            Amount::Set(_) => 0,
+        })
+        .sum();
+    Some((printed as i64 + by).max(0) as u32)
 }
 
 /// The player's Active's cost changes of one kind that apply, from the continuous effects in

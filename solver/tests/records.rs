@@ -18,11 +18,12 @@ fn end_state(record: &Record) -> State {
     game::fold(record, record.main_line_end()).unwrap_or_else(|e| panic!("{e}"))
 }
 
-const FIXTURES: [&str; 4] = [
+const FIXTURES: [&str; 5] = [
     "solver-opening.json",
     "ptcgl-game.json",
     "engine-sample.json",
     "engine-conditions.json",
+    "engine-knock-out.json",
 ];
 
 #[test]

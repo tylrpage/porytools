@@ -50,9 +50,9 @@ pub(super) fn next(s: &Session) -> Option<Step> {
                 | ActionKind::Checkup
         )
     });
-    // Knock Outs are checked after Checkup only so far: after an attack they wait for the
-    // rest of the damage rules (M8).
-    if latest.is_some_and(|e| e.action.kind == ActionKind::Checkup) && !knocked_out(s).is_empty() {
+    // The check ladder after each complete action and after Checkup (`next` runs only when
+    // no action is in progress): Knock Outs, then the prizes and the win check, then promoting.
+    if !knocked_out(s).is_empty() {
         return Some(Step::KnockOuts);
     }
     if let Some(step) = missing_active(s) {
@@ -280,6 +280,11 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::KnockOuts => {
             knock_out(s)?;
+            Ok(None)
+        }
+        Step::TakePrizes { player, count } => take_prizes(s, step, player, count),
+        Step::WinCheck { took } => {
+            win_check(s, took)?;
             Ok(None)
         }
         Step::Promote { player } => {
@@ -676,6 +681,9 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
                 s.change(recovers(pokemon, condition))?;
             }
         }
+        (Step::TakePrizes { player, count }, Input::Outcome(Outcome::Cards(prints))) => {
+            take_prizes_named(s, player, count, &prints)?;
+        }
         (Step::Promote { player }, Input::Picks(picks)) => match picks[..] {
             [Pick::Card(pokemon)] => promote(s, player, pokemon)?,
             _ => unreachable!("a promote picks 1 Benched Pokémon"),
@@ -685,8 +693,9 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
     Ok(())
 }
 
-/// The Pokémon in play (by bottom card, with their owner) whose damage is at least their HP,
-/// the turn player's first. The top card's printed HP: nothing changes HP yet.
+/// The Pokémon in play (by bottom card, with their owner) whose damage is at least their HP
+/// after its modifiers (`continuous::hp`), the turn player's first. A Pokémon with no HP (the
+/// placeholder) is never Knocked Out.
 fn knocked_out(s: &Session) -> Vec<(Player, Id)> {
     let Some(turn_player) = s.state.turn_player() else {
         return Vec::new();
@@ -695,7 +704,7 @@ fn knocked_out(s: &Session) -> Vec<(Player, Id)> {
     for player in [turn_player, 1 - turn_player] {
         let me = &s.state.players[player as usize];
         for pk in me.active.iter().chain(&me.bench) {
-            let hp = pk.stack.last().and_then(|&id| s.card(id)).and_then(|c| c.hp);
+            let hp = super::continuous::hp(s, pk.stack[0]);
             if hp.is_some_and(|hp| pk.counters * 10 >= hp) {
                 out.push((player, pk.stack[0]));
             }
@@ -704,16 +713,11 @@ fn knocked_out(s: &Session) -> Vec<(Player, Id)> {
     out
 }
 
-/// The check ladder after Checkup (`docs/engine.md`, "The loop"): every Pokémon with damage at
-/// least its HP is Knocked Out (`knockOut`: it and its attached cards to the discard pile),
-/// each player takes the Prize cards owed (`takePrizes`: 1, 2 for a Pokémon ex, 3 for a Mega
-/// Pokémon ex), then a player who took their last wins. Promoting, and losing with no
-/// Pokémon, come after (`missing_active`).
-///
-/// Prize cards are face down, so which ones are taken is chance, not a choice. Only prizes no
-/// one sees are taken so far (the opponent's in a record from your view, or the passive
-/// opponent's), where any is as good as another. Taking prizes whose cards are known stops the
-/// engine (`Unsupported`).
+/// The check ladder (`docs/engine.md`, "The loop"), after a complete action or Checkup: every
+/// Pokémon with damage at least its HP is Knocked Out (`knockOut`: it and its attached cards to
+/// the discard pile), then each player takes the Prize cards owed (`TakePrizes`: 1, 2 for a
+/// Pokémon ex, 3 for a Mega Pokémon ex), then a player who took their last wins (`WinCheck`).
+/// Promoting, and losing with no Pokémon, come after (`missing_active`).
 fn knock_out(s: &mut Session) -> Result<(), EngineError> {
     let mut owed = [0u32; 2];
     for (owner, pokemon) in knocked_out(s) {
@@ -738,35 +742,162 @@ fn knock_out(s: &mut Session) -> Result<(), EngineError> {
         })?;
         s.finish()?;
     }
-    let mut took_last = [false; 2];
+    let mut took = [false; 2];
+    let mut steps = Vec::new();
     for taker in [0u8, 1] {
-        let prizes = s.state.players[taker as usize].prizes.clone();
-        let count = owed[taker as usize].min(prizes.len() as u32);
-        if count == 0 {
-            continue;
+        let left = s.state.players[taker as usize].prizes.len() as u32;
+        let count = owed[taker as usize].min(left);
+        if count > 0 {
+            took[taker as usize] = true;
+            steps.push(Step::TakePrizes { player: taker, count });
         }
-        let unseen = prizes.iter().all(|&id| s.state.print_of(id).is_none());
-        if !unseen || s.record.viewpoint == Viewer::Player(taker) {
-            return Err(EngineError::Unsupported(
-                "taking Prize cards whose cards are known",
-            ));
-        }
-        s.begin(ActionKind::TakePrizes { player: taker, count })?;
-        s.change(ChangeKind::Move {
-            cards: prizes[..count as usize].to_vec(),
-            to: Loc {
-                zone: Zone::Hand,
-                player: Some(taker),
-            },
-        })?;
-        s.finish()?;
-        took_last[taker as usize] = s.state.players[taker as usize].prizes.is_empty();
     }
+    if took.contains(&true) {
+        steps.push(Step::WinCheck { took });
+    }
+    for step in steps.into_iter().rev() {
+        s.queue.push_front(step);
+    }
+    Ok(())
+}
+
+/// The player takes `count` of their Prize cards. Prize cards are face down, so which they get
+/// is chance over their whole prize set (`ChanceKind::TakePrizes`), rolled or called; the cards
+/// known only by inference are part of it. Cards the viewer can't know (the opponent's in a
+/// record from your view, the passive opponent's) go to the hand as unknown instances without
+/// a pause, as do the viewer's own once `take_prizes_unseen` is set. A take with one possible
+/// outcome doesn't pause either.
+fn take_prizes(
+    s: &mut Session,
+    step: Step,
+    player: Player,
+    count: u32,
+) -> Result<Option<Pause>, EngineError> {
+    let prizes = s.state.players[player as usize].prizes.clone();
+    let known: Vec<Option<&str>> = prizes.iter().map(|&id| s.state.print_of(id)).collect();
+    let theirs_seen = s.record.viewpoint == Viewer::Player(player);
+    if known.iter().all(Option::is_none) && (!theirs_seen || s.prizes_unseen) {
+        take_prizes_unseen(s, player, count)?;
+        return Ok(None);
+    }
+    if s.prizes_unseen && theirs_seen {
+        return Err(EngineError::Unsupported(
+            "Prize cards the record knows, taken in an analysis (it never counts them)",
+        ));
+    }
+    let chance = if known.iter().all(Option::is_some) {
+        let mut pool: crate::game::record::Contents = Vec::new();
+        for print in known.into_iter().flatten() {
+            match pool.iter_mut().find(|(p, _)| p == print) {
+                Some(entry) => entry.1 += 1,
+                None => pool.push((print.to_string(), 1)),
+            }
+        }
+        Chance {
+            kind: ChanceKind::TakePrizes { player, count },
+            pool,
+            unknown: None,
+        }
+    } else if known.iter().any(Option::is_some) {
+        return Err(EngineError::Unsupported(
+            "taking Prize cards when the record knows some of them and not others",
+        ));
+    } else {
+        match s.chance_as_they_knew(player, ChanceKind::TakePrizes { player, count })? {
+            Some(chance) => chance,
+            None => {
+                return Err(EngineError::Unsupported(
+                    "taking Prize cards from a deck whose decklist the session doesn't know",
+                ));
+            }
+        }
+    };
+    let outcomes = chance.outcomes();
+    if let [(Outcome::Cards(prints), _)] = &outcomes[..] {
+        take_prizes_named(s, player, count, prints)?;
+        return Ok(None);
+    }
+    s.wait(step, Pause::Chance(chance))
+}
+
+/// Takes `count` of the player's prizes as they are: unknown instances stay unknown.
+pub(super) fn take_prizes_unseen(s: &mut Session, player: Player, count: u32) -> Result<(), EngineError> {
+    let prizes = s.state.players[player as usize].prizes.clone();
+    // The unknown ones first: a known one would count as seen.
+    let mut order: Vec<Id> = prizes
+        .iter()
+        .copied()
+        .filter(|&id| s.state.print_of(id).is_none())
+        .collect();
+    order.extend(
+        prizes
+            .iter()
+            .copied()
+            .filter(|&id| s.state.print_of(id).is_some()),
+    );
+    s.begin(ActionKind::TakePrizes { player, count })?;
+    s.change(ChangeKind::Move {
+        cards: order[..count as usize].to_vec(),
+        to: Loc {
+            zone: Zone::Hand,
+            player: Some(player),
+        },
+    })?;
+    s.finish()
+}
+
+/// Takes the prizes with these prints: known instances of them first, else unknown ones,
+/// revealed to the player as they're taken (as the importer writes a prize named in the log).
+fn take_prizes_named(
+    s: &mut Session,
+    player: Player,
+    count: u32,
+    prints: &[String],
+) -> Result<(), EngineError> {
+    let mut left = s.state.players[player as usize].prizes.clone();
+    let mut taken = Vec::new();
+    let mut reveal = std::collections::BTreeMap::new();
+    for print in prints {
+        let i = match left
+            .iter()
+            .position(|&id| s.state.print_of(id) == Some(print.as_str()))
+        {
+            Some(i) => i,
+            None => {
+                let i = left
+                    .iter()
+                    .position(|&id| s.state.print_of(id).is_none())
+                    .expect("a called outcome is possible");
+                reveal.insert(left[i], print.clone());
+                i
+            }
+        };
+        taken.push(left.remove(i));
+    }
+    s.begin(ActionKind::TakePrizes { player, count })?;
+    if !reveal.is_empty() {
+        s.change(ChangeKind::Reveal {
+            cards: reveal,
+            to: Viewer::Player(player),
+        })?;
+    }
+    s.change(ChangeKind::Move {
+        cards: taken,
+        to: Loc {
+            zone: Zone::Hand,
+            player: Some(player),
+        },
+    })?;
+    s.finish()
+}
+
+/// A player wins by taking their last Prize card, or when the opponent has no Pokémon in
+/// play. If both win, the one who wins both ways wins; else it's a tie.
+fn win_check(s: &mut Session, took: [bool; 2]) -> Result<(), EngineError> {
+    let took_last = [0, 1].map(|p| took[p] && s.state.players[p].prizes.is_empty());
     if !took_last.contains(&true) {
         return Ok(());
     }
-    // A player wins by taking their last Prize card, or when the opponent has no Pokémon in
-    // play. If both win, the one who wins both ways wins; else it's a tie.
     let no_pokemon = |p: usize| s.state.players[p].active.is_none() && s.state.players[p].bench.is_empty();
     let ways = |p: usize| took_last[p] as u32 + no_pokemon(1 - p) as u32;
     let winner = match (ways(0), ways(1)) {

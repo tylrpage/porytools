@@ -1,7 +1,7 @@
 // Growing Grass Energy (POR-86): "As long as this card is attached to a Pokémon, it provides
-// {G} Energy. The {G} Pokémon this card is attached to gets +20 HP." The +20 HP is declared
-// (a continuous effect on the holder, while it's a Grass Pokémon) and applied in M8; until
-// then Checkup Knock Outs read printed HP.
+// {G} Energy. The {G} Pokémon this card is attached to gets +20 HP." The +20 HP is a
+// continuous effect on the holder while it's a Grass Pokémon: Knock Outs read HP after it, after
+// an action and at Checkup (`docs/engine.md`, "Knock Outs, prizes and attacks (M8)").
 
 card! {
     name: "Growing Grass Energy",
@@ -18,7 +18,8 @@ mod tests {
 
     const GROWING_GRASS: &str = "POR-86";
     const MIST: &str = "TEF-161";
-    const TANGELA: &str = "TWM-1"; // Vine Slap {G}{C}
+    const TANGELA: &str = "TWM-1"; // 80 HP, Retreat Cost 2, Vine Slap {G}{C}
+    const MAKUHITA: &str = "MEG-72";
 
     fn vine_slap(s: &crate::engine::Session) -> Option<Result<(), Reason>> {
         s.legal_commands()
@@ -53,6 +54,49 @@ mod tests {
         let mut s = with_attached(TANGELA, &[], &[GROWING_GRASS, MIST]);
         assert_eq!(vine_slap(&s), Some(Ok(())));
         attack(&mut s, 1);
+        assert_checks(&s);
+    }
+
+    fn tangela(s: &crate::engine::Session) -> crate::game::Id {
+        s.state().players[0].active.as_ref().unwrap().stack[0]
+    }
+
+    fn knocked_out(s: &crate::engine::Session) -> bool {
+        s.record()
+            .nodes
+            .iter()
+            .any(|n| matches!(n.action.kind, crate::game::action::ActionKind::KnockOut { .. }))
+    }
+
+    #[test]
+    fn with_it_tangela_stays_in_play_with_damage_equal_to_its_printed_hp_until_it_is_gone() {
+        // Tangela, 80 HP, +20 with Growing Grass: 80 damage leaves it in play.
+        let s = with_attached(TANGELA, &[MAKUHITA], &[GROWING_GRASS, MIST]);
+        let tangela = tangela(&s);
+        let mut s = with_damage(&s, tangela, 80);
+        assert!(!knocked_out(&s));
+        assert_eq!(s.state().players[0].active.as_ref().unwrap().stack[0], tangela);
+        // Retreating pays its {C}{C} with both Energy: back to 80 HP, Knocked Out once the
+        // retreat is done.
+        let makuhita = s.state().players[0].bench[0].stack[0];
+        s.submit(Command::Retreat { to: makuhita }).unwrap();
+        assert!(knocked_out(&s));
+        assert!(s.state().players[0].discard.contains(&tangela));
+        assert_eq!(s.state().players[1].prizes.len(), 5);
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn at_checkup_the_knock_out_reads_its_hp_with_the_20_more() {
+        use crate::game::action::ConditionKind;
+        // 70 damage and Poisoned: 80 after the Checkup, below its 100 HP.
+        let s = with_attached(TANGELA, &[MAKUHITA], &[GROWING_GRASS]);
+        let tangela = tangela(&s);
+        let s = with_damage(&s, tangela, 70);
+        let mut s = with_conditions(&s, tangela, &[ConditionKind::Poisoned]);
+        s.submit(Command::EndTurn).unwrap();
+        assert!(!knocked_out(&s));
+        assert_eq!(s.state().players[0].active.as_ref().unwrap().stack[0], tangela);
         assert_checks(&s);
     }
 

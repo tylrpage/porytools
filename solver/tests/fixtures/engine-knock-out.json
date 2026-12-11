@@ -1,0 +1,608 @@
+{
+  "format": "porytools-game",
+  "nodes": [
+    {
+      "action": {
+        "call": "heads",
+        "caller": 0,
+        "changes": [
+          {
+            "result": "heads",
+            "type": "coinFlip"
+          }
+        ],
+        "type": "openingCoinFlip",
+        "winner": 0
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [],
+        "first": 1,
+        "player": 0,
+        "type": "chooseFirst"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "ASC-112",
+                "id": 1
+              },
+              {
+                "card": "ASC-113",
+                "id": 2
+              },
+              {
+                "card": "MEE-14",
+                "id": 3
+              },
+              {
+                "card": "MEE-14",
+                "id": 4
+              },
+              {
+                "card": "MEE-14",
+                "id": 5
+              },
+              {
+                "card": "MEE-14",
+                "id": 6
+              },
+              {
+                "card": "MEE-14",
+                "id": 7
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "openingHand"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "PFL-19",
+                "id": 8
+              },
+              {
+                "card": "30C-11",
+                "id": 9
+              },
+              {
+                "card": "SSP-36",
+                "id": 10
+              },
+              {
+                "card": "MEE-2",
+                "id": 11
+              },
+              {
+                "card": "MEE-2",
+                "id": 12
+              },
+              {
+                "card": "MEE-2",
+                "id": 13
+              },
+              {
+                "card": "MEE-2",
+                "id": 14
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "openingHand"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              1
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 0,
+        "type": "placeStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              8
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          },
+          {
+            "cards": [
+              9
+            ],
+            "to": {
+              "zone": "bench"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 1,
+        "type": "placeStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEG-73",
+                "id": 15
+              },
+              {
+                "card": "ASC-112",
+                "id": 16
+              },
+              {
+                "card": "MEE-14",
+                "id": 17
+              },
+              {
+                "card": "MEE-14",
+                "id": 18
+              },
+              {
+                "card": "MEE-14",
+                "id": 19
+              },
+              {
+                "card": "MEE-14",
+                "id": 20
+              }
+            ],
+            "player": 0,
+            "to": {
+              "zone": "prizes"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 0,
+        "type": "setPrizes"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 21
+              },
+              {
+                "card": "MEE-2",
+                "id": 22
+              },
+              {
+                "card": "MEE-2",
+                "id": 23
+              },
+              {
+                "card": "MEE-2",
+                "id": 24
+              },
+              {
+                "card": "MEE-2",
+                "id": 25
+              },
+              {
+                "card": "MEE-2",
+                "id": 26
+              }
+            ],
+            "player": 1,
+            "to": {
+              "zone": "prizes"
+            },
+            "type": "fromDeck"
+          }
+        ],
+        "player": 1,
+        "type": "setPrizes"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": {
+              "1": "ASC-112",
+              "8": "PFL-19",
+              "9": "30C-11"
+            },
+            "to": "all",
+            "type": "reveal"
+          }
+        ],
+        "type": "revealStart"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 27
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "startTurn"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 1,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-14",
+                "id": 28
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "startTurn"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "card": 3,
+        "changes": [
+          {
+            "cards": [
+              3
+            ],
+            "to": {
+              "on": 1,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 1,
+        "player": 0,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-2",
+                "id": 29
+              }
+            ],
+            "player": 1,
+            "type": "draw"
+          }
+        ],
+        "player": 1,
+        "type": "startTurn"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "card": 10,
+        "changes": [
+          {
+            "cards": [
+              10
+            ],
+            "to": {
+              "on": 8,
+              "zone": "stack"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 8,
+        "player": 1,
+        "type": "evolve"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 1,
+        "type": "endTurn"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              {
+                "card": "MEE-14",
+                "id": 30
+              }
+            ],
+            "player": 0,
+            "type": "draw"
+          }
+        ],
+        "player": 0,
+        "type": "startTurn"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "card": 2,
+        "changes": [
+          {
+            "cards": [
+              2
+            ],
+            "to": {
+              "on": 1,
+              "zone": "stack"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 1,
+        "player": 0,
+        "type": "evolve"
+      }
+    },
+    {
+      "action": {
+        "card": 4,
+        "changes": [
+          {
+            "cards": [
+              4
+            ],
+            "to": {
+              "on": 1,
+              "zone": "attached"
+            },
+            "type": "move"
+          }
+        ],
+        "onto": 1,
+        "player": 0,
+        "type": "attachEnergy"
+      }
+    },
+    {
+      "action": {
+        "attack": 1,
+        "changes": [
+          {
+            "amount": 270,
+            "pokemon": 8,
+            "type": "damage"
+          }
+        ],
+        "player": 0,
+        "pokemon": 1,
+        "type": "attack"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              8,
+              10
+            ],
+            "to": {
+              "zone": "discard"
+            },
+            "type": "move"
+          }
+        ],
+        "pokemon": 8,
+        "type": "knockOut"
+      }
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              15,
+              16
+            ],
+            "to": {
+              "player": 0,
+              "zone": "hand"
+            },
+            "type": "move"
+          }
+        ],
+        "count": 2,
+        "player": 0,
+        "type": "takePrizes"
+      },
+      "called": true
+    },
+    {
+      "action": {
+        "changes": [
+          {
+            "cards": [
+              9
+            ],
+            "to": {
+              "zone": "active"
+            },
+            "type": "move"
+          }
+        ],
+        "player": 1,
+        "pokemon": 9,
+        "type": "promote"
+      }
+    },
+    {
+      "action": {
+        "changes": [],
+        "player": 0,
+        "type": "endTurn"
+      }
+    }
+  ],
+  "players": [
+    {
+      "decklist": [
+        [
+          "ASC-112",
+          4
+        ],
+        [
+          "ASC-113",
+          4
+        ],
+        [
+          "MEG-73",
+          4
+        ],
+        [
+          "MEE-14",
+          48
+        ]
+      ]
+    },
+    {
+      "decklist": [
+        [
+          "PFL-19",
+          4
+        ],
+        [
+          "SSP-36",
+          4
+        ],
+        [
+          "30C-11",
+          4
+        ],
+        [
+          "MEE-2",
+          48
+        ]
+      ]
+    }
+  ],
+  "source": "solver",
+  "start": {
+    "players": [
+      {
+        "deck": {
+          "contents": [
+            [
+              "ASC-112",
+              4
+            ],
+            [
+              "ASC-113",
+              4
+            ],
+            [
+              "MEG-73",
+              4
+            ],
+            [
+              "MEE-14",
+              48
+            ]
+          ],
+          "count": 60
+        }
+      },
+      {
+        "deck": {
+          "contents": [
+            [
+              "PFL-19",
+              4
+            ],
+            [
+              "SSP-36",
+              4
+            ],
+            [
+              "30C-11",
+              4
+            ],
+            [
+              "MEE-2",
+              48
+            ]
+          ],
+          "count": 60
+        }
+      }
+    ]
+  },
+  "version": 1,
+  "viewpoint": "all"
+}

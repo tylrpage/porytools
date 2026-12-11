@@ -145,6 +145,7 @@ impl Walk<'_> {
                     ChanceKind::Cards { .. } => ChanceStep::Draw,
                     ChanceKind::Prizes { .. } => ChanceStep::Prizes,
                     ChanceKind::CoinFlip => ChanceStep::CoinFlip,
+                    ChanceKind::TakePrizes { .. } => unreachable!("the solver takes prizes unseen"),
                 };
                 assert_eq!(*kind, what);
                 let rest = no_way.iter();

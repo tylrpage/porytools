@@ -185,11 +185,11 @@ fn an_opponent_with_a_real_deck_plays_nothing_on_their_turn() {
 // asks the opponent to choose during your turn yet; the one choice of theirs the engine has
 // is promoting a Benched Pokémon after a Knock Out at Pokémon Checkup, by your next turn.
 
-/// You: Makuhita Active, Fighting in hand, your 6 Prize cards (Fighting) already taken (so
-/// the Knock Out owes you none: taking your own prizes waits for M8). The opponent: Makuhita
-/// Active, Poisoned with 10 damage less than its HP (Knocked Out at the Checkup after your
-/// turn), Riolu and Makuhita on their Bench. As you saw it.
-fn their_active_knocked_out_at_checkup() -> Session<'static> {
+/// You: Makuhita Active, Fighting in hand. The opponent: Makuhita Active, Poisoned with 10
+/// damage less than its HP (Knocked Out at the Checkup after your turn), Riolu and Makuhita
+/// on their Bench. With `prizes_taken`, your 6 Prize cards (Fighting) are already in your
+/// hand, so the Knock Out owes you none. As you saw it.
+fn knocked_out_at_checkup(prizes_taken: bool) -> Session<'static> {
     let s = against(
         0,
         Side {
@@ -213,6 +213,9 @@ fn their_active_knocked_out_at_checkup() -> Session<'static> {
     let hp = cards().of_print(MAKUHITA).unwrap().hp.unwrap();
     let s = with_damage(&s, theirs, hp - 10);
     let s = with_conditions(&s, theirs, &[ConditionKind::Poisoned]);
+    if !prizes_taken {
+        return crate::cards::testing::as_you_saw_it(&s, 0);
+    }
     let prizes = s.state().players[0].prizes.clone();
     let s = crate::cards::testing::with_changes(
         &s,
@@ -225,6 +228,22 @@ fn their_active_knocked_out_at_checkup() -> Session<'static> {
         }],
     );
     crate::cards::testing::as_you_saw_it(&s, 0)
+}
+
+fn their_active_knocked_out_at_checkup() -> Session<'static> {
+    knocked_out_at_checkup(true)
+}
+
+#[test]
+fn the_prize_card_you_take_for_a_knock_out_never_counts_toward_the_goal() {
+    // Their Makuhita is Knocked Out at the Checkup after your turn: you take 1 of your 6
+    // face-down prizes. It could be Riolu, but prize cards never count toward a goal (owner,
+    // 2026-12-10): Riolu in hand next turn only from your draw, 4 Riolu among the 52 cards
+    // you haven't seen (46 in the deck, 6 prizes). Counting the prize card it would be
+    // 1 - (48/52)(47/51). Before, taking your own prizes stopped the search with an error.
+    let s = knocked_out_at_checkup(false);
+    let odds = next_turn_odds(s.record(), &in_hand(RIOLU, 1));
+    assert!(close(odds, 4.0 / 52.0), "{odds}");
 }
 
 #[test]

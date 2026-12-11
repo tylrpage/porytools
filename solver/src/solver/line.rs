@@ -660,6 +660,7 @@ impl Search<'_> {
                     ChanceKind::Cards { .. } => ChanceStep::Draw,
                     ChanceKind::Prizes { .. } => ChanceStep::Prizes,
                     ChanceKind::CoinFlip => ChanceStep::CoinFlip,
+                    ChanceKind::TakePrizes { .. } => unreachable!("the solver takes prizes unseen"),
                 };
                 let outcomes = self.chance_outcomes(s, chance)?;
                 let branches = outcomes

@@ -89,8 +89,9 @@ against the passive opponent (setup odds: node 0 of a new record);
 main line from its end, or start a branch anywhere else). The session runs steps until it
 has to wait, and `pause()` says for what:
 - `Choice` (who, what kind, options, min–max): `answer(picks)`.
-- `Chance` (a coin flip, N cards from a deck with the pool they could be, or which unseen
-  cards are a search's unknown prizes): `roll()` (seeded) or `call(outcome)`;
+- `Chance` (a coin flip, N cards from a deck with the pool they could be, which unseen
+  cards are a search's unknown prizes, or which Prize cards a player takes, M8 01): `roll()`
+  (seeded) or `call(outcome)`;
   `Chance::probability(outcome)`. Cards the viewer can't know (the passive opponent's)
   are drawn as unknown instances without a pause. A draw from a deck with known top or
   bottom cards (M5 05) takes the known top cards first, then the pool, then the known
@@ -172,10 +173,11 @@ worked out from the history like the setup:
     its type, {C} by any left over. The damage is one `damage` change onto
     the opponent's Active: the printed base damage, ×2 when the Defending Pokémon's top card
     has Weakness to one of the attacker's types, then −30 for Resistance, not below 0 (0
-    writes no change). The other steps of the damage order (Modifiers, below) come in M8,
-    as do Knock Outs (the placeholder, with no Weakness or Resistance, is never Knocked Out).
-    Attacking ends the turn: the engine writes the `endTurn` (M8: after the check ladder;
-    "Knock Outs, prizes and attacks (M8)", below).
+    writes no change). The other steps of the damage order (Modifiers, below) come in M8.
+    Attacking ends the turn: the check ladder runs first (Knock Out, prizes, win check, the
+    opponent's promote), then the engine writes the `endTurn` (M8 01; "Knock Outs, prizes
+    and attacks (M8)", below). The placeholder, with no HP, takes damage and is never
+    Knocked Out.
   - `PlayCard(card)`: a Trainer from the hand. An Item or Supporter is one `playCard`
     action: the card moves to pending, its card file's script's costs and then its steps run
     (pausing at choices and chance), and it moves to the discard pile; without a card file
@@ -203,7 +205,8 @@ worked out from the history like the setup:
   - `EndTurn`.
 - **The passive opponent's turn**: `startTurn` with an unknown draw, then `endTurn`, with no
   pause.
-- **Promote** (M4 10, the check ladder's last rung so far): after any action, a player with
+- **Promote** (M4 10, the check ladder's last rung so far): after any action and its Knock
+  Outs, a player with
   no Active (Dudunsparce shuffled itself into the deck) promotes a Benched Pokémon: a
   `Promote` choice with 2 or more, none with one; one `promote` action with a `move` to the
   Active Spot, as the importer writes it. With nothing on the Bench they have no Pokémon in
@@ -234,19 +237,30 @@ worked out from the history like the setup:
   the Active of the player whose turn just ended goes first (both owner, 2026-11-29). Damage counters are `counters` changes (no
   Weakness or Resistance); each flip is a chance, rolled or called, written as a `coinFlip`
   and, on heads, a `condition` removal. All of it is one `checkup` action, written only when
-  the block does something (a Confused Active alone writes none, like Live's log). No
-  Knock Outs from Checkup (M6 14): after the block, every Pokémon with damage at least its
-  printed HP is Knocked Out (`knockOut`: it and its attached cards to the discard pile), its
-  owner's opponent takes the Prize cards owed (`takePrizes`: 1, 2 for a Pokémon ex, 3 for a
-  Mega Pokémon ex), a player who took their last wins (`endGame`, both ways counted as in the
-  check ladder), then promoting and "no Pokémon" as before. Prize cards are face down, so
-  which are taken is chance; only prizes nobody at the table can see are taken so far (the
-  opponent's in a record from your view, the passive opponent's), and taking known ones stops
-  the engine (`Unsupported`). "At the end of your turn" effects (before
+  the block does something (a Confused Active alone writes none, like Live's log). Knock
+  Outs from Checkup (M6 14): after the block, the check ladder runs as after any action
+  (below). "At the end of your turn" effects (before
   Checkup) and "during Pokémon Checkup" effects (ordered around the block by the player whose
   turn is next) come with their cards.
-- Not yet: the check ladder after an attack (Knock Outs, prizes), "before Knock Out"
-  effects, HP changes, and taking prizes the taker knows (M8, below).
+- **The check ladder** (M6 14 after Checkup, M8 01 after every complete action: an attack,
+  an Ability, a played card, a retreat, any action): `turn::next` runs it whenever no action
+  is in progress, so never in the middle of one. Every Pokémon with damage at least its HP
+  after modifiers (`continuous::hp`) is Knocked Out (`knockOut`: it and its attached cards to
+  the discard pile), the turn player's first; each player takes the Prize cards owed
+  (`takePrizes`: 1, 2 for a Pokémon ex, 3 for a Mega Pokémon ex; player 0 first), a player who
+  took their last wins (`endGame`, both ways counted as in "The loop"), then promoting and "no
+  Pokémon" as before. **Taking Prize cards** is a `TakePrizes` chance over the taker's whole
+  prize set as the viewer knows it, rolled or called: the prizes' prints when the record
+  knows them; for your face-down prizes in a record from your view, the unseen cards with
+  the prize weights (as a draw from an unknown deck), the cards revealed to you as you take
+  them (as the importer writes a prize the log names). Prizes the viewer can't know (the
+  opponent's in a record from your view, the passive opponent's) go to the hand as unknown
+  instances without a pause, and so does a take with one possible outcome. A session the
+  solver opens takes your own prizes unseen (`Session::take_prizes_unseen`: unknown
+  instances, so they never count toward a goal); there, prizes the record knows stop the
+  session (`Unsupported`), and so does a prize set the record knows only in part.
+- Not yet: "before Knock Out" effects, Prize-card modifiers, the rest of the damage order
+  (M8, below).
 
 ### Knock Outs, prizes and attacks (M8)
 
@@ -254,6 +268,9 @@ Settled in the M8 grill (owner, 2026-12-10). M8 builds the rules layers card tex
 before the big card-writing run, plus the DSL words of the cards already known to need them;
 a gap found later is a word on a finished layer, never a missing layer (`ROADMAP.md`, M8).
 Engine only: the this-turn and setup analyses don't read Knock Outs.
+
+Built so far: when the check ladder runs, HP, taking Prize cards and the solver's rule
+(M8 01, "Turns" above).
 
 - **When the check ladder runs**: after each complete action (an attack, an Ability, a
   played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an

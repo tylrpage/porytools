@@ -615,10 +615,12 @@ fn open<'a>(
         Viewer::All => game::project(record, player).map_err(SolveError::Record)?,
     };
     drop(s);
-    let s = open(
+    let mut s = open(
         game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?,
         passive,
     )?;
+    // Prize cards never count toward a goal (`docs/solver.md`): the player takes theirs unseen.
+    s.take_prizes_unseen();
     let turn = s.state().turn;
     let last_turn = match horizon {
         Horizon::NextTurn => turn + 2,
@@ -701,6 +703,7 @@ fn open_setup<'a>(
     let seen = game::as_they_knew_it(&seen, node, player).map_err(SolveError::Record)?;
     let mut s = Session::at(cards, seen, node, Some(1 - player), seed(record, node, goal))
         .map_err(SolveError::Record)?;
+    s.take_prizes_unseen();
     while s.state().first_player.is_none() {
         let done = match s.pause().clone() {
             Pause::Choice(choice) if choice.kind == ChoiceKind::CallCoin => {
@@ -1166,7 +1169,9 @@ impl<'a> Search<'a> {
     /// player doesn't know, or the opening hand, at most that many.
     fn outcome_count(&self, s: &Session, chance: &Chance) -> f64 {
         let count = match chance.kind {
-            ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => count,
+            ChanceKind::Cards { count, .. }
+            | ChanceKind::Prizes { count, .. }
+            | ChanceKind::TakePrizes { count, .. } => count,
             ChanceKind::CoinFlip => return 2.0,
         };
         let mode = self.class_mode(s, chance);
@@ -1198,7 +1203,7 @@ impl<'a> Search<'a> {
     fn class_mode(&self, s: &Session, chance: &Chance) -> Option<key::Mode> {
         let mine = match chance.kind {
             ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player == self.player,
-            ChanceKind::CoinFlip => false,
+            ChanceKind::CoinFlip | ChanceKind::TakePrizes { .. } => false,
         };
         if !(self.speed_ups.alike_cards || self.speed_ups.inert_cards) || !mine {
             return None;
@@ -1293,7 +1298,7 @@ impl<'a> Search<'a> {
     fn all_outcomes(&self, s: &Session, chance: &Chance) -> Vec<(Outcome, f64)> {
         let mine = match chance.kind {
             ChanceKind::Cards { player, .. } | ChanceKind::Prizes { player, .. } => player == self.player,
-            ChanceKind::CoinFlip => false,
+            ChanceKind::CoinFlip | ChanceKind::TakePrizes { .. } => false,
         };
         if !(self.speed_ups.alike_cards || self.speed_ups.inert_cards) || !mine {
             return chance.outcomes();
@@ -1306,7 +1311,7 @@ impl<'a> Search<'a> {
         let whole_pool = match chance.kind {
             ChanceKind::Cards { count, .. } => chance.unknown.is_none().then_some(count),
             ChanceKind::Prizes { count, .. } => chance.unknown.is_none().then_some(count),
-            ChanceKind::CoinFlip => None,
+            ChanceKind::CoinFlip | ChanceKind::TakePrizes { .. } => None,
         };
         if let Some(count) = whole_pool {
             return self.class_sets(&chance.pool, count, mode);

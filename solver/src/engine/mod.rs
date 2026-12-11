@@ -15,6 +15,8 @@ mod effect;
 #[cfg(test)]
 mod exact_draws;
 #[cfg(test)]
+mod knock_outs;
+#[cfg(test)]
 mod known_bottom_group;
 #[cfg(test)]
 mod known_cards_search;
@@ -187,9 +189,19 @@ enum Step {
         pokemon: Id,
         condition: ConditionKind,
     },
-    /// After Checkup, every Pokémon with damage at least its HP is Knocked Out, the prizes
-    /// owed are taken, then the win check.
+    /// The check ladder after a complete action or Checkup: every Pokémon with damage at least
+    /// its HP is Knocked Out, then the prizes owed are taken (`TakePrizes`), then the win check.
     KnockOuts,
+    /// The player takes `count` of their Prize cards: a chance over their whole prize set.
+    TakePrizes {
+        player: Player,
+        count: u32,
+    },
+    /// After the prizes are taken: a player who took their last wins. `took[p]`: player p took
+    /// prizes in this check.
+    WinCheck {
+        took: [bool; 2],
+    },
     /// The player has no Active: a Benched Pokémon of their choice becomes it.
     Promote {
         player: Player,
@@ -485,6 +497,33 @@ impl Weighed {
         self.weight(counts) / self.all / deck_ways
     }
 
+    /// The chance of taking cards with these counts from the prizes: each split's weight
+    /// times the ways to take them from it, over the ways to take that many of the prizes.
+    fn taken(&self, counts: &[u32]) -> f64 {
+        let n: u32 = counts.iter().sum();
+        let top = self.prizes as usize;
+        let mut sum = vec![0.0; top + 1];
+        sum[0] = 1.0;
+        for (i, w_i) in self.weights.iter().enumerate() {
+            let mut next = vec![0.0; top + 1];
+            for (k, w) in w_i.iter().enumerate().filter(|(_, w)| **w > 0.0) {
+                let ways = choose(k as u32, counts[i]);
+                if ways == 0.0 {
+                    continue;
+                }
+                for (j, s) in sum.iter().enumerate().take(top + 1 - k) {
+                    next[j + k] += s * w * ways;
+                }
+            }
+            sum = next;
+        }
+        let all_ways = choose(self.prizes, n);
+        if self.all == 0.0 || all_ways == 0.0 {
+            return 0.0;
+        }
+        sum[top] / self.all / all_ways
+    }
+
     /// The chance of a split of the prizes, as counts per pool entry.
     fn split(&self, counts: &[u32]) -> f64 {
         if counts.iter().sum::<u32>() != self.prizes {
@@ -571,6 +610,14 @@ pub enum ChanceKind {
         player: Player,
         count: u32,
     },
+    /// Which `count` of the player's Prize cards they take after a Knock Out: a set of cards
+    /// from their whole prize set, as the viewer knows it (the pool: the prizes' prints, or for
+    /// prizes known only by inference, the unseen cards with `unknown` saying how likely each
+    /// split of them is).
+    TakePrizes {
+        player: Player,
+        count: u32,
+    },
 }
 
 /// A number in [0, 1) from the generator.
@@ -608,7 +655,11 @@ impl Chance {
             }
             return Outcome::Cards(drawn);
         }
-        if matches!(self.kind, ChanceKind::Prizes { .. }) && self.unknown.is_some() {
+        if matches!(
+            self.kind,
+            ChanceKind::Prizes { .. } | ChanceKind::TakePrizes { .. }
+        ) && self.unknown.is_some()
+        {
             let mut left = unit(rng);
             let outcomes = self.outcomes();
             let last = outcomes.len() - 1;
@@ -625,7 +676,9 @@ impl Chance {
             } else {
                 Coin::Tails
             }),
-            ChanceKind::Cards { count, .. } | ChanceKind::Prizes { count, .. } => {
+            ChanceKind::Cards { count, .. }
+            | ChanceKind::Prizes { count, .. }
+            | ChanceKind::TakePrizes { count, .. } => {
                 let mut deck: Vec<&Print> = self
                     .pool
                     .iter()
@@ -667,10 +720,13 @@ impl Chance {
                     None => 0.0,
                 }
             }
-            (ChanceKind::Prizes { count, .. }, Outcome::Cards(prints))
-                if prints.len() as u32 == *count && within(prints, &self.pool) =>
-            {
+            (
+                ChanceKind::Prizes { count, .. } | ChanceKind::TakePrizes { count, .. },
+                Outcome::Cards(prints),
+            ) if prints.len() as u32 == *count && within(prints, &self.pool) => {
+                let take = matches!(self.kind, ChanceKind::TakePrizes { .. });
                 match Weighed::of(self) {
+                    Some(weighed) if take => weighed.counts(prints).map_or(0.0, |c| weighed.taken(&c)),
                     Some(weighed) => weighed.counts(prints).map_or(0.0, |c| weighed.split(&c)),
                     // A set of cards, in any order: the ways to choose each print's copies over
                     // the ways to choose `count` of the pool.
@@ -720,6 +776,15 @@ impl Chance {
                     .filter(|(_, p)| *p > 0.0)
                     .collect()
             }
+            ChanceKind::TakePrizes { count, .. } => sets(&self.pool, count)
+                .into_iter()
+                .map(|set| {
+                    let outcome = Outcome::Cards(expand(&set));
+                    let p = self.probability(&outcome);
+                    (outcome, p)
+                })
+                .filter(|(_, p)| *p > 0.0)
+                .collect(),
             ChanceKind::Prizes { count, .. } => {
                 let weighed = Weighed::of(self);
                 sets(&self.pool, count)
@@ -958,6 +1023,8 @@ pub struct Session<'c> {
     /// The triggered Abilities a player chose not to use ("you may"), by the node that fired
     /// them and the Pokémon's bottom card (they leave no action).
     declined_triggers: Vec<(usize, Id)>,
+    /// The player's own Prize cards they take go to their hand unseen (`take_prizes_unseen`).
+    prizes_unseen: bool,
     next_id: Id,
     steps: u32,
     rng: Rng,
@@ -981,6 +1048,7 @@ impl Clone for Session<'_> {
             called,
             declined,
             declined_triggers,
+            prizes_unseen,
             next_id,
             steps,
             rng,
@@ -1003,6 +1071,7 @@ impl Clone for Session<'_> {
             called: *called,
             declined: *declined,
             declined_triggers: declined_triggers.clone(),
+            prizes_unseen: *prizes_unseen,
             next_id: *next_id,
             steps: *steps,
             rng: rng.clone(),
@@ -1089,12 +1158,32 @@ impl<'c> Session<'c> {
             called: false,
             declined: [false; 2],
             declined_triggers: Vec::new(),
+            prizes_unseen: false,
             next_id,
             steps: 0,
             rng: Rng::new(seed),
         };
         session.run();
         Ok(session)
+    }
+
+    /// From now on, Prize cards the record's viewer takes go to their hand without being
+    /// looked at: unknown instances, never a chance. The solver's way of never counting prize
+    /// cards toward a goal (`docs/solver.md`); a take already waiting is resolved so.
+    pub fn take_prizes_unseen(&mut self) {
+        self.prizes_unseen = true;
+        if let Pause::Chance(Chance {
+            kind: ChanceKind::TakePrizes { player, count },
+            ..
+        }) = self.pause
+        {
+            self.waiting = None;
+            if let Err(e) = turn::take_prizes_unseen(self, player, count) {
+                self.stop(e);
+                return;
+            }
+            self.run();
+        }
     }
 
     pub fn record(&self) -> &Record {
@@ -1288,7 +1377,10 @@ impl<'c> Session<'c> {
         };
         match (&chance.kind, &outcome) {
             (ChanceKind::CoinFlip, Outcome::Coin(_)) => {}
-            (ChanceKind::Cards { .. } | ChanceKind::Prizes { .. }, Outcome::Cards(_)) => {
+            (
+                ChanceKind::Cards { .. } | ChanceKind::Prizes { .. } | ChanceKind::TakePrizes { .. },
+                Outcome::Cards(_),
+            ) => {
                 if chance.probability(&outcome) == 0.0 {
                     return Err(Reason::NotPossible);
                 }
@@ -1359,7 +1451,8 @@ impl<'c> Session<'c> {
             Step::Retreat { .. }
             | Step::Promote { .. }
             | Step::ConfusionFlip { .. }
-            | Step::CheckupFlip { .. } => turn::resume(self, step, input),
+            | Step::CheckupFlip { .. }
+            | Step::TakePrizes { .. } => turn::resume(self, step, input),
             Step::Effect { .. }
             | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }
@@ -1393,6 +1486,8 @@ impl<'c> Session<'c> {
             | Step::CheckupFlip { .. }
             | Step::Recover { .. }
             | Step::KnockOuts
+            | Step::TakePrizes { .. }
+            | Step::WinCheck { .. }
             | Step::Promote { .. }
             | Step::NoPokemon { .. } => turn::exec(self, step),
             Step::PlayTrainer { .. }
@@ -1464,10 +1559,19 @@ impl<'c> Session<'c> {
     /// only the cards drawn, from what they knew (`docs/engine.md`, "Draws from an unknown
     /// deck"). `None` for a deck whose decklist the session doesn't know.
     fn unknown_draw(&self, player: Player, count: u32) -> Result<Option<Chance>, EngineError> {
+        self.chance_as_they_knew(player, ChanceKind::Cards { player, count })
+    }
+
+    /// A chance over the player's deck and unknown prizes from what they knew (`unknown_draw`),
+    /// of this kind: a draw, or taking prizes they know only by inference.
+    pub(super) fn chance_as_they_knew(
+        &self,
+        player: Player,
+        kind: ChanceKind,
+    ) -> Result<Option<Chance>, EngineError> {
         let Some((own, weights)) = self.own_deck_now(player)? else {
             return Ok(None);
         };
-        let kind = ChanceKind::Cards { player, count };
         // With nothing Not seen yet, the cards known in the deck pool are the pool, each copy
         // equally likely. From the first search that includes the prizes the record doesn't
         // name: they count as in the deck (each unseen copy 1/(D + k)); deck-out still goes

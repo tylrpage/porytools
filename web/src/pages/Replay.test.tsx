@@ -39,6 +39,22 @@ async function openSample(name: RegExp) {
 }
 
 describe('replay page', () => {
+  it('plays an engine record with a Knock Out', async () => {
+    renderReplay()
+    await openSample(/A Knock Out/)
+    await screen.findByRole('slider', { name: 'Action' })
+    fireEvent.keyDown(window, { key: 'End' })
+    const last: string[] = []
+    for (let i = 0; i < 4; i++) {
+      last.unshift(caption() ?? '')
+      fireEvent.keyDown(window, { key: 'ArrowLeft' })
+    }
+    expect(last[0]).toMatch(/is Knocked Out/)
+    expect(last[1]).toMatch(/Take 2 Prize cards/)
+    expect(last[2]).toMatch(/Promote .* to the Active Spot/)
+    expect(last[3]).toMatch(/End turn/)
+  })
+
   it('steps through the sample game', async () => {
     renderReplay()
     await openSample(/PTCG Live game/)

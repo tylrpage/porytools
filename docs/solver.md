@@ -48,7 +48,10 @@ notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11
   chance, then next turn's commands up to the goal check. Expectimax over that whole tree is
   what keeps it free of clairvoyance: this turn's plays, and when to end it, are a decision
   taken before the draw's chance node, so they can't depend on what you draw. Narrow for now
-  (until M8's damage rules): attacking isn't tried this turn, only ending it; a game that
+  (until M8's damage rules): attacking isn't tried this turn, only ending it; Prize cards you
+  take for a Knock Out (at Checkup, or by a played card or Ability) go to your hand unseen
+  and never count toward the goal (owner, 2026-12-10; the session's `take_prizes_unseen`,
+  so the odds can only come out low); a game that
   ends before the goal check (no Pokémon left, the opponent's last prize) doesn't reach the
   goal; a goal true at the node isn't "Already true" by next turn (Checkup can undo it).
 - Built (M6 15): **By your turn 1 / 2** (`Horizon::YourTurn1`, `YourTurn2`) from node 0 of a
