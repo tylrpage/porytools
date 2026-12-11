@@ -12,6 +12,11 @@ applies as always; this file says what changes when nobody is watching.
   effects actually do here, and which existing rules are the same question. If the ticket
   asks for a special case that a general rule would cover, build the general rule when it
   stays in the ticket's scope, else park and say so.
+- **Say what the code decides, exactly** (owner, 2026-12-11): the owner reads the summary
+  and defaults to spot rules that don't generalize. Describe the condition the code checks,
+  not one case's result ("never when a way left can't be done this turn after it", not
+  "Nighttime Mine with a Tera way is never"), and say plainly where a card is read from its
+  card file or by kind rather than applied by the engine.
 - **Rulings:** follow `docs/rulings.md` (owner rulings, then the rulebook, then the
   compendium). A ruling one of them settles is not a question: cite the source in the card
   file. Park only when none settles it, quoting what each says.
