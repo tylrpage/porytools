@@ -42,3 +42,15 @@ manual attachment, the one retreat, the Supporter). A way that a fact of the tur
 (as for spent: no later play undoes it) is dropped, and only the ways left make outs. "Only
 one attachment and no acceleration in the decklist, and the retreat needs it too: a switching
 card is needed" is such a fact.
+
+**Extended: a requirement of a way has ways of its own** (owner, 2026-12-10, #122, M6b 54):
+"the rule should not be specific to benching a basic so an ability can be used, instead it
+should be a general rule that treats requirements of a way as ways." An unmet requirement of a
+kind or name, of a way not spent, is a missing piece: "in play" an In play piece, "in the hand"
+an In hand piece, with the ways a goal's piece of that kind gets (played from the hand,
+searched for then played, drawn). Those ways compete with the goal's own pieces and lose: a
+requirement never takes a Bench spot or a limit a way to the goal needs. A way whose cost takes
+only cards the goal is missing can never help (paying it takes the card it would draw for), so
+no play is made toward its requirements; it stays an out for the draw groups, which only keeps
+more apart. A requirement's play is proposed, then valued exactly as any other, so the odds
+stay sound.

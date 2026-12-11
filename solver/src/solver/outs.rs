@@ -774,6 +774,39 @@ pub(super) fn required<'c>(
     }
 }
 
+/// The names the ways not spent in play or in the hand require in play while no Pokémon of
+/// that name is (#122, `docs/solver.md`, "Outs"): each with the filters of that way's discards,
+/// its cost. A way in play is an activated Ability not used this turn (nor its name's); one in
+/// the hand a card the player could still use (`usable_script`). Read by DSL word
+/// (`Requirements`), never by card name.
+pub(super) fn named_requirements(
+    cards: &Cards,
+    state: &State,
+    player: Player,
+    list: &Contents,
+) -> Vec<(&'static str, Vec<&'static crate::engine::Filter>)> {
+    profile!("outs: named_requirements");
+    let me = &state.players[player as usize];
+    let supporter_spent = super::inert::supporter_spent_or_playing(state, cards, player);
+    let given = given_in_play(cards, state, player, list);
+    let in_hand = me
+        .hand
+        .iter()
+        .filter_map(|&id| cards.of_print(state.print_of(id)?))
+        .filter_map(|card| usable_script(card, supporter_spent, &given));
+    let in_play = names_in_play(cards, state, player);
+    let mut found: Vec<(&'static str, Vec<&'static crate::engine::Filter>)> = Vec::new();
+    for script in usable_in_play(cards, state, player).into_iter().chain(in_hand) {
+        let requirements = Requirements::of(script);
+        for &name in &requirements.named {
+            if !in_play.contains(&name) {
+                found.push((name, requirements.discards.clone()));
+            }
+        }
+    }
+    found
+}
+
 /// Whether the effect can take the card back from the discard pile.
 fn takes_back(effect: &Effect, card: &Card) -> bool {
     effect

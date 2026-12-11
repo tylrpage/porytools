@@ -295,7 +295,10 @@ _Avoid_: route, path (a sequence of play is a line), option (that's the line tre
 What must hold before an out can be used: a card of a kind or name in the hand or in play (a
 Basic Fighting Energy to discard, Solrock in play), a count (Ultra Ball's two other cards,
 Bench room), or a limit (once a turn, the turn's Supporter). Only a requirement of a kind or
-name makes cards outs; a count is met by any card.
+name makes cards outs; a count is met by any card. An unmet requirement of a kind or name, of
+a way not spent, is a missing piece of its own with a piece's ways (Solrock benched, or searched
+for then benched, so Lunar Cycle can be used), never taking what a way to the goal needs; a way
+whose cost takes only cards the goal is missing never helps, so nothing is played toward it.
 _Avoid_: condition (that's the engine's), cost (only part of it), prerequisite
 
 **Not answered yet**:
@@ -379,7 +382,8 @@ _Avoid_: dumping, deck thinning (just "thinning")
 **Free thin**:
 A play of a card from the hand before a shuffle-and-draw Supporter that no way left loses
 anything by: the card is no piece and no out requires it (a Basic an out requires only by name
-in play is benched too, while the Bench keeps room; a card an out requires as a cost is not), what it spends (the attachment, a
+in play is benched too, while the Bench keeps room, when its out can never help; one whose out
+can help is benched as a requirement, at every level; a card an out requires as a cost is not), what it spends (the attachment, a
 Bench spot) no way needs, and what it changes no way reads or can only help (a Tool or a
 Stadium lowering a cost; owner, 2026-12-10). Always made (at the two levels with
 harmless plays), one rule for every goal. A **costly thin** spends or worsens something a way

@@ -187,6 +187,27 @@ groups count the hand for them, so "Lunar Cycle, then Ultra Ball with room" is s
   still to come can bring it, so the tighter "only if a draw or search is left" gives the same
   answer. A name in play meets its requirement for the rest of the turn while nothing in the
   decklist can take a Pokémon out of play; otherwise it never counts as met.
+- **A requirement of a way has ways of its own** (owner, 2026-12-10, #122, M6b 54, ADR 0005's
+  extension; `Rules::requirement_play`): an unmet requirement of a kind or name, of a way not
+  spent (an activated Ability in play not used, a card in the hand the player could still use:
+  `outs::named_requirements`), is a missing piece: "in the hand" an In hand piece (rule 2's
+  search for a requirement card, below), "in play" an In play piece. The In play one is met
+  as an In play piece is, by the same rules for every goal: its Basic in the hand benched at
+  once, else a search in the hand that finds it played (valued against holding it, as a board
+  play that takes away what another part counts, its choice taking that card), then benched;
+  drawn, the rules run again and bench it. At every thinning level: it is a play toward a way,
+  not a thin. It competes with the goal's own pieces and loses: it is benched only while the
+  Bench keeps room for every Pokémon a way to the goal could want there after a draw
+  (`Thin::room_for`, the free thins' Bench room), never when the goal names the card (its
+  piece's play is the board rules'), never of a Basic whose play isn't known. A way spent, or a
+  requirement already met (a Pokémon of that name in play), proposes nothing. **A way that can
+  never help** proposes nothing either (owner, 2026-12-10, from #118): a way whose cost takes
+  only cards the goal is missing (each discard filter passes no card of the decklist the goal
+  isn't short of in the hand) is never used, so no play is made toward its requirements:
+  Lucario node 65, one Basic Fighting Energy short, leaves Solrock in the hand for Lunar Cycle
+  at "No thinning". Such a way stays an out for the draw groups (a superset only keeps more
+  apart). Nothing here is specific to Abilities, Basics or the Bench; the reader is the DSL
+  word (a condition on a name in play), so a Trainer with such a condition gets the same.
 - **Which outs** (built, M6a 15, `outs::required`): for tracking, a card of the decklist is an
   out wherever its copies are, its searches finding any card of the decklist that is a goal
   card or an out. That is a superset of the outs at the position, fixed for the turn: whether a
@@ -265,7 +286,9 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      left wants (not a piece, not required by an out not spent, read from the outs, not from
      the card; a Basic an out requires only by its name in play is benched while the Bench
      keeps room, since that can only help the out, but a card an out requires as a cost, a
-     discard, stays in the hand: owner, 2026-12-10); what it spends (the turn's attachment, a Bench spot) is something no way left
+     discard, stays in the hand: owner, 2026-12-10; one whose way can help is already benched
+     as a requirement at every level, "Outs", so this thin only benches one for a way that
+     can never help, Solrock at Lucario node 65); what it spends (the turn's attachment, a Bench spot) is something no way left
      needs, or enough stays for every way that does; and what it changes is read by no way
      left. Bench room counts the ways after the draw: a spot is needed for a wanted Pokémon
      not in play that no Pokémon in play can evolve into, a Basic with a drawing Ability, and
@@ -329,7 +352,9 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
    2026-12-03; any Ability that draws, owner 2026-12-09): any activated Ability whose script
    draws for its player, with every effect classified, usable now (its conditions met, its
    cost paid from spare cards, which may take the card it needs), and a Basic in the hand with
-   one, benched first when it could then use it. What the script does besides drawing (Run
+   one, benched first when it could then use it. A Pokémon an Ability in play requires in play
+   (Solrock for Lunar Cycle) is benched before, by "A requirement of a way has ways of its own"
+   ("Outs"), so the Ability is then usable here. What the script does besides drawing (Run
    Away Draw shuffling Dudunsparce and its attached cards into the deck) runs in the engine and
    the line goes on from the state it leaves; an Ability that does harm just loses on its
    odds, so the rule doesn't judge it. Its choices (promoting after the Active leaves play) are
@@ -1023,7 +1048,7 @@ version stays 1, and older reports simply lack it):
   `searchPlayedOrKept`, `abilityNowOrKept`, `supporter`, `searchesOrSupporter`,
   `searchForADraw`, `searchBeforeTheDraw`, `drawingAbility`, `supporterPick`, `outPick`,
   `takeNothing`, `boardPlay` (a board rule's play toward an In play or Active piece),
-  `noPlay`; a rule that offered options is listed, each option's line is its
+  `requirement` (a play toward a requirement of a way, #122), `noPlay`; a rule that offered options is listed, each option's line is its
   own), `refused` (the card, step and engine's reason: unreached, ADR 0007) or `ceiling`
   (no line reaches the goal from it).
 - **An error's** `harmless`: the harmless stack where the line rules raised it (empty before

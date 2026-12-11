@@ -297,6 +297,9 @@ struct Rules<'r, 'c> {
     /// The goal part rule 2 chose the last search for: its search takes that part's cards
     /// first.
     target: std::cell::RefCell<Option<CardGroup>>,
+    /// The requirement a search was played for (#122, `requirement_play`): its search choice
+    /// takes a card of it.
+    requirement: std::cell::RefCell<Option<CardGroup>>,
     /// Whether the choices being answered are a search's played before a shuffle (rule 3).
     before_shuffle: std::cell::Cell<bool>,
     /// Whether the choices being answered are a drawing Ability's cost (rule 5): it may
@@ -386,6 +389,7 @@ impl<'r, 'c> Rules<'r, 'c> {
             switch_out_to: std::cell::Cell::new(None),
             positions: std::cell::Cell::new(0),
             target: std::cell::RefCell::new(None),
+            requirement: std::cell::RefCell::new(None),
             before_shuffle: std::cell::Cell::new(false),
             paying_for_a_draw: std::cell::Cell::new(false),
             thinning: std::cell::Cell::new(false),
@@ -971,11 +975,126 @@ impl Rules<'_, '_> {
                 return Ok(self.by(LineRule::BoardPlay, decision));
             }
             Some(board::BoardPlay::OrHold(commands)) => {
-                return Ok(self.by(LineRule::BoardPlay, self.or_hold(s, needs, mode, kept, commands)?));
+                return Ok(self.by(
+                    LineRule::BoardPlay,
+                    self.or_hold(s, needs, mode, kept, commands, None)?,
+                ));
             }
             None => {}
         }
+        // A requirement of a way not spent, met by a play (#122): its Basic benched from the
+        // hand at once; a search for it valued against holding it.
+        if mode == Mode::Any {
+            match self.requirement_play(s, needs, kept) {
+                Some(RequirementPlay::Bench(command)) => {
+                    return Ok(self.by(LineRule::Requirement, Decision::Play(command)));
+                }
+                Some(RequirementPlay::Search(command, group)) => {
+                    return Ok(self.by(
+                        LineRule::Requirement,
+                        self.or_hold(s, needs, mode, kept, vec![command], Some(group))?,
+                    ));
+                }
+                None => {}
+            }
+        }
         self.getting(s, needs, mode, kept)
+    }
+
+    /// The play that meets a requirement of a way not spent (#122, `docs/solver.md`, "Outs",
+    /// "A requirement of a way"): a name a way in play or in the hand requires in play while no
+    /// Pokémon of it is, as a missing In play piece of its own, with an In play piece's ways:
+    /// a Basic of that name benched from the hand, else a search in the hand that finds one.
+    /// Only while the goal is still short of a card, and never:
+    /// - for a way whose cost takes only cards the goal is missing (it can never help: paying
+    ///   it takes the card it would draw for);
+    /// - a Bench spot a way to the goal could want after a draw (`Thin::room_for`), or a card
+    ///   the goal names (its piece's, the board rules');
+    /// - a Basic whose play isn't known (`thin::known`), or one the line keeps for the shuffle.
+    fn requirement_play(&self, s: &Session, needs: &[Need], kept: &[Id]) -> Option<RequirementPlay> {
+        profile!("rules: requirement_play");
+        let missing = self.missing(s, needs);
+        if missing.is_empty() {
+            return None;
+        }
+        let cards = self.search.cards;
+        let state = s.state();
+        let player = self.search.player;
+        let decklist = s.record().start.players[player as usize].deck.contents.as_ref()?;
+        let helps = |filters: &[&crate::engine::Filter]| {
+            filters.iter().all(|f| {
+                decklist.iter().any(|(print, _)| {
+                    cards
+                        .of_print(print)
+                        .is_some_and(|c| f.passes(c) && !missing.iter().any(|g| names(g, print, c)))
+                })
+            })
+        };
+        let mut wanted: Vec<&str> = Vec::new();
+        for (name, filters) in super::outs::named_requirements(cards, state, player, decklist) {
+            if !wanted.contains(&name) && helps(&filters) {
+                wanted.push(name);
+            }
+        }
+        if wanted.is_empty() {
+            return None;
+        }
+        let hand = &state.players[player as usize].hand;
+        let legal = self.legal(s);
+        let required = self.search.required(s);
+        let spots = if self.board.is_some() {
+            self.spots_wanted(s)
+        } else {
+            0
+        };
+        let me = &state.players[player as usize];
+        let room = |name: &str| match &self.search.free_thins {
+            Some(thin) => thin.room_for(cards, state, player, &required, spots, name),
+            None => me.bench.len() + 1 + spots <= crate::game::queries::bench_limit(state, player),
+        };
+        for name in wanted {
+            let copies: Vec<(Id, &str, &Card)> = hand
+                .iter()
+                .filter_map(|&id| {
+                    let print = state.print_of(id)?;
+                    let card = cards.of_print(print)?;
+                    (card.name == name && card.is_basic_pokemon()).then_some((id, print, card))
+                })
+                .collect();
+            if !copies.is_empty() {
+                let bench = copies.iter().find(|(id, print, card)| {
+                    !kept.contains(id)
+                        && legal.contains(&Command::PlayBasic { card: *id })
+                        && super::thin::known(card)
+                        && !self.search.needs.names(print, card)
+                        && room(name)
+                });
+                if let Some((id, _, _)) = bench {
+                    return Some(RequirementPlay::Bench(Command::PlayBasic { card: *id }));
+                }
+                continue;
+            }
+            let basic = |c: &Card| c.name == name && c.is_basic_pokemon() && super::thin::known(c);
+            if !room(name) {
+                continue;
+            }
+            let group = CardGroup {
+                names: vec![name.to_string()],
+                prints: Vec::new(),
+            };
+            let pools = self.pools(s);
+            let search = self
+                .searches(s)
+                .into_iter()
+                .filter(|h| command_card(&h.command).is_none_or(|card| !kept.contains(&card)))
+                .filter(|h| pools.finds(&h.effects, &|_, c| basic(c)))
+                .filter(|h| self.has_room(s, needs, h, None))
+                .min_by(|a, b| a.preference.cmp(&b.preference));
+            if let Some(h) = search {
+                return Some(RequirementPlay::Search(h.command, group));
+            }
+        }
+        None
     }
 
     /// Each board play an option, valued, and holding them: the line of the getting rules'
@@ -988,6 +1107,7 @@ impl Rules<'_, '_> {
         mode: Mode,
         kept: &[Id],
         commands: Vec<Command>,
+        requirement: Option<CardGroup>,
     ) -> Result<Decision, SolveError> {
         let target = self.target.borrow().clone();
         let flags = (
@@ -1007,9 +1127,11 @@ impl Rules<'_, '_> {
         for (i, command) in commands.into_iter().enumerate() {
             let _part = split.part(i);
             restore();
+            *self.requirement.borrow_mut() = requirement.clone();
             let step = Step::Command(command);
             let (play, print) = self.option_of(s, &step);
             let line = self.after(s, needs, kept, "", step);
+            *self.requirement.borrow_mut() = None;
             lines.push((play, print, line));
         }
         let mut lines = self.not_refused(lines)?;
@@ -3382,6 +3504,18 @@ impl Rules<'_, '_> {
         ) {
             return choice.options.iter().take(choice.min as usize).cloned().collect();
         }
+        // A search played for a requirement (#122) takes a card of it.
+        if choice.kind == ChoiceKind::Search
+            && let Some(group) = self.requirement.borrow_mut().take()
+        {
+            let pick = choice.options.iter().find(|o| {
+                self.option_card(s, o)
+                    .is_some_and(|(print, card)| names(&group, print, card))
+            });
+            if let Some(pick) = pick {
+                return vec![pick.clone()];
+            }
+        }
         if self.thinning.get() {
             return self.answer_thinning(s, choice, needs);
         }
@@ -3509,6 +3643,14 @@ impl Rules<'_, '_> {
         }
         choice.options.iter().take(min).cloned().collect()
     }
+}
+
+/// A play toward a requirement of a way (`Rules::requirement_play`).
+enum RequirementPlay {
+    /// Its Basic benched from the hand.
+    Bench(Command),
+    /// A search for it, and the requirement its choice takes.
+    Search(Command, CardGroup),
 }
 
 /// What a discard by count pays for (`Rules::discard_choice`): the part the search is played

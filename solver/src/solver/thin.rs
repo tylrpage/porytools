@@ -438,6 +438,22 @@ impl Thin {
         !another_helps && !in_play_kept
     }
 
+    /// Whether benching the Basic named `benched` keeps room for every Pokémon a later play could
+    /// want on the Bench (`room_left`), `spots` of them the wanted Pokémon of the ways left not
+    /// in play: a requirement's bench never takes a spot a way to the goal needs (#122).
+    pub(super) fn room_for(
+        &self,
+        cards: &Cards,
+        state: &State,
+        player: Player,
+        required: &Required,
+        spots: usize,
+        benched: &str,
+    ) -> bool {
+        let given = given_in_play(cards, state, player, &self.list);
+        self.room_left(cards, state, player, &given, required, spots, benched)
+    }
+
     /// Whether, with one more Pokémon on the Bench, it keeps room for every Pokémon a later
     /// play could want there, once cards are drawn: each Basic of the decklist outside play
     /// with an Ability (one per name when the Ability is one a turn by name, none when one in

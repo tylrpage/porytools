@@ -184,6 +184,9 @@ pub enum LineRule {
     OutPick,
     /// Searches sharing a deck: taking nothing, so a later search can take the cards left.
     TakeNothing,
+    /// A requirement of a way (#122): a Basic a way not spent requires in play, benched from
+    /// the hand, or a search for it, played or held.
+    Requirement,
     /// A board rule: a play toward a piece (bench, evolve, Rare Candy, switch, retreat,
     /// attach, accelerate, turning an effect off), made before any other rule.
     BoardPlay,

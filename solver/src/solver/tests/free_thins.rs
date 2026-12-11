@@ -40,7 +40,7 @@ use crate::engine::Command;
 use crate::engine::Session;
 use crate::solver::{GoalAnswer, LineStep, OptionPlay, Place, Thinning};
 
-fn odds_of(answer: &GoalAnswer) -> f64 {
+pub(super) fn odds_of(answer: &GoalAnswer) -> f64 {
     match answer {
         GoalAnswer::Odds { odds, .. } => *odds,
         _ => panic!("already true"),
@@ -49,12 +49,12 @@ fn odds_of(answer: &GoalAnswer) -> f64 {
 
 /// The cards the Draw 4 Supporter draws from: the deck and the hand but the Supporter and the
 /// `thinned` cards played before it.
-fn drawn_from(s: &Session, thinned: u32) -> u32 {
+pub(super) fn drawn_from(s: &Session, thinned: u32) -> u32 {
     deck_size(s) + s.state().players[0].hand.len() as u32 - 1 - thinned
 }
 
 /// The chance 4 cards from `n` hold at least `k` of `outs`.
-fn at_least(n: u32, outs: u32, k: u32) -> f64 {
+pub(super) fn at_least(n: u32, outs: u32, k: u32) -> f64 {
     (k..=outs.min(4))
         .map(|i| c(outs, i) * c(n - outs, 4 - i))
         .sum::<f64>()
@@ -156,10 +156,11 @@ fn a_basic_an_out_requires_in_play_is_benched_and_the_out_used() {
 #[test]
 fn a_basic_an_out_requires_in_play_is_benched_and_a_cost_stays_in_the_hand() {
     // Lunatone Active, Solrock and a Basic Fighting Energy in hand. Lunar Cycle (with Solrock
-    // in play, discard a Basic Fighting Energy from your hand: draw 3) requires Solrock only by
-    // name in play, so Solrock is benched; it requires the Energy as a cost, so the Energy is
-    // no thin and isn't attached. The line then uses Lunar Cycle: draw 3 from the deck (3
-    // Riolu), then the Draw 4 from what is left and the hand but the Supporter.
+    // in play, discard a Basic Fighting Energy from your hand: draw 3) requires Solrock in
+    // play: a missing In play piece of its own, benched from the hand at every thinning level
+    // (#122); it requires the Energy as a cost, so the Energy is no thin and isn't attached.
+    // The line then uses Lunar Cycle: draw 3 from the deck (3 Riolu), then the Draw 4 from what
+    // is left and the hand but the Supporter.
     let s = board(
         LUNATONE,
         &[],
@@ -173,11 +174,11 @@ fn a_basic_an_out_requires_in_play_is_benched_and_a_cost_stays_in_the_hand() {
     // Draw 4 from: the deck but 3, the hand but Solrock, the Energy and the Supporter, and 3.
     let expected = three + (1.0 - three) * at_least(deck - 3 + hand - 3 + 3, 3, 1);
     for goal in [count(&[RIOLU], 1, Place::InPlay), in_hand(RIOLU, 1)] {
-        for thinning in [Thinning::All, Thinning::NoSearches] {
+        for thinning in [Thinning::All, Thinning::NoSearches, Thinning::None] {
             let answer = answer_at(&s, &goal, thinning);
             assert!(
                 close(odds_of(&answer), expected),
-                "{} vs {expected}",
+                "{thinning:?}: {} vs {expected}",
                 odds_of(&answer)
             );
             assert!(close(odds_of(&answer), reference(&s, &goal)));
@@ -188,16 +189,6 @@ fn a_basic_an_out_requires_in_play_is_benched_and_a_cost_stays_in_the_hand() {
                 "{line:?}"
             );
         }
-        // No thin at "No thinning": Solrock goes back with the hand (no play toward Lunar Cycle
-        // either: #122), the Draw 4 from the deck and the hand but the Supporter.
-        let none = answer_at(&s, &goal, Thinning::None);
-        let unthinned = at_least(drawn_from(&s, 0), 3, 1);
-        assert!(
-            close(odds_of(&none), unthinned),
-            "{} vs {unthinned}",
-            odds_of(&none)
-        );
-        assert_eq!(best_line(&s, &none)[..2], ["Draw 4 Supporter", "draw"]);
     }
 }
 
@@ -519,7 +510,7 @@ fn one_spot_left(solrock: u32, energy: u32) -> Session<'static> {
 }
 
 /// The chance `k` cards from `n` hold at least one of `outs`.
-fn any_of(n: u32, outs: u32, k: u32) -> f64 {
+pub(super) fn any_of(n: u32, outs: u32, k: u32) -> f64 {
     1.0 - c(n - outs, k) / c(n, k)
 }
 
@@ -528,21 +519,22 @@ fn the_last_bench_spot_is_valued_both_ways_each_winning_once() {
     // The owner's example: one spot left and Makuhita in the hand; a Solrock the Draw 4 could
     // draw would take that spot and turn Lunar Cycle on (discard a Basic Fighting Energy from
     // the hand: draw 3) for Mega Lucario ex. Benching Makuhita thins the hand and gives up that
-    // way: both lines are valued. The line rules don't bench a Solrock drawn by the Supporter
-    // toward Lunar Cycle (#122; the reference search does), so here benching wins: Mega Lucario
-    // ex in the Draw 4 from n − 1, kept from n. The same for the goal in the hand.
+    // way: both lines are valued. Kept, a Solrock drawn with the Energy and no Mega Lucario ex
+    // is benched toward Lunar Cycle (#122), which draws 3 from the n − 4 left. The same for
+    // the goal in the hand.
     let s = one_spot_left(1, 1);
     let n = drawn_from(&s, 0);
-    assert!(any_of(n - 1, 1, 4) > any_of(n, 1, 4));
+    let benched = any_of(n - 1, 1, 4);
+    let kept = any_of(n, 1, 4) + c(n - 3, 2) / c(n, 4) * any_of(n - 4, 1, 3);
     for goal in [lucario_in_play(), in_hand(MEGA_LUCARIO_EX, 1)] {
         for thinning in [Thinning::All, Thinning::NoSearches] {
-            let answer = odds_at(&s, &goal, thinning, any_of(n - 1, 1, 4));
+            let answer = odds_at(&s, &goal, thinning, benched.max(kept));
             let line = best_line(&s, &answer);
-            assert_eq!(line[0], "bench Makuhita", "{line:?}");
+            assert_eq!(line[0] == "bench Makuhita", benched > kept, "{line:?}");
             assert!(offers_keep(&answer, MAKUHITA), "{line:?}");
         }
         // No thin at "No thinning": Makuhita goes back with the hand.
-        let none = odds_at(&s, &goal, Thinning::None, any_of(n, 1, 4));
+        let none = odds_at(&s, &goal, Thinning::None, kept);
         assert!(!offers_keep(&none, MAKUHITA));
         assert_eq!(best_line(&s, &none)[..2], ["Draw 4 Supporter", "draw"]);
     }
