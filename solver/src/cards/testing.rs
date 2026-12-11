@@ -186,6 +186,10 @@ pub const SHELTERING_POKEMON: &str = "TEST-48";
 /// damage step 5 held by the Pokémon itself.
 pub const STURDY_POKEMON: &str = "TEST-49";
 
+/// A test-only Tool with rules text and no card file, so it stays Unsupported: the example
+/// for the unsupported-card tests (a real card there gets supported later and breaks them).
+pub const UNSUPPORTED_TOOL: &str = "TEST-50";
+
 /// Real cards the solver tests use as blank (an Ability or attack text with no card file).
 /// The fast guard (`no_card_file_claims_a_card_the_tests_use_as_blank`) fails, naming the
 /// card, once one gets a card file.
@@ -319,7 +323,9 @@ const TEST_ONLY_CARDS: &str = r#"[
      "attacks": [], "retreat": 1, "rules": [], "id": "TEST-48"},
     {"kind": "pokemon", "name": "Sturdy Test Pokémon", "stage": "Basic", "hp": 70, "types": ["Colorless"], "tags": [],
      "abilities": [{"name": "Sturdy", "text": "This Pokémon takes 30 less damage from attacks (after applying Weakness and Resistance)."}],
-     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-49"}
+     "attacks": [], "retreat": 1, "rules": [], "id": "TEST-49"},
+    {"kind": "trainer", "name": "Unsupported Test Tool", "trainer": "Pokémon Tool", "id": "TEST-50",
+     "rules": ["If the Pokémon this card is attached to is Knocked Out by damage from an attack from your opponent's Pokémon, draw 3 cards."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {

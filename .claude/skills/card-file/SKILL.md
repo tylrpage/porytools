@@ -485,7 +485,10 @@ Drive the session: `s.submit(Command::PlayCard { card })` / `UseAbility { pokemo
 with no node written. Use `const` prints for cards (any print of a card works in a deck:
 Boss's Orders' test uses `MEG-114`), plain cards as filler (Makuhita `MEG-72`, Basic
 Energy `MEE-1`…`MEE-14`). For "a Trainer with no card file" use `BLANK_ITEM` or
-`BLANK_SUPPORTER`, never a real card.
+`BLANK_SUPPORTER`, never a real card. A test about unsupported cards uses a test-only card
+too (`UNSUPPORTED_TOOL`, or a new one in `testing.rs`), never a real card that will be
+supported later (owner, 2026-12-11). Older tests that use a real card move over only when
+that card gets its file and they break.
 
 ## 9. Finish
 

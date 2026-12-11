@@ -1,7 +1,9 @@
 //! Cards without an effect, played as blank (`docs/engine.md`, "Unsupported cards"): each
 //! kind's behaviour, through the engine.
 
-use crate::cards::testing::{assert_checks, in_hand, last_changes, your_turn_1, your_turn_1_going_second};
+use crate::cards::testing::{
+    UNSUPPORTED_TOOL, assert_checks, in_hand, last_changes, your_turn_1, your_turn_1_going_second,
+};
 use crate::cards::{Status, status, testing};
 use crate::engine::{Command, Reason, Session};
 use crate::game::action::{ActionKind, ChangeKind, Loc, Zone};
@@ -163,30 +165,24 @@ fn an_unsupported_stadium_is_played_into_the_stadium_spot_once_a_turn() {
     assert_checks(&s);
 }
 
-/// Heavy Baton (TEF-151): "If the Pokémon this card is attached to has a Retreat Cost of
-/// exactly 4, is in the Active Spot, and is Knocked Out by damage from an attack from your
-/// opponent's Pokémon, move up to 3 Basic Energy cards from that Pokémon to your Benched
-/// Pokémon in any way you like."
-const HEAVY_BATON: &str = "TEF-151";
-
 #[test]
 fn an_unsupported_tool_is_attached_to_a_pokemon_without_one() {
     use crate::engine::{Choice, ChoiceKind, Pause, Pick};
-    unsupported(HEAVY_BATON);
+    unsupported(UNSUPPORTED_TOOL);
     let hand = [
         MAKUHITA,
         MAKUHITA,
-        HEAVY_BATON,
-        HEAVY_BATON,
-        HEAVY_BATON,
+        UNSUPPORTED_TOOL,
+        UNSUPPORTED_TOOL,
+        UNSUPPORTED_TOOL,
         FIGHTING,
         FIGHTING,
     ];
-    let mut s = your_turn_1(deck(&[(HEAVY_BATON, 4)]), &hand, 1, &[FIGHTING; 6], FIGHTING);
+    let mut s = your_turn_1(deck(&[(UNSUPPORTED_TOOL, 4)]), &hand, 1, &[FIGHTING; 6], FIGHTING);
     let active = s.state().players[0].active.as_ref().unwrap().stack[0];
     let benched = s.state().players[0].bench[0].stack[0];
-    let batons = in_hand(&s, HEAVY_BATON);
-    s.submit(Command::PlayCard { card: batons[0] }).unwrap();
+    let tools = in_hand(&s, UNSUPPORTED_TOOL);
+    s.submit(Command::PlayCard { card: tools[0] }).unwrap();
     // Which of your Pokémon gets it.
     assert_eq!(
         s.pause(),
@@ -205,28 +201,28 @@ fn an_unsupported_tool_is_attached_to_a_pokemon_without_one() {
         node.action.kind,
         ActionKind::PlayCard {
             player: 0,
-            card: batons[0]
+            card: tools[0]
         }
     );
     assert_eq!(
         last_changes(&s),
         [ChangeKind::Move {
-            cards: vec![batons[0]],
+            cards: vec![tools[0]],
             to: at(Zone::Attached { on: benched }),
         }]
     );
-    assert_eq!(s.state().players[0].bench[0].attached, [batons[0]]);
+    assert_eq!(s.state().players[0].bench[0].attached, [tools[0]]);
     // One Tool per Pokémon: only the Active can take the next, so no choice.
-    s.submit(Command::PlayCard { card: batons[1] }).unwrap();
+    s.submit(Command::PlayCard { card: tools[1] }).unwrap();
     assert_eq!(
         last_changes(&s),
         [ChangeKind::Move {
-            cards: vec![batons[1]],
+            cards: vec![tools[1]],
             to: at(Zone::Attached { on: active }),
         }]
     );
     assert_eq!(
-        offered(&s, &Command::PlayCard { card: batons[2] }),
+        offered(&s, &Command::PlayCard { card: tools[2] }),
         Some(Err(Reason::NoRoomForTool))
     );
     assert_checks(&s);
