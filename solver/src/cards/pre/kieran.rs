@@ -166,6 +166,7 @@ mod tests {
                     },
                     condition: None,
                     holder_is: None,
+                    when: None,
                     kind: ContinuousKind::Modifier(ModifierKind::DamageDone(Amount::By(30))),
                 }))],
             ])]

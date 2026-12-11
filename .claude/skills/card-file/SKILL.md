@@ -173,6 +173,7 @@ card that added it. Read the doc comment before using a word.
 | `opponent_has_prizes(n)` | "if your opponent has exactly n Prize cards remaining" | Briar |
 | `knocked_out_during_opponents_last_turn()` | "if any of your Pokémon were Knocked Out during your opponent's last turn" (not in Checkup between turns) | Unfair Stamp (written, not registered yet) |
 | `opponent_has_prizes_at_most(n)` | "If your opponent has n or fewer Prize cards remaining" | Special Red Card |
+| `stadium_in_play("Festival Grounds")` | "If Festival Grounds is in play" (either player's) | Seaking PRE-21 |
 | `this_pokemon_is_active()` | "if this Pokémon is in the Active Spot" (an Ability's user) | Mega Kangaskhan ex |
 | `you_switched()` | "If you do", after a switch (an earlier step switched your Active) | Pecharunt ex |
 
@@ -296,6 +297,8 @@ card that added it. Read the doc comment before using a word.
 | `cant_play_ace_spec()` | "can't play any ACE SPEC cards from their hand" | Genesect |
 | `no_special_conditions()` | "recovers from all Special Conditions and can't be affected by any Special Conditions" | Festival Grounds |
 | `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()` ("… by attacks from your opponent's Pokémon"), `prevent_all_damage_from_attacks()` ("… by attacks", self-damage too), `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)` | M8's kinds, applied (HP: Knock Outs; the rest: the damage order) | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`), test-only Guard Test Tool (`prevent_all_damage_from_attacks`) |
+| `attack_twice()` | "this Pokémon may use an attack it has twice" (after its first attack and the check ladder the turn goes on: `Attack` again or `EndTurn`) | Seaking PRE-21 |
+| `.when(condition)` (on a continuous effect) | "If Festival Grounds is in play": only while the condition holds for the holder's owner (never for a Stadium's) | Seaking PRE-21 |
 | `prize_cards(1)` | "your opponent takes 1 more Prize card" (−1: "1 fewer") for Knocking Out the target, read at the Knock Out | Lillie's Pearl, Briar |
 | `.if_knocked_out_by(attack_damage())` | on `prize_cards`: "if … is Knocked Out by damage from an attack from your opponent's Pokémon"; `attack_damage().used_by(pokemon().tera())`: "… used by your Tera Pokémon" | Lillie's Pearl, Briar |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |

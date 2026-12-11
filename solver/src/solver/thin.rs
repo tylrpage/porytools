@@ -184,7 +184,8 @@ impl Thin {
                 | K::Hp(_)
                 | K::Weakness(_)
                 | K::Resistance(_)
-                | K::PrizeCards(_),
+                | K::PrizeCards(_)
+                | K::SecondAttack,
             ) => true,
             C::Restriction(_) => false,
         });
@@ -564,7 +565,7 @@ pub(super) struct BoardWays {
 enum Change {
     /// A lower Retreat or attack cost, or no Special Conditions (Festival Grounds' cure).
     Helps,
-    /// Read by no way this turn: damage, Weakness, Resistance, Prize cards, HP (attacks aren't
+    /// Read by no way this turn: damage, Weakness, Resistance, Prize cards, HP, a second attack (attacks aren't
     /// made before the goal is checked; the engine applies these in M8).
     Unread,
     /// A higher cost.
@@ -589,7 +590,8 @@ fn change(effect: &crate::engine::ContinuousEffect) -> Change {
             | K::Hp(_)
             | K::Weakness(_)
             | K::Resistance(_)
-            | K::PrizeCards(_),
+            | K::PrizeCards(_)
+            | K::SecondAttack,
         ) => Change::Unread,
         C::Restriction(Restriction::NoSpecialConditions) => Change::Helps,
         C::Restriction(_) => Change::Other,

@@ -248,6 +248,12 @@ pub fn in_play_named(name: &'static str) -> Condition {
     Condition::InPlayNamed { name, bench: false }
 }
 
+/// "If Festival Grounds is in play": a Stadium with this name is in play, either player's.
+/// For `provided`, `when`, or a continuous effect's `.when(…)`.
+pub fn stadium_in_play(name: &'static str) -> Condition {
+    Condition::StadiumInPlay(name)
+}
+
 impl Condition {
     /// "if you have Lunatone on your Bench", on `in_play_named`: only a Benched Pokémon with
     /// that name counts, not the Active. Added by Solrock ASC-106. Only `in_play_named` takes
@@ -1097,6 +1103,7 @@ fn continuous(kind: ContinuousKind) -> ContinuousEffect {
         target: holder(),
         condition: None,
         holder_is: None,
+        when: None,
         kind,
     }
 }
@@ -1168,6 +1175,14 @@ pub fn prevent_all_damage_from_attacks() -> ContinuousEffect {
 /// Pokémon doesn't start when the target was protected as the attack was used.
 pub fn prevent_effects_of_attacks() -> ContinuousEffect {
     modifier(ModifierKind::Prevent(Prevented::AttackEffects))
+}
+
+/// "this Pokémon may use an attack it has twice" (Festival Lead): after its first attack and
+/// the check ladder (the opponent promotes after a Knock Out), the turn goes on and it may
+/// attack again, any of its attacks, while it's still the Active; a won game ends it. No
+/// choice, no change.
+pub fn attack_twice() -> ContinuousEffect {
+    modifier(ModifierKind::SecondAttack)
 }
 
 /// "gets +20 HP" (`hp(20)`): what Knock Outs read (M8 01).
@@ -1349,6 +1364,13 @@ impl ContinuousEffect {
     /// Tool attached": `.while_holder(has_a_tool_attached())`). A Stadium's never holds.
     pub fn while_holder(mut self, is: InPlay) -> ContinuousEffect {
         self.holder_is = Some(is);
+        self
+    }
+
+    /// Only while the condition holds for the source's owner and holder ("If Festival Grounds
+    /// is in play": `.when(stadium_in_play("Festival Grounds"))`). A Stadium's never holds.
+    pub fn when(mut self, condition: Condition) -> ContinuousEffect {
+        self.when = Some(condition);
         self
     }
 

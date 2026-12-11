@@ -280,6 +280,9 @@ pub enum Condition {
     /// An earlier step of this effect switched the player's Active ("If you do", after a
     /// switch).
     Switched,
+    /// A Stadium with this name is in play, either player's ("If Festival Grounds is in
+    /// play").
+    StadiumInPlay(&'static str),
 }
 
 impl Condition {
@@ -310,6 +313,11 @@ impl Condition {
                     .iter()
                     .any(|c| matches!(&c.kind, ChangeKind::ToDeck { cards, .. } if !cards.is_empty()))
             }),
+            Condition::StadiumInPlay(name) => s
+                .state
+                .stadium
+                .iter()
+                .any(|&id| s.card(id).is_some_and(|c| c.name == name)),
             Condition::InPlayNamed { name, bench } => {
                 let me = &s.state.players[player as usize];
                 me.active
@@ -330,6 +338,7 @@ impl Condition {
             Condition::DrewCards => s.state.players[player as usize].deck.size() == 0,
             // The table is public, but a step before this one may change it.
             Condition::InPlayNamed { .. }
+            | Condition::StadiumInPlay(_)
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
             | Condition::Switched => false,

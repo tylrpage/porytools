@@ -6,7 +6,7 @@ use crate::cards::{self, CardEffect};
 use crate::game::state::Pokemon;
 use crate::game::{Id, Player};
 
-use super::{Filter, Reason, Session, Type};
+use super::{Condition, Filter, Reason, Session, Type};
 
 /// One continuous effect (`docs/engine.md`, "One declaration"): where it comes from, whom it
 /// applies to, when, and its kind, a modifier (it changes a value) or a restriction (it makes
@@ -23,6 +23,9 @@ pub struct ContinuousEffect {
     /// the Active Spot", Genesect's "If this Pokémon has a Pokémon Tool attached". Never holds
     /// for a Stadium.
     pub holder_is: Option<InPlay>,
+    /// What must hold on the board, read for the source's owner and holder: Festival Lead's
+    /// "If Festival Grounds is in play". Never holds for a source with no holder (a Stadium).
+    pub when: Option<Condition>,
     pub kind: ContinuousKind,
 }
 
@@ -129,6 +132,9 @@ pub enum ModifierKind {
     Resistance(Option<Type>),
     /// Prize cards the opponent takes for Knocking Out the target (`prizes_owed`).
     PrizeCards(Prizes),
+    /// The target may use an attack it has twice a turn (Festival Lead): after its first
+    /// attack and the check ladder, the turn goes on with a second (`second_attack`).
+    SecondAttack,
 }
 
 /// A Prize-card modifier: the change to the Prize cards the target gives up, when it was
@@ -163,6 +169,7 @@ pub enum ValueKind {
     Weakness,
     Resistance,
     PrizeCards,
+    SecondAttack,
 }
 
 impl ModifierKind {
@@ -177,6 +184,7 @@ impl ModifierKind {
             ModifierKind::Weakness(_) => ValueKind::Weakness,
             ModifierKind::Resistance(_) => ValueKind::Resistance,
             ModifierKind::PrizeCards(_) => ValueKind::PrizeCards,
+            ModifierKind::SecondAttack => ValueKind::SecondAttack,
         }
     }
 }
@@ -194,7 +202,8 @@ impl ValueKind {
             | ValueKind::Prevent
             | ValueKind::Weakness
             | ValueKind::Resistance
-            | ValueKind::PrizeCards => true,
+            | ValueKind::PrizeCards
+            | ValueKind::SecondAttack => true,
         }
     }
 }
@@ -370,7 +379,10 @@ fn holder_holds(s: &Session, placed: &Placed) -> bool {
     let in_play_ok = e
         .holder_is
         .is_none_or(|want| placed.holder.is_some_and(|h| is(s, h, want)));
-    card_ok && in_play_ok
+    let board_ok = e
+        .when
+        .is_none_or(|condition| placed.holder.is_some_and(|h| condition.holds(s, placed.owner, h)));
+    card_ok && in_play_ok && board_ok
 }
 
 /// Whether the placed effect applies to `target` (by its bottom card), owned by `whose`.
@@ -543,6 +555,18 @@ pub(crate) fn protected_from_conditions(s: &Session, bottom: Id) -> bool {
     in_play(s)
         .iter()
         .filter(|p| p.effect.kind == ContinuousKind::Restriction(Restriction::NoSpecialConditions))
+        .any(|p| applies(s, p, whose, bottom))
+}
+
+/// Whether a modifier that works lets the Pokémon (by its bottom card) use an attack twice a
+/// turn (Festival Lead with Festival Grounds in play).
+pub(crate) fn second_attack(s: &Session, bottom: Id) -> bool {
+    let Some((whose, _)) = find(s, bottom) else {
+        return false;
+    };
+    in_play(s)
+        .iter()
+        .filter(|p| p.effect.kind == ContinuousKind::Modifier(ModifierKind::SecondAttack))
         .any(|p| applies(s, p, whose, bottom))
 }
 

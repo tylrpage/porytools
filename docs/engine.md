@@ -345,7 +345,12 @@ damage counters placed by an effect (M8 06).
   the first attack and its check ladder, the turn doesn't end; `Attack` is offered again
   (any of its attacks, its cost met again by the Energy still attached, Confusion flipped
   again) beside `EndTurn`. After a Knock Out it waits for the opponent's promote; a won game
-  ends it; a Pokémon no longer Active can't use it.
+  ends it; a Pokémon no longer Active can't use it. Built (M8 07): a modifier on the holder,
+  `attack_twice()`, here `.when(stadium_in_play("Festival Grounds"))` (a continuous effect's
+  board condition, read for its holder's owner). After one attack this turn by a Pokémon
+  still Active that it applies to, the turn's commands are its attacks and `EndTurn`; any
+  other command is `AlreadyAttacked`, and after a second attack the turn ends. A Confusion
+  tails still uses the first attack. Seaking PRE-21 first.
 - **"Is damaged by an attack (even if this Pokémon is Knocked Out)"** triggers (Lucky
   Helmet, Handheld Fan, Spiky Energy): fire after the attack's damage, before the check
   ladder removes the Pokémon. "When this Pokémon is Knocked Out" and "before Knock Out" wait

@@ -61,6 +61,7 @@ mod tests {
                 },
                 condition: Some(pokemon().without_rule_box()),
                 holder_is: None,
+                when: None,
                 kind: ContinuousKind::Modifier(ModifierKind::DamageDone(Amount::By(30))),
             }]
         );

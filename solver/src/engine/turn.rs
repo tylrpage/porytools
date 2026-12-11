@@ -68,12 +68,43 @@ pub(super) fn next(s: &Session) -> Option<Step> {
         ActionKind::Checkup => Step::StartTurn {
             player: 1 - state.turn_player()?,
         },
-        // Attacking ends the turn.
+        // Attacking ends the turn, unless the Pokémon may attack twice (Festival Lead).
+        ActionKind::Attack { player, .. } if second_attack_open(s, *player) => Step::Main { player: *player },
         ActionKind::Attack { player, .. } => Step::EndTurn { player: *player },
         _ => Step::Main {
             player: state.turn_player()?,
         },
     })
+}
+
+/// The Pokémon (by bottom card) of each attack the player used this turn, in order.
+fn attacks_this_turn(s: &Session, player: Player) -> Vec<Id> {
+    s.state
+        .history
+        .iter()
+        .rev()
+        .take_while(|step| step.turn == s.state.turn)
+        .filter_map(|step| match step.action.kind {
+            ActionKind::Attack {
+                player: p, pokemon, ..
+            } if p == player => Some(pokemon),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Whether the player, having attacked once this turn, may attack again (`docs/engine.md`, "A
+/// second attack"): the Pokémon that attacked is still the Active and a modifier that works
+/// lets it attack twice (Festival Lead with Festival Grounds in play).
+fn second_attack_open(s: &Session, player: Player) -> bool {
+    let [attacker] = attacks_this_turn(s, player)[..] else {
+        return false;
+    };
+    let active = s.state.players[player as usize]
+        .active
+        .as_ref()
+        .map(|pk| pk.stack[0]);
+    active == Some(attacker) && super::continuous::second_attack(s, attacker)
 }
 
 /// The check ladder's last rungs once the setup is done: a player without an Active promotes
@@ -329,6 +360,13 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
 /// each Evolution card in the hand onto each of your Pokémon, a retreat to each Benched
 /// Pokémon, the Active's attacks, and ending the turn.
 pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
+    // After an attack, only a second one or ending the turn.
+    if !attacks_this_turn(s, player).is_empty() {
+        let attacks = active_card(s, player).map_or(0, |c| c.attacks.len() as u8);
+        let mut commands: Vec<Command> = (0..attacks).map(|attack| Command::Attack { attack }).collect();
+        commands.push(Command::EndTurn);
+        return commands;
+    }
     let hand = &s.state.players[player as usize].hand;
     let mut commands: Vec<Command> = hand.iter().map(|&card| Command::PlayBasic { card }).collect();
     for &card in hand {
@@ -549,6 +587,13 @@ fn is_in_play(s: &Session, player: Player, card: Id) -> bool {
 
 pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<(), Reason> {
     let me = &s.state.players[player as usize];
+    // After an attack the turn goes on only for a second one (Festival Lead).
+    if !matches!(command, Command::EndTurn | Command::PlaceStart { .. })
+        && !attacks_this_turn(s, player).is_empty()
+        && !(matches!(command, Command::Attack { .. }) && second_attack_open(s, player))
+    {
+        return Err(Reason::AlreadyAttacked);
+    }
     match *command {
         Command::PlayBasic { card } => {
             if !me.hand.contains(&card) {

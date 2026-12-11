@@ -25,6 +25,8 @@ mod known_cards_search;
 mod known_deck_order;
 pub mod lockout;
 mod rng;
+#[cfg(test)]
+mod second_attack;
 mod setup;
 mod trigger;
 mod turn;
@@ -997,6 +999,8 @@ pub enum Reason {
     RetreatLockedOut,
     /// A lockout from the opponent's last attack says the player can't play Item cards.
     ItemsLockedOut,
+    /// The player attacked this turn: only a second attack (Festival Lead) or ending the turn.
+    AlreadyAttacked,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

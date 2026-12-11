@@ -201,6 +201,7 @@ const ALL: &[fn() -> CardDef] = &[
     pre::kieran::def,
     pre::briar::def,
     pre::riolu::def,
+    pre::seaking::def,
     sfa::genesect::def,
     sfa::pecharunt_ex::def,
     por::growing_grass_energy::def,

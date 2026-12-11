@@ -399,6 +399,7 @@ impl Condition {
             | Condition::DrewCards
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
+            | Condition::StadiumInPlay(_)
             | Condition::Switched => None,
         }
     }
@@ -420,6 +421,7 @@ impl Condition {
             | Condition::DrewCards
             | Condition::PutAnyInDeck
             | Condition::ThisPokemonActive
+            | Condition::StadiumInPlay(_)
             | Condition::Switched => None,
         }
     }

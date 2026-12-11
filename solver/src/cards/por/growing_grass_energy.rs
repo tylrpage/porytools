@@ -44,6 +44,7 @@ mod tests {
                 },
                 condition: Some(pokemon().of_type(Grass)),
                 holder_is: None,
+                when: None,
                 kind: ContinuousKind::Modifier(ModifierKind::Hp(Amount::By(20))),
             }]
         );

@@ -51,5 +51,5 @@ Active Spot, Abilities or lockouts; pure damage, prevention and prize cards wait
   MEG-56 (Powerful Hand; its card file is written in `solver/src/cards/meg/`, not registered:
   registered, Psychic Draw takes Alakazam games' nodes past the tests' position cap; owner
   call).
-- **A second attack**: Festival Lead on Dipplin PRE-10, Goldeen PRE-20, Seaking PRE-21 (its
-  Rapid Draw is fine on its own).
+- **A second attack** (built, M8 07): Festival Lead on Seaking PRE-21; Goldeen PRE-20 still
+  needs Whirlpool, Dipplin PRE-10 a Benched-Pokémon count for its non-flat damage.

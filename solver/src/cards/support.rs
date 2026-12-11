@@ -73,6 +73,9 @@ pub fn reads(affects: Affects, goal: GoalKind, horizon: Horizon) -> bool {
             ValueKind::RetreatCost => true,
             // Whether an attack can be used; after it, its text changes a later turn.
             ValueKind::AttackCost => goal == GoalKind::CanAttack || after_an_attack || reads_damage,
+            // A second attack's text and damage, like the first's, show only on a later turn
+            // or in a goal that reads damage.
+            ValueKind::SecondAttack => after_an_attack || reads_damage,
             // The damage order's values: the passive opponent never attacks, and the offered
             // analyses don't read Knock Outs, so only a goal that reads damage sees them.
             ValueKind::DamageDone

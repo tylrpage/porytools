@@ -44,6 +44,7 @@ mod tests {
                 },
                 condition: None,
                 holder_is: None,
+                when: None,
                 kind: ContinuousKind::Modifier(ModifierKind::Prevent(Prevented::AttackEffects)),
             }]
         );
