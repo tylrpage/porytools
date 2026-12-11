@@ -107,26 +107,25 @@ pub enum Role {
     Opponent,
 }
 
-/// What a modifier changes. Attack cost and Retreat Cost apply from M6b; the others are
-/// declared in card files now and applied in M8 (`docs/engine.md`, the damage order).
+/// What a modifier changes. Attack cost and Retreat Cost apply from M6b, HP from M8 01, the
+/// damage order's kinds from M8 02 (`docs/engine.md`, the damage order; `damage`); Prize cards
+/// are declared and applied later in M8.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ModifierKind {
     AttackCost(CostChange),
     RetreatCost(CostChange),
     /// Damage done by attacks (damage step 2): with the holder as target, by its attacks; with
     /// another target, by the holder's attacks to it (Brave Bangle: the opponent's Active ex).
-    /// Applied in M8.
     DamageDone(Amount),
-    /// Damage done to the target by attacks (damage step 5). Applied in M8.
+    /// Damage done to the target by attacks (damage step 5).
     DamageTaken(Amount),
-    /// What attacks by the opponent's Pokémon can't do to the target (damage step 6, or no
-    /// effects). Applied in M8.
+    /// What attacks can't do to the target (damage step 6, or no effects).
     Prevent(Prevented),
     /// The target's HP (`hp`): what Knock Outs read (M8 01).
     Hp(Amount),
-    /// The target's Weakness is now this type, or with none, it has no Weakness. Applied in M8.
+    /// The target's Weakness is now this type, or with none, it has no Weakness (damage step 3).
     Weakness(Option<Type>),
-    /// The target's Resistance is now this type, or with none, it has none. Applied in M8.
+    /// The target's Resistance is now this type, or with none, it has none (damage step 4).
     Resistance(Option<Type>),
     /// Prize cards the opponent takes for Knocking Out the target. Applied in M8.
     PrizeCards(Amount),
@@ -165,16 +164,18 @@ impl ModifierKind {
 
 impl ValueKind {
     /// Whether the engine applies modifiers of this kind yet: costs from M6b, HP from M8 01, the
-    /// damage order's kinds later in M8.
+    /// damage order's kinds from M8 02, Prize cards later in M8.
     pub fn applied(self) -> bool {
         match self {
-            ValueKind::AttackCost | ValueKind::RetreatCost | ValueKind::Hp => true,
-            ValueKind::DamageDone
+            ValueKind::AttackCost
+            | ValueKind::RetreatCost
+            | ValueKind::Hp
+            | ValueKind::DamageDone
             | ValueKind::DamageTaken
             | ValueKind::Prevent
             | ValueKind::Weakness
-            | ValueKind::Resistance
-            | ValueKind::PrizeCards => false,
+            | ValueKind::Resistance => true,
+            ValueKind::PrizeCards => false,
         }
     }
 }
@@ -199,6 +200,9 @@ pub enum Amount {
 pub enum Prevented {
     /// "Prevent all damage done to this Pokémon by attacks from your opponent's Pokémon."
     AttackDamage,
+    /// "Prevent all damage done to this Pokémon by attacks": any attack's, its own self-damage
+    /// too.
+    AllAttackDamage,
     /// "Prevent all effects of attacks used by your opponent's Pokémon done to this Pokémon."
     AttackEffects,
 }
@@ -525,6 +529,115 @@ pub(crate) fn hp(s: &Session, bottom: Id) -> Option<u32> {
         })
         .sum();
     Some((printed as i64 + by).max(0) as u32)
+}
+
+/// The modifiers in force that apply to the Pokémon `bottom` (owned by `whose`), for the
+/// damage order's queries: attacks' own modifiers left out.
+fn modifiers_on(s: &Session, whose: Player, bottom: Id) -> Vec<&'static ModifierKind> {
+    in_play(s)
+        .into_iter()
+        .filter(|placed| !matches!(placed.effect.source, Source::Attack(_)))
+        .filter(|placed| applies(s, placed, whose, bottom))
+        .filter_map(|placed| match &placed.effect.kind {
+            ContinuousKind::Modifier(m) => Some(m),
+            ContinuousKind::Restriction(_) => None,
+        })
+        .collect()
+}
+
+/// Damage step 2's modifiers for an attack by `attacker` (owned by `player`, using the attack
+/// named `attack`) on `defender`: each `DamageDone` amount that applies. One that targets the
+/// opponent's Active (Brave Bangle) applies to its holder's attacks against that Pokémon when
+/// it passes the target's filter; any other applies to the attacks of the Pokémon it targets
+/// (the holder, your Pokémon), an attack's own only to that attack.
+pub(crate) fn damage_done(
+    s: &Session,
+    player: Player,
+    attacker: Id,
+    attack: &str,
+    defender: Option<Id>,
+) -> Vec<Amount> {
+    in_play(s)
+        .into_iter()
+        .filter_map(|placed| {
+            let ContinuousKind::Modifier(ModifierKind::DamageDone(amount)) = &placed.effect.kind else {
+                return None;
+            };
+            if let Source::Attack(name) = placed.effect.source
+                && (name != attack || placed.holder != Some(attacker))
+            {
+                return None;
+            }
+            let holds = match placed.effect.target.role {
+                Role::OpponentsActive => {
+                    let by_holder = match placed.holder {
+                        Some(holder) => holder == attacker,
+                        None => placed.owner == player,
+                    };
+                    by_holder && defender.is_some_and(|d| applies(s, &placed, 1 - player, d))
+                }
+                _ => applies(s, &placed, player, attacker),
+            };
+            holds.then_some(*amount)
+        })
+        .collect()
+}
+
+/// Damage step 5's modifiers: each `DamageTaken` amount that applies to the Defending Pokémon
+/// `bottom`, owned by `whose`.
+pub(crate) fn damage_taken(s: &Session, whose: Player, bottom: Id) -> Vec<Amount> {
+    modifiers_on(s, whose, bottom)
+        .into_iter()
+        .filter_map(|m| match m {
+            ModifierKind::DamageTaken(amount) => Some(*amount),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The Weakness of the Pokémon `bottom` (owned by `whose`), as `cards.json` names the type:
+/// its top card's printed one, unless a `Weakness` modifier applies (the first in force wins:
+/// the Stadium's, then the Pokémon's in play order).
+pub(crate) fn weakness(s: &Session, whose: Player, bottom: Id) -> Option<String> {
+    let changed = modifiers_on(s, whose, bottom).into_iter().find_map(|m| match m {
+        ModifierKind::Weakness(now) => Some(*now),
+        _ => None,
+    });
+    match changed {
+        Some(now) => now.map(|t| t.name().to_string()),
+        None => find(s, bottom).and_then(|(_, pk)| s.card(*pk.stack.last()?)?.weakness.clone()),
+    }
+}
+
+/// The Resistance of the Pokémon `bottom`, as `weakness` works it out.
+pub(crate) fn resistance(s: &Session, whose: Player, bottom: Id) -> Option<String> {
+    let changed = modifiers_on(s, whose, bottom).into_iter().find_map(|m| match m {
+        ModifierKind::Resistance(now) => Some(*now),
+        _ => None,
+    });
+    match changed {
+        Some(now) => now.map(|t| t.name().to_string()),
+        None => find(s, bottom).and_then(|(_, pk)| s.card(*pk.stack.last()?)?.resistance.clone()),
+    }
+}
+
+/// Damage step 6: whether a prevention in force stops all damage from an attack to the Pokémon
+/// `bottom` (owned by `whose`). `by_opponent`: the attack is the opponent's (not the Pokémon's
+/// own, as self-damage is); "by attacks from your opponent's Pokémon" stops only that.
+pub(crate) fn attack_damage_prevented(s: &Session, whose: Player, bottom: Id, by_opponent: bool) -> bool {
+    modifiers_on(s, whose, bottom).into_iter().any(|m| match m {
+        ModifierKind::Prevent(Prevented::AttackDamage) => by_opponent,
+        ModifierKind::Prevent(Prevented::AllAttackDamage) => true,
+        _ => false,
+    })
+}
+
+/// Whether a prevention in force stops the effects of the opponent's attacks done to the
+/// Pokémon `bottom`, owned by `whose` (Mist Energy). Damage isn't an effect.
+pub(crate) fn attack_effects_prevented(s: &Session, whose: Player, bottom: Id) -> bool {
+    modifiers_on(s, whose, bottom)
+        .into_iter()
+        .any(|m| matches!(m, ModifierKind::Prevent(Prevented::AttackEffects)))
 }
 
 /// The player's Active's cost changes of one kind that apply, from the continuous effects in

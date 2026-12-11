@@ -18,6 +18,8 @@ const NIGHT_STRETCHER: &str = "SFA-61"; // Item: a Pokémon or Basic Energy from
 pub(super) const LUNATONE: &str = "MEG-74"; // with Solrock in play, discard a Basic Fighting Energy: draw 3
 pub(super) const SOLROCK: &str = "MEG-75"; // Basic, no Ability
 pub(super) const PSYCHIC: &str = "MEE-5"; // Basic Energy
+/// A vanilla Stage 1 (no Ability, no attack text) whose Basic isn't in the deck.
+const MEDICHAM: &str = "TEF-83";
 
 pub(super) fn contents(list: &[(&str, u32)]) -> Contents {
     list.iter().map(|(p, n)| (p.to_string(), *n)).collect()
@@ -88,7 +90,7 @@ fn lillies_turn() -> Session<'static> {
     let deck = contents(&[
         (RIOLU, 2),
         (MAKUHITA, 2),
-        (HARIYAMA, 2),
+        (MEDICHAM, 2),
         (FIGHTING, 12),
         (LILLIES_DETERMINATION, 2),
         (BLANK_SUPPORTER, 1),
@@ -103,7 +105,7 @@ fn lillies_turn() -> Session<'static> {
         FIGHTING,
         BLANK_ITEM,
         MAKUHITA,
-        HARIYAMA,
+        MEDICHAM,
     ];
     let prizes = [
         MAKUHITA,
@@ -128,7 +130,7 @@ fn after_lillies_determination_inert_cards_give_the_plain_searchs_odds_with_a_sm
             parts: vec![in_hand(RIOLU, 1), in_hand(ULTRA_BALL, 1)],
         },
         Goal::Or {
-            parts: vec![in_hand(HARIYAMA, 2), in_hand(RIOLU, 1)],
+            parts: vec![in_hand(MEDICHAM, 2), in_hand(RIOLU, 1)],
         },
     ];
     let (between, before, after) = same_odds(s.record(), &goals);

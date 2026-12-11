@@ -220,7 +220,8 @@ impl Effect {
             | Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)
             | Effect::Modes(_)
-            | Effect::Lockout(_) => q,
+            | Effect::Lockout(_)
+            | Effect::SelfDamage { .. } => q,
             Effect::ShuffleHandIntoDeck { each_player } => EffectFacts {
                 harmless: false,
                 shuffles_hand: true,

@@ -23,6 +23,7 @@ pub mod every_type_energy;
 pub mod evolve_draw_pokemon;
 pub mod evolve_draw_stage_2;
 pub mod gathering_test_pokemon;
+pub mod guard_test_tool;
 pub mod hand_bottom_item;
 pub mod hand_size_supporter;
 pub mod heavy_test_stadium;
@@ -31,9 +32,11 @@ pub mod item_search_item;
 pub mod knock_out_draw_pokemon;
 pub mod light_test_stadium;
 pub mod makuhita_draw_pokemon;
+pub mod plain_test_stadium;
 pub mod recycle_item;
 pub mod remover_test_pokemon;
 pub mod search_2_item;
+pub mod shield_test_tool;
 pub mod soft_test_stadium;
 pub mod unclassified_item;
 
@@ -62,6 +65,7 @@ pub const ALL: &[fn() -> CardDef] = &[
     evolve_draw_stage_2::def,
     every_type_energy::def,
     gathering_test_pokemon::def,
+    guard_test_tool::def,
     hand_bottom_item::def,
     heavy_test_stadium::def,
     heavy_test_tool::def,
@@ -70,9 +74,11 @@ pub const ALL: &[fn() -> CardDef] = &[
     knock_out_draw_pokemon::def,
     light_test_stadium::def,
     makuhita_draw_pokemon::def,
+    plain_test_stadium::def,
     recycle_item::def,
     remover_test_pokemon::def,
     search_2_item::def,
+    shield_test_tool::def,
     soft_test_stadium::def,
     unclassified_item::def,
 ];

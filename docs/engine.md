@@ -171,9 +171,10 @@ worked out from the history like the setup:
     and the attack's text (its card file's script) runs, in the same `attack` action. The cost is paid from the units the Active's attached Energy
     provides (Provides, below): a matching of units to symbols, each typed symbol by a unit of
     its type, {C} by any left over. The damage is one `damage` change onto
-    the opponent's Active: the printed base damage, ×2 when the Defending Pokémon's top card
-    has Weakness to one of the attacker's types, then −30 for Resistance, not below 0 (0
-    writes no change). The other steps of the damage order (Modifiers, below) come in M8.
+    the opponent's Active, worked out in the damage order (Modifiers, below; M8 02): the
+    printed base damage, effects on the attacker, ×2 when the Defending Pokémon has Weakness
+    to one of the attacker's types, −30 for Resistance, effects on the Defending Pokémon,
+    prevention; never below 0 (0 writes no change).
     Attacking ends the turn: the check ladder runs first (Knock Out, prizes, win check, the
     opponent's promote), then the engine writes the `endTurn` (M8 01; "Knock Outs, prizes
     and attacks (M8)", below). The placeholder, with no HP, takes damage and is never
@@ -259,8 +260,7 @@ worked out from the history like the setup:
   solver opens takes your own prizes unseen (`Session::take_prizes_unseen`: unknown
   instances, so they never count toward a goal); there, prizes the record knows stop the
   session (`Unsupported`), and so does a prize set the record knows only in part.
-- Not yet: "before Knock Out" effects, Prize-card modifiers, the rest of the damage order
-  (M8, below).
+- Not yet: "before Knock Out" effects, Prize-card modifiers (M8, below).
 
 ### Knock Outs, prizes and attacks (M8)
 
@@ -270,7 +270,8 @@ a gap found later is a word on a finished layer, never a missing layer (`ROADMAP
 Engine only: the this-turn and setup analyses don't read Knock Outs.
 
 Built so far: when the check ladder runs, HP, taking Prize cards and the solver's rule
-(M8 01, "Turns" above).
+(M8 01, "Turns" above); the whole damage order and self-damage (M8 02, Modifiers below;
+`engine/damage.rs`).
 
 - **When the check ladder runs**: after each complete action (an attack, an Ability, a
   played Trainer, a retreat) and after Checkup, never in the middle of one: a Pokémon that an
@@ -306,7 +307,11 @@ Built so far: when the check ladder runs, HP, taking Prize cards and the solver'
 - **Self-damage** ("This Pokémon also does 70 damage to itself") is damage from an attack,
   placed after the damage to the opponent: no Weakness, Resistance or effects on the
   Defending Pokémon, but prevention on the attacker stops it. When both Pokémon are Knocked
-  Out, each player takes their prizes and the promote order is as above.
+  Out, each player takes their prizes and the promote order is as above. Built (M8 02): a
+  step of the attack's text (`self_damage(n)`, Hariyama's Wild Press), so after the damage to
+  the opponent; effects on the attacker don't apply to it either, and only a prevention that
+  covers the Pokémon's own attacks stops it ("prevent all damage done to this Pokémon by
+  attacks"), not one limited to "attacks from your opponent's Pokémon".
 - **An attack's own damage rules**, attack modifiers in its card file: "If …, this attack
   does nothing" (checked before any damage or text; no damage, no text, the turn still ends);
   "isn't affected by Weakness or Resistance" (skips steps 3–4); "isn't affected by any
@@ -374,6 +379,13 @@ given up, turn limits, and where a moved card goes. Each modifier either **chang
      Pokémon" skips this step, not Weakness.
   6. Prevention ("prevent all damage done to this Pokémon by attacks") last, then 0 or less
      means no damage counters.
+  Built in M8 02 (`engine/damage.rs`): each step reads the modifiers in force; within a step
+  several sets give the lowest; a value never goes below 0 at any point. Weakness and
+  Resistance are the printed ones unless a modifier changes them (the first in force wins,
+  the Stadium's, then the Pokémon's). "Prevent all effects of attacks used by your
+  opponent's Pokémon" (Mist Energy) stops an attack's Special Condition on the Pokémon and a
+  lockout on it as the Defending Pokémon, judged on the board as the attack was used, so a
+  prevention attached later doesn't remove the lockout; damage isn't an effect.
   Damage counters placed by an effect ("put 6 damage counters") skip all of this.
 
 ### Turn limits
@@ -422,8 +434,8 @@ Owner grill, 2026-12-05 (`docs/solver.md`, "Can attack goal").
   Ability and attack modifiers, and each attached Tool's and Energy's, less the effects of an
   Ability that was removed (M6b 04).
 - **Kinds built in M6b**: attack cost, Retreat Cost, restrictions. **Declared from M6b,
-  applied in M8**: damage done (step 2), damage taken (step 5), prevention (step 6), HP,
-  Weakness and Resistance, Prize cards. Brave Bangle (holder has no Rule Box, target the
+  applied in M8**: HP (M8 01); damage done (step 2), damage taken (step 5), prevention (step
+  6), Weakness and Resistance (M8 02); Prize cards (later in M8). Brave Bangle (holder has no Rule Box, target the
   opponent's Active ex, damage done by the holder's attacks to it; card file M6b 03, with the
   `.ex()` filter) and Fairy Zone (Weakness of the opponent's Dragon
   Pokémon) fit as written, so M8 applies kinds card files already declare and never reopens
@@ -773,11 +785,12 @@ its row is filled in; `cargo test` writes `card-support.json` against the list. 
 - An attack's text: every goal under a horizon past an attack (next turn; by your turn 2,
   which spans your turn 1), so attack text still counts.
 - Attack cost: Can attack, and every goal past an attack. Retreat Cost: every goal.
-- The damage order's kinds (declared from M6b, applied in M8): no goal yet, since the passive
-  opponent never attacks and nothing is Knocked Out before M8. So Brave Bangle (WHT-80), Mist
-  Energy and Growing Grass Energy are supported; a goal kind that reads damage (M8) makes them
-  unsupported unless M8 applies those kinds in the same change. A goal kind's ticket names the
-  kinds it reads.
+- The damage order's kinds and HP: no goal yet, since the passive opponent never attacks
+  and the offered analyses don't read Knock Outs. They are applied (HP in M8 01, the damage
+  order's kinds in M8 02), so Brave Bangle (WHT-80), Mist Energy and Growing Grass Energy stay
+  supported when a goal kind reads damage. Prize cards are declared and not applied yet; a
+  "during this turn" effect (Kieran's damage mode) isn't applied whatever its kind. A goal
+  kind's ticket names the kinds it reads.
 
 One status per card, site-wide, not per goal. Its review is its card file's if it has one (a
 card file wins over what would be generated), else verified. So Mr. Mime (TEF-63), with Eerie

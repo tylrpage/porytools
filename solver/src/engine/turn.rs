@@ -226,7 +226,7 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 .active
                 .as_ref()
                 .map(|pk| pk.stack[0]);
-            let damage = attack_damage(s, player, damage);
+            let damage = attack_damage(s, player, attack, damage);
             if let (Some(target), true) = (target, damage > 0) {
                 s.change(ChangeKind::Damage {
                     pokemon: target,
@@ -370,27 +370,36 @@ fn active_attack<'a>(s: &'a Session, player: Player, attack: u8) -> Option<&'a A
 }
 
 /// The damage an attack by the player's Active does to the opponent's Active, in the
-/// rulebook's order (`docs/engine.md`, Modifiers): 1. base damage, 2. this turn's boosts
-/// (`more_damage_this_turn`, only for an attack that does damage), 3. Weakness (×2),
-/// 4. Resistance (−30), never below 0. Other effects on the attacker (2), effects on the
-/// Defending Pokémon (5) and prevention (6) don't exist yet.
-fn attack_damage(s: &Session, player: Player, base: u32) -> u32 {
-    let base = match base {
-        0 => 0,
-        _ => base + more_damage_this_turn(s, player),
-    };
-    let (Some(attacker), Some(defender)) = (active_card(s, player), active_card(s, 1 - player)) else {
+/// rulebook's order (`docs/engine.md`, Modifiers; `damage`): 1. base damage, 2. effects on
+/// the attacker (the modifiers in force and this turn's boosts, `more_damage_this_turn`),
+/// 3. Weakness (×2), 4. Resistance (−30), 5. effects on the Defending Pokémon, 6. prevention;
+/// never below 0. Only an attack that does damage: a base of 0 stays 0.
+fn attack_damage(s: &Session, player: Player, attack: u8, base: u32) -> u32 {
+    if base == 0 {
+        return 0;
+    }
+    let (Some(attacker), Some(defender)) = (
+        s.state.players[player as usize]
+            .active
+            .as_ref()
+            .map(|pk| pk.stack[0]),
+        s.state.players[1 - player as usize]
+            .active
+            .as_ref()
+            .map(|pk| pk.stack[0]),
+    ) else {
         return base;
     };
-    let is = |t: &Option<String>| t.as_ref().is_some_and(|t| attacker.types.contains(t));
-    let mut damage = base;
-    if is(&defender.weakness) {
-        damage *= 2;
-    }
-    if is(&defender.resistance) {
-        damage = damage.saturating_sub(30);
-    }
-    damage
+    let name = active_attack(s, player, attack).map_or("", |a| a.name.as_str());
+    let steps = super::damage::steps(
+        s,
+        player,
+        attacker,
+        name,
+        defender,
+        more_damage_this_turn(s, player),
+    );
+    super::damage::order(base, &steps)
 }
 
 /// The extra damage the player's attacks do this turn: each `playCard` of theirs this turn

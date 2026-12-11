@@ -141,6 +141,11 @@ pub enum Effect {
     /// player's Pokémon (`Source::ThisTurn`). Nothing happens as it runs; declared, and no
     /// query reads it yet (so `cards::support` counts it as not applied).
     ThisTurn(Box<super::ContinuousEffect>),
+    /// "This Pokémon also does `amount` damage to itself": an attack's self-damage, after its
+    /// damage to the opponent (`damage::self_damage`).
+    SelfDamage {
+        amount: u32,
+    },
     /// Test-only (M6 35): does nothing, standing in for a kind of effect the solver's rules
     /// haven't classified. No real card file uses it (the fast guard).
     Unclassified,
@@ -689,6 +694,7 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::MoreDamageThisTurn { .. }
         | Effect::ThisTurn(_)
         | Effect::Lockout(_)
+        | Effect::SelfDamage { .. }
         | Effect::Unclassified => false,
     }
 }
@@ -1236,6 +1242,19 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 };
                 s.wait(step, Pause::Choice(choice))
             }
+            Effect::SelfDamage { amount } => {
+                if let Some(pk) = &s.state.players[player as usize].active {
+                    let attacker = pk.stack[0];
+                    let amount = super::damage::self_damage(s, player, attacker, amount);
+                    if amount > 0 {
+                        s.change(ChangeKind::Damage {
+                            pokemon: attacker,
+                            amount,
+                        })?;
+                    }
+                }
+                Ok(None)
+            }
             Effect::MoreDamageThisTurn { .. }
             | Effect::ThisTurn(_)
             | Effect::Lockout(_)
@@ -1310,8 +1329,15 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
             Effect::SpecialCondition { whose, condition } => {
                 if let Some(pk) = &s.state.players[whose.of(player) as usize].active {
                     let pokemon = pk.stack[0];
-                    // "can't be affected by any Special Conditions" (Festival Grounds).
-                    if super::continuous::protected_from_conditions(s, pokemon) {
+                    let target = whose.of(player);
+                    // "can't be affected by any Special Conditions" (Festival Grounds), or
+                    // "Prevent all effects of attacks used by your opponent's Pokémon" (Mist
+                    // Energy) for an attack's on the opponent's Pokémon.
+                    if super::continuous::protected_from_conditions(s, pokemon)
+                        || (in_attack(s)
+                            && target != player
+                            && super::continuous::attack_effects_prevented(s, target, pokemon))
+                    {
                         return Ok(None);
                     }
                     s.change(ChangeKind::Condition {
@@ -1576,6 +1602,7 @@ fn unsupported(effect: &Effect) -> &'static str {
         | Effect::Modes(_)
         | Effect::ThisTurn(_)
         | Effect::Lockout(_)
+        | Effect::SelfDamage { .. }
         | Effect::Unclassified => {
             unreachable!("always supported")
         }
@@ -1744,6 +1771,7 @@ pub(super) fn resume(s: &mut Session, step: Step, input: Input) -> Result<(), En
         | Effect::MoreDamageThisTurn { .. }
         | Effect::ThisTurn(_)
         | Effect::Lockout(_)
+        | Effect::SelfDamage { .. }
         | Effect::Unclassified => {
             unreachable!("this step has no choice")
         }

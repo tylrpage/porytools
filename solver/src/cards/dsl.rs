@@ -525,6 +525,16 @@ pub fn more_damage_this_turn(n: u32) -> Effect {
     Effect::MoreDamageThisTurn { amount: n }
 }
 
+/// "This Pokémon also does `n` damage to itself." Self-damage (`docs/engine.md`, "Knock Outs,
+/// prizes and attacks"): a step of the attack's text, so after its damage to the opponent. No
+/// Weakness, Resistance or effects on the Defending Pokémon; a prevention on the attacker that
+/// covers its own attacks (`prevent_all_damage_from_attacks`) stops it. No choice; writes one
+/// `damage` change on the attacker (none when it comes to 0); the check ladder after the attack
+/// Knocks it Out with the Defending Pokémon. Added by Hariyama MEG-73.
+pub fn self_damage(n: u32) -> Effect {
+    Effect::SelfDamage { amount: n }
+}
+
 /// "During your next turn, this Pokémon can't use `attack`." A lockout (`docs/engine.md`,
 /// "Lockouts"): nothing happens as the attack runs and it writes no change; on its user's next
 /// turn the Lockouts query reads it from the attack in the history, and using that attack is
@@ -818,8 +828,8 @@ impl Filter {
 // makes one for "the Pokémon this card is attached to" / "this Pokémon" (the holder); `.to(…)`
 // names other targets, `.when_holder(…)` and `.while_holder(…)` a condition. They have no
 // choices and write no changes: the queries of their kind read them each time. Attack cost,
-// Retreat Cost and the restrictions are applied from M6b; the other kinds are declared now and
-// applied in M8.
+// Retreat Cost and the restrictions are applied from M6b, HP from M8 01, the damage order's
+// kinds from M8 02; Prize cards are declared now and applied later in M8.
 
 pub use crate::engine::continuous::Source;
 pub use crate::engine::{
@@ -876,44 +886,49 @@ pub fn set(symbols: &[Type]) -> CostChange {
 }
 
 /// "Attacks used by this Pokémon do 30 more damage" (`damage_done(30)`, −30 for less): damage
-/// step 2. Declared; applied in M8.
+/// step 2. With `.to(opponents_active()…)`, the holder's attacks to that Pokémon (Brave
+/// Bangle).
 pub fn damage_done(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::DamageDone(Amount::By(by)))
 }
 
 /// "This Pokémon takes 30 less damage from attacks" (`damage_taken(-30)`): damage step 5.
-/// Declared; applied in M8.
 pub fn damage_taken(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::DamageTaken(Amount::By(by)))
 }
 
 /// "Prevent all damage done to this Pokémon by attacks from your opponent's Pokémon": damage
-/// step 6. Declared; applied in M8.
+/// step 6. Not the Pokémon's own self-damage.
 pub fn prevent_damage_from_attacks() -> ContinuousEffect {
     modifier(ModifierKind::Prevent(Prevented::AttackDamage))
 }
 
+/// "Prevent all damage done to this Pokémon by attacks": damage step 6, from any attack, its
+/// own self-damage too. Added by the test-only Guard Test Tool.
+pub fn prevent_all_damage_from_attacks() -> ContinuousEffect {
+    modifier(ModifierKind::Prevent(Prevented::AllAttackDamage))
+}
+
 /// "Prevent all effects of attacks used by your opponent's Pokémon done to the Pokémon this
-/// card is attached to. (Existing effects are not removed. Damage is not an effect.)"
-/// Declared; applied in M8.
+/// card is attached to. (Existing effects are not removed. Damage is not an effect.)": an
+/// attack's Special Condition on the target does nothing, and a lockout on the Defending
+/// Pokémon doesn't start when the target was protected as the attack was used.
 pub fn prevent_effects_of_attacks() -> ContinuousEffect {
     modifier(ModifierKind::Prevent(Prevented::AttackEffects))
 }
 
-/// "gets +20 HP" (`hp(20)`). Declared; applied in M8 (Checkup Knock Outs read printed HP
-/// until then).
+/// "gets +20 HP" (`hp(20)`): what Knock Outs read (M8 01).
 pub fn hp(by: i32) -> ContinuousEffect {
     modifier(ModifierKind::Hp(Amount::By(by)))
 }
 
 /// "The Weakness of … is now {P}" (`weakness(Some(Psychic))`), or "has no Weakness"
-/// (`weakness(None)`). Declared; applied in M8.
+/// (`weakness(None)`): damage step 3 reads it (the first in force, if several).
 pub fn weakness(now: Option<Type>) -> ContinuousEffect {
     modifier(ModifierKind::Weakness(now))
 }
 
-/// "has no Resistance" (`resistance(None)`), or a Resistance it now has. Declared; applied
-/// in M8.
+/// "has no Resistance" (`resistance(None)`), or a Resistance it now has: damage step 4.
 pub fn resistance(now: Option<Type>) -> ContinuousEffect {
     modifier(ModifierKind::Resistance(now))
 }

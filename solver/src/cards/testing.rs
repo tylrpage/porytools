@@ -117,6 +117,14 @@ pub const LIGHT_STADIUM: &str = "TEST-37";
 /// A test-only Tool that raises the Retreat Cost: "The Retreat Cost of the Pokémon this card is
 /// attached to is {C} more." (`test_only/heavy_test_tool.rs`).
 pub const HEAVY_TOOL: &str = "TEST-38";
+/// "Prevent all damage done to the Pokémon this card is attached to by attacks": damage step
+/// 6, self-damage too.
+pub const GUARD_TOOL: &str = "TEST-39";
+/// "Prevent all damage done to the Pokémon this card is attached to by attacks from your
+/// opponent's Pokémon": damage step 6, not self-damage.
+pub const SHIELD_TOOL: &str = "TEST-40";
+/// "Each Pokémon in play has no Weakness and no Resistance": damage steps 3 and 4.
+pub const PLAIN_STADIUM: &str = "TEST-41";
 
 /// A test-only Basic Pokémon whose free attack Gather has an "up to" over the discard pile:
 /// "Put up to 2 Pokémon from your discard pile into your hand." (`test_only/gathering_test_pokemon.rs`):
@@ -146,7 +154,6 @@ pub const USED_AS_BLANK: &[&str] = &[
     "MEG-56",  // Alakazam
     "ASC-159", // Drakloak
     "ASC-160", // Dragapult ex
-    "MEG-73",  // Hariyama
     "MEG-75",  // Solrock
     "MEG-127", // Risky Ruins
 ];
@@ -246,7 +253,13 @@ const TEST_ONLY_CARDS: &str = r#"[
     {"kind": "trainer", "name": "Light Test Stadium", "trainer": "Stadium", "id": "TEST-37",
      "rules": ["Each Pokémon in play has a Retreat Cost of {C} less."]},
     {"kind": "trainer", "name": "Heavy Test Tool", "trainer": "Pokémon Tool", "id": "TEST-38",
-     "rules": ["The Retreat Cost of the Pokémon this card is attached to is {C} more."]}
+     "rules": ["The Retreat Cost of the Pokémon this card is attached to is {C} more."]},
+    {"kind": "trainer", "name": "Guard Test Tool", "trainer": "Pokémon Tool", "id": "TEST-39",
+     "rules": ["Prevent all damage done to the Pokémon this card is attached to by attacks."]},
+    {"kind": "trainer", "name": "Shield Test Tool", "trainer": "Pokémon Tool", "id": "TEST-40",
+     "rules": ["Prevent all damage done to the Pokémon this card is attached to by attacks from your opponent's Pokémon."]},
+    {"kind": "trainer", "name": "Plain Test Stadium", "trainer": "Stadium", "id": "TEST-41",
+     "rules": ["Each Pokémon in play has no Weakness and no Resistance."]}
 ]"#;
 
 fn read_cards(with_test_only: bool) -> Cards {
@@ -380,6 +393,27 @@ pub fn facing<'a>(
     theirs: &[&'a str],
     their_bench: usize,
 ) -> Session<'static> {
+    facing_with(0, yours, your_bench, theirs, their_bench)
+}
+
+/// As `facing`, going second: the opponent has taken their turn 1 (drawn and ended it), so you
+/// can attack on yours.
+pub fn facing_going_second<'a>(
+    yours: &[&'a str],
+    your_bench: usize,
+    theirs: &[&'a str],
+    their_bench: usize,
+) -> Session<'static> {
+    facing_with(1, yours, your_bench, theirs, their_bench)
+}
+
+fn facing_with<'a>(
+    first: Player,
+    yours: &[&'a str],
+    your_bench: usize,
+    theirs: &[&'a str],
+    their_bench: usize,
+) -> Session<'static> {
     const FILLER: &str = "MEG-72";
     let hand = |cards: &[&'a str]| -> Vec<&'a str> {
         let mut h = cards.to_vec();
@@ -404,7 +438,7 @@ pub fn facing<'a>(
     };
     let (y, t) = (hand(yours), hand(theirs));
     against(
-        0,
+        first,
         Side {
             deck: deck(&y),
             hand: &y,
@@ -611,6 +645,40 @@ pub fn with_in_discard(s: &Session, cards: &[Id]) -> Session<'static> {
             },
         }],
     )
+}
+
+/// The session's record with these cards of `player`'s hand (one of each print given, in
+/// order) put onto their Active in its last node (a stand-in for earlier turns), reopened
+/// there: an Evolution card onto its stack, any other card attached.
+pub fn with_on_active(s: &Session, player: Player, prints: &[&str]) -> Session<'static> {
+    let state = s.state();
+    let me = &state.players[player as usize];
+    let on = me.active.as_ref().expect("an Active").stack[0];
+    let mut taken: Vec<Id> = Vec::new();
+    let changes = prints
+        .iter()
+        .map(|print| {
+            let card = *me
+                .hand
+                .iter()
+                .find(|&&id| state.print_of(id) == Some(*print) && !taken.contains(&id))
+                .unwrap_or_else(|| panic!("{print} in hand"));
+            taken.push(card);
+            let evolution = s.card(card).is_some_and(|c| c.evolves_from.is_some());
+            ChangeKind::Move {
+                cards: vec![card],
+                to: Loc {
+                    zone: if evolution {
+                        Zone::Stack { on }
+                    } else {
+                        Zone::Attached { on }
+                    },
+                    player: None,
+                },
+            }
+        })
+        .collect();
+    with_changes(s, changes)
 }
 
 /// The session's record with these changes added to its last node, written by hand, reopened there.

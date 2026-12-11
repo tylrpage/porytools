@@ -107,12 +107,15 @@ pub fn lockouts(s: &Session, player: Player) -> Lockouts {
             let Effect::Lockout(lockout) = effect else {
                 continue;
             };
+            // The Defending Pokémon, unless a prevention of attacks' effects (Mist Energy)
+            // protected it as the attack was used (an effect from before stays).
             let defending = || {
                 state.players[player as usize]
                     .active
                     .as_ref()
                     .map(|pk| pk.stack[0])
                     .filter(|&bottom| stayed_active_since(state, bottom, index))
+                    .filter(|&bottom| !effects_prevented_then(s, index, player, bottom))
             };
             match (*lockout, own) {
                 (Lockout::ThisPokemonCantUse(name), true) => {
@@ -134,4 +137,35 @@ pub fn lockouts(s: &Session, player: Player) -> Lockouts {
     out.pokemon.sort_unstable();
     out.pokemon.dedup();
     out
+}
+
+/// Whether the effects of the opponent's attacks on the Pokémon `bottom` (owned by `player`)
+/// were prevented just before the history's action at `index` (`continuous::
+/// attack_effects_prevented` on the board then, folded again from the start). Only when some
+/// card in the game can prevent them, so the fold is rare.
+fn effects_prevented_then(s: &Session, index: usize, player: Player, bottom: Id) -> bool {
+    use super::continuous::{ContinuousKind, ModifierKind, Prevented};
+    let can_prevent = s.state.cards.values().any(|info| {
+        info.card
+            .as_deref()
+            .and_then(|print| s.cards.of_print(print))
+            .and_then(|card| cards::of(&card.id))
+            .is_some_and(|def| {
+                def.continuous.iter().any(|e| {
+                    e.kind == ContinuousKind::Modifier(ModifierKind::Prevent(Prevented::AttackEffects))
+                })
+            })
+    });
+    if !can_prevent {
+        return false;
+    }
+    let mut then = crate::game::state::State::new_game(&s.record.start);
+    for step in &s.state.history[..index] {
+        if crate::game::fold::apply_action(&mut then, step.node, &step.action).is_err() {
+            return false;
+        }
+    }
+    let mut past = s.clone();
+    past.state = then;
+    super::continuous::attack_effects_prevented(&past, player, bottom)
 }

@@ -11,6 +11,7 @@
 #[cfg(test)]
 mod checkup_knock_outs;
 pub mod continuous;
+pub mod damage;
 mod effect;
 #[cfg(test)]
 mod exact_draws;

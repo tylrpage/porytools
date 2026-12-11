@@ -184,6 +184,7 @@ const ALL: &[fn() -> CardDef] = &[
     dri::sacred_ash::def,
     jtg::dunsparce::def,
     meg::abra::def,
+    meg::hariyama::def,
     meg::kadabra::def,
     meg::rare_candy::def,
     meg::strange_timepiece::def,

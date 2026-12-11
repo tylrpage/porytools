@@ -1,7 +1,9 @@
 //! Attack damage (ticket M4 12): base damage, then Weakness (×2), then Resistance (−30), not
 //! below 0. Through the engine's seam: a record node plus an attack gives its `damage`
 //! change. The opponent has a real Active (a known deck), since the passive opponent's
-//! placeholder has neither.
+//! placeholder has neither. The rest of the damage order (effects on the attacker and on the
+//! Defending Pokémon, Weakness and Resistance modifiers, prevention; ticket M8 02) is tested
+//! in the crate (`engine::damage`), where the test-only Tools and Stadiums are.
 
 mod common;
 

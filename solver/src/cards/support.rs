@@ -73,8 +73,8 @@ pub fn reads(affects: Affects, goal: GoalKind, horizon: Horizon) -> bool {
             ValueKind::RetreatCost => true,
             // Whether an attack can be used; after it, its text changes a later turn.
             ValueKind::AttackCost => goal == GoalKind::CanAttack || after_an_attack || reads_damage,
-            // The damage order's values: the passive opponent never attacks and its Pokémon
-            // is never Knocked Out before M8, so only a goal that reads damage sees them.
+            // The damage order's values: the passive opponent never attacks, and the offered
+            // analyses don't read Knock Outs, so only a goal that reads damage sees them.
             ValueKind::DamageDone
             | ValueKind::DamageTaken
             | ValueKind::Prevent
@@ -253,16 +253,32 @@ mod tests {
     }
 
     #[test]
-    fn declared_damage_and_prevention_leave_a_card_supported_until_a_goal_reads_damage() {
-        // Brave Bangle (damage done), Mist Energy (prevention).
+    fn the_damage_orders_kinds_are_applied_so_a_goal_that_reads_damage_keeps_them_supported() {
+        // Brave Bangle (damage done), Mist Energy (prevention), M8 02.
         for print in ["WHT-80", "TEF-161"] {
             assert_eq!(status(card(print)), Status::Supported(Review::Draft), "{print}");
             assert_eq!(
                 status_against(card(print), &WITH_DAMAGE),
-                Status::Unsupported,
+                Status::Supported(Review::Draft),
                 "{print}"
             );
         }
+        for value in [
+            ValueKind::DamageDone,
+            ValueKind::DamageTaken,
+            ValueKind::Prevent,
+            ValueKind::Weakness,
+            ValueKind::Resistance,
+        ] {
+            assert!(value.applied(), "{value:?}");
+        }
+        assert!(!ValueKind::PrizeCards.applied());
+    }
+
+    #[test]
+    fn a_during_this_turn_damage_effect_is_not_applied_yet() {
+        // Kieran's "During this turn, … 30 more damage to your opponent's Active Pokémon ex".
+        assert_eq!(status_against(card("PRE-113"), &WITH_DAMAGE), Status::Unsupported);
     }
 
     #[test]

@@ -1,9 +1,8 @@
 // Brave Bangle (WHT-80): "If the Pokémon this card is attached to doesn't have a Rule Box, the
 // attacks it uses do 30 more damage to your opponent's Active Pokémon ex (before applying
 // Weakness and Resistance). (Pokémon ex, Pokémon V, etc. have Rule Boxes.)"
-// Damage done (damage step 2) to the opponent's Active ex, while the holder has no Rule Box.
-// Declared now and applied with the damage order (M8); no offered goal reads damage yet, so
-// the card is supported (ADR 0006).
+// Damage done (damage step 2, before Weakness and Resistance) to the opponent's Active ex,
+// while the holder has no Rule Box (M8 02).
 
 card! {
     name: "Brave Bangle",
@@ -27,6 +26,10 @@ mod tests {
     const RIOLU: &str = "SCR-81"; // Punch {F}{C}, 30
     const MAKUHITA: &str = "MEG-72";
     const FIGHTING: &str = "MEE-14";
+    const TATSUGIRI_EX: &str = "SSP-142"; // Dragon, no Weakness
+    const PIKACHU_EX: &str = "PRE-28"; // Weakness Fighting
+    const MEGA_LUCARIO_EX: &str = "ASC-113"; // Mega Brave {F}{F}: 270
+    const MEGA_BRAVE: u32 = 270;
 
     fn bangle_onto_active(s: &mut Session) {
         let card = in_hand(s, BANGLE)[0];
@@ -75,8 +78,7 @@ mod tests {
 
     #[test]
     fn attached_to_riolu_punch_does_its_printed_30_to_a_pokemon_that_is_not_ex() {
-        // The passive opponent's placeholder isn't a Pokémon ex, so the Bangle adds nothing
-        // (and the damage order applies it only from M8).
+        // The passive opponent's placeholder isn't a Pokémon ex, so the Bangle adds nothing.
         let mut s = with_attached_and_hand(RIOLU, &[MAKUHITA], &[FIGHTING, FIGHTING], &[BANGLE]);
         bangle_onto_active(&mut s);
         let target = opponents_active(&s);
@@ -88,17 +90,65 @@ mod tests {
         assert_checks(&s);
     }
 
+    /// Going second, `attacker` Active with {F} and the Bangle attached, against `defender`.
+    fn against_with_bangle(attacker: &str, defender: &str) -> Session<'static> {
+        let s = facing_going_second(&[attacker, FIGHTING, BANGLE], 0, &[defender], 0);
+        with_on_active(&s, 0, &[FIGHTING, BANGLE])
+    }
+
     #[test]
-    fn it_is_supported_against_the_offered_goals_and_unsupported_once_a_goal_reads_damage() {
+    fn makuhitas_corkscrew_punch_does_30_more_to_an_ex_before_weakness() {
+        // Tatsugiri ex has no Weakness: 10 + 30. Pikachu ex is weak to Fighting: (10 + 30) × 2.
+        for (ex, amount) in [(TATSUGIRI_EX, 40), (PIKACHU_EX, 80)] {
+            let mut s = against_with_bangle(MAKUHITA, ex);
+            let target = opponents_active(&s);
+            assert_eq!(
+                attack(&mut s, 0),
+                [ChangeKind::Damage {
+                    pokemon: target,
+                    amount
+                }],
+                "{ex}"
+            );
+            assert_checks(&s);
+        }
+    }
+
+    #[test]
+    fn on_a_pokemon_with_a_rule_box_it_adds_nothing() {
+        // Mega Lucario ex has a Rule Box: Mega Brave's printed 270 to Tatsugiri ex.
+        let s = facing_going_second(
+            &[RIOLU, FIGHTING, FIGHTING, MEGA_LUCARIO_EX, BANGLE],
+            0,
+            &[TATSUGIRI_EX],
+            0,
+        );
+        let mut s = with_on_active(&s, 0, &[MEGA_LUCARIO_EX, FIGHTING, FIGHTING, BANGLE]);
+        let target = opponents_active(&s);
+        assert_eq!(
+            attack(&mut s, 1),
+            [ChangeKind::Damage {
+                pokemon: target,
+                amount: MEGA_BRAVE
+            }]
+        );
+        assert_checks(&s);
+    }
+
+    #[test]
+    fn it_is_supported_and_stays_so_when_a_goal_reads_damage() {
         let card = cards().of_print(BANGLE).unwrap();
         assert_eq!(status(card), Status::Supported(Review::Draft));
         let with_damage = Offered {
             goals: &[GoalKind::InHand, GoalKind::Damage],
             horizons: &[Horizon::ThisTurn],
         };
-        assert_eq!(status_against(card, &with_damage), Status::Unsupported);
-        // Its one declared part: the damage, not applied yet.
+        assert_eq!(
+            status_against(card, &with_damage),
+            Status::Supported(Review::Draft)
+        );
+        // Its one declared part, the damage, is applied.
         let parts = crate::cards::support::parts(card);
-        assert!(parts.iter().any(|p: &Part| !p.applied));
+        assert!(parts.iter().all(|p: &Part| p.applied));
     }
 }

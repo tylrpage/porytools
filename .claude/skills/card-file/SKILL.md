@@ -45,12 +45,11 @@ unsupported there; that's expected.
 it can't be fully supported"). Skip, and say so in your report, any card whose file can't
 make it fully supported (every Ability and every attack with text has an effect), and take
 the next one. That rules out a card with any part that needs a rules layer the engine hasn't
-built: damage other than a flat number ("200+", "30×"), Knock Outs and prizes (M8). A
-continuous effect of a kind declared but not applied yet (damage, prevention, HP,
-Weakness/Resistance, Prize cards) is fine: support is against the analyses offered (ADR 0006,
+built: damage other than a flat number ("200+", "30×"), Prize-card modifiers (M8). A
+continuous effect of a kind declared but not applied yet (Prize cards) is fine: support is against the analyses offered (ADR 0006,
 `docs/engine.md`, "Status"): a part without its effect makes the card unsupported only when an
 offered goal kind under an offered horizon reads what it affects (`cards::support::reads`).
-So Brave Bangle, whose only effect is damage done, is supported while no goal reads damage;
+So a Prize-card modifier leaves a card supported while no goal reads Prize cards;
 attack text always counts (the setup horizons span your turn 1). The only exceptions are Zeraora (TEF-57),
 Mr. Mime (TEF-63) and Meowth ex (POR-62), kept as tests of the Paralyzed and Confused
 attacks and of a triggered Ability (owner, 2026-11-29); don't copy them as a pattern. Each name has
@@ -138,9 +137,9 @@ The card's kind is one of:
   (modifiers and restrictions), one or a `vec![…]`. A Pokémon's Ability that is a continuous effect is `continuous: …`
   (after `ability:`, before the attacks); an attack's own cost text ("this attack costs {C}
   less") is a modifier there with `.of_attack("Name")`. The `card!` macro sets each
-  effect's source from where it's declared. Attack cost, Retreat Cost and the restrictions
-  apply; damage, prevention, HP, Weakness/Resistance and Prize cards are declared now and
-  applied in M8.
+  effect's source from where it's declared. Attack cost, Retreat Cost, the restrictions, HP
+  and the damage order's kinds (damage done and taken, prevention, Weakness/Resistance)
+  apply; Prize cards are declared now and applied later in M8.
 
 A **script** is steps joined with `.then(…)`. Costs come first: `only_if(step)` ("You can
 use this card only if you discard 2 other cards": `ConditionNotMet` when it can't be paid).
@@ -205,6 +204,7 @@ card that added it. Read the doc comment before using a word.
 | `unclassified()` | test-only: does nothing, no speed-up rule lists it as safe | test-only kit (M6 35) |
 | `opponents_active_is_now(Poisoned)` (Burned, Asleep, Confused, Paralyzed) | Special Condition | Exeggcute |
 | `discard_tools_in_play(up_to(2))` | Choose up to 2 Pokémon Tools attached to Pokémon (yours or your opponent's) and discard them. | Tool Scrapper |
+| `self_damage(70)` | "This Pokémon also does 70 damage to itself." (after the damage to the opponent) | Hariyama |
 | `flip_a_coin()` | Flip a coin. | Zeraora |
 | `.if_heads(step)` (on a coin flip) | If heads, … | Zeraora |
 
@@ -270,7 +270,8 @@ card that added it. Read the doc comment before using a word.
 | `no_knock_out_itself_abilities()` | Damp: "lose any Ability that requires the Pokémon using it to Knock Out itself" (Abilities marked `.knocks_out_itself()`) | Psyduck |
 | `cant_play_ace_spec()` | "can't play any ACE SPEC cards from their hand" | Genesect |
 | `no_special_conditions()` | "recovers from all Special Conditions and can't be affected by any Special Conditions" | Festival Grounds |
-| `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()`, `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)`, `prize_cards(1)` | M8's kinds: declared, not applied yet | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`) |
+| `hp(20)`, `damage_done(30)`, `damage_taken(-30)`, `prevent_damage_from_attacks()` ("… by attacks from your opponent's Pokémon"), `prevent_all_damage_from_attacks()` ("… by attacks", self-damage too), `prevent_effects_of_attacks()`, `weakness(…)`, `resistance(…)` | M8's kinds, applied (HP: Knock Outs; the rest: the damage order) | Growing Grass Energy (`hp`), Mist Energy (`prevent_effects_of_attacks`), Brave Bangle (`damage_done`), test-only Guard Test Tool (`prevent_all_damage_from_attacks`) |
+| `prize_cards(1)` | "your opponent takes 1 more Prize card": declared, not applied yet | — |
 | `.tera()` | on a filter: "Tera Pokémon" | Nighttime Mine |
 | `.ex()` | on a filter: "Pokémon ex" (Mega Evolution Pokémon ex too) | Brave Bangle |
 
@@ -291,7 +292,8 @@ Poffin (`asc/`, Bench search), Lillie's Determination (`asc/`, draw instead), Bo
 activated Ability), Meowth ex (`por/`, triggered Ability), Precious Trolley (`ssp/`),
 Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`), Mist Energy
 (`tef/`, a Special Energy's `provides` and `continuous`), Air Balloon (`asc/`, a Tool), Brave
-Bangle (`wht/`, a Tool with a target, a condition and a kind applied in M8),
+Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
+self-damage and a triggered Ability),
 Nighttime Mine (`asc/`, a Stadium), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone
 (`asc/`, `provided`, a discard of one kind, a limit by name), Fuecoco, Gligar, Exeggcute
