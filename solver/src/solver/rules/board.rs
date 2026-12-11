@@ -1058,8 +1058,12 @@ impl Rules<'_, '_> {
                 }
             }
         }
-        // A play that takes away what another part counts is an option beside holding it.
-        if several && commands.iter().any(|c| self.takes_away(s, c)) {
+        // A play that takes away what another part counts is an option beside holding it. So
+        // is a Stadium way's play while another Stadium way may come with a shuffle-and-draw
+        // Supporter: the turn's Stadium play kept for it (#127).
+        if (several && commands.iter().any(|c| self.takes_away(s, c)))
+            || commands.iter().any(|c| self.stadium_play_kept_for_another(s, c))
+        {
             return Ok(Some(BoardPlay::OrHold(commands)));
         }
         Ok(match commands.len() {
@@ -1072,6 +1076,41 @@ impl Rules<'_, '_> {
                 "",
                 commands.into_iter().map(Step::Command),
             )?)),
+        })
+    }
+
+    /// Whether the command plays a Stadium from the hand while another Stadium way, of another
+    /// name, is left in the deck (`PiecesTracked::stadium_ways`) and a shuffle-and-draw
+    /// Supporter in the hand can still be played: then keeping the turn's Stadium play for the
+    /// one the draw may bring is valued too (#127, `docs/solver.md`, rule 3).
+    fn stadium_play_kept_for_another(&self, s: &Session, command: &Command) -> bool {
+        let Command::PlayCard { card } = *command else {
+            return false;
+        };
+        let Some(stadium) = s.card(card).filter(|c| c.is_stadium()) else {
+            return false;
+        };
+        let state = s.state();
+        let player = self.search.player;
+        let cards = self.search.cards;
+        if supporter_played_this_turn(state, cards, player) {
+            return false;
+        }
+        let shuffles = state.players[player as usize].hand.iter().any(|&id| {
+            state
+                .print_of(id)
+                .is_some_and(|print| super::super::thin::draw_range(cards, state, player, print).is_some())
+        });
+        if !shuffles {
+            return false;
+        }
+        let ways = self.pieces_tracked(s).stadium_ways;
+        super::known_deck(s, player).iter().any(|(print, n)| {
+            *n > 0
+                && ways.contains(print)
+                && cards
+                    .of_print(print)
+                    .is_some_and(|other| other.is_stadium() && other.name != stadium.name)
         })
     }
 
@@ -1395,9 +1434,13 @@ impl Rules<'_, '_> {
             if let Some((x, cost)) = self.target_x(s, way) {
                 let short = self.short(s, x, &cost, &[]);
                 // Another Stadium may lower an attack's cost (Nighttime Mine replaced), unless
-                // the goal wants the one in play.
-                let stadium_may =
-                    way.can_attack() && !state.stadium.is_empty() && !self.keeps_stadium(s, way);
+                // the goal wants the one in play, the turn's Stadium play is made, or no other
+                // Stadium is left in the hand or the deck (#127).
+                let stadium_may = way.can_attack()
+                    && !state.stadium.is_empty()
+                    && !self.keeps_stadium(s, way)
+                    && !stadium_played_this_turn(state, cards, player)
+                    && self.another_stadium_left(s);
                 if short > 0 && !stadium_may && !self.accelerates(s) {
                     let most = if energy_attached_this_turn(state, player) {
                         0
@@ -1874,7 +1917,7 @@ impl Rules<'_, '_> {
     /// The session after the command, its choices answered as the board rules answer them
     /// (`off_choice`); none when the engine refuses it or doesn't come back to the player's
     /// commands.
-    fn simulate<'c>(&self, s: &Session<'c>, command: &Command) -> Option<Session<'c>> {
+    pub(super) fn simulate<'c>(&self, s: &Session<'c>, command: &Command) -> Option<Session<'c>> {
         let mut at = s.clone();
         let playing = super::command_card(command).and_then(|id| s.card(id)).cloned();
         at.submit(command.clone()).ok()?;

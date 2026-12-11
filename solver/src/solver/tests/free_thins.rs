@@ -289,21 +289,21 @@ fn a_goal_in_the_hand_makes_the_same_plays_from_the_same_rule() {
     assert_eq!(best_line(&s, &answer)[0], "bench Makuhita");
 }
 
-const AIR_BALLOON: &str = "ASC-181";
+pub(super) const AIR_BALLOON: &str = "ASC-181";
 const BRAVE_BANGLE: &str = "WHT-80";
 
 /// "Mega Lucario ex in play": its way is Riolu, in play, evolving.
-fn lucario_in_play() -> Goal {
+pub(super) fn lucario_in_play() -> Goal {
     count(&[MEGA_LUCARIO_EX], 1, Place::InPlay)
 }
 
 /// The chance 4 cards from `n` hold both of 2 single cards.
-fn both(n: u32) -> f64 {
+pub(super) fn both(n: u32) -> f64 {
     c(n - 2, 2) / c(n, 4)
 }
 
 /// The rules' odds at a level, checked to be `expected` and never above the reference search's.
-fn odds_at(s: &Session<'static>, goal: &Goal, thinning: Thinning, expected: f64) -> GoalAnswer {
+pub(super) fn odds_at(s: &Session<'static>, goal: &Goal, thinning: Thinning, expected: f64) -> GoalAnswer {
     let answer = answer_at(s, goal, thinning);
     assert!(
         close(odds_of(&answer), expected),
@@ -317,7 +317,11 @@ fn odds_at(s: &Session<'static>, goal: &Goal, thinning: Thinning, expected: f64)
 /// Going second, your turn 2: Riolu Active since turn 1, with `stadium` played on turn 1 and
 /// in play; `hand` in the hand (then Hariyama), the deck also holding `deck`; at your commands
 /// after a Poké Pad that found nothing.
-fn under(stadium: &'static str, hand: &[&'static str], deck: &[(&'static str, u32)]) -> Session<'static> {
+pub(super) fn under(
+    stadium: &'static str,
+    hand: &[&'static str],
+    deck: &[(&'static str, u32)],
+) -> Session<'static> {
     let mut opening = vec![RIOLU, stadium, POKE_PAD];
     opening.extend_from_slice(hand);
     opening.resize(7, HARIYAMA);
@@ -420,11 +424,11 @@ fn a_stadium_is_not_played_when_the_goal_needs_the_stadium_play() {
 }
 
 #[test]
-fn a_stadium_play_another_stadium_could_use_is_a_costly_thin() {
-    // A Light Test Stadium in the deck could lower a Retreat Cost once drawn: the turn's
-    // Stadium play is something a way could use, so the Soft Test Stadium is a costly thin
-    // (#121), valued both ways. No way here retreats: played, it wins, Draw 4 from one card
-    // fewer.
+fn a_stadium_that_could_only_help_once_drawn_holds_no_stadium_thin_back() {
+    // A Light Test Stadium in the deck could lower a Retreat Cost once drawn, but no way here
+    // retreats, so it is no way (#127: a Stadium thin is held back only for another Stadium
+    // that is a way, never because one could help): the Soft Test Stadium is a free thin, no
+    // option, Draw 4 from one card fewer.
     let s = board(
         RIOLU,
         &[],
@@ -439,14 +443,15 @@ fn a_stadium_play_another_stadium_could_use_is_a_costly_thin() {
         at_least(drawn_from(&s, 1), 1, 1),
     );
     assert_eq!(best_line(&s, &answer)[0], "Soft Test Stadium");
-    assert!(offers_keep(&answer, SOFT_STADIUM));
+    assert!(!offers_keep(&answer, SOFT_STADIUM));
 }
 
 #[test]
-fn a_stadium_is_not_played_over_one_a_way_needs_in_play() {
-    // The Light Test Stadium in play lowers the Retreat Cost. With a Stadium in play the ways
-    // track every Stadium, as one that may be what blocks, so the Soft Test Stadium is no thin
-    // at all, free or costly: it goes back with the hand.
+fn a_stadium_over_one_no_way_reads_is_a_free_thin() {
+    // The Light Test Stadium in play lowers the Retreat Cost, which no way of "Mega Lucario ex
+    // in play" reads (Riolu evolves where it is): replacing it costs no way anything, so the
+    // Soft Test Stadium is played over it, a free thin (#127; until then no Stadium was played
+    // while one was in play).
     let s = under(
         LIGHT_STADIUM,
         &[DRAW_4_SUPPORTER, SOFT_STADIUM],
@@ -456,9 +461,9 @@ fn a_stadium_is_not_played_over_one_a_way_needs_in_play() {
         &s,
         &lucario_in_play(),
         Thinning::All,
-        at_least(drawn_from(&s, 0), 1, 1),
+        at_least(drawn_from(&s, 1), 1, 1),
     );
-    assert_eq!(best_line(&s, &answer)[..2], ["Draw 4 Supporter", "draw"]);
+    assert_eq!(best_line(&s, &answer)[0], "Soft Test Stadium");
     assert!(!offers_keep(&answer, SOFT_STADIUM));
 }
 
@@ -467,7 +472,7 @@ fn a_stadium_is_not_played_over_one_a_way_needs_in_play() {
 // no way is never made.
 
 /// Whether the answer's tree offers keeping the print for the shuffle anywhere.
-fn offers_keep(answer: &GoalAnswer, print: &str) -> bool {
+pub(super) fn offers_keep(answer: &GoalAnswer, print: &str) -> bool {
     fn walk(step: &LineStep, print: &str) -> bool {
         match step {
             LineStep::Command { next, .. } | LineStep::Choice { next, .. } => walk(next, print),
@@ -490,7 +495,7 @@ fn offers_keep(answer: &GoalAnswer, print: &str) -> bool {
 /// this turn: one spot left; the Draw 4 Supporter, a Makuhita and a Hariyama (which nothing in
 /// play can evolve into) in hand, the deck holding one Mega Lucario ex and `solrock` Solrock and
 /// `energy` Basic Fighting Energy (then Hariyama).
-fn one_spot_left(solrock: u32, energy: u32) -> Session<'static> {
+pub(super) fn one_spot_left(solrock: u32, energy: u32) -> Session<'static> {
     let mut s = board(
         RIOLU,
         &[LUNATONE, RIOLU, RIOLU],

@@ -699,22 +699,22 @@ fn a_basic_unsupported_only_for_its_attacks_is_benched_as_a_thin() {
 }
 
 #[test]
-fn harmless_cards_with_card_files_are_played_as_thins_and_a_stadium_is_not() {
-    // Damage Item (only damage), Air Balloon (a Tool changing only Retreat Costs) and a second
-    // Makuhita (a Basic with no Ability) are played before Lillie's; Nighttime Mine (a Stadium whose
-    // card file changes only costs) waits for its effect to be classified, as before #119,
-    // and goes back with the shuffle: the draw is from 47, 1 − C(43,8)/C(47,8).
+fn harmless_cards_with_card_files_are_played_as_thins_and_so_is_a_stadium() {
+    // Damage Item (only damage), Air Balloon (a Tool changing only Retreat Costs), a second
+    // Makuhita (a Basic with no Ability) and Nighttime Mine (attacks of Tera Pokémon cost {C}
+    // more; no Tera Pokémon here, so it costs no way anything, #127) are played before
+    // Lillie's: the draw is from 46, 1 − C(42,8)/C(46,8).
     use crate::cards::testing::DAMAGE_ITEM;
     const AIR_BALLOON: &str = "ASC-181";
     const NIGHTTIME_MINE: &str = "ASC-197";
     let s = lillies_with_four([DAMAGE_ITEM, AIR_BALLOON, NIGHTTIME_MINE, MAKUHITA]);
     let (mut before, odds, closed_form) = plays_before_lillies(&s);
     before.sort();
-    let mut expected = vec![DAMAGE_ITEM, AIR_BALLOON, MAKUHITA];
+    let mut expected = vec![DAMAGE_ITEM, AIR_BALLOON, NIGHTTIME_MINE, MAKUHITA];
     expected.sort();
     assert_eq!(before, expected);
-    let forty_seven = 1.0 - (39.0 * 38.0 * 37.0 * 36.0) / (47.0 * 46.0 * 45.0 * 44.0);
-    assert!(close(closed_form, forty_seven), "{closed_form} vs {forty_seven}");
+    let forty_six = 1.0 - (38.0 * 37.0 * 36.0 * 35.0) / (46.0 * 45.0 * 44.0 * 43.0);
+    assert!(close(closed_form, forty_six), "{closed_form} vs {forty_six}");
     assert!(close(odds, closed_form), "{odds} vs {closed_form}");
 }
 

@@ -295,24 +295,39 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      a Basic an out requires in play other than the one benched (`Rules::spots_wanted`,
      `Thin::room_left`). The rules run again after each thin, so an out the bench turns on
      (Lunar Cycle once Solrock is in play) is then offered as usual. A goal in
-     the hand is the simple case (its ways read no board): an Item, a Tool that plays to no
-     effect, a Basic, an Energy attached anywhere. With pieces on the board the Energy is
-     attached onto the Active only while no way reads the attachment, and a Tool and a Stadium
-     are free by what their card file changes (#120, M6b 52; owner, 2026-12-10: "a lower
-     retreat cost and a lower attack cost can only help; a restriction, a higher cost or an HP
-     change is not free"): each of its effects a lower cost or read by no way this turn (damage,
-     Weakness, Resistance, Prize cards: no attack is made before the goal is checked;
-     `thin::free_effect`). A Tool also needs every Tool a way left reads (named by the goal,
-     tracked by the ways, required by an out) to keep a slot among the Pokémon in play after
-     it. A Stadium also needs that no way left needs the turn's Stadium play (the goal wants a
-     Stadium in play, or another Stadium of the decklist could help once drawn: a lower cost, a
-     restriction, or no card file) nor the Stadium in play (it is replaced only when its card
-     file changes what no way reads or raises a cost; while one is in play the ways track every
-     Stadium anyway, as one that may be what blocks). A goal in the hand plays no Stadium. A free thin is always made, with no
+     the hand is the simple case (its ways read no board): an Item, a Basic, an Energy attached
+     anywhere. With pieces on the board the Energy is attached onto the Active only while no
+     way reads the attachment. A **Tool or Stadium** with a card file is the same rule for
+     every goal, judged by what it does (#127, M6b 56; owner, 2026-12-10, "Generalize,
+     always"): a free thin unless, applied by the engine on this board, it lowers what a way
+     left can do (`Rules::thin_costs`, the same engine check the board ways use to turn an
+     effect off, read the other way): a Pokémon of the player leaves play; a play the engine
+     allowed is refused after it (but another Tool or Stadium, the retreat and the attacks,
+     read below); a wanted Pokémon in play newly stopped or short of more Energy; the Retreat
+     Cost raised while a way moves X into the Active Spot. A card not in play yet that a way
+     uses (a card that can be X of a Can attack way, a Pokémon that is an out) is read from the
+     card file (`thin::lowers_for`): an attack cost raised or a play blocked whose target it
+     passes. Every alternative's ways count: the draw chooses the alternative again. Nighttime
+     Mine with no Tera Pokémon a way could use is free; with one it is not. Festival Grounds
+     (a cure) and an HP change (not applied until M8) are free. A Tool also needs every Tool a
+     way left reads (named by the goal, tracked by the ways, required by an out) to keep a slot
+     among the Pokémon in play after it. A Stadium is held back only when the goal wants a
+     Stadium in play, or another Stadium of the decklist is a way (`PiecesTracked::stadium_ways`:
+     the goal's Stadium, one that may turn off what stops X, one that may replace a Stadium in
+     play that lowers what a way can do, or one an out not spent requires), never because one
+     "could help" once drawn; a Stadium that is a way itself is never spent on a thin. Replacing
+     a Stadium in play is judged the same way: free when no way reads it (its effect leaving
+     lowers nothing, and it isn't the goal's), costly when one does, never when it leaves no way.
+     **Recovery** is read from the outs, not the decklist (#127, superseding #56): a thin is
+     refused (costly) only when a recovery out not spent (a card in the hand or the deck that
+     takes a card from the discard pile into the hand, usable this turn) could take back a card
+     a way wants that the thin puts in the discard pile: the Item played, the Stadium replaced,
+     or, when the Retreat Cost falls, the Energy on the Active a retreat would have discarded
+     (`Rules::recovered_for_a_way`). A free thin is always made, with no
      option. A **costly thin** (#121, M6b 53) is the same play of a card no way left wants
      that takes or worsens something a way could use (the last Bench spot, a Tool slot, a Tool
-     or Stadium whose card file isn't free, the turn's Stadium play or the Stadium in play),
-     ways being left after it: an option valued both ways, made or kept for the shuffle, the
+     or Stadium that lowers what a way can do, the turn's Stadium play another Stadium way
+     wants, or the Stadium in play a way reads), ways being left after it: an option valued both ways, made or kept for the shuffle, the
      better kept, as the last Bench spot between two alternatives already is (owner,
      2026-12-10: "merely hurting a way doesn't sound like it should cause the attachment to
      not be considered at all"). Kept, every copy of its print in the hand goes back with the
@@ -322,7 +337,15 @@ other card shares. From any node of the turn (M7 starts the solver after a play 
      a thin spends nothing the goal names. Free thins come first, then each costly thin in
      turn, then rule 3's searches. The turn's attachment is never a costly thin: its uses
      are the board rules' options ("Board plays before a shuffle"). A thin only adds a line
-     or is dropped, so the odds stay exact for the lines proposed. Only of a supported card, and for a goal in the hand never of a Stadium (#119; owner, 2026-12-10: "better that it doesn't
+     or is dropped, so the odds stay exact for the lines proposed. A **Stadium way in the hand
+     with another Stadium way in the deck** (#127): the board rules' play of the one in hand
+     (turning an effect off) is valued against keeping the turn's Stadium play for the one a
+     shuffle-and-draw Supporter in the hand may bring (`Rules::stadium_play_kept_for_another`,
+     an option beside holding it); the Stadium kept is a way, so it is no thin and goes back
+     with the hand. The draw groups keep a Tool the line may thin apart up to the Tool room only
+     when its card file only helps or is read by none (and no recovery in the decklist could
+     take back an Energy a way reads, for one that lowers a Retreat Cost); any other Tool and
+     every supported Stadium are tracked, for every goal, never counted with the rest. Only of a supported card (#119; owner, 2026-12-10: "better that it doesn't
      thin when we don't know what it does, and the user will see the stadium is unsupported so
      it makes sense to them"). Supported is the status the player sees (`cards::status`): a
      card file, or all the card does read from `cards.json` (a vanilla Basic such as Makuhita,
@@ -1372,17 +1395,19 @@ kept:
   keeps a spot for each wanted Pokémon not in play that no Pokémon in play can evolve into
   (and for the Basics rule 3 counts for every goal); a Basic an out requires only by name in
   play is benched the same way, a card an out requires as a cost is not. One Bench spot left that a way could use
-  once cards are drawn keeps the Basic in the hand. A Tool whose card file only helps the ways
-  left or is read by none is attached while every Tool a way reads keeps a slot (Air Balloon
-  before Lillie's), and a Stadium with such a card file is played while no way needs the
-  turn's Stadium play or the Stadium in play (#120, M6b 52; rule 3). Any other such play is a
-  costly thin (#121, M6b 53; rule 3): a Basic that takes the last spot a way could use, a Tool
-  that takes a slot a Tool a way reads could want or whose card file raises a cost or changes
-  more, a Stadium that takes the turn's Stadium play or replaces one a way could use. Each is
+  once cards are drawn keeps the Basic in the hand. A Tool or a Stadium with a card file is
+  played while, applied by the engine on this board, it lowers nothing a way left can do and
+  every Tool a way reads keeps a slot (Air Balloon before Lillie's; #120, M6b 52), and a
+  Stadium while the goal wants none in play and no other Stadium of the decklist is a way
+  (#127, M6b 56; rule 3): the same rule as for a goal in the hand, a Stadium in play replaced
+  the same way. Any other such play is a costly thin (#121, M6b 53; rule 3): a Basic that
+  takes the last spot a way could use, a Tool that takes a slot a Tool a way reads could want
+  or that lowers what a way can do, a Stadium that takes the turn's Stadium play another
+  Stadium way wants or replaces one a way reads. Each is
   valued made and kept, the better kept, unless the goal has no way left after it: then it is
   never made (with "2 Riolu in play" and two spots, Makuhita stays in the hand). The draw groups keep a Basic apart up to the Bench room, and such a Tool up to the Tool
   room, at the two levels with harmless plays (#104's limits, `Playable`); a Stadium is tracked
-  on the board anyway (`board_plays`).
+  (`board_plays`, and for a goal in the hand too since #127).
 
 ### Draws
 
@@ -2514,6 +2539,34 @@ node 65 is unchanged (Solrock benched as a thin above "No thinning", in the hand
 positions baseline: every kept real node's positions and odds unchanged (2,123,950 positions).
 The ten goals at each level: positions and odds unchanged, times within noise.
 
+**M6b 56** (#127, superseding #56) made the Tool and Stadium thins one rule for every goal,
+judged by what the card does (rule 3, `Rules::thin_costs`, `PiecesTracked::stadium_ways`,
+`Rules::recovered_for_a_way`, `Rules::stadium_play_kept_for_another`): a goal in the hand plays
+a Stadium too; a Tool or Stadium is free unless, applied by the engine on this board, it lowers
+what a way left can do (every alternative's ways); a Stadium thin is held back only for another
+Stadium that is a way; a Stadium in play is replaced free, costly or never; the decklist-wide
+"nothing takes cards back" check is gone from the line rules (the reference search's coupling
+keeps it), recovery read from the outs not spent. `dead` no longer counts on another Stadium
+replacing the one in play once the turn's Stadium play is made or none is left. The draw groups
+track every supported Stadium for every goal (a goal in the hand's decklist with one Stadium the
+line may thin counts it by its kind up to the turn's Stadium play, `Playable`), and keep a Tool
+apart by its kind only when its card file only helps or is read by none. Tests
+(`judged_thins.rs`, closed forms, never above the reference search): the Soft Test Stadium for a
+goal in the hand and one on the board (each equal to the reference); Nighttime Mine with no Tera
+Pokémon played, with a Tera Pokémon a way attacks with never played; Festival Grounds played,
+and never when the goal wants another Stadium in play; a Stadium over one no way reads free,
+over one a way's retreat reads costly (keeping wins with one Mega Lucario ex, playing with four),
+over the goal's never; the Soft Test Stadium in hand against Festival Grounds in the deck under
+the Mine, equal to the reference (awake, playing it reaches the goal at once; Asleep, both
+lines are valued and keeping wins: Festival Grounds cures); #121's Bench example with 3 Solrock and 4 Basic Fighting Energy
+in the deck, where keeping the spot wins; #56's seams (Air Balloon with Night Stretcher in the
+deck for "Riolu in hand": free; with the Active's Energy a retreat would discard and Night
+Stretcher in the hand for "Basic Fighting Energy in hand": valued both ways). In `free_thins.rs`
+the Soft Test Stadium with a Light Test Stadium in the deck and over one in play are now free
+thins; in `line_rules.rs` Nighttime Mine is played before Lillie's for "Riolu in hand". The
+positions baseline: every kept real node's positions and odds unchanged (2,123,950 positions).
+The ten goals at each level: positions and odds unchanged, times within noise.
+
 ### Order of the build
 
 1. In hand moves onto the model with no rule changed: every kept odds equal (the small
@@ -3146,11 +3199,13 @@ the 8 cards cover what's missing.
      Items for that reason (#126: it held Blank Items until then), and the line rules give
      its kept odds.
    - A **Tool** whose card file changes only costs (Air Balloon, M6b 02) is a harmless play
-     while nothing in the decklist takes a card back from the discard pile or from play
-     (`Thin::plays_to_no_effect`): attacks aren't made before the goal is checked, and a
-     cheaper retreat only changes the Active and which Energy go from play to the discard
-     pile, where they stay. The same test counts such a Tool or Stadium with the harmless
-     cards in the sure-out groups; no Stadium is played (above).
+     for the reference search's coupling while nothing in the decklist takes a card back
+     from the discard pile or from play (`Thin::plays_to_no_effect`): attacks aren't made
+     before the goal is checked, and a cheaper retreat only changes the Active and which
+     Energy go from play to the discard pile, where they stay. The reference's sure-out
+     groups count such a Tool or Stadium with the harmless cards. The line rules judge a
+     Tool or Stadium by what it does on the board and read recovery from the outs not spent
+     (#127, rule 3).
    - Holds only while nothing the player may still use this turn reads the hand's or the
      deck's size (a "draw until you have n cards", a deck-size count); none is in the
      decklists today, and a test card that reads it keeps the rule off.

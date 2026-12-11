@@ -10,6 +10,7 @@
 
 mod board;
 mod piece_outs;
+mod thin_costs;
 mod way_facts;
 
 use crate::card_data::Card;
@@ -2945,8 +2946,9 @@ impl Rules<'_, '_> {
 
     /// What the ways left read at `s`, for the free thins: with pieces on the board, the cards
     /// their ways read and the Bench spots they could use after the draw.
-    fn ways_left(&self, s: &Session) -> WaysLeft<'_, '_> {
+    fn ways_left<'w>(&'w self, s: &'w Session) -> WaysLeft<'w, 'w> {
         WaysLeft {
+            costs: Some(Box::new(move |command: &Command| self.thin_costs(s, command))),
             needs: &self.search.needs,
             board: self.board.is_some().then(|| BoardWays {
                 tracked: self.pieces_tracked(s),

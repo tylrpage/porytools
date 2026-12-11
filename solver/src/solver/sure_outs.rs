@@ -254,6 +254,10 @@ pub(super) struct PiecesTracked {
     /// The cards a board rule can play whatever the ways left read (`Rules::board_plays`):
     /// tracked, never the rest, but no out.
     pub(super) board_plays: Vec<Print>,
+    /// The Stadiums of the decklist that are ways (#127): the goal's Stadium, a Stadium that
+    /// may turn off what stops X, or one that may replace a Stadium in play that lowers what a
+    /// way can do. A Stadium thin is held back for one of another name (`Thin::thin_play`).
+    pub(super) stadium_ways: Vec<Print>,
 }
 
 impl PiecesTracked {
@@ -388,20 +392,81 @@ impl Search<'_> {
         let given = given_in_play(self.cards, state, self.player, decklist);
         let usable = |card: &Card| usable_script(card, spent, &given);
         let required = self.required(s);
+        // Read by a way: the goal names it, the ways on the board track it, or an out not spent
+        // requires it.
+        let read = |print: &str, card: &Card| {
+            required.card(card)
+                || self.needs.names(print, card)
+                || pieces.is_some_and(|p| p.cap(print).is_some())
+        };
+        // A recovery in the decklist that could take back an Energy card a way reads: a Tool that
+        // lowers the Retreat Cost may then cost a way the Energy a retreat would discard
+        // (`Rules::thin_costs`). Decklist-wide here, so it errs toward tracking the Tool.
+        let energy_recovered = || {
+            decklist.iter().any(|(p, _)| {
+                card_of(p).and_then(&usable).is_some_and(|script| {
+                    script.steps.iter().any(|e| {
+                        e.facts().search.is_some_and(|f| {
+                            f.from == Zone::Discard
+                                && f.to == Zone::Hand
+                                && decklist.iter().any(|(q, _)| {
+                                    card_of(q).is_some_and(|energy| {
+                                        energy.kind == crate::card_data::Kind::Energy
+                                            && f.filter.passes(energy)
+                                            && read(q, energy)
+                                    })
+                                })
+                        })
+                    })
+                })
+            })
+        };
+        // The line rules' Tool thin, counted by its kind (`Playable`): one whose card file only
+        // helps the ways left or is read by none (`thin::free_effect`), the same verdict for every
+        // such Tool on this board but where a recovery could take back what a lower Retreat
+        // Cost keeps from the discard pile (#127).
+        let free_tool = |def: &cards::CardDef| {
+            super::thin::free_effect(Some(def))
+                && (!super::thin::lowers_retreat(Some(def)) || !energy_recovered())
+        };
+        // The decklist's one Stadium the line rules may thin (supported, its card file a
+        // Stadium's), counted by its kind up to the turn's Stadium play (`Playable`): with
+        // another, which one a hand holds could change the line, so each is tracked.
+        let thin_stadium = |card: &Card| {
+            super::thin::known(card)
+                && cards::of(&card.id).is_some_and(|d| matches!(d.effect, CardEffect::Stadium))
+        };
+        let lone_stadium = |card: &Card| {
+            thin_stadium(card)
+                && decklist
+                    .iter()
+                    .filter_map(|(p, _)| card_of(p))
+                    .all(|other| !thin_stadium(other) || other.name == card.name)
+        };
+        // A Tool or Stadium the line rules may play as a thin that the draw groups don't count by
+        // its kind: tracked, never the rest (#127: the line rules play a Stadium for every goal,
+        // and a Tool judged by what it does on the board).
+        let thin_tracked = |card: &Card| match cards::of(&card.id) {
+            Some(def) if matches!(def.effect, CardEffect::Stadium) => {
+                super::thin::known(card) && (pieces.is_some() || !lone_stadium(card))
+            }
+            Some(def) if matches!(def.effect, CardEffect::Tool) => {
+                super::thin::known(card) && !free_tool(def)
+            }
+            _ => false,
+        };
         // Harmless: a card that may be played as thinning before a shuffle (its play changes
         // nothing). Before the rest (M6b 39), the only cards counted together.
         let thinning_play = |print: &str, card: &Card| {
             if let Some(pieces) = pieces {
                 // Tracked by the ways left, or a Tool whose play may change something a way
-                // reads (`thin::free_effect`, #120). A Stadium is tracked (`board_plays`).
+                // reads (`free_tool`, #120). A Stadium is tracked (`board_plays`).
                 return pieces.cap(print).is_none()
                     && !required.card(card)
                     && usable(card).is_none_or(harmless_script)
                     && match cards::of(&card.id) {
                         Some(def) if matches!(def.effect, CardEffect::Stadium) => false,
-                        Some(def) if matches!(def.effect, CardEffect::Tool) => {
-                            super::thin::free_effect(Some(def))
-                        }
+                        Some(def) if matches!(def.effect, CardEffect::Tool) => free_tool(def),
                         _ => true,
                     };
             }
@@ -409,12 +474,16 @@ impl Search<'_> {
                 .as_ref()
                 .is_some_and(|thin| thin.unread(&self.needs, print, card, &required))
                 && usable(card).is_none_or(harmless_script)
-                // A Tool's or Stadium's card file only when its play changes nothing here.
-                && match cards::of(&card.id).map(|def| &def.effect) {
-                    Some(CardEffect::Tool | CardEffect::Stadium) => self
+                // With the line rules (`rest`), a Tool as on the board and no Stadium (tracked);
+                // for the reference search's coupling, a Tool's or Stadium's card file only when
+                // its play changes nothing here.
+                && match cards::of(&card.id) {
+                    Some(def) if rest && matches!(def.effect, CardEffect::Stadium) => lone_stadium(card),
+                    Some(def) if rest && matches!(def.effect, CardEffect::Tool) => free_tool(def),
+                    Some(def) if matches!(def.effect, CardEffect::Tool | CardEffect::Stadium) => self
                         .thin
                         .as_ref()
-                        .is_some_and(|thin| thin.plays_to_no_effect(cards::of(&card.id))),
+                        .is_some_and(|thin| thin.plays_to_no_effect(Some(def))),
                     _ => true,
                 }
         };
@@ -434,6 +503,7 @@ impl Search<'_> {
                 unread(print, card)
                     && !rule_plays(usable(card))
                     && !pieces.is_some_and(|p| p.board_plays.iter().any(|q| q == print))
+                    && !thin_tracked(card)
             } else {
                 thinning_play(print, card)
             }
@@ -858,9 +928,12 @@ pub(super) struct Playable {
     /// The room for a Tool on the Pokémon in play, and one for each Pokémon the Bench room
     /// could still take.
     tools: u32,
+    /// 1 while the turn's Stadium play is unused (#127: a Stadium is counted by its kind only
+    /// when it is the decklist's one Stadium the line may thin, `lone_stadium`).
+    stadium: u32,
     /// How many harmless cards of each kind the hand holds that the line can play (Energy,
-    /// Basics, Tools).
-    held: [u32; 3],
+    /// Basics, Tools, Stadiums).
+    held: [u32; 4],
     /// The prints an earlier draw the line is inside counts together (the harmless stack).
     together: Vec<Print>,
 }
@@ -882,6 +955,8 @@ impl Playable {
             (self.basics, 1)
         } else if card.is_tool() {
             (self.tools, 2)
+        } else if card.is_stadium() {
+            (self.stadium, 3)
         } else if card.trainer.as_deref() == Some("Item") {
             return Some(None);
         } else {
@@ -990,10 +1065,16 @@ impl Search<'_> {
             energy,
             basics: room,
             tools: tool_room + room,
+            stadium: u32::from(!crate::game::queries::stadium_played_this_turn(
+                state,
+                self.cards,
+                self.player,
+            )),
             held: [
                 held(&|c| c.kind == crate::card_data::Kind::Energy),
                 held(&|c| c.is_basic_pokemon() && no_ability(c)),
                 held(&|c| c.is_tool()),
+                held(&|c| c.is_stadium()),
             ],
             together: together.to_vec(),
         })

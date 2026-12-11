@@ -390,12 +390,16 @@ A play of a card from the hand before a shuffle-and-draw Supporter that no way l
 anything by: the card is no piece and no out requires it (a Basic an out requires only by name
 in play is benched too, while the Bench keeps room, when its out can never help; one whose out
 can help is benched as a requirement, at every level; a card an out requires as a cost is not), what it spends (the attachment, a
-Bench spot) no way needs, and what it changes no way reads or can only help (a Tool or a
-Stadium lowering a cost; owner, 2026-12-10). Always made (at the two levels with
-harmless plays), one rule for every goal. A **costly thin** spends or worsens something a way
-could use (the last Bench spot, a Tool slot, the turn's Stadium play, a cost that goes up), ways
-being left after it: valued made and kept, the better kept. A play that leaves no way is never
-made.
+Bench spot) no way needs, and what it changes no way reads or can only help. A Tool or a
+Stadium is judged by what it does: applied by the engine on this board, it lowers nothing a
+way left can do (no cost a way pays rises, no play a way needs is blocked, no Pokémon a way reads
+leaves play), and no recovery out not spent could take back a card a way wants that it puts in
+the discard pile; a Stadium also needs the goal to want none in play and no other Stadium of the
+decklist to be a way (owner, 2026-12-10). Always made (at the two levels with harmless plays),
+one rule for every goal. A **costly thin** spends or worsens something a way could use (the last
+Bench spot, a Tool slot, the turn's Stadium play another Stadium way wants, the Stadium in play a
+way reads, a cost that goes up), ways being left after it: valued made and kept, the better kept.
+A play that leaves no way is never made.
 (The specs and code also say **harmless play**.)
 _Avoid_: dump
 

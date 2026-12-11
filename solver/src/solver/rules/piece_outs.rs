@@ -726,7 +726,7 @@ impl<'c> Rules<'_, 'c> {
     }
 
     /// The prints of the player's decklist, in its order.
-    fn decklist_prints(&self, s: &Session) -> Vec<Print> {
+    pub(super) fn decklist_prints(&self, s: &Session) -> Vec<Print> {
         s.record().start.players[self.search.player as usize]
             .deck
             .contents
@@ -780,6 +780,23 @@ impl<'c> Rules<'_, 'c> {
 
     /// Whether a Stadium is in play and the deck holds one of another name, which would
     /// replace it once drawn.
+    /// Whether a Stadium of another name than the one in play is left in the hand or the deck.
+    pub(super) fn another_stadium_left(&self, s: &Session) -> bool {
+        let state = s.state();
+        let in_play: Vec<&str> = state
+            .stadium
+            .iter()
+            .filter_map(|&id| s.card(id))
+            .map(|c| c.name.as_str())
+            .collect();
+        self.stadium_in_deck_may_help(s)
+            || state.players[self.search.player as usize]
+                .hand
+                .iter()
+                .filter_map(|&id| s.card(id))
+                .any(|card| card.is_stadium() && !in_play.contains(&card.name.as_str()))
+    }
+
     fn stadium_in_deck_may_help(&self, s: &Session) -> bool {
         let state = s.state();
         let cards = self.search.cards;
@@ -1078,6 +1095,9 @@ impl<'c> Rules<'_, 'c> {
                     if (usable(card) && switching(card)) || card.is_stadium() || card.kind == Kind::Energy {
                         add(&mut tracked, print, None);
                     }
+                    if card.is_stadium() && !tracked.stadium_ways.contains(print) {
+                        tracked.stadium_ways.push(print.clone());
+                    }
                 }
             }
         }
@@ -1091,6 +1111,46 @@ impl<'c> Rules<'_, 'c> {
             for (print, card) in &decklist {
                 if super::names(group, print, card) {
                     add(&mut tracked, print, None);
+                    if !tracked.stadium_ways.contains(print) {
+                        tracked.stadium_ways.push(print.clone());
+                    }
+                }
+            }
+        }
+        // A Stadium in play that lowers what a way can do (Nighttime Mine with a Tera Pokémon a
+        // way attacks with, read from its card file: `thin::lowers_for`; a Retreat Cost raised
+        // or set while a way moves X into the Active Spot; or one with no card file): every
+        // other Stadium is a way, replacing it (#127).
+        let xs: Vec<&Card> = decklist
+            .iter()
+            .filter(|(print, card)| {
+                self.board
+                    .iter()
+                    .flat_map(|b| &b.alternatives)
+                    .flat_map(|a| &a.wanted)
+                    .any(|way| way.can_attack() && self.is_x(way, print, card))
+            })
+            .map(|(_, card)| *card)
+            .collect();
+        let retreat_read = self
+            .board
+            .iter()
+            .flat_map(|b| &b.alternatives)
+            .flat_map(|a| &a.wanted)
+            .any(|way| way.place == Place::Active);
+        let blocking = state.stadium.iter().any(|&id| {
+            let def = s.card(id).and_then(|card| cards::of(&card.id));
+            super::super::thin::lowers_for(def, &xs, true)
+                || (retreat_read && super::super::thin::raises_retreat(def))
+        });
+        if blocking {
+            for (print, card) in &decklist {
+                let in_play = state
+                    .stadium
+                    .iter()
+                    .any(|&id| s.card(id).is_some_and(|old| old.name == card.name));
+                if card.is_stadium() && !in_play && !tracked.stadium_ways.contains(print) {
+                    tracked.stadium_ways.push(print.clone());
                 }
             }
         }

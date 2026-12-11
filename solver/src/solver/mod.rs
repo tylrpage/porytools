@@ -1443,6 +1443,7 @@ impl<'a> Search<'a> {
                         &thin::WaysLeft {
                             needs: &self.needs,
                             board: None,
+                            costs: None,
                         },
                         state,
                         self.player,
