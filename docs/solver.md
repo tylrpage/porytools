@@ -51,7 +51,9 @@ notes) is `docs/replay-viewer.md`, "Analysis, Studies and notes" (owner, 2026-11
   (until M8's damage rules): attacking isn't tried this turn, only ending it; Prize cards you
   take for a Knock Out (at Checkup, or by a played card or Ability) go to your hand unseen
   and never count toward the goal (owner, 2026-12-10; the session's `take_prizes_unseen`,
-  so the odds can only come out low); a game that
+  so the odds can only come out low; the solver doesn't consider prize cards taken
+  mid-turn, owner 2026-12-11, and their rule for when it does is in `docs/engine.md`,
+  "Turns"; a take that needs a prize the record knows still stops it); a game that
   ends before the goal check (no Pokémon left, the opponent's last prize) doesn't reach the
   goal; a goal true at the node isn't "Already true" by next turn (Checkup can undo it).
 - Built (M6 15): **By your turn 1 / 2** (`Horizon::YourTurn1`, `YourTurn2`) from node 0 of a

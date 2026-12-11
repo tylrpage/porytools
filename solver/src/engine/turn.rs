@@ -884,6 +884,12 @@ fn take_prizes(
         return Ok(None);
     }
     if s.prizes_unseen && theirs_seen {
+        // Face-down ones first: they go to the hand unknown, the known ones stay put.
+        let face_down = known.iter().filter(|k| k.is_none()).count();
+        if face_down >= count as usize {
+            take_prizes_unseen(s, player, count)?;
+            return Ok(None);
+        }
         return Err(EngineError::Unsupported(
             "Prize cards the record knows, taken in an analysis (it never counts them)",
         ));

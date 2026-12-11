@@ -353,6 +353,31 @@ fn taken_unseen_your_prizes_go_to_your_hand_as_unknown_cards_without_a_pause() {
 }
 
 #[test]
+fn taken_unseen_from_a_partly_known_prize_set_the_face_down_prizes_go_first() {
+    // One of your 6 prizes filled in, 5 face down: the 2 prizes Mega Brave owes are face-down
+    // ones, to your hand as unknown cards; the known prize stays in your prizes. Before, a
+    // prize set known only in part stopped the session.
+    let mut s = as_you_saw_it(&before_mega_brave(), 1);
+    let known = s.state().players[0].prizes[0];
+    assert!(s.state().print_of(known).is_some());
+    s.take_prizes_unseen();
+    let hand = s.state().players[0].hand.len();
+    s.submit(Command::Attack { attack: MEGA_BRAVE }).unwrap();
+    assert!(!matches!(s.pause(), Pause::Stopped(_)), "{:?}", s.pause());
+    let me = &s.state().players[0];
+    assert_eq!(me.prizes.len(), 4);
+    assert!(me.prizes.contains(&known));
+    assert_eq!(me.hand.len(), hand + 2);
+    let unknown = me
+        .hand
+        .iter()
+        .filter(|&&id| s.state().print_of(id).is_none())
+        .count();
+    assert_eq!(unknown, 2);
+    assert_checks(&s);
+}
+
+#[test]
 fn writes_the_knock_out_sample_for_the_replay_page() {
     // The Mega Brave Knock Out as an engine record: a sample on the replay page
     // (`web/src/game/samples.ts`), kept current by this test.

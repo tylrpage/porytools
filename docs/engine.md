@@ -261,8 +261,17 @@ worked out from the history like the setup:
   opponent's in a record from your view, the passive opponent's) go to the hand as unknown
   instances without a pause, and so does a take with one possible outcome. A session the
   solver opens takes your own prizes unseen (`Session::take_prizes_unseen`: unknown
-  instances, so they never count toward a goal); there, prizes the record knows stop the
-  session (`Unsupported`), and so does a prize set the record knows only in part.
+  instances, so they never count toward a goal). It takes face-down prizes first, so a
+  prize set the record knows only in part works while the take needs no more prizes than
+  are face down (the known ones stay in the prizes). A take that needs a prize the record
+  knows still stops the session (`Unsupported`): moved to the hand it would stay known and
+  could count, and turning it into an unknown card would add it back to the cards the
+  deck could hold (a draw could then "find" it). The solver doesn't consider prize cards
+  taken mid-turn (owner, 2026-12-11).
+  For later, when it does (an Ability that Knocks Out mid-turn to take a prize that enables
+  a line), the owner's rule (2026-12-11): known prizes, a random card from the known set;
+  unknown prizes, a random card from the cards not seen, weighted as a draw from an unknown
+  deck; a prize set known in part, the weighted combination of the two. Not built.
 - Not yet: "before Knock Out" effects (M8, below).
 
 ### Knock Outs, prizes and attacks (M8)
