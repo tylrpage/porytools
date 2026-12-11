@@ -28,6 +28,9 @@ export default function Layout() {
       </div>
       <footer className="site-footer">
         <Disclaimer />
+        <p className="disclaimer">
+          <a href="https://github.com/tylrpage/porytools">Source code</a> under the GNU AGPL v3.0.
+        </p>
       </footer>
     </div>
   )

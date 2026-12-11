@@ -89,6 +89,10 @@ merge commit, never pushing): `docs/parallel-sessions.md`.
   pokemontcg.io fallback (never Scrydex), one URL per card in `cards.json`. Every page
   carries the "not affiliated with Nintendo / The Pokémon Company / Creatures / GAME FREAK"
   disclaimer. The name contains part of a trademark (Porygon), so stay clearly disclaimed.
+- **License: AGPL-3.0-or-later** (MIT before December 2026). Every page's footer links the
+  source (AGPL §13); contributions come in under `CONTRIBUTING.md`, which grants the owner
+  relicensing rights. New dependencies must be AGPL-compatible (no GPL-2.0-only, no
+  proprietary).
 
 ## Architecture
 - Cloudflare Pages + Web Analytics; domain at Porkbun, DNS at Cloudflare. Backend only if

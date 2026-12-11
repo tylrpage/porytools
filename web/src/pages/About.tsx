@@ -20,8 +20,9 @@ export default function About() {
       </ul>
       <h2>Source</h2>
       <p>
-        The project is open source on <a href="https://github.com/tylrpage/porytools">GitHub</a>.
-        This site hosts card text only, never card images.
+        The project is open source on <a href="https://github.com/tylrpage/porytools">GitHub</a>,
+        under the GNU AGPL v3.0. Ideas and contributions are welcome. This site hosts card text
+        only, never card images.
       </p>
     </>
   )

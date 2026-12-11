@@ -3,7 +3,7 @@ name = "porytools-solver"
 version = "0.1.0"
 edition = "2024"
 description = "porytools solver core: game records, fold, projection (native + WASM)"
-license = "MIT"
+license = "AGPL-3.0-or-later"
 repository = "https://github.com/tylrpage/porytools"
 publish = false
 

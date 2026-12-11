@@ -44,4 +44,11 @@ images.
 
 ## License
 
-[MIT](LICENSE)
+[GNU AGPL v3.0 or later](LICENSE). Copyright © 2026 Tyler Page.
+
+You may use, change and share the code, including running your own copy of the site, as long
+as anything you build from it is also released under the AGPL with its full source, and users
+of a hosted copy can get that source. Commits before the switch to the AGPL (December 2026)
+were released under the MIT License.
+
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
