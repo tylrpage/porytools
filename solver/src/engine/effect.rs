@@ -13,7 +13,7 @@ use crate::game::action::{ActionKind, ChangeKind, Coin, ConditionKind, DeckPos, 
 use crate::game::fold::with_known_cards;
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, bench_limit, has_seen_deck, prizes_remaining,
-    stadium_played_this_turn, supporter_played_this_turn, tool_limit, unseen,
+    stadium_played_this_turn, stadium_used_this_turn, supporter_played_this_turn, tool_limit, unseen,
 };
 use crate::game::record::Contents;
 use crate::game::{Id, Player};
@@ -49,10 +49,13 @@ pub enum Effect {
     ShuffleDeck,
     /// The Active of `whose` side switches with 1 of that side's Benched Pokémon whose top
     /// card passes `filter`, of the player's choice (Switch: yours; Boss's Orders: your
-    /// opponent's; Subjugating Chains: a Benched Darkness Pokémon except any Pecharunt ex).
+    /// opponent's; Subjugating Chains: a Benched Darkness Pokémon except any Pecharunt ex),
+    /// while that side's Active's top card passes `active` (Surfing Beach: "their Active Water
+    /// Pokémon").
     SwitchActive {
         whose: Whose,
         filter: Filter,
+        active: Filter,
     },
     /// The player's hand into their deck, then a shuffle; each player's in turn when
     /// `each_player` (Judge).
@@ -803,9 +806,19 @@ fn does_nothing(s: &Session, player: Player, card: Id, before: &[Effect], effect
         Effect::Search { to, .. } => me.deck.size() == 0 || room(s, player, *to) == 0,
         // "Then, shuffle your deck" only follows a search: on its own it isn't an effect.
         Effect::ShuffleDeck => true,
-        Effect::SwitchActive { whose, filter } => {
+        Effect::SwitchActive {
+            whose,
+            filter,
+            active,
+        } => {
             let side = &s.state.players[whose.of(player) as usize];
-            side.active.is_none() || switchable(s, whose.of(player), filter).is_empty()
+            let active_passes = side
+                .active
+                .as_ref()
+                .and_then(|pk| pk.stack.last())
+                .and_then(|&id| s.card(id))
+                .is_some_and(|c| active.passes(c));
+            !active_passes || switchable(s, whose.of(player), filter).is_empty()
         }
         // Lillie's Determination: nothing to shuffle in and nothing to draw (owner, 2026-11-28).
         // Judge: nor in the opponent's hand or deck.
@@ -921,6 +934,7 @@ fn building_source(s: &Session) -> Id {
     match s.building.as_ref().map(|b| &b.action.kind) {
         Some(ActionKind::PlayCard { card, .. }) | Some(ActionKind::AttachEnergy { card, .. }) => *card,
         Some(ActionKind::UseAbility { pokemon, .. }) => *pokemon,
+        Some(ActionKind::UseStadium { card, .. }) => *card,
         _ => Id::MAX,
     }
 }
@@ -1075,6 +1089,46 @@ pub(super) fn play_steps(s: &Session, player: Player, card: Id) -> Vec<Step> {
     steps
 }
 
+/// The script a player runs by using the Stadium in play, and the Stadium's card.
+pub(super) fn stadium_use(s: &Session) -> Result<(Id, &'static Script), Reason> {
+    let &card = s.state.stadium.last().ok_or(Reason::NoStadium)?;
+    let script = s
+        .card(card)
+        .and_then(|c| cards::of(&c.id))
+        .and_then(|def| def.stadium_use.as_ref())
+        .ok_or(Reason::StadiumUnsupported)?;
+    Ok((card, script))
+}
+
+/// Whether the player can use the Stadium in play now: once during each player's turn (that
+/// Stadium; a Stadium played after it is another card), then its script's conditions. Not an
+/// Ability: what stops Abilities doesn't stop it.
+pub(super) fn check_stadium_use(s: &Session, player: Player) -> Result<(), Reason> {
+    let (card, script) = stadium_use(s)?;
+    if stadium_used_this_turn(&s.state, player, card) {
+        return Err(Reason::StadiumAlreadyUsed);
+    }
+    check_script(s, player, card, script)
+}
+
+/// The steps of a checked `UseStadium`.
+pub(super) fn stadium_steps(s: &Session, player: Player) -> Vec<Step> {
+    let (card, script) = stadium_use(s).expect("checked");
+    let mut steps = vec![Step::UseStadium { player, card }];
+    steps.extend(
+        script
+            .costs
+            .iter()
+            .chain(&script.steps)
+            .map(|effect| Step::Effect {
+                player,
+                effect: effect.clone(),
+            }),
+    );
+    steps.push(Step::Finish);
+    steps
+}
+
 /// The steps of a checked `UseAbility`.
 pub(super) fn ability_steps(s: &Session, player: Player, pokemon: Id) -> Vec<Step> {
     let script = &ability(s, player, pokemon).expect("checked").script;
@@ -1185,6 +1239,10 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
         }
         Step::UseAbility { player, pokemon } => {
             s.begin(ActionKind::UseAbility { player, pokemon })?;
+            Ok(None)
+        }
+        Step::UseStadium { player, card } => {
+            s.begin(ActionKind::UseStadium { player, card })?;
             Ok(None)
         }
         Step::TrainerDone { card, .. } => {
@@ -1305,12 +1363,22 @@ pub(super) fn exec(s: &mut Session, step: Step) -> Result<Option<Pause>, EngineE
                 s.change(ChangeKind::Shuffle { player })?;
                 Ok(None)
             }
-            Effect::SwitchActive { whose, ref filter } => {
+            Effect::SwitchActive {
+                whose,
+                ref filter,
+                ref active,
+            } => {
                 let side = whose.of(player);
                 let bench = switchable(s, side, filter);
+                let active_passes = s.state.players[side as usize]
+                    .active
+                    .as_ref()
+                    .and_then(|pk| pk.stack.last())
+                    .and_then(|&id| s.card(id))
+                    .is_some_and(|c| active.passes(c));
                 // A card's switch is checked before (`does_nothing`); an attack's switch with
-                // an empty Bench does nothing.
-                if bench.is_empty() {
+                // an empty Bench, or an Active that doesn't pass, does nothing.
+                if bench.is_empty() || !active_passes {
                     return Ok(None);
                 }
                 if let [only] = bench[..] {

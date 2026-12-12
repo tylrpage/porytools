@@ -40,6 +40,7 @@ mod map_costs;
 mod map_draws;
 mod map_range;
 mod map_searches;
+mod map_switch_cost;
 mod map_ways;
 mod next_turn;
 mod out_classes;

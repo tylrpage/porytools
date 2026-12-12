@@ -46,6 +46,9 @@ pub(crate) enum Source {
     },
     /// An Energy's attach trigger, run when it is attached from the hand.
     AttachTrigger(Print),
+    /// A Stadium's "Once during each player's turn, that player may …", used while it is the
+    /// Stadium in play (either player's).
+    Stadium(Print),
 }
 
 /// One thing an effect moves: the player's own cards passing `cards`, from one place to
@@ -122,6 +125,10 @@ impl Catalogue {
                     needs.push(Piece::AbilityNotUsed(print.clone()));
                 }
                 read(&ability.script, &source, &needs, &mut entries);
+            }
+            if let Some(script) = &def.stadium_use {
+                let needs = vec![Piece::InStadium(Group::print(print)), Piece::StadiumNotUsed];
+                read(script, &Source::Stadium(print.clone()), &needs, &mut entries);
             }
             if let Some(script) = cards::attach_script(card) {
                 // Fired only by the turn's attachment from the hand (`docs/engine.md`, "Attach
@@ -239,6 +246,18 @@ fn walk(effect: &Effect, source: &Source, needs: &[Piece], modes: &mut Vec<u32>,
         }
         _ => {}
     }
+    // A switch of an Active of a kind ("their Active Water Pokémon") needs one in the Active
+    // Spot, by its own text.
+    let mut own = needs.to_vec();
+    if let Effect::SwitchActive { active, .. } = effect
+        && !active.is_any()
+    {
+        own.push(Piece::Pokemon {
+            cards: Group::of(&Default::default()).and(active),
+            at: At::Active,
+        });
+    }
+    let needs = &own[..];
     let facts = effect.moves();
     let mut moves = Vec::new();
     for m in facts.iter().filter(|m| !m.this) {

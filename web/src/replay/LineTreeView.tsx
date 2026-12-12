@@ -105,6 +105,13 @@ export default function LineTreeView({
   /** A command's play in words ("Play Lillie's Determination", "Attach Enriching Energy to
    *  Riolu"), from the board after `nodes`. */
   const playWords = (command: Command, nodes: Node[]) => {
+    if (command.command === 'useStadium') {
+      const state = solver.fold(lineRecord(tree, nodes))
+      const stadium = state.stadium[state.stadium.length - 1]
+      const print = stadium === undefined ? undefined : state.cards[stadium]?.card
+      if (!print) return null
+      return { print, text: `Use ${db.cardOfPrint(print)?.name ?? db.printLabel(print)}` }
+    }
     const id =
       command.command === 'playCard' ||
       command.command === 'playBasic' ||

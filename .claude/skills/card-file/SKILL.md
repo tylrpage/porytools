@@ -135,7 +135,9 @@ The card's kind is one of:
   Energy's draw), then `continuous: …` for its other effects (Mist Energy's prevention,
   Growing Grass Energy's +20 HP).
 - For a Pokémon Tool, `tool: …`; for a Stadium, `stadium: …`: its continuous effects
-  (modifiers and restrictions), one or a `vec![…]` (`tool: []` for none). A Tool or a
+  (modifiers and restrictions), one or a `vec![…]` (`tool: []` for none). A Stadium's "Once during each
+  player's turn, that player may …" is `once_during_each_players_turn: script` after
+  `stadium: …` (used by the `UseStadium` command, by either player; Surfing Beach). A Tool or a
   Special Energy then takes `when_damaged_by_an_attack: …` as its last line for "If the
   Pokémon this card is attached to is in the Active Spot and is damaged by an attack from
   your opponent's Pokémon (even if this Pokémon is Knocked Out), …" (Spiky Energy, Lucky
@@ -228,6 +230,7 @@ card that added it. Read the doc comment before using a word.
 | `damage_counters_for_each(per, count, on)` | "Place 2 damage counters on … for each …" (a count with no coin flip) | Alakazam MEG-56 |
 | `your_active_is_now(Poisoned)` | "the new Active Pokémon is now Poisoned" (your own Active) | Pecharunt ex |
 | `.of(filter)` (on `switch_active()`) | "1 of your Benched Darkness Pokémon": only those are options | Pecharunt ex |
+| `.of_active(filter)` (on `switch_active()`) | "switch their Active Water Pokémon with …": only while the Active passes (else it would do nothing) | Surfing Beach |
 
 **Attack rules** (an attack's own damage rules, on its script: `does_nothing_unless(c).then(…).not_affected_by_weakness_or_resistance()`; `docs/engine.md`, "Knock Outs, prizes and attacks")
 
@@ -341,7 +344,7 @@ Night Stretcher (`asc/`, discard pile search), Fighting Gong (`asc/`, `of_type`)
 (`jtg/`, `twm/`, a damaged-by-an-attack trigger, tested with an opponent attacking), Air Balloon (`asc/`, a Tool), Brave
 Bangle (`wht/`, a Tool with a target, a condition and a damage kind), Hariyama (`meg/`,
 self-damage and a triggered Ability),
-Nighttime Mine (`asc/`, a Stadium), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
+Nighttime Mine (`asc/`, a Stadium), Surfing Beach (`meg/`, a Stadium a player uses), Riolu PRE-50 and Mega Kangaskhan ex (`pre/`, `meg/`,
 non-flat damage with coin flips), Pecharunt ex (`sfa/`, a filtered switch, non-flat damage by
 a count), Flutter Mane and Alakazam (`pre/`, `meg/`, damage counters placed by an attack), Lillie's Pearl (`jtg/`, a Prize-card modifier with a Knock Out condition), Briar (`pre/`, "During this turn"), Unfair Stamp (`twm/`, a condition on the history), Flutter Mane and Genesect (restrictions from an
 Ability), Festival Grounds (a Stadium's restriction), Lunatone

@@ -322,8 +322,28 @@ impl Effect {
     pub fn of(self, filter: Filter) -> Effect {
         match self {
             Effect::Discard { from, count, .. } => Effect::Discard { from, count, filter },
-            Effect::SwitchActive { whose, .. } => Effect::SwitchActive { whose, filter },
+            Effect::SwitchActive { whose, active, .. } => Effect::SwitchActive {
+                whose,
+                filter,
+                active,
+            },
             step => panic!("only a discard or a switch is of a kind of card, not {step:?}"),
+        }
+    }
+
+    /// "switch their Active Water Pokémon with …": a `switch_active` only while the Active's
+    /// top card passes `filter`. Its choice and changes are `switch_active`'s; it would do
+    /// nothing while the Active doesn't pass (Surfing Beach).
+    pub fn of_active(self, filter: Filter) -> Effect {
+        match self {
+            Effect::SwitchActive {
+                whose, filter: bench, ..
+            } => Effect::SwitchActive {
+                whose,
+                filter: bench,
+                active: filter,
+            },
+            step => panic!("only a switch has an Active of a kind, not {step:?}"),
         }
     }
 }
@@ -374,6 +394,7 @@ pub fn switch_active() -> Effect {
     Effect::SwitchActive {
         whose: Whose::Yours,
         filter: any_card(),
+        active: any_card(),
     }
 }
 
@@ -430,6 +451,7 @@ pub fn switch_in_opponents_benched() -> Effect {
     Effect::SwitchActive {
         whose: Whose::Opponents,
         filter: any_card(),
+        active: any_card(),
     }
 }
 

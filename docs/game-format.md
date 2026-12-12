@@ -252,6 +252,7 @@ function over the state and its history (`queries.rs`, after Pichu's `CardQuerie
 Examples:
 - `supporter_played_this_turn(state, cards, player)`: this turn's history has a `playCard` of a Supporter by that player (M4 07).
 - `stadium_played_this_turn(state, cards, player)`: the same, of a Stadium (M4 16).
+- `stadium_used_this_turn(state, player, card)`: this turn's history has a `useStadium` of that Stadium card by that player (M6c 15).
 - `tool_limit(state, pokemon)`: how many Tools fit on a Pokémon, 1 by the rules (M4 16).
 - `entered_play_turn(state, pokemon)`: the turn of the change that put its bottom card into
   play. Evolution legality uses it (M4 04, with `last_evolved_turn`).
@@ -311,7 +312,7 @@ on the table). The card-effect authoring skill (M4) points here.
 
 | Query | Reads | Needed by |
 |---|---|---|
-| Supporter played (`supporter_played_this_turn`) / Stadium played (`stadium_played_this_turn`, M4 16), Energy attached (`energy_attached_this_turn`), retreated this turn (`retreated_this_turn`) | This turn's actions | Once-per-turn rules; `supporter_played_this_turn` (M4 07) is a `playCard` of a Supporter card (card data); `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects; `retreated_this_turn` (M4 04) only the `retreat` action, not a switch by an effect |
+| Supporter played (`supporter_played_this_turn`) / Stadium played (`stadium_played_this_turn`, M4 16), Energy attached (`energy_attached_this_turn`), retreated this turn (`retreated_this_turn`), Stadium used (`stadium_used_this_turn`, M6c 15) | This turn's actions | Once-per-turn rules; `supporter_played_this_turn` (M4 07) is a `playCard` of a Supporter card (card data); `energy_attached_this_turn` (M4 03) counts only the `attachEnergy` action, not Energy attached by effects; `retreated_this_turn` (M4 04) only the `retreat` action, not a switch by an effect |
 | Attack cost met (engine `cost_met`, `turn.rs`) | Energy provided by each card attached to the Active | Attacking, the Can attack goal: a matching of units to symbols (`cards::pays_cost`) |
 | Turn a Pokémon came into play / last evolved (`entered_play_turn`, `last_evolved_turn`) | Changes that moved its bottom card into play from outside it (moving within play doesn't count), then cards onto its stack | No evolving on its first turn in play or twice in a turn (M4 04), by `Evolve` or Rare Candy (M4 09); no evolving on either player's first turn is the global turn alone |
 | Devolved this turn (`devolved_this_turn`) | Changes this turn that moved some cards of its stack out of play while the rest stayed (stacks followed through the whole history) | "That Pokémon can't evolve this turn" (Strange Timepiece): `DevolvedThisTurn` for `Evolve` and Rare Candy |

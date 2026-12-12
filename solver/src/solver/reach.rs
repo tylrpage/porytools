@@ -341,6 +341,7 @@ impl<'a> Reacher<'a> {
             Command::PlaceStart { ref bench, .. } => return self.blank && !bench.is_empty(),
             Command::Retreat { .. }
             | Command::UseAbility { .. }
+            | Command::UseStadium
             | Command::Attack { .. }
             | Command::EndTurn => return false,
         };
@@ -534,7 +535,7 @@ impl<'a> Reacher<'a> {
                 top.and_then(card_of).and_then(script_brings).unwrap_or(1)
             }
             Command::AttachEnergy { card, .. } => card_of(*card).and_then(script_brings).unwrap_or(0),
-            Command::Retreat { .. } => 0,
+            Command::Retreat { .. } | Command::UseStadium => 0,
             Command::PlaceStart { .. } | Command::Attack { .. } | Command::EndTurn => 0,
         }
     }

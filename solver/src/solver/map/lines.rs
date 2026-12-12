@@ -842,6 +842,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         };
         let target = match chosen {
             Some((_, Put::Onto(b) | Put::Evolved(b))) => Some(b),
+            Some((b, Put::Active)) => Some(b),
             _ => None,
         };
         let refused = |why: String| (None, why);
@@ -933,6 +934,17 @@ impl<'m, 'c> Lines<'m, 'c> {
                 Command::UseAbility { pokemon }
             }
             // Fired by the turn's attachment of the card from the hand, onto the Active.
+            // The Stadium in play, used.
+            Source::Stadium(print) => {
+                if !state
+                    .stadium
+                    .iter()
+                    .any(|&id| state.print_of(id) == Some(print.as_str()))
+                {
+                    return Err(refused("not the Stadium in play".into()));
+                }
+                Command::UseStadium
+            }
             Source::AttachTrigger(print) => {
                 let card = me
                     .hand
@@ -1056,8 +1068,8 @@ impl<'m, 'c> Lines<'m, 'c> {
     }
 
     /// `count` of the choice's options (at least its minimum, at most its maximum): first
-    /// those passing `wanted`'s cards, then those the lookup knows least (the fewest pieces met
-    /// and ways it is).
+    /// those passing `wanted`'s cards, then those the lookup knows least (the fewest ways it
+    /// is, then the fewest pieces met).
     fn picked(&self, s: &Session, choice: &Choice, wanted: Option<&Piece>, count: u32) -> Vec<Pick> {
         let state = s.state();
         let cards = s.card_data();
@@ -1073,9 +1085,10 @@ impl<'m, 'c> Lines<'m, 'c> {
                 (Some(g), Some(p)) => g.passes(cards, p),
                 _ => false,
             };
+            // The ways it is first, then the pieces it meets: a card that is a way is kept.
             let known = p
                 .and_then(|p| self.map.lookup.get(&p))
-                .map_or(0, |l| l.meets.len() + l.is.len());
+                .map_or((0, 0), |l| (l.is.len(), l.meets.len()));
             (!passes, known)
         };
         let mut options: Vec<(usize, &Pick)> = choice.options.iter().enumerate().collect();
@@ -1111,7 +1124,7 @@ impl<'m, 'c> Lines<'m, 'c> {
         let Pick::Card(id) = pick else {
             return false;
         };
-        if let (ChoiceKind::InPlay, Some(t)) = (kind, target) {
+        if let (ChoiceKind::InPlay | ChoiceKind::Benched | ChoiceKind::Promote, Some(t)) = (kind, target) {
             return *id == t;
         }
         let state = s.state();

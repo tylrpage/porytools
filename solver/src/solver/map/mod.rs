@@ -235,7 +235,14 @@ fn decklist(s: &Session, player: Player) -> Vec<Print> {
         .iter()
         .chain(&me.bench)
         .flat_map(|pk| pk.stack.iter().chain(&pk.attached));
-    for &id in me.hand.iter().chain(&me.discard).chain(in_play) {
+    // The Stadium in play, either player's: the player may use it.
+    for &id in me
+        .hand
+        .iter()
+        .chain(&me.discard)
+        .chain(in_play)
+        .chain(&state.stadium)
+    {
         if let Some(print) = state.print_of(id) {
             add(print);
         }
@@ -260,6 +267,7 @@ impl Map {
             Source::Action(Action::Tool) => "attach a Tool".to_string(),
             Source::Action(Action::Stadium) => "play a Stadium".to_string(),
             Source::Trainer(p) | Source::AttachTrigger(p) => name(p),
+            Source::Stadium(p) => format!("use {}", name(p)),
             Source::Ability { print, .. } => {
                 let card = cards.of_print(print);
                 let ability = card.and_then(|c| c.abilities.first()).map(|a| a.name.clone());

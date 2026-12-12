@@ -243,6 +243,11 @@ enum Step {
         player: Player,
         pokemon: Id,
     },
+    /// A checked use of the Stadium in play: `useStadium` of the card.
+    UseStadium {
+        player: Player,
+        card: Id,
+    },
     /// The player's triggered Abilities that fired at once (by bottom card): they choose which
     /// resolves first. `source` is the node of the action that fired them.
     OrderTriggers {
@@ -915,6 +920,9 @@ pub enum Command {
     UseAbility {
         pokemon: Id,
     },
+    /// Use the Stadium in play ("Once during each player's turn, that player may …"): its
+    /// script runs.
+    UseStadium,
     /// The Active's attack at this position on its top card.
     Attack {
         attack: u8,
@@ -954,6 +962,13 @@ pub enum Reason {
     StadiumAlreadyPlayed,
     /// A Stadium with the same name is in play.
     SameStadiumInPlay,
+    /// No Stadium is in play to use.
+    NoStadium,
+    /// The Stadium in play has no effect a player uses, or its card file doesn't give it.
+    StadiumUnsupported,
+    /// "Once during each player's turn": the player already used the Stadium in play this
+    /// turn.
+    StadiumAlreadyUsed,
     /// Each of the player's Pokémon already has as many Tools as it can (one).
     NoRoomForTool,
     AttackCostNotMet,
@@ -1041,6 +1056,8 @@ pub enum Put {
     Benched,
     /// The Stadium in play.
     Stadium,
+    /// A Benched Pokémon of the owner's (`card` its bottom card) switched with their Active.
+    Active,
 }
 
 #[derive(Debug)]
@@ -1386,6 +1403,14 @@ impl<'c> Session<'c> {
                 face_down: false,
             }),
             Put::Stadium => copy.state.stadium = vec![card],
+            Put::Active => {
+                if let Some(i) = me.bench.iter().position(|pk| pk.stack[0] == card)
+                    && let Some(active) = me.active.take()
+                {
+                    let benched = std::mem::replace(&mut me.bench[i], active);
+                    me.active = Some(benched);
+                }
+            }
         }
         copy
     }
@@ -1417,6 +1442,10 @@ impl<'c> Session<'c> {
             }
             Command::UseAbility { pokemon } => {
                 let steps = effect::ability_steps(self, player, pokemon);
+                self.queue.extend(steps);
+            }
+            Command::UseStadium => {
+                let steps = effect::stadium_steps(self, player);
                 self.queue.extend(steps);
             }
             command => self.queue.push_back(turn::step(player, command)),
@@ -1595,6 +1624,7 @@ impl<'c> Session<'c> {
             | Step::PlayStadium { .. }
             | Step::PlayTool { .. }
             | Step::UseAbility { .. }
+            | Step::UseStadium { .. }
             | Step::Effect { .. }
             | Step::SearchFound { .. }
             | Step::Stage2Onto { .. }

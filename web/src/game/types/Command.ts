@@ -3,4 +3,4 @@
 /**
  * What a player asks the engine to do.
  */
-export type Command = { "command": "placeStart", active: number | null, bench: Array<number>, } | { "command": "playBasic", card: number, } | { "command": "attachEnergy", card: number, onto: number, } | { "command": "playCard", card: number, } | { "command": "evolve", card: number, onto: number, } | { "command": "retreat", to: number, } | { "command": "useAbility", pokemon: number, } | { "command": "attack", attack: number, } | { "command": "endTurn" };
+export type Command = { "command": "placeStart", active: number | null, bench: Array<number>, } | { "command": "playBasic", card: number, } | { "command": "attachEnergy", card: number, onto: number, } | { "command": "playCard", card: number, } | { "command": "evolve", card: number, onto: number, } | { "command": "retreat", to: number, } | { "command": "useAbility", pokemon: number, } | { "command": "useStadium" } | { "command": "attack", attack: number, } | { "command": "endTurn" };

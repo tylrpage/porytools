@@ -61,7 +61,7 @@ use crate::game::knowledge::own_deck_with_weights;
 use crate::game::queries::{
     abilities_used_this_turn, ability_uses_this_turn, devolved_this_turn, energy_attached_this_turn,
     has_seen_deck, paralysis_ends, play_turns, retreated_this_turn, stadium_played_this_turn,
-    supporter_played_this_turn,
+    stadium_used_this_turn, supporter_played_this_turn,
 };
 use crate::game::state::{Phase, Pokemon};
 use crate::game::{Id, Player, State};
@@ -522,6 +522,10 @@ impl<'a> Keys<'a> {
                 energy_attached_this_turn(state, p) as u32,
                 supporter_played_this_turn(state, self.cards, p) as u32,
                 stadium_played_this_turn(state, self.cards, p) as u32,
+                state
+                    .stadium
+                    .last()
+                    .is_some_and(|&c| stadium_used_this_turn(state, p, c)) as u32,
                 retreated_this_turn(state, p) as u32,
                 table.items_locked[p as usize] as u32,
             ]);
@@ -668,6 +672,7 @@ impl<'a> Keys<'a> {
             }
             Command::Attack { attack } => key = vec![7, *attack as u32],
             Command::EndTurn => key = vec![8],
+            Command::UseStadium => key = vec![9],
         }
         key
     }
@@ -688,6 +693,7 @@ impl<'a> Keys<'a> {
             Command::UseAbility { pokemon } => vec![6, *pokemon],
             Command::Attack { attack } => vec![7, *attack as u32],
             Command::EndTurn => vec![8],
+            Command::UseStadium => vec![9],
         }
     }
 

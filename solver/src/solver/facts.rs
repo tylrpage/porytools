@@ -269,9 +269,14 @@ impl Effect {
                 },
                 ..q
             },
-            // A switch limited to some Benched Pokémon isn't a way to any wanted Active.
-            Effect::SwitchActive { whose, filter } => EffectFacts {
-                switches_your_active: *whose == Whose::Yours && filter.all.is_empty() && filter.or.is_none(),
+            // A switch limited to some Benched Pokémon, or to an Active of a kind, isn't a way
+            // to any wanted Active.
+            Effect::SwitchActive {
+                whose,
+                filter,
+                active,
+            } => EffectFacts {
+                switches_your_active: *whose == Whose::Yours && filter.is_any() && active.is_any(),
                 ..q
             },
             Effect::ShuffleDeck
@@ -408,13 +413,15 @@ impl Effect {
     /// moves nothing the map reads, and grows here as the map covers more pieces.
     pub(crate) fn moves(&self) -> Vec<MoveFact<'_>> {
         match self {
-            // The chosen Benched Pokémon to the Active Spot, the Active to the Bench.
+            // The chosen Benched Pokémon to the Active Spot, the Active to the Bench, each
+            // through its filter.
             Effect::SwitchActive {
                 whose: Whose::Yours,
                 filter,
+                active,
             } => vec![
                 MoveFact::new(filter, Spot::Bench, Spot::Active),
-                MoveFact::new(&ANY, Spot::Active, Spot::Bench),
+                MoveFact::new(active, Spot::Active, Spot::Bench),
             ],
             // The chosen attached card from one of your Pokémon to another: as the map reads
             // places, from a Benched Pokémon to the Active and from the Active to the Bench.

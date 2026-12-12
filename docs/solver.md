@@ -2886,7 +2886,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    benched, Energy attached to another Pokémon), so they are in the core from the start.
    **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
    05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways; M6c
-   07, draws on the map; M6c 08, the answer is a range):**
+   07, draws on the map; M6c 08, the answer is a range; M6c 15, a switch is a way to the
+   Retreat Cost paid):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
    inputs: record, node, goal, settings; run to the end) and `map_answer_with(&Question,
    Limits)` (stopping at a width or a position budget), for "X is Active" this turn, beside
@@ -2900,6 +2901,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      position, `Session::retreat_cost_paid`: a piece **judged by the engine**); and the
      limits of the turn: the retreat not used, the Energy attachment not used, the Stadium
      play not used (`stadium_played_this_turn`; the three never again this turn once false),
+     a card of a group the Stadium in play (either player's), the Stadium in play not used
+     this turn by the player (`stadium_used_this_turn`; or none in play; a Stadium played
+     after it is another card, so it can hold again),
      a once-a-turn Ability of a print not used (one of that print in play hasn't used it, or
      none is in play), a Bench spot free (`bench_limit`). Whether each holds is read from the
      position.
@@ -2913,14 +2917,17 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      recovery are one word read the same way; a card from the discard pile → attached to a
      Benched Pokémon, through its filter; a discard from the hand → the discard pile, through
      its filter, so a discard cost is an entry of its own beside its card's other steps; a
-     draw, the deck → the hand, whichever cards come off it; "this Pokémon" with its attached
+     draw, the deck → the hand, whichever cards come off it; a switch's Active → the Bench
+     through its own filter, and a switch of "their Active Water Pokémon" needs a Pokémon
+     passing that filter in the Active Spot, by its text; "this Pokémon" with its attached
      cards, from where it is in play → the deck, for the Pokémon whose Ability it is). A
      move of "this Pokémon" needs it at that place, and one out of play from the Active Spot
      also moves a Benched Pokémon → the Active Spot: the rulebook's promotion when the Active
      leaves play (Run Away Draw used by an Active Dudunsparce). A once-a-turn Ability also
      needs "its Ability not used"; an attach trigger needs its card in the hand and the turn's
      attachment not used (only that attachment fires it, `docs/engine.md`, "Attach
-     trigger"). What a card does to a cost (a continuous effect's
+     trigger"); a Stadium's "Once during each player's turn" script (`useStadium`) needs the
+     card to be the Stadium in play and the Stadium in play not used. What a card does to a cost (a continuous effect's
      `retreat_cost(…)`, of an Ability, a Tool or a Stadium) is **never read**: the engine
      gives the cost (below). The actions of the game are entries of the same shape
      (rulebook): the retreat (needs the retreat not used and the Retreat Cost paid; moves the
@@ -2949,13 +2956,18 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      only needs no card can meet, so it is never played. A piece judged by the engine (the
      Retreat Cost paid) is served by **any move that puts a card into play or onto another
      Pokémon** (onto a Pokémon, onto the Bench,
-     evolving, the Stadium; not a Pokémon moved between the Active Spot and the Bench), of any
-     card the move passes: the attachment, Energy Switch, a Tool, a Stadium, benching,
-     evolving. Such a way, once the card is where its move takes it from, is **judged by the
-     engine on a copy of the position** (`Session::with_card_put`: the card put there, nothing
-     else done) by the same code as a card in play: it is alive only when, for some card
+     evolving, the Stadium), of any card the move passes: the attachment, Energy Switch, a
+     Tool, a Stadium, benching, evolving; and by **any move of a Benched Pokémon to the Active
+     Spot** (M6c 15), since the piece reads whatever Pokémon is Active: a switch of any
+     source (Switch, Surfing Beach's use, Subjugating Chains) and the promotion when the
+     Active leaves play (the retreat needs the piece itself, so it is never one). Such a way,
+     once the card is where its move takes it from, is **judged by the
+     engine on a copy of the position** (`Session::with_card_put`: the card put there, or the
+     Benched Pokémon switched with the Active, nothing else done) by the same code as a card
+     in play: it is alive only when, for some card
      passing its need and some place it can go (each Pokémon at the move's place; for
-     evolving, one its "Evolves from" names), the engine finds the Active fewer Energy short
+     evolving, one its "Evolves from" names; for a switch, the Benched Pokémon passing its
+     need, each brought up), the engine finds the Active fewer Energy short
      of its Retreat Cost (`Session::retreat_short`), else dead ("no nearer"). So Air Balloon
      onto the Active, a Stadium that lowers the cost and Latias ex benched for a Basic Active
      are ways with nothing written for them, Air Balloon onto a Benched Pokémon or Latias ex
@@ -2983,8 +2995,8 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      at its place and the Pokémon it goes to by the place of the piece served, a search's
      card by the need it takes from (a card passing it, else the fewest the search allows), a
      discard (a cost, or the Energy for the Retreat Cost) by the piece served when that is the
-     discard pile, else the cards the lookup knows least (the fewest pieces met and ways it
-     is, so a card that is a way is kept), any other choice by
+     discard pile, else the cards the lookup knows least (the fewest ways it is, then the
+     fewest pieces met, so a card that is a way is kept; M6c 15), any other choice by
      its first allowed answer (which Energy pays the Retreat Cost: valued when a goal reads
      it). **A chance step** on a play (the player's draw, the `Prizes` chance of their first
      deck search, a coin flip) branches over its **draw groups, keyed by the lookup**
@@ -3064,6 +3076,14 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      with Switch (Switch is the line) and without (0%; twin: no Tool, the attachment pays);
      the Active unable to retreat after Clinging Bite, with Switch (the retreat refused,
      Switch is the line) and without (0%).
+     `map_switch_cost.rs` (M6c 15): Snover Active 3 short of its Retreat Cost, Marill (a
+     Water Energy attached, Retreat Cost 1) and Riolu Benched, "Riolu is Active": Surfing
+     Beach played from the hand, used to bring up Marill, then the retreat into Riolu (100%);
+     the same with Surfing Beach already in play, and with the opponent's Surfing Beach in
+     play and none in the player's deck; twin: Wailmer Benched instead, 3 short as Snover is,
+     the Surfing Beach way dead "no nearer" (0%); Switch in the hand: Switch to Riolu is the
+     line, Switch as a way to the Retreat Cost paid is in the dump. The site's solver gives
+     0% on the Surfing Beach boards, the map and the reference 100%.
      `map_searches.rs`: Pecharunt ex searched for by Ultra Ball, benched and Subjugating
      Chains used, after a first look at the deck (100%); the same before the first look, the
      one copy possibly prized (1 − 6/52, closed form); Poké Pad, whose filter passes no

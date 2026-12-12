@@ -195,6 +195,14 @@ worked out from the history like the setup:
     writes it (`StadiumAlreadyPlayed` from the `stadium_played_this_turn` query,
     `SameStadiumInPlay` while one with the same name is in play). Neither has a
     first-turn rule.
+  - `UseStadium` (M6c 15, **Using a Stadium**): "Once during each player's turn, that player
+    may …" (Surfing Beach), the script of the Stadium in play, either player's, from its card
+    file (`once_during_each_players_turn:`). One `useStadium` action holding its script's
+    changes. Offered while the Stadium in play has such a script; refused with `NoStadium`,
+    `StadiumUnsupported`, `StadiumAlreadyUsed` (the `stadium_used_this_turn` query: once per
+    player's turn for that Stadium card; one played after it is another card), then as a
+    card's script (`ConditionNotMet`, `WouldHaveNoEffect`). Not an Ability: what stops
+    Abilities doesn't stop it. A switch by it is not the retreat.
   - `UseAbility(pokemon)` (M4 10): the activated Ability of the top card of one of the
     player's Pokémon in play (any card of it; the record names it by its bottom card), from
     its card file. One `useAbility` action holding its script's changes. Offered for each

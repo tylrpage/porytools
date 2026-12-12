@@ -12,7 +12,7 @@ use crate::card_data::Cards;
 use crate::engine::{Filter, Put, Session};
 use crate::game::queries::{
     abilities_used_this_turn, bench_limit, energy_attached_this_turn, retreated_this_turn,
-    stadium_played_this_turn, unseen,
+    stadium_played_this_turn, stadium_used_this_turn, unseen,
 };
 use crate::game::record::Contents;
 use crate::game::{Id, Player, Print};
@@ -48,7 +48,7 @@ impl Group {
     }
 
     /// The group narrowed by a filter (a filter that passes every card narrows nothing).
-    fn and(&self, filter: &Filter) -> Group {
+    pub(crate) fn and(&self, filter: &Filter) -> Group {
         let mut out = self.clone();
         if !filter.is_any() && !out.filters.contains(filter) {
             out.filters.push(filter.clone());
@@ -157,6 +157,12 @@ pub(crate) enum Piece {
     BenchSpotFree,
     /// The turn's Stadium play not used yet: once false, false for the rest of the turn.
     StadiumNotPlayed,
+    /// A card of the group is the Stadium in play (either player's).
+    InStadium(Group),
+    /// The player hasn't used the Stadium in play this turn ("Once during each player's
+    /// turn"), or none is in play. A Stadium played after it is another card, so it can hold
+    /// again.
+    StadiumNotUsed,
     /// The Active's attached Energy pays its Retreat Cost, as the engine works the cost out
     /// from the whole position. Judged by the engine: any card put into play serves it when,
     /// on a copy of the position with the card put there, the engine finds the Active fewer
@@ -175,7 +181,9 @@ impl Piece {
             Piece::InDiscard(_) => Some(Spot::Discard),
             Piece::Attached { to: At::Active, .. } => Some(Spot::OnActive),
             Piece::Attached { .. } => Some(Spot::OnBench),
+            Piece::InStadium(_) => Some(Spot::Stadium),
             Piece::Pokemon { at: At::InPlay, .. }
+            | Piece::StadiumNotUsed
             | Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
             | Piece::RetreatNotUsed
@@ -192,8 +200,10 @@ impl Piece {
             | Piece::InHand(cards)
             | Piece::InDeck(cards)
             | Piece::InDiscard(cards)
+            | Piece::InStadium(cards)
             | Piece::Attached { cards, .. } => Some(cards.clone()),
-            Piece::RetreatCostPaid
+            Piece::StadiumNotUsed
+            | Piece::RetreatCostPaid
             | Piece::StadiumNotPlayed
             | Piece::RetreatNotUsed
             | Piece::AttachmentNotUsed
@@ -218,7 +228,7 @@ impl Piece {
                 to: At::Active,
             }),
             Spot::OnBench => Some(Piece::Attached { cards, to: At::Bench }),
-            Spot::Stadium => None,
+            Spot::Stadium => Some(Piece::InStadium(cards)),
         }
     }
 
@@ -244,25 +254,34 @@ impl Piece {
     /// data.
     /// A piece judged by the engine is served by any move that puts a card into play (onto a
     /// Pokémon, onto the Bench, evolving, the Stadium) or onto another Pokémon, of any card the
-    /// move passes; a Pokémon moved between the Active Spot and the Bench isn't put into play.
+    /// move passes, and by any move of a Benched Pokémon to the Active Spot (a switch, or the
+    /// promotion when the Active leaves play), since the piece reads whatever Pokémon is
+    /// Active.
     fn served_by(&self, moved: &Moved, cards: &Cards, prints: &[Print]) -> Option<Vec<Piece>> {
         let in_play = |spot| matches!(spot, Spot::Active | Spot::Bench);
         let serves = match self {
             Piece::Pokemon { at: At::InPlay, .. } => in_play(moved.to) && !in_play(moved.from),
             _ if self.judged_by_engine() => {
-                !matches!(moved.to, Spot::Hand | Spot::Discard | Spot::Deck) && !in_play(moved.from)
+                let put =
+                    !matches!(moved.to, Spot::Hand | Spot::Discard | Spot::Deck) && !in_play(moved.from);
+                let switched = moved.from == Spot::Bench && moved.to == Spot::Active;
+                put || switched
             }
             _ => self.spot() == Some(moved.to),
         };
         if !serves || moved.from == moved.to {
             return None;
         }
-        let group = if self.judged_by_engine() {
+        let mut group = if self.judged_by_engine() {
             Group::of(&CardGroup::default())
         } else {
             self.group()?
         }
         .and(&moved.cards);
+        // Only a Pokémon is in the Active Spot or on the Bench (rulebook).
+        if self.judged_by_engine() && in_play(moved.from) {
+            group = group.and(&crate::cards::dsl::pokemon());
+        }
         let mut needs = vec![Piece::at(group.clone(), moved.from)?];
         if moved.onto {
             let at = match moved.to {
@@ -326,6 +345,11 @@ impl Piece {
             }
             Piece::BenchSpotFree => me.bench.len() < bench_limit(state, player),
             Piece::StadiumNotPlayed => !stadium_played_this_turn(state, cards, player),
+            Piece::InStadium(group) => state.stadium.iter().any(|&id| passes(group, id)),
+            Piece::StadiumNotUsed => state
+                .stadium
+                .last()
+                .is_none_or(|&card| !stadium_used_this_turn(state, player, card)),
             Piece::RetreatCostPaid => s.retreat_cost_paid(player),
         }
     }
@@ -384,6 +408,8 @@ impl Piece {
             ),
             Piece::BenchSpotFree => "a Bench spot free".into(),
             Piece::StadiumNotPlayed => "the Stadium play not used this turn".into(),
+            Piece::InStadium(g) => format!("{} the Stadium in play", g.describe(cards, "a Stadium")),
+            Piece::StadiumNotUsed => "the Stadium in play not used this turn".into(),
             Piece::RetreatCostPaid => "the Retreat Cost paid".into(),
         }
     }
@@ -620,7 +646,16 @@ impl Map {
                 At::InPlay => me.active.iter().chain(&me.bench).map(|pk| pk.stack[0]).collect(),
             }
         };
+        // A Benched Pokémon is judged by its top card and put by its bottom card.
+        let top_of = |id: Id| {
+            me.bench
+                .iter()
+                .find(|pk| pk.stack[0] == id)
+                .and_then(|pk| pk.stack.last().copied())
+                .unwrap_or(id)
+        };
         let from: Vec<Id> = match moved {
+            Piece::Pokemon { at: At::Bench, .. } => me.bench.iter().map(|pk| pk.stack[0]).collect(),
             Piece::InHand(_) => me.hand.clone(),
             Piece::InDiscard(_) => me.discard.clone(),
             Piece::Attached { to, .. } => me
@@ -642,7 +677,10 @@ impl Map {
                 .map(|c| c.name.clone())
         };
         for card in from {
-            if !state.print_of(card).is_some_and(|p| group.passes(cards, p)) {
+            if !state
+                .print_of(top_of(card))
+                .is_some_and(|p| group.passes(cards, p))
+            {
                 continue;
             }
             let puts: Vec<Put> = match (w.to, w.onto.is_some()) {
@@ -662,6 +700,7 @@ impl Map {
                         .collect()
                 }
                 (Spot::Bench, false) => vec![Put::Benched],
+                (Spot::Active, false) => vec![Put::Active],
                 (Spot::Stadium, _) => vec![Put::Stadium],
                 _ => Vec::new(),
             };
@@ -725,7 +764,10 @@ pub(crate) fn in_deck(s: &Session, player: Player) -> Contents {
 pub(crate) fn source_print(source: &Source) -> Option<&Print> {
     match source {
         Source::Action(_) => None,
-        Source::Trainer(p) | Source::AttachTrigger(p) | Source::Ability { print: p, .. } => Some(p),
+        Source::Trainer(p)
+        | Source::AttachTrigger(p)
+        | Source::Stadium(p)
+        | Source::Ability { print: p, .. } => Some(p),
     }
 }
 

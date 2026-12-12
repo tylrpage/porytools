@@ -36,6 +36,9 @@ macro_rules! card {
         card!(@def $name, $print, $review, $effect, $continuous, None);
     };
     (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr, $damaged:expr) => {
+        card!(@def $name, $print, $review, $effect, $continuous, $damaged, None);
+    };
+    (@def $name:literal, $print:literal, $review:ident, $effect:expr, $continuous:expr, $damaged:expr, $stadium_use:expr) => {
         pub(crate) fn def() -> $crate::cards::CardDef {
             #[allow(unused_imports)]
             use $crate::cards::dsl::*;
@@ -46,6 +49,7 @@ macro_rules! card {
                 effect: $effect,
                 continuous: $continuous,
                 when_damaged: $damaged,
+                stadium_use: $stadium_use,
             }
         }
     };
@@ -101,10 +105,13 @@ macro_rules! card {
         name: $name:literal,
         print: $print:literal,
         review: $review:ident,
-        stadium: $continuous:expr $(,)?
+        stadium: $continuous:expr
+        $(, once_during_each_players_turn: $stadium_use:expr)? $(,)?
     ) => {
         card!(@def $name, $print, $review, $crate::cards::CardEffect::Stadium,
-            $crate::cards::sourced($crate::engine::continuous::Source::Stadium, $continuous));
+            $crate::cards::sourced($crate::engine::continuous::Source::Stadium, $continuous),
+            None,
+            None$(.or(Some(::core::convert::Into::<$crate::cards::Script>::into($stadium_use))))?);
     };
     (
         name: $name:literal,
@@ -132,6 +139,7 @@ macro_rules! card {
                     card!(@continuous $($continuous)?),
                 ),
                 when_damaged: None,
+                stadium_use: None,
             }
         }
     };
@@ -209,6 +217,7 @@ const ALL: &[fn() -> CardDef] = &[
     meg::mega_kangaskhan_ex::def,
     meg::rare_candy::def,
     meg::strange_timepiece::def,
+    meg::surfing_beach::def,
     pbl::gwynn::def,
     pfl::wondrous_patch::def,
     pfl::dawn::def,
@@ -256,6 +265,9 @@ pub struct CardDef {
     /// A Tool's or Special Energy's "is damaged by an attack" trigger (`docs/engine.md`,
     /// "Triggers"), if it has one.
     pub when_damaged: Option<DamagedTrigger>,
+    /// A Stadium's "Once during each player's turn, that player may …": the script a player
+    /// runs by using the Stadium in play (`useStadium`, `docs/engine.md`, "Using a Stadium").
+    pub stadium_use: Option<Script>,
 }
 
 /// The continuous effects with their source, from where the card file declares them: one

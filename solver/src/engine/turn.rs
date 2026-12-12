@@ -393,6 +393,9 @@ pub(super) fn candidates(s: &Session, player: Player) -> Vec<Command> {
             commands.push(Command::UseAbility { pokemon });
         }
     }
+    if super::effect::stadium_use(s).is_ok() {
+        commands.push(Command::UseStadium);
+    }
     for pk in &s.state.players[player as usize].bench {
         commands.push(Command::Retreat { to: pk.stack[0] });
     }
@@ -680,6 +683,7 @@ pub(super) fn check(s: &Session, player: Player, command: &Command) -> Result<()
         }
         Command::PlayCard { card } => super::effect::check_play(s, player, card),
         Command::UseAbility { pokemon } => super::effect::check_ability(s, player, pokemon),
+        Command::UseStadium => super::effect::check_stadium_use(s, player),
         Command::EndTurn => Ok(()),
         Command::PlaceStart { .. } => Err(Reason::NotNow),
     }
@@ -1179,7 +1183,7 @@ pub(super) fn step(player: Player, command: Command) -> Step {
         Command::Attack { attack } => Step::Attack { player, attack },
         Command::EndTurn => Step::EndTurn { player },
         Command::PlaceStart { .. } => unreachable!("a setup command"),
-        Command::PlayCard { .. } | Command::UseAbility { .. } => {
+        Command::PlayCard { .. } | Command::UseAbility { .. } | Command::UseStadium => {
             unreachable!("a card effect runs its card's steps")
         }
     }
