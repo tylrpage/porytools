@@ -1,12 +1,13 @@
-//! The map of ways on real nodes (ticket M6c 07, `docs/solver.md`, "The map of ways"): on a
-//! sample of the wide run's kept nodes (`common::wide_run`), the goal "X is Active" for each
-//! Pokémon on the player's Bench there and each Pokémon the node's kept goals name.
+//! The map of ways on real nodes (tickets M6c 07 and 08, `docs/solver.md`, "The map of ways"):
+//! on a sample of the wide run's kept nodes (`common::wide_run`), the goal "X is Active" for
+//! each Pokémon on the player's Bench there and each Pokémon the node's kept goals name.
 //!
 //! - The sample, pass/fail: the last 2 kept nodes of each game. The map values every chance
 //!   step it meets (no exactness refusal: no draw group it can't take, no chance step it
-//!   doesn't value, no engine stop) and answers within its odds' bounds, or is too big for the
-//!   position cap (a big draw with every group valued; the ranking that leaves some out is
-//!   the range's, ADR 0011).
+//!   doesn't value, no engine stop), its range (ADR 0011) stops at the width (`WIDTH`) or the
+//!   position budget (`CAP`), and the reference search's odds lie inside it. The reference
+//!   runs within its own position cap (`REFERENCE_CAP`); a node too big for it is reported
+//!   as not compared.
 //! - The probe, reported, never failed: the earliest kept node of each game (its biggest
 //!   deck, so its biggest map), for the time the map takes to build.
 //!
@@ -25,9 +26,9 @@ use std::time::Duration;
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::Session;
 use porytools_solver::game::Record;
-use porytools_solver::solver::map::map_answer_timed;
+use porytools_solver::solver::map::{Limits, Stop, WIDTH, map_answer_timed};
 use porytools_solver::solver::{
-    CardGroup, Expand, Goal, Horizon, Place, Question, SolveError, SpeedUps, Thinning,
+    CardGroup, Expand, Goal, GoalOdds, Horizon, Place, Question, SolveError, SpeedUps, Thinning, odds_within,
 };
 
 mod common;
@@ -69,9 +70,11 @@ fn names(cards: &Cards, record: &Record, node: usize, goals: &[&Vec<String>]) ->
     out
 }
 
-/// The positions each answer's valuing may make: a draw of many cards with every group valued
-/// is too big until the range (ADR 0011) ranks the groups.
+/// The positions each answer's valuing may make before the range stops at the budget.
 const CAP: u64 = 20_000;
+
+/// The positions the reference search may make on one question; past it, not compared.
+const REFERENCE_CAP: u64 = 2_000_000;
 
 /// The time the map's build may take.
 const BUILD_CAP: Duration = Duration::from_secs(60);
@@ -96,15 +99,17 @@ enum Kind {
 /// Some minutes: `cargo test --release --test map_real_nodes -- --ignored --nocapture`.
 #[test]
 #[ignore]
-fn on_a_sample_of_real_nodes_the_map_values_every_chance_step_for_x_is_active() {
+fn on_a_sample_of_real_nodes_the_range_holds_the_reference_for_x_is_active() {
     let cards = cards();
     let kept = kept();
     let mut failures = Vec::new();
     let mut flagged = Vec::new();
     let mut answered = 0;
     let only = |var: &str, value: &str| std::env::var(var).is_ok_and(|v| v != value);
-    println!("| game | node | kind | X is Active | answer | pieces | ways | build | valuing |");
-    println!("|---|---|---|---|---|---|---|---|---|");
+    println!(
+        "| game | node | kind | X is Active | range | stop | positions | reference | pieces | ways | build | valuing | reference time |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     let mut runs: Vec<(&str, usize, Kind)> = Vec::new();
     for kind in [Kind::Sample, Kind::Probe] {
         for game in GAMES {
@@ -152,9 +157,18 @@ fn on_a_sample_of_real_nodes_the_map_values_every_chance_step_for_x_is_active() 
                 expand: Expand::SHOWN,
                 thinning: Thinning::All,
             };
-            let (answer, cost) = map_answer_timed(&question, CAP, BUILD_CAP);
+            let (answer, cost) = map_answer_timed(
+                &question,
+                Limits {
+                    width: WIDTH,
+                    max_positions: CAP,
+                },
+                BUILD_CAP,
+            );
             let what = format!("{game} node {node}, {name} is Active");
             let mut problems = Vec::new();
+            let (mut stop, mut positions, mut compared) = (String::new(), 0, "-".to_string());
+            let mut reference_time = Duration::ZERO;
             let shown = match &answer {
                 Ok(a) => {
                     answered += 1;
@@ -167,19 +181,64 @@ fn on_a_sample_of_real_nodes_the_map_values_every_chance_step_for_x_is_active() 
                             problems.push(format!("{what}: {refusal}"));
                         }
                     }
-                    if !(0.0..=1.0 + 1e-9).contains(&a.odds) {
-                        problems.push(format!("{what}: odds {}", a.odds));
+                    if !(0.0 <= a.floor && a.floor <= a.ceiling + 1e-12 && a.ceiling <= 1.0 + 1e-9) {
+                        problems.push(format!("{what}: range {}..{}", a.floor, a.ceiling));
+                    }
+                    stop = match a.stop {
+                        Stop::Explored => "explored",
+                        Stop::Width => "width",
+                        Stop::Budget => "budget",
+                    }
+                    .to_string();
+                    positions = a.positions;
+                    if a.stop == Stop::Budget {
+                        for l in a.left_out.iter().take(3) {
+                            println!(
+                                "  left out: {} ({} groups, {:.2}%)",
+                                l.line,
+                                l.groups,
+                                l.chance * 100.0
+                            );
+                        }
+                    }
+                    if !a.already_true {
+                        let started = std::time::Instant::now();
+                        let reference = odds_within(
+                            &cards,
+                            record,
+                            Some(node),
+                            &goal,
+                            Horizon::ThisTurn,
+                            SpeedUps::ALL,
+                            REFERENCE_CAP,
+                        );
+                        reference_time = started.elapsed();
+                        compared = match reference {
+                            Ok((GoalOdds::Odds { odds }, _)) => {
+                                if odds < a.floor - 1e-9 || odds > a.ceiling + 1e-9 {
+                                    problems.push(format!(
+                                        "{what}: the reference's {:.4}% outside {:.4}% to {:.4}%",
+                                        odds * 100.0,
+                                        a.floor * 100.0,
+                                        a.ceiling * 100.0
+                                    ));
+                                }
+                                format!("{:.2}%", odds * 100.0)
+                            }
+                            Ok((GoalOdds::AlreadyTrue, _)) => "already true".into(),
+                            Err(SolveError::TooBig) => "too big".into(),
+                            Err(e) => format!("error: {e}"),
+                        };
                     }
                     if std::env::var("DUMP").is_ok() {
                         println!("{}", a.dump);
                     }
-                    format!("{:.2}%", a.odds * 100.0)
+                    format!("{:.2}% to {:.2}%", a.floor * 100.0, a.ceiling * 100.0)
                 }
                 Err(SolveError::TooBig) if cost.build_capped => {
                     flagged.push(what.clone());
                     "build cap".to_string()
                 }
-                Err(SolveError::TooBig) => "too big (positions)".to_string(),
                 Err(SolveError::NotATurn | SolveError::NotYourTurn) => continue,
                 Err(e) => {
                     problems.push(format!("{what}: {e}"));
@@ -187,12 +246,13 @@ fn on_a_sample_of_real_nodes_the_map_values_every_chance_step_for_x_is_active() 
                 }
             };
             println!(
-                "| {game} | {node} | {} | {name} | {shown} | {} | {} | {} ms | {} ms |",
+                "| {game} | {node} | {} | {name} | {shown} | {stop} | {positions} | {compared} | {} | {} | {} ms | {} ms | {} ms |",
                 kind_name,
                 cost.pieces,
                 cost.ways,
                 cost.build.as_millis(),
                 cost.valuing.as_millis(),
+                reference_time.as_millis(),
             );
             match kind {
                 Kind::Sample => failures.extend(problems),

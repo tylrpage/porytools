@@ -36,8 +36,8 @@ use crate::cards::testing::{
 use crate::engine::{Command, Session};
 use crate::solver::{CardGroup, Place};
 
-const GWYNN: &str = "PBL-78";
-const ENRICHING_ENERGY: &str = "SSP-191";
+pub(super) const GWYNN: &str = "PBL-78";
+pub(super) const ENRICHING_ENERGY: &str = "SSP-191";
 const DUNSPARCE: &str = "PRE-79";
 const DUDUNSPARCE: &str = "PRE-80";
 const PAWNIARD: &str = "PR-SV-111";
@@ -59,9 +59,9 @@ fn at_least_one(pool: u32, k: u32, n: u32) -> f64 {
 
 fn assert_odds(answer: &crate::solver::map::MapAnswer, closed_form: f64) {
     assert!(
-        (answer.odds - closed_form).abs() < 1e-12,
+        (answer.floor - closed_form).abs() < 1e-12,
         "{} vs {closed_form}\n{}",
-        answer.odds,
+        answer.floor,
         answer.dump
     );
 }
@@ -84,7 +84,7 @@ fn riolu_active() -> Goal {
 /// Going second at your first turn, as you saw it (no prize known): Makuhita Active with no
 /// Energy (it can't retreat), Riolu Benched, `hand` in the hand, the turn's draw `draw`; the
 /// decklist `list` and Riolu, Makuhita, the rest Hariyama. 52 cards unseen.
-fn makuhita_stuck(
+pub(super) fn makuhita_stuck(
     list: &[(&'static str, u32)],
     hand: &[&'static str],
     draw: &'static str,
@@ -212,7 +212,7 @@ fn run_away_draw_by_an_active_dudunsparce_promotes_x_from_the_bench() {
         &[DUDUNSPARCE, BLANK_ITEM, BLANK_ITEM, BLANK_ITEM],
     );
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0, "{}", answer.dump);
+    assert_eq!(answer.floor, 1.0, "{}", answer.dump);
     assert_eq!(ways(&answer), ["Dudunsparce's Run Away Draw"]);
     assert!(active_is(&played(&s, &answer), &[RIOLU]));
     // The rulebook's promotion is a move of the Ability's entry: a Benched Pokémon to the
@@ -298,7 +298,7 @@ fn two_ways_that_conflict_over_the_switch_are_each_valued_and_the_better_kept() 
     // Draw 4 Supporter: what it finds can't be moved up, so the draw wins.
     let s = conflict(4, &[ULTRA_BALL, SWITCH]);
     let answer = checked(&s, &riolu_or_pawniard_active());
-    assert!(answer.odds > 0.0, "{}", answer.dump);
+    assert!(answer.floor > 0.0, "{}", answer.dump);
     assert_eq!(ways(&answer)[0], "Draw 4 Supporter", "{}", answer.dump);
     assert!(
         answer.dump.contains("by w") && answer.dump.contains("Ultra Ball"),

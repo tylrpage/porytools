@@ -2886,10 +2886,11 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    benched, Energy attached to another Pokémon), so they are in the core from the start.
    **Built so far (M6c 03, the tracer; M6c 04, a way's unmet piece has ways of its own; M6c
    05, costs and refusals come from the engine; M6c 06, searches and recoveries as ways; M6c
-   07, draws on the map):**
+   07, draws on the map; M6c 08, the answer is a range):**
    `solver/src/solver/map/`, entry point `map::map_answer(&Question)` (the site's solver's
-   inputs: record, node, goal, settings), for "X is Active" this turn, beside the site's
-   solver, which it doesn't change.
+   inputs: record, node, goal, settings; run to the end) and `map_answer_with(&Question,
+   Limits)` (stopping at a width or a position budget), for "X is Active" this turn, beside
+   the site's solver, which it doesn't change.
    - *The pieces* (`graph.rs`): a Pokémon of a group in the Active Spot, on the Bench or in
      play; a card of a group in the hand; a card of a group in the deck as the player knows
      it (among their unseen cards, `in_deck`: the decklist less every card of theirs known to
@@ -3014,8 +3015,38 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      kept. None is 0%, naming the goal piece when no way to it is left. An attach trigger is
      played by the turn's attachment of its card, onto the Active; triggered Abilities (on
      benching, on evolving) are in the catalogue but not proposed yet.
+   - *The range* (`lines.rs`, M6c 08; ADR 0011). A line's plays stop at its first chance
+     step: what follows is the map read again at each draw group, so a line is either one
+     with no chance step (one end, worth 1 where the goal holds) or one ending in a chance
+     step (worth its groups' chances times what each is worth). The answer is a tree: a
+     **read** of the map at a position is the best of its lines; a chance step is the sum of
+     its groups, each weighed by its chance; a group is **open** until valued. Each node has a
+     floor (open groups worth 0) and a ceiling (open groups worth 1, and a read never more
+     than the goal's ceiling at its position, `ceiling.rs`, the same function the site's
+     solver's ceiling stop uses: the chance the goal's cards aren't all prized). They meet when
+     nothing open could move the answer. **A need made by a line ending in a chance step** is
+     a line of its own beside the need's line with no chance step (which the way goes on
+     from): each is an option at the read, since nothing is played after a chance step but
+     the map read again from the goal. A chance step reached through several pieces with the
+     same moves is one line, kept once. **One ranking**: the open groups by the chance of
+     reaching them (the product of the chances on the way from the start) times their gap
+     (all of it, 1, as nothing is known of an open group); the top one is valued next: its
+     outcome called, the rest of the play driven, and the map read again there, every way
+     from that position followed at once (they share its chance and its gap, so they tie in
+     the ranking). A group under a line whose ceiling is no more than its read's floor can't
+     move the answer and is never valued. **It stops** when the ceiling less the floor is
+     under the width (`Limits::width`; `WIDTH`, 1 percentage point, to start), when the
+     positions (each play proposed, each group valued) reach the budget
+     (`Limits::max_positions`; a read once begun is finished), or with nothing open that
+     could move the answer (`Stop::Explored`), and says which (`MapAnswer::stop`). **What was
+     left out** (`MapAnswer::left_out`): the open groups that could still move the answer,
+     by the plays to their chance step, with how many and their chance of being reached.
+     **The line kept**: at each read the line with the best floor, fewer plays to its
+     likeliest end only breaking a tie (#147 default 4); the line shown is its likeliest end.
+     The thinning levels are untouched; nothing is sampled.
    - *The dump*: pieces, ways (needs, moves, what it makes, status), the lookup, every line
-     tried (with the chance of the outcomes it passed through) and the answer; snapshot `solver/src/solver/tests/map_active_switch.txt`.
+     tried and the answer (the range when the floor and ceiling differ, where it stopped, and
+     what it left out); snapshot `solver/src/solver/tests/map_active_switch.txt`.
    - *Checked* (`solver/src/solver/tests/map_active.rs`, `map_ways.rs`): the retreat paid,
      Switch, Kieran's switch mode, the retreat used (0%) and X already Active; the retreat
      paid by the turn's attachment (twin: the attachment made, 0%), by Energy Switch (twin:
@@ -3056,10 +3087,12 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      other cards once it is used. `solver/tests/map_real_nodes.rs` (by hand, some minutes,
      `--ignored`): on a sample of the kept real nodes, "X is Active" for each Benched Pokémon
      and each Pokémon the node's goals name. The last 2 kept nodes of each game pass or
-     fail: every chance step valued (no exactness refusal), or too big for the valuing's cap
-     of 20,000 positions: a draw of many cards has very many groups (Lillie's Determination
-     drawing 8 on one node: 192,075 outcomes, each read again), and leaving the least likely
-     out is the range's ranking (ADR 0011). The earliest kept node of each game is a timing
+     fail: every chance step met valued (no exactness refusal), the range stopped at the 1
+     point width or the budget of 20,000 positions (M6c 08; before it, a draw of many cards
+     was too big with every group valued: Lillie's Determination drawing 8 on one node,
+     192,075 outcomes), and the reference search's odds inside the range (the reference
+     within its own cap of 2,000,000 positions; a node too big for it is reported as not
+     compared). The earliest kept node of each game is a timing
      probe, reported and never failed. Each answer prints a row (`map_answer_timed`): the
      map's pieces and ways and its build time apart from the valuing time. The build has its
      own cap, 60 s (`Map::build_by`'s deadline); a build that hits it answers Too big and is
@@ -3069,6 +3102,23 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      games every map not already true hits the build cap, having grown 526 to 572 pieces and
      258 to 301 ways by then (the same piece grown once per set of pieces above it), so the
      sample checks nothing there until the build is made faster.
+     `map_range.rs` (M6c 08): every board above, run to the end, has its floor and ceiling
+     meet (`map_active::checked`). Gwynn drawing 3 with one Switch among the 52 unseen cards:
+     two groups, Switch drawn (3/52) and the other cards (49/52, last in the chance's order);
+     stopped after one group, the likelier is the one valued (floor 0, ceiling 3/52). Enriching
+     Energy drawing 4 with 2 Switch and a Draw 2 Pokémon among them (two chance steps): at a
+     budget of 20 positions, at the 1 point width (before the end) and at 5 points (fewer
+     positions than at 1), the reference's odds inside the range and the kept line making the
+     goal; at every budget from the first read to the end the floor never falls and the
+     ceiling never rises. A second Draw 2 Pokémon uses its Ability when the first already has
+     (the play takes a Pokémon of the print that hasn't). First run (M6c 08), the Mega Lucario
+     ex game's sample: node 149 explored at 100% in 31 positions; node 125 stopped at the
+     width, 0% to 0.70% in 7,279 to 11,468 positions (3.4 to 6.2 s), the reference 0%.
+     **Missed lines found** (M6c 08, the reference above the map run to the end; a question
+     for the owner on #152, ADR 0009's "No silent dead ends"): a Draw 2 Pokémon drawn after
+     another of its print used its Ability isn't benched to use its own (the piece "its
+     Ability not used" has no way: benching another of the print isn't one); Gwynn discards
+     the fewest Pokémon it allows, so it never draws 6.
 
    **Draws on the map** (M6c 07). A drawing effect is one way to every hand piece, read from
    what the effect does (a draw move), so a Supporter, an Ability and an attach trigger are
@@ -3101,9 +3151,9 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
    So each outcome's line, played with the counted set's first print, has the same odds as
    with any other print of the set, and the group's chance is the sum of its outcomes'
    chances. (The reference search keeps every print apart; the tests check the two agree.)
-2. **Draws and the range.** Draw groups keyed by the lookup (built by M6c 07, every group
-   valued), searches (built in step 1 by M6c 06), the one ranking, the floor and the ceiling, the 1
-   point width. Still "X is Active": Pecharunt ex searched for,
+2. **Draws and the range.** Draw groups keyed by the lookup (built by M6c 07), searches
+   (built in step 1 by M6c 06), the one ranking, the floor and the ceiling, the 1 point width
+   (built by M6c 08). Still "X is Active": Pecharunt ex searched for,
    Dudunsparce drawn. After this step the speed and how fast the range closes are measured on
    real numbers.
 3. **The other goals as roots.** In hand, In play, Energy attached, Can attack.

@@ -85,7 +85,7 @@ fn pecharunt_ex_searched_for_benched_and_its_subjugating_chains_used() {
     // Pecharunt ex with no chance.
     let s = deck_seen(pecharunt_in_the_deck_with(ULTRA_BALL, &[POKE_PAD]));
     let answer = checked(&s, &pawniard_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(
         ways(&answer),
         ["Ultra Ball", "bench", "Pecharunt ex's Subjugating Chains"]
@@ -113,9 +113,9 @@ fn before_the_first_deck_search_the_one_pecharunt_ex_may_be_prized() {
     let answer = checked(&s, &pawniard_active());
     let closed_form = 1.0 - 6.0 / 52.0;
     assert!(
-        (answer.odds - closed_form).abs() < 1e-12,
+        (answer.floor - closed_form).abs() < 1e-12,
         "{} vs {closed_form}\n{}",
-        answer.odds,
+        answer.floor,
         answer.dump
     );
     assert_eq!(
@@ -132,7 +132,7 @@ fn a_search_whose_filter_passes_nothing_a_way_needs_is_not_played() {
     // Poké Pad finds only a Pokémon without a Rule Box: never Pecharunt ex.
     let s = pecharunt_in_the_deck(POKE_PAD);
     let answer = checked(&s, &pawniard_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert_eq!(answer.line, []);
     assert!(
         answer.dump.contains(
@@ -167,7 +167,7 @@ fn recovery_board(discarded: &'static str) -> Session<'static> {
 fn switch_taken_back_from_the_discard_pile_by_a_recovery() {
     let s = recovery_board(SWITCH);
     let answer = checked(&s, &in_play(RIOLU, Place::Active));
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Item Recovery Item", "Switch"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
     assert!(answer.dump.contains("discard pile → hand"), "{}", answer.dump);
@@ -177,7 +177,7 @@ fn switch_taken_back_from_the_discard_pile_by_a_recovery() {
 fn with_no_item_in_the_discard_pile_the_recovery_is_dead() {
     let s = recovery_board(HARIYAMA);
     let answer = checked(&s, &in_play(RIOLU, Place::Active));
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert_eq!(answer.line, []);
     assert!(
         answer.dump.contains("in the discard pile: doesn't hold"),
@@ -208,9 +208,9 @@ fn a_card_still_in_the_deck_can_arrive_by_a_draw() {
     let answer = checked(&s, &in_play(RIOLU, Place::Active));
     let closed_form = 46.0 / 52.0 * 4.0 / 51.0;
     assert!(
-        (answer.odds - closed_form).abs() < 1e-12,
+        (answer.floor - closed_form).abs() < 1e-12,
         "{} vs {closed_form}\n{}",
-        answer.odds,
+        answer.floor,
         answer.dump
     );
     assert_eq!(ways(&answer), ["Draw 4 Supporter", "Switch"]);

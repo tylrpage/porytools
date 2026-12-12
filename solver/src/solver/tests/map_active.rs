@@ -17,7 +17,7 @@ use super::inert::SWITCH;
 use super::line_rules::question;
 use super::*;
 use crate::engine::{Command, Session};
-use crate::solver::map::{MapAnswer, map_answer};
+use crate::solver::map::{MapAnswer, Stop, map_answer};
 use crate::solver::{Attempt, GoalAnswer, Place, Question, Thinning, rules_attempt};
 
 const KIERAN: &str = "PRE-113";
@@ -76,9 +76,9 @@ fn site_odds(s: &Session, goal: &Goal, thinning: Thinning) -> f64 {
     }
 }
 
-/// The map's answer, after the three checks: at each thinning level, never above the
-/// reference search and never below the site's solver; and the dump naming each way of the
-/// line.
+/// The map's answer, after the three checks: at each thinning level, run to the end, the floor
+/// and the ceiling meet, never above the reference search and never below the site's solver;
+/// and the dump naming each way of the line.
 pub(super) fn checked(s: &Session, goal: &Goal) -> MapAnswer {
     let record = s.record();
     let node = record.main_line_end();
@@ -99,18 +99,28 @@ pub(super) fn checked(s: &Session, goal: &Goal) -> MapAnswer {
         if std::env::var_os("MAP_DUMP").is_some() {
             eprintln!(
                 "odds: map {}, reference {reference}, site {site} at {thinning:?}",
-                at.odds
+                at.floor
             );
         }
+        // Run to the end, the floor and the ceiling meet, at the reference's odds or below.
+        assert_eq!(at.stop, Stop::Explored, "{}", at.dump);
         assert!(
-            at.odds <= reference + 1e-9,
+            (at.ceiling - at.floor).abs() < 1e-12,
+            "floor {} vs ceiling {}\n{}",
+            at.floor,
+            at.ceiling,
+            at.dump
+        );
+        assert!(at.left_out.is_empty());
+        assert!(
+            at.floor <= reference + 1e-9,
             "{} by the map vs {reference} by the reference",
-            at.odds
+            at.floor
         );
         assert!(
-            at.odds + 1e-9 >= site,
+            at.floor + 1e-9 >= site,
             "{} by the map vs {site} by the site's solver at {thinning:?}",
-            at.odds
+            at.floor
         );
     }
     for play in &answer.line {
@@ -159,7 +169,7 @@ fn riolu_is_active(s: &Session) -> bool {
 fn with_the_retreat_cost_paid_the_retreat_makes_riolu_active() {
     let s = board(2, &[]);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["retreat"]);
     assert!(riolu_is_active(&played(&s, &answer)));
 }
@@ -168,7 +178,7 @@ fn with_the_retreat_cost_paid_the_retreat_makes_riolu_active() {
 fn with_switch_in_the_hand_switch_makes_riolu_active() {
     let s = board(0, &[SWITCH]);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Switch"]);
     assert!(riolu_is_active(&played(&s, &answer)));
     // The retreat is proposed: the turn's attachment is a way to its cost, but one Energy of
@@ -188,7 +198,7 @@ fn with_switch_in_the_hand_switch_makes_riolu_active() {
 fn with_kieran_in_the_hand_its_switch_mode_makes_riolu_active() {
     let s = board(0, &[KIERAN]);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Kieran, mode 1"]);
     assert!(riolu_is_active(&played(&s, &answer)));
 }
@@ -203,7 +213,7 @@ fn with_the_retreat_used_and_no_switch_there_is_no_way_and_the_piece_is_named() 
         s.answer(&picks).unwrap();
     }
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert_eq!(answer.line, []);
     assert_eq!(answer.no_way.as_deref(), Some("Riolu in the Active Spot"));
     assert!(answer.dump.contains("dead for the turn"), "{}", answer.dump);
@@ -214,7 +224,7 @@ fn with_x_already_active_it_is_100_percent_with_no_play() {
     let s = board(2, &[SWITCH]);
     let answer = checked(&s, &in_play(MAKUHITA, Place::Active));
     assert!(answer.already_true);
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(answer.line, []);
 }
 

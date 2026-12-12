@@ -9,7 +9,9 @@
 //! - The map (`graph.rs`): a node per piece and per way, the lookup from each card and
 //!   Ability, and each way alive, unmet or dead, worked out from the position.
 //! - The lines (`lines.rs`): each way's needs made, then its play proposed to the engine,
-//!   which decides; the line with the best odds that makes the goal is taken.
+//!   which decides; the line with the best odds that makes the goal is kept. The answer is a
+//!   range (ADR 0011): chance steps' groups valued in the ranking's order, the floor counting
+//!   those not valued for nothing, the ceiling for the most they could give.
 //! - The dump (`dump`): the map and every line tried, as text, for debugging.
 
 mod catalogue;
@@ -28,19 +30,28 @@ use super::facts::Spot;
 use super::{Goal, Horizon, Opened, Place, Question, SolveError, open};
 use catalogue::{Action, Source};
 use graph::{Group, Map, Piece, Status};
-use lines::Lines;
-pub use lines::MapPlay;
+pub use lines::{LeftOut, MapPlay, Stop};
+use lines::{Lines, Range};
 
-/// The map's answer to a question.
+/// The map's answer to a question: a range (ADR 0011).
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapAnswer {
-    /// 0 to 1: the line's chance of making the goal, summed over the outcomes of its chance
-    /// steps.
-    pub odds: f64,
+    /// 0 to 1: the best odds over what was explored, each group not valued counting for
+    /// nothing; the kept line's odds. Never above the truth.
+    pub floor: f64,
+    /// 0 to 1: the same with each group not valued counting for the most it could give.
+    /// Equal to the floor when everything that could move the answer was valued.
+    pub ceiling: f64,
+    /// Why it stopped: everything valued, the width, or the position budget.
+    pub stop: Stop,
+    /// The groups not valued that could still move the answer, by the line they are on.
+    pub left_out: Vec<LeftOut>,
+    /// The positions made (each play proposed, each group valued).
+    pub positions: u64,
     /// The goal holds at the node: no play.
     pub already_true: bool,
-    /// The line taken, to its likeliest end where the goal holds (a chance step's outcome
-    /// among its moves).
+    /// The line kept (the best floor, then the fewest plays to its likeliest end), to its
+    /// likeliest end where the goal holds (a chance step's outcome among its moves).
     pub line: Vec<MapPlay>,
     /// For a 0% because a piece has no way left, that piece, named ("Riolu in the Active
     /// Spot").
@@ -49,18 +60,35 @@ pub struct MapAnswer {
     pub dump: String,
 }
 
-/// The map's answer to the question (`Question`: a record, a node, a goal and the settings, as
-/// the site's solver takes). So far the goal "X is Active" this turn; any other is
-/// `NotAnsweredYet`. The thinning level doesn't change the map (ADR 0010, "A setting filters
-/// plays"); no play it filters is proposed yet. Every draw group is valued, with no budget.
-pub fn map_answer(q: &Question) -> Result<MapAnswer, SolveError> {
-    map_answer_within(q, u64::MAX)
+/// The width the range stops at by default: 1 percentage point (ADR 0011, a number to tune).
+pub const WIDTH: f64 = 0.01;
+
+/// When the range stops narrowing: narrower than `width`, or past `max_positions` positions.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limits {
+    pub width: f64,
+    pub max_positions: u64,
 }
 
-/// As `map_answer`, giving up (`TooBig`) past `max_positions` positions (each play proposed
-/// to the engine, each chance outcome valued).
-pub fn map_answer_within(q: &Question, max_positions: u64) -> Result<MapAnswer, SolveError> {
-    answer(q, max_positions, None, &mut MapCost::default())
+impl Limits {
+    /// Every group that could move the answer valued: the floor and the ceiling meet.
+    pub const TO_THE_END: Limits = Limits {
+        width: 0.0,
+        max_positions: u64::MAX,
+    };
+}
+
+/// The map's answer to the question (`Question`: a record, a node, a goal and the settings, as
+/// the site's solver takes), run to the end. So far the goal "X is Active" this turn; any
+/// other is `NotAnsweredYet`. The thinning level doesn't change the map (ADR 0010, "A setting
+/// filters plays"); no play it filters is proposed yet.
+pub fn map_answer(q: &Question) -> Result<MapAnswer, SolveError> {
+    map_answer_with(q, Limits::TO_THE_END)
+}
+
+/// As `map_answer`, stopping at `limits`' width or position budget.
+pub fn map_answer_with(q: &Question, limits: Limits) -> Result<MapAnswer, SolveError> {
+    answer(q, limits, None, &mut MapCost::default())
 }
 
 /// What one answer cost: the map's size, the time to build it apart from the time to value
@@ -76,21 +104,21 @@ pub struct MapCost {
     pub build_capped: bool,
 }
 
-/// As `map_answer_within`, timed: the build stops past `build_cap` (the answer is then
-/// `TooBig` with `build_capped` set), and `max_positions` caps the valuing only.
+/// As `map_answer_with`, timed: the build stops past `build_cap` (the answer is then `TooBig`
+/// with `build_capped` set); `limits` stop the valuing only.
 pub fn map_answer_timed(
     q: &Question,
-    max_positions: u64,
+    limits: Limits,
     build_cap: Duration,
 ) -> (Result<MapAnswer, SolveError>, MapCost) {
     let mut cost = MapCost::default();
-    let answer = answer(q, max_positions, Some(build_cap), &mut cost);
+    let answer = answer(q, limits, Some(build_cap), &mut cost);
     (answer, cost)
 }
 
 fn answer(
     q: &Question,
-    max_positions: u64,
+    limits: Limits,
     build_cap: Option<Duration>,
     cost: &mut MapCost,
 ) -> Result<MapAnswer, SolveError> {
@@ -109,7 +137,7 @@ fn answer(
         cards: Group::of(group),
         at: graph::At::Active,
     };
-    let s = match open(
+    let (search, s) = match open(
         q.cards,
         q.record,
         q.node,
@@ -121,14 +149,18 @@ fn answer(
     )? {
         Opened::AlreadyTrue => {
             return Ok(MapAnswer {
-                odds: 1.0,
+                floor: 1.0,
+                ceiling: 1.0,
+                stop: Stop::Explored,
+                left_out: Vec::new(),
+                positions: 0,
                 already_true: true,
                 line: Vec::new(),
                 no_way: None,
                 dump: format!("GOAL  {}: holds at the node, no play\n", goal.describe(q.cards)),
             });
         }
-        Opened::Search(_, s) => s,
+        Opened::Search(search, s) => (search, s),
     };
     let player = s.state().turn_player().ok_or(SolveError::NotATurn)?;
     // Timed only when asked: `Instant` isn't there in the browser.
@@ -158,34 +190,25 @@ fn answer(
         cost.build = now - at;
         now
     });
-    let mut lines = Lines {
-        map: &map,
-        player,
-        tried: Vec::new(),
-        reads: 0,
-        positions: std::cell::Cell::new(0),
-        max_positions,
-    };
-    let made = lines.value(&s);
+    let ceiling = |at: &Session| search.ceiling(at).unwrap_or(1.0);
+    let mut lines = Lines::new(&map, player, &ceiling);
+    let range = lines.range(&s, limits.width, limits.max_positions);
     if let Some(at) = valuing {
         cost.valuing = at.elapsed();
     }
-    if lines.over() {
-        return Err(SolveError::TooBig);
-    }
     let tried = std::mem::take(&mut lines.tried);
-    let (odds, line) = if made.is_empty() {
-        (0.0, Vec::new())
-    } else {
-        (lines::odds(&made), lines::likeliest(&made).plays.clone())
-    };
-    let no_way = (odds == 0.0 && !map.has_way(map.root, &s, player, &mut Vec::new()))
+    let positions = lines.positions.get();
+    let no_way = (range.floor == 0.0 && !map.has_way(map.root, &s, player, &mut Vec::new()))
         .then(|| map.pieces[map.root].describe(q.cards));
-    let dump = dump(&map, &s, player, &tried, odds, &line, no_way.as_deref());
+    let dump = dump(&map, &s, player, &tried, &range, no_way.as_deref());
     Ok(MapAnswer {
-        odds,
+        floor: range.floor,
+        ceiling: range.ceiling,
+        stop: range.stop,
+        left_out: range.left_out,
+        positions,
         already_true: false,
-        line,
+        line: range.line,
         no_way,
         dump,
     })
@@ -283,8 +306,7 @@ fn dump(
     s: &Session,
     player: Player,
     tried: &[lines::Tried],
-    odds: f64,
-    line: &[MapPlay],
+    range: &Range,
     no_way: Option<&str>,
 ) -> String {
     let cards = s.card_data();
@@ -377,7 +399,9 @@ fn dump(
         let end = match &t.end {
             lines::End::Makes => "makes it".to_string(),
             lines::End::Short => "short, its piece's other ways follow".to_string(),
-            lines::End::ReadAgain(p) => format!("past a chance step, the map read again: {}", percent(*p)),
+            lines::End::Chance(n) => {
+                format!("past a chance step, the map read again at each of its {n} groups")
+            }
             lines::End::Dropped(why) => format!("dropped: {why}"),
         };
         let plays = if plays.is_empty() {
@@ -385,15 +409,23 @@ fn dump(
         } else {
             plays.join(", ")
         };
-        let chance = if t.p < 1.0 {
-            format!(" (chance {})", percent(t.p))
-        } else {
-            String::new()
-        };
-        writeln!(w, "  by w{}: {plays}{chance}: {end}", t.way).unwrap();
+        match t.way {
+            Some(way) => writeln!(w, "  by w{way}: {plays}: {end}").unwrap(),
+            None => writeln!(w, "  by the draw: {plays}: {end}").unwrap(),
+        }
     }
-    let plays: Vec<&str> = line.iter().map(|p| p.way.as_str()).collect();
-    write!(w, "ANSWER  {}", percent(odds)).unwrap();
+    let plays: Vec<&str> = range.line.iter().map(|p| p.way.as_str()).collect();
+    if range.ceiling > range.floor {
+        write!(
+            w,
+            "ANSWER  {} to {}",
+            percent(range.floor),
+            percent(range.ceiling)
+        )
+        .unwrap();
+    } else {
+        write!(w, "ANSWER  {}", percent(range.floor)).unwrap();
+    }
     if !plays.is_empty() {
         write!(w, ": {}", plays.join(", ")).unwrap();
     }
@@ -401,6 +433,21 @@ fn dump(
         write!(w, "; no way to {piece}").unwrap();
     }
     writeln!(w).unwrap();
+    match range.stop {
+        Stop::Explored => {}
+        Stop::Width => writeln!(w, "STOPPED  at the width").unwrap(),
+        Stop::Budget => writeln!(w, "STOPPED  at the position budget").unwrap(),
+    }
+    for l in &range.left_out {
+        writeln!(
+            w,
+            "LEFT OUT  {}: {} groups, chance {}",
+            l.line,
+            l.groups,
+            percent(l.chance)
+        )
+        .unwrap();
+    }
     out
 }
 

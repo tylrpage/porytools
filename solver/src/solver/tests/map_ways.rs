@@ -79,7 +79,7 @@ fn one_energy_short(hand: &[&'static str]) -> Session<'static> {
 fn the_retreat_short_of_its_cost_is_paid_by_the_turns_attachment() {
     let s = one_energy_short(&[]);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["attach an Energy", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -90,7 +90,7 @@ fn with_the_attachment_already_made_the_retreat_short_of_its_cost_is_dead() {
     let riolu = benched(&s, 0);
     attach(&mut s, FIGHTING, riolu);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert_eq!(answer.no_way.as_deref(), Some("Riolu in the Active Spot"));
     assert!(
         answer
@@ -114,7 +114,7 @@ fn energy_switch_board(on_riolu: &'static str) -> Session<'static> {
 fn energy_switch_moves_a_basic_energy_onto_the_active_to_pay_the_retreat() {
     let s = energy_switch_board(FIGHTING);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Energy Switch", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -123,7 +123,7 @@ fn energy_switch_moves_a_basic_energy_onto_the_active_to_pay_the_retreat() {
 fn with_only_a_special_energy_on_the_bench_energy_switch_is_dead() {
     let s = energy_switch_board(MIST);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert!(answer.dump.contains("Energy Switch → p2"), "{}", answer.dump);
 }
 
@@ -136,7 +136,7 @@ fn the_attachment_and_energy_switch_together_pay_a_retreat_cost_of_two() {
     attach(&mut s, FIGHTING, riolu);
     next_turn(&mut s, HARIYAMA);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["attach an Energy", "Energy Switch", "retreat"]);
     assert!(active_is(&played(&s, &answer), RIOLU));
 }
@@ -145,7 +145,7 @@ fn the_attachment_and_energy_switch_together_pay_a_retreat_cost_of_two() {
 fn benching_latias_ex_makes_a_basic_actives_retreat_free() {
     let s = opening(&[MAKUHITA, RIOLU, LATIAS_EX], 1);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     // Benching Latias ex is a way to the Retreat Cost paid because the engine, on a copy of
     // the position with it on the Bench, finds Makuhita's cost paid: nothing is read from its
     // card file.
@@ -160,7 +160,7 @@ fn with_the_bench_full_latias_ex_cant_be_benched() {
         5,
     );
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert!(
         answer.dump.contains("a Bench spot free: doesn't hold, no way"),
         "{}",
@@ -177,7 +177,7 @@ fn latias_ex_does_nothing_for_an_evolved_active() {
     let onto = active(&s);
     s.submit(Command::Evolve { card, onto }).unwrap();
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     // The engine, on a copy with Latias ex benched, finds the cost no lower.
     assert!(
         answer
@@ -196,7 +196,7 @@ fn pawniard_active() -> Goal {
 fn subjugating_chains_switches_a_benched_darkness_pokemon_up() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, PAWNIARD], 2);
     let answer = checked(&s, &pawniard_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Pecharunt ex's Subjugating Chains"]);
     assert!(active_is(&played(&s, &answer), PAWNIARD));
 }
@@ -205,7 +205,7 @@ fn subjugating_chains_switches_a_benched_darkness_pokemon_up() {
 fn a_darkness_pokemon_in_the_hand_is_benched_then_switched_up_by_subjugating_chains() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, PAWNIARD], 1);
     let answer = checked(&s, &pawniard_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["bench", "Pecharunt ex's Subjugating Chains"]);
     assert!(active_is(&played(&s, &answer), PAWNIARD));
 }
@@ -214,7 +214,7 @@ fn a_darkness_pokemon_in_the_hand_is_benched_then_switched_up_by_subjugating_cha
 fn pecharunt_ex_in_the_hand_is_benched_to_use_subjugating_chains() {
     let s = opening(&[MAKUHITA, PAWNIARD, PECHARUNT_EX], 1);
     let answer = checked(&s, &pawniard_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["bench", "Pecharunt ex's Subjugating Chains"]);
     assert!(active_is(&played(&s, &answer), PAWNIARD));
 }
@@ -223,7 +223,7 @@ fn pecharunt_ex_in_the_hand_is_benched_to_use_subjugating_chains() {
 fn subjugating_chains_is_no_way_for_a_pokemon_not_passing_its_filter() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, RIOLU], 2);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     // Riolu passing its filter on the Bench has no way. (The goal still has an unmet way on
     // the map: Makuhita evolved on the Bench, once moved there, is judged by the engine only
     // then, so no piece is named.)
@@ -240,7 +240,7 @@ fn subjugating_chains_is_no_way_for_a_pokemon_not_passing_its_filter() {
 fn subjugating_chains_is_never_a_way_for_pecharunt_ex_itself() {
     let s = opening(&[MAKUHITA, PECHARUNT_EX, PAWNIARD], 2);
     let answer = checked(&s, &in_play(PECHARUNT_EX, Place::Active));
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert!(
         answer
             .dump
@@ -260,7 +260,7 @@ fn x_evolved_on_the_bench_then_moved_up_when_the_goal_names_the_evolved_pokemon(
     let mut s = opening(&[RIOLU, MAKUHITA, SWITCH, HARIYAMA], 1);
     next_turn(&mut s, HARIYAMA);
     let answer = checked(&s, &hariyama_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     let mut line = ways(&answer);
     line.sort();
     assert_eq!(line, ["Switch", "evolve"]);
@@ -287,6 +287,6 @@ fn a_pokemon_put_on_the_bench_this_turn_cant_evolve_to_be_moved_up() {
     let card = crate::cards::testing::in_hand(&s, MAKUHITA)[0];
     s.submit(Command::PlayBasic { card }).unwrap();
     let answer = checked(&s, &hariyama_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert!(answer.dump.contains("refused by the engine"), "{}", answer.dump);
 }

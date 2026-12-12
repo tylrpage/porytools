@@ -38,6 +38,7 @@ mod line_tree;
 mod map_active;
 mod map_costs;
 mod map_draws;
+mod map_range;
 mod map_searches;
 mod map_ways;
 mod next_turn;

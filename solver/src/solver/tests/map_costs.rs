@@ -89,7 +89,7 @@ fn tool_onto_active(s: &mut Session, print: &str) {
 fn air_balloon_in_the_hand_pays_the_retreat_one_energy_short() {
     let s = board(&[AIR_BALLOON], true);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Air Balloon", "retreat"]);
     let after = played(&s, &answer);
     assert!(riolu_is_active(&after));
@@ -108,7 +108,7 @@ fn air_balloon_in_the_hand_pays_the_retreat_one_energy_short() {
 fn a_stadium_that_lowers_the_retreat_cost_in_the_hand_pays_the_retreat_one_energy_short() {
     let s = board(&[LIGHT_STADIUM], true);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Light Test Stadium", "retreat"]);
     assert!(riolu_is_active(&played(&s, &answer)));
 }
@@ -118,7 +118,7 @@ fn with_no_card_that_lowers_the_cost_the_retreat_one_energy_short_is_dead() {
     // The twin of both: Switch-less, nothing to put into play.
     let s = board(&[], true);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn a_tool_raising_the_cost_past_what_can_be_paid_leaves_switch_as_the_line() {
     let mut s = board(&[HEAVY_TOOL, SWITCH], false);
     tool_onto_active(&mut s, HEAVY_TOOL);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Switch"]);
     assert!(riolu_is_active(&played(&s, &answer)));
 }
@@ -138,7 +138,7 @@ fn a_tool_raising_the_cost_past_what_can_be_paid_with_no_switch_is_0_percent() {
     let mut s = board(&[HEAVY_TOOL], false);
     tool_onto_active(&mut s, HEAVY_TOOL);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     // The attachment is played and leaves the cost short; nothing else serves it.
     assert!(
         answer.dump.contains("by w0: no play: dropped: no line makes p2"),
@@ -152,7 +152,7 @@ fn without_the_tool_the_same_board_retreats() {
     // The twin: the attachment pays the printed cost of 2.
     let s = board(&[HEAVY_TOOL], false);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["attach an Energy", "retreat"]);
 }
 
@@ -178,7 +178,7 @@ fn clung(hand: &[&'static str]) -> Session<'static> {
 fn an_effect_that_stops_the_retreat_drops_it_and_switch_is_the_line() {
     let s = clung(&[SWITCH]);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 1.0);
+    assert_eq!(answer.floor, 1.0);
     assert_eq!(ways(&answer), ["Switch"]);
     assert!(
         answer.dump.contains("refused by the engine: RetreatLockedOut"),
@@ -192,7 +192,7 @@ fn an_effect_that_stops_the_retreat_drops_it_and_switch_is_the_line() {
 fn an_effect_that_stops_the_retreat_with_no_switch_is_0_percent() {
     let s = clung(&[]);
     let answer = checked(&s, &riolu_active());
-    assert_eq!(answer.odds, 0.0);
+    assert_eq!(answer.floor, 0.0);
     assert!(
         answer.dump.contains("refused by the engine: RetreatLockedOut"),
         "{}",
