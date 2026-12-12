@@ -32,6 +32,9 @@ applies as always; this file says what changes when nobody is watching.
   wide-run games in your summary. Don't rerun them.
 - **Long runs:** anything the specs say needs the owner's OK (an expectimax run over a
   minute, a bigger wide run) is a question, not a step: park with a time estimate.
+  The session has a hard time limit and dies while waiting. Time a slow test on a small sample
+  first, with a cap per item. If the full run would take over about 15 minutes, don't start
+  it or wait on it: park with the sample's times and an estimate.
 - **Docs:** keep `GLOSSARY.md`, the specs and `docs/rulings.md` current as the
   issue's work lands, in the same commits (`ROADMAP.md` only if a milestone's status or plan
   changes). Don't edit the issue: the queue ticks its
