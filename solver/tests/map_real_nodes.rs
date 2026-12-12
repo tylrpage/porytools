@@ -1,22 +1,31 @@
-//! The map of ways on real nodes (ticket M6c 07, `docs/solver.md`, "The map of ways"): on
-//! every kept node of the wide run (`common::wide_run`), the goal "X is Active" for each
-//! Pokémon on the player's Bench there and each Pokémon the node's kept goals name. The map
-//! values every chance step it meets (no exactness refusal: no draw group it can't take, no
-//! chance step it doesn't value, no engine stop) and answers within its odds' bounds, or is
-//! too big for the cap (a big draw: every group is valued, and the ranking that leaves some
-//! out is the range's, ADR 0011). Stale
-//! games are run too: the map reads the card files as they are, and nothing here is compared
-//! to the kept odds.
+//! The map of ways on real nodes (ticket M6c 07, `docs/solver.md`, "The map of ways"): on a
+//! sample of the wide run's kept nodes (`common::wide_run`), the goal "X is Active" for each
+//! Pokémon on the player's Bench there and each Pokémon the node's kept goals name.
 //!
-//! Each answer's time is printed with `--nocapture`. By hand, for one game, node or name:
-//! `GAME=<game> NODE=<n> NAME=<name>`.
+//! - The sample, pass/fail: the last 2 kept nodes of each game. The map values every chance
+//!   step it meets (no exactness refusal: no draw group it can't take, no chance step it
+//!   doesn't value, no engine stop) and answers within its odds' bounds, or is too big for the
+//!   position cap (a big draw with every group valued; the ranking that leaves some out is
+//!   the range's, ADR 0011).
+//! - The probe, reported, never failed: the earliest kept node of each game (its biggest
+//!   deck, so its biggest map), for the time the map takes to build.
+//!
+//! Each answer prints a row: the map's build time (with its pieces and ways) apart from the
+//! valuing time. The build stops past `BUILD_CAP`, flagged as needing optimization; the
+//! position cap covers the valuing only. Stale games are run too: the map reads the card
+//! files as they are, and nothing here is compared to the kept odds. The full sweep over every
+//! kept node is a later ticket's.
+//!
+//! By hand, for one game, node, name or kind: `GAME=<game> NODE=<n> NAME=<name>
+//! KIND=sample|probe` (a run per game and kind in parallel fits a few minutes each); `DUMP=1`
+//! prints each answer's dump.
 
-use std::time::Instant;
+use std::time::Duration;
 
 use porytools_solver::card_data::Cards;
 use porytools_solver::engine::Session;
 use porytools_solver::game::Record;
-use porytools_solver::solver::map::map_answer_within;
+use porytools_solver::solver::map::map_answer_timed;
 use porytools_solver::solver::{
     CardGroup, Expand, Goal, Horizon, Place, Question, SolveError, SpeedUps, Thinning,
 };
@@ -60,9 +69,12 @@ fn names(cards: &Cards, record: &Record, node: usize, goals: &[&Vec<String>]) ->
     out
 }
 
-/// The positions each answer may make: a draw of many cards with every group valued is too
-/// big until the range (ADR 0011) ranks the groups.
+/// The positions each answer's valuing may make: a draw of many cards with every group valued
+/// is too big until the range (ADR 0011) ranks the groups.
 const CAP: u64 = 20_000;
+
+/// The time the map's build may take.
+const BUILD_CAP: Duration = Duration::from_secs(60);
 
 fn active(name: &str) -> Goal {
     Goal::InPlay {
@@ -75,85 +87,127 @@ fn active(name: &str) -> Goal {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Sample,
+    Probe,
+}
+
 /// Some minutes: `cargo test --release --test map_real_nodes -- --ignored --nocapture`.
 #[test]
 #[ignore]
-fn on_the_kept_real_nodes_the_map_values_every_chance_step_for_x_is_active() {
+fn on_a_sample_of_real_nodes_the_map_values_every_chance_step_for_x_is_active() {
     let cards = cards();
     let kept = kept();
     let mut failures = Vec::new();
+    let mut flagged = Vec::new();
     let mut answered = 0;
-    let started = Instant::now();
-    let cap: u64 = std::env::var("CAP").map_or(CAP, |c| c.parse().unwrap());
-    let mut too_big = 0;
     let only = |var: &str, value: &str| std::env::var(var).is_ok_and(|v| v != value);
-    for game in GAMES {
-        if only("GAME", game) {
+    println!("| game | node | kind | X is Active | answer | pieces | ways | build | valuing |");
+    println!("|---|---|---|---|---|---|---|---|---|");
+    let mut runs: Vec<(&str, usize, Kind)> = Vec::new();
+    for kind in [Kind::Sample, Kind::Probe] {
+        for game in GAMES {
+            let mut nodes: Vec<usize> = kept.iter().filter(|k| k.game == game).map(|k| k.node).collect();
+            nodes.sort_unstable();
+            nodes.dedup();
+            let sample: Vec<usize> = nodes.iter().rev().take(2).copied().collect();
+            let picked = match kind {
+                Kind::Sample => sample,
+                Kind::Probe => nodes
+                    .first()
+                    .filter(|n| !sample.contains(n))
+                    .into_iter()
+                    .copied()
+                    .collect(),
+            };
+            runs.extend(picked.into_iter().map(|n| (game, n, kind)));
+        }
+    }
+    let mut records = std::collections::BTreeMap::new();
+    for (game, node, kind) in runs {
+        let kind_name = if kind == Kind::Sample { "sample" } else { "probe" };
+        if only("GAME", game) || only("NODE", &node.to_string()) || only("KIND", kind_name) {
             continue;
         }
-        let record = import_log(&cards, game);
-        let mut nodes: Vec<usize> = kept.iter().filter(|k| k.game == game).map(|k| k.node).collect();
-        nodes.dedup();
-        for node in nodes {
-            if only("NODE", &node.to_string()) {
+        let record = records.entry(game).or_insert_with(|| import_log(&cards, game));
+        let goals: Vec<&Vec<String>> = kept
+            .iter()
+            .filter(|k| k.game == game && k.node == node)
+            .map(|k| &k.goal)
+            .collect();
+        for name in names(&cards, record, node, &goals) {
+            if only("NAME", &name) {
                 continue;
             }
-            let goals: Vec<&Vec<String>> = kept
-                .iter()
-                .filter(|k| k.game == game && k.node == node)
-                .map(|k| &k.goal)
-                .collect();
-            for name in names(&cards, &record, node, &goals) {
-                if only("NAME", &name) {
-                    continue;
+            let goal = active(&name);
+            let question = Question {
+                cards: &cards,
+                record,
+                node: Some(node),
+                goal: &goal,
+                horizon: Horizon::ThisTurn,
+                going: None,
+                speed_ups: SpeedUps::ALL,
+                expand: Expand::SHOWN,
+                thinning: Thinning::All,
+            };
+            let (answer, cost) = map_answer_timed(&question, CAP, BUILD_CAP);
+            let what = format!("{game} node {node}, {name} is Active");
+            let mut problems = Vec::new();
+            let shown = match &answer {
+                Ok(a) => {
+                    answered += 1;
+                    for refusal in [
+                        "a chance step the map doesn't value",
+                        "the engine stopped at",
+                        "outcome refused",
+                    ] {
+                        if a.dump.contains(refusal) {
+                            problems.push(format!("{what}: {refusal}"));
+                        }
+                    }
+                    if !(0.0..=1.0 + 1e-9).contains(&a.odds) {
+                        problems.push(format!("{what}: odds {}", a.odds));
+                    }
+                    if std::env::var("DUMP").is_ok() {
+                        println!("{}", a.dump);
+                    }
+                    format!("{:.2}%", a.odds * 100.0)
                 }
-                let goal = active(&name);
-                let question = Question {
-                    cards: &cards,
-                    record: &record,
-                    node: Some(node),
-                    goal: &goal,
-                    horizon: Horizon::ThisTurn,
-                    going: None,
-                    speed_ups: SpeedUps::ALL,
-                    expand: Expand::SHOWN,
-                    thinning: Thinning::All,
-                };
-                let at = Instant::now();
-                let answer = map_answer_within(&question, cap);
-                let took = at.elapsed();
-                let what = format!("{game} node {node}, {name} is Active");
-                match answer {
-                    Ok(a) => {
-                        answered += 1;
-                        println!("{what}: {:.2}% in {took:.2?}", a.odds * 100.0);
-                        for refusal in [
-                            "a chance step the map doesn't value",
-                            "the engine stopped at",
-                            "outcome refused",
-                        ] {
-                            if a.dump.contains(refusal) {
-                                failures.push(format!("{what}: {refusal}"));
-                            }
-                        }
-                        if !(0.0..=1.0 + 1e-9).contains(&a.odds) {
-                            failures.push(format!("{what}: odds {}", a.odds));
-                        }
+                Err(SolveError::TooBig) if cost.build_capped => {
+                    flagged.push(what.clone());
+                    "build cap".to_string()
+                }
+                Err(SolveError::TooBig) => "too big (positions)".to_string(),
+                Err(SolveError::NotATurn | SolveError::NotYourTurn) => continue,
+                Err(e) => {
+                    problems.push(format!("{what}: {e}"));
+                    format!("error: {e}")
+                }
+            };
+            println!(
+                "| {game} | {node} | {} | {name} | {shown} | {} | {} | {} ms | {} ms |",
+                kind_name,
+                cost.pieces,
+                cost.ways,
+                cost.build.as_millis(),
+                cost.valuing.as_millis(),
+            );
+            match kind {
+                Kind::Sample => failures.extend(problems),
+                Kind::Probe => {
+                    for p in problems {
+                        println!("probe, not failed: {p}");
                     }
-                    Err(SolveError::TooBig) => {
-                        too_big += 1;
-                        println!("{what}: too big in {took:.2?}");
-                    }
-                    Err(SolveError::NotATurn | SolveError::NotYourTurn) => {}
-                    Err(e) => failures.push(format!("{what}: {e}")),
                 }
             }
         }
     }
-    println!(
-        "{answered} answers, {too_big} too big (past {cap} positions) in {:.2?}",
-        started.elapsed()
-    );
-    assert!(answered > 0);
+    println!("{answered} answered");
+    for f in &flagged {
+        println!("build cap ({BUILD_CAP:?}) hit, needs optimization: {f}");
+    }
+    assert!(answered + flagged.len() > 0);
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

@@ -429,6 +429,15 @@ pub(crate) struct Looked {
     pub(crate) is: Vec<usize>,
 }
 
+/// Growing the map: the pieces above on this path, each (piece, pieces above) grown so far,
+/// and the build's deadline (`past` once it has passed).
+struct Grow {
+    above: Vec<usize>,
+    grown: Vec<(usize, Vec<usize>)>,
+    deadline: Option<std::time::Instant>,
+    past: bool,
+}
+
 /// The map for one goal piece at one position.
 #[derive(Clone, Debug)]
 pub(crate) struct Map {
@@ -442,11 +451,24 @@ pub(crate) struct Map {
 }
 
 impl Map {
+    /// As `build_by`, with no deadline.
+    #[cfg(test)]
+    pub(crate) fn build(cards: &Cards, prints: &[Print], goal: Piece) -> Map {
+        Map::build_by(cards, prints, goal, None).expect("no deadline")
+    }
+
     /// The map of `goal` over the catalogue of `prints`. A way is followed from a piece unless
     /// it needs a piece above it on the path down from the goal (ADR 0010). A piece reached by
     /// several paths is grown on each (once per set of pieces above it), so a way skipped on
     /// one path is still followed on another; each way is one node however often it's found.
-    pub(crate) fn build(cards: &Cards, prints: &[Print], goal: Piece) -> Map {
+    /// Gives up once `deadline` has passed while the map grows, with the pieces and ways it
+    /// had then.
+    pub(crate) fn build_by(
+        cards: &Cards,
+        prints: &[Print],
+        goal: Piece,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Map, (usize, usize)> {
         let mut map = Map {
             catalogue: Catalogue::of(cards, prints),
             pieces: Vec::new(),
@@ -456,7 +478,16 @@ impl Map {
             lookup: BTreeMap::new(),
         };
         map.root = map.node(goal);
-        map.grow(cards, prints, map.root, &mut Vec::new(), &mut Vec::new());
+        let mut grow = Grow {
+            above: Vec::new(),
+            grown: Vec::new(),
+            deadline,
+            past: false,
+        };
+        map.grow(cards, prints, map.root, &mut grow);
+        if grow.past {
+            return Err((map.pieces.len(), map.ways.len()));
+        }
         for print in prints {
             let meets = (0..map.pieces.len())
                 .filter(|&p| map.pieces[p].group().is_some_and(|g| g.passes(cards, print)))
@@ -466,7 +497,7 @@ impl Map {
                 .collect();
             map.lookup.insert(print.clone(), Looked { meets, is });
         }
-        map
+        Ok(map)
     }
 
     fn node(&mut self, piece: Piece) -> usize {
@@ -481,21 +512,18 @@ impl Map {
     /// Follows the ways to `piece` with `above` the pieces above it on this path, each (piece,
     /// pieces above) grown once (`grown`): an entry serves it by a move that ends at the
     /// piece's place, or by making it outright.
-    fn grow(
-        &mut self,
-        cards: &Cards,
-        prints: &[Print],
-        piece: usize,
-        above: &mut Vec<usize>,
-        grown: &mut Vec<(usize, Vec<usize>)>,
-    ) {
-        let mut key = above.clone();
-        key.sort_unstable();
-        if grown.contains(&(piece, key.clone())) {
+    fn grow(&mut self, cards: &Cards, prints: &[Print], piece: usize, g: &mut Grow) {
+        if g.past || g.deadline.is_some_and(|d| std::time::Instant::now() > d) {
+            g.past = true;
             return;
         }
-        grown.push((piece, key));
-        above.push(piece);
+        let mut key = g.above.clone();
+        key.sort_unstable();
+        if g.grown.contains(&(piece, key.clone())) {
+            return;
+        }
+        g.grown.push((piece, key));
+        g.above.push(piece);
         for entry in 0..self.catalogue.entries.len() {
             let e = &self.catalogue.entries[entry];
             let served: Vec<(Vec<Piece>, Spot, bool)> = e
@@ -512,7 +540,7 @@ impl Map {
                         needs.push(n);
                     }
                 }
-                if needs.iter().any(|&n| self.above(n, above)) {
+                if needs.iter().any(|&n| self.above(n, &g.above)) {
                     continue;
                 }
                 let way = Way {
@@ -531,12 +559,12 @@ impl Map {
                 }
                 for need in needs {
                     if Some(need) != deck {
-                        self.grow(cards, prints, need, above, grown);
+                        self.grow(cards, prints, need, g);
                     }
                 }
             }
         }
-        above.pop();
+        g.above.pop();
     }
 
     /// The way's status at the position.

@@ -18,6 +18,7 @@ mod graph;
 mod lines;
 
 use std::fmt::Write;
+use std::time::{Duration, Instant};
 
 use crate::card_data::Cards;
 use crate::engine::Session;
@@ -59,6 +60,40 @@ pub fn map_answer(q: &Question) -> Result<MapAnswer, SolveError> {
 /// As `map_answer`, giving up (`TooBig`) past `max_positions` positions (each play proposed
 /// to the engine, each chance outcome valued).
 pub fn map_answer_within(q: &Question, max_positions: u64) -> Result<MapAnswer, SolveError> {
+    answer(q, max_positions, None, &mut MapCost::default())
+}
+
+/// What one answer cost: the map's size, the time to build it apart from the time to value
+/// the lines, and whether the build hit its cap.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MapCost {
+    pub pieces: usize,
+    pub ways: usize,
+    pub build: Duration,
+    pub valuing: Duration,
+    /// The build passed its cap and stopped: the answer is `TooBig`, with the pieces and ways
+    /// grown by then.
+    pub build_capped: bool,
+}
+
+/// As `map_answer_within`, timed: the build stops past `build_cap` (the answer is then
+/// `TooBig` with `build_capped` set), and `max_positions` caps the valuing only.
+pub fn map_answer_timed(
+    q: &Question,
+    max_positions: u64,
+    build_cap: Duration,
+) -> (Result<MapAnswer, SolveError>, MapCost) {
+    let mut cost = MapCost::default();
+    let answer = answer(q, max_positions, Some(build_cap), &mut cost);
+    (answer, cost)
+}
+
+fn answer(
+    q: &Question,
+    max_positions: u64,
+    build_cap: Option<Duration>,
+    cost: &mut MapCost,
+) -> Result<MapAnswer, SolveError> {
     let Goal::InPlay {
         cards: group,
         at_least: 1,
@@ -96,7 +131,33 @@ pub fn map_answer_within(q: &Question, max_positions: u64) -> Result<MapAnswer, 
         Opened::Search(_, s) => s,
     };
     let player = s.state().turn_player().ok_or(SolveError::NotATurn)?;
-    let map = Map::build(q.cards, &decklist(&s, player), goal);
+    // Timed only when asked: `Instant` isn't there in the browser.
+    let started = build_cap.map(|cap| (Instant::now(), cap));
+    let map = match Map::build_by(
+        q.cards,
+        &decklist(&s, player),
+        goal,
+        started.map(|(at, cap)| at + cap),
+    ) {
+        Ok(map) => map,
+        Err((pieces, ways)) => {
+            *cost = MapCost {
+                pieces,
+                ways,
+                build: started.map_or(Duration::ZERO, |(at, _)| at.elapsed()),
+                valuing: Duration::ZERO,
+                build_capped: true,
+            };
+            return Err(SolveError::TooBig);
+        }
+    };
+    cost.pieces = map.pieces.len();
+    cost.ways = map.ways.len();
+    let valuing = started.map(|(at, _)| {
+        let now = Instant::now();
+        cost.build = now - at;
+        now
+    });
     let mut lines = Lines {
         map: &map,
         player,
@@ -106,6 +167,9 @@ pub fn map_answer_within(q: &Question, max_positions: u64) -> Result<MapAnswer, 
         max_positions,
     };
     let made = lines.value(&s);
+    if let Some(at) = valuing {
+        cost.valuing = at.elapsed();
+    }
     if lines.over() {
         return Err(SolveError::TooBig);
     }

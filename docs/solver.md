@@ -3054,11 +3054,21 @@ Beside the old solver, which keeps answering until step 5 (nothing is pushed bef
      draw groups (`chance.rs` tests): two prints meeting the same pieces are counted
      together; a Fighting Energy kept apart while the attachment is unused is counted with the
      other cards once it is used. `solver/tests/map_real_nodes.rs` (by hand, some minutes,
-     `--ignored`): on every kept real node, "X is Active" for each Benched Pokémon and each
-     Pokémon the node's goals name, every chance step valued (no exactness refusal), or too
-     big for its cap of 20,000 positions (`map_answer_within`): a draw of many cards has
-     very many groups (Lillie's Determination drawing 8 on one node: 192,075 outcomes, each
-     read again), and leaving the least likely out is the range's ranking (ADR 0011).
+     `--ignored`): on a sample of the kept real nodes, "X is Active" for each Benched Pokémon
+     and each Pokémon the node's goals name. The last 2 kept nodes of each game pass or
+     fail: every chance step valued (no exactness refusal), or too big for the valuing's cap
+     of 20,000 positions: a draw of many cards has very many groups (Lillie's Determination
+     drawing 8 on one node: 192,075 outcomes, each read again), and leaving the least likely
+     out is the range's ranking (ADR 0011). The earliest kept node of each game is a timing
+     probe, reported and never failed. Each answer prints a row (`map_answer_timed`): the
+     map's pieces and ways and its build time apart from the valuing time. The build has its
+     own cap, 60 s (`Map::build_by`'s deadline); a build that hits it answers Too big and is
+     flagged as needing optimization. No time threshold otherwise: the owner judges the
+     times. The sweep over every kept node is a later ticket's. First run (M6c 07): the
+     Mega Lucario ex game builds in 0.3 to 5.6 s (103 to 117 pieces); on the five Alakazam
+     games every map not already true hits the build cap, having grown 526 to 572 pieces and
+     258 to 301 ways by then (the same piece grown once per set of pieces above it), so the
+     sample checks nothing there until the build is made faster.
 
    **Draws on the map** (M6c 07). A drawing effect is one way to every hand piece, read from
    what the effect does (a draw move), so a Supporter, an Ability and an attach trigger are
