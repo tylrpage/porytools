@@ -38,6 +38,22 @@ Decided (owner grill, 2026-12-11, #129): the pillars below are the solver's desi
   comment say how the code decides it: applied by the engine on this board, read from the
   card file by DSL word, or read by kind; and which existing rules answer the same question.
   The owner and the unblock session read it to spot a rule that breaks a pillar.
+- **No silent dead ends** (owner, 2026-12-11). Code that proposes or judges ways handles every
+  kind of piece, zone and move, or says so: a case it doesn't handle yet gives "not judged
+  yet" in the dump, which the tests refuse like an unvalued chance step, never a dead way or
+  an empty list. A dead way never over-claims, so the odds checks can't catch a missing line;
+  only a loud gap can. (Found in M6c 05–06: the engine's copy check took candidates only from
+  the hand, the discard pile and play, and a card in the deck fell to a catch-all and was
+  dead, so Nest Ball benching Latias ex was never a way.)
+- **The same card by every route.** A new kind of way is tested from every zone its card can
+  come from and by every kind of move that can take it there (a search, a draw, a search
+  straight to the Bench, a recovery): the same card reaching the same place gets the same
+  judgment.
+- **A gap that breaks a pillar is a question, not a default.** A way decided by a card's zone,
+  route, name or kind instead of what its effect does, or a rule narrowed to the cases a
+  ticket's boards hold, is parked for the owner (or built general), never listed as a default
+  or a "known limit". The unblock session checks every default against the pillars before
+  recommending it.
 - **The by-kind count.** A test lists every place the solver rules ask what kind a card is
   (`is_tool()`, `is_stadium()`, `Kind::`, a Trainer's subtype) against a list with a reason
   for each ("the turn's Stadium play is a limit of the game"). A new one fails the test until

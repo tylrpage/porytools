@@ -138,6 +138,9 @@ How the unblock session works with the owner:
   link, its title, two or three lines on what the ticket does and why it exists, then the
   defaults as a numbered list, each with its recommendation and why right under it, using
   real cards where they apply.
+- Before recommending "confirm", check the default against the pillars (ADR 0009): does it
+  narrow a rule by a card's zone, route, name or kind, leave a case dead, or call a gap a
+  "known limit"? Then recommend changing it, name the pillar, and propose the general rule.
 - An example states the goal with its parts, then the board and hand, then what the line
   does ("Goal: Riolu in play and Mega Lucario ex in play. One Riolu in play, ..."). Without
   the goal the owner can't judge whether a play helps.

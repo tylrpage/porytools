@@ -9,7 +9,10 @@ applies as always; this file says what changes when nobody is watching.
   issues use the `card-file` skill; write the card files yourself (no `card-writer` agent).
 - **Solver changes follow the pillars** (`docs/adr/0009-solver-pillars.md`; read it before
   building). If the ticket asks for a special case that a general rule would cover, build the
-  general rule when it stays in the ticket's scope, else park and say so.
+  general rule when it stays in the ticket's scope, else park and say so. A gap you find
+  that breaks a pillar (a way decided by zone, route, name or kind; a case the code leaves
+  dead) is parked as a question, never a default or a "known limit" (ADR 0009, "How a
+  session checks itself").
 - **The "read from" line:** for every condition a solver change adds, your summary says how
   the code decides it (applied by the engine on this board, read from the card file by DSL
   word, or read by kind) and which existing rules answer the same question.

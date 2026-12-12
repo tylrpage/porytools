@@ -69,7 +69,9 @@ Follow "How the unblock session works with the owner" in `tools/queue/README.md`
    Every default the comment lists, numbered in its order, quoted exactly (no
    paraphrase, no merging, no dropping). The recommendation sits under its own default,
    never collected at the end. Close with one line on how to answer ("confirm all", or
-   numbers to change).
+   numbers to change). Check each default against the pillars before recommending
+   "confirm" (ADR 0009: a rule narrowed by zone, route, name or kind, a case left dead, a
+   "known limit"): such a default gets "change", with the pillar named.
 
    A **needs-owner** issue uses the same head (link, title, context), then the
    `grilling` round format: the question in one or two lines, the options, your
